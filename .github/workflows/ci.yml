@@ -63,3 +63,102 @@ jobs:
         run: OFFEROWL_NET=1 ./run.sh npm ci
       - name: Self-test with backend none
         run: ./offerowl selftest
+
+  # ---- Packaging: the files that install Offerowl (deploy/, pyproject.toml, .github/workflows/, docs/INSTALL.md) ----
+
+  packaging:
+    # Quick: nothing is built here except a wheel. The chart is rendered, the manifests and the workflows are validated,
+    # and tests/packaging checks the package, the image's recipe, the chart, the workflows and the install guide.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OFFEROWL_REQUIRE_TOOLS: "1"  # a tool that is missing on the runner fails a test instead of skipping it
+      OFFEROWL_REQUIRE_HOOKS: "1"  # so does a change that packaging asks of the panel or the launcher and that has not been made (tests/packaging/test_hooks.py)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Test tools
+        run: python3 -m pip install pyyaml setuptools
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.16.4
+      - name: kubeconform and actionlint, checked against the checksums of their releases
+        run: |
+          curl -fsSL -o /tmp/kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  /tmp/kubeconform.tar.gz" | sha256sum -c -
+          curl -fsSL -o /tmp/actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/kubeconform.tar.gz -C /usr/local/bin kubeconform
+          sudo tar -xzf /tmp/actionlint.tar.gz -C /usr/local/bin actionlint
+      - name: Helm chart, lint and render with each AI choice
+        run: |
+          helm lint deploy/helm/offerowl
+          helm template offerowl deploy/helm/offerowl > /tmp/rendered-default.yaml
+          helm template offerowl deploy/helm/offerowl --set ai.backend=openai-compat --set ai.url=http://models.example.invalid:11434 --set ai.model=m > /tmp/rendered-local-model.yaml
+          helm template offerowl deploy/helm/offerowl --set ingress.enabled=true --set persistence.enabled=false > /tmp/rendered-ingress.yaml
+          kubeconform -strict -ignore-missing-schemas -summary /tmp/rendered-*.yaml
+      - name: Workflows, with actionlint
+        run: actionlint
+      - name: Compose file of the app image is valid
+        run: docker compose -f deploy/docker/compose.yaml config --quiet
+      - name: Packaging tests
+        run: python3 -m unittest discover -s tests/packaging -v
+
+  package-install:
+    # `pip install .` in a clean virtual environment on each system: the command starts, the doctor runs, and the
+    # installed engine is complete (the app's own check starts the panel and reads a file through the engine).
+    name: pip install on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      OFFEROWL_LLM: none
+      OFFEROWL_LANG: en
+      PYTHONUTF8: "1"  # the engine prints Korean and English; a Windows console code page fails on either
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"  # the oldest Python the package claims
+      - name: Install the package in a clean virtual environment
+        shell: bash
+        run: |
+          python -m venv "${RUNNER_TEMP}/venv"
+          if [ -d "${RUNNER_TEMP}/venv/Scripts" ]; then BIN="${RUNNER_TEMP}/venv/Scripts"; else BIN="${RUNNER_TEMP}/venv/bin"; fi
+          echo "${BIN}" >> "$GITHUB_PATH"
+          "${BIN}/python" -m pip install .
+      - name: offerowl --help
+        run: offerowl --help
+      - name: offerowl doctor (a FAIL line is expected, since the runner has no typesetting libraries; the JSON must still be valid)
+        shell: bash
+        run: |
+          offerowl doctor || test $? -eq 1
+          offerowl doctor --json > doctor.json || test $? -eq 1
+          python -c "import json; d = json.load(open('doctor.json')); assert d['checks'], d"
+      - name: The installed engine is complete (the app's own check)
+        run: python -c "from offerowl.cli import app_main; raise SystemExit(app_main(['--check']))"
+
+  app-image:
+    # The app image built from this commit and started the way compose.yaml starts it (tests/packaging/image_smoke.sh):
+    # health check, non-root user, read-only root filesystem, SIGTERM, data volume, and the self-test inside it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: App image, loaded into this runner's Docker
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          load: true
+          tags: offerowl-app:ci
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
+      - name: Start it and check it
+        run: tests/packaging/image_smoke.sh offerowl-app:ci --selftest
