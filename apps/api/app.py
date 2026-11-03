@@ -1,0 +1,321 @@
+"""Offerowl's API object: one person's settings, workspace, facts, agent card and long tasks, and every action the panel
+(or the command line, or a script) can take on them. routes.py maps the HTTP paths to these methods; nothing here
+knows about HTTP.
+
+Every change goes through Workspace.change(), so one undo takes it back and the history lists it.
+"""
+from __future__ import annotations
+
+import hashlib  # cache keys
+import json  # the example profile
+import os  # environment
+import sys  # paths
+import threading  # the agent card's first look
+import time  # caches
+from pathlib import Path  # paths
+
+from .agent import BACKENDS, AgentCard  # the agent card
+from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
+from .tasks import THEMES, Tasks, file_hash  # long tasks
+from .workspace import STAGES, Workspace, read_json, today, write_json, write_text  # files and undo
+
+ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
+EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person the first run can try
+API_VERSION = 1  # the /api/v1 paths
+
+
+def data_dir() -> Path:
+    """The app's data folder (OFFEROWL_DATA_DIR overrides it): %LOCALAPPDATA%\\Offerowl, ~/Library/Application
+    Support/Offerowl, or $XDG_DATA_HOME/offerowl (~/.local/share/offerowl). The same rule as apps/desktop/app.py."""
+    if os.environ.get("OFFEROWL_DATA_DIR"):  # tests and portable setups
+        return Path(os.environ["OFFEROWL_DATA_DIR"]).expanduser()  # a ~ in the setting means the home folder
+    if sys.platform == "win32":  # Windows keeps app data per user, not roaming
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Offerowl"  # its usual place when unset
+    if sys.platform == "darwin":  # macOS has its own folder for app data
+        return Path.home() / "Library" / "Application Support" / "Offerowl"  # where Mac apps keep their files
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "offerowl"  # Linux: the XDG rule
+
+
+class Api:
+    """Everything one running Offerowl holds: the settings, the workspace, the facts, the agent card and the tasks."""
+
+    def __init__(self, data: Path, workspace: Path | None = None):  # workspace: --workspace, else the saved setting
+        self.data = Path(data)  # settings and logs
+        self.data.mkdir(parents=True, exist_ok=True)  # the first start has no folder yet
+        self.settings_file = self.data / "settings.json"  # the app's settings
+        ws_dir = workspace or Path(self.settings().get("workspace") or self.data / "workspace")  # the path setting
+        self.ws = Workspace(ws_dir)  # the person's files
+        self.facts = Facts(self.ws)  # facts and the profile
+        self.card = AgentCard(self.settings)  # the agent card
+        self.tasks = Tasks(self.ws, self.facts, self.card)  # long tasks
+        self._fit_cache: dict = {}  # (job, posting hash, profile hash) -> fit
+        self._fit_lock = threading.Lock()  # the page's polls and a write may ask for the same fit at once
+        threading.Thread(target=self.card.refresh, kwargs={"force": True}, daemon=True, name="agent").start()  # first look
+
+    # ------------------------------------------------------------------ settings
+
+    def settings(self) -> dict:
+        """The app's settings: language, theme, backend and the local server's address."""
+        s = read_json(self.settings_file, {})  # saved choices
+        return {"lang": "auto", "theme": "auto", "backend": os.environ.get("OFFEROWL_PANEL_BACKEND", "auto"),  # tests preset the backend
+                "llm_url": "", "llm_model": "", **s}  # defaults under them
+
+    def set_settings(self, req: dict) -> dict:
+        """Change the settings that were sent (each one checked)."""
+        s = read_json(self.settings_file, {})  # saved choices
+        if req.get("lang") in ("auto", "ko", "en"):  # only a language the page offers
+            s["lang"] = req["lang"]  # kept for the next start
+        if req.get("theme") in ("auto", "light", "dark"):  # only a theme the page draws
+            s["theme"] = req["theme"]  # kept for the next start
+        if req.get("backend") in BACKENDS:  # only a backend the menu offers
+            s["backend"] = req["backend"]  # the agent the tasks will call
+            self.card.at = 0.0  # look again with the new choice
+        for k in ("llm_url", "llm_model"):  # the local model server's address and model
+            if isinstance(req.get(k), str):  # a missing or odd value leaves it as it was
+                s[k] = req[k].strip()[:300]  # trimmed and bounded
+        write_json(self.settings_file, s)  # saved
+        return self.settings()  # with the defaults filled in again
+
+    # ------------------------------------------------------------------ what the page draws
+
+    def profile_hash(self) -> str:
+        """The hash of the profile as it is now (an edition made from another one is stale)."""
+        return file_hash(self.ws.path("profile", "profile.json"))  # compared with the hash each edition recorded
+
+    def fit(self, job_id: str) -> dict:
+        """The fit of the profile to a job's posting (fit.compute), cached until the posting or the profile changes."""
+        from . import fit as F  # the fit by words
+        posting_file = self.ws.job_dir(job_id) / "posting.md"  # the posting
+        posting = posting_file.read_text(encoding="utf-8") if posting_file.is_file() else ""  # empty when it is gone
+        key = (job_id, hashlib.sha1(posting.encode("utf-8")).hexdigest(), self.profile_hash())  # what the fit depends on
+        with self._fit_lock:  # one computation per key, and the cache never changes while it is read
+            return self._fit_for(key, job_id, posting, F)  # cached or made now
+
+    def _fit_for(self, key: tuple, job_id: str, posting: str, F) -> dict:
+        """The fit for a cache key (the caller holds the lock)."""
+        if key not in self._fit_cache:  # not computed for this pair yet
+            prof = self.facts.profile()  # the profile now
+            self._fit_cache = {k: v for k, v in self._fit_cache.items() if k[0] != job_id}  # older fits of this job go
+            self._fit_cache[key] = F.compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates()) if posting.strip() and prof.get("roles") else \
+                {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [], "reason": "no_profile" if posting.strip() else "no_posting"}
+        return self._fit_cache[key]  # the same answer while nothing changed
+
+    def jobs_view(self) -> list[dict]:
+        """Every job with its analysis, its fit's summary and its last editions."""
+        from . import documents  # editions
+        out = []  # one per job
+        for st in self.ws.jobs():  # oldest first
+            jd = self.ws.job_dir(st["id"])  # its folder
+            plan = read_json(jd / "plan.json", {})  # the posting analysis
+            builds = documents.editions(self.tasks, st["id"])  # per language
+            for b in builds.values():  # each edition
+                b["stale"] = b.get("profile") != self.profile_hash()  # facts changed since
+            posting = (jd / "posting.md").read_text(encoding="utf-8") if (jd / "posting.md").is_file() else ""  # empty when it is gone
+            f = self.fit(st["id"])  # the fit (cached)
+            out.append({**st, "plan": {k: plan.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder", "at", "by")},  # only what the page shows
+                        "builds": builds, "posting_chars": len(posting),  # its editions and the posting's size
+                        "posting_head": posting.strip().splitlines()[0][:120] if posting.strip() else "",  # its first line, for the card
+                        "fit": {"score": f["score"], "counts": f["counts"], "gaps": len(f["gaps"])},  # the fit's summary
+                        "kit": self.kit_stamp(st["id"])})  # when the interview kit's map was last made (0: never)
+        return out  # in the board's order
+
+    def kit_stamp(self, job_id: str) -> float:
+        """When the job's interview map was last written (0 when there is no kit): the page reads the board again on a change."""
+        if not (self.ws.job_dir(job_id) / "interview").is_dir():  # no kit folder
+            return 0.0  # never made
+        f = self.ws.path("out", "interview", job_id, "plan.json")  # where the tailor step writes the map (src/interview's out_dir)
+        return round(f.stat().st_mtime, 3) if f.is_file() else 0.0  # its time, or 0 before the first map
+
+    def draft_view(self, prof: dict) -> dict:
+        """The profile's parts the pages show beside the facts (picked field by field: the page never gets the file)."""
+        roles = [{"org": r.get("org"), "title": r.get("title"), "start": r.get("start"), "end": r.get("end"),  # roles, trimmed
+                  "projects": [{"id": p.get("id"), "title": p.get("title"), "period": p.get("period"),
+                                "summary": p.get("summary")} for p in r.get("projects") or []]}
+                 for r in prof.get("roles") or []]  # what the profile page shows
+        return {"person": {k: (prof.get("person") or {}).get(k, "") for k in ("name", "name_en", "email", "phone", "tagline")},  # who
+                "headline": text_of(pick((prof.get("summary") or {}).get("headline"))), "roles": roles,  # the headline and roles
+                "skills": [{"category": s.get("category", ""), "items": s.get("items") or []} for s in prof.get("skills") or []]}  # skills
+
+    def onboarding(self) -> dict:
+        """Where the first run stands: done once the person reached the first resume, or had material before."""
+        prefs = self.ws.prefs()  # kept with the workspace
+        if "onboarded" in prefs:  # decided: finished, or the tour asked for again
+            done = bool(prefs["onboarded"])  # as kept
+        else:  # an older workspace with kept facts counts as done
+            done = bool(self.ws.materials() and self.facts.view()["counts"]["kept"])  # it has its first resume already
+        return {"done": done, "step": prefs.get("onboarding_step") or "welcome", "started": prefs.get("onboarding_started")}  # the page resumes there
+
+    def state(self) -> dict:
+        """Everything the page draws, in one answer."""
+        from . import tracker  # due reminders
+        prof = self.facts.profile()  # the profile
+        prefs = self.ws.prefs()  # the job in view, the guide
+        jobs = self.jobs_view()  # the jobs
+        # the job in view, or the newest one when that job is gone
+        current = prefs.get("job") if any(j["id"] == prefs.get("job") for j in jobs) else (jobs[-1]["id"] if jobs else None)
+        return {  # one answer redraws the whole page
+            "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "agent": self.card.card(), "materials": self.ws.materials(),
+            "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
+            "jobs": jobs, "job": current, "tasks": self.tasks.state(), "onboarding": self.onboarding(),
+            "english": bool(self.tasks.english_profile()), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
+            "features": {"cover": self.tasks.cover_available(), "interview": self.tasks.interview_available()},
+            "undo": self.ws.undo_label(), "history": len(self.ws.history()), "themes": list(THEMES), "stages": list(STAGES),
+            "today": today(), "due": tracker.due(jobs), "open": prefs.get("open")}  # the step an entry point asked to open first (src/ui opens the facts)
+
+    # ------------------------------------------------------------------ material and facts
+
+    def add_example(self) -> dict:
+        """The fictional example person as material, read at once: the first run's "Try it with an example"."""
+        rec = self.ws.add_material(EXAMPLE.name, EXAMPLE.read_bytes())  # kept in sources/ like a picked file
+        self.tasks.ingest([rec["id"]])  # read as a profile file: no agent
+        return rec  # its record
+
+    def fact(self, req: dict) -> None:
+        """Keep, drop, edit or put back one fact."""
+        cid, act = str(req.get("cid") or ""), req.get("action")  # which and what
+        known = {c["cid"]: c for c in self.facts.candidates()}  # every fact
+        if cid not in known or act not in ("keep", "drop", "edit", "reset"):  # only a listed fact and a known action
+            raise ValueError("fact")  # a stale page or a made-up request
+        label = {"code": f"undo_{act}", "title": (known[cid].get("title") or known[cid].get("statement") or "")[:60]}  # the undo button's words
+        with self.ws.change(label, FACT_FILES):  # one undo step
+            if act == "edit":  # their own wording of the fact
+                self.facts.set_edit(cid, req.get("fields") or {})  # their version
+                self.facts.set_status(cid, "accepted")  # an edited fact is kept
+            else:  # keep, drop or put back
+                self.facts.set_status(cid, {"keep": "accepted", "drop": "rejected", "reset": None}[act])  # None: to confirm again
+            self.facts.rebuild()  # the profile follows
+
+    def keep_all(self) -> int:
+        """Keep every fact still to confirm. Returns how many."""
+        st = self.facts.status()  # states
+        todo = [c["cid"] for c in self.facts.candidates() if c["cid"] not in st]  # still to confirm
+        with self.ws.change({"code": "undo_keep_all", "n": len(todo)}, FACT_FILES):  # one undo takes them all back
+            for cid in todo:  # each fact nobody decided on yet
+                st[cid] = "accepted"  # kept
+            write_json(self.ws.path("sources", "review.json"), st)  # one write for all of them
+            self.facts.rebuild()  # the profile follows
+        return len(todo)  # how many, beside the new state
+
+    def add_fact(self, req: dict) -> str:
+        """A fact typed by the person."""
+        if not str(req.get("statement") or req.get("title") or "").strip():  # a fact needs some words
+            raise ValueError("empty")  # nothing to keep
+        with self.ws.change({"code": "undo_typed", "title": str(req.get("title") or "")[:60]}, FACT_FILES):  # one undo step
+            cid = self.facts.add_typed(req)  # listed and kept
+            self.facts.rebuild()  # the profile follows
+        return cid  # its id; the new state lists it
+
+    def details(self, req: dict) -> None:
+        """The person's own fields (autosaved while typing: one undo step per field and pause)."""
+        fields = {k: v for k, v in (req.get("fields") or {}).items() if isinstance(v, str)}  # text only
+        key = "details:" + ",".join(sorted(fields))  # one step while typing in the same field
+        with self.ws.change({"code": "undo_details", "fields": sorted(fields)}, FACT_FILES, coalesce=key):  # pauses merge
+            self.facts.set_details(fields)  # saved as typed
+            self.facts.rebuild()  # the profile follows
+
+    def remove_material(self, mid: str) -> None:
+        """Take a material and every fact read from it out (the file stays until the workspace is cleaned)."""
+        with self.ws.change({"code": "undo_remove_material"}, FACT_FILES):  # one undo brings it all back
+            self.ws.update_material(mid, removed=True)  # hidden
+            kept = [c for c in self.facts.candidates() if (c.get("source") or {}).get("material") != mid]  # its facts go
+            # was this material an imported profile file?
+            if any((c.get("source") or {}).get("material") == mid and c.get("origin") == "profile" for c in self.facts.candidates()):
+                self.ws.path("profile", "base.json").unlink(missing_ok=True)  # an imported profile takes its base with it
+            write_json(self.ws.path("sources", "candidates.json"),  # the list without its facts
+                       {"kept": kept, "dropped": read_json(self.ws.path("sources", "candidates.json"), {}).get("dropped", [])})  # the record stays
+            self.facts.rebuild()  # the profile follows
+
+    # ------------------------------------------------------------------ jobs
+
+    def add_job(self, req: dict) -> str:
+        """A job from a pasted posting or a link: its folder, the posting, its card on the board. Returns its id."""
+        posting = str(req.get("posting") or "").strip()  # the posting
+        url = str(req.get("url") or "").strip()  # or the link it lives at
+        if not posting and url:  # a link alone: fetch the page's text once
+            from . import postings  # the fetch
+            got = postings.fetch(url, allow_local=os.environ.get("OFFEROWL_ALLOW_LOCAL_LINKS") == "1")  # raises ValueError with a code
+            posting = got["text"]  # the posting's text
+        company, role = str(req.get("company") or "").strip()[:80], str(req.get("role") or "").strip()[:80]  # both optional, bounded
+        if len(posting) < 20:  # too short to be a posting
+            raise ValueError("posting")  # nothing to analyze
+        if not company and not role:  # nothing typed: the posting's own words name it
+            from . import fit as F  # the posting parser
+            f = F.compute({"schema": "resume-profile/0.1", "roles": [{"org": "-", "projects": [{"id": "x", "title": "-", "summary": "-"}]}]}, posting)  # parse only
+            company = (f.get("company") or "")[:80]  # the company the posting names
+            role = (f.get("role") or posting.splitlines()[0])[:80]  # its title, else its first line
+        jid = self.ws.new_job_id(company, role or posting.splitlines()[0])  # its folder name
+        n = len(self.ws.jobs(removed=True)) + 1  # a counter for the order of jobs made the same day
+        with self.ws.change({"code": "undo_add_job", "company": company or role}, self.ws.job_files(jid)):  # undo takes the job away
+            write_text(self.ws.job_dir(jid) / "posting.md", posting + "\n")  # the posting as pasted
+            self.ws.save_job({"id": jid, "company": company, "role": role, "created": today(), "seq": n,  # its card, first column
+                              "stage": "preparing", "dates": {"preparing": today()}, "next": "", "result": "",
+                              **({"url": url[:2000]} if url else {})})  # where it was read from
+        self.ws.set_prefs(job=jid)  # in view
+        return jid  # the route starts its analysis
+
+    def need_job(self, req: dict) -> str:
+        """The job a request names, checked."""
+        jid = str(req.get("job") or "")  # which job
+        if not jid or not self.ws.job(jid):  # no such job
+            raise ValueError("job")  # answered as bad_request
+        return jid  # it exists
+
+    def board(self, req: dict) -> None:
+        """Move a job on the board or change its date, next step or result."""
+        jid = self.need_job(req)  # which job
+        st = self.ws.job(jid)  # its status
+        # one undo step per change of the card
+        with self.ws.change({"code": "undo_board", "company": st.get("company") or st.get("role")}, self.ws.job_files(jid),
+                            coalesce=f"board:{jid}:{','.join(sorted(k for k in req if k != 'job'))}"):  # typing in the same fields merges
+            if req.get("stage") in STAGES and req["stage"] != st.get("stage"):  # a move
+                st["stage"] = req["stage"]  # the new column
+                st.setdefault("dates", {})[req["stage"]] = today()  # the day it moved
+            if isinstance(req.get("date"), str) and len(req["date"]) in (0, 10) and (not req["date"] or req["date"][4] == "-"):  # a day, or empty to clear
+                st.setdefault("dates", {})[st["stage"]] = req["date"]  # the date of the stage it is in
+            for k in ("next", "result", "company", "role"):  # the card's free text fields
+                if isinstance(req.get(k), str):  # only the fields that were sent
+                    st[k] = req[k].strip()[:200]  # trimmed and bounded
+            if req.get("removed") is True:  # only an explicit true removes
+                st["removed"] = True  # off the board (undo brings it back)
+            self.ws.save_job(st)  # one write for every change
+
+    def next_stage(self, jid: str) -> None:
+        """Move a job one column to the right."""
+        st = self.ws.job(jid)  # its status
+        if not st:  # no such job
+            raise ValueError("job")  # answered as bad_request
+        i = STAGES.index(st.get("stage", "preparing")) if st.get("stage") in STAGES else 0  # an unknown stage counts as the first
+        self.board({"job": jid, "stage": STAGES[min(i + 1, len(STAGES) - 1)]})  # through board(): undo and the date
+
+    def reminder(self, req: dict) -> dict | None:
+        """Add a reminder to a job, or mark one done or remove it. One undo step."""
+        from . import tracker  # the reminder rules
+        jid = self.need_job(req)  # which job
+        st = self.ws.job(jid)  # its status
+        with self.ws.change({"code": "undo_reminder", "company": st.get("company") or st.get("role")}, self.ws.job_files(jid)):  # one undo step
+            if req.get("id"):  # an existing reminder
+                tracker.set_reminder(st, str(req["id"]), done=req.get("done") if isinstance(req.get("done"), bool) else None,
+                                     remove=req.get("remove") is True)  # done, not done, or removed
+                rec = None  # nothing new
+            else:  # a new one
+                rec = tracker.add_reminder(st, str(req.get("at") or ""), str(req.get("text") or ""))  # checked
+            self.ws.save_job(st)  # saved
+        return rec  # the new reminder, for the answer
+
+    # ------------------------------------------------------------------ the first run
+
+    def set_onboarding(self, req: dict) -> None:
+        """Remember where the first run stands (not undoable: it is where you are, not what you made)."""
+        values = {}  # the changed keys
+        if req.get("step") in ("welcome", "language", "agent", "files", "preview"):  # only the steps the page has
+            values["onboarding_step"] = req["step"]  # resumed there after a reload
+            if req["step"] == "welcome" or not self.ws.prefs().get("onboarding_started"):  # the clock of the first run
+                values.setdefault("onboarding_started", time.time())  # when it began
+        if isinstance(req.get("done"), bool):  # finished, or the tour asked for again
+            values["onboarded"] = req["done"]  # the workspace opens from now on, or the tour shows again
+        if values:  # something to keep
+            self.ws.set_prefs(**values)  # kept with the workspace
+
+    def example_profile(self) -> dict:
+        """The fictional example, as data (the first run shows its name)."""
+        return json.loads(EXAMPLE.read_text(encoding="utf-8"))  # the example as written

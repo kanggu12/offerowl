@@ -5,9 +5,12 @@
 //   overlap    two lines of text from different elements on top of each other
 //   markup     raw marks or placeholders on screen: ==, **, tags, entities, {name}, undefined, NaN, null
 //   paths      file paths or commands on screen (the panel promises neither); the person's own file names are allowed
-// The argument lists the names the person gave their files.
+//   contrast   text under 4.5:1 against what is behind it (3:1 for large text), glass composited over the desk; the
+//              document's own print colours (inside .sheet) and disabled keys are left to their own checks (WCAG exempts them)
+// Text under a fixed or sticky bar (the bar at a phone's foot, the top bar, the first run's cover) is hidden by it, not
+// overlapping it, so it is left out of the overlap count. The argument lists the names the person gave their files.
 (allowedNames) => {                                                                 // page.evaluate passes the allowed names in
-  const out = { overflow: [], truncated: [], overlap: [], markup: [], paths: [], texts: 0 };      // findings and how much was looked at
+  const out = { overflow: [], truncated: [], overlap: [], markup: [], paths: [], contrast: [], texts: 0 };  // findings and how much was looked at
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;  // the window
   const desc = (el) => {                                                            // a short name for an element
     // the id and the first two classes (an SVG's className is not a string)
@@ -16,10 +19,30 @@
   };
   // a sideways scrollbar on the whole page
   if (document.documentElement.scrollWidth > vw + 1) out.overflow.push({ what: "page wider than the window", px: document.documentElement.scrollWidth - vw });
+  const pinned = (el) => { for (let a = el; a && a !== document.documentElement; a = a.parentElement) { const p = getComputedStyle(a).position; if (p === "fixed" || p === "sticky") return a; } return null; };  // the bar it belongs to
+  const fillAlpha = (c) => {                                                        // the alpha of a computed colour: rgb(), rgba() or color(srgb ... / a)
+    const m = String(c).match(/^rgba?\(([^)]+)\)$/) || String(c).match(/^color\(srgb ([^)]+)\)$/);  // the two forms Chrome writes
+    if (!m) return 0;                                                               // transparent or unknown
+    const slash = m[1].split("/");                                                  // color(srgb r g b / a)
+    if (slash.length > 1) return Number(slash[1]);                                  // its alpha
+    const p = m[1].split(/[ ,]+/).filter(Boolean).map(Number);                      // rgb or rgba channels
+    return p.length > 3 ? p[3] : 1;                                                 // rgba's alpha, or opaque rgb
+  };
+  const covered = (r, el) => {                                                      // hidden under a fixed or sticky layer it is not part of
+    const top = document.elementFromPoint(Math.min(Math.max((r.left + r.right) / 2, 0), vw - 1), Math.min(Math.max((r.top + r.bottom) / 2, 0), vh - 1));  // what is drawn at its middle
+    if (!top || top === el || el.contains(top) || top.contains(el)) return false;   // itself
+    if (!pinned(top) || pinned(top).contains(el)) return false;                     // not a bar, or the text is part of it
+    for (let x = top; x && x !== document.documentElement; x = x.parentElement) {   // the cover's fills, from the point upward
+      if (x.contains(el)) return false;                                             // reached the text's own branch first: drawn over nothing opaque
+      if (fillAlpha(getComputedStyle(x).backgroundColor) >= 0.9) return true;       // an opaque fill above the text hides it
+    }
+    return false;                                                                   // glass all the way: the text shows through, so it counts as overlapping
+  };
   const visible = (el) => {                                                         // drawn and not hidden by a parent
     for (let a = el; a && a !== document.body; a = a.parentElement) {               // the element and each parent up to the body
       const cs = getComputedStyle(a);                                               // the styles in effect, inline or not
       if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false;  // hidden by this box or one above it
+      if (cs.clipPath === "inset(50%)" && a.getBoundingClientRect().width <= 1) return false;  // the screen-reader-only pattern (.sr): read aloud, never drawn
     }
     return true;                                                                    // nothing on the way up hides it
   };
@@ -50,7 +73,7 @@
       if (r.width < 1 || r.height < 1) continue;                                    // empty boxes at line ends
       out.texts++;                                                                  // how much was looked at, in lines
       const vis = shown(r, el);                                                     // what of it is on screen
-      if (vis) rects.push([vis, el]);                                               // kept for the overlap check
+      if (vis && !covered(vis, el)) rects.push([vis, el]);                          // kept for the overlap check, unless a bar hides it
       // spilling out of its own element's box
       if (r.right > own.right + 1.5 || r.left < own.left - 1.5) out.overflow.push({ what: "text outside its box", el: desc(el), px: Math.round(Math.max(r.right - own.right, own.left - r.left)) });
       for (let a = el; a && a !== document.documentElement; a = a.parentElement) { // boxes that cut what spills
@@ -87,7 +110,46 @@
       if (w > 2 && h > 2) out.overlap.push({ a: desc(ea), b: desc(eb), w: Math.round(w), h: Math.round(h) });  // more than a touching edge
     }
   }
-  const text = document.body.innerText;                                             // what a person reads
+  // contrast: each element that holds text, against the colours behind it
+  const rgba = (c) => {                                                             // a computed colour as channels 0-255 and alpha
+    let m = String(c).match(/rgba?\(([^)]+)\)/);                                   // rgb() and rgba()
+    if (m) { const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; }
+    m = String(c).match(/color\(srgb ([^)]+)\)/);                                    // color-mix() results: color(srgb r g b / a), channels 0-1
+    if (m) { const [rgb, a] = m[1].split("/"); const p = rgb.trim().split(/\s+/).map(Number); return { r: p[0] * 255, g: p[1] * 255, b: p[2] * 255, a: a === undefined ? 1 : Number(a) }; }
+    return null;                                                                    // transparent or unknown
+  };
+  const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };  // sRGB to linear light
+  const lum = (c) => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);     // relative luminance
+  const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });  // one layer over another
+  const desk = rgba(getComputedStyle(document.documentElement).backgroundColor) || { r: 255, g: 255, b: 255, a: 1 };  // the page's own colour
+  const behind = (el) => {                                                          // the colour under an element's text: its backgrounds up to an opaque one
+    const layers = [];                                                              // translucent layers on the way up
+    for (let a = el; a; a = a.parentElement) {                                      // the element and its parents
+      const c = rgba(getComputedStyle(a).backgroundColor);                          // this one's fill
+      if (c && c.a > 0) { layers.push(c); if (c.a >= 0.99) break; }                 // an opaque fill ends the walk
+    }
+    let col = layers.length && layers[layers.length - 1].a >= 0.99 ? layers.pop() : (desk.a >= 0.99 ? desk : { r: 255, g: 255, b: 255, a: 1 });  // the floor
+    while (layers.length) col = over(layers.pop(), col);                            // glass and tints composited, lowest first
+    return col;                                                                     // what the eye sees behind the text
+  };
+  const seen = new Set();                                                           // each element once
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);        // text nodes again
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {                               // each one
+    const el = n.parentElement;                                                     // its element
+    if (!n.nodeValue.trim() || !el || seen.has(el) || ["SCRIPT", "STYLE", "OPTION"].includes(el.tagName) || !visible(el)) continue;  // only drawn text, once
+    seen.add(el);                                                                   // measured
+    if (el.closest(".sheet, button:disabled, [aria-disabled='true'], [hidden], .sr") || el.closest("[inert]")) continue;  // print colours, disabled keys, hidden layers
+    const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;  // not drawn
+    const cs = getComputedStyle(el), fg = rgba(cs.color); if (!fg) continue;        // its colour
+    let op = 1; for (let a = el; a; a = a.parentElement) op *= Number(getComputedStyle(a).opacity);  // faded parents fade the text
+    const bg = behind(el), ink = over({ ...fg, a: fg.a * op }, bg);                 // the text as drawn over what is behind it
+    const L1 = lum(ink), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);  // the contrast ratio
+    const size = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700;       // large text needs less
+    const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;                   // WCAG AA
+    if (ratio < need - 0.02) out.contrast.push({ el: desc(el), ratio: Math.round(ratio * 100) / 100, need });  // too faint
+  }
+  let text = document.body.innerText;                                               // what a person reads
+  for (const f of document.querySelectorAll("textarea")) if (f.textContent) text = text.split(f.textContent).join(" ");  // the words being edited are the person's own, marks included
   const near = (i) => text.slice(Math.max(0, i - 30), i + 30).replace(/\s+/g, " ");  // the words around a finding, on one line
   // each kind of raw mark or placeholder, with its name
   for (const [re, what] of [[/==\S|\S==/, "=="], [/\*\*\S/, "**"], [/<\/?[a-z][a-z0-9]*[\s>/]/i, "a tag"], [/&(?:[a-z]+|#\d+);/i, "an entity"],

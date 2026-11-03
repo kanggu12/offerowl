@@ -1,0 +1,320 @@
+// Offerowl's panel, part 3: the views of the navigation besides the documents: the profile (your details, your files
+// and the facts read from them), the jobs (a posting, its fit line by line, and one action that tailors all three
+// documents), the interview studio's entry (the question board and the script cards) and the tracker (a board, a
+// timeline and reminders on this PC).
+"use strict";                                                                       // catches undeclared names and silent writes early
+
+// ---------------------------------------------------------------- the profile
+
+const saveDetails = debounce((fields) => act("/api/v1/details", { fields }), 700);  // typing saves on a pause
+function viewProfile(host) {                                                        // your details, your files, the facts
+  const c = S.facts.counts, d = S.details || {};                                    // the totals and the person's own fields
+  const field = (key, label, opt = {}) => h("label", { class: "field" + (opt.wide ? " wide" : "") }, h("span", { text: t(label) }),
+    (opt.area ? h("textarea", { "data-key": "d-" + key, rows: 3, oninput: (e) => saveDetails({ [key]: e.target.value }) }, d[key] || "")
+      : h("input", { "data-key": "d-" + key, type: opt.type || "text", value: d[key] || "", autocomplete: opt.auto || "off", oninput: (e) => saveDetails({ [key]: e.target.value }) })));
+  const reading = task("ingest").state === "running";                               // a reading runs now
+  const rows = S.facts.rows.filter((r) => UI.filter === "all" || (UI.filter === "todo" ? !r.status : UI.filter === "kept" ? r.status === "accepted" : r.status === "rejected"));
+  fill(host,
+    h("div", { class: "viewhead" }, h("h1", { text: t("Profile") }),
+      h("span", { class: "sub", text: t("{kept} kept, {todo} to confirm, {dropped} dropped", { kept: c.kept, todo: c.to_confirm, dropped: c.dropped }) })),
+    h("section", { class: "paper", style: "padding:18px 20px", "aria-label": t("Your details") },
+      h("div", { class: "card-h", style: "margin-bottom:12px" }, h("h3", { text: t("Your details") }), sentLine(false)),
+      h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
+        field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
+        field("headline", "Headline: one line on what you build and run", { wide: true }), field("intro", "Introduction", { wide: true, area: true }))),
+    h("section", { class: "glass", style: "padding:16px 18px;display:grid;gap:12px", "aria-label": t("Your files") },
+      h("div", { class: "card-h" }, h("h3", { text: t("Your files") }), sentLine(true),
+        h("span", { class: "hint", text: t("The text of each file goes to the agent to find facts; a profile file is read without it.") })),
+      dropZone(reading),
+      S.materials.length ? h("div", { class: "rows" }, S.materials.map((m) => h("div", { class: "ob-file" },
+        h("span", {}, h("b", { text: m.name }), " ", h("span", { class: "hint", text: materialState(m) })),
+        h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/materials/remove", { id: m.id }, t("Removed. Undo brings it back.")), text: t("Remove") })))) : null,
+      task("ingest").state === "error" ? band(task("ingest").error.code, { retry: () => act("/api/v1/materials/read", { ids: S.materials.map((m) => m.id) }) }) : null),
+    h("section", { class: "paper", "aria-label": t("Facts") },
+      h("div", { style: "padding:14px 20px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center" },
+        h("div", { class: "seg", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
+          h("button", { "aria-pressed": UI.filter === k ? "true" : "false", onclick: () => { UI.filter = k; render(); } }, t(w), " ", h("span", { class: "chip count", text: String(n) })))),
+        h("span", { class: "spacer", style: "flex:1" }),
+        h("button", { class: "btn", "aria-expanded": UI.factAdd ? "true" : "false", onclick: () => { UI.factAdd = !UI.factAdd; render(); }, text: UI.factAdd ? t("Close the form") : t("Add a fact") }),
+        c.to_confirm ? h("button", { class: "btn primary", onclick: () => act("/api/v1/facts/keep-all", {}, t("Kept. Undo takes them back.")), text: t("Keep the remaining {n}", { n: c.to_confirm }) }) : null),
+      UI.factAdd ? factForm() : null,
+      h("div", { class: "notebook rows" }, rows.length ? rows.map(factRow) : h("p", { class: "empty", text: UI.filter === "todo" ? t("Nothing left to confirm.") : t("No facts here yet.") }))));
+}
+function factForm() {                                                              // a fact typed by the person: its own evidence, kept at once
+  const kinds = ["role", "project", "education", "skill", "certificate", "award", "paper", "patent", "other"];  // the kinds the profile knows
+  const form = h("form", { class: "add-fact", "aria-label": t("Add a fact"), onsubmit: (e) => { e.preventDefault(); const f = e.target.elements;
+    act("/api/v1/facts/add", { kind: f.kind.value, title: f.title.value, org: f.org.value, period: f.period.value, statement: f.statement.value }, t("Added. Undo takes it back."))
+      .then((r) => { if (r) { UI.factAdd = false; forget("f-add-"); render(); } }); } },
+    h("p", { class: "hint", text: t("A fact you type is its own evidence: write what you did, as you would say it.") }),
+    h("div", { class: "details" },
+      h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": "f-add-kind" }, kinds.map((k) => h("option", { value: k, text: t(KIND[k]) })))),
+      h("label", { class: "field" }, h("span", { text: t("Title") }), h("input", { name: "title", "data-key": "f-add-title" })),
+      h("label", { class: "field" }, h("span", { text: t("Company or place") }), h("input", { name: "org", "data-key": "f-add-org" })),
+      h("label", { class: "field" }, h("span", { text: t("Period") }), h("input", { name: "period", "data-key": "f-add-period", placeholder: "2023.01 ~ 2023.09" })),
+      h("label", { class: "field wide" }, h("span", { text: t("What it says") }), h("textarea", { name: "statement", "data-key": "f-add-statement", rows: 3 }))),
+    h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the fact") })));
+  return form;                                                                      // under the filters
+}
+function materialState(m) {                                                         // a file's reading state in words
+  return { new: t("Waiting"), reading: t("Reading"), done: tn(m.facts || 0, "{n} fact", "{n} facts"), no_text: t("No text in this file"),
+    needs_agent: t("Needs the agent to read"), stopped: t("Stopped part way"), error: t("Not an Offerowl profile") }[m.state] || "";
+}
+function dropZone(reading) {                                                        // the place to drop files
+  const z = h("div", { class: "drop", role: "group", "aria-label": t("Add files") },
+    h("strong", { text: reading ? t("Reading your files…") : t("Drop your old resume, portfolio or notes here") }),
+    h("span", { class: "hint", text: t("PDF, Word, PowerPoint, pictures of pages, text, or an Offerowl profile") }),
+    h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
+      h("button", { class: "btn primary", disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
+      h("button", { class: "btn quiet", disabled: reading || null, onclick: () => act("/api/v1/example", {}), text: t("Try with an example person") })));
+  z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("over"); });   // a file held over it
+  z.addEventListener("dragleave", () => z.classList.remove("over"));                // moved away
+  z.addEventListener("drop", (e) => { e.preventDefault(); z.classList.remove("over"); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]); });  // dropped
+  return z;                                                                         // in the view
+}
+function factRow(r) {                                                               // one fact on the notebook page
+  const editing = UI.factEdit === r.cid;                                            // its edit form is open
+  const v = { ...r, ...(r.edit || {}) };                                            // with the person's edits
+  const kept = r.status === "accepted", dropped = r.status === "rejected";          // its state
+  const body = editing ? h("div", { style: "display:grid;gap:8px" },                 // the edit form
+    h("label", { class: "field" }, h("span", { text: t("Title") }), h("input", { "data-key": "f-title", value: v.title || "" })),
+    h("label", { class: "field" }, h("span", { text: t("Company or place") }), h("input", { "data-key": "f-org", value: v.org || "" })),
+    h("label", { class: "field" }, h("span", { text: t("Period") }), h("input", { "data-key": "f-period", value: v.period || "" })),
+    h("label", { class: "field" }, h("span", { text: t("What it says") }), h("textarea", { "data-key": "f-statement", rows: 3 }, v.statement || "")),
+    h("div", { class: "acts" }, h("button", { class: "btn primary small", onclick: () => saveFact(r.cid), text: t("Save") }),
+      h("button", { class: "btn small", onclick: () => { UI.factEdit = null; forget("f-"); render(); }, text: t("Cancel") })))
+    : [h("div", { class: "head" }, h("b", { text: v.title || v.statement || "" }), r.edited ? h("span", { class: "chip", text: t("Edited") }) : null),
+      (v.org || v.period) ? h("div", { class: "meta", text: [v.org, v.period].filter(Boolean).join(" · ") }) : null,
+      v.statement && v.statement !== v.title ? h("p", {}, marks(v.statement, "hl")) : null,
+      r.quote ? h("div", { class: "note" }, h("q", { text: r.quote.replace(/==/g, "") }), h("span", { class: "from", text: r.source && r.source.name ? t("From {file}", { file: r.source.name }) : t("Typed by you") })) : null];
+  return h("article", { class: "fact" + (dropped ? " dropped" : ""), "aria-label": `${t(KIND[r.kind] || "Other")}: ${v.title || ""}` },
+    h("span", { class: "kind", text: t(KIND[r.kind] || "Other") }), body,
+    editing ? null : h("div", { class: "acts" },
+      h("button", { class: "btn small", "aria-pressed": kept ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: kept ? "reset" : "keep" }), text: kept ? t("Kept") : t("Keep") }),
+      h("button", { class: "btn small", onclick: () => { UI.factEdit = r.cid; render(); }, text: t("Edit") }),
+      h("button", { class: "btn small" + (dropped ? "" : " danger"), "aria-pressed": dropped ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: dropped ? "reset" : "drop" }), text: dropped ? t("Dropped") : t("Drop") })));
+}
+function saveFact(cid) {                                                            // the edit form's fields to the server
+  const val = (k) => (document.querySelector(`[data-key="f-${k}"]`) || {}).value;  // one field's value
+  UI.factEdit = null; forget("f-");                                                 // the form closes
+  act("/api/v1/facts/decide", { cid, action: "edit", fields: { title: val("title"), org: val("org"), period: val("period"), statement: val("statement") } }, t("Saved. Undo takes it back."));
+}
+
+// ---------------------------------------------------------------- jobs
+
+function fitOf(jid) {                                                               // a job's fit, fetched once per revision
+  const key = `fit|${jid}|${rev()}`;                                                // per revision
+  if (!UI.docs[key]) getDoc(key, `/api/v1/jobs/${enc(jid)}/fit`);                   // fetched once
+  return UI.docs[key] || null;                                                      // null while it loads
+}
+function viewJobs(host) {                                                           // every job, the form, and the open one in detail
+  const jobs = S.jobs || [];                                                        // the jobs
+  const open = jobs.find((j) => j.id === (UI.jobOpen || S.job)) || null;            // the detail shown
+  fill(host,
+    h("div", { class: "viewhead" }, h("h1", { text: t("Jobs") }), h("span", { class: "sub", text: t("Paste a posting to see how your profile fits it") }),
+      h("span", { class: "spacer", style: "flex:1" }), h("button", { class: "btn" + (jobs.length ? "" : " primary"), onclick: () => { UI.adding = !UI.adding; render(); }, text: UI.adding ? t("Close the form") : t("Add a job") })),
+    (UI.adding || !jobs.length) ? jobForm() : null,
+    jobs.length ? h("div", { class: "jobgrid" }, jobs.map((j) => h("button", { class: "jobcard glass", "aria-current": open && open.id === j.id ? "true" : "false",
+      onclick: () => { UI.jobOpen = j.id; act("/api/v1/jobs/select", { job: j.id }); } },
+      open && open.id === j.id ? h("span", { class: "ribbon", "aria-hidden": "true" }) : null,
+      h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+      h("span", { class: "fitcount" }, h("span", { class: "chip", text: t("Fit {n}", { n: j.fit.score }) }), pill(stageCls(j.stage), t(STAGE[j.stage] || "Preparing")))))) : null,
+    open ? jobDetail(open) : null);
+}
+const WHERE = { skills: "Skills", summary: "Overview", strengths: "Strengths", education: "Education", lists: "Lists" };  // the profile's parts a fit line may cite
+function stageCls(stage) { return { preparing: "off", submitted: "pc", interview: "warn", result: "ok" }[stage] || "off"; }  // a stage's lamp
+function jobForm() {                                                                // paste a posting or a link
+  const form = h("form", { class: "paper", style: "padding:18px 20px;display:grid;gap:12px", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
+    h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false),
+      h("span", { class: "hint", text: t("The fit is worked out on this PC. Tailoring with the agent sends the posting.") })),
+    h("label", { class: "field" }, h("span", { text: t("The posting") }), h("textarea", { name: "posting", "data-key": "j-posting", rows: 8, placeholder: t("Paste the whole posting here") })),
+    h("label", { class: "field" }, h("span", { text: t("Or a link to it") }), h("input", { name: "url", "data-key": "j-url", type: "url", placeholder: "https://", inputmode: "url" })),
+    h("div", { class: "details" }, h("label", { class: "field" }, h("span", { text: t("Company (optional)") }), h("input", { name: "company", "data-key": "j-company" })),
+      h("label", { class: "field" }, h("span", { text: t("Role (optional)") }), h("input", { name: "role", "data-key": "j-role" }))),
+    h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the job") })));
+  return form;                                                                      // in the view
+}
+async function addJob(form) {                                                       // the form to the server
+  const v = (n) => form.elements[n].value.trim();                                   // one field
+  const r = await act("/api/v1/jobs", { posting: v("posting"), url: v("url"), company: v("company"), role: v("role") }, t("Added. Its fit is below."));
+  if (r && r.job) { UI.adding = false; UI.jobOpen = r.job; forget("j-"); render(); }  // the new job opens
+}
+function jobDetail(j) {                                                             // one job: its fit line by line, the gaps, and the tailor action
+  const f = fitOf(j.id);                                                            // its fit
+  const tk = task("tailor:" + j.id);                                                // the tailor task
+  const parts = tk.parts || {};                                                     // each document's state
+  const partView = (k, w) => {                                                      // one document's state in the tailor card
+    const st = parts[k] || (tk.state ? "waiting" : "");                             // its state
+    const lamp = { done: ["ok", "Done"], drafted: ["ok", "Drafted"], running: ["busy", "Working"], waiting: ["off", "Waiting"], needs_agent: ["ai", "Needs the agent"],
+      failed: ["bad", "Not made"], blocked: ["bad", "Blocked"], skipped: ["off", "Left out"], unavailable: ["off", "Not in this copy"] }[st];
+    return h("div", { class: "part well" }, h("b", { text: t(w) }), lamp ? pill(lamp[0], t(lamp[1])) : pill("off", t("Not started")));
+  };
+  const busy = tk.state === "running";                                              // tailoring now
+  return h("section", { class: "paper", style: "padding:20px;display:grid;gap:18px", "aria-label": t("Fit to {job}", { job: j.company || j.id }) },
+    h("div", { class: "fitrow" },
+      h("div", {}, h("div", { class: "hint", text: t("Fit") }), h("span", { class: "num", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, String(f ? f.score : "…"), h("small", { text: " / 100" }))),
+      f ? h("div", { class: "fitcount" }, ["strong", "weak", "none"].map((k) => h("span", { class: "pill " + RATING_CLS[k], text: t(RATING_COUNT[k], { n: f.counts[k] }) }))) : null,
+      h("p", { class: "hint", style: "flex:1 1 220px", text: t("Each line of the posting, rated by the evidence in your profile. Worked out on this PC by words; no agent is asked.") })),
+    h("div", { class: "tailor well" },
+      h("div", { class: "card-h" }, h("h3", { text: t("Tailor the resume, the cover letter and the interview kit") }), sentLine(S.agent.state === "ready")),
+      h("p", { class: "hint", text: S.agent.state === "ready" ? t("The agent orders your resume for this job, writes the cover letter and drafts a few interview scripts. Every sentence is checked against your evidence.")
+        : t("Without an agent the resume is ordered by the fit and the interview questions are listed; the cover letter needs the agent.") }),
+      h("div", { class: "parts" }, partView("resume", "Resume"), partView("cover", "Cover letter"), partView("interview", "Interview kit")),
+      busy ? h("p", { class: "hint", role: "status", text: t(STEP_WORDS[tk.step] || "Working") }) : null,
+      h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
+        h("button", { class: "btn primary", disabled: busy || j.locked || null, onclick: () => tailorJob(j.id), text: busy ? t("Tailoring…") : t("Tailor all three") }),
+        tk.state === "done" ? [h("button", { class: "btn", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("Open the resume") }),
+          h("button", { class: "btn", onclick: () => go("interview"), text: t("Open the interview") })] : null),
+      tk.state === "error" ? band(tk.error.code, { retry: () => tailorJob(j.id) }) : null),
+    f && f.lines.length ? h("div", {}, h("h3", { style: "margin-bottom:6px", text: t("The posting, line by line") }),
+      h("div", { class: "lines rows" }, f.lines.map((ln) => h("div", { class: "line" },
+        h("div", { style: "display:grid;gap:4px" }, pill(RATING_CLS[ln.rating], t(RATING[ln.rating])), ln.section ? h("span", { class: "sec", text: ln.section }) : null),
+        h("div", { class: "txt", text: ln.text }),
+        h("div", { class: "evs" }, ln.evidence.length ? ln.evidence.slice(0, 2).map((e) => h("div", { class: "note" }, h("q", { text: e.quote }),
+          h("span", { class: "from", text: [WHERE[e.where] ? t(WHERE[e.where]) : e.where, e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(" · ") })))
+          : h("span", { class: "hint", text: t("No evidence in your profile covers this line.") }),
+          ln.missing && ln.missing.length ? h("span", { class: "hint", text: t("Not shown anywhere: {words}", { words: ln.missing.join(", ") }) }) : null))))) :
+      f ? h("p", { class: "hint", text: t("Offerowl found no duty or requirement lines in this posting. Paste the part with the duties and requirements.") }) : null,
+    f && f.gaps.length ? h("div", { class: "band", style: "display:grid" }, h("b", { text: t("Gaps") }),
+      h("ul", { style: "margin:0;padding-left:18px" }, f.gaps.map((g) => h("li", { text: g }))),
+      h("span", { class: "hint", text: t("Add a fact to your profile if you have done this; the documents never claim what the evidence does not hold.") })) : null,
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
+      h("button", { class: "btn quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));
+}
+const STEP_WORDS = { queued: "Starting", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
+  typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", interview_kit: "Making the interview questions" };
+function tailorJob(jid) {                                                           // one action for all three documents
+  return act("/api/v1/jobs/tailor", { job: jid, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover, typeset: UI.typeset && !S.engine });
+}
+
+// ---------------------------------------------------------------- the interview studio's entry
+
+function boardOf(jid) {                                                             // the studio's board of a job, per revision
+  const key = `iv|${jid}|${docLang()}|${rev()}`;                                    // per revision
+  if (!UI.docs[key]) getDoc(key, `/api/v1/jobs/${enc(jid)}/interview?lang=${docLang()}`);  // fetched once
+  return UI.docs[key] || null;                                                      // null while it loads
+}
+function speech(text) {                                                             // a scripted line with its speech marks drawn as the interview view draws them
+  const thought = (part) => {                                                       // one thought: stress, the key phrase and breaths
+    const out = [];                                                                 // nodes
+    part.split(/(\s\/\s|==[^=]+==|\*\*[^*]+\*\*)/).forEach((p) => {                  // breath, key phrase, stress
+      if (p === " / ") out.push(" ", h("span", { class: "br", "aria-hidden": "true", text: "/" }), " ");  // a short breath: a faint slash
+      else if (/^==[^=]+==$/.test(p)) out.push(h("mark", { class: "hl", text: p.slice(2, -2) }));   // the key phrase
+      else if (/^\*\*[^*]+\*\*$/.test(p)) out.push(h("strong", { text: p.slice(2, -2) }));         // stress
+      else if (p) out.push(document.createTextNode(p));                             // plain words
+    });
+    return out;                                                                     // for the thought's line
+  };
+  const parts = String(text || "").split(/\s+\/\/\s*/).filter((p) => p.trim());     // ' // ' ends a thought
+  return parts.length > 1 ? parts.map((p) => h("span", { class: "th" }, thought(p))) : thought(parts[0] || "");  // a line per thought
+}
+const COVERAGE = { strong: "A script answers it", weak: "A script answers part of it", none: "No script yet" };  // a question's lamp, in words
+function viewInterview(host) {                                                      // the question board and the script cards
+  const j = job();                                                                  // the job in view
+  if (!j) return fill(host, h("div", { class: "viewhead" }, h("h1", { text: t("Interview") })),
+    h("div", { class: "empty glass" }, h("h3", { text: t("An interview kit is made for one job") }), h("button", { class: "btn primary", onclick: () => go("jobs"), text: t("Add a job") })));
+  const b = boardOf(j.id);                                                          // its board
+  const head = h("div", { class: "viewhead" }, h("h1", { text: t("Interview") }), h("span", { class: "sub", text: j.company || j.role || j.id }),
+    h("span", { class: "spacer", style: "flex:1" }),
+    b && b.ready ? [h("button", { class: "btn", onclick: () => openKit(j.id, ""), text: t("Open the search view") }),
+      b.practice && b.practice.available ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice"), text: t("Practice") }) : null,
+      b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue"), text: t("Cue cards to print") }) : null] : null);
+  if (!b) return fill(host, head, h("div", { class: "empty glass" }, h("p", { text: t("Reading the interview kit…") })));
+  if (!b.ready) return fill(host, head, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
+    h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
+    h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }),
+      h("button", { class: "btn", onclick: () => tailorJob(j.id), text: t("Tailor all three") }))));
+  fill(host, head,
+    h("p", { class: "hint", text: t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts }) }),
+    h("div", { class: "qboard" }, b.categories.map((c) => h("section", { class: "qcol glass", "aria-label": t(CATEGORY[c.kind] || c.kind) },
+      h("div", { class: "card-h" }, h("h3", { text: t(CATEGORY[c.kind] || c.kind) }), h("span", { class: "chip count", text: String(c.questions.length) })),
+      h("ol", {}, c.questions.slice(0, 8).map((q) => h("li", {}, h("span", { class: "pill " + (RATING_CLS[q.coverage] || "off") }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
+        h("span", { text: (docLang() === "en" ? q.ask_en : q.ask_ko) || q.text })))),
+      c.questions.length > 8 ? h("span", { class: "hint", text: t("and {n} more in the search view", { n: c.questions.length - 8 }) }) : null))),
+    b.scripts.length ? h("h2", { style: "font-size:var(--fs-lg);margin-top:6px", text: t("Script cards") }) : null,
+    b.scripts.length ? h("div", { class: "scripts" }, b.scripts.slice(0, 12).map((s) => h("article", { class: "script paper", "aria-label": s.title_en || s.title_ko },
+      h("div", {}, h("div", { class: "t-en", text: s.title_en || s.title_ko }), s.title_en && s.title_ko ? h("div", { class: "t-ko", text: s.title_ko }) : null,
+        s.draft ? h("span", { class: "chip ai", text: t("Draft by the agent") }) : null),
+      s.key ? h("p", { class: "key" }, h("b", { text: t("Key") + " " }), speech(s.key)) : null,
+      s.turns.map((tn) => h("div", { class: "turn " + tn.who }, h("span", { class: "who", text: tn.who === "me" ? t("You") : t("Interviewer") }),
+        h("span", { class: "en" }, speech(tn.en)), tn.ko ? h("span", { class: "ko", text: tn.ko.replace(/\*\*|==/g, "") }) : null))))) :
+      h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Tailor the job to let the agent draft scripts for the questions no script covers.") : t("Scripts are written by the agent. Turn it on to draft them.") })));
+}
+async function openKit(jid, hash) {                                                 // the kit's own page, started when nothing answers there
+  const r = await act("/api/v1/interview/start", { job: jid });                     // started (or already up)
+  if (!r || !r.started) { toast(t("The interview kit could not start.")); return; }
+  const key = `iv|${jid}|${docLang()}|${rev()}`; delete UI.docs[key];               // its address may have changed
+  const b = await getDoc(key, `/api/v1/jobs/${enc(jid)}/interview?lang=${docLang()}`);  // the board with the address
+  const url = (b && b.search && b.search.url) || "";                                // the kit's address
+  if (url) window.open(url.replace(/\/$/, "/") + (hash === "cue" ? "cue" : hash), "_blank", "noopener");  // a tab of its own
+}
+
+// ---------------------------------------------------------------- the tracker
+
+function viewTracker(host) {                                                        // the board, the timeline and the reminders
+  const jobs = S.jobs || [];                                                        // every card
+  const modes = h("div", { class: "seg", "aria-label": t("View") }, [["board", "Board"], ["timeline", "Timeline"]].map(([k, w]) =>
+    h("button", { "aria-pressed": UI.trackMode === k ? "true" : "false", onclick: () => { UI.trackMode = k; render(); }, text: t(w) })));
+  const head = h("div", { class: "viewhead" }, h("h1", { text: t("Tracker") }), h("span", { class: "sub", text: tn(jobs.length, "{n} application", "{n} applications") }), h("span", { class: "spacer", style: "flex:1" }), modes);
+  if (!jobs.length) return fill(host, head, h("div", { class: "empty glass" }, h("h3", { text: t("Your applications appear here") }), h("button", { class: "btn primary", onclick: () => go("jobs"), text: t("Add a job") })));
+  fill(host, head, S.due.length ? h("div", { class: "band info", role: "status" }, h("p", { text: t("Due now: {list}", { list: S.due.map((d) => `${d.name}: ${d.text}`).join("; ") }) })) : null,
+    UI.trackMode === "board" ? trackBoard(jobs) : trackTimeline(), reminders(jobs));
+}
+function trackBoard(jobs) {                                                         // four columns of cards
+  return h("div", { class: "board" }, (S.stages || []).map((st) => {
+    const col = h("section", { class: "col glass", "aria-label": t(STAGE[st]), "data-stage": st },
+      h("div", { class: "card-h" }, h("h3", { text: t(STAGE[st]) }), h("span", { class: "chip count", text: String(jobs.filter((j) => j.stage === st).length) })),
+      jobs.filter((j) => j.stage === st).map((j) => h("article", { class: "tcard paper", draggable: "true", "data-job": j.id, "aria-label": j.company || j.role || j.id,
+        ondragstart: (e) => e.dataTransfer.setData("text/plain", j.id) },
+        h("span", { class: "co", text: j.company || j.role || j.id }),
+        h("span", { class: "when", text: t("Since {date}", { date: (j.dates || {})[st] || j.created || "" }) }),
+        h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `b-${j.id}-next`, value: j.next || "",
+          oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) })),
+        st !== "result" ? h("button", { class: "btn small", onclick: () => act("/api/v1/tracker/next", { job: j.id }), text: t("Move to {stage}", { stage: t(STAGE[S.stages[S.stages.indexOf(st) + 1]]) }) }) : null)));
+    col.addEventListener("dragover", (e) => { e.preventDefault(); col.classList.add("over"); });      // a card held over it
+    col.addEventListener("dragleave", () => col.classList.remove("over"));          // moved away
+    col.addEventListener("drop", (e) => { e.preventDefault(); col.classList.remove("over"); act("/api/v1/tracker/edit", { job: e.dataTransfer.getData("text/plain"), stage: st }); });  // dropped
+    return col;                                                                     // one column
+  }));
+}
+function trackTimeline() {                                                          // every dated step, oldest first
+  const tl = [];                                                                    // from the jobs' dates and reminders
+  for (const j of S.jobs) {                                                         // each job
+    for (const st of S.stages) if ((j.dates || {})[st]) tl.push({ at: j.dates[st], kind: "stage", name: j.company || j.role || j.id, text: t(STAGE[st]) });
+    for (const r of j.reminders || []) tl.push({ at: r.at, kind: "reminder", name: j.company || j.role || j.id, text: r.text, done: r.done,
+      due: S.due.some((d) => d.job === j.id && d.id === r.id) });
+  }
+  tl.sort((a, b) => String(a.at).localeCompare(String(b.at)));                      // by date
+  return h("ol", { class: "timeline paper rows", style: "list-style:none;margin:0" }, tl.map((e) => h("li", { class: "tl " + e.kind + (e.due ? " due" : "") },
+    h("time", { text: String(e.at).replace("T", " ") }), h("i", { "aria-hidden": "true" }),
+    h("span", {}, h("b", { text: e.name + " " }), e.kind === "reminder" ? h("span", { class: "chip pc", text: e.done ? t("Done") : e.due ? t("Due") : t("Reminder") }) : null, " ", e.text))));
+}
+function reminders(jobs) {                                                          // add a reminder; let the PC show them
+  const form = h("form", { onsubmit: (e) => { e.preventDefault(); const f = e.target; const at = f.elements.day.value + (f.elements.time.value ? "T" + f.elements.time.value : "");
+    act("/api/v1/reminders", { job: f.elements.job.value, at, text: f.elements.text.value }, t("Reminder kept.")).then((r) => { if (r) forget("r-text"); }); } },
+    h("label", { class: "field" }, h("span", { text: t("What") }), h("input", { name: "text", "data-key": "r-text", placeholder: t("Reply to the invitation") })),
+    h("label", { class: "field" }, h("span", { text: t("Job") }), h("select", { name: "job", "data-key": "r-job" }, jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: j.company || j.role || j.id })))),
+    h("label", { class: "field" }, h("span", { text: t("Day") }), h("input", { name: "day", type: "date", "data-key": "r-day", value: S.today })),
+    h("label", { class: "field" }, h("span", { text: t("Time") }), h("input", { name: "time", type: "time", "data-key": "r-time" })),
+    h("button", { class: "btn primary", type: "submit", text: t("Remind me") }));
+  const perm = typeof Notification === "undefined" ? "unsupported" : Notification.permission;  // can this browser show notifications
+  return h("section", { class: "remind glass", "aria-label": t("Reminders") },
+    h("div", { class: "card-h" }, h("h3", { text: t("Reminders") }), sentLine(false)),
+    form,
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center" },
+      perm === "default" ? h("button", { class: "btn small", onclick: () => Notification.requestPermission().then(() => render()), text: t("Show reminders as notifications on this PC") }) : null,
+      perm === "granted" ? h("span", { class: "pill ok", text: t("Notifications are on") }) : null,
+      h("a", { class: "btn small", href: "/api/v1/reminders.ics", download: "offerowl-reminders.ics", text: t("Add them to your calendar") })),
+    jobs.some((j) => (j.reminders || []).length) ? h("div", { class: "rows" }, jobs.flatMap((j) => (j.reminders || []).map((r) => h("div", { class: "remrow" },
+      h("span", {}, h("b", { text: (j.company || j.role || j.id) + " " }), r.text, " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
+      h("span", { style: "display:flex;gap:6px" }, h("button", { class: "btn small", "aria-pressed": r.done ? "true" : "false", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, done: !r.done }), text: r.done ? t("Done") : t("Mark done") }),
+        h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, remove: true }), text: t("Remove") })))))) : null);
+}
+function notifyDue() {                                                              // due reminders as the browser's notifications, once each
+  if (!S || typeof Notification === "undefined" || Notification.permission !== "granted") return;  // only when allowed
+  for (const d of S.due || []) {                                                    // each due reminder
+    const key = `${d.job}:${d.id}`;                                                 // its identity
+    if (UI.notified[key]) continue;                                                 // shown already
+    UI.notified[key] = true;                                                        // once
+    try { new Notification("Offerowl", { body: `${d.name}: ${d.text}`, tag: key }); } catch (_) { /* a browser without the constructor */ }
+  }
+}

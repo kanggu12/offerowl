@@ -1,6 +1,8 @@
-"""The panel's long tasks, each in a thread of its own: reading material (src/ingest.py), the posting analysis
-(src/draft.py task_jd), the English profile (src/draft.py task_translate), making the documents (src/resume.py's
-build, build_deck and the generic checks), and the cover letter and interview kit when those modules exist.
+"""The API's long tasks, each in a thread of its own: reading material (src/ingest.py), the posting analysis
+(src/draft.py task_jd, or the fit by words without an agent), the English profile (src/draft.py task_translate), making
+the typeset documents (src/resume.py's build, build_deck and the generic checks), the cover letter (src/cover.py, called
+in this process), the interview kit (src/interview, in this process), tailoring all three for a job at once, and
+regenerating one sentence from its evidence.
 
 A task's state is kept in memory for the panel to show: running with its current step, done with its result, or an
 error with a code the panel words in either language and one fix. Long engine output goes to the panel's log, never
@@ -28,7 +30,8 @@ from .facts import FACT_FILES, Facts, problems  # noqa: E402  facts and the prof
 from .workspace import Workspace, read_json, today, write_json  # noqa: E402  files
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
-INTERVIEW_URL = "http://127.0.0.1:8796/"  # the interview kit's own server (docs/APP.md)
+INTERVIEW_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the interview kit's own port (docs/APP.md); tests pick a free one
+INTERVIEW_URL = f"http://127.0.0.1:{INTERVIEW_PORT}/"  # the interview kit's own server
 THEMES = ("navy", "teal", "mono")  # src/themes.json's packs
 LANGS = ("ko", "en")  # the editions
 
@@ -100,7 +103,7 @@ class Tasks:
         self.model_lock = threading.Lock()  # one model task at a time: the backend is set in the environment
         self.render_lock = threading.Lock()  # one rendering at a time: it is the heavy part
         self.standin = None  # the stand-in server, started when the stand-in backend is used
-        self.interview_proc: subprocess.Popen | None = None  # an interview kit started from the panel
+        self.interview_srv = None  # the interview kit's server, when this API started it
         self.interview_job = ""  # the job it serves
 
     # ------------------------------------------------------------------ bookkeeping
@@ -181,7 +184,7 @@ class Tasks:
                 log.warning("profile %s unreadable: %s", m["id"], exc)  # the reason for the log
                 self.ws.update_material(m["id"], state="error", error="profile_invalid")  # the page names the problem and offers removal
         texts, paths = {}, []  # converted text per file, files that have text
-        self._set("ingest", step="reading_files")  # the pill's step text
+        self._set("ingest", step="reading_files")  # the step the page shows
         for m in files:  # turn each file into text first: empty ones need no agent
             p = self.ws.material_path(m)  # its file
             try:
@@ -232,25 +235,28 @@ class Tasks:
 
     def _analyze(self, job_id: str) -> None:
         import draft  # src/draft.py
+        from . import fit  # the fit by words
         key = f"analyze:{job_id}"  # this task
         posting = (self.ws.job_dir(job_id) / "posting.md").read_text(encoding="utf-8")  # the posting
         prof = self.facts.profile()  # the profile as it is now
-        self._set(key, step="asking_agent")  # the pill's step text
+        self._set(key, step="asking_agent")  # the step the page shows
+        cfg, by = None, "words"  # the agent's plan when it answers, else the words
         with self.model_lock:  # one model task at a time
-            if self.backend() == "none":  # no agent: say so without calling anything
-                self._set(key, state="error", error={"code": "agent_unavailable"})  # the band offers to turn the agent on
-                return  # nothing else to do
-            try:
-                cfg, steps = draft.task_jd(prof, posting)  # skill groups first, strengths back, project order
-            except draft.Stopped as exc:  # the agent stopped or was never there
-                log.info("analysis stopped: %s", exc)  # the reason for the log
-                self._set(key, state="error", error={"code": "agent_unavailable"})  # the same band as with no agent
-                return  # nothing else to do
+            if self.backend() != "none":  # an agent is on: it picks what the job needs
+                try:
+                    cfg, steps = draft.task_jd(prof, posting)  # skill groups first, strengths back, project order
+                    by = "agent"  # made by the agent
+                except draft.Stopped as exc:  # the agent stopped or was never there: the words still give an order
+                    log.info("analysis stopped, words instead: %s", exc)  # the reason for the log
+                    cfg = None  # fall back below
+        if cfg is None:  # no agent, or it stopped: the fit by words orders the resume
+            self._set(key, step="matching_words")  # the step the page shows
+            cfg = fit.plan_by_words(prof, fit.compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates()))  # no model
         plan = {k: cfg.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder") if cfg.get(k)}  # what the build uses
-        plan.update(at=today(), profile=file_hash(self.ws.path("profile", "profile.json")))  # when, from which profile
+        plan.update(at=today(), profile=file_hash(self.ws.path("profile", "profile.json")), by=by)  # when, from which profile, by whom
         with self.ws.change({"code": "undo_analysis"}, [f"jobs/{job_id}/plan.json"]):  # undo takes the analysis back
             write_json(self.ws.job_dir(job_id) / "plan.json", plan)  # saved with the job
-        self._set(key, state="done", step="", result={k: plan.get(k) for k in ("skillsFocus", "projectOrder")})  # the step card shows these two
+        self._set(key, state="done", step="", result={k: plan.get(k) for k in ("skillsFocus", "projectOrder", "by")})  # the page shows these
 
     # ------------------------------------------------------------------ the English profile
 
@@ -262,7 +268,7 @@ class Tasks:
         import draft  # src/draft.py
         src = self.ws.path("profile", "profile.json")  # the Korean profile
         prof = self.facts.profile()  # as it is now
-        self._set("translate", step="asking_agent")  # the pill's step text
+        self._set("translate", step="asking_agent")  # the step the page shows
         with self.model_lock:  # one model task at a time
             if self.backend() == "none":  # no agent: say so without calling
                 self._set("translate", state="error", error={"code": "agent_unavailable"})  # the band offers to turn the agent on
@@ -279,8 +285,18 @@ class Tasks:
         kept = sum(1 for s in steps if s.get("kept"))  # fields translated
         self._set("translate", state="done", step="", result={"fields": kept, "skipped": len(steps) - kept})  # how many fields made it through the checks
 
+    def profile_lang(self) -> str:
+        """The language the profile itself is written in: Korean when Hangul makes up a fair share of its text."""
+        text = json.dumps(self.facts.profile(), ensure_ascii=False)  # every word of it
+        han = sum(1 for ch in text if "\uac00" <= ch <= "\ud7a3")  # Hangul syllables
+        latin = sum(1 for ch in text if ch.isascii() and ch.isalpha())  # Latin letters
+        return "ko" if han * 3 >= latin * 0.5 and han > 20 else "en"  # a syllable carries more than a letter
+
     def english_profile(self) -> Path | None:
-        """The English profile when it was made from the profile as it is now, else None."""
+        """The English profile when it was made from the profile as it is now, else None. A profile written in English
+        is its own English profile."""
+        if self.profile_lang() == "en":  # nothing to translate
+            return self.ws.path("profile", "profile.json")  # the profile itself
         p = self.ws.path("profile", "profile.en.json")  # the translation
         if not p.is_file():  # never translated
             return None  # the English edition must ask for it
@@ -302,7 +318,7 @@ class Tasks:
         return self.start("setup", self._setup)  # one install at a time
 
     def _setup(self) -> None:
-        self._set("setup", step="installing")  # the pill's step text
+        self._set("setup", step="installing")  # the step the page shows
         env = {**os.environ, "OFFEROWL_NET": "1"}  # run.sh opens the network for this alone
         cmd = ["npm", "ci"] if Path("/.dockerenv").exists() else [str(ROOT / "run.sh"), "npm", "ci"]  # in the container
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env, timeout=900)  # npm ci
@@ -349,9 +365,9 @@ class Tasks:
         shutil.copyfile(src, out_dir / "profile.json")  # the profile it was made from (the lock freezes it too)
         with self.render_lock:  # one rendering at a time
             try:
-                self._set(key, step="typesetting_resume")  # the pill's step text
+                self._set(key, step="typesetting_resume")  # the step the page shows
                 pdf = resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # docx and PDF
-                self._set(key, step="printing_deck")  # the pill's step text
+                self._set(key, step="printing_deck")  # the step the page shows
                 deck = resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # 16:9 deck PDF
             except SystemExit as exc:  # resume.py stops with the tool's output
                 text = str(exc)  # its output
@@ -359,9 +375,9 @@ class Tasks:
                 code = "needs_translation" if re.search(r"언어|\ben\b", clean_reason(text)) and lang == "en" else "build_failed"  # an English edition missing its English text
                 self._set(key, state="error", error={"code": code, "detail": clean_reason(text)})  # the cleaned reason, never a path
                 return  # nothing else to do
-            self._set(key, step="checking")  # the pill's step text
+            self._set(key, step="checking")  # the step the page shows
             issues, notes = self._check(str(out_dir / "profile.json"), pdf, deck, max_pages)  # the generic checks
-            self._set(key, step="previews")  # the pill's step text
+            self._set(key, step="previews")  # the step the page shows
             for f in ("resume.pdf", "resume.docx", "deck.pdf"):  # the last edition's files go first
                 (out_dir / f).unlink(missing_ok=True)  # an old file must never pass for a new one
             shutil.copyfile(pdf, out_dir / "resume.pdf")  # the resume
@@ -373,9 +389,9 @@ class Tasks:
             slides = self._previews(out_dir / "deck.pdf", out_dir / "preview", "d", 80)  # deck slides
         (out_dir / "cover.pdf").unlink(missing_ok=True)  # the last letter never stands for this edition's
         if with_cover and self.cover_available():  # the letter needs its own step text
-            self._set(key, step="writing_cover")  # the pill's step text
+            self._set(key, step="writing_cover")  # the step the page shows
         cover = self._cover(job_id, lang, out_dir) if with_cover else None  # the cover letter, when that module exists
-        info = {"lang": lang, "theme": theme, "pages": pages, "slides": slides, "issues": issues, "notes": notes,  # what the step card and the notebook show
+        info = {"lang": lang, "theme": theme, "pages": pages, "slides": slides, "issues": issues, "notes": notes,  # what the inspector and the canvas show
                 "at": time.strftime("%Y-%m-%d %H:%M"), "profile": file_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile (stale editions are marked)
                 "maxPages": max_pages, "cover": cover}  # what the panel shows
         write_json(out_dir / "build.json", info)  # kept with the edition
@@ -396,7 +412,7 @@ class Tasks:
         return issues, notes  # defects and notes
 
     def _previews(self, pdf: Path, folder: Path, prefix: str, dpi: int) -> int:
-        """One PNG per page (r-1.png, d-1.png ...) for the notebook. Returns the number of pages."""
+        """One PNG per page (r-1.png, d-1.png ...) for the canvas's typeset view. Returns the number of pages."""
         folder.mkdir(parents=True, exist_ok=True)  # the edition's preview folder
         for old in folder.glob(f"{prefix}-*.png"):  # the last edition's pages go
             old.unlink()  # pages of an older edition
@@ -424,30 +440,45 @@ class Tasks:
         """The cover letter module (src/cover.py) is in this copy."""
         return (ROOT / "src" / "cover.py").is_file()  # present only once that module is in this copy
 
-    def _cover(self, job_id: str, lang: str, out_dir: Path) -> dict | None:
-        """The cover letter of this edition through src/cover.py's own `run` command (plan, draft, build, check), when
-        that module exists. Drafting needs the agent: without one the letter is not made and the panel says so."""
+    def _cover(self, job_id: str, lang: str, out_dir: Path, render: bool = True) -> dict | None:
+        """The cover letter of this edition through src/cover.py's own steps (plan, draft, then build and check when
+        the typesetting can run), called in this process. Drafting needs the agent: without one the letter is not
+        made and the panel says so. Returns {state, pages, issues} or None when the module is not in this copy."""
         if not self.cover_available():  # no module: nothing to show
             return None  # not in this version
+        import cover  # src/cover.py
         cdir = out_dir / "cover"  # the letter's own files
-        shutil.rmtree(cdir, ignore_errors=True)  # the last letter goes first
-        cdir.mkdir(parents=True)  # a fresh folder for this letter
-        job = {"out": "owl_cover_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang, "lang": lang,  # its own output name, apart from the resume's
-               "theme": read_json(out_dir / "job.json", {}).get("theme", "navy")}  # the letter's render settings
-        write_json(cdir / "job.json", job)  # cover.py's build reads it
-        with self.model_lock:  # drafting asks the model (cover.py run reads the company and role from the posting itself)
+        profile, posting = str(out_dir / "profile.json"), str(self.ws.job_dir(job_id) / "posting.md")  # its inputs
+        with self.model_lock:  # drafting asks the model (cover.py reads the company and role from the posting itself)
             backend = self.backend()  # which agent
-            cmd = [sys.executable, str(ROOT / "src" / "cover.py"), "run", str(out_dir / "profile.json"),  # plan, draft, build and check in a row
-                   str(self.ws.job_dir(job_id) / "posting.md"), "--dir", str(cdir), "--backend", backend, "--job", str(cdir / "job.json")]  # the posting, the folder, the agent, the render settings
-            env = {**os.environ, "OFFEROWL_LANG": lang}  # its messages in the edition's language (the log only)
-            try:
-                r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=900, env=env)  # the four steps
-            except subprocess.TimeoutExpired:  # a stuck run must not hold the build
-                return {"state": "failed"}  # the page says it was not made
-        log.info("cover %s: exit %s %s", job_id, r.returncode, (r.stdout + r.stderr)[-2000:])  # for the log only
+            if backend == "none":  # no agent: no new letter, and an earlier draft stays as it is
+                return {"state": "needs_agent"}  # the page offers to turn the agent on
+            shutil.rmtree(cdir, ignore_errors=True)  # the last letter goes, now that a new one will be written
+            cdir.mkdir(parents=True)  # a fresh folder for this letter
+            job = {"out": "owl_cover_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang, "lang": lang,  # its own output name, apart from the resume's
+                   "theme": read_json(out_dir / "job.json", {}).get("theme", "navy")}  # the letter's render settings
+            write_json(cdir / "job.json", job)  # cover.py's build reads it
+            steps = [["plan", profile, posting, "-o", str(cdir / "plan.json"), "--backend", backend, "--lang", lang],  # the posting's duties to evidence
+                     ["draft", profile, str(cdir / "plan.json"), "-o", str(cdir / "cover.json"), "--backend", backend]]  # paragraphs with evidence ids
+            if render and not self.engine_ready():  # the typesetting can run here
+                steps += [["build", profile, str(cdir / "cover.json"), "--job", str(cdir / "job.json")],  # DOCX and PDF
+                          ["check", profile, str(cdir / "cover.json"), "--pdf", str(cdir / "cover.pdf"), "--json", str(cdir / "check.json")]]  # its checks
+            for st in steps:  # in order, as cover.py's own run command does
+                try:
+                    rc = cover.main(st)  # the command line's entry, in this process
+                except SystemExit as exc:  # a step that stops with a message
+                    log.info("cover %s %s stopped: %s", job_id, st[0], exc)  # for the log only
+                    rc = 2  # treated as a stop
+                except Exception:  # a bug in a step: logged, the letter is not made
+                    log.exception("cover %s %s failed", job_id, st[0])  # the trace for the log
+                    rc = 2  # treated as a stop
+                if rc not in (0, 1) or (st[0] != "check" and rc == 2):  # the same rule as cover.py run
+                    break  # later steps cannot go on
+        if not (cdir / "cover.json").is_file():  # no draft came out
+            return {"state": "failed"}  # the page says it was not made
         pdf = cdir / "cover.pdf"  # where its build writes
-        if not pdf.is_file():  # no PDF came out
-            return {"state": "needs_agent" if backend == "none" else "failed"}  # no model to write it, or it failed
+        if not pdf.is_file():  # drafted, not typeset (no typesetting here)
+            return {"state": "drafted", "pages": 0, "issues": []}  # the canvas still shows the letter
         shutil.copyfile(pdf, out_dir / "cover.pdf")  # beside the resume
         n = self._previews(out_dir / "cover.pdf", out_dir / "preview", "c", 110)  # its pages
         chk = read_json(cdir / "check.json", {})  # {ok, checks: [{key, status, detail}]}
@@ -459,38 +490,193 @@ class Tasks:
         """The interview kit (src/interview/) is in this copy."""
         return (ROOT / "src" / "interview").is_dir()  # present only once that module is in this copy
 
+    def interview_url(self) -> str:
+        """The interview kit's own address: the port this API bound it to, else the usual one."""
+        if self.interview_srv is not None:  # started here: its real port (a test's free port)
+            return f"http://127.0.0.1:{self.interview_srv.server_address[1]}/"  # where it answers
+        return INTERVIEW_URL  # set once from OFFEROWL_INTERVIEW_PORT
+
     @staticmethod
     def interview_up() -> bool:
         """The interview kit answers on its own port."""
         try:
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # local: no proxy
-            with opener.open(INTERVIEW_URL, timeout=1.5) as r:  # a quick look: the step card waits on it
+            with opener.open(INTERVIEW_URL, timeout=1.5) as r:  # a quick look: the page waits on it
                 return r.status < 500  # any answer below 500 is a running server
         except OSError:  # nothing listens there
             return False  # not up
 
     def start_interview(self, job_id: str) -> bool:
-        """Start the interview kit's search view for this job on its own port, through its own command
-        (`src/interview/cli.py serve --job <workspace>/jobs/<job> --port 8796`), when nothing answers there. One the
-        panel started for another job is stopped first. False when this copy has no interview kit to start."""
-        cli = ROOT / "src" / "interview" / "cli.py"  # the kit's command
-        if not cli.is_file():  # no kit in this copy
-            return False  # nothing to start
-        mine = self.interview_proc is not None and self.interview_proc.poll() is None  # started by this panel
-        if mine and self.interview_job != job_id:  # it serves another job: start it again for this one
-            self.interview_proc.terminate()  # it serves another job
-            self.interview_proc.wait(10)  # the port must be free again
-            mine = False  # start a new one below
-        elif mine or self.interview_up():  # running (ours for this job, or someone else's)
+        """Serve the interview kit's search view for this job on its own port, in this process (a thread), when
+        nothing answers there. One this API started for another job is stopped first. False when this copy has no
+        interview kit, or the job has none yet."""
+        if not self.interview_available() or not (self.ws.job_dir(job_id) / "interview").is_dir():  # nothing to serve
+            return False  # the studio offers to make the kit first
+        if self.interview_srv is not None and self.interview_job != job_id:  # it serves another job
+            self.interview_srv.shutdown()  # stops its loop
+            self.interview_srv.server_close()  # frees the port
+            self.interview_srv = None  # start a new one below
+        if self.interview_srv is not None or self.interview_up():  # running (ours for this job, or someone else's)
             return True  # nothing to start
-        paths = [str(ROOT / "src"), str(ROOT)] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])  # its imports
-        env = {**os.environ, "PYTHONPATH": os.pathsep.join(paths)}  # the kit imports from src/ and the root
-        cmd = [sys.executable, str(cli), "serve", "--job", str(self.ws.job_dir(job_id)), "--port", INTERVIEW_URL.rsplit(":", 1)[1].strip("/")]  # the kit's own serve command on its own port
-        log.info("starting the interview kit for %s", job_id)  # for the log
-        self.interview_proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL,  # on its own, its output not kept
-                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # on its own
-        self.interview_job = job_id  # which job it serves
+        from interview import server as iv  # src/interview/server.py
+        from interview.job import Job  # the kit's job folder
+        try:
+            srv, _ = iv.make_server(Job(self.ws.job_dir(job_id)), port=INTERVIEW_PORT)  # bound now
+        except (OSError, SystemExit) as exc:  # the port is taken, or the kit is unreadable
+            log.warning("interview kit for %s did not start: %s", job_id, exc)  # for the log
+            return False  # the page says it did not start
+        threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True, name="interview").start()  # in the background
+        self.interview_srv, self.interview_job = srv, job_id  # remembered, to stop or reuse
+        log.info("interview kit for %s on %s", job_id, INTERVIEW_URL)  # for the log
         return True  # started
+
+    # ------------------------------------------------------------------ tailoring, the interview kit, regeneration
+
+    def edition_inputs(self, job_id: str, lang: str, theme: str = "navy", max_pages: int = 3) -> Path | str:
+        """Write an edition's profile.json and job.json (what the typesetting and the cover letter read). Returns the
+        edition's folder, or an error code: a name or email missing, or the English profile not made."""
+        bad = problems(self.facts.profile())  # what stops a resume
+        if bad:  # a name, an email or a job is missing
+            return bad[0]  # the band names the first one
+        src = self.ws.path("profile", "profile.json") if lang == "ko" or self.profile_lang() == "en" else self.english_profile()  # the profile of this language
+        if src is None:  # no English profile of this profile yet
+            return "needs_translation"  # the band offers to translate
+        out_dir = self.build_dir(job_id, lang)  # where this edition goes
+        out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
+        plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
+        name = "owl_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang  # the engine's output name
+        cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": "default",  # what generic_form.js and generic_deck.js read
+               **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
+        write_json(out_dir / "job.json", cfg)  # kept with the edition
+        shutil.copyfile(src, out_dir / "profile.json")  # the profile it was made from (the lock freezes it too)
+        return out_dir  # ready for the cover letter and the typesetting
+
+    def tailor(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, typeset: bool = False) -> bool:
+        """One action for a job: the resume ordered for it, the cover letter drafted from the same plan, and the
+        interview kit's question map (task "tailor:<job>"). `typeset` also makes the PDFs when the typesetting can run."""
+        return self.start(f"tailor:{job_id}", self._tailor, job_id, lang, theme, max_pages, with_cover, typeset)  # one per job at a time
+
+    def _tailor(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool, typeset: bool) -> None:
+        key = f"tailor:{job_id}"  # this task
+        parts = {"resume": "running", "cover": "waiting" if with_cover else "skipped", "interview": "waiting"}  # each document's state
+        self._set(key, step="analysis", parts=dict(parts))  # the page shows the three parts
+        self._analyze(job_id)  # the resume's order for this job (the agent, else the words); its own task record says how
+        parts["resume"] = "done"  # the canvas follows the plan at once
+        out = self.edition_inputs(job_id, lang, theme, max_pages)  # the edition's inputs
+        if isinstance(out, str):  # a name, an email or the translation is missing
+            parts.update(cover="blocked" if with_cover else "skipped", interview="blocked")  # the other two need a resume
+            self._set(key, state="error", step="", parts=parts, error={"code": out})  # the band names the fix
+            return  # nothing else to do
+        if typeset and not self.engine_ready():  # the PDFs too, where the typesetting can run
+            self._set(key, step="typesetting_resume", parts=dict(parts))  # the step the page shows
+            self._build(job_id, lang, theme, max_pages, with_cover)  # the existing build (its own task record keeps the details)
+            built = read_json(self.build_dir(job_id, lang) / "build.json", {})  # what it made
+            parts["cover"] = ((built.get("cover") or {}).get("state") or "failed") if with_cover else "skipped"  # the letter came with it
+        elif with_cover:  # the letter drafted without typesetting
+            self._set(key, step="writing_cover", parts=dict(parts))  # the step the page shows
+            got = self._cover(job_id, lang, out, render=False)  # plan and draft (the agent writes it)
+            parts["cover"] = (got or {}).get("state", "unavailable")  # drafted, needs_agent or failed
+        self._set(key, step="interview_kit", parts=dict(parts))  # the step the page shows
+        try:
+            rows = self.ensure_kit(job_id, lang)  # the question map, without a model
+            parts["interview"] = "done"  # the studio can open
+            drafted = 0  # scenes the agent wrote
+            if self.card.chosen() != "none" and rows:  # an agent is on: a few scripts for what no scene covers
+                drafted = self._draft_scenes(job_id)  # at most five, checked before anyone reads them
+            result_iv = {"questions": len(rows), "drafted": drafted}  # for the page
+        except Exception:  # the kit could not be made: the rest still stands
+            log.exception("interview kit for %s failed", job_id)  # the trace for the log
+            parts["interview"], result_iv = "failed", {}  # the page says so
+        self._set(key, state="done", step="", parts=parts, result={"interview": result_iv})  # all three answered
+
+    def ensure_kit(self, job_id: str, lang: str = "ko") -> list[dict]:
+        """Make or refresh the job's interview kit folder: kit.json (company, language, the resume it reads) and the
+        resume's text, then the question map (src/interview/plan.py, no model) in the kit's output folder. Returns the map."""
+        from interview import plan as ivplan  # the question map
+        from interview.job import Job  # the kit's job folder
+        from . import documents  # the resume's text
+        jd = self.ws.job_dir(job_id)  # the job's folder
+        iv = jd / "interview"  # the kit's own folder
+        iv.mkdir(parents=True, exist_ok=True)  # made on first use
+        st = self.ws.job(job_id) or {}  # the job's card
+        company = str(st.get("company") or st.get("role") or job_id)  # how the questions name the company
+        kit = read_json(iv / "kit.json", {}) or {}  # earlier settings, kept
+        kit.update(ui=lang, company={"ko": company, "en": company}, resume="interview/resume.txt")  # what this kit needs
+        write_json(iv / "kit.json", kit)  # saved
+        (iv / "resume.txt").write_text(documents.resume_text(self, lang if lang == "ko" or self.profile_lang() == "en" else "ko", job_id),  # the resume's claims
+                                        encoding="utf-8")  # the kit asks about each line
+        job = Job(jd)  # the kit as src/interview reads it
+        rows = ivplan.build(job)  # the map: posting lines, resume lines, terms, behavioral, company, opening
+        out = job.out_dir()  # <workspace>/out/interview/<job>
+        write_json(out / "plan.json", {"job": job.name, "questions": rows})  # beside the drafts, as the kit's own plan command writes it
+        return rows  # for the studio
+
+    def _draft_scenes(self, job_id: str, limit: int = 5) -> int:
+        """A few new scripts for questions no scene covers, through src/interview/draft.py (checked in strict mode).
+        Returns how many passed."""
+        from interview import draft as ivdraft  # the scene writer
+        from interview.job import Job  # the kit's job folder
+        job = Job(self.ws.job_dir(job_id))  # the kit
+        before = len(list(job.out_dir().glob("drafts/*.md")))  # draft files before
+        with self.model_lock:  # one model task at a time
+            backend = self.backend()  # which agent
+            try:
+                ivdraft.main(job, limit=limit, backend=backend)  # writes drafts/drafts-<n>.md and .rejected.md
+            except (SystemExit, Exception) as exc:  # the agent stopped, or a scene did not parse
+                log.info("drafting scenes for %s stopped: %s", job_id, exc)  # for the log
+        files = [f for f in job.out_dir().glob("drafts/*.md") if not f.name.endswith(".rejected.md")]  # passing scenes
+        return max(0, len(files) - before)  # new passing draft files
+
+    def regen(self, sid: str, lang: str = "ko") -> bool:
+        """New words for one sentence from its evidence alone (task "regen:<sentence>")."""
+        return self.start(f"regen:{sid}", self._regen, sid, lang)  # one per sentence at a time
+
+    def _regen(self, sid: str, lang: str) -> None:
+        import draft  # src/draft.py: the checks every suggestion passes
+        import llm  # src/llm.py: the one door to a model
+        from . import documents  # the resume model and the edit path
+        key = f"regen:{sid}"  # this task
+        R = documents.model(self, lang)  # the sentences now
+        rec = R.sent.get(sid)  # this sentence
+        if not rec:  # a stale page
+            self._set(key, state="error", error={"code": "bad_request"})  # refused
+            return  # nothing else to do
+        if rec.get("locked"):  # a locked sentence keeps its words
+            self._set(key, state="error", error={"code": "locked"})  # the page says to unlock it first
+            return  # nothing else to do
+        ev = R.evidence_text(sid) or "\n".join(e.get("quote", "") for e in rec.get("evidence") or [])  # what it may say
+        if not ev.strip():  # nothing to write from
+            self._set(key, state="error", error={"code": "no_evidence"})  # the page says so
+            return  # nothing else to do
+        words = "Korean" if lang == "ko" else "English"  # the sentence's language
+        limit = max(60, min(200, len(rec["text"]) + 40))  # about as long as it is now
+        prompt = (f"Evidence:\n<<<\n{ev[:6000]}\n>>>\n\nRewrite this resume sentence in {words} using only facts from the evidence. "  # the task
+                  f"One sentence, under {limit} characters, plain past tense, what was done and what changed. At most one short "
+                  f"result phrase in ==double equals==. Never add numbers, tools, products, clients or results that are not in the evidence.\n"
+                  f"Sentence now: {rec['text']}\n"
+                  'Return JSON: {"text": "..."}')  # the answer's shape
+        with self.model_lock:  # one model task at a time
+            backend = self.backend()  # which agent
+            if backend == "none":  # no agent: said plainly
+                self._set(key, state="error", error={"code": "agent_unavailable"})  # the band offers to turn the agent on
+                return  # nothing else to do
+            self._set(key, step="asking_agent")  # the step the page shows
+            try:
+                out = llm.run("panel-regenerate", prompt, system=draft.SYSTEM, want_json=True, required=("text",), backend=backend, timeout=180)  # one small call
+            except llm.LLMUnavailable:  # the agent did not answer
+                self._set(key, state="error", error={"code": "agent_unavailable"})  # the same band as with no agent
+                return  # nothing else to do
+            except ValueError:  # the answer never had the right form
+                self._set(key, state="error", error={"code": "agent_stopped"})  # the page offers to try again
+                return  # nothing else to do
+        new = str((out or {}).get("text") or "").strip()  # the proposal
+        why = draft.check_text(new, ev, style=draft.style_pack("default"), max_len=limit + 20, highlight=(0, 1), lang=lang)  # numbers, names, style, length
+        if why:  # it said something the evidence does not
+            from .evidence import issue_codes  # the page's codes
+            self._set(key, state="error", error={"code": "regen_rejected", "issues": issue_codes([w for w in why if ":" in w])})  # what stopped it
+            return  # the sentence stays as it was
+        documents.edit_sentence(self, sid, new, lang)  # saved as an edit: one undo step, and the evidence check runs again
+        self._set(key, state="done", step="", result={"text": new})  # the page shows the new words
 
     # ------------------------------------------------------------------ export and lock
 

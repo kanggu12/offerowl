@@ -12,6 +12,8 @@ The answers:
   itself, so each fact rests on the text.
 - posting analysis (src/draft.py task_jd): the skill groups whose names appear in the posting, the projects whose title
   words appear in it first.
+- a sentence rewritten from its evidence (the canvas's "Regenerate from the evidence"): the evidence's first sentence,
+  so the new words rest on the evidence by construction.
 - the probe of llm.py: {"ok": true}.
 """
 from __future__ import annotations
@@ -69,6 +71,10 @@ def answer(prompt: str) -> str:
         out = posting(prompt)  # the analysis
         out.pop("_comps", None)  # only the keys the task asks for
         return json.dumps(out, ensure_ascii=False)
+    if "Rewrite this resume sentence" in prompt:  # the canvas's regenerate (apps/api/tasks.py _regen)
+        ev = re.search(r"Evidence:\n<<<\n(.*?)\n>>>", prompt, re.S)  # the evidence block
+        first = re.split(r"(?<=[.!?다])\s+", (ev.group(1) if ev else "").strip().splitlines()[0] if ev and ev.group(1).strip() else "")[0]  # its first sentence
+        return json.dumps({"text": first.replace("==", "")}, ensure_ascii=False)  # grounded by construction
     if '{"ok": true}' in prompt:  # llm.py --probe
         return '{"ok": true}'
     return json.dumps({"error": "the stand-in does not know this task"})  # anything else fails its key check
@@ -120,7 +126,7 @@ def serve(port: int = 0) -> http.server.ThreadingHTTPServer:
 
 
 def as_claude(argv: list) -> int:
-    """The `claude` CLI as src/llm.py and apps/panel/agent.py call it."""
+    """The `claude` CLI as src/llm.py and apps/api/agent.py call it."""
     if argv[:2] == ["auth", "status"]:  # the agent card
         print(json.dumps(ACCOUNT))  # the agent card reads this
         return 0

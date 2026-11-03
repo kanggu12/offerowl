@@ -1,37 +1,52 @@
-"""A browser walk through the panel's six steps on the fictional example, with the agent off (backend none), then the
-agent's own states with the stand-in. At every state it measures the page (tests/app/audit.js) at 1440x900 and
-2560x1440, light and dark, Korean and English, and keeps a screenshot of each.
+"""A browser walk through the panel on the fictional example: the first run (timed to the first resume), the workspace
+with the evidence of a sentence, an edit the evidence does not cover, the profile, a job with its fit, tailoring, the
+interview studio, the tracker with reminders, every inspector tab and the menu, then the agent's own states through
+the stand-in. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
+dark, Korean and English, and kept as a screenshot.
 
-    python3 tests/app/walk.py --out DIR [--no-render] [--keep]
+    python3 tests/app/walk.py --out DIR [--render] [--keep] [--only STATE,...]
 
---no-render skips step 4's typesetting (the one heavy part: it renders in the container). The panel runs on a free
-port with a workspace of its own in a temporary folder, a fake home whose `claude` is the stand-in
-(apps/panel/standin.py) with a fictional account, and no network. Exit 0 when every measure is zero.
-The last line is the verdict: "walk: N states x M views, overflow 0, truncated 0, overlap 0, markup 0, paths 0".
+The panel runs on a free port with a workspace of its own in a temporary folder, a fake home whose `claude` is the
+stand-in (apps/api/standin.py) with a fictional account, the agent off (backend none) until the walk turns it on, and
+no network. --render also makes the typeset PDFs (the heavy part: it renders in the container).
+The last lines are the first-run time and the verdict:
+  "first run: N s from the welcome to the first resume preview (backend none)"
+  "walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0"
+Exit 0 when every measure is zero and the page raised no error.
 """
 import argparse  # the command line
 import json  # the report
 import os  # environment
 import pathlib  # paths
 import shutil  # the temporary folder
+import socket  # a free port for the interview kit
 import subprocess  # the panel's server
 import sys  # the interpreter
 import tempfile  # the temporary folder
-import time  # waiting
+import time  # waiting and timing
 from playwright.sync_api import sync_playwright  # the browser
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
-from apps.panel import standin  # noqa: E402  the stand-in agent (usage address)
+from apps.api import standin  # noqa: E402  the stand-in agent (usage address)
 
 AUDIT = (ROOT / "tests" / "app" / "audit.js").read_text(encoding="utf-8")  # the in-page measure
 SAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional example
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
 NOTES = ROOT / "tests" / "app" / "fixtures" / "notes_ko.txt"  # fictional notes
-VIEWS = [(1440, 900), (2560, 1440)]  # the two window sizes of the brief
+KIT = ROOT / "examples" / "interview" / "jobs" / "gamma-platform" / "interview"  # a fictional interview kit with scripts
+VIEWS = [(2560, 1440), (1440, 900), (390, 844)]  # the window sizes of the brief: a wide screen, a laptop, a phone
 THEMES = ("light", "dark")  # both looks are measured
 LANGS = ("ko", "en")  # both languages are measured
 NAMES = [SAMPLE.name, NOTES.name]  # the person's own file names, allowed on screen
+KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast")  # what the audit counts
+
+
+def free_port() -> int:
+    """A port nothing listens on, for the interview kit (never 8795 or 8796, which other programs use)."""
+    with socket.socket() as s:  # bound once to learn a free port
+        s.bind(("127.0.0.1", 0))  # the system picks
+        return s.getsockname()[1]  # its number
 
 
 def fake_home(tmp: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
@@ -44,30 +59,32 @@ def fake_home(tmp: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
     (home / ".claude" / ".credentials.json").write_text(json.dumps(cred), encoding="utf-8")  # the card reads plan and token here
     script = bin_ / "claude"  # the stand-in CLI
     # a shell script that hands every call to standin.py
-    script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{ROOT / "apps" / "panel" / "standin.py"}" claude "$@"\n', encoding="utf-8")
+    script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{ROOT / "apps" / "api" / "standin.py"}" claude "$@"\n', encoding="utf-8")
     script.chmod(0o755)  # PATH lookups need it executable
     return home, bin_  # for the panel's environment
 
 
-PLANTED = """<!doctype html><meta charset=utf-8><body style="margin:0;font:13px sans-serif">
+PLANTED = """<!doctype html><meta charset=utf-8><body style="margin:0;font:13px sans-serif;background:#fff">
 <div style="width:80px;overflow:hidden;white-space:nowrap">a line far too long for its narrow box</div>
 <div style="width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">an ellipsis cuts this one short</div>
 <div style="position:relative;height:30px"><span style="position:absolute;left:0">overlapping words</span><span style="position:absolute;left:10px">here too</span></div>
-<p>a raw ==mark== left in</p><p>saved in /root/secret/folder by python3 tool.py</p></body>"""  # one defect of each kind
+<p>a raw ==mark== left in</p><p>saved in /root/secret/folder by python3 tool.py</p>
+<p style="color:#bbbbbb">pale grey words on white</p>
+<div style="position:fixed;left:0;right:0;bottom:0;height:40px;background:#fff">a bar at the foot</div></body>"""  # one defect of each kind, and a bar that must not count
 
 
 def audit_selftest(page) -> dict:
     """The audit on a page with one planted defect of each kind: every count must be above zero."""
     page.set_content(PLANTED)  # the planted page (no panel, no CSP)
     found = page.evaluate(AUDIT, [])  # no file names allowed here
-    return {k: len(found[k]) for k in ("overflow", "truncated", "overlap", "markup", "paths")}  # one count per kind
+    return {k: len(found[k]) for k in KINDS}  # one count per kind
 
 
 class Walk:
     """The browser and the panel, and what was measured."""
 
-    def __init__(self, page, out: pathlib.Path, base: str):  # what every step of the walk needs
-        self.page, self.out, self.base = page, out, base  # the tab, the screenshots' folder, the panel's address
+    def __init__(self, page, out: pathlib.Path, only: set):  # what every step of the walk needs
+        self.page, self.out, self.only = page, out, only  # the tab, the screenshots' folder, the states to measure (empty: all)
         self.report = []  # one entry per state and view
         self.n = 0  # the state counter
 
@@ -76,44 +93,61 @@ class Walk:
         return self.page.evaluate("S")  # the page's own copy, as last drawn
 
     def wait(self, cond_js: str, timeout: float = 60):
-        """Wait until a condition on the page's state holds (polling the page's own S)."""
-        self.page.wait_for_function(cond_js, timeout=timeout * 1000, polling=250)  # Playwright counts milliseconds
+        """Wait until a condition on the page holds (polling the page)."""
+        self.page.wait_for_function(cond_js, timeout=timeout * 1000, polling=200)  # Playwright counts milliseconds
 
-    def view(self, lang: str, theme: str, w: int, h: int):
+    def settle(self, ms: int = 450):
+        """Time for the answer, the redraw and the pages' layout."""
+        self.page.wait_for_timeout(ms)  # transitions are short
+
+    def view(self, lang: str, theme: str, w: int, h: int, drawer: bool):
         """Switch the page to one language, theme and size without reloading (as a person would)."""
         self.page.set_viewport_size({"width": w, "height": h})  # the window size
-        self.page.evaluate("([l, t]) => { setLang(l); localStorage.setItem('offerowl-theme', t); applyTheme(t); render();"  # the page's own switches
-                           " const c = document.querySelector('.card.step.open'); if (c) c.scrollIntoView({ block: 'nearest' }); }", [lang, theme])
-        self.page.wait_for_timeout(350)  # transitions settle; the open step is in view, as after a click
+        self.page.evaluate("([l, t, d]) => { setLang(l); localStorage.setItem('offerowl-theme', t); applyTheme(t);"  # the page's own switches
+                           " UI.drawer = d && window.innerWidth < 1280; document.getElementById('toast').classList.remove('show'); redrawAll(); }",
+                           [lang, theme, drawer])  # the drawer opens on narrow windows when the state is about the inspector
+        self.page.wait_for_timeout(420)  # layout and the pages' pagination settle
 
-    def shoot(self, name: str):
+    def shoot(self, name: str, drawer: bool = False, scroll: str | None = None):
         """Measure and keep a screenshot of the state in every view."""
         self.n += 1  # the state's number in the file names
+        if self.only and name not in self.only:  # a partial walk
+            return  # not measured
         for lang in LANGS:  # every language
             for theme in THEMES:  # every look
                 for w, h in VIEWS:  # every window size
-                    self.view(lang, theme, w, h)  # the page as that person would see it
+                    self.view(lang, theme, w, h, drawer)  # the page as that person would see it
+                    if scroll:  # a part of the page to bring into view
+                        self.page.evaluate("(s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: 'start' }); }", scroll)
+                        self.page.wait_for_timeout(150)  # the scroll lands
                     found = self.page.evaluate(AUDIT, NAMES)  # the in-page measure
                     file = self.out / f"{self.n:02d}_{name}_{lang}_{theme}_{w}x{h}.png"  # numbered, so the files sort in walk order
                     self.page.screenshot(path=str(file))  # kept for the eye's check
-                    counts = {k: len(found[k]) for k in ("overflow", "truncated", "overlap", "markup", "paths")}  # one number per kind
+                    counts = {k: len(found[k]) for k in KINDS}  # one number per kind
                     self.report.append({"state": name, "lang": lang, "theme": theme, "size": f"{w}x{h}", "texts": found["texts"],  # one row per view
                                         **counts, "details": {k: found[k][:6] for k in counts if found[k]}})  # a few examples of each
                     bad = {k: v for k, v in counts.items() if v}  # only the kinds found
-                    print(f"{self.n:02d} {name:22} {lang} {theme:5} {w}x{h}  texts {found['texts']:4}  " +  # one line per view as it runs
+                    print(f"{self.n:02d} {name:24} {lang} {theme:5} {w}x{h}  texts {found['texts']:4}  " +  # one line per view as it runs
                           (" ".join(f"{k} {v}" for k, v in bad.items()) or "clean"), flush=True)
-        self.view("ko", "light", 1440, 900)  # back to the walk's own view
+        self.view("ko", "light", 1440, 900, False)  # back to the walk's own view
 
-    def click(self, selector: str):  # a click, then time for the redraw
+    def click(self, selector: str, ms: int = 450):
+        """A click, then time for the redraw."""
         self.page.click(selector)  # as a person clicks
-        self.page.wait_for_timeout(400)  # the answer arrives and the page redraws
+        self.settle(ms)  # the answer arrives and the page redraws
+
+    def api(self, path: str, body: dict | None = None):
+        """A write as the page makes it (through the page's own api(), so the state and the panes follow)."""
+        self.page.evaluate("([p, b]) => api(p, b).then(schedule)", [path, body or {}])  # through the page
+        self.settle(600)  # the redraw
 
 
 def main() -> int:  # 0 only when nothing was found
     ap = argparse.ArgumentParser()  # the options of the docstring
     ap.add_argument("--out", required=True, type=pathlib.Path, help="where the screenshots and report.json go")  # always named
-    ap.add_argument("--no-render", action="store_true", help="skip the typesetting of step 4")  # a quick walk
+    ap.add_argument("--render", action="store_true", help="also make the typeset PDFs (heavy)")  # off by default
     ap.add_argument("--keep", action="store_true", help="keep the temporary workspace")  # for looking into a failed walk
+    ap.add_argument("--only", default="", help="measure only these states (comma separated)")  # a quick look at a few
     a = ap.parse_args()  # the options
     a.out.mkdir(parents=True, exist_ok=True)  # a new folder is fine
     for old in a.out.glob("*.png"):  # pictures from an earlier walk
@@ -122,106 +156,161 @@ def main() -> int:  # 0 only when nothing was found
     home, bin_ = fake_home(tmp)  # the fictional login and the stand-in CLI
     usage = standin.serve(0)  # the plan's usage address for the fictional account
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}",  # the fake claude is found first
-           "OFFEROWL_PANEL_BACKEND": "none", "OFFEROWL_DESKTOP": str(tmp / "Desktop"),
+           "OFFEROWL_DESKTOP": str(tmp / "Desktop"), "OFFEROWL_INTERVIEW_PORT": str(free_port()),  # exports and the kit's own port
            "OFFEROWL_USAGE_URL": f"http://127.0.0.1:{usage.server_address[1]}/api/oauth/usage",
            "OFFEROWL_CPUS": os.environ.get("OFFEROWL_CPUS", "4"), "PYTHONDONTWRITEBYTECODE": "1"}  # the panel's world
     env.pop("OFFEROWL_PANEL_AGENT", None)  # the agent goes through the fake claude, not the shortcut
+    env.pop("OFFEROWL_PANEL_BACKEND", None)  # the walk chooses the backend through the settings, as a person does
+    data = tmp / "data"  # the panel's data folder
+    data.mkdir(parents=True)  # made before the server starts, so the setting below is read
+    (data / "settings.json").write_text(json.dumps({"backend": "none"}), encoding="utf-8")  # the agent off: the first run with backend none
     # the panel as its own process, on a free port
-    srv = subprocess.Popen([sys.executable, str(ROOT / "apps" / "panel" / "server.py"), "--port", "0", "--data", str(tmp / "data")],
+    srv = subprocess.Popen([sys.executable, str(ROOT / "apps" / "panel" / "server.py"), "--port", "0", "--data", str(data)],
                            env=env, stdout=subprocess.PIPE, text=True)  # its first printed line is the address
     base = srv.stdout.readline().strip()  # its address
     started = time.time()  # for the report's seconds
+    errors, first_run = [], None  # script errors; the first run's seconds
+    w = None  # the measuring helper, once the browser runs
     try:  # the panel and the stand-in stop whatever happens
         with sync_playwright() as pw:  # the browser driver
             browser = pw.chromium.launch()  # headless: no window on the desktop
             ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR", accept_downloads=False,  # a Korean browser
                                       bypass_csp=True)  # the waits evaluate their conditions; the panel itself allows no eval
             page = ctx.new_page()  # one tab for the whole walk
-            errors = []  # script errors fail the walk too
             page.on("pageerror", lambda e: errors.append(str(e)))  # uncaught exceptions
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)  # console.error lines
-            page.on("dialog", lambda d: d.accept())  # the lock's question: yes
+            page.on("dialog", lambda d: d.accept())  # the history's question: yes
             planted = audit_selftest(page)  # the measure finds what it measures
             print("audit self-test on planted defects:", planted, flush=True)  # the counts, for the log
             if not all(planted.values()):  # a kind it failed to find
                 raise SystemExit("the audit missed a planted defect: " + json.dumps(planted))  # a blind measure proves nothing
+            w = Walk(page, a.out, {x for x in a.only.split(",") if x})  # the measuring helper
+
+            # ---- the first run, timed: welcome, language, the AI (off), files (the example), the first resume
+            t0 = time.time()  # the clock starts at the page's load
             page.goto(base + "?lang=ko")  # the panel, in Korean first
-            w = Walk(page, a.out, base)  # the measuring helper
-            w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking'")  # the first state, the agent known
-            w.shoot("first_run")  # the guide band, every step not started, the agent off
+            w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && !document.getElementById('onboard').hidden")  # the welcome
+            page.click("[data-ob=start]")  # Start
+            page.wait_for_selector("[data-ob=lang-ko]")  # the language step
+            page.click("[data-ob=lang-ko]")  # Korean
+            page.click("[data-ob=next]")  # Next
+            page.wait_for_selector("[data-ob=no-agent]")  # the agent step: off, so "continue without AI"
+            page.click("[data-ob=no-agent]")  # on
+            page.wait_for_selector(".drop")  # the files step
+            page.set_input_files("#filepick", str(SAMPLE))  # the example profile, as a file picked
+            page.wait_for_selector("[data-ob=show-resume]:not([disabled])", timeout=60000)  # read, facts found
+            page.click("[data-ob=show-resume]")  # keep all and show my resume
+            w.wait("document.getElementById('canvas').dataset.ready === 'resume' && document.getElementById('onboard').hidden && S.onboarding.done", 60)  # the first resume, in view
+            first_run = time.time() - t0  # seconds from the welcome to the preview
+            print(f"first run: {first_run:.1f} s to the first resume preview", flush=True)  # for the log
 
-            # 1. add material: the example profile, as a file picked
-            page.set_input_files("#filepick", str(SAMPLE))  # the hidden file input the buttons click
-            w.wait("S.tasks.ingest && S.tasks.ingest.state === 'done'")  # the page asks to read it at once
-            page.evaluate("openStep(1)")  # the step card open for the shot
-            w.shoot("1_material")  # the material listed and read
+            # ---- now every state of the first run, measured (a reset of the tour shows each step again)
+            w.api("/api/v1/onboarding", {"step": "welcome", "done": False})  # the tour from the start (the facts stay)
+            w.wait("!document.getElementById('onboard').hidden")  # the tour is back
+            w.shoot("first_welcome")  # the welcome
+            w.click("[data-ob=start]"); w.shoot("first_language")  # the language
+            w.click("[data-ob=next]"); w.shoot("first_agent_off")  # the agent, off
+            w.click("[data-ob=no-agent]"); w.shoot("first_files_found")  # the files, read: 31 facts found
+            w.click("[data-ob=show-resume]", 900)  # into the workspace
+            w.wait("document.getElementById('canvas').dataset.ready === 'resume' && document.getElementById('onboard').hidden && S.onboarding.done")  # the resume again
+            w.shoot("documents_resume")  # the workspace with the live resume
 
-            # 2. confirm facts: keep one, edit one, drop one, then keep the rest
-            page.evaluate("openStep(2)")  # the facts step
-            w.shoot("2_facts_to_confirm")  # every fact still to confirm
-            first = page.locator(".fact").first  # the first fact in the list
-            first.locator("button.keep").click(); page.wait_for_timeout(400)  # keep it, then the redraw
-            page.locator(".fact").nth(1).locator(".facts-acts button").nth(1).click(); page.wait_for_timeout(300)  # Edit
-            title = page.locator(".fact.editing input").first  # the title field of the open edit
-            title.fill(title.input_value() + " (팀 공용)")  # typed, not saved
-            w.shoot("2_editing")  # an edit open, with typing in it
-            page.locator(".fact.editing button:not(.pen)").click(); page.wait_for_timeout(400)  # cancel: the example stays whole for the build
-            page.locator(".fact").nth(1).locator("button.dropbtn").click(); page.wait_for_timeout(500)  # drop one
-            page.locator("#undo").click(); page.wait_for_timeout(500)  # the drop taken back
-            page.evaluate("api('/api/facts/keep_all', {})"); page.wait_for_timeout(600)  # keep the rest, as the main button does
-            page.evaluate("UI.filter = 'kept'; render()")  # the kept list in view
-            w.shoot("2_facts_kept")  # every fact kept
+            # ---- evidence on click, an edit outside the evidence, undo
+            page.locator(".sheet .s[data-sid]").nth(4).click(); w.settle()  # a sentence clicked
+            w.shoot("evidence_selected", drawer=True)  # its evidence in the inspector
+            sid = page.evaluate("Object.keys(resumeModel().sentences).find((k) => k.startsWith('roles.0.projects.0.summary'))")  # a project sentence
+            page.evaluate("(sid) => select(sid)", sid); w.settle()  # selected
+            page.click("#ipanel button:has-text('고치기')"); w.settle()  # Edit
+            page.fill("[data-key=sentence-edit]", "승인 기능을 분리해 배포 시간을 40% 줄였다.")  # a number the evidence does not have
+            w.shoot("evidence_editing", drawer=True)  # the edit form
+            page.click("#ipanel button[type=submit]"); w.settle(900)  # saved: the check marks it
+            w.wait("resumeModel() && resumeModel().counts.unsupported === 1")  # one sentence without evidence
+            w.shoot("evidence_unsupported", drawer=True)  # marked red, export blocked, the band
+            page.click("#undo"); w.settle(900)  # undo
+            w.wait("resumeModel() && resumeModel().counts.unsupported === 0")  # all with evidence again
+            page.evaluate("UI.sel = null; render()")  # nothing selected
 
-            # 3. add a job: the fictional posting
-            page.evaluate("openStep(3)")  # the job step
+            # ---- the profile
+            page.evaluate("go('profile'); UI.filter = 'kept'; render()"); w.settle()  # the facts kept
+            w.shoot("profile_facts")  # details, files, facts
+            page.locator(".fact .acts button").nth(1).click(); w.settle()  # Edit one fact
+            w.shoot("profile_fact_editing", scroll=".fact")  # its form
+            page.evaluate("UI.factEdit = null; forget('f-'); render()")  # closed
+            page.evaluate("UI.factAdd = true; render()"); w.settle()  # the typed-fact form
+            page.fill("[data-key=f-add-title]", "사내 장애 대응 교육")  # a fact of the person's own
+            page.fill("[data-key=f-add-statement]", "신규 입사자에게 장애 대응 절차를 가르쳤다")  # in their words
+            w.shoot("profile_add_fact", scroll=".add-fact")  # the form filled in
+            page.click(".add-fact button[type=submit]"); w.settle(800)  # added and kept
+            w.wait("S.facts.counts.found === 32")  # one more fact
+            page.click("#undo"); w.settle(800)  # taken back: the example stays whole for the job
+            w.wait("S.facts.counts.found === 31")  # back to the example
+
+            # ---- a job: the form, the fit, tailoring
+            page.evaluate("go('jobs')"); w.settle()  # the jobs
+            page.fill("[data-key=j-posting]", POSTING.read_text(encoding="utf-8"))  # the posting, pasted
             page.fill("[data-key=j-company]", "감마클라우드")  # a fictional company
             page.fill("[data-key=j-role]", "백엔드 플랫폼 엔지니어")  # its role
-            page.fill("[data-key=j-posting]", POSTING.read_text(encoding="utf-8"))  # the posting, pasted
-            w.shoot("3_job_form")  # the form filled in
-            page.locator("#step3 [data-main]").click()  # the step's main button adds it
-            w.wait("S.jobs.length === 1 && S.tasks['analyze:' + S.job] && S.tasks['analyze:' + S.job].state !== 'running'")  # the analysis ended
-            w.shoot("3_job_added_agent_off")  # the analysis needs the agent: said so, with one fix
+            w.shoot("jobs_form")  # the form filled in
+            page.click("form button[type=submit]"); w.settle(900)  # added
+            w.wait("S.jobs.length === 1 && S.tasks['analyze:' + S.job] && S.tasks['analyze:' + S.job].state === 'done'")  # ordered by the words
+            w.wait("fitOf(S.job) !== null")  # the fit arrived
+            w.shoot("jobs_fit")  # the fit line by line
+            page.click("button:has-text('셋 다 맞추기')"); w.settle()  # Tailor all three
+            w.wait("S.tasks['tailor:' + S.job] && S.tasks['tailor:' + S.job].state !== 'running'", 120)  # done (the letter needs the agent)
+            w.settle(600); w.shoot("jobs_tailored")  # the three parts' states
+            page.evaluate("UI.doc = 'resume'; go('documents')"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")  # the resume for the job
+            w.shoot("documents_for_job")  # ordered for the job
+            page.evaluate("UI.doc = 'cover'; render()"); w.settle(800)  # the cover letter's tab
+            w.shoot("documents_cover_needs_agent")  # it needs the agent
+            page.evaluate("UI.doc = 'resume'; UI.mode = 'typeset'; render()"); w.settle()  # the typeset view before any PDF
+            w.shoot("documents_typeset_none")  # no PDF yet, with the reason
+            page.evaluate("UI.mode = 'live'; render()")  # back to the live canvas
 
-            # 4. make documents (the heavy part: typesetting in the container)
-            page.evaluate("openStep(4)")  # the documents step
-            w.shoot("4_before")  # nothing made yet
-            if not a.no_render:  # --no-render skips the typesetting
-                page.locator("#step4 [data-main]").click()  # make the documents
-                w.wait("S.tasks['build:' + S.job] && S.tasks['build:' + S.job].state !== 'running'", timeout=900)  # typesetting takes minutes
-                st = w.state()  # the build's outcome
-                print("build:", json.dumps(st["tasks"]["build:" + st["job"]], ensure_ascii=False), flush=True)  # its result, for the log
-                page.wait_for_timeout(800)  # the page pictures load
-                w.shoot("4_resume_pages")  # the resume in the notebook
-                page.evaluate("UI.tab = 'deck'; render()"); page.wait_for_timeout(800)  # the deck's tab
-                w.shoot("4_deck_slides")  # the deck in the notebook
-                page.evaluate("UI.tab = 'resume'; render()")  # back to the resume tab
-                page.locator("#step4 button", has_text="바탕화면").click(); page.wait_for_timeout(600)  # export to Desktop
-                page.locator("#step4 button", has_text="잠그기").click(); page.wait_for_timeout(800)  # lock when submitted
-                w.shoot("4_locked")  # the edition frozen
+            # ---- the interview studio: the board, then scripts from the fictional kit
+            page.evaluate("go('interview')"); w.wait("boardOf(S.job) && boardOf(S.job).ready")  # the board
+            w.shoot("interview_board")  # questions by category, no scripts yet
+            jid = w.state()["job"]  # the job's folder name
+            ivdir = data / "workspace" / "jobs" / jid / "interview"  # its kit folder
+            for f in ("qa.md", "deep.md", "terms.md"):  # the fictional example's scene files
+                shutil.copyfile(KIT / f, ivdir / f)  # as if the agent had drafted them and they were accepted
+            w.api("/api/v1/interview/kit", {"job": jid, "lang": "ko"})  # the map again, now covered by the scenes
+            w.wait("boardOf(S.job) && boardOf(S.job).scripts.length > 0")  # scripts on the board
+            w.shoot("interview_scripts", scroll=".scripts")  # the script cards
 
-            # 5. prepare the interview
-            page.evaluate("openStep(5)")  # the interview step
-            w.shoot("5_interview")  # what step 5 offers for this job
+            # ---- the tracker: board, timeline, reminders
+            page.evaluate("go('tracker')"); w.settle()  # the tracker
+            page.fill("[data-key=r-text]", "서류 결과 확인")  # a reminder
+            page.click(".remind button[type=submit]"); w.settle(800)  # kept (today: due now)
+            page.click(".tcard button.btn.small"); w.settle(800)  # moved to submitted
+            w.shoot("tracker_board")  # the board, a due reminder
+            page.evaluate("UI.trackMode = 'timeline'; render()"); w.settle()  # the timeline
+            w.shoot("tracker_timeline")  # every dated step
 
-            # 6. track applications: move the job on, write the next step
-            page.evaluate("openStep(6)")  # the board
-            page.locator(".bcard").first.click(); page.wait_for_timeout(300)  # pick the job's card
-            page.fill("[data-key^='b-'][data-key$='-next']", "1차 면접 일정 회신")  # its next-step field
-            page.wait_for_timeout(1200)  # autosave
-            page.locator("#step6 [data-main]").click(); page.wait_for_timeout(600)  # one stage onward
-            w.shoot("6_board")  # the card moved, with its next step
+            # ---- the inspector's tabs and the menu
+            page.evaluate("go('documents'); UI.tab = 'fit'; render()"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")
+            w.shoot("inspector_fit", drawer=True)  # the fit to the job in view
+            page.evaluate("UI.tab = 'style'; render()"); w.shoot("inspector_style", drawer=True)  # style
+            page.evaluate("UI.tab = 'theme'; UI.theme = 'teal'; render()"); w.settle(800); w.shoot("inspector_theme", drawer=True)  # theme, teal on the page
+            page.evaluate("UI.theme = 'navy'; UI.tab = 'history'; render()"); w.settle(800); w.shoot("inspector_history", drawer=True)  # the history
+            page.evaluate("UI.tab = 'evidence'; UI.menu = true; render()"); w.shoot("menu_open")  # the settings menu
+            page.evaluate("UI.menu = false; render()")  # closed
 
-            # the agent's own states: switched on, the stand-in reads notes and matches the posting
-            page.locator("#agentcard .switch").click()  # the agent switched on, as a person does
-            w.wait("S.agent.state === 'ready' && S.agent.usage", timeout=30)  # signed in, with the plan's usage
+            # ---- typeset PDFs (heavy, only with --render)
+            if a.render:  # the container renders the resume and the deck
+                page.evaluate("makePdfs()"); w.settle()  # started
+                w.wait("S.tasks['build:' + S.job] && S.tasks['build:' + S.job].state !== 'running'", 900)  # typesetting takes minutes
+                page.evaluate("UI.mode = 'typeset'; render()"); w.settle(1200)  # the typeset pages
+                w.shoot("documents_typeset")  # the PDF's own pages
+
+            # ---- the agent on: the stand-in reads notes; the card shows the fictional account and its usage
+            w.api("/api/v1/settings", {"backend": "auto"})  # on, as the switch does
+            w.api("/api/v1/agent/refresh", {})  # looked up now
+            w.wait("S.agent.state === 'ready' && S.agent.usage", 30)  # signed in, with the plan's usage
+            page.evaluate("go('profile')"); w.settle()  # the profile
             page.set_input_files("#filepick", str(NOTES))  # notes for the agent to read
-            w.wait("S.tasks.ingest && S.tasks.ingest.state === 'done' && S.materials.length === 2", timeout=60)  # both materials read
-            page.evaluate("UI.filter = 'todo'; openStep(2)")  # the new facts to confirm
-            w.shoot("agent_on_notes_read")  # facts the agent found
-            page.evaluate("api('/api/job/analyze', { job: S.job }).then(schedule)")  # again, with the agent; schedule keeps polling
-            w.wait("S.tasks['analyze:' + S.job] && S.tasks['analyze:' + S.job].state === 'done'", timeout=60)  # the analysis done
-            page.evaluate("openStep(3)")  # the job step shows the match
-            w.shoot("agent_on_job_matched")  # the posting matched
+            w.wait("S.tasks.ingest && S.tasks.ingest.state === 'done' && S.materials.length === 2", 60)  # both materials read
+            page.evaluate("UI.filter = 'todo'; render()"); w.settle()  # the new facts to confirm
+            w.shoot("agent_on_notes_read")  # facts the agent found, the card ready
             browser.close()  # the browser ends before the panel
     finally:  # always, even after a failure
         srv.terminate()  # the panel stops
@@ -229,16 +318,20 @@ def main() -> int:  # 0 only when nothing was found
         usage.shutdown()  # the usage stand-in stops
         if not a.keep:  # --keep leaves it for a look
             shutil.rmtree(tmp, ignore_errors=True)  # the temporary workspace goes
-    totals = {k: sum(r[k] for r in w.report) for k in ("overflow", "truncated", "overlap", "markup", "paths")}  # over every view
+    report = w.report if w else []  # what was measured
+    totals = {k: sum(r[k] for r in report) for k in KINDS}  # over every view
     (a.out / "report.json").write_text(json.dumps({"totals": totals, "errors": errors, "seconds": round(time.time() - started),  # the full report
-                                                    "views": w.report}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                                    "first_run_seconds": round(first_run, 1) if first_run else None,
+                                                    "views": report}, ensure_ascii=False, indent=1), encoding="utf-8")
     if errors:  # script errors on the page
         print("page errors:", errors[:5])  # the first few, for a look
-    states = len({r["state"] for r in w.report})  # each state once
+    states = len({r["state"] for r in report})  # each state once
+    if first_run is not None:  # the timed path ran
+        print(f"first run: {first_run:.1f} s from the welcome to the first resume preview (backend none)")  # the brief's timing
     # the verdict line the docstring promises
     print(f"walk: {states} states x {len(LANGS) * len(THEMES) * len(VIEWS)} views, " + ", ".join(f"{k} {v}" for k, v in totals.items()) +
           (f", page errors {len(errors)}" if errors else ""))  # named only when there were any
-    return 0 if not any(totals.values()) and not errors else 1  # 0 only when every count is zero
+    return 0 if not any(totals.values()) and not errors and first_run is not None else 1  # 0 only when every count is zero
 
 
 if __name__ == "__main__":  # run as a script

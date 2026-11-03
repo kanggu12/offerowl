@@ -1,0 +1,140 @@
+// Offerowl's panel, part 4: the inspector beside the canvas. Five tabs: the evidence of the selected sentence (with
+// edit, regenerate from the evidence and lock), the fit to the job in view, the style of the documents, their colour
+// theme, and the history of changes (undo back to any point).
+"use strict";                                                                       // catches undeclared names and silent writes early
+
+const TABS = [["evidence", "Evidence"], ["fit", "Fit"], ["style", "Style"], ["theme", "Theme"], ["history", "History"]];  // the inspector's tabs
+
+function drawInspector(el) {                                                        // the whole inspector
+  const tabs = h("div", { class: "tabs", role: "tablist", "aria-label": t("Inspector") },
+    TABS.map(([k, w]) => h("button", { role: "tab", id: "itab-" + k, "aria-selected": UI.tab === k ? "true" : "false", "aria-controls": "ipanel", tabindex: UI.tab === k ? "0" : "-1",
+      onclick: () => { UI.tab = k; render(); }, onkeydown: tabKeys, text: t(w) })),
+    h("button", { class: "btn quiet iconbtn insp-close", "aria-label": t("Close the inspector"), onclick: () => { UI.drawer = false; render(); } }, icon("close")));
+  const panel = h("div", { id: "ipanel", role: "tabpanel", "aria-labelledby": "itab-" + UI.tab, style: "display:grid;gap:14px" },
+    { evidence: inspEvidence, fit: inspFit, style: inspStyle, theme: inspTheme, history: inspHistory }[UI.tab]());
+  fill(el, tabs, panel);                                                            // drawn
+  el.classList.toggle("open", UI.drawer);                                           // the drawer on narrow windows
+  el.setAttribute("aria-label", t("Inspector"));                                    // named for screen readers
+}
+function tabKeys(e) {                                                               // arrows move between tabs
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;          // only these keys
+  e.preventDefault();                                                               // no scrolling
+  const i = TABS.findIndex(([k]) => k === UI.tab);                                  // the open tab
+  const n = e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : (i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;  // the next one
+  UI.tab = TABS[n][0]; render();                                                    // opened
+  const b = $("itab-" + UI.tab); if (b) b.focus();                                  // the keyboard follows
+}
+
+// ---------------------------------------------------------------- evidence
+
+function inspEvidence() {                                                           // the selected sentence and where it came from
+  const m = resumeModel();                                                          // the resume
+  const counts = (m && m.counts) || {};                                             // its totals
+  const rec = UI.sel ? sentenceOf(UI.sel) : null;                                   // the selected sentence
+  if (!rec) return [h("div", { class: "ins-sec" }, h("h3", { text: t("Click a sentence to see its evidence") }),
+    h("p", { class: "hint", text: t("Every sentence on the canvas rests on a fact from your files. The evidence shows the source's own words and the file they came from.") })),
+    m && m.counts ? h("dl", { class: "kv" }, h("dt", { text: t("Sentences") }), h("dd", { text: String(counts.sentences) }),
+      h("dt", { text: t("Edited by you") }), h("dd", { text: String(counts.edited) }), h("dt", { text: t("Locked") }), h("dd", { text: String(counts.locked) }),
+      h("dt", { text: t("Without evidence") }), h("dd", {}, counts.unsupported ? h("button", { class: "btn small", onclick: selectNextBad, text: t("{n}: show the first", { n: counts.unsupported }) }) : "0")) : null];
+  const cover = UI.sel.startsWith("cover.");                                        // a cover letter sentence
+  const st = { ok: ["ok", "As your evidence says"], typed: ["pc", "Your own words"], edited: ["pc", "Edited, still within the evidence"], unsupported: ["bad", "No evidence for this"] }[rec.state] || ["off", ""];
+  const regen = task("regen:" + UI.sel);                                            // a regeneration of this sentence
+  const busy = regen.state === "running";                                           // the agent is writing it
+  const editor = UI.editing ? h("form", { style: "display:grid;gap:8px", onsubmit: (e) => { e.preventDefault(); saveSentence(e.target.elements.s.value); } },
+    h("label", { class: "field" }, h("span", { text: t("New words") }), h("textarea", { name: "s", "data-key": "sentence-edit", rows: 4 }, rec.text)),
+    h("p", { class: "hint", text: t("To highlight a phrase, put two equals signs before it and after it. A number, tool or name that the evidence does not have stops the export.") }),
+    h("div", { class: "ev-actions" }, h("button", { class: "btn primary small", type: "submit", text: t("Save") }), h("button", { class: "btn small", type: "button", onclick: () => { UI.editing = false; forget("sentence-edit"); render(); }, text: t("Cancel") }))) : null;
+  return [
+    h("div", { class: "ins-sec" }, h("div", { class: "ev-state" }, pill(st[0], t(st[1])), rec.locked ? h("span", { class: "chip" }, icon("lock", 12), t("Locked")) : null,
+      rec.kind ? h("span", { class: "chip", text: t(KIND[rec.kind] || "Other") }) : null),
+      UI.editing ? editor : h("p", { class: "ev-sentence" }, marks(rec.text, "hl")),
+      (rec.issues || []).length ? h("ul", { class: "band", style: "display:grid;margin:0;padding:10px 12px 10px 28px" }, rec.issues.map((i) => h("li", { text: t(ISSUE[i.code] || ISSUE.other, { w: i.words, said: i.said || "" }) }))) : null),
+    cover || UI.editing ? null : h("div", { class: "ev-actions" },
+      h("button", { class: "btn small", disabled: rec.locked || null, onclick: () => { UI.editing = true; render(); const f = document.querySelector('[data-key="sentence-edit"]'); if (f) f.focus(); }, text: t("Edit") }),
+      h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel), text: busy ? t("Writing…") : t("Regenerate from the evidence") }),
+      h("button", { class: "btn small", "aria-pressed": rec.locked ? "true" : "false", onclick: () => act("/api/v1/sentences/lock", { sid: UI.sel, locked: !rec.locked, lang: docLang() }, rec.locked ? t("Unlocked.") : t("Locked: later drafts keep it.")) },
+        icon("lock", 13), rec.locked ? t("Unlock") : t("Lock"))),
+    cover ? null : h("p", { class: "hint" }, sentLine(true), " ", t("Regenerating sends this sentence's evidence to the agent.")),
+    regen.state === "error" ? band(regen.error.code, { retry: () => regenerate(UI.sel) }) : null,
+    h("div", { class: "ins-sec" }, h("h3", { text: t("Evidence") }),
+      (rec.evidence || []).length ? h("div", { class: "ev-list" }, rec.evidence.map((e) => e.where === "details" ? h("div", { class: "note", text: t("You wrote this in Your details.") })
+        : h("div", { class: "note" }, h("q", {}, evidenceQuote(e.quote, rec.text)),
+          h("span", { class: "from", text: [e.where && e.where !== "profile" ? e.where : "", e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(" · ") }))))
+        : h("p", { class: "hint", text: t("No fact backs this sentence. Edit it to say what your evidence says, regenerate it, or add the fact to your profile.") })),
+  ];
+}
+function evidenceQuote(quote, sentence) {                                           // the quote with the sentence's own words on the highlighter
+  const words = new Set(String(sentence || "").replace(/==/g, "").split(/[\s,.;:()·]+/).filter((w) => w.length >= 2));  // the sentence's words
+  return String(quote || "").replace(/==/g, "").split(/(\s+)/).map((w) => {          // each word of the quote
+    const bare = w.replace(/[,.;:()·]+$/g, "");                                     // without its punctuation
+    return words.has(bare) || [...words].some((x) => x.length >= 3 && bare.startsWith(x.slice(0, -1))) ? h("mark", { text: w }) : document.createTextNode(w);  // shared words marked
+  });
+}
+async function saveSentence(text) {                                                 // the edit form to the server
+  const r = await act("/api/v1/sentences/edit", { sid: UI.sel, text, lang: docLang() });  // checked against the evidence there
+  if (!r) return;                                                                   // refused: the toast says why
+  UI.editing = false; forget("sentence-edit");                                      // the form closes
+  const st = (r.sentence || {}).state;                                              // what the check found
+  toast(st === "unsupported" ? t("Saved, but the evidence does not cover it: it will not be exported until it does.") : t("Saved. Undo takes it back."));
+  render();                                                                         // drawn
+}
+async function regenerate(sid) {                                                    // new words from the evidence
+  if (S.agent.state !== "ready") { toast(errorInfo("agent_unavailable").msg); return; }  // no agent, said plainly
+  await act("/api/v1/sentences/regenerate", { sid, lang: docLang() });              // the task starts
+}
+
+// ---------------------------------------------------------------- fit, style, theme, history
+
+function inspFit() {                                                                // the fit to the job in view
+  const j = job();                                                                  // the job
+  if (!j) return [h("div", { class: "ins-sec" }, h("h3", { text: t("No job in view") }), h("p", { class: "hint", text: t("Add a job to see how your profile fits its posting, line by line.") }),
+    h("div", {}, h("button", { class: "btn primary small", onclick: () => go("jobs"), text: t("Add a job") })))];
+  const f = fitOf(j.id);                                                            // its fit
+  if (!f) return [h("p", { class: "hint", text: t("Working out the fit…") })];      // loading
+  return [h("div", { class: "ins-sec" }, h("h3", { text: j.company || j.role || j.id }),
+    h("span", { class: "num", "aria-label": t("Fit {n} of 100", { n: f.score }) }, String(f.score), h("small", { text: " / 100" })),
+    h("div", { class: "fitcount" }, ["strong", "weak", "none"].map((k) => pill(RATING_CLS[k], t(RATING_COUNT[k], { n: f.counts[k] }))))),
+    f.gaps.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Gaps") }), h("ul", { style: "margin:0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm)" }, f.gaps.slice(0, 6).map((g) => h("li", { text: g })))) : null,
+    h("div", { class: "ev-actions" }, h("button", { class: "btn small", onclick: () => { UI.jobOpen = j.id; go("jobs"); }, text: t("See every line") }),
+      h("button", { class: "btn primary small", onclick: () => tailorJob(j.id), disabled: task("tailor:" + j.id).state === "running" || null, text: t("Tailor all three") }))];
+}
+const RATING_COUNT = { strong: "{n} strong", weak: "{n} weak", none: "{n} none" };  // the fit's counts, each a sentence of its own
+function setDoc(key, value, store) { UI[key] = value; localStore(store, String(value)); render(); }  // a document setting, kept in this browser
+function inspStyle() {                                                              // the documents' language, length and parts
+  const seg = (label, key, store, options) => h("div", { class: "ins-sec" }, h("h3", { text: t(label) }), h("div", { class: "seg" }, options.map(([v, w]) =>
+    h("button", { "aria-pressed": UI[key] === v ? "true" : "false", onclick: () => setDoc(key, v, store), text: t(w) }))));
+  return [seg("Document language", "docLang", "offerowl-doclang", [["ko", "Korean"], ["en", "English"]]),
+    seg("Pages at most", "maxPages", "offerowl-maxpages", [[2, "2 pages"], [3, "3 pages"], [4, "4 pages"]]),
+    h("div", { class: "ins-sec" }, h("h3", { text: t("Tailoring makes") }),
+      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.cover, onchange: (e) => setDoc("cover", e.target.checked, "offerowl-cover") }), h("span", { class: "track" }), t("The cover letter")),
+      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.typeset, disabled: !!S.engine || null, onchange: (e) => setDoc("typeset", e.target.checked, "offerowl-typeset") }), h("span", { class: "track" }), t("The PDFs too")),
+      S.engine ? h("p", { class: "hint", text: errorInfo(S.engine).msg }) : null),
+    h("div", { class: "ins-sec" }, h("h3", { text: t("Template") }), h("p", { class: "hint", text: t("Classic: the one resume form there is now. More are planned.") })),
+    docLang() === "en" && S.profile_lang === "ko" && !S.english ? band("needs_translation") : null];
+}
+function inspTheme() {                                                              // the resume's colour pack
+  const packs = [["navy", "Navy", "#1B2E4B"], ["teal", "Teal", "#1D5C63"], ["mono", "Grey", "#E4E4E4"]];  // src/themes.json's packs and their name band colour
+  return [h("div", { class: "ins-sec" }, h("h3", { text: t("Colour of the resume") }),
+    h("div", { class: "swatches" }, packs.map(([k, w, c]) => h("button", { class: "swatch", "aria-pressed": UI.theme === k ? "true" : "false", onclick: () => setDoc("theme", k, "offerowl-doctheme") },
+      h("i", { style: `background:${c}`, "aria-hidden": "true" }), t(w)))),
+    h("p", { class: "hint", text: t("One accent colour for headings and the name band; the text stays dark grey on white, as printed.") })),
+    h("div", { class: "ins-sec" }, h("h3", { text: t("This app") }), h("div", { class: "seg" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, w]) =>
+      h("button", { "aria-pressed": (document.documentElement.dataset.themeChoice || "auto") === k ? "true" : "false", onclick: () => { localStore("offerowl-theme", k); if (k === "auto") try { localStorage.removeItem("offerowl-theme"); } catch (_) { /* blocked */ } applyTheme(k); render(); }, text: t(w) }))))];
+}
+function inspHistory() {                                                            // every change, newest first, with undo back to it
+  const key = `hist|${rev()}`;                                                      // per revision
+  if (!UI.docs[key]) getDoc(key, "/api/v1/history");                                // fetched once
+  const steps = (UI.docs[key] || {}).steps;                                         // newest first
+  if (!steps) return [h("p", { class: "hint", text: t("Reading the history…") })];  // loading
+  if (!steps.length) return [h("p", { class: "hint", text: t("Nothing changed yet. Every change you make is kept here, and can be taken back.") })];
+  return [h("p", { class: "hint", text: t("Click a change to undo it and everything after it.") }),
+    h("div", { class: "hist" }, steps.map((s, i) => h("button", { onclick: () => { if (confirm(tn(i + 1, "Undo {n} change?", "Undo {n} changes?"))) act("/api/v1/history/undo", { steps: i + 1 }, t("Undone.")); } },
+      h("span", { text: undoLabel(s.label) }), h("time", { text: s.t ? ago(s.t) : "" }))))];
+}
+function undoLabel(l) {                                                             // an undo step in words
+  const L = { undo_keep: "Kept {title}", undo_drop: "Dropped {title}", undo_edit: "Edited {title}", undo_reset: "Put back {title}", undo_keep_all: "Kept {n} facts",
+    undo_typed: "Added {title}", undo_details: "Typed in your details", undo_remove_material: "Removed a file", undo_add_material: "Added files",
+    undo_add_job: "Added the job {company}", undo_analysis: "Ordered the resume for a job", undo_board: "Changed the card of {company}", undo_lock: "Locked the submitted copies",
+    undo_sentence: "Changed a sentence", undo_lock_sentence: "Locked a sentence", undo_unlock_sentence: "Unlocked a sentence", undo_reminder: "Changed a reminder of {company}" };
+  return t(L[(l || {}).code] || "A change", { title: (l || {}).title || "", n: (l || {}).n || 0, company: (l || {}).company || "" });  // with its names
+}

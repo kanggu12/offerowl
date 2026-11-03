@@ -1,0 +1,180 @@
+"""The documents of the canvas: the resume (evidence.Resume) and the cover letter (src/cover.py's cover.json), in the
+document's language and colours, for the job in view. Also the edits made on the canvas: a sentence's new words, its
+lock, and the text of the resume that the interview kit reads.
+
+Every change goes through Workspace.change() with the fact files, so one undo takes it back.
+"""
+from __future__ import annotations
+
+import re  # sentence ids
+from pathlib import Path  # paths
+
+from . import evidence as E  # the resume model and the sentence rules
+from .facts import FACT_FILES, text_of  # the files a fact change touches, plain text
+from .workspace import read_json  # files
+
+DOC_LANGS = ("ko", "en")  # the editions
+SID = re.compile(r"^[a-z][a-z0-9_.]{0,80}$")  # a sentence id as the model writes them
+
+
+def profile_for(tasks, lang: str) -> tuple[dict | None, bool]:
+    """(the profile to draw in this language, whether it is an agent's translation). (None, False) when the
+    English edition needs a translation that was never made from this profile."""
+    if lang == "en" and tasks.profile_lang() == "ko":  # a Korean profile drawn in English
+        p = tasks.english_profile()  # the translation of this very profile
+        return (read_json(p, None), True) if p else (None, False)  # none yet: the page offers to translate
+    return tasks.facts.profile(), False  # the profile itself
+
+
+def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None) -> dict:
+    """The resume model for the canvas (resume.schema.json), or {"kind": "resume", "missing": [...]} when it cannot be
+    drawn yet: no facts kept, or the English profile missing."""
+    from .facts import problems  # what stops a resume
+    facts = tasks.facts  # the fact files
+    prof, translated = profile_for(tasks, lang)  # the profile to draw
+    if prof is None:  # the English edition without its translation
+        return {"kind": "resume", "lang": lang, "theme": theme, "missing": ["needs_translation"], "blocks": [], "sentences": {}}  # the page offers the fix
+    plan = read_json(tasks.ws.job_dir(job) / "plan.json", {}) if job else {}  # the job's analysis, when a job is in view
+    R = E.Resume(prof, lang, theme, evmap=facts.evidence(), cands=facts.candidates(), base=facts.base(),  # the model's inputs
+                 edits=facts.edits(), locks=facts.locks(), details=facts.details(), plan=plan, job=job, translated=translated)
+    out = R.build()  # blocks, sentences, counts
+    out["missing"] = problems(facts.profile())  # a name, an email, one role
+    out["profile_lang"] = tasks.profile_lang()  # the language the profile itself is written in
+    return out  # what the canvas draws
+
+
+def model(tasks, lang: str = "ko") -> E.Resume:
+    """The resume model object itself (for edits and regeneration, which need its evidence lookups)."""
+    facts = tasks.facts  # the fact files
+    prof, translated = profile_for(tasks, lang)  # the profile in that language
+    if prof is None:  # nothing to edit in that language yet
+        raise ValueError("needs_translation")  # the page offers to translate
+    R = E.Resume(prof, lang, "navy", evmap=facts.evidence(), cands=facts.candidates(), base=facts.base(),  # the same inputs as resume()
+                 edits=facts.edits(), locks=facts.locks(), details=facts.details(), translated=translated)
+    R.build()  # registers every sentence
+    return R  # with .sent and the evidence lookups
+
+
+def edit_sentence(tasks, sid: str, text: str, lang: str = "ko") -> dict:
+    """Write a sentence's new words into the fact it rests on (or into "Your details"), as one undo step. Returns the
+    sentence's new record. Raises ValueError for an unknown or locked sentence, or an English sentence (the English
+    edition is made from the Korean one)."""
+    if not SID.match(sid or "") or not isinstance(text, str) or not text.strip():  # a made-up id or no words
+        raise ValueError("sentence")  # refused
+    if lang == "en" and tasks.profile_lang() == "ko":  # an English sentence of a Korean profile
+        raise ValueError("edit_in_korean")  # the page says to edit the Korean sentence and translate again
+    facts, ws = tasks.facts, tasks.ws  # the fact files and the workspace
+    R = model(tasks, lang)  # the sentences as they are now
+    if sid not in R.sent:  # not a sentence of this resume (a stale page)
+        raise ValueError("sentence")  # refused
+    if sid in R.locks:  # a locked sentence keeps its words
+        raise ValueError("locked")  # the page says to unlock it first
+    place, field, n = E.field_for(sid)  # where its words live
+    text = text.strip()[:1000]  # bounded
+    label = {"code": "undo_sentence", "title": R.sent[sid]["text"][:60]}  # the undo button's words
+    with ws.change(label, FACT_FILES):  # one undo step
+        if field in ("headline", "intro"):  # the person's own words
+            old = text_of(facts.details().get(field)) or text_of(E.pick_lang(R.prof.get("summary", {}).get(field), lang))  # the paragraph as it is
+            facts.set_details({field: E.replaced(old, n, text)})  # saved as typed
+        else:  # a fact's field
+            cids = [c for c in R.evmap.get(place) or [] if not c.startswith("details:")]  # the facts behind it
+            if not cids:  # nothing to write into: an item the imported file carried without a card
+                raise ValueError("no_fact")  # the page says it can be changed in the profile view
+            cid = cids[0]  # the first fact speaks for the item
+            fact = R.by_cid.get(cid) or {}  # the fact
+            current = {**fact, **(facts.edits().get(cid) or {})}  # its fields with earlier edits
+            if field.startswith("rows."):  # one row of a key project card
+                k = int(field.split(".")[1])  # which row
+                item = R.at(place) or {}  # the card as the profile has it now
+                rows = [list(r) for r in (current.get("rows") or (item.get("rows") if isinstance(item, dict) else []) or [])]  # its rows
+                if k >= len(rows):  # a row that is gone
+                    raise ValueError("sentence")  # refused
+                rows[k] = [rows[k][0], text] + rows[k][2:]  # the label stays, the text changes
+                facts.set_edit(cid, {"rows": rows, "statement": " / ".join(f"{r[0]}: {' '.join(map(str, r[1:]))}" for r in rows)})  # the card's rows and its one-line form
+            else:  # the statement or title of the fact
+                old = text_of(current.get(field)) if field != "statement" or current.get("statement") else text_of(current.get("title"))  # the field as it is
+                if fact.get("kind") in ("project",) and field == "statement" and not text_of(current.get("statement")):  # a project without a summary yet
+                    old = ""  # the sentence is new text
+                facts.set_edit(cid, {field: E.replaced(old, n, text) if old else text})  # the paragraph with the sentence replaced
+            facts.set_status(cid, "accepted")  # an edited fact is kept
+        facts.rebuild()  # the profile follows
+    R2 = model(tasks, lang)  # the sentences now
+    return R2.sent.get(sid) or {}  # the new record (its state says whether the evidence still covers it)
+
+
+def lock_sentence(tasks, sid: str, locked: bool, lang: str = "ko") -> None:
+    """Lock a sentence with its words (later drafts keep it), or unlock it. One undo step."""
+    R = model(tasks, lang)  # the sentences as they are now
+    if sid not in R.sent:  # a stale page
+        raise ValueError("sentence")  # refused
+    with tasks.ws.change({"code": "undo_lock_sentence" if locked else "undo_unlock_sentence", "title": R.sent[sid]["text"][:60]}, FACT_FILES):  # one undo step
+        tasks.facts.set_lock(sid, R.sent[sid]["text"] if locked else None)  # kept with its words, or forgotten
+
+
+def resume_text(tasks, lang: str = "ko", job: str | None = None) -> str:
+    """The resume's claims as plain lines (one per sentence), the text the interview kit asks about."""
+    m = resume(tasks, lang, "navy", job)  # the model
+    lines = []  # one per claim
+    for b in m.get("blocks") or []:  # in print order
+        sids = ([b["sid"]] if b.get("sid") and b["type"] in ("headline",) else []) + list(b.get("sids") or [])  # paragraph sentences
+        for it in b.get("items") or []:  # cards, competencies, list lines
+            if isinstance(it, dict) and it.get("sid"):  # one sentence per item
+                sids.append(it["sid"])  # its sentence
+            for r in (it.get("rows") or []) if isinstance(it, dict) else []:  # key project rows
+                sids.append(r["sid"])  # each row
+        for p in b.get("projects") or []:  # a role's projects
+            sids += p.get("sids") or []  # their sentences
+        for sid in sids:  # each sentence of the block
+            t = (m["sentences"].get(sid) or {}).get("text", "").replace("==", "")  # its words without marks
+            if t:  # only real text
+                lines.append("- " + t)  # a list item: the question map reads list items
+    return "\n".join(lines) + "\n"  # one text
+
+
+def cover(tasks, job: str, lang: str = "ko") -> dict:
+    """The cover letter of a job for the canvas: its paragraphs with each sentence's evidence, from cover.json, or
+    {"state": "none"} before one was drafted."""
+    d = tasks.build_dir(job, lang) / "cover"  # the letter's folder
+    doc = read_json(d / "cover.json", None)  # the draft
+    if not isinstance(doc, dict):  # never drafted
+        return {"kind": "cover", "state": "none", "lang": lang}  # the page offers to tailor
+    import cover as C  # src/cover.py: the evidence units the sentences cite
+    prof = read_json(tasks.build_dir(job, lang) / "profile.json", {}) or tasks.facts.profile()  # the profile it was drafted from
+    U = C.units_of(prof, lang)  # its evidence units
+    paras = []  # for the canvas
+    unsupported = 0  # sentences without evidence
+    for p in doc.get("paragraphs") or []:  # in order
+        sents = []  # its sentences
+        for i, s in enumerate(p.get("sentences") or []):  # each one
+            ev = [{"unit": u, "quote": C.unit_text(U, u).split("\n", 1)[-1][:400], "where": (U["index"].get(u) or {}).get("head", "")
+                   or U["heads"].get(u, ""), "file": ""} for u in s.get("ev") or [] if C.known_id(U, u)]  # each cited unit
+            state = "ok" if ev or s.get("frame") else "unsupported"  # a claim with no evidence is marked
+            unsupported += state == "unsupported"  # counted
+            sents.append({"sid": f"cover.{p.get('id')}.s{i}", "text": text_of(s.get("text")), "state": state, "evidence": ev,  # the sentence
+                          "frame": bool(s.get("frame"))})  # greetings and sign-offs claim nothing
+        paras.append({"id": text_of(p.get("id")), "kind": text_of(p.get("kind")), "sentences": sents})  # the paragraph
+    return {"kind": "cover", "state": "drafted", "lang": lang, "job": doc.get("job") or {}, "signature": text_of(doc.get("signature")),  # the letter
+            "paragraphs": paras, "counts": {"unsupported": unsupported, "sentences": sum(len(p["sentences"]) for p in paras)},  # its counts
+            "pdf": (tasks.build_dir(job, lang) / "cover.pdf").is_file()}  # typeset too
+
+
+def editions(tasks, job: str) -> dict:
+    """The typeset editions of a job per language (build.json), with their page pictures' names."""
+    out = {}  # per language
+    for lang in DOC_LANGS:  # each edition
+        b = read_json(tasks.build_dir(job, lang) / "build.json", None)  # its record
+        if isinstance(b, dict):  # made once
+            prev = tasks.build_dir(job, lang) / "preview"  # its pictures
+            b["previews"] = {k: len(list(prev.glob(f"{k}-*.png"))) if prev.is_dir() else 0 for k in ("r", "d", "c")}  # pages per document
+            out[lang] = b  # shown in the inspector and the print view
+    return out  # {} before the first one
+
+
+def sids_in(text: str) -> list[str]:
+    """Sentence ids named in a request (a list, or one id), checked against the id rule."""
+    return [s for s in (text if isinstance(text, list) else [text]) if isinstance(s, str) and SID.match(s)]  # only real ids
+
+
+def safe_name(name: str) -> str:
+    """A file name without folders or odd characters, for a document's download name."""
+    return re.sub(r'[\\/:*?"<>|]+', "_", Path(str(name)).name)[:120] or "document"  # never a path

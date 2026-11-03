@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Offerowl</title>
 <!-- The app's icon and wordmark come from the repository's docs/assets, served by the panel -->
 <link rel="icon" href="/brand/icon.svg" type="image/svg+xml">
@@ -10,24 +10,33 @@
 <script src="/static/theme.js"></script>
 <script src="/static/i18n.js"></script>
 <script src="/static/i18n/ko.js"></script>
-<link rel="stylesheet" href="/static/panel.css">
+<!-- The design system first (tokens, then components), then the workspace's layout -->
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/components.css">
+<link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<!-- The bar: the wordmark, the job in view, saving, undo, language and the menu. Drawn by panel.js -->
-<header class="top" id="top">
-  <div class="bar" id="bar"></div>
-  <!-- The first-run guide: one band that says the next thing to do until the first documents are made -->
-  <div class="guide" id="guide" hidden></div>
-</header>
-<!-- Two columns: the notebook with the documents on the left, the agent card and the six steps on the right -->
-<main class="layout" id="layout">
-  <section class="notebook" id="notebook" aria-label="Documents"></section>
-  <aside class="rail" id="rail" aria-label="Steps"></aside>
-</main>
+<a class="sr" href="#canvas" id="skip">Skip to the document</a>
+<!-- The bar: the wordmark, the job in view, saving, undo, language, theme and the menu (drawn by app.js) -->
+<header class="top" id="top"></header>
+<!-- One workspace, three panes: navigation, the canvas, the inspector -->
+<div class="work" id="work">
+  <nav class="nav" id="nav"></nav>
+  <main class="canvas" id="canvas" tabindex="-1"></main>
+  <aside class="inspector glass" id="inspector"></aside>
+</div>
+<div class="scrim" id="scrim"></div>
+<!-- The first run: welcome, language, the AI, files, then the first resume -->
+<div class="onboard" id="onboard" hidden></div>
 <!-- Short notes (saved, undone, exported) float at the foot of the window -->
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<!-- The file picker behind "Add files"; drag and drop goes to the same place -->
+<!-- The file picker behind every "Choose files"; dropping files goes to the same place -->
 <input type="file" id="filepick" multiple hidden>
-<script src="/static/panel.js"></script>
+<script src="/static/core.js"></script>
+<script src="/static/docs.js"></script>
+<script src="/static/views.js"></script>
+<script src="/static/side.js"></script>
+<script src="/static/first.js"></script>
+<script src="/static/app.js"></script>
 </body>
 </html>

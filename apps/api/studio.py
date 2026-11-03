@@ -1,0 +1,91 @@
+"""The interview studio's board for a job (core/schema/documents/interview.schema.json): the question map by
+category (src/interview/plan.py, kept by the tailor step in the kit's output folder) and the script cards
+(src/interview/corpus.py), each turn English first with its translation below.
+
+The search view, the practice mode and the printable cue cards are the interview kit's own pages on its own port;
+the board links to them. Practice opens at "#practice" on the kit's page, and the cue cards at "/cue", when this copy
+of the kit has them (src/interview/practice.py, src/interview/cue.py).
+"""
+from __future__ import annotations
+
+import json  # the kit's health answer
+import re  # dialogue lines
+import urllib.request  # the kit's health
+
+from pathlib import Path  # paths
+
+from .workspace import read_json  # files
+
+KIT = Path(__file__).resolve().parents[2] / "src" / "interview"  # the interview kit's code
+
+KINDS = ("posting", "resume", "portfolio", "term", "behavioral", "company", "opening")  # the map's categories, in its order
+TURN = re.compile(r"^\*\*(면접관|나|Interviewer|Me|해석|Translation)\*\*\s*(.*)$")  # one line of a script, by its bold label
+WHO = {"면접관": "interviewer", "Interviewer": "interviewer", "나": "me", "Me": "me"}  # the speakers
+
+
+def turns(md: str) -> list[dict]:
+    """A scene's dialogue as turns: {who, en, ko}, each spoken line with the translation line under it."""
+    out = []  # in order
+    for line in (md or "").splitlines():  # every line of the scene
+        m = TURN.match(line.strip())  # a labelled line
+        if not m:  # notes, headings, blank lines
+            continue  # not dialogue
+        label, text = m.group(1), m.group(2).strip()  # who and what
+        if label in WHO:  # a spoken line
+            out.append({"who": WHO[label], "en": text, "ko": ""})  # its translation follows
+        elif out and not out[-1]["ko"]:  # the translation of the line above
+            out[-1]["ko"] = text  # under it
+    return out  # interviewer and me, in turn
+
+
+def health(url: str) -> dict | None:
+    """The kit's /api/health answer, or None when nothing answers."""
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # local: no proxy
+        with opener.open(url.rstrip("/") + "/api/health", timeout=1.5) as r:  # a quick look
+            return json.loads(r.read())  # its answer
+    except (OSError, ValueError):  # nothing there, or not the kit
+        return None  # not up
+
+
+def board(tasks, job_id: str, lang: str = "ko") -> dict:
+    """The studio's board for one job. ready is False until the tailor step made the kit folder."""
+    jd = tasks.ws.job_dir(job_id)  # the job's folder
+    url = tasks.interview_url()  # the kit's own address
+    up = health(url) if tasks.interview_srv is not None or tasks.interview_up() else None  # its health, when something answers
+    base = {"search": {"up": bool(up), "url": url},  # the search view
+            "practice": {"available": (KIT / "practice.py").is_file(), "url": url + "#practice"},  # practice opens directly at #practice
+            "cue": {"available": (KIT / "cue.py").is_file(), "url": url + "cue"}}  # the printable cue cards
+    if not tasks.interview_available() or not (jd / "interview").is_dir():  # no kit yet
+        return {"ready": False, "categories": [], "scripts": [], "counts": {"questions": 0, "scripts": 0, "uncovered": 0}, **base}  # the page offers to make it
+    from interview import corpus  # the scene files
+    from interview.job import Job  # the kit's job folder
+    job = Job(jd)  # the kit
+    plan = read_json(job.out_dir() / "plan.json", {}) or {}  # the map the tailor step wrote
+    rows = plan.get("questions") or []  # its entries
+    if not rows:  # an older kit without a map
+        from interview import plan as ivplan  # the question map
+        rows = ivplan.build(job)  # made now, no model
+    cats = []  # by category
+    for kind in KINDS:  # in the map's order
+        qs = [{"id": r["id"], "text": r.get("text", ""), "ask_en": (r.get("ask") or {}).get("en", [""])[0],  # the line and its question
+               "ask_ko": (r.get("ask") or {}).get("ko", [""])[0], "coverage": r.get("coverage", "none"),  # in both languages
+               "covered_by": [str(x[0]) for x in r.get("covered_by") or []]} for r in rows if r.get("kind") == kind]  # the scenes that answer it
+        if qs:  # only categories with questions
+            cats.append({"kind": kind, "questions": qs})  # one column of the board
+    items, _ = corpus.load(job)  # the scenes
+    drafts = sorted(p for p in (job.out_dir() / "drafts").glob("*.md") if not p.name.endswith(".rejected.md")) if (job.out_dir() / "drafts").is_dir() else []  # the agent's drafts
+    for f in drafts:  # each draft file
+        items += [dict(it, draft=True) for it in corpus.parse_text(f.read_text(encoding="utf-8"), "drafts", "N", "scenes", f.name)]  # marked as drafts
+    scripts = []  # the cards
+    for it in items:  # each scene
+        if it.get("role") not in ("scenes", "deep"):  # notes and term lists are not scripts
+            continue  # skipped
+        tt = turns(it.get("md", ""))  # its dialogue
+        if not tt:  # a scene without dialogue
+            continue  # nothing to show as a script
+        scripts.append({"id": it["id"], "title_en": it.get("ten") or "", "title_ko": it.get("tko") or "",  # the card's head
+                        "category": it.get("cat") or "", "key": it.get("key") or "", "note": it.get("note") or "",  # its core and caution
+                        "turns": tt, "draft": bool(it.get("draft"))})  # the dialogue
+    counts = {"questions": len(rows), "scripts": len(scripts), "uncovered": sum(1 for r in rows if r.get("coverage") == "none")}  # the board's totals
+    return {"ready": True, "categories": cats, "scripts": scripts, "counts": counts, **base}  # the board

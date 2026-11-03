@@ -41,10 +41,15 @@ def read_json(path: Path, default):
         return default  # missing or broken: start from the default
 
 
+def tmp_name(path: Path) -> Path:
+    """A temporary file beside the target, unique to this process and thread (two writers never share one)."""
+    return path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")  # same disk, so the rename is atomic
+
+
 def write_json(path: Path, data) -> None:
     """Write JSON through a temporary file and a rename, so a crash never leaves half a file behind."""
     path.parent.mkdir(parents=True, exist_ok=True)  # the folder may be new
-    tmp = path.with_name(path.name + ".tmp")  # beside the target, same disk
+    tmp = tmp_name(path)  # beside the target, same disk, unique to this writer
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")  # readable on disk
     os.replace(tmp, path)  # atomic on every system
 
@@ -52,7 +57,7 @@ def write_json(path: Path, data) -> None:
 def write_text(path: Path, text: str) -> None:
     """Write text the same safe way (postings)."""
     path.parent.mkdir(parents=True, exist_ok=True)  # the folder may be new
-    tmp = path.with_name(path.name + ".tmp")  # beside the target
+    tmp = tmp_name(path)  # beside the target, unique to this writer
     tmp.write_text(text, encoding="utf-8")  # the whole text
     os.replace(tmp, path)  # atomic replace
 
@@ -130,6 +135,14 @@ class Workspace:
                        {"t": time.time(), "label": label, "coalesce": coalesce, "files": before})  # the restore point
             for old in self._history()[:-HISTORY_MAX]:  # keep the newest HISTORY_MAX
                 old.unlink(missing_ok=True)  # the oldest steps go
+
+    def history(self) -> list[dict]:
+        """The undo steps, newest first, as the History tab lists them: {n, t, label}."""
+        out = []  # newest first
+        for f in reversed(self._history()):  # every step
+            rec = read_json(f, {})  # its record
+            out.append({"n": int(f.stem), "t": rec.get("t"), "label": rec.get("label") or {}})  # its number, time and words
+        return out  # the files themselves never leave this module
 
     def undo_label(self) -> dict | None:
         """What the next undo would take back, or None."""

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://offerowl.dev/schema/documents/resume.schema.json",
+  "title": "The resume as the canvas draws it",
+  "description": "GET /api/v1/documents/resume answers with this. The page lays the blocks out on A4 sheets in the order the typeset resume prints them (src/generic_form.js); every piece of text is a sentence with its evidence, so a click shows where it came from and a sentence without evidence stops the export.",
+  "type": "object",
+  "required": ["kind", "lang", "theme", "person", "blocks", "sentences", "counts"],
+  "properties": {
+    "kind": {"const": "resume"},
+    "lang": {"enum": ["ko", "en"]},
+    "theme": {"enum": ["navy", "teal", "mono"]},
+    "job": {"type": ["string", "null"]},
+    "colors": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^[0-9A-Fa-f]{6}$"}},
+    "labels": {"type": "object", "additionalProperties": {"type": "string"}},
+    "person": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string"},
+        "name_en": {"type": "string"},
+        "tagline": {"type": "string"},
+        "contacts": {"type": "array", "items": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}}
+      }
+    },
+    "blocks": {"type": "array", "items": {"$ref": "#/$defs/block"}},
+    "sentences": {"type": "object", "additionalProperties": {"$ref": "#/$defs/sentence"}},
+    "counts": {
+      "type": "object",
+      "required": ["sentences", "unsupported"],
+      "properties": {
+        "sentences": {"type": "integer", "minimum": 0},
+        "unsupported": {"type": "integer", "minimum": 0},
+        "edited": {"type": "integer", "minimum": 0},
+        "locked": {"type": "integer", "minimum": 0}
+      }
+    },
+    "missing": {"type": "array", "items": {"type": "string"}, "description": "What stops a resume from being made (name_missing, email_missing, no_roles)."}
+  },
+  "$defs": {
+    "sid": {"type": "string", "pattern": "^[a-z][a-z0-9_.]*$", "description": "A sentence id: its path in the profile, then .sN for the sentence of a paragraph."},
+    "block": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["headline", "intro", "section", "cards", "highlights", "career", "education", "competencies", "skills", "role", "list", "about", "motivation"]},
+        "title": {"type": "string"},
+        "en": {"type": "string"},
+        "sid": {"$ref": "#/$defs/sid"},
+        "sids": {"type": "array", "items": {"$ref": "#/$defs/sid"}},
+        "items": {"type": "array"},
+        "rows": {"type": "array"},
+        "projects": {"type": "array"}
+      }
+    },
+    "sentence": {
+      "type": "object",
+      "required": ["text", "state", "evidence"],
+      "properties": {
+        "text": {"type": "string", "description": "As printed; ==phrase== marks the highlighter."},
+        "state": {"enum": ["ok", "edited", "unsupported", "typed"], "description": "ok: as the evidence says; edited: changed by the person and still within the evidence; unsupported: holds a number, tool or name the evidence does not; typed: the person's own words."},
+        "locked": {"type": "boolean", "description": "Later drafts keep it as it is."},
+        "issues": {"type": "array", "items": {"type": "string"}},
+        "kind": {"type": "string", "description": "The fact kind it rests on (project, role, card, ...)."},
+        "evidence": {"type": "array", "items": {"$ref": "../job.schema.json#/$defs/evidence"}}
+      }
+    }
+  }
+}

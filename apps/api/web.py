@@ -1,0 +1,152 @@
+"""The API behind HTTP, with the safety rules of the old review screen. apps/panel/server.py adds the page's files to
+the same handler; `python3 -m apps.api serve` runs the API alone. (Named web.py, not http.py, so it can never shadow the standard library.)
+
+  - It listens on 127.0.0.1 only (the caller binds it).
+  - It answers only requests whose Host names this PC and its port, which stops DNS rebinding.
+  - A write needs a JSON body and, from a browser, an Origin of this page: a form post or another site's page cannot
+    write here.
+  - A file upload needs its own body type and a header of its own (X-File-Name), so a browser asks first (a CORS
+    preflight) and this server never says yes.
+"""
+from __future__ import annotations
+
+import http.server  # the server
+import json  # bodies
+import logging  # errors to the log
+import urllib.parse  # paths and queries
+
+from .routes import JSON, Router, dumps  # the API's table
+
+MAX_JSON = 2_000_000  # bytes of a JSON request
+MAX_UPLOAD = 60_000_000  # bytes of one uploaded file
+log = logging.getLogger("offerowl.api")  # the API's log
+CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
+       "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")  # nothing loads from elsewhere, nothing frames the page
+
+
+class ApiHandler(http.server.BaseHTTPRequestHandler):
+    """The API's routes over HTTP. Subclasses may answer more GET paths in `extra_get` (the panel's page)."""
+
+    router: Router = None  # set by bind()
+    hosts: set = set()  # the Host headers accepted
+    origins: set = set()  # the Origins accepted on writes
+    server_version = "offerowl"  # no Python version in the headers
+    sys_version = ""  # nor the Python build after it
+
+    @classmethod
+    def bind(cls, router: Router, port: int) -> None:
+        """Point the handler at one API and the port it was bound to."""
+        cls.router = router  # every request thread shares this one API
+        cls.hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}  # this PC only
+        cls.origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}  # the page's own origins, for writes
+
+    # ------------------------------------------------------------------ plumbing
+
+    def send(self, code: int, body, ctype: str = JSON, cache: bool = False, name: str | None = None) -> None:
+        """Send one answer."""
+        data = dumps(body)  # bytes
+        self.send_response(code)  # the status line
+        self.send_header("Content-Type", ctype)  # JSON unless the route says otherwise
+        self.send_header("Content-Length", str(len(data)))  # the browser knows where the answer ends
+        self.send_header("Cache-Control", "max-age=86400" if cache else "no-store")  # fonts may be cached, nothing else
+        self.send_header("X-Content-Type-Options", "nosniff")  # the browser keeps the type, never guesses one
+        self.send_header("Referrer-Policy", "no-referrer")  # links to elsewhere carry no address of this PC
+        self.send_header("Content-Security-Policy", CSP)  # nothing loads from elsewhere
+        if name:  # a file to save (the calendar file)
+            self.send_header("Content-Disposition", f"attachment; filename=\"{name}\"")  # saved, not shown
+        self.end_headers()  # the body follows
+        if self.command != "HEAD":  # a HEAD request gets the headers only
+            self.wfile.write(data)  # the answer itself
+
+    def log_message(self, fmt, *args):  # errors only, to the log
+        if args and str(args[1])[:1] in "45":  # only 4xx and 5xx answers are worth a line
+            log.info("%s %s", self.address_string(), fmt % args)  # who asked, and what came back
+
+    def host_ok(self) -> bool:
+        """The Host header names this PC and port (a page of another site cannot read this one by DNS rebinding)."""
+        if self.headers.get("Host") in self.hosts:  # 127.0.0.1 or localhost with this port
+            return True  # the request may go on
+        self.send(403, {"error": "host"})  # a rebound name gets nothing
+        return False  # the caller stops here
+
+    def read_json(self) -> dict:
+        """A write's body: same origin, JSON, within the size limit."""
+        origin = self.headers.get("Origin")  # browsers send it on writes
+        if origin and origin not in self.origins:  # no Origin means a tool, not a page
+            raise PermissionError("origin")  # another site's page
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):  # cross-site JSON needs a CORS preflight
+            raise PermissionError("type")  # a form post from elsewhere cannot set this type
+        n = int(self.headers.get("Content-Length") or 0)  # the body's size, as the client says
+        if not 0 <= n <= MAX_JSON:  # a negative or oversized body
+            raise PermissionError("length")  # refused before reading
+        req = json.loads(self.rfile.read(n) or b"{}")  # the request
+        if not isinstance(req, dict):  # a list or a number is not a request
+            raise ValueError("shape")  # answered as bad_request
+        return req  # checked
+
+    def query(self) -> dict:
+        """The query's first value per name."""
+        return {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}  # name -> value
+
+    # ------------------------------------------------------------------ GET
+
+    def extra_get(self, path: str) -> bool:
+        """More GET paths of a subclass (the panel's page and files). True when it answered."""
+        return False  # the API alone has none
+
+    def do_HEAD(self):  # noqa: N802  (http.server's names)
+        self.do_GET()  # the same answer without the body
+
+    def do_GET(self):  # noqa: N802
+        if not self.host_ok():  # DNS rebinding is refused first
+            return  # the 403 is already sent
+        path = urllib.parse.urlsplit(self.path).path  # without the query
+        try:
+            if not path.startswith("/api/") and path != "/health" and self.extra_get(path):  # the page and its files
+                return  # answered
+        except Exception:  # a bug in a page route: logged, answered
+            log.exception("GET %s", path)  # the traceback goes to the log
+            return self.send(500, {"error": "unexpected"})  # a general error
+        if not path.startswith("/api/") and path != "/health":  # not the API's
+            return self.send(404, {"error": "not_found"})  # nothing here
+        code, body, ctype = self.router.handle("GET", path, self.query())  # the API answers
+        name = "offerowl-reminders.ics" if ctype.startswith("text/calendar") else None  # the calendar is a file to save
+        return self.send(code, body, ctype, name=name)  # sent
+
+    # ------------------------------------------------------------------ POST
+
+    def do_POST(self):  # noqa: N802
+        if not self.host_ok():  # DNS rebinding is refused first
+            return  # the 403 is already sent
+        path = urllib.parse.urlsplit(self.path).path  # without the query
+        try:  # the body's checks: refusals become 403, bad bodies 400
+            if path in ("/api/v1/materials", "/api/material"):  # a file upload: its own body type, which no other site's page can send
+                return self.upload()  # it checks its own headers
+            req = self.read_json()  # every other write is JSON
+        except PermissionError as exc:  # origin, type or size refused
+            return self.send(403, {"error": str(exc)})  # names the check that refused
+        except ValueError:  # not JSON, not an object, or a bad length header
+            return self.send(400, {"error": "bad_request"})  # nothing was done
+        except Exception:  # an upload that failed on its own (a full disk): answered, not a dropped connection
+            log.exception("POST %s", path)  # the traceback goes to the log, not the page
+            return self.send(500, {"error": "unexpected"})  # the page shows a general error
+        code, body, ctype = self.router.handle("POST", path, self.query(), req)  # the API answers
+        return self.send(code, body, ctype)  # sent
+
+    def upload(self) -> None:
+        """One file as the raw body, its name in X-File-Name. The type and the custom header make a browser ask first
+        (a CORS preflight) before another site's page could send it, and this server never says yes to that."""
+        origin = self.headers.get("Origin")  # browsers send it on writes
+        if origin and origin not in self.origins:  # another site's page
+            return self.send(403, {"error": "origin"})  # refused before reading the body
+        # both the type and the header force a preflight, which this server never answers
+        if (self.headers.get("Content-Type") or "") != "application/octet-stream" or not self.headers.get("X-File-Name"):
+            return self.send(403, {"error": "type"})  # a plain form post stops here
+        n = int(self.headers.get("Content-Length") or 0)  # the file's size, as the client says
+        if n <= 0:  # an empty file has nothing to read
+            return self.send(400, {"error": "empty"})  # the page says the file is empty
+        if n > MAX_UPLOAD:  # over the cap
+            return self.send(413, {"error": "too_large"})  # refused before reading
+        name = urllib.parse.unquote(self.headers["X-File-Name"])[:200]  # the file's own name
+        rec = self.router.api.ws.add_material(name, self.rfile.read(n))  # kept in sources/
+        return self.send(200, {"ok": True, "material": rec})  # the page then asks to read it

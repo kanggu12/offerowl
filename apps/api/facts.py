@@ -29,7 +29,8 @@ from .workspace import Workspace, read_json, write_json  # noqa: E402  files and
 
 # The files a fact change touches (relative to the workspace), for Workspace.change().
 FACT_FILES = ["sources/candidates.json", "sources/review.json", "sources/edits.json", "profile/details.json",  # every file a fact change can write, so one undo restores them all
-              "profile/base.json", "profile/profile.json", "sources/materials.json"]
+              "profile/base.json", "profile/profile.json", "sources/materials.json", "profile/evidence.json",  # the evidence map follows the profile
+              "sources/locks.json"]  # locked sentences: later drafts keep them
 # The person's own fields, edited in "Your details" and laid over the profile.
 DETAIL_KEYS = ("name", "name_en", "email", "phone", "tagline", "headline", "intro")  # the fields 'Your details' edits
 # Kinds that come from an imported profile's summary and texts, beside the ingest kinds of src/ingest.py.
@@ -183,8 +184,10 @@ def _apply_edit(draft: dict, c: dict, e: dict) -> None:
         parent = _get(draft, ref[:-1])  # the list holding it
         if isinstance(parent, list):  # the row's own list
             parent[ref[-1]] = [title, statement] + (list(item[2:]) if kind == "layer" and "statement" not in e else [])  # a layer keeps its third column unless edited
-    elif kind == "highlight" and isinstance(item, dict):  # a key project card: its title and where; rows kept
-        item.update(title=title, where=org)  # rows stay as the profile has them
+    elif kind == "highlight" and isinstance(item, dict):  # a key project card: its title and where, and its rows when edited
+        item.update(title=title, where=org)  # the card's head
+        if isinstance(e.get("rows"), list):  # the canvas edited one row's text: the whole row list is kept as edited
+            item["rows"] = [[str(x) for x in r][:3] for r in e["rows"] if isinstance(r, (list, tuple)) and r]  # [[label, text], ...]
     elif kind == "motivation":  # why this role
         draft["motivation"] = statement if not isinstance(draft.get("motivation"), dict) else {**draft["motivation"], "ko": statement}  # the motivation in the shape the profile has
     elif ref[:1] == ["sections"]:  # one line of a list section
@@ -230,8 +233,15 @@ def edited(c: dict, edits: dict) -> dict:
 
 
 def build_profile(base: dict | None, cands: list, status: dict, edits: dict, details: dict) -> dict:
+    """The profile from everything kept (see build_with_evidence, which also says where each kept fact went)."""
+    return build_with_evidence(base, cands, status, edits, details)[0]  # the profile alone, for callers that need no map
+
+
+def build_with_evidence(base: dict | None, cands: list, status: dict, edits: dict, details: dict) -> tuple[dict, dict]:
     """The profile from everything kept: the imported items that were kept (edited), then the person's details, then
-    each kept ingest or typed fact through review.accept(), then companies of the same name merged."""
+    each kept ingest or typed fact through review.accept(), then companies of the same name merged. Also returns the
+    evidence map: for each item's place in the profile ("roles.0.projects.1", "summary.cards.2"), the ids of the facts
+    it rests on. Places are found by object identity, so removals and merges that move items never confuse them."""
     draft = copy.deepcopy(base) if isinstance(base, dict) and base.get("schema") == review.SCHEMA else review.empty()  # start
     drops = []  # imported items not kept
     for c in cands:  # imported items first: their paths point into the base
@@ -242,6 +252,19 @@ def build_profile(base: dict | None, cands: list, status: dict, edits: dict, det
                 _apply_edit(draft, c, edits[c["cid"]])  # the person's version
         else:
             drops.append(c["ref"])  # not kept: not in the profile
+    tags, alive = {}, []  # id(object) -> fact id for the kept imported items; the objects, so no id is reused meanwhile
+    texts = {}  # (list identity, text) -> fact id for items that are plain text (list lines, the motivation)
+    for c in cands:  # each kept imported item, after its edit (an edit may replace a row's list)
+        if c.get("origin") != "profile" or status.get(c["cid"]) != "accepted":  # only kept imported items
+            continue  # dropped ones go below
+        obj = _get(draft, c["ref"])  # the item as it is now
+        if isinstance(obj, (dict, list)):  # a role, a project, a card row: tracked by identity
+            tags[id(obj)] = c["cid"]  # where this fact lives
+            alive.append(obj)  # kept alive so its id stays unique
+        elif isinstance(obj, str):  # a line of a list section, or the motivation: tracked by its list and text
+            holder = _get(draft, c["ref"][:-1]) if c["ref"] != ["motivation"] else draft  # the list holding it
+            texts[(id(holder), obj)] = c["cid"]  # found again by the same list and the same words
+            alive.append(holder)  # the list stays alive too
     _remove(draft, drops)  # after the edits, so the paths were still right while editing
     draft = review.normalize(draft)  # every key the rules below expect
     person, summ = draft["person"], draft["summary"]  # where the details go
@@ -263,7 +286,50 @@ def build_profile(base: dict | None, cands: list, status: dict, edits: dict, det
     for r, key in keys:  # every role that had a key
         if key:  # merge_roles replaced it with the company name
             r["key"] = key  # the profile's own key wins: generic_profile.js finds logos by it
-    return draft  # the profile the generators read
+    return draft, evidence_map(draft, tags, texts, details)  # the profile the generators read, and where each fact went
+
+
+def evidence_map(draft: dict, tags: dict, texts: dict, details: dict) -> dict:
+    """Place in the profile -> fact ids, for every item a kept fact made. "details:<field>" marks the person's own words."""
+    out: dict[str, list] = {}  # place -> fact ids, in profile order
+    add = lambda place, cid: out.setdefault(place, []).append(cid) if cid and cid not in out.get(place, []) else None  # once per place
+    for ri, r in enumerate(draft.get("roles") or []):  # employers
+        add(f"roles.{ri}", tags.get(id(r)) or r.get("cand"))  # the role's own card, or the file fact that made it
+        for c in (r.get("filled") or {}):  # file facts that filled its title or dates
+            add(f"roles.{ri}", c)  # they rest on it too
+        for pi, pr in enumerate(r.get("projects") or []):  # its projects
+            add(f"roles.{ri}.projects.{pi}", tags.get(id(pr)) or pr.get("cand"))  # imported or read from a file
+    for ei, e in enumerate(draft.get("education") or []):  # schools
+        add(f"education.{ei}", tags.get(id(e)) or e.get("cand"))  # imported or read from a file
+    for si, sk in enumerate(draft.get("skills") or []):  # skill groups
+        add(f"skills.{si}", tags.get(id(sk)))  # an imported group
+        for owners in (sk.get("cand_items") or {}).values():  # skills read from files, each with the facts that named it
+            for c in owners:  # every fact that named one of its skills
+                add(f"skills.{si}", c)  # the group rests on it
+    for si, sec in enumerate(draft.get("sections") or []):  # certificates, awards and other lists
+        items = sec.get("items") or []  # its lines
+        by_text = {t: c for c, t in (sec.get("cand_text") or {}).items()}  # lines read from files
+        for ii, it in enumerate(items):  # each line
+            if isinstance(it, str):  # plain lines; richer shapes (groups of lines) rest on the section's own card
+                add(f"sections.{si}.items.{ii}", texts.get((id(items), it)) or by_text.get(it))  # imported or read from a file
+    summ = draft.get("summary") if isinstance(draft.get("summary"), dict) else {}  # the summary block
+    for key in ("cards", "highlights", "layers"):  # summary lists (plain or per language)
+        rows = summ.get(key)  # the list or {ko, en}
+        for lang, lst in ((("ko", rows.get("ko")), ("en", rows.get("en"))) if isinstance(rows, dict) else ((None, rows),)):  # each language's list
+            for i, row in enumerate(lst if isinstance(lst, list) else []):  # each row
+                add(f"summary.{key}.{i}" + (f".{lang}" if lang == "en" else ""), tags.get(id(row)))  # the Korean list is the main one
+    for key in ("competencies", "about"):  # top-level lists
+        rows = draft.get(key)  # the list or {ko, en}
+        lst = rows.get("ko") if isinstance(rows, dict) else rows  # the main list
+        for i, row in enumerate(lst if isinstance(lst, list) else []):  # each row
+            add(f"{key}.{i}", tags.get(id(row)))  # imported
+    mot = draft.get("motivation")  # why this role
+    if mot:  # only when there is one
+        add("motivation", tags.get(id(mot)) if isinstance(mot, (dict, list)) else texts.get((id(draft), mot)))  # imported
+    for k in ("headline", "intro"):  # the person's own words
+        if k in details:  # typed or taken from an imported profile
+            add(f"summary.{k}", f"details:{k}")  # the person vouches for them
+    return out  # written beside the profile
 
 
 def problems(draft: dict) -> list[str]:
@@ -275,7 +341,7 @@ def problems(draft: dict) -> list[str]:
     if not str(p.get("email") or "").strip():  # and an email
         out.append("email_missing")  # the band offers 'Your details'
     if not draft.get("roles"):  # and at least one job held
-        out.append("no_roles")  # the band offers step 2
+        out.append("no_roles")  # the band offers the profile
     return out  # codes, worded by the page
 
 
@@ -304,13 +370,43 @@ class Facts:
     def profile(self) -> dict:
         """The profile as last built (built now when it was never written)."""
         p = read_json(self.ws.path("profile", "profile.json"), None)  # the file
-        return p if isinstance(p, dict) else self.rebuild()  # built once when it was never written
+        if isinstance(p, dict):  # built before
+            return p  # as it is
+        with self.ws.lock:  # a page's read and a task may both find it missing: one builds it
+            p = read_json(self.ws.path("profile", "profile.json"), None)  # built meanwhile by the other one?
+            return p if isinstance(p, dict) else self.rebuild()  # built once when it was never written
 
     def rebuild(self) -> dict:
-        """Build profile/profile.json from the fact files. Called inside every change, so undo restores both."""
-        draft = build_profile(self.base(), self.candidates(), self.status(), self.edits(), self.details())  # the profile
+        """Build profile/profile.json and its evidence map from the fact files. Called inside every change, so undo
+        restores all of them together."""
+        draft, evmap = build_with_evidence(self.base(), self.candidates(), self.status(), self.edits(), self.details())  # the profile
         write_json(self.ws.path("profile", "profile.json"), draft)  # saved beside its sources
+        write_json(self.ws.path("profile", "evidence.json"), evmap)  # where each fact went, for the canvas
         return draft  # for the caller, already saved
+
+    def evidence(self) -> dict:
+        """The evidence map of the profile as last built (built now when it was never written)."""
+        m = read_json(self.ws.path("profile", "evidence.json"), None)  # the file
+        if not isinstance(m, dict):  # an older workspace, or never built
+            with self.ws.lock:  # one builder at a time
+                m = read_json(self.ws.path("profile", "evidence.json"), None)  # built meanwhile?
+                if not isinstance(m, dict):  # still missing
+                    self.rebuild()  # writes both files
+                    m = read_json(self.ws.path("profile", "evidence.json"), {})  # now it is there
+        return m  # place -> fact ids
+
+    def locks(self) -> dict:
+        """Locked sentences: sentence id -> the text it was locked with."""
+        return read_json(self.ws.path("sources", "locks.json"), {})  # empty when none
+
+    def set_lock(self, sid: str, text: str | None) -> None:
+        """Lock a sentence with its text, or unlock it (None)."""
+        locks = self.locks()  # current
+        if text is None:  # unlock
+            locks.pop(sid, None)  # forgotten
+        else:  # lock
+            locks[sid] = str(text)[:2000]  # kept with its words
+        write_json(self.ws.path("sources", "locks.json"), locks)  # saved
 
     def _save_cands(self, kept: list, dropped: list | None = None) -> None:
         """Write the candidate list (dropped ones kept for the record)."""
@@ -366,6 +462,8 @@ class Facts:
         """The person's version of a fact (only the shown fields)."""
         ed = self.edits()  # current
         clean = {k: str(v)[:2000] for k, v in fields.items() if k in ("kind", "org", "period", "title", "statement")}  # bounded
+        if isinstance(fields.get("rows"), list):  # a key project card's rows, edited on the canvas
+            clean["rows"] = [[str(x)[:600] for x in r][:3] for r in fields["rows"] if isinstance(r, (list, tuple))][:8]  # bounded rows
         if clean:  # nothing to save otherwise
             ed[cid] = {**ed.get(cid, {}), **clean}  # merged with earlier edits
         write_json(self.ws.path("sources", "edits.json"), ed)  # saved
@@ -396,7 +494,7 @@ class Facts:
             rows.append({k: c.get(k) for k in ("cid", "origin", "kind", "org", "period", "title", "statement", "quote")}  # the fields a card shows
                         | {"source": {k: (c.get("source") or {}).get(k) for k in ("material", "name", "more")},  # where it came from, by name only
                            "status": st.get(c["cid"], ""), "edited": bool(e), "edit": e})  # kept, dropped or to confirm, and edits
-        counts = {"found": len(rows), "kept": sum(r["status"] == "accepted" for r in rows),  # the totals the step card shows
+        counts = {"found": len(rows), "kept": sum(r["status"] == "accepted" for r in rows),  # the totals the profile view shows
                   "dropped": sum(r["status"] == "rejected" for r in rows)}  # totals
         counts["to_confirm"] = counts["found"] - counts["kept"] - counts["dropped"]  # the rest
-        return {"rows": rows, "counts": counts}  # everything step 2 draws
+        return {"rows": rows, "counts": counts}  # everything the profile view draws

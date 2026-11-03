@@ -1,0 +1,286 @@
+"""Every endpoint of Offerowl's API in one table, with no HTTP in it: handle(method, path, query, body) returns
+(status, answer, content type). The panel's server and `python3 -m apps.api` put it behind HTTP with the safety rules
+of http.py; the command line can call it in this process (client.py). docs/API.md lists the same table in words.
+
+Writes answer {"ok": true, ...} with the whole new state under "state" (the panel redraws from it), unless the query
+has state=0. Errors answer {"error": code, "what": detail}: 400 for a refused request, 404 for an unknown path or
+file, 500 for a bug (logged, never shown).
+
+The paths the first panel used (/api/state, /api/material, /api/ingest, ...) still answer, so the desktop app's check
+and src/ui keep working.
+"""
+from __future__ import annotations
+
+import json  # schema files
+import logging  # bugs go to the log
+import re  # paths
+import urllib.parse  # job ids in paths
+
+from . import documents, studio, tracker  # the canvas, the interview board, the tracker
+from .app import Api  # the API object
+from .tasks import LANGS, THEMES, desktop_dir, open_in_files  # options and the file manager
+
+log = logging.getLogger("offerowl.api")  # the API's log
+JSON = "application/json; charset=utf-8"  # most answers
+ALIASES = {  # the first panel's paths -> the v1 paths
+    "/api/state": "/api/v1/state", "/api/agent": "/api/v1/agent", "/api/material": "/api/v1/materials",
+    "/api/ingest": "/api/v1/materials/read", "/api/material/remove": "/api/v1/materials/remove", "/api/fact": "/api/v1/facts/decide",
+    "/api/facts/keep_all": "/api/v1/facts/keep-all", "/api/fact/add": "/api/v1/facts/add", "/api/details": "/api/v1/details",
+    "/api/undo": "/api/v1/undo", "/api/job": "/api/v1/jobs", "/api/job/select": "/api/v1/jobs/select",
+    "/api/job/analyze": "/api/v1/jobs/analyze", "/api/build": "/api/v1/jobs/build", "/api/translate": "/api/v1/translate",
+    "/api/engine/setup": "/api/v1/engine/setup", "/api/export": "/api/v1/jobs/export", "/api/lock": "/api/v1/jobs/lock",
+    "/api/board": "/api/v1/tracker/edit", "/api/board/next": "/api/v1/tracker/next", "/api/settings": "/api/v1/settings",
+    "/api/guide": "/api/v1/guide", "/api/agent/login": "/api/v1/agent/login", "/api/agent/refresh": "/api/v1/agent/refresh",
+    "/api/interview/start": "/api/v1/interview/start", "/api/open": "/api/v1/open",
+}
+FILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/files/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|deck\.pdf|cover\.pdf)$")  # an edition's files
+JOBPART = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)(?:/(fit|interview))?$")  # one job, its fit or its interview board
+
+
+class NotFound(Exception):
+    """A path the API does not have (a KeyError from a bug must stay a 500)."""
+
+
+def lang_of(v) -> str:
+    """A document language from a request: ko or en, Korean when unknown."""
+    return v if v in LANGS else "ko"  # only the editions there are
+
+
+def theme_of(v) -> str:
+    """A colour pack from a request: navy, teal or mono, navy when unknown."""
+    return v if v in THEMES else "navy"  # only the packs there are
+
+
+def pages_of(v) -> int:
+    """A page limit from a request: 1 to 6, three when unreadable."""
+    return max(1, min(int(v), 6)) if str(v or "").isdigit() else 3  # digits only
+
+
+class Router:
+    """The API's table. One per running API."""
+
+    def __init__(self, api: Api):
+        self.api = api  # the state and the actions
+
+    def handle(self, method: str, path: str, query: dict | None = None, body: dict | None = None) -> tuple[int, object, str]:
+        """One request. `query` maps names to values (the first of each), `body` is a write's JSON object."""
+        path = ALIASES.get(path, path)  # the first panel's paths
+        query = query or {}  # no query
+        try:
+            if method == "GET":  # reads
+                return self.get(path, query)  # status, answer, type
+            if method == "POST":  # writes
+                out = self.post(path, body or {})  # the action
+                if out is not None and not isinstance(out, dict):  # a raw answer (never for writes today)
+                    return 200, out, JSON  # as it is
+                answer = {"ok": True, **(out or {})}  # the action's own fields
+                if str(query.get("state", "1")) != "0":  # the panel redraws from the state
+                    answer["state"] = self.api.state()  # the whole new state
+                return 200, answer, JSON  # done
+            return 405, {"error": "method"}, JSON  # only GET and POST
+        except NotFound:  # no such path or file
+            return 404, {"error": "not_found"}, JSON  # an unknown path
+        except PermissionError as exc:  # refused by a rule (a locked job)
+            return 403, {"error": str(exc)}, JSON  # names the rule
+        except ValueError as exc:  # an action refused the request
+            return 400, {"error": "bad_request", "what": str(exc)}, JSON  # "what" names the check
+        except Exception:  # a bug: logged, answered
+            log.exception("%s %s", method, path)  # the traceback goes to the log, not the page
+            return 500, {"error": "unexpected"}, JSON  # the page shows a general error
+
+    # ------------------------------------------------------------------ reads
+
+    def get(self, path: str, q: dict) -> tuple[int, object, str]:
+        """The read routes."""
+        a = self.api  # the API object
+        if path in ("/api/v1/health", "/health"):  # liveness: "app" tells Offerowl from another server on the port
+            return 200, {"ok": True, "app": "offerowl", "api": 1}, JSON  # the desktop app's check reads it
+        if path == "/api/v1/state":  # everything the panel draws
+            return 200, a.state(), JSON  # read fresh on every call
+        if path == "/api/v1/agent":  # the agent card, read again now
+            return 200, a.card.refresh(force=str(q.get("refresh", "0")) == "1"), JSON  # ?refresh=1 skips the cache
+        if path == "/api/v1/profile":  # the profile, its readiness and its schema check
+            from core.schema import validate  # the data model
+            prof = a.facts.profile()  # as built from the kept facts
+            from .facts import problems  # readiness
+            return 200, {"profile": prof, "problems": problems(prof), "schema": validate.check("profile", prof)}, JSON  # shape problems too
+        if path == "/api/v1/facts":  # the facts with their states
+            return 200, a.facts.view(), JSON  # rows and counts
+        if path == "/api/v1/documents/resume":  # the canvas's resume
+            job = q.get("job") or None  # the job in view, if any
+            if job:  # a job's order applies
+                a.need_job({"job": job})  # it exists
+            return 200, documents.resume(a.tasks, lang_of(q.get("lang")), theme_of(q.get("theme")), job), JSON  # blocks and sentences
+        if path == "/api/v1/documents/cover":  # the canvas's cover letter
+            jid = a.need_job({"job": q.get("job")})  # its job
+            return 200, documents.cover(a.tasks, jid, lang_of(q.get("lang"))), JSON  # paragraphs and sentences
+        if path == "/api/v1/jobs":  # every job
+            return 200, {"jobs": a.jobs_view()}, JSON  # with fits and editions
+        m = JOBPART.match(path)  # one job
+        if m:  # /jobs/<id>, /jobs/<id>/fit, /jobs/<id>/interview
+            jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
+            if m.group(2) == "fit":  # the fit, line by line
+                return 200, a.fit(jid), JSON  # cached until something changes
+            if m.group(2) == "interview":  # the studio's board
+                return 200, studio.board(a.tasks, jid, lang_of(q.get("lang"))), JSON  # questions and scripts
+            job = next(j for j in a.jobs_view() if j["id"] == jid)  # its card with the summary
+            return 200, {**job, "posting": (a.ws.job_dir(jid) / "posting.md").read_text(encoding="utf-8")}, JSON  # and the posting
+        m = FILE.match(path)  # an edition's PDF or page picture
+        if m:  # fixed names only; the id is checked by job_dir()
+            jid = urllib.parse.unquote(m.group(1))  # the job id (Hangul is percent-encoded)
+            f = a.tasks.build_dir(jid, m.group(2)) / m.group(3)  # inside the job's folder
+            if f.is_file():  # an edition not made yet answers 404
+                return 200, f.read_bytes(), "image/png" if f.suffix == ".png" else "application/pdf"  # a page picture or a PDF
+            raise NotFound(path)  # not made
+        if path == "/api/v1/tracker":  # the board, the timeline and what is due
+            jobs = a.jobs_view()  # every job
+            return 200, {"stages": ["preparing", "submitted", "interview", "result"], "jobs": jobs,  # the columns and cards
+                         "timeline": tracker.timeline(jobs), "due": tracker.due(jobs)}, JSON  # the timeline and the due reminders
+        if path == "/api/v1/reminders/due":  # the desktop app and the panel ask this
+            return 200, {"due": tracker.due(a.jobs_view())}, JSON  # due and not done
+        if path == "/api/v1/reminders.ics":  # every open reminder for the person's calendar
+            return 200, tracker.ics(a.jobs_view()).encode("utf-8"), "text/calendar; charset=utf-8"  # a file to open
+        if path == "/api/v1/history":  # the undo steps
+            return 200, {"steps": a.ws.history()}, JSON  # newest first
+        m = re.fullmatch(r"/api/v1/schema/([a-z]+)", path)  # the data model, for tools
+        if m:  # one schema by name
+            from core.schema import validate  # the names
+            if m.group(1) not in validate.NAMES:  # unknown name
+                raise NotFound(path)  # 404
+            return 200, validate.load(validate.NAMES[m.group(1)])[0], JSON  # the schema itself
+        raise NotFound(path)  # no route matched
+
+    # ------------------------------------------------------------------ writes
+
+    def post(self, path: str, req: dict) -> dict | None:
+        """The JSON writes. Each returns extra fields for the answer, or None."""
+        a = self.api  # the API object
+        t = a.tasks  # long tasks
+        if path == "/api/v1/materials/read":  # read the listed materials
+            return {"started": t.ingest([str(x) for x in req.get("ids") or []])}  # False when a reading already runs
+        if path == "/api/v1/materials/remove":  # take a file and its facts out
+            a.remove_material(str(req.get("id") or ""))  # undoable
+            return None  # the new state is the whole answer
+        if path == "/api/v1/example":  # the fictional example person, for a first look
+            return {"material": a.add_example()}  # read at once
+        if path == "/api/v1/facts/decide":  # keep, drop, edit or put back one fact
+            a.fact(req)  # one undo step
+            return None  # the new state is the whole answer
+        if path == "/api/v1/facts/keep-all":  # keep every fact still to confirm
+            return {"kept": a.keep_all()}  # how many
+        if path == "/api/v1/facts/add":  # a fact the person typed
+            return {"cid": a.add_fact(req)}  # its id
+        if path == "/api/v1/details":  # "Your details", autosaved while typing
+            a.details(req)  # one undo step per field and pause
+            return None  # the new state is the whole answer
+        if path == "/api/v1/sentences/edit":  # new words for one sentence of the canvas
+            return {"sentence": documents.edit_sentence(t, str(req.get("sid") or ""), req.get("text"), lang_of(req.get("lang")))}  # its new state
+        if path == "/api/v1/sentences/lock":  # keep a sentence through later drafts
+            documents.lock_sentence(t, str(req.get("sid") or ""), req.get("locked") is not False, lang_of(req.get("lang")))  # one undo step
+            return None  # the new state is the whole answer
+        if path == "/api/v1/sentences/regenerate":  # new words from the evidence (the agent)
+            sid = str(req.get("sid") or "")  # which sentence
+            if not documents.SID.match(sid):  # a made-up id
+                raise ValueError("sentence")  # refused
+            return {"started": t.regen(sid, lang_of(req.get("lang"))), "task": f"regen:{sid}"}  # the task's key
+        if path == "/api/v1/undo":  # the undo button
+            label = a.ws.undo()  # the files back
+            if label is not None:  # something was undone
+                a.facts.rebuild()  # the profile follows the restored facts
+            return {"undone": label}  # the page says what came back
+        if path == "/api/v1/history/undo":  # back to an earlier point of the history
+            n = max(1, min(int(req.get("steps") or 1), 50)) if str(req.get("steps") or "1").isdigit() else 1  # 1 to 50 steps
+            done = []  # the labels taken back
+            for _ in range(n):  # one step at a time
+                label = a.ws.undo()  # the newest step
+                if label is None:  # nothing left
+                    break  # stop
+                done.append(label)  # remembered
+            if done:  # the profile follows
+                a.facts.rebuild()  # once
+            return {"undone": done}  # what came back
+        if path == "/api/v1/jobs":  # a pasted posting or a link
+            jid = a.add_job(req)  # its folder and card
+            t.analyze(jid)  # the analysis starts at once (the words without an agent)
+            return {"job": jid}  # the new job's id
+        if path == "/api/v1/jobs/select":  # another job in view
+            a.ws.set_prefs(job=a.need_job(req))  # remembered with the workspace
+            return None  # the new state is the whole answer
+        if path == "/api/v1/jobs/analyze":  # analyze the posting again
+            return {"started": t.analyze(a.need_job(req))}  # False when one already runs
+        if path == "/api/v1/jobs/tailor":  # resume, cover letter and interview kit together
+            jid = a.need_job(req)  # which job
+            if (a.ws.job(jid) or {}).get("locked"):  # submitted copies are frozen
+                raise ValueError("locked")  # a submitted application is not made again
+            return {"started": t.tailor(jid, lang_of(req.get("lang")), theme_of(req.get("theme")), pages_of(req.get("maxPages")),  # the task
+                                        req.get("cover") is not False, req.get("typeset") is True), "task": f"tailor:{jid}"}  # its key
+        if path == "/api/v1/jobs/build":  # the typeset PDFs
+            jid = a.need_job(req)  # which job
+            if (a.ws.job(jid) or {}).get("locked"):  # its submitted copies are frozen
+                raise ValueError("locked")  # a submitted application is not made again
+            return {"started": t.build(jid, lang_of(req.get("lang")), theme_of(req.get("theme")), pages_of(req.get("maxPages")),  # 1 to 6 pages
+                                       req.get("cover") is not False)}  # the letter too unless asked not to
+        if path in ("/api/v1/jobs/export", "/api/v1/jobs/lock"):  # copy to the Desktop, or freeze what was submitted
+            jid, lang = a.need_job(req), lang_of(req.get("lang"))  # which job and edition
+            model = documents.resume(t, lang, "navy", jid)  # its sentences
+            letter = documents.cover(t, jid, lang)  # the cover letter's, when one was drafted
+            bad = (model.get("counts") or {}).get("unsupported", 0) + (letter.get("counts") or {}).get("unsupported", 0)  # sentences without evidence in either
+            if bad:  # a sentence without evidence is never exported
+                raise ValueError(f"unsupported:{bad}")  # the page shows them
+            if path.endswith("/export"):  # copy the PDFs
+                return {"exported": t.export(jid, lang)}  # the names written, for the page's message
+            rec = t.lock(jid, lang)  # the frozen copies
+            if rec is None:  # that edition was never made
+                raise ValueError("not_built")  # nothing to freeze
+            return {"locked": rec}  # the frozen files and their hashes
+        if path == "/api/v1/jobs/remove":  # off the board (undo brings it back)
+            a.board({"job": a.need_job(req), "removed": True})  # through the board: one undo step
+            return None  # the new state is the whole answer
+        if path == "/api/v1/tracker/edit":  # a card moved or edited
+            a.board(req)  # one undo step
+            return None  # the new state is the whole answer
+        if path == "/api/v1/tracker/next":  # a card's move-on button
+            a.next_stage(a.need_job(req))  # one column right
+            return None  # the new state is the whole answer
+        if path == "/api/v1/reminders":  # add, finish or remove a reminder
+            return {"reminder": a.reminder(req)}  # the new one, if any
+        if path == "/api/v1/interview/kit":  # make the interview kit without tailoring the rest
+            jid = a.need_job(req)  # which job
+            return {"questions": len(t.ensure_kit(jid, lang_of(req.get("lang"))))}  # the map's size
+        if path == "/api/v1/interview/start":  # serve the kit's search view
+            return {"started": t.start_interview(a.need_job(req))}  # False when it could not start
+        if path == "/api/v1/translate":  # the English profile for English editions
+            return {"started": t.translate()}  # False when one already runs
+        if path == "/api/v1/engine/setup":  # install the typesetting libraries
+            return {"started": t.setup_engine()}  # False when one already runs
+        if path == "/api/v1/settings":  # the settings menu
+            a.set_settings(req)  # each value checked
+            return None  # the new state is the whole answer
+        if path == "/api/v1/onboarding":  # where the first run stands
+            a.set_onboarding(req)  # kept with the workspace
+            return None  # the new state is the whole answer
+        if path == "/api/v1/guide":  # the first panel's guide band (kept for older pages)
+            a.ws.set_prefs(guide_hidden=bool(req.get("hidden")))  # kept with the workspace
+            return None  # the new state is the whole answer
+        if path == "/api/v1/agent/login":  # the agent card's sign-in button
+            return {"started": a.card.start_login()}  # False when no CLI is on this PC
+        if path == "/api/v1/agent/refresh":  # the agent card's check-again
+            a.card.refresh(force=True)  # the CLIs are asked now
+            return None  # the new state is the whole answer
+        if path == "/api/v1/open":  # show a folder in the file manager (the folder's path never reaches the page)
+            where = {"workspace": a.ws.root, "desktop": desktop_dir()}.get(req.get("what"))  # only these two, named by a word
+            if where is None:  # any other word
+                raise ValueError("what")  # answered as bad_request
+            return {"opened": open_in_files(where)}  # False when this system has no file manager
+        raise NotFound(path)  # an unknown write
+
+
+def schema_names() -> list[str]:
+    """The schema names GET /api/v1/schema/<name> answers (for docs and tests)."""
+    from core.schema import validate  # the names
+    return sorted(validate.NAMES)  # in order
+
+
+def dumps(obj) -> bytes:
+    """An answer as UTF-8 JSON bytes."""
+    return obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False).encode("utf-8")  # Korean stays readable
