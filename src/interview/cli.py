@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""The interview kit's commands (docs/INTERVIEW.md).
+
+    python3 src/interview/cli.py serve --job <dir> [--port 8796]       the search view
+    python3 src/interview/cli.py check --job <dir> [--grow 1.6 --base <dir>] [--strict]   scene checks
+    python3 src/interview/cli.py cards --job <dir> [--size 2560x1300] [--ids A1,B2]      card defects in the real page
+    python3 src/interview/cli.py eval  --job <dir>                       search hit rate on the job's eval set
+    python3 src/interview/cli.py plan  --job <dir> [--phrase]            question map from the posting, resume and portfolio
+    python3 src/interview/cli.py draft --job <dir> [--ids P1,P2] [--limit N]   new scenes for planned questions
+    python3 src/interview/cli.py audit --job <dir> [--consistency]       posting coverage and consistency with what was sent
+
+<dir> is a job folder (<workspace>/jobs/<job>) or its interview folder. --kit names a kit.json kept elsewhere.
+Model calls go through src/llm.py (OFFEROWL_LLM or RESUME_LLM picks the backend; backend none never calls a model).
+"""
+import argparse  # the command line
+import pathlib  # paths
+import sys  # exit codes and the import path
+
+SRC = pathlib.Path(__file__).resolve().parent.parent  # src/, so `interview` and `llm` import the same way from anywhere
+if str(SRC) not in sys.path:  # add src/ only once, so a second import does not stack it
+    sys.path.insert(0, str(SRC))  # first on the path, so this checkout wins over an installed copy
+
+from interview import i18n  # noqa: E402  strings
+from interview.job import Job  # noqa: E402  the job folder
+
+
+def job_args(p):  # shared by every subcommand below
+    """The options every command shares."""
+    p.add_argument("--job", required=True, help="job folder (<workspace>/jobs/<job>) or its interview folder")  # the one option no command can run without
+    p.add_argument("--kit", help="kit.json kept outside the job folder")  # for a kit shared between jobs or kept in another folder
+    p.add_argument("--workspace", help="workspace folder (default: two levels above the job folder)")  # for a job folder outside the usual layout
+    p.add_argument("--profile", help="profile file (default: <workspace>/profile/profile.json)")  # for a profile kept outside the workspace
+    p.add_argument("--out", help="output folder (default: <workspace>/out/interview/<job>)")  # where reports and caches go when the default does not suit
+
+
+def open_job(a):  # every command starts here
+    """The job named on the command line, with the message language decided."""
+    job = Job(a.job, kit=a.kit, workspace=a.workspace, profile=a.profile)  # stops with a message on a bad path
+    i18n.use(job.kit.get("ui"))  # OFFEROWL_LANG, then the kit, then Korean
+    return job
+
+
+def cmd_serve(a):  # the serve subcommand
+    """Serve the search view until Ctrl+C."""
+    from interview import server  # the HTTP server
+    job = open_job(a)  # the job, with the message language set
+    cache = job.out_dir(a.out) / "vectors" if a.model else None  # the model's vector cache goes with the outputs
+    # build the server and the index now, so the counts printed below are real
+    srv, index = server.make_server(job, port=a.port, host=a.host, model_dir=a.model, threads=a.threads, public_port=a.public_port, cache_dir=cache)
+    if not index.items:  # an empty folder is almost always a wrong path
+        print(i18n.t("no_items", dir=job.interview))  # say where it looked, so a wrong --job is easy to spot
+    # the address to open; behind a port mapping the browser's port, not the bound one
+    print(i18n.t("serving", host="127.0.0.1", port=a.public_port or srv.server_address[1], items=len(index.items), job=job.name), flush=True)
+    print(i18n.t("serving_model", model=a.model) if a.model else i18n.t("serving_keywords"), flush=True)  # say which search is on: keywords only, or with the model
+    print(i18n.t("stop_hint"), flush=True)  # how to stop, since the command blocks
+    try:
+        srv.serve_forever(poll_interval=0.5)  # until interrupted
+    except KeyboardInterrupt:  # Ctrl+C: stop quietly
+        pass
+    finally:
+        srv.server_close()  # release the port, also after Ctrl+C
+    return 0  # a normal stop is a success
+
+
+def cmd_check(a):  # the check subcommand
+    """Scene checks; the last line is the verdict."""
+    from interview import check  # the checker
+    job = open_job(a)  # the job, with the message language set
+    if a.grow and not a.base:  # growth is measured against an earlier copy; without one it would silently pass
+        print(i18n.t("grow_needs_base"))  # an option error, like argparse's own
+        return 2  # argparse's exit code for a usage error
+    # the checker prints the verdict and returns the exit code
+    return check.main(job, grow=a.grow, base=a.base, strict=a.strict, style=a.style, files=a.files, ids=a.ids, quiet=a.quiet)
+
+
+def cmd_cards(a):  # the cards subcommand
+    """Card defects and window sizes in the real page (Playwright)."""
+    from interview import cards  # the browser checks
+    job = open_job(a)  # the job, with the message language set
+    return cards.main(job, sizes=a.size, ids=a.ids, url=a.url, port=a.port, with_sizes=a.sizes, out=a.out)  # window sizes, the subset and the page to use; its exit code is ours
+
+
+def cmd_eval(a):  # the eval subcommand
+    """Search hit rate on the job's eval set, measured in the real page."""
+    from interview import evalset  # the eval
+    job = open_job(a)  # the job, with the message language set
+    return evalset.main(job, url=a.url, port=a.port, size=a.size, out=a.out)  # the page to type into and the window size that fixes the board layout
+
+
+def cmd_plan(a):  # the plan subcommand
+    """The question map."""
+    from interview import plan  # the map
+    job = open_job(a)  # the job, with the message language set
+    return plan.main(job, out=a.out, phrase=a.phrase, backend=a.backend)  # the model is used only with --phrase
+
+
+def cmd_draft(a):  # the draft subcommand
+    """New scenes for planned questions."""
+    from interview import draft  # the writer
+    job = open_job(a)  # the job, with the message language set
+    return draft.main(job, out=a.out, ids=a.ids, limit=a.limit, backend=a.backend, plan_file=a.plan)  # a subset or a cap keeps each model run small
+
+
+def cmd_audit(a):  # the audit subcommand
+    """Posting coverage and consistency."""
+    from interview import audit  # the audits
+    job = open_job(a)  # the job, with the message language set
+    return audit.main(job, out=a.out, consistency=a.consistency, backend=a.backend, ids=a.ids, limit=a.limit)  # the model is used only with --consistency
+
+
+def main(argv=None):  # the entry point, also called by the tests
+    """Parse the command line and run one command; returns the exit code."""
+    ap = argparse.ArgumentParser(prog="offerowl interview", description="Offerowl interview kit")  # the top-level parser; prog matches how the launcher names it
+    sub = ap.add_subparsers(dest="cmd", required=True)  # one subparser per command; required, so a bare call shows usage
+
+    p = sub.add_parser("serve", help="serve the search view")  # the search view server
+    job_args(p)  # the shared job options
+    p.add_argument("--port", type=int, default=8796, help="port (default 8796)")  # a fixed default, so an open browser tab keeps working after a restart
+    # loopback by default; a container needs 0.0.0.0 to be reachable from the host
+    p.add_argument("--host", default="127.0.0.1", help="address to listen on (0.0.0.0 only inside a container)")
+    # the Host check and the printed address must use the mapped port
+    p.add_argument("--public-port", type=int, help="the port the browser uses, when a container maps another one")
+    # without it the server stays keyword-only and needs no third-party packages
+    p.add_argument("--model", help="bge-m3 folder (tokenizer.json, onnx/model_int8.onnx): turns on the optional similarity switch")
+    p.add_argument("--threads", type=int, default=6, help="model threads")  # caps the model's CPU use so the machine stays responsive
+    p.set_defaults(fn=cmd_serve)  # main runs cmd_serve for this command
+
+    p = sub.add_parser("check", help="check the scenes")  # the scene checker
+    job_args(p)  # the shared job options
+    # 0 turns the length comparison off; used when lengthening scenes
+    p.add_argument("--grow", type=float, default=0, help="each scene's lines must be at least this many times longer than in --base")
+    p.add_argument("--base", help="an earlier copy of the interview folder to compare lengths with")  # only read with --grow
+    # a tighter grounding pass for scenes about to be used
+    p.add_argument("--strict", action="store_true", help="ground numbers and names in the materials only, not in the scene's own notes")
+    # to try another wording style without editing the kit
+    p.add_argument("--style", help="style pack name (<workspace>/style/<name>.json) or path; default: the kit's")
+    p.add_argument("--files", help="only these source files, comma-separated")  # quicker runs while editing one file
+    p.add_argument("--ids", help="only these items, comma-separated")  # quicker runs while editing a few scenes
+    p.add_argument("--quiet", action="store_true", help="print the verdict line only")  # for scripts that read only the last line
+    p.set_defaults(fn=cmd_check)  # main runs cmd_check for this command
+
+    p = sub.add_parser("cards", help="count card defects in the real page")  # the browser check of every card
+    job_args(p)  # the shared job options
+    # append, so several sizes run in one call
+    p.add_argument("--size", action="append", help="window size WxH (repeatable; default 2560x1300 and 1440x900)")
+    p.add_argument("--ids", help="only these items, comma-separated")  # only the cards that changed
+    # slower, so it runs only when asked
+    p.add_argument("--sizes", action="store_true", help="also check the contents and three searches at four window sizes and both themes")
+    p.add_argument("--url", help="a page already being served (default: start one on a free port)")  # reuse a running server instead of starting a second one
+    # 0 lets the system pick, so it never clashes with a running server
+    p.add_argument("--port", type=int, default=0, help="port for the page this command starts (default: a free one)")
+    p.set_defaults(fn=cmd_cards)  # main runs cmd_cards for this command
+
+    p = sub.add_parser("eval", help="search hit rate on the job's eval set")  # the search hit-rate measure
+    job_args(p)  # the shared job options
+    p.add_argument("--url", help="a page already being served (default: start one on a free port)")  # reuse a running server instead of starting a second one
+    # 0 lets the system pick, so it never clashes with a running server
+    p.add_argument("--port", type=int, default=0, help="port for the page this command starts (default: a free one)")
+    # one fixed default, so hit rates from different runs compare
+    p.add_argument("--size", default="1920x1080", help="window size (the board's layout decides which three cards come first)")
+    p.set_defaults(fn=cmd_eval)  # main runs cmd_eval for this command
+
+    p = sub.add_parser("plan", help="make the question map")  # the question map from the posting and what was sent
+    job_args(p)  # the shared job options
+    # off by default, so a plan costs no model calls
+    p.add_argument("--phrase", action="store_true", help="let the model phrase the questions (one small call per group)")
+    p.add_argument("--backend", help="model backend for --phrase (claude-code, codex, openai-compat, none)")  # overrides OFFEROWL_LLM for this run
+    p.set_defaults(fn=cmd_plan)  # main runs cmd_plan for this command
+
+    p = sub.add_parser("draft", help="write scenes for planned questions")  # scene drafts for planned questions
+    job_args(p)  # the shared job options
+    p.add_argument("--plan", help="question map (default: <out>/plan.json)")  # a map kept elsewhere, such as an older one
+    p.add_argument("--ids", help="only these planned questions, comma-separated")  # draft a few questions at a time
+    p.add_argument("--limit", type=int, default=0, help="at most this many scenes")  # 0 means no cap; a cap keeps model spend small
+    p.add_argument("--backend", help="model backend (claude-code, codex, openai-compat, none)")  # overrides OFFEROWL_LLM for this run
+    p.set_defaults(fn=cmd_draft)  # main runs cmd_draft for this command
+
+    p = sub.add_parser("audit", help="posting coverage and consistency")  # posting coverage and agreement with what was sent
+    job_args(p)  # the shared job options
+    # off by default because it calls the model
+    p.add_argument("--consistency", action="store_true", help="also compare scenes with the submitted resume and portfolio (model calls)")
+    p.add_argument("--backend", help="model backend for --consistency")  # overrides OFFEROWL_LLM for this run
+    p.add_argument("--ids", help="consistency for these items only, comma-separated")  # check a few scenes at a time
+    p.add_argument("--limit", type=int, default=0, help="consistency for at most this many scenes")  # 0 means no cap; a cap keeps model spend small
+    p.set_defaults(fn=cmd_audit)  # main runs cmd_audit for this command
+
+    a = ap.parse_args(argv)  # argv lets the tests call main without a shell
+    return a.fn(a)  # run the chosen command; its return value is the exit code
+
+
+if __name__ == "__main__":  # only when run as a script, not when imported by the tests
+    sys.exit(main())  # hand the command's exit code to the shell
