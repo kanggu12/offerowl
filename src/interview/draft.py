@@ -180,8 +180,9 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
         sid = f"{letter}{nxt.get(letter, 1)}"  # the next free id there
         nxt[letter] = nxt.get(letter, 1) + 1  # the next scene of this letter takes the following number
         # the writing rules with this entry's question, source, evidence and wording rules filled in
+        ev_text = evidence(job, entry, posting_lines, resume_lines, pages, stories)  # computed once: the prompt and the claim check both use it
         prompt = PROMPT.format(kind=entry["kind"], question=entry["ask"]["en"][0], source=entry["source"],
-                               evidence=evidence(job, entry, posting_lines, resume_lines, pages, stories),
+                               evidence=ev_text,
                                banned=banned or "none", forbidden=forbidden)  # "none" so no slot is left empty
         try:
             res = ask(prompt, entry)  # one model call for this scene
@@ -198,6 +199,10 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
             scenes, bad = check.check_path(job, f, strict=True)  # the parsed scenes and the problems found
         # every problem as a readable reason; no parsed scene at all means the dialogue was missing
         reasons = [i18n.reason(c, **s) for _, probs in bad for c, s in probs] if scenes else ["no dialogue"]
+        if scenes:  # a parsed scene: also hold my lines to the strength of the evidence ("led" against "helped")
+            import factcheck  # the shared claim-strength check, the one resume and cover letter drafts use
+            mine = " ".join(str(txt) for who, txt in (res.get("lines") or []) if who == "나")  # only what I would say
+            reasons += [factcheck.claim_text(c) for c in factcheck.claim_issues(mine, ev_text.splitlines())]  # one reason per overclaim
         if reasons:  # it failed the check
             rejected.append((md, reasons))  # kept with its reasons for the rejected file
             print(i18n.t("draft_reject", id=sid, why="; ".join(reasons)))  # one line per rejected scene

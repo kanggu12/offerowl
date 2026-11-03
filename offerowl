@@ -25,7 +25,8 @@ COMPONENTS = {
     "interview": ("src/interview/cli.py", 4),
     "panel": ("apps/panel/server.py", 5),
 }
-ORDER = ["init", "ingest", "draft", "build", "cover", "interview", "panel", "selftest", "llm"]  # the order of a first application
+DATA_COMMANDS = ("import", "export")  # JSON Resume in and out, served by src/write_jsonresume.py
+ORDER = ["init", "ingest", "draft", "build", "cover", "interview", "panel", "import", "export", "selftest", "llm"]  # the order of a first application
 NOT_INSTALLED_EXIT = 3  # a distinct exit code, so that scripts can tell "not there yet" from "failed"
 
 # Messages of the launcher itself, in both languages (tests/cli checks that the keys and placeholders match).
@@ -37,6 +38,8 @@ MSG = {
         "cmd_cover": "Build a cover letter from a profile and a job posting",
         "cmd_interview": "Prepare the interview kit: question map, scenes, audits, search view",
         "cmd_panel": "Open the local web panel",
+        "cmd_import": "Read a JSON Resume file into a new profile",
+        "cmd_export": "Write a profile as a JSON Resume file",
         "not_installed_tag": "(not installed yet)",
         "not_installed": "offerowl {name}: not installed yet. {path} is missing; this part is planned for phase {phase} of docs/ROADMAP.md.",
         "unknown": "offerowl: unknown command `{name}`.",
@@ -55,6 +58,8 @@ MSG = {
         "cmd_cover": "프로필과 채용 공고로 자기소개서를 만든다",
         "cmd_interview": "면접 자료를 준비한다: 질문 지도, 장면, 점검, 검색 화면",
         "cmd_panel": "로컬 웹 패널을 연다",
+        "cmd_import": "JSON Resume 파일을 새 프로필로 읽는다",
+        "cmd_export": "프로필을 JSON Resume 파일로 쓴다",
         "not_installed_tag": "(아직 설치되지 않음)",
         "not_installed": "offerowl {name}: 아직 설치되지 않았다. {path}가 없다. 이 부분은 docs/ROADMAP.md의 {phase}단계에서 만든다.",
         "unknown": "offerowl: 모르는 명령 `{name}`.",
@@ -121,6 +126,9 @@ def main(argv: list | None = None) -> int:
         print(help_text())
         return 0
     name, rest = args[0], args[1:]
+    if name in DATA_COMMANDS:  # JSON Resume in and out (src/write_jsonresume.py)
+        import write_jsonresume  # noqa: E402  # loaded only when asked, so other commands stay fast
+        return write_jsonresume.main([name] + rest)  # the module parses its own arguments
     if name in resume.COMMANDS:  # the six commands that exist as functions
         return resume.main([name] + rest)
     if name in COMPONENTS:  # the three that arrive later

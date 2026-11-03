@@ -13,7 +13,7 @@ import unittest  # the test framework (standard library, nothing to install)
 
 from support import LAUNCHER, ROOT, clean_env, run_launcher
 
-COMMANDS = ["init", "ingest", "draft", "build", "cover", "interview", "panel", "selftest", "llm"]  # what --help must list
+COMMANDS = ["init", "ingest", "draft", "build", "cover", "interview", "panel", "import", "export", "selftest", "llm"]  # what --help must list
 
 
 def help_names(text: str) -> list:

@@ -106,12 +106,12 @@ class CatalogTest(unittest.TestCase):
             self.assertIn("cmd_" + name, resume.MSG["en"])
         for key in resume.USAGE_KEYS.values():
             self.assertIn(key, resume.MSG["en"])
-        for name in launcher.COMPONENTS:
+        for name in list(launcher.COMPONENTS) + list(launcher.DATA_COMMANDS):  # both kinds are described in the launcher
             self.assertIn("cmd_" + name, launcher.MSG["en"])
 
     def test_every_message_is_used(self):
         # An unused entry is a message nobody can reach, and it would drift out of date unnoticed.
-        computed = {"cmd_" + n for n in list(resume.COMMANDS) + list(launcher.COMPONENTS)} | set(resume.USAGE_KEYS.values())
+        computed = {"cmd_" + n for n in list(resume.COMMANDS) + list(launcher.COMPONENTS) + list(launcher.DATA_COMMANDS)} | set(resume.USAGE_KEYS.values())
         for name, keys in keys_by_table().items():
             unused = set(TABLES[name][0]["en"]) - keys - computed
             self.assertEqual(unused, set(), f"{name}: messages that no t() call uses")
