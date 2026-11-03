@@ -95,6 +95,34 @@ The panel is the main way people use Offerowl, so it gets the most attention.
   - The app stays useful with no AI at all.
 - **Sharing:** export and import a workspace bundle, and a comment mode for a friend's notes.
 
+## 2b. Fast decisions with small decision models (to evaluate)
+
+Many of Offerowl's steps are decisions, not writing:
+- the kind of a posting line (duty, requirement, preferred);
+- strong, weak or none for each posting line against the evidence;
+- the strength of a claim against its evidence;
+- whether an extracted candidate is a fact about the person;
+- the category of a question;
+- whether two statements contradict each other.
+
+Non-autoregressive "System 1" decision models now do this kind of typed decision in tens of milliseconds on a CPU.
+One example is Laya (ConvAI Innovations, September 2026): Apache 2.0, about 421M parameters, with English,
+multilingual and typed-decision checkpoints, and an ONNX build. Laya compares itself with Jev.
+
+The plan:
+- **Scope.** Writing stays with the one chosen AI backend. A decision model may take only decision steps, as an
+  option the user turns on. This keeps the "one backend, no hybrid routing" rule for what gets written.
+- **Gate.** Measure each decision step on the graded sets that already exist: the interview audit's answer key, the
+  posting-coverage judgments, the claim-strength cases, and the eval questions. Compare against the agent and the
+  rules. A decision model replaces a step only where it matches the agent's accuracy within a few points, and only in
+  Korean as well as English, since its makers say it is a base to specialise, not a zero-shot engine.
+- **Gain.** Instant feedback in the panel (fit while you paste a posting), fewer agent calls, and decisions that work
+  offline.
+- **Cost.**
+  - A model download of under 2 GB.
+  - CPU memory.
+  - Possibly a small fine-tune on Offerowl's own labeled data, which would need a license check for any data used.
+
 ## 3. Architecture
 
 - **Packages:** core, ingest, write, render, check and apps, with a typed data model (JSON Schema) for the profile,
