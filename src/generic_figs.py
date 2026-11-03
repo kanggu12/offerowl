@@ -1,103 +1,126 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""일반 경로 이력서의 개요 그림 둘(경력 시간축, 계층도)을 프로필에서 그린다.
+"""Figures and logo tiles for the generic resume and deck (phase 2, quality parity).
 
-기본 판의 그림(src/infographic.py)과 같은 크기, 글꼴, 색, 막대 꼴로 그린다. 기본 판 코드는 회사 이름으로 막대 색을 고르고 해 범위를
-한 경력에 맞춰 손으로 정해 두어 그대로 쓰지 않고, 그리는 방식만 옮겨 데이터는 프로필에서 읽는다.
-기본 판 그림 코드는 건드리지 않는다(기본 문서는 기준선이 바이트까지 본다).
+It draws, from the profile, what the author's editions draw by hand-tuned code (src/infographic.py and src/logo_tiles.py in the
+private toolchain), with the same size, font, colors and bar shapes, but every value comes from the profile:
+  timeline   career, education and service on one time axis. Labels go inside a bar when they fit (bold name, regular note after
+             two spaces, a sub line under it), above the bar for short career bars, else beside it. A long education-only lead-in
+             before the first role is squeezed behind a double wave (summary.timeline.break, or found by itself).
+             An unfinished degree with fadeTo fades out instead of ending.
+  stack      the hierarchy figure: layer name on the left, skills and where they were used on the right (summary.layers).
+  logo tiles one square tile per company and school logo: an image is trimmed and padded on a white rounded tile, a monogram
+             { text, color } is drawn as initials. The resume tables, the company bands and the deck chapters use the same tile.
 
-2026-10-30 검토 반영: 기간이 겹치는 경력은 줄을 나누고(서로 가렸다), 이름표는 막대 안, 오른쪽 빈자리, 왼쪽 빈자리 순으로 둔다(막대 위에 두면
-윗줄 글자와 겹쳤다). 들어갈 자리가 없으면 줄여 쓰고 알린다. 연월은 '2022.03', '2022-03', '2022년 3월' 을 읽고, 못 읽는 항목은 빼고 알린다
-(빌드 전체가 멈추지 않게). 밝은 색 묶음(mono)은 짙은 색을 고른다
+The profile is read through src/generic_profile.js (one loader for the resume, the deck and the figures).
 
-  python3 src/generic_figs.py <프로필.json> <out 이름> [ko|en]   -> output/_fig_generic/<out>_timeline[_en].png, <out>_stack[_en].png
-  프로필 칸: roles[].start/end, education[].start/end, service(선택) {label, start, end}, summary.layers [[계층, 기술, 자리], ...]
-  끝(end): null 이면 재직 중(오늘까지), 빈 글이거나 칸이 없으면 모름(시작 해 안에서 짧게)
+  python3 src/generic_figs.py <profile.json> <out name> [ko|en]
+    -> output/_fig_generic/<out>_timeline[_en].png, <out>_stack[_en].png, <out>_logo_<id>.png
 """
-import datetime  # 재직 중 막대의 끝
-import json  # 프로필, 색 묶음
-import os  # 환경 변수
-import pathlib  # 경로
-import re  # 연월 읽기
-import sys  # 인자
+import datetime  # the end of ongoing bars
+import json  # the normalized profile and themes
+import math  # the wave of a squeezed axis
+import os  # environment
+import pathlib  # paths
+import re  # year-month parsing and label parts
+import subprocess  # the profile loader runs in node
+import sys  # arguments
 
-from PIL import Image, ImageDraw, ImageFont  # 그리기
+from PIL import Image, ImageDraw, ImageFont  # drawing
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent  # 저장소 뿌리
-OUT = ROOT / "output" / "_fig_generic"  # 일반 경로 그림(내 그림 output/_fig 와 섞이지 않게)
-FD = str(ROOT / "fonts") + "/"  # Pretendard
-S = 4  # 그리는 배율. 문서에는 1/S 크기로 들어간다(기본 판과 같다)
-W = 694 * S  # 본문 폭 10406 twips = 694 px(96 dpi)
-NAVY, INK, GREY, FAINT, TINT = (31, 58, 95), (31, 31, 31), (107, 107, 107), (200, 205, 212), (232, 238, 245)  # 기본 판과 같은 색
-LABELS = {"ko": ("경력", "학력", "병역"), "en": ("Career", "Study", "Service")}  # 줄 이름
-WARN = []  # 그리며 생긴 알림(빠진 항목, 줄인 이름표)
+ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
+OUT = ROOT / "output" / "_fig_generic"  # generic figures (kept apart from the private toolchain's output/_fig)
+FD = str(ROOT / "fonts") + "/"  # Pretendard, the resume font
+S = 4  # drawing scale; the document places the image at 1/S
+W = 694 * S  # body width 10406 twips = 694 px at 96 dpi
+NAVY, INK, GREY, FAINT, TINT = (31, 58, 95), (31, 31, 31), (107, 107, 107), (200, 205, 212), (232, 238, 245)  # the author's figure colors
+LABELS = {"ko": ("경력", "학력", "병역"), "en": ("Career", "Study", "Service")}  # row names
+WARN = []  # notes raised while drawing (dropped bars, shortened labels)
+TILE = 512  # logo tile side in pixels (about 6 mm in the document)
+TILE_BORDER = (211, 220, 232)  # the tile's light outline
 
 
 def hex_rgb(h):
-    h = str(h or "").lstrip("#")
+    """'#1F3A5F' or '1F3A5F' to an RGB tuple, None when it is not a color"""
+    h = str(h or "").lstrip("#")  # the leading mark is optional
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) if re.fullmatch(r"[0-9A-Fa-f]{6}", h) else None
 
 
 def theme_navy():
-    """막대 바탕색. 색 묶음 파일(RESUME_THEME_FILE)이나 설정의 theme 이 내장 navy 가 아니면 그 묶음의 이름 칸 색(theme_load.js 와 같은 규칙).
-    이름 칸 색이 밝은 묶음(mono 의 E4E4E4)은 절 제목, 강조 색 가운데 짙은 것을 쓴다(밝은 막대에 밝은 글자가 찍혔다)"""
-    name = os.environ.get("RESUME_THEME") or os.environ.get("GENERIC_THEME") or "navy"
-    themes = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))
-    if os.environ.get("RESUME_THEME_FILE"):
+    """The bar color: the theme's name-cell color, or a darker theme color when that one is light (light bars got light text)"""
+    name = os.environ.get("RESUME_THEME") or os.environ.get("GENERIC_THEME") or "navy"  # the theme the build uses
+    themes = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # built-in themes
+    if os.environ.get("RESUME_THEME_FILE"):  # a user's theme file adds to or overrides the built-in ones
         themes.update(json.loads(pathlib.Path(os.environ["RESUME_THEME_FILE"]).read_text(encoding="utf-8")))
-    elif name == "navy":  # 내장 navy 는 기본 판 그림과 같은 색
+    elif name == "navy":  # the built-in navy keeps the author's figure color exactly
         return NAVY
     t = themes.get(name)
     if not t:
-        raise SystemExit(f"모르는 색 묶음 '{name}'")
-    for key in ("nameFill", "sec", "acc"):  # 짙은 것부터
+        raise SystemExit(f"unknown theme '{name}'")
+    for key in ("nameFill", "sec", "acc"):  # darkest usable first
         c = hex_rgb(t.get(key))
-        if c and (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) < 140:
+        if c and (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) < 140:  # dark enough for white text
             return c
-    return INK
+    return INK  # no dark color in the theme: near black
 
 
 def font(px, bold=False):
+    """Pretendard at a size in document pixels"""
     return ImageFont.truetype(FD + ("Pretendard-Bold.ttf" if bold else "Pretendard-Regular.ttf"), round(px * S))
 
 
 def mix(c, t):
-    """c 를 흰색 쪽으로 t 만큼 섞는다"""
+    """Blend c toward white by t (0 keeps c, 1 is white)"""
     return tuple(round(a + (255 - a) * t) for a in c)
 
 
 def ym(s):
-    """연월 -> 해(소수). '2022.03', '2022-03', '2022/3', '2022년 3월', '2022'. 못 읽으면 None"""
+    """Year-month to a fractional year: '2022.03', '2022-03', '2022/3', '2022년 3월', '2022'. None when unreadable"""
     m = re.search(r"((?:19|20)\d{2})(?:\s*[.\-/년]\s*(\d{1,2}))?", str(s or ""))
     if not m:
         return None
-    mon = int(m.group(2)) if m.group(2) and 1 <= int(m.group(2)) <= 12 else 1
+    mon = int(m.group(2)) if m.group(2) and 1 <= int(m.group(2)) <= 12 else 1  # January when the month is missing
     return int(m.group(1)) + (mon - 1) / 12
 
 
 def now_y():
+    """This month as a fractional year (the end of ongoing bars)"""
     t = datetime.date.today()
     return t.year + (t.month - 1) / 12
 
 
 def span(x):
-    """항목의 (시작, 끝) 해. 끝이 null 이면 오늘, 비었거나 없으면 시작 해 안에서 짧게. 못 읽으면 None"""
+    """(start, end) of an item in years. end null is today, empty or missing ends early in the start year. None when unreadable.
+    A bar runs to the end of its last month, like the author's figure"""
     a = ym(x.get("start"))
     if a is None:
         return None
-    e = x.get("end", "")
-    b = now_y() if e is None else (ym(e) if e else min(now_y(), a + 0.5))
+    if x.get("fadeTo"):  # an unfinished degree fades out at fadeTo
+        b = ym(x["fadeTo"])
+    else:
+        e = x.get("end", "")
+        b = now_y() if e is None else (ym(e) if e else min(now_y(), a + 0.5))
     if b is None or b < a:
         return None
-    return a, b
+    return a, b + 1 / 12  # through the last month
+
+
+def load_profile(path, lang):
+    """The normalized profile from src/generic_profile.js (the one loader every generic document uses)"""
+    r = subprocess.run(["node", str(ROOT / "src" / "generic_profile.js"), str(path), lang], capture_output=True, text=True)
+    if r.returncode != 0:  # a profile the loader rejects stops the figures with its reason
+        raise SystemExit("profile: " + (r.stderr.strip().splitlines() or ["unreadable"])[-1])
+    return json.loads(r.stdout)
 
 
 def lanes(items):
-    """기간이 겹치는 항목을 줄로 나눈다(앞 줄의 마지막 막대가 끝난 뒤에 시작하면 그 줄에). [(줄 번호, 항목, (시작, 끝)), ...]"""
+    """Split items whose periods overlap into lanes (an item joins the first lane that ended before it starts).
+    A shared boundary month (one role ends the month the next begins) is not an overlap: the author's figure keeps such roles
+    on one row and the later bar covers the shared month"""
     ends, out = [], []
     for it, (a, b) in sorted(items, key=lambda x: x[1][0]):
         for i, e in enumerate(ends):
-            if a >= e + 1 / 24:
+            if a >= e - 1 / 12 - 1e-6:  # starting in the month the lane's last bar ends still fits the lane
                 ends[i] = b
                 out.append((i, it, (a, b)))
                 break
@@ -107,54 +130,145 @@ def lanes(items):
     return out, max(1, len(ends))
 
 
-def timeline(prof, lang, path, navy):
-    """경력, 학력(, 병역) 시간축. 해 범위는 데이터에서. 경력은 최근일수록 짙게. 겹치는 기간은 줄을 나눈다"""
-    def collect(xs, what):
+def parts(t):
+    """'Name  note' (two spaces) splits into a bold head and regular rest, as on the author's figures"""
+    return [p for p in re.split(r" {2,}", str(t or "")) if p]
+
+
+def label_w(d, t, z):
+    """Width of a label line: bold head, regular rest, half a character between parts"""
+    ps = parts(t)
+    if not ps:
+        return 0
+    return d.textlength(ps[0], font=font(z, True)) + sum(d.textlength(q, font=font(z)) for q in ps[1:]) + (len(ps) - 1) * z * 0.5 * S
+
+
+def put_label(d, x, y_top, t, sub, ink, sub_ink, z=12, zs=9.5, anchor="left"):
+    """Draw a label line and its optional sub line from y_top (document px); anchor 'right' ends both lines at x"""
+    lw = label_w(d, t, z)
+    lx = x - lw if anchor == "right" else x
+    for k, q in enumerate(parts(t)):  # bold head, regular rest
+        f = font(z, k == 0)
+        d.text((lx, y_top * S), q, fill=ink, font=f)
+        lx += d.textlength(q, font=f) + z * 0.5 * S
+    if sub:
+        fs = font(zs)
+        sx = x - d.textlength(sub, font=fs) if anchor == "right" else x
+        d.text((sx, (y_top + z + 1.5) * S), sub, fill=sub_ink, font=fs)
+
+
+def timeline(prof, lang, path, navy, active=None, width=694):
+    """Career, education and service on one axis. Values come from the profile; the look follows the author's figure.
+    active (a role key) draws a chapter variant for the deck: that role's bar dark, the other roles light, no service row.
+    width is the figure width in document pixels: 694 for the resume body, wider for the 16:9 deck (a flatter figure)"""
+    W = width * S  # the canvas width (shadows the module's resume width)
+    def collect(xs, what, name):
         got = []
         for x in xs or []:
             if not isinstance(x, dict) or not x.get("start"):
                 continue
             sp = span(x)
             if sp is None:
-                WARN.append(f"{what} '{x.get('org') or x.get('school') or x.get('label') or '?'}' 의 기간을 읽지 못해 그림에서 뺐다({x.get('start')} ~ {x.get('end')})")
+                WARN.append(f"{what} '{name(x)}': unreadable period, left out of the timeline ({x.get('start')} ~ {x.get('end')})")
                 continue
             got.append((x, sp))
         return got
 
-    roles = collect(prof.get("roles"), "경력")
-    edus = collect(prof.get("education"), "학력")
-    svc = collect([prof.get("service")] if isinstance(prof.get("service"), dict) else [], "병역")
+    roles = collect(prof.get("roles"), "role", lambda x: x.get("org"))
+    edus = collect([e for e in prof.get("education") or [] if e.get("timeline", True)], "education", lambda x: x.get("school"))
+    svc = collect([prof["service"]] if isinstance(prof.get("service"), dict) and prof["service"].get("start") and active is None else [], "service", lambda x: x.get("label"))
     if not roles and not edus:
         return None
     allsp = [sp for _, sp in roles + edus + svc]
-    t0, t1 = int(min(a for a, _ in allsp)), max(b for _, b in allsp) + 0.4
+    t0, t1 = math.floor(min(a for a, _ in allsp)), max(b for _, b in allsp) + 0.25  # whole first year, a little room at the end
+
+    # Axis break: squeeze an education-only lead-in before the first role behind a double wave (the author's figure squeezes
+    # the study years so they do not dwarf the career). summary.timeline.break sets the year; otherwise it is found when the
+    # lead-in is longer than three years
+    tl = (prof.get("summary") or {}).get("timeline") or {}
+    first_role = min((a for _, (a, _) in roles), default=None)
+    tb = None
+    if tl.get("break"):
+        tb = float(ym(str(tl["break"])) or 0) or None
+    elif first_role is not None and first_role - t0 > 2:  # a lead-in of more than two study years
+        tb = float(math.floor(first_role))
+    if tb is not None and not (t0 < tb < t1):
+        tb = None  # a break outside the axis means nothing
+    L, R = 54 * S, 8 * S
+    BRK = 36 * S  # the squeezed span's width (the author's value: the wave sits 4 px clear of both year labels)
+    XB = L + BRK / 2  # the wave's x
+
+    def X(t):
+        if tb is None:
+            return L + (t - t0) / (t1 - t0) * (W - R - L)
+        if t < tb:
+            return L + (t - t0) / (tb - t0) * BRK
+        return L + BRK + (t - tb) / (t1 - tb) * (W - R - L - BRK)
+
     role_l, nr = lanes(roles)
     edu_l, ne = lanes(edus) if edus else ([], 0)
     svc_l, ns = lanes(svc) if svc else ([], 0)
-    LH_C, LH_S, GAP = 32, 20, 4  # 경력 줄, 학력·병역 줄 높이, 줄 사이
-    blocks, y = [], 14  # (이름, 첫 줄 y, 줄 높이, 줄 수, 줄 배치)
-    for key, lay, n, h in (("career", role_l, nr, LH_C), ("edu", edu_l, ne, LH_S), ("svc", svc_l, ns, LH_S)):
+    edu_two = any(e.get("chartSub") or (not e.get("chartTitle") and e.get("major")) for e, _ in edus)  # education bars carry a sub line when any entry has one
+    LH_C, LH_E, LH_S, GAP = 32, (32 if edu_two else 20), 20, 4  # row heights: career, education, service; gap between lanes
+
+    im0 = Image.new("RGB", (W, 10))
+    d0 = ImageDraw.Draw(im0)  # a scratch canvas to measure labels before sizing the image
+
+    def career_label(it):
+        return it.get("short") or it.get("org") or "", it.get("chart") or ""
+
+    # Career labels that do not fit inside their bar go above it; reserve that room above the career row
+    def fits(x0, x1, t, sub, z=12, zs=9.5):
+        return max(label_w(d0, t, z), d0.textlength(sub, font=font(zs)) if sub else 0) + 8 * S <= x1 - x0
+
+    above = set()
+    for lane, it, (a, b) in role_l:
+        name, sub = career_label(it)
+        if not fits(X(a), X(b), name, sub):
+            above.add(id(it))
+    # Row geometry of the author's figure: the career row at 32 when labels sit above it (14 otherwise), 8 between row blocks,
+    # the axis 12 below the last row and 18 for the year labels (career 32, study 72, service 112, height 162 on the author's)
+    top = 32 if above else 14
+    blocks, y = [], top
+    for key, lay, n, h in (("career", role_l, nr, LH_C), ("edu", edu_l, ne, LH_E), ("svc", svc_l, ns, LH_S)):
         if n:
             blocks.append((key, y, h, n, lay))
-            y += n * (h + GAP) + 10
-    H = (y + 22) * S
+            y += n * h + (n - 1) * GAP + 8
+    H = (y - 8 + 12 + 18) * S
     im = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(im)
-    L, R = 54 * S, 8 * S
-
-    def X(t):
-        return L + (t - t0) / (t1 - t0) * (W - R - L)
-
     axis_y = H - 18 * S
-    step = 1 if t1 - t0 <= 14 else 2  # 해가 많으면 두 해마다 눈금
-    for yr in range(t0, int(t1) + 1, step):  # 연도 눈금과 옅은 세로선
+
+    def wave(ya, yb):
+        """A double wave at XB from ya to yb, blank between the lines (marks the squeezed span on the axis and bars)"""
+        WA, WP, WG = 1.5 * S, 7 * S, 3.5 * S  # amplitude, period, gap between the two lines (the author's values)
+        n = int((yb - ya) / S * 2) + 1
+        ys = [ya + (yb - ya) * i / max(1, n - 1) for i in range(n)]
+        off = [WA * math.sin(2 * math.pi * (yy - ya) / WP) for yy in ys]
+        left = [(XB - WG / 2 + o, yy) for o, yy in zip(off, ys)]
+        right = [(XB + WG / 2 + o, yy) for o, yy in zip(off, ys)]
+        d.polygon(left + right[::-1], fill="white")
+        for line in (left, right):
+            d.line(line, fill=mix(GREY, .40), width=S, joint="curve")
+
+    # Year ticks and faint vertical lines; years inside the squeezed span are not labeled
+    years = [y0 for y0 in range(int(t0), int(t1) + 1) if tb is None or y0 >= tb or y0 == int(t0)]
+    step = 1 if len(years) <= 15 else 2  # long careers label every other year
+    for i, yr in enumerate(years):
+        if step == 2 and i % 2 and yr != years[-1]:
+            continue
         x = X(yr)
         d.line([(x, 8 * S), (x, axis_y)], fill=(238, 238, 238), width=S)
         tw = d.textlength(str(yr), font=font(10))
         d.text((x - tw / 2, axis_y + 4 * S), str(yr), fill=GREY, font=font(10))
     d.line([(L, axis_y), (W - R, axis_y)], fill=FAINT, width=S)
+    if tb is not None:
+        wave(axis_y - 5 * S, axis_y + 4 * S)
+
     names = dict(zip(("career", "edu", "svc"), LABELS[lang]))
-    recency = {id(it): i for i, (it, _) in enumerate(sorted(roles, key=lambda x: x[1][0], reverse=True))}
+    by_recent = sorted(roles, key=lambda x: x[1][0], reverse=True)
+    recency = {id(it): i for i, (it, _) in enumerate(by_recent)}
+    edu_rank = {id(e): i for i, (e, _) in enumerate(sorted(edus, key=lambda x: x[1][0], reverse=True))}  # 0 is the newest study
 
     for key, by, h, n, lay in blocks:
         d.text((4 * S, (by + (n * (h + GAP) - GAP) / 2 - 7) * S), names[key], fill=navy, font=font(12, True))
@@ -165,47 +279,82 @@ def timeline(prof, lang, path, navy):
             bars.sort(key=lambda x: x[1][0])
             yy = by + lane * (h + GAP)
             for k, (it, (a, b)) in enumerate(bars):
-                x0, x1 = X(a), max(X(a) + 2 * S, X(b) - 1.5 * S)
-                if key == "career":
-                    color, label, sub = mix(navy, min(.70, recency[id(it)] * .16)), it.get("org", ""), it.get("title", "")
-                elif key == "edu":
-                    color, label, sub = mix(GREY, .62), " ".join(v for v in (it.get("school", ""), it.get("degree", "")) if v), ""
+                x0, x1 = X(a), max(X(a) + 2 * S, X(b) - 1.5 * S)  # end of the last month, a small gap to the neighbor
+                if k + 1 < len(bars):  # a shared boundary month: stop short of the next bar in the lane
+                    x1 = max(x0 + 2 * S, min(x1, X(bars[k + 1][1][0]) - 1.5 * S))
+                fade = key == "edu" and bool(it.get("fadeTo"))
+                if key == "career" and active is not None:  # chapter variant: this chapter dark, the others light grey
+                    color = navy if it.get("key") == active else mix(GREY, .78)
+                    label, sub = career_label(it)
+                elif key == "career":  # newest darkest, older lighter (the author's shades run 0 to .70)
+                    color = mix(navy, min(.70, recency[id(it)] * .16))
+                    label, sub = career_label(it)
+                elif key == "edu":  # newest study darkest; the oldest of three or more lighter, as on the author's figure
+                    color = mix(GREY, .75 if edu_rank[id(it)] >= 2 else .62)
+                    # The figure's own short labels when the profile has them ('Degree  School' and the major), else the table's words
+                    label = it.get("chartTitle") or "  ".join(v for v in (it.get("degree"), it.get("school")) if v)
+                    sub = it.get("chartSub") if it.get("chartTitle") else (it.get("major") or "")
                 else:
                     color, label, sub = mix(GREY, .70), it.get("label", ""), ""
-                d.rounded_rectangle([x0, yy * S, x1, (yy + h) * S], radius=3 * S, fill=color)
-                f, fs = font(12 if key == "career" else 11, True), font(9.5)
-                sub = sub if key == "career" else ""
-                tw = max(d.textlength(label, font=f), d.textlength(sub, font=fs) if sub else 0)
-                left_free = X(bars[k - 1][1][1]) + 6 * S if k else L  # 왼쪽 빈자리의 시작
-                right_free = X(bars[k + 1][1][0]) - 6 * S if k + 1 < len(bars) else W - R  # 오른쪽 빈자리의 끝
-                pad = 4 * S
-                if x1 - x0 - 2 * pad >= tw:  # 막대 안
-                    tx, fill = x0 + pad, ("white" if sum(color) < 450 else navy)
-                elif right_free - (x1 + pad) >= tw:  # 막대 오른쪽 빈자리
-                    tx, fill = x1 + pad, INK
-                elif (x0 - pad) - left_free >= tw:  # 막대 왼쪽 빈자리
-                    tx, fill = x0 - pad - tw, INK
-                else:  # 자리가 없다: 막대와 오른쪽 빈자리를 합친 폭에 맞춰 줄인다
-                    room = max(x1 - x0 - 2 * pad, right_free - (x1 + pad))
-                    tx, fill = (x0 + pad, ("white" if sum(color) < 450 else navy)) if x1 - x0 - 2 * pad >= right_free - (x1 + pad) else (x1 + pad, INK)
-                    while label and d.textlength(label + "…", font=f) > room:
-                        label = label[:-1]
-                    label = (label + "…") if label else ""
+                if fade:  # the bar fades toward white instead of ending
+                    for i in range(int(x1 - x0)):
+                        d.line([(x0 + i, yy * S), (x0 + i, (yy + h) * S)], fill=mix(color, i / max(1, x1 - x0)))
+                else:
+                    d.rounded_rectangle([x0, yy * S, x1, (yy + h) * S], radius=3 * S, fill=color)
+                tx = x0 + 4 * S
+                if tb is not None and x0 < XB < x1:  # a bar through the squeezed span is cut by the wave, its text starts after it
+                    wave((yy - 2) * S, (yy + h + 2) * S)
+                    tx = XB + 1.75 * S + 1.5 * S + 4 * S
+                dark = sum(color) < 450
+                ink = "white" if dark and not fade else navy
+                sub_ink = ink  # the sub line takes the label's color, as on the author's figure
+                z, zs = (12, 9.5) if key != "svc" else (11, 9)
+                if key == "svc":
                     sub = ""
-                    WARN.append(f"시간축 이름표 '{it.get('org') or it.get('school') or it.get('label')}' 를 줄였다(들어갈 자리가 좁다)")
-                ty = yy + (h - (25 if sub else 13)) / 2
-                d.text((tx, ty * S), label, fill=fill, font=f)
-                if sub:
-                    d.text((tx, (ty + 13.5) * S), sub, fill=(fill if fill != INK else GREY), font=fs)
+                room = (W - R - tx) if fade else (x1 - tx)  # a fading bar may carry its label past its end
+                two = bool(sub) and h >= 30
+                need = max(label_w(d, label, z), d.textlength(sub, font=font(zs)) if two else 0) + 4 * S
+                block_h = (z + 1.5 + zs + 2) if two else z + 1
+                if need <= room:  # inside the bar
+                    put_label(d, tx, yy + (h - block_h) / 2, label, sub if two else "", ink, sub_ink, z, zs)
+                    continue
+                if key == "career" and id(it) in above:  # above the bar, aligned to its start, or to its end near the right edge
+                    tw = max(label_w(d, label, z), d.textlength(sub, font=font(zs)) if sub else 0)
+                    ytop = yy - (z + 1.5 + zs + 2) - 2 if sub else yy - z - 3
+                    if x0 + tw > W - R:
+                        put_label(d, x1, ytop, label, sub, navy, GREY, z, zs, anchor="right")
+                    else:
+                        put_label(d, x0, ytop, label, sub, navy, GREY, z, zs)
+                    continue
+                # Beside the bar: right free space, then left free space (labels above would hit the row above)
+                short = it.get("chartShort") if key == "edu" else ""
+                if short and label_w(d, short, z) + 4 * S <= room:  # the education's short label fits inside
+                    put_label(d, tx, yy + (h - (z + 1)) / 2, short, "", ink, sub_ink, z, zs)
+                    continue
+                left_free = X(bars[k - 1][1][1]) + 6 * S if k else L
+                right_free = X(bars[k + 1][1][0]) - 6 * S if k + 1 < len(bars) else W - R
+                one = label_w(d, label, z)
+                cy = yy + (h - (z + 1)) / 2
+                if right_free - (x1 + 4 * S) >= one:
+                    put_label(d, x1 + 4 * S, cy, label, "", INK, GREY, z, zs)
+                elif (x0 - 4 * S) - left_free >= one:
+                    put_label(d, x0 - 4 * S, cy, label, "", INK, GREY, z, zs, anchor="right")
+                else:  # no room anywhere: shorten into the larger space and say so
+                    room2 = max(x1 - x0 - 8 * S, right_free - (x1 + 4 * S))
+                    t = label
+                    while t and label_w(d, t + "…", z) > room2:
+                        t = t[:-1]
+                    inside = x1 - x0 - 8 * S >= right_free - (x1 + 4 * S)
+                    put_label(d, tx if inside else x1 + 4 * S, cy, (t + "…") if t else "", "", ink if inside else INK, GREY, z, zs)
+                    WARN.append(f"timeline label '{label}' was shortened (no room beside the bar)")
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path, dpi=(96 * S, 96 * S))
     return path
 
 
 def stack(prof, lang, path, navy):
-    """계층도(기본 판 stack 과 같은 꼴): 왼쪽 띠에 계층 이름, 오른쪽에 기술과 그 일을 한 자리. 아래로 갈수록 짙게"""
+    """Hierarchy figure (the author's stack figure): layer name on the left, skills and where on the right, darker toward the bottom"""
     layers = (prof.get("summary") or {}).get("layers") or []
-    layers = layers.get(lang, []) if isinstance(layers, dict) else layers
     layers = [r for r in layers if isinstance(r, (list, tuple)) and r]
     if not layers:
         return None
@@ -214,21 +363,64 @@ def stack(prof, lang, path, navy):
     H = (row * n + gap * (n - 1)) * S
     im = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(im)
-    # 왼쪽 칸 폭. 영문 계층 이름도 한 줄에 들도록 infographic.py 와 같게 둔다
-    lw = int(W * 0.27)
+    lw = int(W * 0.27)  # left column wide enough for English layer names on one line
     for i, item in enumerate(layers):
         name, tech, where = [str(v) for v in (list(item) + ["", "", ""])[:3]]
         y0 = i * (row + gap) * S
         y1 = y0 + row * S
-        # 같은 폭의 칸(2026-11-03 기본 이력서, 포트폴리오와 같은 꼴). 층이 많아도 색이 음수로 가지 않게 0 에서 멈춘다
-        c = mix(navy, max(0, .30 - i * .075))
+        c = mix(navy, max(0, .30 - i * .075))  # darker toward the bottom, never past the base color
         d.rounded_rectangle([0, y0, lw, y1], radius=3 * S, fill=c)
-        d.text((8 * S, y0 + 11 * S), name, fill="white", font=font(12.5, True))
+        pad = 12  # left inset of both columns
+        f, ft, fw = font(12.5, True), font(11.5, True), font(10.5)
+        b = d.textbbox((0, 0), name, font=f)  # center the name by its ink height (fonts differ in top room)
+        d.text((pad * S, y0 + (row * S - (b[3] - b[1])) / 2 - b[1]), name, fill="white", font=f)
         d.rounded_rectangle([lw + 10 * S, y0, W, y1], radius=3 * S, fill=TINT)
-        d.text((lw + 18 * S, y0 + 4 * S), tech, fill=navy, font=font(11.5, True))
-        d.text((lw + 18 * S, y0 + 21 * S), where, fill=GREY, font=font(10.5))
+        # The two right lines (skills, where) sit as one block centered in the row, 6 apart
+        b1, b2 = d.textbbox((0, 0), tech or " ", font=ft), d.textbbox((0, 0), where or " ", font=fw)
+        h1, h2, lead = b1[3] - b1[1], b2[3] - b2[1], 6 * S
+        top = y0 + (row * S - (h1 + lead + h2)) / 2
+        d.text((lw + (10 + pad) * S, top - b1[1]), tech, fill=navy, font=ft)
+        d.text((lw + (10 + pad) * S, top + h1 + lead - b2[1]), where, fill=GREY, font=fw)
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path, dpi=(96 * S, 96 * S))
+    return path
+
+
+def logo_tile(spec, path, navy):
+    """One square logo tile. An image is trimmed of near-white edges and fitted in 70% of a white rounded tile with a light
+    outline (the author's tile style); a monogram draws its initials on a filled rounded tile"""
+    t = Image.new("RGBA", (TILE, TILE), (0, 0, 0, 0))
+    d = ImageDraw.Draw(t)
+    if spec.get("monogram"):
+        fill = hex_rgb(spec.get("color")) or navy  # the given color or the theme color
+        d.rounded_rectangle([1, 1, TILE - 2, TILE - 2], radius=88, fill=fill + (255,))
+        text = spec["monogram"][:3]
+        f = ImageFont.truetype(FD + "Pretendard-Bold.ttf", int(TILE * (0.42 if len(text) < 3 else 0.32)))
+        bb = d.textbbox((0, 0), text, font=f)
+        d.text(((TILE - (bb[2] - bb[0])) / 2 - bb[0], (TILE - (bb[3] - bb[1])) / 2 - bb[1]), text, fill="white", font=f)
+    else:
+        im = Image.open(spec["file"]).convert("RGBA")
+        if im.width == im.height and all(im.getpixel(c)[3] == 0 for c in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1))):
+            # A square image with transparent corners is a finished rounded tile already: keep it, only scale it to the tile size
+            im.resize((TILE, TILE), Image.LANCZOS).save(path)
+            return path
+        px = im.load()
+        if im.getchannel("A").getextrema()[0] == 255:  # an opaque image: turn its near-white background transparent
+            for yy in range(im.height):
+                for xx in range(im.width):
+                    r, g, b, a = px[xx, yy]
+                    if r > 238 and g > 238 and b > 238:
+                        px[xx, yy] = (r, g, b, 0)
+        bb = im.getchannel("A").getbbox()
+        if bb:
+            im = im.crop(bb)
+        d.rounded_rectangle([1, 1, TILE - 2, TILE - 2], radius=88, fill=(255, 255, 255, 255), outline=TILE_BORDER, width=6)
+        box = int(TILE * 0.70)
+        k = min(box / im.width, box / im.height)
+        m = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+        t.alpha_composite(m, ((TILE - m.width) // 2, (TILE - m.height) // 2))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    t.save(path)
     return path
 
 
@@ -236,21 +428,45 @@ def main() -> int:
     if len(sys.argv) < 3:
         print(__doc__)
         return 1
-    prof = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
     out, lang = sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else "ko")
+    prof = load_profile(sys.argv[1], lang)
     navy = theme_navy()
     suffix = "_en" if lang == "en" else ""
     for kind, fn in (("timeline", timeline), ("stack", stack)):
         p = OUT / f"{out}_{kind}{suffix}.png"
-        p.unlink(missing_ok=True)  # 지난 그림(프로필에서 칸을 지웠으면 그림도 없어야 한다)
+        p.unlink(missing_ok=True)  # a field removed from the profile removes its figure too
         try:
             made = fn(prof, lang, p, navy)
-        except Exception as e:  # 그림 하나가 죽어도 이력서 빌드는 이어 간다(그림만 빠진다)
-            WARN.append(f"{kind} 그림을 그리지 못했다: {type(e).__name__}: {e}")
+        except Exception as e:  # one figure failing leaves the resume buildable without it
+            WARN.append(f"{kind} figure failed: {type(e).__name__}: {e}")
             made = None
-        print(kind, made.name if made else "없음")
+        print(kind, made.name if made else "none")
+    for old in OUT.glob(f"{out}_timeline_ch_*{suffix}.png"):  # stale chapter variants
+        if suffix or not old.stem.endswith("_en"):
+            old.unlink()
+    try:  # the deck's career slide reads a flatter figure as wide as its body (1184 px), like the author's deck
+        timeline(prof, lang, OUT / f"{out}_timeline_deck{suffix}.png", navy, width=1184)
+    except Exception as e:
+        WARN.append(f"deck timeline failed: {type(e).__name__}: {e}")
+    for r in prof.get("roles") or []:  # one chapter variant per role for the deck's chapter dividers (the divider's panel is 736 px)
+        if r.get("start") and r.get("logoId"):
+            try:
+                timeline(prof, lang, OUT / f"{out}_timeline_ch_{r['logoId']}{suffix}.png", navy, active=r.get("key"), width=736)
+            except Exception as e:  # the deck falls back to no timeline on that divider
+                WARN.append(f"chapter timeline for '{r.get('org')}' failed: {type(e).__name__}: {e}")
+    for old in OUT.glob(f"{out}_logo_*.png"):  # stale tiles from an earlier profile
+        old.unlink()
+    tiles = 0
+    for x in (prof.get("roles") or []) + (prof.get("education") or []):
+        if x.get("logo") and x.get("logoId"):
+            try:
+                logo_tile(x["logo"], OUT / f"{out}_logo_{x['logoId']}.png", navy)
+                tiles += 1
+            except Exception as e:  # an unreadable logo file leaves that row without a logo
+                WARN.append(f"logo for '{x.get('org') or x.get('school')}' failed: {type(e).__name__}: {e}")
+    print("logos", tiles)
     for w in WARN:
-        print("  알림: " + w)
+        print("  note: " + w)
     return 0
 
 
