@@ -1,56 +1,115 @@
 #!/usr/bin/env bash
-# Run a command inside the resume toolchain container.
-#   ./run.sh node src/<빌드 스크립트>.js
-#   ./run.sh python3 src/verify.py output/<문서>.pdf --kv
-#   ./run.sh soffice --headless --convert-to pdf --outdir build output/이력서.docx
+# Run one command inside the Offerowl render container (Node, LibreOffice, Chromium, Tesseract and the fonts).
+# Everything that typesets or measures runs in there, so the host stays clean.
+#   ./run.sh node src/generic_form.js profile.json job.json
+#   ./run.sh python3 src/check_generic.py output/resume.pdf
+#   ./run.sh soffice --headless --convert-to pdf --outdir output output/resume.docx
 #
-# RESUME_NET=1 opens the network; npm install needs it, nothing else does.
+# Settings are environment variables. Each has an OFFEROWL_ name and an older RESUME_ name, which the code had before
+# it was exported from the private toolchain. The OFFEROWL_ name wins when both are set.
+#   OFFEROWL_NET=1       open the network (only `npm ci` needs it; everything else runs with the network closed)
+#   OFFEROWL_CPUS=6      CPU cap of the container
+#   OFFEROWL_MEM=4g      memory cap of the container
+#   OFFEROWL_ASSETS=DIR  mount DIR read-only at /resume-assets (private logos and screenshots); no mount when unset
+#   OFFEROWL_THEME, OFFEROWL_THEME_FILE, OFFEROWL_FRESH, OFFEROWL_NOLOGOS, OFFEROWL_PROFILE, OFFEROWL_LANG
+#                        handed on to the scripts inside the container (see docs/USAGE.md)
+#   OFFEROWL_DRY_RUN=1   print the docker command, one word per line, and stop (the tests use it; Docker is not needed)
 set -euo pipefail
 
+# The repository root, wherever this script is called from.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# Tag by Dockerfile content so an edited Dockerfile rebuilds instead of
-# silently reusing a stale image.
-TAG="$(md5sum "$ROOT/Dockerfile" | cut -c1-12)"
-IMAGE="offerowl:$TAG"
 
-if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-    echo "building $IMAGE" >&2
-    docker build -q -t "$IMAGE" "$ROOT" >&2
+# setting NAME prints OFFEROWL_<NAME> if that variable is set, else RESUME_<NAME>, else nothing.
+# `${!var+x}` tells "set, even if empty" from "unset", so OFFEROWL_X= (empty) can switch an old RESUME_X off.
+setting() {
+    local new="OFFEROWL_$1" old="RESUME_$1"
+    if [ -n "${!new+x}" ]; then
+        printf '%s' "${!new}"
+    else
+        printf '%s' "${!old-}"
+    fi
+}
+
+# Tag the image by the content of the Dockerfile, so an edited Dockerfile builds a new image instead of silently
+# reusing a stale one.
+TAG="$(md5sum "$ROOT/Dockerfile" | cut -c1-12)"
+IMAGE="offerowl-render:$TAG"
+
+# Build the image when it is missing. The tag stays the same when LibreOffice or Chromium are updated by a rebuild, so the
+# image id (below) is what tells two builds of one Dockerfile apart. A dry run never touches Docker.
+if [ "${OFFEROWL_DRY_RUN:-0}" = "1" ]; then
+    IMAGE_ID="dry-run"
+else
+    if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+        echo "building $IMAGE" >&2
+        docker build -q -t "$IMAGE" "$ROOT" >&2
+    fi
+    IMAGE_ID="$(docker image inspect -f '{{.Id}}' "$IMAGE")"
 fi
 
+# The network stays closed unless asked: typesetting needs none, and a closed network keeps a bad script from calling out.
 NET=none
-[ "${RESUME_NET:-0}" = "1" ] && NET=bridge
+[ "$(setting NET)" = "1" ] && NET=bridge
 
-# 저장소 밖 자산(로고 원본, 상표라 git 에 넣지 않음)을 읽기 전용으로 붙인다. 컨테이너 안에서도
-# /work 의 상위 폴더 기준 같은 상대 경로(/resume-assets)가 되게 한다. 없으면 붙이지 않는다
+# Private assets (logos, screenshots) are trademarks or screenshots that do not belong in git. They come in read-only,
+# from the folder named by OFFEROWL_ASSETS, at /resume-assets (the path the deck script looks at). Without the setting
+# nothing is mounted. A path that is not a folder is an error: Docker would quietly create it as an empty folder.
 ASSETS=()
-[ -d "$ROOT/../resume-assets" ] && ASSETS=(-v "$(cd "$ROOT/../resume-assets" && pwd):/resume-assets:ro")
+if [ -n "${OFFEROWL_ASSETS:-}" ]; then
+    if [ ! -d "$OFFEROWL_ASSETS" ]; then
+        echo "OFFEROWL_ASSETS=$OFFEROWL_ASSETS is not a folder" >&2
+        exit 2
+    fi
+    ASSETS=(-v "$(cd "$OFFEROWL_ASSETS" && pwd):/resume-assets:ro")
+fi
 
-# 자원 상한. 상한 없이 돌리지 않는다(무거운 일은 cgroup 아래서). 예전 기본값 CPU 2, 메모리 2g 에서는 전체 검사의
-# 3분의 1 이 덱 인쇄(크롬 여섯 번)였고 동시에 돌려도 CPU 가 막아 줄지 않았다. 호스트는 32 스레드다.
-# 바꾸려면 RESUME_CPUS, RESUME_MEM
-CPUS="${RESUME_CPUS:-6}"
-MEM="${RESUME_MEM:-4g}"
+# Resource caps. Heavy work does not run without a cap: with the old default of 2 CPUs a third of a full check was spent
+# printing the deck (six Chromium runs). The host has 32 threads. Change the caps with OFFEROWL_CPUS and OFFEROWL_MEM.
+CPUS="$(setting CPUS)"
+CPUS="${CPUS:-6}"
+MEM="$(setting MEM)"
+MEM="${MEM:-4g}"
 
-# 이미지 ID 는 입력 지문에 든다(pipeline.py). 태그는 Dockerfile 해시라 같은 태그로 다시 빌드하면 LibreOffice, Chromium 이 바뀔 수 있다
-IMAGE_ID="$(docker image inspect -f '{{.Id}}' "$IMAGE")"
-
-# 호스트에서 정해 컨테이너 안 스크립트가 읽는 변수. docker run 은 -e 로 이름을 준 것만 넘긴다(값이 없으면 넘기지 않는다).
-# 2026-10-28 전에는 아무것도 넘기지 않아 RESUME_FRESH=1 ./check.sh 와 DECK_ALLOW_MISSING, RESUME_NOLOGOS 가 컨테이너에서 보이지 않았다
+# Settings the scripts inside the container read. `docker run` only hands over the names it is given, so they are listed
+# here. Each is handed over under both names with the same value, so code that still reads the old RESUME_ name and
+# code that reads the new OFFEROWL_ name see the same thing. LANG has no old name.
 PASS=()
-for v in RESUME_FRESH DECK_ALLOW_MISSING RESUME_NOLOGOS RESUME_THEME RESUME_PROFILE RESUME_THEME_FILE; do PASS+=(-e "$v"); done
+for v in THEME THEME_FILE FRESH NOLOGOS PROFILE LANG; do
+    new="OFFEROWL_$v"
+    old="RESUME_$v"
+    if [ -n "${!new+x}" ]; then
+        value="${!new}"
+    elif [ -n "${!old+x}" ]; then
+        value="${!old}"
+    else
+        continue
+    fi
+    PASS+=(-e "OFFEROWL_$v=$value")
+    [ "$v" = LANG ] || PASS+=(-e "RESUME_$v=$value")
+done
+# This one never had a RESUME_ prefix.
+[ -z "${DECK_ALLOW_MISSING+x}" ] || PASS+=(-e "DECK_ALLOW_MISSING=$DECK_ALLOW_MISSING")
 
-# PYTHONDONTWRITEBYTECODE: 저장소에 .pyc 를 남기지 않는다. 결함을 심어 시험한 파일을 git checkout 으로 되돌리면 같은 초, 같은 크기라
-# 파이썬이 결함이 든 옛 .pyc 를 그대로 써서 되돌린 검사기가 계속 망가진 채 돌았다(2026-10-28 회귀 시험에서 찾음)
-exec docker run --rm \
-    --network "$NET" \
-    --memory "$MEM" --cpus "$CPUS" \
-    -v "$ROOT:/work" \
-    "${ASSETS[@]}" \
-    -w /work \
-    -u "$(id -u):$(id -g)" \
-    -e HOME=/tmp \
-    -e PYTHONDONTWRITEBYTECODE=1 \
-    -e RESUME_IMAGE_ID="$IMAGE_ID" \
-    "${PASS[@]}" \
-    "$IMAGE" "$@"
+# The command. PYTHONDONTWRITEBYTECODE keeps .pyc files out of the repository: a file restored by git within the same
+# second and byte size makes Python load the stale .pyc, and a checker that had been broken on purpose kept running
+# broken after the restore. The container name carries the PID, so concurrent runs never collide and `docker ps` shows
+# whose it is.
+CMD=(docker run --rm
+    --name "offerowl-render-$$"
+    --network "$NET"
+    --memory "$MEM" --cpus "$CPUS"
+    -v "$ROOT:/work"
+    ${ASSETS[@]+"${ASSETS[@]}"}
+    -w /work
+    -u "$(id -u):$(id -g)"
+    -e HOME=/tmp
+    -e PYTHONDONTWRITEBYTECODE=1
+    -e "OFFEROWL_IMAGE_ID=$IMAGE_ID" -e "RESUME_IMAGE_ID=$IMAGE_ID"
+    ${PASS[@]+"${PASS[@]}"}
+    "$IMAGE" "$@")
+
+if [ "${OFFEROWL_DRY_RUN:-0}" = "1" ]; then
+    printf '%s\n' "${CMD[@]}"
+    exit 0
+fi
+exec "${CMD[@]}"

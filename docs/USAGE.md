@@ -1,34 +1,169 @@
-# 이력서·포트폴리오 만들기 도구
+# Using Offerowl on the command line
 
-프로필 파일 하나(JSON)로 경력기술서형 이력서(DOCX, PDF)와 16:9 포트폴리오 덱(PDF)을 만든다. 조판과 검사는 도커 컨테이너에서 돈다.
+One command, `./offerowl`, runs everything that exists today. From one profile file (JSON) it builds a resume (DOCX, PDF)
+and a 16:9 portfolio deck (PDF), and it can ask an AI agent for fact candidates and first drafts. Typesetting and every
+check run in a container and never call a model.
 
-## 처음 한 번
+`./offerowl --help` lists every command in plain words. `./offerowl <command> --help` explains one.
+
+## What you need
+
+- Docker. The typesetting (LibreOffice, Chromium, Tesseract, the fonts) runs in a container, so the host stays clean.
+- Python 3.10 or newer on the host. It only starts the container and talks to the AI agent; it needs no packages.
+- bash. On Windows, use WSL.
+- For the AI steps, one of: Claude Code signed in, the Codex CLI (`codex login`), or a local model server (Ollama, vLLM,
+  LM Studio). Without any of them the typesetting and the checks work as usual; the AI steps stop with a clear message
+  and you fill in the facts yourself.
+
+## First time
+
 ```bash
-RESUME_NET=1 ./run.sh npm ci                 # 조판 라이브러리(네트워크가 필요한 유일한 단계)
-python3 src/resume.py selftest               # 예제 프로필로 끝까지 시험
+OFFEROWL_NET=1 ./run.sh npm ci     # the typesetting libraries; the only step that needs the network
+./offerowl selftest                # build the fictional example end to end and check it
 ```
 
-## 쓰는 순서
+The first `./run.sh` builds the container image, which takes several minutes. The self-test then typesets the example
+resume and deck, runs the checks, plants a defect to see that the check catches it, and reads a scanned page with OCR.
+It ends with one line that says PASS or FAIL. `./offerowl selftest --if-changed` skips the run when nothing it depends on
+has changed since the last pass.
+
+## The usual order of work
+
 ```bash
-python3 src/resume.py init ~/my-resume       # 예제 프로필과 설정을 복사(여기서부터 고친다)
-python3 src/resume.py ingest ~/내자료/        # (선택) 이력서, 보고서, 슬라이드에서 사실 후보 뽑기. LLM 필요
-docker compose up -d ui                      # (선택) 확인 화면 http://127.0.0.1:8791 에서 후보를 넣고 빼고 고치고 만든다
-python3 src/resume.py draft write ~/my-resume/profile.json --cands output/_ingest/candidates.json   # (선택) LLM 문장 초안 -> profile.draft.json
-python3 src/resume.py draft jd ~/my-resume/profile.json 공고.txt      # (선택) 공고에 맞춘 강조 분류, 뒤로 보낼 역량, 과제 순서 제안
-python3 src/resume.py draft translate ~/my-resume/profile.json        # (선택) 영문 프로필 -> profile.en.json
-python3 src/resume.py draft figures ~/my-resume/profile.json          # (선택) 포트폴리오 그림 데이터 제안 -> profile.figs.json
-python3 src/resume.py build ~/my-resume/profile.json ~/my-resume/job.json   # 이력서와 덱 만들고 검사
+./offerowl init ~/my-application          # copy the example profile and settings; edit them from here
+./offerowl ingest ~/my-material/          # (optional) fact candidates from old resumes, reports and slides; uses the AI backend
+docker compose up -d ui                   # (optional) review screen at http://127.0.0.1:8798: accept, drop and edit candidates
+./offerowl draft write ~/my-application/profile.json --cands output/_ingest/candidates.json   # (optional) first sentences -> profile.draft.json
+./offerowl draft jd ~/my-application/profile.json posting.txt     # (optional) what the posting stresses: skills first, competencies to move back, project order
+./offerowl draft translate ~/my-application/profile.json          # (optional) English profile -> profile.en.json
+./offerowl draft figures ~/my-application/profile.json            # (optional) figure data for the deck -> profile.figs.json
+./offerowl build ~/my-application/profile.json ~/my-application/job.json   # resume and deck into output/, then the checks
 ```
-LLM 제안은 입력 파일을 덮지 않고 새 파일로 나온다. 근거에 없는 숫자, 도구 이름, 없는 분류 이름이 든 제안은 규칙이 버리고 사연을 `output/_draft/` 에 남긴다.
-검사 결과의 "다듬을 거리"(외톨이 줄, 거의 빈 마지막 쪽)는 글을 다듬으면 풀리는 경고이고, "결함"(빠진 과제, 넘침, 그림 결함)은 고쳐야 한다.
-칸 설명은 `docs/profile.schema.md`, 예제는 `examples/sample_ko.json`.
 
-## LLM(사실 뽑기에만 쓴다. 조판과 검사는 LLM 없이)
-- `RESUME_LLM=claude-code`: 로그인한 Claude Code CLI
-- `RESUME_LLM=codex`: Codex CLI(`codex login` 뒤). 설치 없이 `RESUME_CODEX_CMD="npx -y @openai/codex"`
-- `RESUME_LLM=openai-compat RESUME_LLM_URL=http://127.0.0.1:11434 RESUME_LLM_MODEL=<모델>`: 로컬 Ollama, vLLM, LM Studio
-- `python3 src/llm.py --list` 로 쓸 수 있는 것과 로그인 상태를 본다
+- An AI suggestion never overwrites its input. It comes out as a new file next to it.
+- A suggestion that holds a number, a tool name or a category that the evidence does not hold is dropped by the rules, and
+  the reason is written to `output/_draft/`.
+- A check result has two kinds of finding. "Things to polish" (a lone word on a line, an almost empty last page) go away
+  when you tighten the text. "Defects" (a missing project, overflow, a broken figure) have to be fixed.
+- The fields of a profile are described in [profile.schema.md](profile.schema.md). The example is `examples/sample_ko.json`.
+- `docker compose down` stops the review screen. It listens on 127.0.0.1 only and never restarts by itself.
 
-## 색과 문체
-- 색 묶음: `src/themes.json`, 내 색은 `RESUME_THEME_FILE=<json>`
-- 문체 묶음: `src/style/default.json`(비어 있음). 금지 글자와 꼴을 적은 묶음을 만들어 job.json 의 `style` 에 이름을 적는다
+## Commands
+
+| Command | What it does | Needs |
+|---|---|---|
+| `init <folder> [--force] [--dry-run]` | Copies the example profile and a settings file into `<folder>`. Existing files are kept unless you add `--force`; `--dry-run` only lists what would be written | nothing |
+| `ingest <folder or file>...` | Reads PDF, DOCX, PPTX and images (OCR) and proposes fact candidates, each with a quote that must really be in the source | AI backend |
+| `draft write\|jd\|translate\|figures <profile.json>` | Asks the AI backend for sentences, job-posting fit, an English profile or figure data. Every suggestion goes through the fact check | AI backend |
+| `build <profile.json> [job.json]` | Builds the resume and the deck into `output/`, then runs the generic check | Docker |
+| `cover ...` | Builds a cover letter from a profile and a job posting | see `offerowl cover --help` |
+| `interview ...` | Prepares the interview kit: question map, scenes, audits, search view | see `offerowl interview --help` |
+| `panel` | Opens the local web panel | see `offerowl panel --help` |
+| `selftest [--if-changed]` | Builds the fictional example end to end and checks it | Docker |
+| `llm [--list \| --probe <backend>]` | Shows which AI backend is in use and why; `--probe` makes one tiny test call | nothing |
+
+`cover`, `interview` and `panel` are separate programs that arrive in the phases of the [roadmap](ROADMAP.md). The
+launcher runs one when its file exists (`src/cover.py`, `src/interview/cli.py`, `apps/panel/server.py`) and passes your
+arguments and its exit code through. When the file is missing it prints "not installed yet", names the file and the
+roadmap phase, and exits with code 3.
+
+Exit codes: 0 means done. The launcher itself uses 2 for a wrong command line and 3 for a command that is not installed
+yet. Every other code comes from the command (for example `init` returns 1 when it refuses to overwrite files).
+
+`python3 src/resume.py <command>` still works and runs the same code as the first six commands.
+
+## The AI backend
+
+One backend is used at a time, and every task uses it. There is no mixing of a local model and a cloud agent.
+
+| Backend | What it is | Set it with |
+|---|---|---|
+| `claude-code` | The Claude Code CLI you are signed in to (`claude -p`). No API key | `OFFEROWL_LLM=claude-code` |
+| `codex` | The Codex CLI (`codex exec`, after `codex login`). Without an install: `OFFEROWL_CODEX_CMD="npx -y @openai/codex"` | `OFFEROWL_LLM=codex` |
+| `openai-compat` | A local server with an OpenAI-compatible address: Ollama, vLLM, LM Studio | `OFFEROWL_LLM=openai-compat OFFEROWL_LLM_URL=http://127.0.0.1:11434 OFFEROWL_LLM_MODEL=<model>` |
+| `none` | No model. The AI steps stop and you fill in the facts yourself | `OFFEROWL_LLM=none` |
+
+Without `OFFEROWL_LLM` the default order is: Claude Code if it is installed and signed in, else Codex if it is
+installed, else `none`. A Claude Code that is installed but signed out is skipped. If the sign-in state cannot be read,
+as with an older CLI, Claude Code is used as before. A backend that you chose by name is never replaced by another when
+it fails: you see the reason.
+
+`./offerowl llm` shows the four backends, which one is in use and what chose it:
+
+```
+* claude-code    available  /usr/local/bin/claude  [signed in]
+  codex          missing    codex CLI not found (OFFEROWL_CODEX_CMD can point to npx)
+  openai-compat  missing    OFFEROWL_LLM_URL is not set
+  none           available  no model; a person fills in the facts
+
+In use: claude-code (default order: signed-in Claude Code, else Codex, else none)
+```
+
+What goes to the agent: the text of the files you give `ingest`, and for `draft` the profile text, the fact candidates and
+the posting, in small pieces. With `none` nothing leaves the PC. Every call appends one line to `output/_llm/calls.jsonl` with the
+backend, the task, the seconds and the character counts; the text itself is never written.
+
+## Settings
+
+Settings are environment variables. Each has an `OFFEROWL_` name and an older `RESUME_` name, which the code had before
+it was exported from a private toolchain. Both work. When both are set the `OFFEROWL_` name wins, and a set but empty
+`OFFEROWL_` value switches an old value off.
+
+| Setting | Older name | Meaning | Default |
+|---|---|---|---|
+| `OFFEROWL_LLM` | `RESUME_LLM` | Backend: `claude-code`, `codex`, `openai-compat`, `none` | default order above |
+| `OFFEROWL_LLM_MODEL` | `RESUME_LLM_MODEL` | Model name for `codex` (`-m`) and `openai-compat` | the backend's own |
+| `OFFEROWL_LLM_URL` | `RESUME_LLM_URL` | Address of the `openai-compat` server; the scheme and a trailing `/v1` are optional | none |
+| `OFFEROWL_LLM_KEY` | `RESUME_LLM_KEY` | Bearer key, only for servers that ask for one | none |
+| `OFFEROWL_LLM_REASONING` | `RESUME_LLM_REASONING` | `reasoning_effort` sent to `openai-compat`; an empty value sends nothing | `none` |
+| `OFFEROWL_CODEX_CMD` | `RESUME_CODEX_CMD` | How to start Codex, for example `npx -y @openai/codex` | `codex` on PATH |
+| `OFFEROWL_CODEX_PROFILE` | `RESUME_CODEX_PROFILE` | A profile from the Codex config file | none |
+| `OFFEROWL_CODEX_OSS` | `RESUME_CODEX_OSS` | `ollama` or `lmstudio`: Codex talks to a local model | none |
+| `OFFEROWL_LANG` | none | Language of messages, `ko` or `en` | from the locale, else English |
+| `OFFEROWL_NET` | `RESUME_NET` | `1` opens the container's network (only `npm ci` needs it) | closed |
+| `OFFEROWL_CPUS` | `RESUME_CPUS` | CPU cap of the container | 6 |
+| `OFFEROWL_MEM` | `RESUME_MEM` | Memory cap of the container | 4g |
+| `OFFEROWL_ASSETS` | none | A folder of private assets (logos, screenshots) mounted read-only at `/resume-assets` | no mount |
+| `OFFEROWL_THEME` | `RESUME_THEME` | Colour set for the scripts in the container | the script's own |
+| `OFFEROWL_THEME_FILE` | `RESUME_THEME_FILE` | A JSON file with your own colour sets | none |
+| `OFFEROWL_UID`, `OFFEROWL_GID` | `RESUME_UID`, `RESUME_GID` | User the review screen runs as; on another PC set them to `$(id -u)` and `$(id -g)` | 0 and 0 |
+| `OFFEROWL_UI_PORT` | none | Port of the review screen, on the host and in the container | 8798 |
+| `OFFEROWL_DRY_RUN` | none | `1` makes `run.sh` print the docker command instead of running it | unset |
+
+`./run.sh` hands the scripts in the container each of these settings under both names, so code that still reads a
+`RESUME_` name and code that reads an `OFFEROWL_` name see the same value. It does the same for `FRESH`, `NOLOGOS`,
+`PROFILE` and `LANG` (the engine does not read the first three yet).
+
+Language: `OFFEROWL_LANG=ko ./offerowl --help` prints Korean. With no setting the locale decides (`ko_KR` gives Korean,
+anything else English). Put the setting in your shell profile to keep it.
+
+## The review screen and the assets
+
+`docker compose up -d ui` starts the fact review screen at <http://127.0.0.1:8798>. It uses the same image as `./run.sh`,
+listens on 127.0.0.1 only, and runs under the project name `offerowl` (container `offerowl-ui-1`).
+
+A folder of private assets is mounted only when you ask for it. Compose cannot skip a mount when a variable is unset, so
+the variant with assets is a second service behind a profile:
+
+```bash
+OFFEROWL_ASSETS=~/my-assets docker compose --profile assets up -d ui-assets
+docker compose --profile assets down
+```
+
+Set `OFFEROWL_ASSETS` before you use that profile; without it the profile mounts the repository, which does nothing useful.
+
+## Colours and style
+
+- Colour sets are in `src/themes.json`. Add your own with `OFFEROWL_THEME_FILE=<json>` and name one in `job.json` as `theme`.
+- A style pack lists the characters and patterns a document must not hold. `src/style/default.json` is empty. Make your own
+  and name it in `job.json` as `style`; the fact check and the drafts both apply it.
+
+## Tests
+
+```bash
+python3 tests/cli/lint.py                       # syntax and lint pass: Python, JSON, JavaScript, shell
+python3 -m unittest discover -s tests/cli -v    # the command, settings, stand-in backends, run.sh, compose, messages
+```
+
+None of them starts a container or calls a model. They are the same commands `.github/workflows/ci.yml` runs, followed by the
+self-test with `OFFEROWL_LLM=none`.

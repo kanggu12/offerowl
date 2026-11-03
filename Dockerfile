@@ -1,16 +1,16 @@
-# Resume build/verify toolchain.
-# Everything runs in here so the WSL host stays clean.
+# Offerowl render toolchain: typesets the documents and measures them.
+# Everything runs in here so the host stays clean. ./run.sh tags the image offerowl-render:<md5 of this file>, so an
+# edited Dockerfile builds a new image instead of silently reusing a stale one.
 FROM node:22-bookworm-slim
 
-# python3-pil 은 check_render.py 가 페이지 그림을 재는 데 쓴다.
-# python3-pikepdf 는 stamp_meta.py 가 전달용 PDF 메타데이터를 정리하는 데 쓴다.
-# fonts-crosextra-carlito is metric compatible with the Calibri the documents
-# ask for, so the container renders the same line breaks a reader with Office
-# would see. Without a metric match LibreOffice rewraps lines and verify.py
-# fails literal string checks on the break rather than on content.
-# fonts-texgyre stays for the archived resumes, which are set in Palatino.
-# default-jre is deliberately absent: docx to pdf conversion produces
-# byte-identical text without it and it costs ~200MB.
+# python3-pil lets check_render.py and check_generic.py measure the page images.
+# python3-pikepdf tidies the metadata (title, author) of PDFs that are handed out; no script in this repository calls it yet.
+# fonts-crosextra-carlito is metric compatible with the Calibri that documents may ask for, so the container breaks lines
+# where a reader with Office would see them. Without a metric match LibreOffice rewraps lines, and a check that looks
+# for a literal string fails on the break rather than on the content.
+# fonts-texgyre has the Palatino-style faces that src/layout.js asks for.
+# default-jre is deliberately absent: docx to pdf conversion produces byte-identical text without it, and it costs
+# about 200 MB.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 \
         python3-pil \
@@ -23,15 +23,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && fc-cache -f
 
-# chromium prints the 16:9 portfolio (src/portfolio/) from HTML to PDF and measures
-# overflow on every slide. Resumes still go through LibreOffice. Kept as its own
-# layer so the LibreOffice layer above stays cached.
+# chromium prints the 16:9 portfolio (src/portfolio/) from HTML to PDF and measures overflow on every slide. Resumes still
+# go through LibreOffice. Kept as its own layer so the LibreOffice layer above stays cached.
 RUN apt-get update && apt-get install -y --no-install-recommends chromium \
     && rm -rf /var/lib/apt/lists/*
 
-# tesseract reads scanned PDFs and images for src/ingest.py (Korean and English,
-# 2026-10-29). Its own layer at the end so the LibreOffice and chromium layers
-# above stay cached and the typeset output does not change.
+# tesseract reads scanned PDFs and images for src/ingest.py (Korean and English). Its own layer at the end, so the LibreOffice
+# and chromium layers above stay cached and the typeset output does not change.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         tesseract-ocr tesseract-ocr-kor tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*

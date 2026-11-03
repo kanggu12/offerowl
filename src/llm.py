@@ -1,276 +1,479 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""LLM 연결부.
+"""The one place where Offerowl talks to an AI model.
 
-추출, JD 분석, 초안, 번역,
-사실 대조가 이 함수 하나(run)로 LLM 을 부른다. 조판과 검사는 LLM 없이 돈다. 어느 백엔드인지는 환경 변수 하나로 고른다.
+Extraction, posting analysis, drafting and translation all ask their questions through run() below. Typesetting and
+the checks never call a model, and every suggestion still goes through the rule-based fact check. One backend is used
+at a time, and the settings choose which.
 
-  RESUME_LLM=claude-code   로컬에 로그인한 Claude Code CLI(`claude -p`). 구독 그대로, API 키 없음
-  RESUME_LLM=codex         Codex CLI(`codex exec`). 설치 없이 쓰려면 RESUME_CODEX_CMD="npx -y @openai/codex", 모델은 RESUME_LLM_MODEL,
-                           프로필은 RESUME_CODEX_PROFILE, Codex 로 로컬 모델을 부르려면 RESUME_CODEX_OSS=ollama(또는 lmstudio). 로그인은 `codex login`
-  RESUME_LLM=openai-compat OpenAI 호환 주소(로컬 Ollama, vLLM, LM Studio). RESUME_LLM_URL, RESUME_LLM_MODEL, 생각 끄기 RESUME_LLM_REASONING(기본 none)
-  RESUME_LLM=none          LLM 없이. run() 이 LLMUnavailable 을 내 사람에게 넘기게 한다
-  (정하지 않으면) 상용 AI 가 기본이다: 로그인한 Claude Code, 없으면 Codex, 둘 다 없으면 none.
-  로컬 모델(openai-compat)은 선택 사항이라 RESUME_LLM 으로 고를 때만 쓴다
+Settings are environment variables. Each has an OFFEROWL_ name and an older RESUME_ name, which this code had
+before it was exported from the private toolchain. The OFFEROWL_ name wins when both are set.
 
-CLI 들은 호스트에 있으므로 이 모듈은 deliver.py 처럼 호스트에서 돈다(컨테이너는 망이 닫혀 있다).
+  OFFEROWL_LLM=claude-code    the Claude Code CLI you are signed in to (`claude -p`); no API key
+  OFFEROWL_LLM=codex          the Codex CLI (`codex exec`, after `codex login`)
+  OFFEROWL_LLM=openai-compat  an OpenAI-compatible address: Ollama, vLLM, LM Studio
+  OFFEROWL_LLM=none           no model: run() raises LLMUnavailable, so the caller falls back to a person typing the facts
+  (not set)                   default order: Claude Code if it is installed and signed in, else Codex if it is installed, else none
 
-  python3 src/llm.py --list               쓸 수 있는 백엔드
-  python3 src/llm.py --probe claude-code  한 줄 시험 호출(작은 비용이 든다. 사용자가 부를 때만)
+  OFFEROWL_LLM_MODEL          model name (codex -m; "model" of the OpenAI-compatible request)
+  OFFEROWL_LLM_URL            address of the OpenAI-compatible server
+  OFFEROWL_LLM_KEY            bearer key, only for servers that ask for one
+  OFFEROWL_LLM_REASONING      reasoning_effort sent to openai-compat (default none; an empty value sends nothing)
+  OFFEROWL_CODEX_CMD          how to start Codex when it is not installed, for example "npx -y @openai/codex"
+  OFFEROWL_CODEX_PROFILE      a profile from the Codex config file
+  OFFEROWL_CODEX_OSS          ollama or lmstudio: let Codex talk to a local model
+  OFFEROWL_LANG               ko or en: the language of messages (default: from the locale, else English)
 
-호출마다 output/_llm/calls.jsonl 에 백엔드, 작업 이름, 걸린 시간, 글자 수를 남긴다(본문은 남기지 않는다). 1MB 를 넘으면 한 벌만 돌려 둔다.
+The CLIs live on the host, so this module runs on the host. The render container has its network closed.
+
+  python3 src/llm.py --list               the backends, which one is in use and why
+  python3 src/llm.py --probe claude-code  one tiny test call (costs a little; run it only when you mean to)
+
+Every call appends one line to output/_llm/calls.jsonl: backend, task, seconds and character counts. The text itself
+is never written. The file is rotated once at 1 MB.
 """
-import http.client  # 끊긴 연결
-import json  # JSON 출력 읽기와 기록
-import os  # 환경 변수
-import pathlib  # 경로
-import re  # 응답에서 JSON 덩어리 찾기
-import shlex  # Codex 실행 명령(RESUME_CODEX_CMD) 나누기
-import shutil  # CLI 가 있는지
-import subprocess  # CLI 호출
-import sys  # 명령줄
-import time  # 걸린 시간
-import urllib.request  # OpenAI 호환 HTTP
+import http.client  # a connection that drops in the middle of an answer
+import json  # model output, the call log and the OpenAI-compatible request
+import os  # environment variables and process groups
+import pathlib  # paths
+import re  # find the JSON block inside an answer, read CLI status text
+import shlex  # split OFFEROWL_CODEX_CMD the way a shell would
+import shutil  # is a CLI installed
+import signal  # kill a whole process group on timeout
+import subprocess  # start the CLIs
+import sys  # command line
+import tempfile  # scratch folder for Codex's answer file
+import time  # how long a call took
+import urllib.error  # HTTP errors from the OpenAI-compatible server
+import urllib.request  # the OpenAI-compatible request itself
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent  # 저장소 뿌리
-LOG = ROOT / "output" / "_llm" / "calls.jsonl"  # 호출 기록
-LOG_MAX = 1_000_000  # 기록 상한(바이트). 넘으면 calls.jsonl.1 로 돌리고 새로 쓴다
-BACKENDS = ("claude-code", "codex", "openai-compat", "none")  # 고를 수 있는 이름
+ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
+LOG = ROOT / "output" / "_llm" / "calls.jsonl"  # one line per call
+LOG_MAX = 1_000_000  # bytes; past this the log is rotated to calls.jsonl.1 and a new one starts
+BACKENDS = ("claude-code", "codex", "openai-compat", "none")  # the names a user can choose
+PREFIXES = ("OFFEROWL_", "RESUME_")  # new name first, then the old name from the private toolchain
+LANGS = ("en", "ko")  # languages of the messages below; English is the fallback
+
+
+# ---------------------------------------------------------------- settings and language
+
+def setting(name: str, default: str = "") -> str:
+    """Value of setting NAME: OFFEROWL_<NAME> if it is set, else RESUME_<NAME>, else the default.
+    "Set" counts even when the value is empty, so OFFEROWL_LLM= can switch an old RESUME_LLM off"""
+    for prefix in PREFIXES:  # new name first so that it wins
+        if prefix + name in os.environ:  # present, even if empty
+            return os.environ[prefix + name]
+    return default  # neither name is set
+
+
+def setting_source(name: str) -> str:
+    """The environment variable that supplies setting NAME, or an empty string when it comes from the default"""
+    for prefix in PREFIXES:  # same order as setting()
+        if prefix + name in os.environ:
+            return prefix + name
+    return ""
+
+
+def lang() -> str:
+    """Language of the messages: OFFEROWL_LANG (ko or en), else the locale, else English"""
+    value = os.environ.get("OFFEROWL_LANG", "").strip().lower()[:2]  # "ko_KR" and "ko" both mean Korean
+    if value in LANGS:  # an explicit choice beats the locale
+        return value
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):  # POSIX order: the first one that is set decides
+        locale_name = os.environ.get(var, "")
+        if locale_name:
+            return "ko" if locale_name.lower().startswith("ko") else "en"  # C, POSIX and everything else read as English
+    return "en"  # nothing set at all
+
+
+# Every message a person can read. Placeholders are {names}; keep both languages in step (tests/cli checks that).
+MSG = {
+    "en": {
+        "claude_missing": "claude CLI not found",
+        "codex_missing": "codex CLI not found (OFFEROWL_CODEX_CMD can point to npx)",
+        "url_missing": "OFFEROWL_LLM_URL is not set",
+        "none_desc": "no model; a person fills in the facts",
+        "unknown_backend": "unknown backend {name} (choices: {choices})",
+        "cannot_start": "could not start {cmd}: {err}",
+        "timed_out": "{cmd} did not answer within {sec} seconds",
+        "claude_failed": "claude failed ({code}): {err}",
+        "codex_failed": "codex failed ({code}): {err}",
+        "codex_login_needed": "codex failed ({code}); run `codex login` first: {err}",
+        "openai_failed": "openai-compat failed ({code}): {err}",
+        "openai_no_answer": "openai-compat: no answer",
+        "json_missing": "no JSON in the answer",
+        "json_not_object": "the JSON is not an object",
+        "json_missing_keys": "missing keys: {keys}",
+        "json_gave_up": "{task}: asked {tries} times but the JSON format was never right",
+        "codex_status_none": "codex CLI not found",
+        "codex_status_in": "logged in",
+        "codex_status_out": "login needed (codex login)",
+        "codex_status_unknown": "status unreadable: {why}",
+        "claude_signed_in": "signed in",
+        "claude_signed_out": "not signed in (start claude once and sign in)",
+        "claude_sign_unknown": "sign-in state unknown",
+        "available": "available",
+        "missing": "missing",
+        "in_use": "In use: {name} ({how})",
+        "how_env": "set by {var}",
+        "how_env_old": "set by the old name {var}",
+        "how_arg": "chosen by the caller",
+        "how_default": "default order: signed-in Claude Code, else Codex, else none",
+        "probe_usage": "Usage: offerowl llm --probe <backend>  ({choices})",
+        "probe_failed": "test call failed: {why}",
+        "usage": ("Usage: offerowl llm [--list | --probe <backend>]\n"
+                  "  --list             show the backends, which one is in use and why (default)\n"
+                  "  --probe <backend>  make one tiny test call (costs a little)\n"
+                  "Backends: {choices}"),
+    },
+    "ko": {
+        "claude_missing": "claude CLI 없음",
+        "codex_missing": "codex CLI 없음(OFFEROWL_CODEX_CMD로 npx도 된다)",
+        "url_missing": "OFFEROWL_LLM_URL 없음",
+        "none_desc": "모델 없이(사람이 채움)",
+        "unknown_backend": "모르는 백엔드 {name} (고를 수 있는 것: {choices})",
+        "cannot_start": "실행하지 못했다({cmd}): {err}",
+        "timed_out": "{sec}초 안에 답하지 않았다({cmd})",
+        "claude_failed": "claude 실패({code}): {err}",
+        "codex_failed": "codex 실패({code}): {err}",
+        "codex_login_needed": "codex 실패({code}) (codex login이 필요하다): {err}",
+        "openai_failed": "openai-compat 실패({code}): {err}",
+        "openai_no_answer": "openai-compat: 응답 없음",
+        "json_missing": "응답에 JSON이 없다",
+        "json_not_object": "JSON 객체가 아니다",
+        "json_missing_keys": "빠진 키: {keys}",
+        "json_gave_up": "{task}: {tries}번 물었지만 JSON 형식을 맞추지 못했다",
+        "codex_status_none": "codex CLI 없음",
+        "codex_status_in": "로그인됨",
+        "codex_status_out": "로그인 필요(codex login)",
+        "codex_status_unknown": "상태를 못 읽음: {why}",
+        "claude_signed_in": "로그인됨",
+        "claude_signed_out": "로그인 안 됨(claude를 한 번 실행해 로그인한다)",
+        "claude_sign_unknown": "로그인 상태를 모름",
+        "available": "쓸 수 있음",
+        "missing": "없음",
+        "in_use": "쓰는 것: {name} ({how})",
+        "how_env": "{var} 설정",
+        "how_env_old": "옛 이름 {var} 설정",
+        "how_arg": "부른 쪽이 정함",
+        "how_default": "기본 순서: 로그인한 Claude Code, 없으면 Codex, 둘 다 없으면 none",
+        "probe_usage": "쓰는 법: offerowl llm --probe <백엔드>  ({choices})",
+        "probe_failed": "시험 호출 실패: {why}",
+        "usage": ("쓰는 법: offerowl llm [--list | --probe <백엔드>]\n"
+                  "  --list             쓸 수 있는 백엔드와 지금 쓰이는 것, 그 이유를 보인다(기본)\n"
+                  "  --probe <백엔드>   아주 작은 시험 호출을 한 번 한다(작은 비용이 든다)\n"
+                  "백엔드: {choices}"),
+    },
+}
+
+
+def message(table: dict, key: str, **kw) -> str:
+    """Message KEY from a {"en": {...}, "ko": {...}} table in the current language, with {placeholders} filled from kw.
+    A language that lacks the key falls back to English, never to a bare key. Other modules keep their own tables and
+    use this one function, so the rule lives in one place"""
+    text = table.get(lang(), table["en"]).get(key) or table["en"][key]
+    return text.format(**kw) if kw else text  # no kw: leave the text alone (it may hold literal braces)
+
+
+def t(key: str, **kw) -> str:
+    """A message of this module"""
+    return message(MSG, key, **kw)
+
+
+# ---------------------------------------------------------------- which backend
+
+class LLMUnavailable(RuntimeError):
+    """The backend is missing or switched off. The caller moves on to the path where a person fills in the facts"""
+
+
+def claude_signed_in():
+    """True or False from `claude auth status --json`; None when the CLI cannot tell (older CLI, timeout, odd output).
+    Only the loggedIn flag is read: the same JSON carries an e-mail address, which must never be printed or logged"""
+    exe = shutil.which("claude")  # no CLI, nothing to ask
+    if not exe:
+        return None
+    try:
+        r = _run([exe, "auth", "status", "--json"], None, 20)  # local and fast (about 0.2 s); no model is called
+        data = json.loads(r.stdout)
+    except (LLMUnavailable, ValueError):  # could not run it, or the output was not JSON
+        return None
+    return bool(data["loggedIn"]) if isinstance(data, dict) and "loggedIn" in data else None  # anything else: cannot tell
 
 
 def default_backend() -> str:
-    """RESUME_LLM 을 정하지 않았을 때: 상용 AI(Claude Code, 그다음 Codex). 둘 다 없으면 none"""
-    if shutil.which("claude"):
+    """The backend when nothing is set: Claude Code if it is installed and not known to be signed out, else Codex, else none"""
+    if shutil.which("claude") and claude_signed_in() is not False:  # None (cannot tell) still counts as usable, as it always did
         return "claude-code"
-    if codex_cmd():
+    if codex_cmd():  # installed is enough here: `codex login status` can be slow when Codex starts through npx
         return "codex"
     return "none"
 
 
-class LLMUnavailable(RuntimeError):
-    """백엔드가 없거나 꺼져 있다. 부르는 쪽은 사람이 채우는 길로 넘어간다"""
+def chosen(backend: str | None = None) -> tuple:
+    """(name, source) of the backend run() would use. source is the environment variable that chose it,
+    "argument" when the caller passed one, or "default" for the default order"""
+    if backend:  # an argument from the caller beats every setting
+        return backend, "argument"
+    value = setting("LLM").strip()  # empty counts as not set: the default order applies
+    if value:
+        return value, setting_source("LLM")
+    return default_backend(), "default"
 
 
 def available() -> dict:
-    """백엔드마다 지금 쓸 수 있는지와 그 이유"""
-    url = os.environ.get("RESUME_LLM_URL", "")  # OpenAI 호환 주소
+    """For each backend: (usable now, a short reason a person can read). Presence only; sign-in is shown by list_backends()"""
+    url = setting("LLM_URL")  # address of the OpenAI-compatible server
+    claude = shutil.which("claude")
     return {
-        "claude-code": (bool(shutil.which("claude")), shutil.which("claude") or "claude CLI 없음"),
-        "codex": (bool(codex_cmd()), " ".join(codex_cmd()) or "codex CLI 없음(RESUME_CODEX_CMD 로 npx 도 된다)"),
-        "openai-compat": (bool(url), url or "RESUME_LLM_URL 없음"),
-        "none": (True, "LLM 없이(사람이 채움)"),
+        "claude-code": (bool(claude), claude or t("claude_missing")),
+        "codex": (bool(codex_cmd()), " ".join(codex_cmd()) or t("codex_missing")),
+        "openai-compat": (bool(url), url or t("url_missing")),
+        "none": (True, t("none_desc")),
     }
 
 
 def codex_cmd() -> list:
-    """Codex 실행 명령. RESUME_CODEX_CMD(예: "npx -y @openai/codex")가 있으면 그것, 없으면 PATH 의 codex. 둘 다 없으면 빈 목록"""
-    env = os.environ.get("RESUME_CODEX_CMD", "").strip()
+    """Command that starts Codex: OFFEROWL_CODEX_CMD (for example "npx -y @openai/codex") if set, else codex on PATH.
+    An empty list means it cannot be started"""
+    env = setting("CODEX_CMD").strip()
     if env:
         try:
-            cmd = shlex.split(env)
-        except ValueError:  # 따옴표가 틀린 값: 쓸 수 없는 것으로(LLMUnavailable 로 알려진다)
+            cmd = shlex.split(env)  # split like a shell, so quoted paths survive
+        except ValueError:  # unbalanced quotes: treat as unusable (the caller reports it as unavailable)
             return []
-        return cmd if cmd and shutil.which(cmd[0]) else []
+        return cmd if cmd and shutil.which(cmd[0]) else []  # the first word must be a program we can find
     return ["codex"] if shutil.which("codex") else []
 
 
 def codex_login_status(timeout: int = 60) -> str:
-    """`codex login status` 를 읽어 '로그인됨' 또는 '로그인 필요'. 부르지 못하면 그 사연"""
+    """Read `codex login status`: logged in, login needed, or the reason it could not be read"""
     cmd = codex_cmd()
     if not cmd:
-        return "codex CLI 없음"
+        return t("codex_status_none")
     try:
         r = _run(cmd + ["login", "status"], None, timeout)
     except LLMUnavailable as e:
-        return f"상태를 못 읽음({e})"
+        return t("codex_status_unknown", why=e)
     out = (r.stdout + r.stderr).strip()
-    if re.search(r"not logged in", out, re.I):
-        return "로그인 필요(codex login)"
-    return "로그인됨" if re.search(r"logged in", out, re.I) else f"상태를 못 읽음: {out[:80]}"
+    if re.search(r"not logged in", out, re.I):  # test the negative first: "not logged in" also contains "logged in"
+        return t("codex_status_out")
+    return t("codex_status_in") if re.search(r"logged in", out, re.I) else t("codex_status_unknown", why=out[:80])
 
+
+# ---------------------------------------------------------------- running the CLIs
 
 def _run(cmd: list, text_in: str | None, timeout: int, cwd: str | None = None) -> subprocess.CompletedProcess:
-    """명령 한 번. 시간을 넘기면 자식까지 묶어 끈다(npx 는 npm -> sh -> 실제 실행 파일로 이어져, 맨 위만 끄면 아래가 끝까지 돌았다)"""
-    import signal  # 묶음 끄기
+    """Run one command. On timeout the whole process group is killed: npx starts npm, which starts sh, which starts the
+    real program, and killing only the top one left the rest running to the end"""
     try:
-        p = subprocess.Popen(cmd, stdin=subprocess.PIPE if text_in is not None else None, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             text=True, cwd=cwd, start_new_session=True)
-    except OSError as e:
-        raise LLMUnavailable(f"{cmd[0]} 를 실행하지 못했다: {e}")
+        p = subprocess.Popen(cmd,
+                             stdin=subprocess.PIPE if text_in is not None else subprocess.DEVNULL,  # a CLI that reads stdin must not wait on the terminal
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=cwd,
+                             start_new_session=True)  # own session, so the group can be killed as one
+    except OSError as e:  # not executable, vanished since which() looked
+        raise LLMUnavailable(t("cannot_start", cmd=cmd[0], err=e))
     try:
-        out, err = p.communicate(text_in, timeout=timeout)
+        out, err = p.communicate(text_in, timeout=timeout)  # send the prompt, wait for the answer
     except subprocess.TimeoutExpired:
         try:
-            os.killpg(p.pid, signal.SIGKILL)  # 새 세션의 묶음 전체
-        except ProcessLookupError:
+            os.killpg(p.pid, signal.SIGKILL)  # the group of the new session
+        except ProcessLookupError:  # it ended between the timeout and the kill
             pass
-        p.communicate()
-        raise LLMUnavailable(f"{cmd[0]} 가 {timeout}초 안에 답하지 않았다")
+        p.communicate()  # reap it and close the pipes
+        raise LLMUnavailable(t("timed_out", cmd=cmd[0], sec=timeout))
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
 def _log(rec: dict) -> None:
-    """호출 한 건을 기록하고, 상한을 넘으면 한 벌만 돌린다"""
-    LOG.parent.mkdir(parents=True, exist_ok=True)  # 기록 폴더
-    if LOG.exists() and LOG.stat().st_size > LOG_MAX:  # 상한을 넘었으면
-        LOG.replace(LOG.with_suffix(".jsonl.1"))  # 지난 것은 한 벌만 남긴다
-    with LOG.open("a", encoding="utf-8") as f:  # 한 줄씩 덧붙인다
+    """Append one call to the log and rotate it once when it grows past the limit"""
+    LOG.parent.mkdir(parents=True, exist_ok=True)  # the log folder
+    if LOG.exists() and LOG.stat().st_size > LOG_MAX:  # too big
+        LOG.replace(LOG.with_suffix(".jsonl.1"))  # keep exactly one older file
+    with LOG.open("a", encoding="utf-8") as f:  # append, one JSON object per line
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
 def _claude(prompt: str, system: str | None, timeout: int) -> str:
-    """로컬 로그인한 Claude Code 를 한 번 부른다. 도구는 끈다(글만 받는다)"""
-    cmd = ["claude", "-p", "--output-format", "text", "--tools", "", "--no-session-persistence"]  # 한 번 묻고 끝나는 꼴
-    if system:  # 작업별 시스템 지시
+    """Ask the signed-in Claude Code CLI once. Its tools are switched off: we only want text back"""
+    cmd = ["claude", "-p", "--output-format", "text", "--tools", "", "--no-session-persistence"]  # ask once, keep no session
+    if system:  # a per-task system instruction
         cmd += ["--system-prompt", system]
-    r = _run(cmd, prompt, timeout)  # 프롬프트는 표준 입력으로(길이 제한 없음)
-    if r.returncode != 0:  # 로그인 만료 같은 실패
-        raise LLMUnavailable(f"claude 실패({r.returncode}): {r.stderr.strip()[:200]}")
+    r = _run(cmd, prompt, timeout)  # the prompt goes through stdin, so its length is not limited by the command line
+    if r.returncode != 0:  # for example a sign-in that expired
+        raise LLMUnavailable(t("claude_failed", code=r.returncode, err=r.stderr.strip()[:200]))
     return r.stdout.strip()
 
 
 def _codex(prompt: str, system: str | None, timeout: int, schema: dict | None = None) -> str:
-    """Codex CLI 를 한 번 부른다. 인자는 실제 `codex exec --help`(codex-cli 0.166, 2026-10-30 npx 로 확인)를 따랐다:
-    git 저장소 밖에서도 돌게 --skip-git-repo-check, 세션 파일을 남기지 않게 --ephemeral, 명령은 못 쓰게 -s read-only,
-    표준 출력에는 진행 기록이 섞여 마지막 답만 -o 파일로 받는다. 프롬프트는 '-' 로 표준 입력에서 읽힌다.
-    schema 를 주면 --output-schema 로 답의 꼴을 강제하고(로컬 모델이 JSON 모드에서 형식 실패가 사라진 것과 같은 장치), Codex 가 그 스키마를
-    받지 못해 실패하면 스키마 없이 한 번 더 묻는다(로그인 전이라 스키마가 실제로 받아지는지는 확인하지 못했다). 로그인 전에는 401 로 실패한다"""
-    import tempfile  # 마지막 답과 스키마 파일
-    text = (system + "\n\n" + prompt) if system else prompt  # exec 에는 시스템 지시 칸이 없어 앞에 붙인다
+    """Ask the Codex CLI once. The flags follow `codex exec --help` (codex-cli 0.166): --skip-git-repo-check so that it
+    runs outside a git repository, --ephemeral so that no session file is left, -s read-only so that it cannot run
+    commands, and -o to read only the last answer (standard output is mixed with progress notes). The prompt is read
+    from stdin through "-". With a schema, --output-schema forces the shape of the answer; if Codex rejects the schema
+    the question is asked once more without it (not verified against a signed-in Codex). Before login it fails with 401"""
+    text = (system + "\n\n" + prompt) if system else prompt  # exec has no system-instruction slot, so put it first
     base = codex_cmd()
     if not base:
-        raise LLMUnavailable("codex CLI 없음")
-    with tempfile.TemporaryDirectory() as tmp:
+        raise LLMUnavailable(t("codex_missing"))
+    with tempfile.TemporaryDirectory() as tmp:  # holds the answer file and the schema file
         last = pathlib.Path(tmp) / "last.txt"
         cmd = base + ["exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "-o", str(last)]
-        if os.environ.get("RESUME_LLM_MODEL"):  # 모델을 고를 때만
-            cmd += ["-m", os.environ["RESUME_LLM_MODEL"]]
-        if os.environ.get("RESUME_CODEX_PROFILE"):  # ~/.codex 의 프로필
-            cmd += ["-p", os.environ["RESUME_CODEX_PROFILE"]]
-        if os.environ.get("RESUME_CODEX_OSS"):  # Codex 로 로컬 모델(ollama, lmstudio)
-            cmd += ["--oss", "--local-provider", os.environ["RESUME_CODEX_OSS"]]
-        tries = [True, False] if schema else [False]  # 스키마를 붙여 한 번, 받지 못하면 빼고 한 번
+        if setting("LLM_MODEL"):  # only when a model is chosen
+            cmd += ["-m", setting("LLM_MODEL")]
+        if setting("CODEX_PROFILE"):  # a profile from the Codex config file
+            cmd += ["-p", setting("CODEX_PROFILE")]
+        if setting("CODEX_OSS"):  # Codex talking to a local model (ollama, lmstudio)
+            cmd += ["--oss", "--local-provider", setting("CODEX_OSS")]
+        tries = [True, False] if schema else [False]  # with the schema first, then without if it is refused
         for with_schema in tries:
             extra = []
             if with_schema:
                 sf = pathlib.Path(tmp) / "schema.json"
                 sf.write_text(json.dumps(schema, ensure_ascii=False), encoding="utf-8")
                 extra = ["--output-schema", str(sf)]
-            last.unlink(missing_ok=True)
-            r = _run(cmd + extra + ["-"], text, timeout, cwd=tmp)
+            last.unlink(missing_ok=True)  # an answer left by the first try must not pass for the second
+            r = _run(cmd + extra + ["-"], text, timeout, cwd=tmp)  # cwd is the scratch folder: Codex must not roam the repository
             if r.returncode == 0 and last.exists():
                 return last.read_text(encoding="utf-8").strip()
             err = (r.stderr or r.stdout).strip()
-            if re.search(r"\b401\b|Unauthorized|not logged in", err, re.I):  # 로그인 문제는 다시 물어도 같다(401 은 낱말로만: '14012 tokens' 에 걸렸다)
-                raise LLMUnavailable(f"codex 실패({r.returncode}) (codex login 이 필요하다): {err[-200:]}")
-        raise LLMUnavailable(f"codex 실패({r.returncode}): {err[-200:]}")
+            if re.search(r"\b401\b|Unauthorized|not logged in", err, re.I):  # asking again will not fix a login ("401" as a word: "14012 tokens" matched once)
+                raise LLMUnavailable(t("codex_login_needed", code=r.returncode, err=err[-200:]))
+        raise LLMUnavailable(t("codex_failed", code=r.returncode, err=err[-200:]))
 
 
 def _openai_compat(prompt: str, system: str | None, timeout: int, json_mode: bool = False) -> str:
-    """OpenAI 호환 /v1/chat/completions 에 한 번 묻는다(로컬 Ollama, vLLM 등).
-    생각하는 모델은 생각 칸(reasoning)에 시간을 다 쓰고 본문을 비워 보낼 수 있다(2026-10-30 gemma4 26b: 번역 묶음 하나에 189초, 생각 5만 자,
-    본문 0자. reasoning_effort none 이면 7.7초에 본문이 왔다). 그래서 기본으로 생각을 끈다(RESUME_LLM_REASONING 으로 바꾼다, 빈 값이면 보내지 않음).
-    그 옵션을 모르는 서버가 400 으로 거절하면 옵션 없이 한 번 더 묻는다"""
-    import urllib.error  # 거절 응답
-    base = os.environ.get("RESUME_LLM_URL", "").strip().rstrip("/")
-    if not re.match(r"https?://", base):  # 'localhost:11434' 처럼 http 를 빼고 적은 주소
+    """Ask an OpenAI-compatible /v1/chat/completions endpoint once (local Ollama, vLLM and so on).
+    A thinking model can spend all its time in the reasoning field and send an empty answer: a 26B local model took
+    189 s and 50k characters of thinking for one translation batch, and 7.7 s with reasoning_effort none. So thinking
+    is off by default (OFFEROWL_LLM_REASONING changes it; empty sends nothing). A server that does not know the
+    option answers 400, and then the question is asked again without it"""
+    base = setting("LLM_URL").strip().rstrip("/")
+    if not re.match(r"https?://", base):  # "localhost:11434" without a scheme
         base = "http://" + base
-    base = re.sub(r"/v1$", "", base)  # OpenAI SDK 관례대로 /v1 까지 적은 주소
-    url = base + "/v1/chat/completions"  # 주소
-    msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]  # 대화
-    req = {"model": os.environ.get("RESUME_LLM_MODEL", "default"), "messages": msgs, "temperature": 0}  # 결정적으로
-    if json_mode:  # JSON 모드(Ollama, vLLM 이 받는다). 로컬 gemma4 26b 가 이것 없이 조각 하나에서 두 번 다 형식을 어겼다
+    base = re.sub(r"/v1$", "", base)  # an address written the OpenAI SDK way, ending in /v1
+    url = base + "/v1/chat/completions"
+    msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]  # the conversation
+    req = {"model": setting("LLM_MODEL", "default"), "messages": msgs, "temperature": 0}  # temperature 0: repeatable answers
+    if json_mode:  # JSON mode (Ollama and vLLM accept it); a local 26B model broke the format twice on one fragment without it
         req["response_format"] = {"type": "json_object"}
-    effort = os.environ.get("RESUME_LLM_REASONING", "none")
-    headers = {"Content-Type": "application/json"}  # 기본 머리
-    if os.environ.get("RESUME_LLM_KEY"):  # 키가 필요한 주소만
-        headers["Authorization"] = "Bearer " + os.environ["RESUME_LLM_KEY"]
-    for with_effort in ([True, False] if effort else [False]):
+    effort = setting("LLM_REASONING", "none")
+    headers = {"Content-Type": "application/json"}
+    if setting("LLM_KEY"):  # only servers that ask for a key
+        headers["Authorization"] = "Bearer " + setting("LLM_KEY")
+    for with_effort in ([True, False] if effort else [False]):  # with the option first, then without
         body = dict(req, **({"reasoning_effort": effort} if with_effort else {}))
         r = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers)
         try:
-            with urllib.request.urlopen(r, timeout=timeout) as resp:  # 보내고 받기
+            with urllib.request.urlopen(r, timeout=timeout) as resp:  # send and wait
                 return (json.loads(resp.read())["choices"][0]["message"].get("content") or "").strip()
         except urllib.error.HTTPError as e:
-            if e.code in (400, 422) and with_effort:  # 생각 옵션을 모르는 서버: 빼고 다시
+            if e.code in (400, 422) and with_effort:  # the server does not know reasoning_effort: ask again without it
                 continue
-            raise LLMUnavailable(f"openai-compat 실패({e.code}): {e.read()[:200]!r}")
-    raise LLMUnavailable("openai-compat: 응답 없음")
+            raise LLMUnavailable(t("openai_failed", code=e.code, err=repr(e.read()[:200])))
+    raise LLMUnavailable(t("openai_no_answer"))
 
 
 def extract_json(text: str):
-    """응답에서 JSON 을 꺼낸다. 코드 울타리(```json)가 있으면 그 안, 없으면 여는 괄호마다 그 자리부터 읽어 처음 읽히는 것.
-    (앞말에 '[참고]' 같은 괄호가 있어도 뒤의 맞는 JSON 을 찾는다)"""
-    fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)  # 울타리 안
+    """Pull the JSON out of an answer: inside a code fence if there is one, else the first thing that parses, trying
+    every opening bracket in turn (so a preamble such as "[note]" does not hide the real JSON after it)"""
+    fence = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)  # a fenced block
     if fence:
         text = fence.group(1)
     dec = json.JSONDecoder()
     for i, ch in enumerate(text):
-        if ch in "{[":
+        if ch in "{[":  # a possible start
             try:
-                return dec.raw_decode(text[i:])[0]
+                return dec.raw_decode(text[i:])[0]  # raw_decode reads one value and ignores what follows
             except json.JSONDecodeError:
                 continue
-    raise ValueError("응답에 JSON 이 없다")
+    raise ValueError(t("json_missing"))
 
 
 def run(task: str, prompt: str, *, system: str | None = None, want_json: bool = False, required: tuple = (),
         backend: str | None = None, timeout: int = 300, retries: int = 1, schema: dict | None = None):
-    """LLM 에 한 번 묻는다. want_json 이면 JSON 으로 받아 required 키가 다 있는지 보고, 없으면 retries 만큼 다시 묻는다.
-    schema(JSON Schema)는 그것을 받는 백엔드(codex 의 --output-schema)에만 넘긴다. 다른 백엔드는 프롬프트와 JSON 모드로 꼴을 맞춘다"""
-    name = backend or os.environ.get("RESUME_LLM") or default_backend()  # 어느 백엔드(정하지 않으면 상용 AI)
-    if name not in BACKENDS:  # 설정 오류는 형식 실패가 아니다(과제마다 '응답 형식' 으로 넘어가며 성공처럼 끝났다)
-        raise LLMUnavailable(f"모르는 백엔드 {name} (고를 수 있는 것: {', '.join(BACKENDS)})")
-    ok, why = available()[name]  # 쓸 수 있나
-    if name == "none" or not ok:  # LLM 없이 가는 길
+    """Ask the model once. With want_json the answer is parsed as JSON and checked for the required keys; a wrong shape
+    is asked again up to `retries` times. schema (JSON Schema) is only handed to backends that take one (Codex
+    --output-schema); the others get the same shape from the prompt and from JSON mode"""
+    name, _source = chosen(backend)  # explicit argument, then the settings, then the default order
+    if name not in BACKENDS:  # a settings mistake is not a format failure (callers used to read it as a bad answer and carry on)
+        raise LLMUnavailable(t("unknown_backend", name=name, choices=", ".join(BACKENDS)))
+    ok, why = available()[name]  # can it be used right now
+    if name == "none" or not ok:  # the path without a model
         raise LLMUnavailable(f"{name}: {why}")
-    call = {"claude-code": _claude, "codex": _codex, "openai-compat": _openai_compat}[name]  # 백엔드 함수
-    for attempt in range(retries + 1):  # 처음 한 번과 다시 묻기
-        t0 = time.time()  # 시간 재기
+    call = {"claude-code": _claude, "codex": _codex, "openai-compat": _openai_compat}[name]  # the function for this backend
+    for attempt in range(retries + 1):  # the first ask, then the retries
+        t0 = time.time()
         try:
-            if name == "openai-compat":  # JSON 모드
+            if name == "openai-compat":  # takes the JSON-mode switch
                 out = call(prompt, system, timeout, want_json)
-            elif name == "codex":  # 출력 스키마
+            elif name == "codex":  # takes the output schema
                 out = call(prompt, system, timeout, schema if want_json else None)
             else:
-                out = call(prompt, system, timeout)  # 묻기
-        except (OSError, http.client.HTTPException, json.JSONDecodeError, KeyError, IndexError) as e:  # 연결 실패, 끊김, 시간 초과, 깨진 응답
+                out = call(prompt, system, timeout)
+        except (OSError, http.client.HTTPException, json.JSONDecodeError, KeyError, IndexError) as e:  # refused connection, dropped connection, timeout, damaged answer
             raise LLMUnavailable(f"{name}: {type(e).__name__}: {e}")
         _log({"t": int(t0), "backend": name, "task": task, "sec": round(time.time() - t0, 1),
-              "in_chars": len(prompt), "out_chars": len(out), "attempt": attempt})  # 기록(본문 없음)
-        if not want_json:  # 글로 받으면 끝
+              "in_chars": len(prompt), "out_chars": len(out), "attempt": attempt})  # no text, only sizes
+        if not want_json:  # plain text: done
             return out
         try:
-            data = extract_json(out)  # JSON 꺼내기
-            if required and not isinstance(data, dict):  # 키를 요구했는데 객체가 아니다(목록 등)
-                raise ValueError("JSON 객체가 아니다")
-            if isinstance(data, dict) and not all(k in data for k in required):  # 필요한 키가 빠졌으면
-                raise ValueError("빠진 키: " + ", ".join(k for k in required if k not in data))
+            data = extract_json(out)
+            if required and not isinstance(data, dict):  # keys were required but the JSON is a list or a scalar
+                raise ValueError(t("json_not_object"))
+            if isinstance(data, dict) and not all(k in data for k in required):  # some required key is absent
+                raise ValueError(t("json_missing_keys", keys=", ".join(k for k in required if k not in data)))
             return data
-        except ValueError as e:  # 형식이 틀리면 이유를 붙여 다시 묻는다(json.JSONDecodeError 도 ValueError)
-            prompt = prompt + f"\n\n앞 답은 형식이 틀렸다({e}). JSON 만 다시 내라."
-    raise ValueError(f"{task}: {retries + 1}번 물었지만 JSON 형식을 맞추지 못했다")
+        except ValueError as e:  # wrong shape (json.JSONDecodeError is a ValueError too): ask again and say what was wrong
+            prompt = prompt + f"\n\nYour previous answer had the wrong format ({e}). Reply with the JSON only."  # a prompt for the model, so it stays English
+    raise ValueError(t("json_gave_up", task=task, tries=retries + 1))
 
 
-def main() -> int:
-    if "--list" in sys.argv:  # 쓸 수 있는 백엔드
-        cur = os.environ.get("RESUME_LLM") or default_backend()  # 지금 쓰일 백엔드(* 표시)
-        for name, (ok, why) in available().items():
-            extra = f"  [{codex_login_status()}]" if name == "codex" and ok else ""  # 로그인 상태(codex login status)
-            print(f"{'*' if name == cur else ' '} {name:14} {'쓸 수 있음' if ok else '없음':8} {why}{extra}")
+# ---------------------------------------------------------------- the llm command
+
+def claude_state() -> str:
+    """One bracketed word for the claude-code row of the list: signed in, signed out, or unknown"""
+    state = claude_signed_in()
+    return t("claude_signed_in" if state else "claude_signed_out" if state is False else "claude_sign_unknown")
+
+
+def list_backends() -> None:
+    """Print every backend with its state, mark the one in use, and say why it is the one in use"""
+    name, source = chosen()  # what run() would use right now
+    for backend, (ok, why) in available().items():
+        extra = ""
+        if backend == "claude-code" and ok:  # show the sign-in state next to the CLI path
+            extra = f"  [{claude_state()}]"
+        elif backend == "codex" and ok:  # `codex login status`; slow through npx, so only when listing
+            extra = f"  [{codex_login_status()}]"
+        print(f"{'*' if backend == name else ' '} {backend:14} {t('available') if ok else t('missing'):10} {why}{extra}")
+    if name not in BACKENDS:  # a mistyped setting: say so instead of leaving every row unmarked
+        print(t("unknown_backend", name=name, choices=", ".join(BACKENDS)))
+    if source == "default":
+        how = t("how_default")
+    elif source == "argument":
+        how = t("how_arg")
+    else:  # an environment variable chose it; say which, and whether it is the old name
+        how = t("how_env" if source.startswith("OFFEROWL_") else "how_env_old", var=source)
+    print()
+    print(t("in_use", name=name, how=how))
+
+
+def main(argv: list | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)  # the launcher passes its own list
+    if "--help" in args or "-h" in args:
+        print(t("usage", choices=", ".join(BACKENDS)))
         return 0
-    if "--probe" in sys.argv:  # 한 줄 시험
-        i = sys.argv.index("--probe")
-        if i + 1 >= len(sys.argv):
-            print("쓰는 법: python3 src/llm.py --probe <백엔드>  (" + ", ".join(BACKENDS) + ")")
+    if "--probe" in args:  # one tiny test call; the only thing here that can cost money
+        i = args.index("--probe")
+        if i + 1 >= len(args):
+            print(t("probe_usage", choices=", ".join(BACKENDS)))
             return 1
         try:
-            print(run("probe", 'Reply with exactly this JSON: {"ok": true}', want_json=True, required=("ok",), backend=sys.argv[i + 1], timeout=120))
+            print(run("probe", 'Reply with exactly this JSON: {"ok": true}', want_json=True, required=("ok",), backend=args[i + 1], timeout=120))
         except (LLMUnavailable, ValueError) as e:
-            print(f"시험 호출 실패: {e}")
+            print(t("probe_failed", why=e))
             return 2
         return 0
-    print(__doc__)
+    list_backends()  # --list, or no arguments at all
     return 0
 
 

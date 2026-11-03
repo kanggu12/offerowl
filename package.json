@@ -1,7 +1,7 @@
 {
-  "name": "resume-tool",
+  "name": "offerowl",
   "version": "1.0.0",
-  "description": "공고별 이력서 생성",
+  "description": "Offerowl render toolchain: resume and portfolio deck from one profile",
   "scripts": {},
   "dependencies": {
     "docx": "^9.0.0",

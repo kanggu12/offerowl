@@ -1,44 +1,160 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""다른 사람이 쓰는 입구. 호스트에서 돈다. 조판은 컨테이너(./run.sh), LLM 은 호스트 CLI.
+"""The commands that turn a profile into documents. Runs on the host: typesetting runs in the render container
+(./run.sh) and the AI backends are CLIs that live on the host.
 
-  python3 src/resume.py init <폴더> [--force]            예제 프로필과 설정을 <폴더> 에 복사(여기서부터 고쳐 쓴다. 저장소 밖도 된다)
-  python3 src/resume.py ingest <원자료 폴더나 파일>...    원자료에서 사실 후보 뽑기(RESUME_LLM=claude-code 등, src/ingest.py)
-  python3 src/resume.py draft write|jd|translate|figures <프로필.json> [...]   LLM 제안을 새 프로필 파일로(src/draft.py, 입력은 덮지 않음)
-  python3 src/resume.py build <프로필.json> [설정.json]  이력서(docx, pdf)와 포트폴리오 덱(pdf)을 output/ 에(generic_form.js, generic_deck.js)
-  python3 src/resume.py selftest [--if-changed]          예제 프로필로 끝까지 시험(./check.sh 는 범용 입력이 바뀌었을 때만)
-  python3 src/resume.py llm                              쓸 수 있는 LLM 백엔드
+People call these through the launcher (`./offerowl <command>`); `python3 src/resume.py <command>` still works.
+
+  init <folder> [--force] [--dry-run]     copy the example profile and settings into <folder>
+  ingest <folder or file>...              propose fact candidates from raw material (src/ingest.py; uses the AI backend)
+  draft write|jd|translate|figures <profile.json> [...]   AI proposals as new profile files (src/draft.py)
+  build <profile.json> [job.json]         resume (DOCX, PDF) and portfolio deck (PDF) in output/, then check them
+  selftest [--if-changed]                 build the example end to end and check it
+  llm [--list | --probe <backend>]        which AI backends exist and which one is in use
 """
-import hashlib  # 저장소 밖 입력의 복사 이름
-import json  # 설정
-import pathlib  # 경로
-import re  # 산출물 이름 거르기
-import shutil  # 예제 복사
-import subprocess  # 컨테이너와 도구
-import sys  # 인자
+import hashlib  # copy names for inputs outside the repository, and the self-test input fingerprint
+import json  # settings files
+import os  # a copy of the environment for one child process
+import pathlib  # paths
+import re  # make output names safe
+import shutil  # copy the example, look for docker
+import subprocess  # the container and the other scripts
+import sys  # arguments, and the module search path
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent  # 저장소 뿌리
-EXAMPLE = ROOT / "examples" / "sample_ko.json"  # 예제 프로필(가상의 사람)
+ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
+sys.path.insert(0, str(ROOT / "src"))  # sibling modules import the same way however this file was started
+import llm  # noqa: E402  settings and the language of messages (needs the line above)
 
+EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the example profile (a fictional person)
+
+# What the self-test expects of the example. The words are text of the Korean example profile, not messages.
+RESUME_PAGES = 2  # the example resume is two pages: overview, core competencies, introduction and motivation included
+DECK_SLIDES = 6  # cover, overview, three figure slides and the end slide
+WANT = ["한서윤", "알파페이", "베타커머스", "승인 경로를 독립 배포 단위로", "정보처리기사", "Kubernetes",
+        "개요", "대표 프로젝트", "핵심역량", "자기소개", "지원 동기", "주문 이벤트 파이프라인"]
+DECK_WANT = ["한서윤", "경력 한눈에", "분리 전", "Argo CD 동기화", "Kafka", "END OF DOCUMENT", "주문 조회 캐시 도입"]
+# The planted-defect check reads the generic check's own wording. If src/check_generic.py changes or translates this
+# message, change these two lines with it. The self-test runs that check with OFFEROWL_LANG=ko so the Korean text is stable.
+PLANTED_MARKER = "과제가 빠졌다: 이력서에 없는 과제"  # "project missing: ..." the defect we planted
+NO_STYLE_MARKER = "문체 묶음이 없다"  # "the style pack is missing": a different failure that must not pass for success
+
+
+# ---------------------------------------------------------------- messages
+
+# Everything this module prints for a person, in both languages. Placeholders are {names}; tests/cli checks that the
+# two languages have the same keys and the same placeholders.
+MSG = {
+    "en": {
+        "cmd_init": "Copy the example profile and settings into a folder to start from",
+        "cmd_ingest": "Read your old resumes, reports and slides and propose fact candidates (uses the AI backend)",
+        "cmd_draft": "Ask the AI backend for sentences, job-posting fit, a translation or figure ideas (uses the AI backend)",
+        "cmd_build": "Build the resume and the portfolio deck from a profile, then check them (needs Docker)",
+        "cmd_selftest": "Build the fictional example end to end and check it (needs Docker)",
+        "cmd_llm": "Show which AI backend is in use and which ones are available",
+        "usage_head": "Usage: {prog} <command> [options]",
+        "commands": "Commands:",
+        "unknown_command": "Unknown command: {name}. Run `{prog} --help` for the list.",
+        "usage_init": ("Usage: offerowl init <folder> [--force] [--dry-run]\n"
+                       "  Copies the example profile (profile.json) and a settings file (job.json) into <folder>.\n"
+                       "  Files that already exist are kept unless you add --force.\n"
+                       "  --dry-run only lists what would be written."),
+        "usage_build": ("Usage: offerowl build <profile.json> [job.json]\n"
+                        "  Builds the resume (DOCX, PDF) and the portfolio deck (PDF) into output/, then checks them.\n"
+                        "  job.json holds the output name, language (ko or en), theme and the style pack."),
+        "usage_selftest": ("Usage: offerowl selftest [--if-changed]\n"
+                           "  Builds the fictional example end to end and checks it. --if-changed skips the run when the\n"
+                           "  inputs have not changed since the last pass."),
+        "need_docker": "Docker was not found. Typesetting runs in a container; install Docker and try again.",
+        "file_missing": "File not found: {path}",
+        "init_exists": "{folder} already has {files}. Add --force to overwrite.",
+        "init_done": "Wrote {folder}/profile.json and job.json. Edit them, then run: offerowl build {folder}/profile.json {folder}/job.json",
+        "init_dry": ("Dry run, nothing was written. These files would go into {folder}:\n"
+                     "  {folder}/profile.json  the example profile (a fictional person)\n"
+                     "  {folder}/job.json      settings of one build"),
+        "build_failed": "Build failed:",
+        "deck_failed": "Deck build failed:",
+        "selftest_resume_fail": "Generic path self-test: {pages} pages (expected {want}), missing {missing}  FAIL",
+        "selftest_deck_fail": "Generic path deck self-test: {pages} slides (expected {want}), missing text {missing}  FAIL",
+        "selftest_check_fail": "Generic path self-test: the example did not pass the generic check  FAIL",
+        "selftest_planted_fail": "Generic path self-test: the check missed a planted defect (a project that is not in the resume)  FAIL",
+        "selftest_ocr_fail": "Generic path self-test: the scanned-PDF OCR test failed  FAIL",
+        "selftest_pass": ("Generic path self-test: example resume {pages} pages, deck {slides} slides, {words} words checked, "
+                          "generic check passed, planted defect caught, OCR  PASS"),
+        "selftest_skip": "Generic path self-test: the generic inputs are unchanged since the last pass, skipped",
+    },
+    "ko": {
+        "cmd_init": "예제 프로필과 설정을 폴더에 복사한다(여기서부터 고쳐 쓴다)",
+        "cmd_ingest": "예전 이력서, 보고서, 슬라이드에서 사실 후보를 뽑는다(AI 백엔드를 쓴다)",
+        "cmd_draft": "AI 백엔드에 문장 초안, 공고 맞춤, 번역, 그림 제안을 맡긴다(AI 백엔드를 쓴다)",
+        "cmd_build": "프로필로 이력서와 포트폴리오 덱을 만들고 검사한다(Docker가 필요하다)",
+        "cmd_selftest": "가상의 예제로 처음부터 끝까지 만들고 검사한다(Docker가 필요하다)",
+        "cmd_llm": "쓰이는 AI 백엔드와 쓸 수 있는 백엔드를 보인다",
+        "usage_head": "쓰는 법: {prog} <명령> [옵션]",
+        "commands": "명령:",
+        "unknown_command": "모르는 명령: {name}. `{prog} --help`로 목록을 본다.",
+        "usage_init": ("쓰는 법: offerowl init <폴더> [--force] [--dry-run]\n"
+                       "  예제 프로필(profile.json)과 설정 파일(job.json)을 <폴더>에 복사한다.\n"
+                       "  이미 있는 파일은 --force를 붙이지 않으면 덮어쓰지 않는다.\n"
+                       "  --dry-run은 쓸 파일을 보이기만 한다."),
+        "usage_build": ("쓰는 법: offerowl build <profile.json> [job.json]\n"
+                        "  이력서(DOCX, PDF)와 포트폴리오 덱(PDF)을 output/ 에 만들고 검사한다.\n"
+                        "  job.json에는 산출물 이름, 언어(ko 또는 en), 색 묶음, 문체 묶음을 적는다."),
+        "usage_selftest": ("쓰는 법: offerowl selftest [--if-changed]\n"
+                           "  가상의 예제로 처음부터 끝까지 만들고 검사한다. --if-changed는 지난 통과 뒤\n"
+                           "  입력이 그대로면 건너뛴다."),
+        "need_docker": "Docker를 찾지 못했다. 조판은 컨테이너에서 돈다. Docker를 설치한 뒤 다시 한다.",
+        "file_missing": "파일이 없다: {path}",
+        "init_exists": "이미 있는 파일({folder}): {files}. 덮어쓰려면 --force를 붙인다.",
+        "init_done": "{folder}/profile.json, job.json을 만들었다. 고친 뒤: offerowl build {folder}/profile.json {folder}/job.json",
+        "init_dry": ("시험 실행이라 아무것도 쓰지 않았다. 쓸 파일({folder}):\n"
+                     "  {folder}/profile.json  예제 프로필(가상의 사람)\n"
+                     "  {folder}/job.json      한 번 만들 때의 설정"),
+        "build_failed": "빌드 실패:",
+        "deck_failed": "덱 빌드 실패:",
+        "selftest_resume_fail": "일반 경로 자체 시험: 쪽 {pages}({want} 이어야), 빠진 것 {missing}  실패",
+        "selftest_deck_fail": "일반 경로 덱 자체 시험: 쪽 {pages}({want} 이어야), 빠진 글 {missing}  실패",
+        "selftest_check_fail": "일반 경로 자체 시험: 예제가 일반 검사를 통과하지 못했다  실패",
+        "selftest_planted_fail": "일반 경로 자체 시험: 심은 결함(빠진 과제)을 검사가 못 잡았다  실패",
+        "selftest_ocr_fail": "일반 경로 자체 시험: 스캔 PDF OCR 시험 실패  실패",
+        "selftest_pass": ("일반 경로 자체 시험: 예제 이력서 {pages}쪽, 덱 {slides}장, 확인 낱말 {words}개, "
+                          "일반 검사 통과, 심은 결함 잡음, OCR  통과"),
+        "selftest_skip": "일반 경로 자체 시험: 범용 쪽 입력이 지난 통과 뒤 그대로라 건너뜀",
+    },
+}
+
+
+def t(key: str, **kw) -> str:
+    """A message of this module in the current language"""
+    return llm.message(MSG, key, **kw)
+
+
+# ---------------------------------------------------------------- running things
 
 def in_container() -> bool:
-    """컨테이너 안이면 ./run.sh 없이 바로 부른다"""
+    """Inside the render container the tools are called directly, without ./run.sh"""
     return pathlib.Path("/.dockerenv").exists()
 
 
-def sh(cmd: list[str]) -> subprocess.CompletedProcess:
-    """조판 도구 실행. 호스트면 ./run.sh 로 감싼다(LibreOffice, 글꼴이 컨테이너에 있다)"""
+def sh(cmd: list[str], env: dict | None = None) -> subprocess.CompletedProcess:
+    """Run a typesetting tool. On the host it goes through ./run.sh because LibreOffice and the fonts live in the container"""
     full = cmd if in_container() else [str(ROOT / "run.sh")] + cmd
-    return subprocess.run(full, cwd=ROOT, capture_output=True, text=True)
+    return subprocess.run(full, cwd=ROOT, capture_output=True, text=True, env=env)
+
+
+def docker_missing() -> bool:
+    """True when typesetting would need Docker and it is not installed (inside the container the tools are already there)"""
+    return not in_container() and shutil.which("docker") is None
 
 
 def rel(p: str) -> str:
-    """컨테이너는 저장소를 /work 로 붙이므로 저장소 안 상대 경로로 넘긴다. 저장소 밖 파일은 output/_inputs/ 로 복사해 넘긴다
-    (init 은 아무 폴더에나 시작 파일을 만들어 주는데 build 가 저장소 밖이라고 멈췄다. 사용자에게 옮기는 일을 넘기지 않는다)"""
+    """The container mounts the repository at /work, so paths go over as repository-relative. A file outside the
+    repository is copied into output/_inputs/ first: init happily creates a starter in any folder, and build once
+    refused it for being outside the repository. Moving files is not left to the user"""
     path = pathlib.Path(p).resolve()
     try:
-        return str(path.relative_to(ROOT))
+        return str(path.relative_to(ROOT))  # already inside the repository
     except ValueError:
+        # A short hash of the full path keeps two files with the same name apart.
         dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(path).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", path.name))
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(path, dst)
@@ -46,18 +162,20 @@ def rel(p: str) -> str:
 
 
 def out_name(profile: str, cfg: dict, suffix: str = "") -> str:
-    """산출물 이름: 글자, 숫자, 한글, - 와 _ 만(경로 문자와 셸 문자를 걸러 output 밖에 쓰거나 명령이 섞이지 않게, 서버와 같은 규칙)"""
+    """Name of the outputs: letters, digits, Hangul, - and _ only. Path and shell characters are replaced so that nothing is
+    written outside output/ and no command can slip in (the server applies the same rule)"""
     return re.sub(r"[^\w가-힣-]", "_", cfg.get("out") or pathlib.Path(profile).stem)[:60] + suffix
 
 
 def load_cfg(cfg: str | None) -> dict:
-    """설정 파일(없으면 빈 설정)"""
+    """Read the settings file; no file means empty settings"""
     return json.loads(pathlib.Path(cfg).read_text(encoding="utf-8")) if cfg else {}
 
 
 def job_file(profile: str, cfg: str | None) -> tuple:
-    """(산출물 이름, 저장소 안 실제 설정 경로). 산출물 이름을 늘 적어 넘긴다(저장소 밖 프로필은 복사하며 이름이 바뀌어
-    조판기가 다른 이름으로 썼다). 실제 설정은 output/_inputs/<이름>.job.json"""
+    """(output name, settings path inside the repository). The output name is always written into the settings it hands over:
+    a profile outside the repository is copied under a new name, and the typesetter once wrote files under a different name
+    from the one we looked for. The settings used are written to output/_inputs/<name>.job.json"""
     c = load_cfg(cfg)
     out = out_name(profile, c)
     c["out"] = out
@@ -67,32 +185,35 @@ def job_file(profile: str, cfg: str | None) -> tuple:
     return out, str(f.relative_to(ROOT))
 
 
-# 컨테이너 안에서 도는 셸 조각. 파일 이름은 문자열에 끼우지 않고 위치 인자($1, $2, $3)로만 넘긴다
-# (설정의 out 에 넣은 명령이 실제로 실행됐고, 띄어쓰기 든 파일 이름이 갈렸다)
-FONTS = "bash src/fonts.sh >/dev/null 2>&1; "
+# Shell snippets that run inside the container. File names are never spliced into the string; they arrive as positional
+# arguments ($1, $2, $3). A command placed in the settings' "out" really ran, and
+# that a file name with a space was split in two.
+FONTS = "bash src/fonts.sh >/dev/null 2>&1; "  # register the fonts first or LibreOffice typesets with other fonts
 CHROME = "chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --virtual-time-budget=30000 "
 
 
 def build(profile: str, cfg: str | None = None) -> pathlib.Path:
-    """프로필로 docx 를 만들고 PDF 로 바꾼다. PDF 경로를 돌려준다. 지난 산출물을 먼저 지워 실패가 옛 파일로 가려지지 않게 한다"""
+    """Make the resume DOCX from the profile and convert it to PDF; returns the PDF path. The old output is deleted first
+    so that a failure cannot hide behind a file from an earlier run"""
     out, job = job_file(profile, cfg)
     pdf = ROOT / "output" / f"{out}.pdf"
     pdf.unlink(missing_ok=True)
     c = load_cfg(cfg)
-    # 개요 그림(시간축, 계층도)을 먼저 그린다(src/generic_figs.py). 색 묶음 이름은 GENERIC_THEME 로
+    # Draw the overview figures (timeline, hierarchy) first (src/generic_figs.py); the theme name goes in as GENERIC_THEME.
     script = (FONTS + 'GENERIC_THEME="$5" python3 src/generic_figs.py "$1" "$3" "$4" >/dev/null && '
               'node src/generic_form.js "$1" "$2" && soffice --headless --convert-to pdf --outdir output "output/$3.docx" >/dev/null')
     r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy"])
     if r.returncode != 0 or not pdf.exists():
-        raise SystemExit("빌드 실패:\n" + r.stdout[-1500:] + r.stderr[-1500:])
+        raise SystemExit(t("build_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
     return pdf
 
 
 def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
-    """프로필로 포트폴리오 덱 HTML 을 만들고 chromium 으로 PDF 를 찍는다(src/generic_deck.js). 같은 쪽을 한 번 더 열어
-    브라우저가 장마다 잰 결과를 .probe.json 으로 둔다(src/probe_extract.py, 검사가 읽는다). 지난 산출물은 먼저 지운다"""
+    """Make the portfolio deck HTML from the profile and print it to PDF with Chromium (src/generic_deck.js). The page is
+    opened a second time so that the browser measures every slide; the result goes to .probe.json for the checks
+    (src/probe_extract.py). Old outputs are deleted first"""
     base, job = job_file(profile, cfg)
-    out = base + "_deck"  # generic_deck.js 가 out 뒤에 _deck 을 붙여 쓴다
+    out = base + "_deck"  # generic_deck.js appends _deck to the output name itself
     for suf in (".pdf", ".probe.json"):
         (ROOT / "output" / f"{out}{suf}").unlink(missing_ok=True)
     script = (FONTS + 'node src/generic_deck.js "$1" "$2" >/dev/null && '
@@ -102,12 +223,13 @@ def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
     r = sh(["bash", "-c", script, "_", rel(profile), job, out])
     pdf = ROOT / "output" / f"{out}.pdf"
     if r.returncode != 0 or not pdf.exists():
-        raise SystemExit("덱 빌드 실패:\n" + r.stdout[-1500:] + r.stderr[-1500:])
+        raise SystemExit(t("deck_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
     return pdf
 
 
 def check(profile: str, cfg: str | None, pdf: pathlib.Path, deck: pathlib.Path | None) -> int:
-    """일반 경로 검사(src/check_generic.py)를 컨테이너에서. 설정의 style(문체 묶음), maxPages(쪽 상한)"""
+    """Run the generic check (src/check_generic.py) in the container. The settings' style (style pack) and maxPages
+    (page limit) are handed over"""
     c = load_cfg(cfg)
     cmd = ["python3", "src/check_generic.py", rel(profile), rel(str(pdf))] + ([rel(str(deck))] if deck else []) + \
           ["--style", c.get("style") or "default", "--max-pages", str(c.get("maxPages") or 3)]
@@ -116,116 +238,195 @@ def check(profile: str, cfg: str | None, pdf: pathlib.Path, deck: pathlib.Path |
     return r.returncode
 
 
-# 일반 경로 자체 시험이 보는 입력(이것이 바뀌지 않았으면 지난 통과를 그대로 믿는다). 범용 조판기와 그것이 부르는 모듈, 검사기,
-# 색 묶음, 예제, 글꼴, 이미지. 기본 문서 내용(문장 표, 대장)은 넣지 않아 기본 문서를 고칠 때는 다시 돌지 않는다
-SELFTEST_INPUTS = ["src/generic_form.js", "src/generic_deck.js", "src/generic_figs.py", "src/resume.py", "src/check_generic.py", "src/check_render.py",
-                   "src/probe_extract.py", "src/ocr_selfcheck.py", "src/draft.py", "src/factcheck.py", "src/blind_metrics.json",
-                   "src/fonts.sh", "run.sh", "src/theme_load.js", "src/themes.json", "src/layout.js", "src/save.js", "src/blind.js",
-                   "src/blind.json", "src/portfolio/deck.js", "src/portfolio/draw.js", "src/portfolio/i18n.js", "src/portfolio/en.js",
-                   "src/portfolio/theme.css", "src/portfolio/theme_en.css", "src/ingest.py", "src/llm.py", "src/style",
-                   "examples", "fonts", "Dockerfile", "package-lock.json", "tests/test_rules.py"]
-SELFTEST_MARK = ROOT / "output" / ".selftest.json"  # 지난 통과 때의 입력 해시
+# ---------------------------------------------------------------- self-test
+
+# What the self-test depends on: everything under src/ (the typesetter, the modules it calls, the checks, the colour sets,
+# the style packs), the example, the fonts, and the container recipe. If none of it changed, the last pass still holds.
+# This used to be a list of file names, and it went stale as soon as a file was added; a folder cannot.
+# Caches are left out: they change without the code changing.
+SELFTEST_INPUTS = ["src", "examples", "fonts", "Dockerfile", "run.sh", "package-lock.json"]
+SELFTEST_MARK = ROOT / "output" / ".selftest.json"  # the input hash of the last pass
 
 
 def selftest_inputs_hash() -> str:
-    """자체 시험 입력의 해시(파일 이름과 내용, 조판 이미지 id)"""
+    """Fingerprint of the self-test inputs: file names and contents, and the id of the render image"""
     h = hashlib.sha256()
-    tag = hashlib.md5((ROOT / "Dockerfile").read_bytes()).hexdigest()[:12]  # run.sh 와 같은 이미지 이름 규칙
-    img = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", f"offerowl:{tag}"], capture_output=True, text=True)
-    h.update(img.stdout.strip().encode())  # 같은 Dockerfile 로 다시 만든 이미지도 가른다(파이프라인 지문과 같은 뜻)
+    tag = hashlib.md5((ROOT / "Dockerfile").read_bytes()).hexdigest()[:12]  # the same image naming rule as run.sh
+    try:
+        img = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", f"offerowl-render:{tag}"], capture_output=True, text=True)
+        image_id = img.stdout.strip()
+    except FileNotFoundError:  # no Docker on this machine: the image cannot be part of the fingerprint
+        image_id = ""
+    h.update(image_id.encode())  # an image rebuilt from the same Dockerfile differs too
     for rel_path in SELFTEST_INPUTS:
         p = ROOT / rel_path
-        files = sorted(x for x in p.rglob("*") if x.is_file()) if p.is_dir() else ([p] if p.exists() else [])
+        files = sorted(x for x in p.rglob("*") if x.is_file() and "__pycache__" not in x.parts) if p.is_dir() else ([p] if p.exists() else [])
         for f in files:
             h.update(str(f.relative_to(ROOT)).encode() + b"\0" + f.read_bytes() + b"\0")
     return h.hexdigest()[:16]
 
 
 def selftest() -> int:
-    """예제 프로필로 끝까지: 쪽 수 1, 이름과 회사, 강조 구절이 글자층에 있나"""
+    """The example end to end: the resume has the right page count, names and highlighted phrases in its text layer;
+    the deck has the right slide count and text; the check passes the example and catches a planted defect; OCR reads a scan"""
     pdf = build(str(EXAMPLE))
-    text = sh(["pdftotext", rel(str(pdf)), "-"]).stdout  # 글자층(컨테이너의 pdftotext. 호스트에 없어도 된다)
-    pages = text.count("\f")  # 쪽 나눔 수 = 쪽 수
-    # 기본 판과 같은 짜임: 개요(시간축, 카드, 대표 프로젝트), 핵심역량, 자기소개, 지원 동기까지 두 쪽
-    want = ["한서윤", "알파페이", "베타커머스", "승인 경로를 독립 배포 단위로", "정보처리기사", "Kubernetes",
-            "개요", "대표 프로젝트", "핵심역량", "자기소개", "지원 동기", "주문 이벤트 파이프라인"]
-    miss = [w for w in want if w not in text]
+    text = sh(["pdftotext", rel(str(pdf)), "-"]).stdout  # the text layer, from the container's pdftotext (the host may lack it)
+    pages = text.count("\f")  # one form feed per page
+    miss = [w for w in WANT if w not in text]
     figs = [ROOT / "output" / "_fig_generic" / f"sample_ko_{k}.png" for k in ("timeline", "stack")]
-    miss += [f"그림 {f.name}" for f in figs if not f.exists()]
-    if miss or pages != 2:
-        print(f"일반 경로 자체 시험: 쪽 {pages}(2 이어야), 빠진 것 {miss}  실패")
+    miss += [f.name for f in figs if not f.exists()]  # the figures the typesetter should have drawn
+    if miss or pages != RESUME_PAGES:
+        print(t("selftest_resume_fail", pages=pages, want=RESUME_PAGES, missing=miss))
         return 1
-    # 덱: 표지, 개요, 그림 장 셋, 끝 장 = 6장. 그림 세 종류(전후 비교, 흐름도, 계층도)의 글이 PDF 글자층에 있나
+    # The deck: cover, overview, three figure slides, end slide. The three figure kinds (before and after, flow, hierarchy)
+    # must have their words in the text layer.
     deck = build_deck(str(EXAMPLE))
     dt = sh(["pdftotext", rel(str(deck)), "-"]).stdout
-    dwant = ["한서윤", "경력 한눈에", "분리 전", "Argo CD 동기화", "Kafka", "END OF DOCUMENT", "주문 조회 캐시 도입"]
-    dmiss, dpages = [w for w in dwant if w not in dt], dt.count("\f")
-    if dmiss or dpages != 6:
-        print(f"일반 경로 덱 자체 시험: 쪽 {dpages}, 빠진 글 {dmiss}  실패")
+    dmiss, dpages = [w for w in DECK_WANT if w not in dt], dt.count("\f")
+    if dmiss or dpages != DECK_SLIDES:
+        print(t("selftest_deck_fail", pages=dpages, want=DECK_SLIDES, missing=dmiss))
         return 1
-    # 일반 검사가 예제를 통과하고, 일부러 심은 결함(프로필에만 있는 과제, 금지 글자 묶음)은 잡는지
+    # The generic check passes the example ...
     if check(str(EXAMPLE), None, pdf, deck) != 0:
-        print("일반 경로 자체 시험: 예제가 일반 검사를 통과하지 못했다  실패")
+        print(t("selftest_check_fail"))
         return 1
-    planted = ROOT / "output" / "_selftest_planted.json"  # 출력과 같은 폴더(컨테이너가 읽는다)
+    # ... and catches a planted defect: a project that exists in the profile but not in the resume.
+    planted = ROOT / "output" / "_selftest_planted.json"  # next to the outputs, where the container can read it
     prof = json.loads(EXAMPLE.read_text(encoding="utf-8"))
     prof["roles"][0]["projects"].append({"id": "x", "title": "이력서에 없는 과제", "summary": ""})
     planted.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
-    caught = sh(["python3", "src/check_generic.py", rel(str(planted)), rel(str(pdf)), "--style", "default"])
+    caught = sh(["python3", "src/check_generic.py", rel(str(planted)), rel(str(pdf)), "--style", "default"],
+                env=dict(os.environ, OFFEROWL_LANG="ko"))  # Korean pinned: the marker below is the Korean message
     planted.unlink()
-    # 빠진 과제를 결함으로 잡았는지(다른 사연의 실패, 예를 들어 없는 문체 묶음으로 통과한 것으로 읽히지 않게 사연까지 본다)
-    if caught.returncode == 0 or "과제가 빠졌다: 이력서에 없는 과제" not in caught.stdout or "문체 묶음이 없다" in caught.stdout:
-        print("일반 경로 자체 시험: 심은 결함(빠진 과제)을 검사가 못 잡았다  실패\n" + caught.stdout)
+    # Read the reason as well as the exit code, so that a different failure (say, a missing style pack) cannot pass for the catch.
+    if caught.returncode == 0 or PLANTED_MARKER not in caught.stdout or NO_STYLE_MARKER in caught.stdout:
+        print(t("selftest_planted_fail") + "\n" + caught.stdout)
         return 1
-    # 스캔 PDF OCR(tesseract). 7초 걸려 매 검사의 회귀 시험에서 빼고 여기서만 돌린다
-    r = sh(["python3", "src/ocr_selfcheck.py", rel(str(pdf))])  # 회귀 시험 파일 없이도 돈다(내보낸 사본)
+    # OCR of a scanned PDF (tesseract). It takes seven seconds, so it runs here and not in every regression run.
+    r = sh(["python3", "src/ocr_selfcheck.py", rel(str(pdf))])  # needs no regression-test files, so it works in the exported copy
     if r.returncode != 0:
-        print("일반 경로 자체 시험: 스캔 PDF OCR 시험 실패  실패\n" + (r.stdout + r.stderr)[-800:])
+        print(t("selftest_ocr_fail") + "\n" + (r.stdout + r.stderr)[-800:])
         return 1
-    print(f"일반 경로 자체 시험: 예제 이력서 2쪽, 덱 6장, 확인 낱말 {len(want) + len(dwant)}개, 일반 검사 통과, 심은 결함 잡음, OCR  통과")
+    print(t("selftest_pass", pages=RESUME_PAGES, slides=DECK_SLIDES, words=len(WANT) + len(DECK_WANT)))
     return 0
 
 
-def main() -> int:
-    a = sys.argv[1:]
-    if not a:
-        print(__doc__)
+# ---------------------------------------------------------------- commands
+
+def split_args(args: list[str]) -> tuple:
+    """(positional arguments, --flags) of an argument list"""
+    return [a for a in args if not a.startswith("--")], [a for a in args if a.startswith("--")]
+
+
+def cmd_init(args: list[str]) -> int:
+    """init <folder> [--force] [--dry-run]: start a workspace from the example. Existing files are kept without --force"""
+    pos, flags = split_args(args)
+    if len(pos) != 1 or set(flags) - {"--force", "--dry-run"}:  # exactly one folder, only the known flags
+        print(t("usage_init"), file=sys.stderr)
+        return 2
+    d = pathlib.Path(pos[0])
+    targets = [d / "profile.json", d / "job.json"]
+    existing = [x.name for x in targets if x.exists()]
+    if existing and "--force" not in flags:  # never overwrite somebody's edited profile by default
+        print(t("init_exists", folder=d, files=", ".join(existing)), file=sys.stderr)
         return 1
-    if a[0] == "init" and len(a) in (2, 3):  # 시작 폴더. 이미 있는 파일은 --force 없이 덮어쓰지 않는다
-        d = pathlib.Path(a[1])
-        d.mkdir(parents=True, exist_ok=True)
-        targets = [d / "profile.json", d / "job.json"]
-        if any(t.exists() for t in targets) and "--force" not in a:
-            print(f"{d} 에 이미 profile.json 이나 job.json 이 있다. 덮어쓰려면 --force")
-            return 1
-        shutil.copy(EXAMPLE, targets[0])
-        targets[1].write_text(json.dumps({"out": "my_resume", "lang": "ko", "theme": "navy", "skillsFocus": None},
-                                         ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        print(f"{d}/profile.json, job.json 을 만들었다. 고친 뒤: python3 src/resume.py build {d}/profile.json {d}/job.json")
+    if "--dry-run" in flags:  # say what would happen and touch nothing, not even the folder
+        print(t("init_dry", folder=d))
         return 0
-    if a[0] == "draft":  # LLM 제안(문장 쓰기, JD 분석, 번역, 그림 제안). 입력 프로필은 덮지 않는다(src/draft.py)
-        return subprocess.run([sys.executable, str(ROOT / "src" / "draft.py")] + a[1:]).returncode
-    if a[0] == "ingest":  # 원자료 추출
-        return subprocess.run([sys.executable, str(ROOT / "src" / "ingest.py")] + a[1:]).returncode
-    if a[0] == "build" and len(a) in (2, 3):  # 이력서와 포트폴리오 만들기
-        cfg = a[2] if len(a) == 3 else None
-        pdf, deck = build(a[1], cfg), build_deck(a[1], cfg)
-        print(pdf)
-        print(deck)
-        return check(a[1], cfg, pdf, deck)  # 만들고 바로 검사
-    if a[0] == "selftest":
-        key = selftest_inputs_hash()
-        if "--if-changed" in a and SELFTEST_MARK.exists() and json.loads(SELFTEST_MARK.read_text(encoding="utf-8")).get("inputs") == key:
-            print("일반 경로 자체 시험: 범용 쪽 입력이 지난 통과 뒤 그대로라 건너뜀")
-            return 0
-        rc = selftest()
-        if rc == 0:  # 통과했을 때만 적는다(실패하면 다음에 다시 돈다)
-            SELFTEST_MARK.write_text(json.dumps({"inputs": key}) + "\n", encoding="utf-8")
-        return rc
-    if a[0] == "llm":
-        return subprocess.run([sys.executable, str(ROOT / "src" / "llm.py"), "--list"]).returncode
-    print(__doc__)
-    return 1
+    d.mkdir(parents=True, exist_ok=True)
+    shutil.copy(EXAMPLE, targets[0])  # the example profile is the starting point of the edit
+    targets[1].write_text(json.dumps({"out": "my_resume", "lang": "ko", "theme": "navy", "skillsFocus": None},
+                                     ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(t("init_done", folder=d))
+    return 0
+
+
+def cmd_ingest(args: list[str]) -> int:
+    """ingest <folder or file>...: fact candidates from raw material. The script reads the AI backend settings itself"""
+    if "--help" in args or "-h" in args:  # the script prints its own usage when it gets no arguments
+        subprocess.run([sys.executable, str(ROOT / "src" / "ingest.py")])
+        return 0
+    return subprocess.run([sys.executable, str(ROOT / "src" / "ingest.py")] + args).returncode
+
+
+def cmd_draft(args: list[str]) -> int:
+    """draft write|jd|translate|figures <profile.json> [...]: AI proposals as new files. The input profile is never overwritten"""
+    if "--help" in args or "-h" in args:  # the script prints its own usage when it gets no arguments
+        subprocess.run([sys.executable, str(ROOT / "src" / "draft.py")])
+        return 0
+    return subprocess.run([sys.executable, str(ROOT / "src" / "draft.py")] + args).returncode
+
+
+def cmd_build(args: list[str]) -> int:
+    """build <profile.json> [job.json]: resume and deck, then the generic check"""
+    pos, flags = split_args(args)
+    if len(pos) not in (1, 2) or flags:
+        print(t("usage_build"), file=sys.stderr)
+        return 2
+    for p in pos:  # a clear message here beats a traceback from deep inside the build
+        if not pathlib.Path(p).is_file():
+            print(t("file_missing", path=p), file=sys.stderr)
+            return 2
+    if docker_missing():
+        print(t("need_docker"), file=sys.stderr)
+        return 2
+    cfg = pos[1] if len(pos) == 2 else None
+    pdf, deck = build(pos[0], cfg), build_deck(pos[0], cfg)
+    print(pdf)
+    print(deck)
+    return check(pos[0], cfg, pdf, deck)  # check right after building
+
+
+def cmd_selftest(args: list[str]) -> int:
+    """selftest [--if-changed]: the example end to end. Writes a stamp on success so that --if-changed can skip a repeat"""
+    pos, flags = split_args(args)
+    if pos or set(flags) - {"--if-changed"}:
+        print(t("usage_selftest"), file=sys.stderr)
+        return 2
+    if docker_missing():
+        print(t("need_docker"), file=sys.stderr)
+        return 2
+    key = selftest_inputs_hash()
+    if "--if-changed" in flags and SELFTEST_MARK.exists() and json.loads(SELFTEST_MARK.read_text(encoding="utf-8")).get("inputs") == key:
+        print(t("selftest_skip"))
+        return 0
+    rc = selftest()
+    if rc == 0:  # a pass only: after a failure the next run must run again
+        SELFTEST_MARK.parent.mkdir(parents=True, exist_ok=True)
+        SELFTEST_MARK.write_text(json.dumps({"inputs": key}) + "\n", encoding="utf-8")
+    return rc
+
+
+def cmd_llm(args: list[str]) -> int:
+    """llm [--list | --probe <backend>]: the AI backends"""
+    return llm.main(args)
+
+
+# command name -> function. The launcher (./offerowl) builds its help from this table and adds its own entries.
+COMMANDS = {"init": cmd_init, "ingest": cmd_ingest, "draft": cmd_draft, "build": cmd_build, "selftest": cmd_selftest, "llm": cmd_llm}
+USAGE_KEYS = {"init": "usage_init", "build": "usage_build", "selftest": "usage_selftest"}  # commands with their own usage text; llm has llm.t("usage")
+
+
+def usage(prog: str = "python3 src/resume.py") -> str:
+    """The command list in plain words"""
+    lines = [t("usage_head", prog=prog), "", t("commands")]
+    lines += [f"  {name:10} {t('cmd_' + name)}" for name in COMMANDS]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = list(sys.argv[1:] if argv is None else argv)  # the launcher passes its own list
+    if not a or a[0] in ("-h", "--help", "help"):
+        print(usage())
+        return 0
+    name, rest = a[0], a[1:]
+    if name not in COMMANDS:
+        print(t("unknown_command", name=name, prog="python3 src/resume.py"), file=sys.stderr)
+        return 2
+    if ("--help" in rest or "-h" in rest) and name in USAGE_KEYS:  # per-command help, in the user's language
+        print(t(USAGE_KEYS[name]))
+        return 0
+    return COMMANDS[name](rest)
 
 
 if __name__ == "__main__":
