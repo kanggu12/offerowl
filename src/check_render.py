@@ -245,7 +245,7 @@ def rules(stats):
             if FILL_LAST and s["tail_gap"] > FILL_LAST_MAX:
                 need = math.ceil((s["tail_gap"] - FILL_LAST_MAX) / s["pitch"]) if s.get("pitch") else "?"
                 bad.append(f"{i}p(마지막 쪽) 하단 공백 {s['tail_gap']}% (상한 {FILL_LAST_MAX}%, 약 {need}줄 더 채우면 든다). 여백을 깎지 말고 "
-                           "남긴 항목을 대장 사실로 깊게 쓰거나 군더더기를 걷어 쪽을 줄인다. 엉뚱한 항목으로 메우지 않는다(.claude/skills/jd-resume 5단계)")
+                           "남긴 항목을 대장 사실로 깊게 쓰거나 군더더기를 걷어 쪽을 줄인다. 엉뚱한 항목으로 메우지 않는다")
             continue
         limit = MAX_MID_GAP if n <= SHORT_DOC_PAGES else LONG_MID_GAP
         if s["tail_gap"] > limit:
@@ -269,7 +269,7 @@ def summary_on_first_page(pdf):
     m = re.search(r"^\s*(학력사항|Education)\b", p2, re.M)
     head = p2[:m.start()] if m else ""
     if re.search(r"\d{4}\.\d{2}\s*[-~]\s*\d{4}\.\d{2}", head):
-        return ["경력요약 표가 2쪽으로 넘어감. 1쪽 머리글, 요약, 카드 문장을 줄여 표를 1쪽 안에 넣는다(.claude/skills/jd-resume 5단계)"]
+        return ["경력요약 표가 2쪽으로 넘어감. 1쪽 머리글, 요약, 카드 문장을 줄여 표를 1쪽 안에 넣는다"]
     return []
 
 
@@ -283,7 +283,7 @@ def main(pdf, update):
         ref.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
         bad = rules(cur) + wrapped_labels(pdf) + footer_clearance(pdf) + number_unit_split(pdf) + summary_on_first_page(pdf)
         print(f"{name}: 기준선 {'갱신' if update else '신규 저장'} ({len(cur)}쪽)"
-              + (f" — 규칙 {len(bad)}건" if bad else ""))
+              + (f", 규칙 {len(bad)}건" if bad else ""))
         for b in bad:
             print("  -", b)
         return not bad
