@@ -61,4 +61,4 @@ a local checkout of Sidenote during development.
   - links.
 - **docs/ARCHITECTURE.md:** `diagram-pieces`, `diagram-sentence`, and a module map (made in the same style when the
   module layout lands).
-- **User guide:** screenshots of each of the six steps.
+- **User guide:** screenshots of each view of the workspace (navigation, canvas, inspector, job view, studio, tracker).

@@ -309,8 +309,16 @@ class Tasks:
         'renderer_missing' (no container runtime, and not inside the container)."""
         if not (ROOT / "node_modules" / "docx").is_dir():  # the resume writer's library
             return "engine_not_ready"  # the fix button installs them
-        if not Path("/.dockerenv").exists() and not shutil.which("docker"):  # resume.py renders through ./run.sh
-            return "renderer_missing"  # the fix button links to Docker
+        if not Path("/.dockerenv").exists() and not shutil.which("docker"):  # no container runtime on this PC
+            try:  # the browser renderer may still typeset here (docs/RENDER.md)
+                import resume  # the renderer switch lives in src/resume.py
+                rep = resume.renderers()  # which renderers this PC can run
+                if rep["html"]["ok"]:  # this PC's own Chrome or Edge can typeset
+                    os.environ["OFFEROWL_RENDERER"] = "html"  # builds from this process use it from now on
+                    return ""  # ready, through the browser
+            except Exception as exc:  # a broken probe must not hide the real reason below
+                log.warning("renderer probe failed: %s", exc)  # for the log
+            return "renderer_missing"  # neither Docker nor a usable browser: the fix button links to the guide
         return ""  # ready
 
     def setup_engine(self) -> bool:
@@ -320,7 +328,8 @@ class Tasks:
     def _setup(self) -> None:
         self._set("setup", step="installing")  # the step the page shows
         env = {**os.environ, "OFFEROWL_NET": "1"}  # run.sh opens the network for this alone
-        cmd = ["npm", "ci"] if Path("/.dockerenv").exists() else [str(ROOT / "run.sh"), "npm", "ci"]  # in the container
+        direct = Path("/.dockerenv").exists() or (not shutil.which("docker") and shutil.which("npm"))  # inside the container, or no Docker but npm on this PC
+        cmd = ["npm", "ci"] if direct else [str(ROOT / "run.sh"), "npm", "ci"]  # otherwise through the container
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env, timeout=900)  # npm ci
         log.info("setup: %s", (r.stdout + r.stderr)[-2000:])  # its output, for the log only
         ok = r.returncode == 0 and (ROOT / "node_modules" / "docx").is_dir()  # really there
@@ -501,7 +510,7 @@ class Tasks:
         """The interview kit answers on its own port."""
         try:
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # local: no proxy
-            with opener.open(INTERVIEW_URL, timeout=1.5) as r:  # a quick look: the page waits on it
+            with opener.open(INTERVIEW_URL + "api/health", timeout=1.5) as r:  # the small health answer, not the 2 MB page
                 return r.status < 500  # any answer below 500 is a running server
         except OSError:  # nothing listens there
             return False  # not up
@@ -521,7 +530,8 @@ class Tasks:
         from interview import server as iv  # src/interview/server.py
         from interview.job import Job  # the kit's job folder
         try:
-            srv, _ = iv.make_server(Job(self.ws.job_dir(job_id)), port=INTERVIEW_PORT)  # bound now
+            host = os.environ.get("OFFEROWL_INTERVIEW_HOST") or "127.0.0.1"  # 0.0.0.0 in the container and the pod, so the published port reaches the view
+            srv, _ = iv.make_server(Job(self.ws.job_dir(job_id)), port=INTERVIEW_PORT, host=host, backend=self.backend())  # bound now; practice uses the panel's chosen agent
         except (OSError, SystemExit) as exc:  # the port is taken, or the kit is unreadable
             log.warning("interview kit for %s did not start: %s", job_id, exc)  # for the log
             return False  # the page says it did not start

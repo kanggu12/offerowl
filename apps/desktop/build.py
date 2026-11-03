@@ -84,7 +84,7 @@ def main() -> int:  # one command builds the app and checks it
             "--paths", str(ROOT / "apps")]  # desktop.app is found from here
     for source, dest in DATA:  # each data folder from the list above
         args += ["--add-data", f"{ROOT / source}{SEP}{dest}"]  # copied into the app at the same path
-    for name in stdlib_imports([ROOT / "apps" / "panel", ROOT / "src"]) + HIDDEN:  # imports PyInstaller cannot trace, plus the tray
+    for name in stdlib_imports([ROOT / "apps" / "panel", ROOT / "apps" / "api", ROOT / "core" / "schema", ROOT / "src"]) + HIDDEN:  # imports PyInstaller cannot trace, plus the tray
         args += ["--hidden-import", name]  # bundled even though no traced code imports it
     if WINDOWS:  # no console window: the icon and the panel are the program's face; problems show in a message box
         args += ["--windowed", "--icon", str(icon(WORK / "offerowl.ico"))]  # a windowed exe needs its own icon

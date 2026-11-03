@@ -13,6 +13,7 @@ from __future__ import annotations
 import http.server  # the server
 import json  # bodies
 import logging  # errors to the log
+import os  # OFFEROWL_ALLOWED_HOSTS
 import urllib.parse  # paths and queries
 
 from .routes import JSON, Router, dumps  # the API's table
@@ -39,6 +40,11 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         cls.router = router  # every request thread shares this one API
         cls.hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}  # this PC only
         cls.origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}  # the page's own origins, for writes
+        # Behind an Ingress the Host header is the Ingress' own name. The Helm chart lists those names in
+        # OFFEROWL_ALLOWED_HOSTS (comma-separated); every other name is still refused.
+        for name in filter(None, (h.strip() for h in os.environ.get("OFFEROWL_ALLOWED_HOSTS", "").split(","))):
+            cls.hosts.add(name)  # the name as the Ingress sends it
+            cls.origins.update({f"https://{name}", f"http://{name}"})  # writes from pages served under that name
 
     # ------------------------------------------------------------------ plumbing
 

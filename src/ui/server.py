@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The fact review screen, folded into the panel: it is step 2 ("Confirm facts") of apps/panel, with the same merge
+"""The fact review screen, folded into the panel: it is the profile view of apps/panel, with the same merge
 rules (src/review.py). This entry point stays for compose.yaml's `ui` service and for the command-line flow of
 docs/USAGE.md, where `offerowl ingest` writes output/_ingest/candidates.json and this screen confirms them.
 

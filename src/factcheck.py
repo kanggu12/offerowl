@@ -108,6 +108,9 @@ def korean_orgs(text: str) -> set:
     """Korean words with a company or institution ending, particles removed."""
     out = set()  # the organisation names
     for w in re.findall(r"[가-힣]{2,}", text or ""):  # every Korean word
+        if len(w) >= 3 and w.endswith(ORG_TAIL) and w not in ORG_TAIL:  # the whole word is already a name with an ending
+            out.add(w)  # kept whole: a name ending in a particle-like syllable must not lose it
+            continue  # the particle rule below would cut it
         stem = JOSA.sub("", w)  # without the particle at its end
         if len(stem) >= 3 and stem.endswith(ORG_TAIL) and stem not in ORG_TAIL:  # a name with an ending, not the ending alone
             out.add(stem)  # a name with an ending

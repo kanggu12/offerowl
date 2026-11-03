@@ -450,6 +450,22 @@ def make_tray(url: str, data: Path, stop: threading.Event, log: CappedLog):  # k
         except Exception:  # stopping twice must not crash the thread
             pass  # nothing is left to do
     threading.Thread(target=watch_stop, daemon=True).start()  # a daemon, so it never holds up the exit
+
+    def remind():  # reminders the tracker says are due, shown even when the browser is closed
+        shown = set()  # (job, reminder) pairs already shown, so each appears once per run
+        while not stop.wait(60):  # once a minute until the app stops
+            try:  # the server may be restarting, or the answer unreadable
+                with _open(url.rstrip("/") + "/api/v1/reminders/due") as r:  # the API's list of due reminders
+                    due = json.loads(r.read().decode("utf-8")) or []  # a list of {job, id, name, text}
+                for d in due:  # each due reminder
+                    key = (d.get("job"), d.get("id"))  # what makes it the same reminder
+                    if key in shown:  # already shown in this run
+                        continue  # once is enough
+                    shown.add(key)  # remembered before showing, so a failing notify is not retried every minute
+                    icon.notify(f"{d.get('name', '')}: {d.get('text', '')}", "Offerowl")  # the system notification
+            except Exception:  # a missed minute is harmless; the next one tries again
+                pass  # nothing to do until then
+    threading.Thread(target=remind, daemon=True, name="reminders").start()  # a daemon, like the watcher
     return icon  # run() starts its loop on the main thread
 
 

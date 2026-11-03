@@ -29,7 +29,7 @@ documents yet, because the typesetting libraries are not inside the file and the
   Chrome or Chromium, Node.js 22 or newer, and Pillow for Python. (`offerowl doctor` says which way is in use.)
 
 Either way, the typesetting libraries are installed once, with the network (section 4 shows how). Without a way to typeset, the
-panel starts and you can add material, confirm facts and add jobs, but step 4 says that typesetting is missing. The desktop
+panel starts and you can add material, confirm facts and add jobs, but "Make PDFs" says that typesetting is missing. The desktop
 app carries neither way yet (see above).
 
 **The AI.** Optional. Offerowl uses one AI backend at a time (docs/USAGE.md, "The AI backend"):
