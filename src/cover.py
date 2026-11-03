@@ -2025,15 +2025,27 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
     pdf, docx = ROOT / "output" / f"{out}.pdf", ROOT / "output" / f"{out}.docx"  # where the renderer will put its results
     for f in (pdf, docx):  # both results
         f.unlink(missing_ok=True)  # a failed build must not leave an old file that looks fresh
-    script = ('bash src/fonts.sh >/dev/null 2>&1; d=0; n=0; for d in 0 1 2; do '  # fonts first, output silenced; then up to three tries, each with tighter spacing
-              'node src/generic_cover.js "$1" "$2" "$3" --density "$d" || exit 3; '  # render the DOCX at this density; exit 3 marks a failure of this step
-              'soffice --headless --convert-to pdf --outdir output "output/$4.docx" >/dev/null || exit 4; '  # convert to PDF; exit 4 marks a failure of LibreOffice
-              'n=$(pdfinfo "output/$4.pdf" | awk \'/^Pages:/{print $2}\'); [ "$n" = 1 ] && break; done; echo "density $d pages $n"')  # stop at the first density that gives one page; the last output line reports density and page count for the host
-    r = sh(["bash", "-c", script, "_", stage(profile_path), stage(cover_path), str(jobf.relative_to(ROOT)), out])  # the arguments become $1 to $4 in the script (profile, cover, job settings, output name); _ fills $0
-    m = re.search(r"density (\d+) pages (\d+)", r.stdout)  # the script's last line says which density gave how many pages
-    if r.returncode != 0 or not pdf.exists() or not m:  # a failed step, a missing PDF or a missing report line all count as a failed build
-        raise SystemExit(t("build_fail", log=(r.stdout[-1200:] + r.stderr[-1200:])))  # the tail of both streams, where the error message is
-    info = {"pdf": str(pdf), "docx": str(docx), "pages": int(m.group(2)), "density": int(m.group(1))}  # paths inside the repository, pages and density from the script's report
+    import resume  # the renderer switch (OFFEROWL_RENDERER) lives there
+    if resume.renderer() == "html":  # the PC's own Chrome or Edge, no Docker (docs/RENDER.md)
+        RH = resume.html_renderer()  # src/render_html/render.py
+        def write(level):  # the DOCX at one density level, with the same writer the container runs
+            w = subprocess.run([resume.node(), "src/generic_cover.js", stage(profile_path), stage(cover_path),
+                                str(jobf.relative_to(ROOT)), "--density", str(level)], cwd=ROOT, capture_output=True, text=True)  # the writer runs on the host here
+            return w.returncode, w.stdout[-1200:] + w.stderr[-1200:]  # the exit code and the tail of its output, for the error message
+        res = RH.fit_pages(write, docx, pdf, max_pages=1)  # tighter spacing until one page, as the container script does
+        if "error" in res or not pdf.exists():  # a failed write or print, or no PDF at all
+            raise SystemExit(t("build_fail", log=res.get("error", "")))  # the same failure message as the container path
+        info = {"pdf": str(pdf), "docx": str(docx), "pages": res["pages"], "density": res["level"]}  # the same report shape as the container path
+    else:  # the container path, unchanged
+        script = ('bash src/fonts.sh >/dev/null 2>&1; d=0; n=0; for d in 0 1 2; do '  # fonts first, output silenced; then up to three tries, each with tighter spacing
+                  'node src/generic_cover.js "$1" "$2" "$3" --density "$d" || exit 3; '  # render the DOCX at this density; exit 3 marks a failure of this step
+                  'soffice --headless --convert-to pdf --outdir output "output/$4.docx" >/dev/null || exit 4; '  # convert to PDF; exit 4 marks a failure of LibreOffice
+                  'n=$(pdfinfo "output/$4.pdf" | awk \'/^Pages:/{print $2}\'); [ "$n" = 1 ] && break; done; echo "density $d pages $n"')  # stop at the first density that gives one page; the last output line reports density and page count for the host
+        r = sh(["bash", "-c", script, "_", stage(profile_path), stage(cover_path), str(jobf.relative_to(ROOT)), out])  # the arguments become $1 to $4 in the script (profile, cover, job settings, output name); _ fills $0
+        m = re.search(r"density (\d+) pages (\d+)", r.stdout)  # the script's last line says which density gave how many pages
+        if r.returncode != 0 or not pdf.exists() or not m:  # a failed step, a missing PDF or a missing report line all count as a failed build
+            raise SystemExit(t("build_fail", log=(r.stdout[-1200:] + r.stderr[-1200:])))  # the tail of both streams, where the error message is
+        info = {"pdf": str(pdf), "docx": str(docx), "pages": int(m.group(2)), "density": int(m.group(1))}  # paths inside the repository, pages and density from the script's report
     if dest:  # copy the results next to the letter's data
         d = pathlib.Path(dest)  # the folder for the copies
         d.mkdir(parents=True, exist_ok=True)  # it may not exist yet
