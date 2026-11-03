@@ -1,19 +1,19 @@
 // Packer output goes through here so every paragraph carries autoSpaceDE/DN = 0.
 //
-// Word inserts a gap between a digit and the Hangul that follows it, so
-// "…" renders as "…". The OOXML switch that turns this off is
-// w:autoSpaceDE and w:autoSpaceDN, which the docx package does not expose, so
-// the attributes are written into word/document.xml after packing.
+// Word inserts a gap between a digit and the Hangul that follows it, so a number
+// written directly before a Hangul unit word renders with a visible space. The
+// OOXML switch that turns this off is w:autoSpaceDE and w:autoSpaceDN, which the
+// docx package does not expose, so the attributes are written into
+// word/document.xml after packing.
 //
 // w:pPr children are order-sensitive. Per CT_PPrBase the pair sits after
 // keepNext, pBdr, tabs and the rest of the early group, and before spacing,
 // ind, jc and rPr. Inserting it anywhere else makes Word repair the file.
 //
 // LibreOffice ignores both attributes on import, so the PDF produced by
-// run.sh still shows the gap; the docx opened in Word does not. Measured
-// 2026-09-02: the gap is 15px at 300dpi against a 22px space, and character
-// spacing down to -16 twips does not close it, so there is no LibreOffice-side
-// fix to apply here.
+// run.sh still shows the gap; the docx opened in Word does not. Measured at
+// 300dpi, the gap is 15px against a 22px space, and character spacing down to
+// -16 twips does not close it, so there is no LibreOffice-side fix to apply here.
 const fs = require("fs");
 const JSZip = require("jszip");
 const { Packer } = require("docx");
@@ -22,23 +22,26 @@ const AUTOSPACE = '<w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/>';
 
 // LibreOffice ignores the attributes above, so the gap is also closed from the
 // text side: a WORD JOINER between a digit and the Hangul that follows it
-// suppresses the automatic spacing in both renderers. Measured 2026-09-02 at
-// 300dpi the gap falls from 14px to 6px, which is the glyph's own sidebearing.
+// suppresses the automatic spacing in both renderers. Measured at 300dpi, the gap
+// falls from 14px to 6px, which is the glyph's own sidebearing.
 // U+2060 is used rather than U+200B because it carries no break opportunity.
-// Wording was reworked wherever it could be; what remains here is certification
-// names and phrases verify.py requires verbatim. verify.py strips U+2060 before
-// matching so the invisible character cannot hide a banned term.
+// Wording was reworked wherever it could be; what is left is certification names
+// and phrases that a checker requires verbatim. A checker that matches text has to
+// strip U+2060 first, so the invisible character cannot hide a banned term
+// (check_render.py does this for the PDF text).
 const WJ = "\u2060";
-// 2026-10-31 영문 뒤 조사를 붙여 쓰기로 바꾸면서
-// 라틴 글자와 닫는 괄호 뒤 한글에도 넣는다. 넣지 않으면 소스를 붙여 써도 PDF 에서는 'ABC 의' 처럼 띄어 보였다
-// 옛 판(pipeline.py 가 RESUME_FROZEN_FIGS=1 로 빌드)은 그때의 조판을 지킨다
+// Particles after Latin words are written attached to them, so the joiner is also put between a Latin letter or a
+// closing bracket and the Hangul that follows. Without it the PDF showed a gap between a Latin word and its particle
+// even though the source text had none. Editions that were already submitted are built with RESUME_FROZEN_FIGS=1 and
+// keep the typesetting they had.
 const FROZEN = process.env.RESUME_FROZEN_FIGS === "1";
-// 한글 뒤 라틴 글자에도 같은 간격이 들어가 '가나AI' 가 '가나 AI' 처럼 띄어 보였다(9pt 에서 1.8pt).
-// 새 판은 그 자리에도 넣는다. 옛 판은 줄바꿈이 바뀌지 않게 그대로 둔다
+// The same automatic gap also appears between Hangul and a Latin letter that follows it, so a Hangul word directly
+// followed by an acronym looked as if a space separated them (1.8pt at 9pt). New editions place the joiner there too;
+// frozen editions leave it out so that their line breaks do not change.
 const joinDigitHangul = (t) => {
-  // 숫자, 라틴 글자, 닫는 괄호 뒤 한글
+  // Hangul after a digit, a Latin letter or a closing bracket
   t = t.replace(/([0-9A-Za-z\)\]%])(?=[\uAC00-\uD7A3])/g, "$1" + WJ);
-  // 한글 뒤 라틴 글자(새 판만)
+  // A Latin letter after Hangul (new editions only)
   return FROZEN ? t : t.replace(/([\uAC00-\uD7A3])(?=[A-Za-z])/g, "$1" + WJ);
 };
 // first element of the group that must follow autoSpaceDN
@@ -51,19 +54,23 @@ function withAutoSpace(pPrInner) {
     : pPrInner.slice(0, m.index) + AUTOSPACE + pPrInner.slice(m.index);
 }
 
-// 첨부용 블라인드판(RESUME_BLIND=1). src/blind.json mask에 걸린 글은 네모 글자(■)로 바꾸고 그 조각에
-// mask_fill 색 바탕(w:shd)을 칠해 막대로 가린다. 원래 글자는 docx에도 PDF 글자층에도 남지 않는다. 조각을 나눌 때 원래 글자 속성(w:rPr)을 그대로 잇는다
+// Blind edition for LinkedIn attachments (RESUME_BLIND=1). Text that matches the mask patterns of src/blind.json is
+// replaced by square glyphs, and that run gets a background (w:shd) in the mask_fill color, so it reads as a solid bar.
+// The original characters remain neither in the docx nor in the PDF text layer. When a run is split, the original run
+// properties (w:rPr) carry over to each piece.
 const BL = require("./blind");
 const unesc = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-// CT_RPr에서 w:shd 뒤에 와야 하는 요소. 그 앞에 넣는다(순서를 어기면 Word가 파일을 고친다)
+// Elements of CT_RPr that must come after w:shd; the shading is inserted before the first of them (a wrong order makes
+// Word repair the file)
 const SHD_AFTER = /<w:(fitText|vertAlign|rtl|cs|em|lang|eastAsianLayout|specVanish|oMath)[ />]/;
-// CT_RPr에서 w:color 뒤에 와야 하는 요소. 막대의 네모 글자는 바탕과 같은 색으로 칠한다
+// Elements of CT_RPr that must come after w:color. The square glyph of a bar is colored like its background
 const COLOR_AFTER = /<w:(spacing|w|kern|position|sz|szCs|highlight|u|effect|bdr|shd|fitText|vertAlign|rtl|cs|em|lang|eastAsianLayout|specVanish|oMath)[ />]/;
-// CT_RPr에서 w:w(가로 배율) 뒤에 와야 하는 요소
+// Elements of CT_RPr that must come after w:w (horizontal scale)
 const W_AFTER = /<w:(kern|position|sz|szCs|highlight|u|effect|bdr|shd|fitText|vertAlign|rtl|cs|em|lang|eastAsianLayout|specVanish|oMath)[ />]/;
 const put = (inner, el, after) => { const m = inner.match(after); return m ? inner.slice(0, m.index) + el + inner.slice(m.index) : inner + el; };
-// 막대 조각의 속성: 원래 속성에 mask_fill 색 바탕을 칠하고 네모 글자도 같은 색으로, 막대 폭이 원래 글자 폭과 같도록 가로 배율(%)을 준다
+// Run properties of a bar piece: the original properties plus a mask_fill background, the square glyph in that same
+// color, and a horizontal scale (%) that makes the bar as wide as the original text
 function maskRPr(rPr, scale) {
   let inner = (rPr || "<w:rPr></w:rPr>").replace(/^<w:rPr>|<\/w:rPr>$/g, "")
     .replace(/<w:shd [^>]*\/>|<w:highlight [^>]*\/>|<w:spacing [^>]*\/>|<w:w [^>]*\/>|<w:color [^>]*\/>/g, "");
@@ -72,16 +79,19 @@ function maskRPr(rPr, scale) {
   inner = put(inner, `<w:shd w:val="clear" w:color="auto" w:fill="${BL.T.mask_fill}"/>`, SHD_AFTER);
   return "<w:rPr>" + inner + "</w:rPr>";
 }
-// LibreOffice는 라틴 글자와 한글이 붙은 자리(부서명, 카드사)에 글자 크기의 0.2만큼 간격을 저절로 넣는다(2026-10-18 실측: 9pt에서
-// 1.8pt, 8.5pt에서 1.7pt). 네모는 한글 쪽 글자로 다뤄져 그 간격이 사라지고 뒤 글이 당겨졌다. 가린 조각 안과 같은 글 조각 안의 이웃 사이
-// 경계 수만큼 막대 폭에 더한다. 숫자와 한글 사이는 joinDigitHangul이 간격을 없애므로 세지 않는다
+// LibreOffice automatically adds a gap of 0.2 of the font size where Latin letters and Hangul touch (department names,
+// for example): measured 1.8pt at 9pt and 1.7pt at 8.5pt. The square glyph counts as a Hangul-side character, so that
+// gap vanished and the text after a bar moved closer. The bar width therefore gets one such gap for each boundary
+// inside the masked text and between it and the characters next to it in the same run. A digit next to Hangul is not
+// counted, because joinDigitHangul removes that gap.
 const LATIN_HANGUL_GAP_EM = 0.2;
 const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/;
 function scriptGaps(s, prev, next) {
   const cs = [prev, ...s, next].filter(Boolean);
   let g = 0;
   for (let i = 1; i < cs.length; i++)
-    // 라틴 뒤 한글은 joinDigitHangul 이 간격을 없앤다. 한글 뒤 라틴은 옛 판에서만 간격이 남아 그때만 센다
+    // A Hangul character after a Latin one has no gap, because joinDigitHangul removes it. A Latin letter after Hangul
+    // keeps the gap only in frozen editions, so it is counted only there.
     if (FROZEN && HANGUL.test(cs[i - 1]) && /[A-Za-z]/.test(cs[i])) g++;
   return g;
 }
@@ -90,31 +100,37 @@ function maskRuns(xml) {
     const t = unesc(txt);
     if (!BL.hit(t)) return all;
     const bold = /<w:b(?: w:val="(?:true|1|on)")?\/>/.test(rPr || "");
-    // 글자 크기(반 포인트)와 원래 글자 간격(twip). 원래 폭 = 글꼴 폭 + 글자 수 x 원래 간격
+    // Font size (in half points) and the original character spacing (in twips). The original width is the font width
+    // plus the character count times the spacing
     const pt = Number(((rPr || "").match(/<w:sz w:val="(\d+)"\/>/) || [0, 18])[1]) / 2;
     const sp0 = Number(((rPr || "").match(/<w:spacing w:val="(-?\d+)"\/>/) || [0, 0])[1]);
     const segs = BL.segments(t);
     return segs.map(([s, m], i) => {
       if (!m) return `<w:r>${rPr || ""}<w:t xml:space="preserve">${esc(s)}</w:t></w:r>`;
       const prev = i > 0 ? segs[i - 1][0].slice(-1) : "", next = i + 1 < segs.length ? segs[i + 1][0][0] : "";
-      // 폭은 글자 간격이 아니라 가로 배율(w:w)로 맞춘다. LibreOffice는 글자 간격을 글자 사이(n-1 곳)에만 넣고, 음수 간격은 글자 크기의
-      // 1/6 쯤에서 멈춰 막대가 넓어졌다(2026-10-18 실측: '시스템A' 2.9pt, '시스템B' 3.7pt 넓어 부서 줄이 두 줄로 넘어감)
+      // The width is matched with a horizontal scale (w:w) rather than character spacing. LibreOffice applies character
+      // spacing only between characters (n-1 places), and a negative spacing stops at about 1/6 of the font size, so
+      // the bars came out too wide (measured: two bars were 2.9pt and 3.7pt too wide and pushed a department line onto
+      // a second line).
       const w = BL.widthEm(s, bold) + LATIN_HANGUL_GAP_EM * scriptGaps(s, prev, next) + (sp0 / 20) * [...s].length / pt;
       const box = BL.M[bold ? "bold" : "regular"].box;
-      // 네모 하나를 가로로 늘려 막대를 만든다(w:w는 600%까지, 그보다 긴 막대만 여러 개로 나눈다). 국문 문서에서 LibreOffice는 한글 뒤에
-      // 놓인 네모를 한글 쪽 글자로 묶어 네모 사이마다 줄을 바꿀 수 있고 U+2060, U+FEFF도 무시한다. '시스템A' 막대가 줄 끝 '■' 와 다음 줄
-      // '■■' 로 쪼개졌다(2026-10-18 국문 6쪽, 네 방식을 변환해 비교). 네모가 하나면 원본 낱말처럼 통째로 다음 줄로 넘어간다
+      // A bar is one square glyph stretched horizontally (w:w goes up to 600%, and only a longer bar is split into
+      // several squares). In a Korean document LibreOffice groups a square that follows Hangul with the Hangul
+      // characters, so it may break the line between squares, and it ignores U+2060 and U+FEFF as well. A bar of
+      // several squares was split across lines, one square at the end of a line and two on the next (four variants were
+      // converted and compared). With a single square the bar moves to the next line as a whole, like the original
+      // word.
       const n = Math.max(1, Math.ceil(w / (box * 6) - 1e-9)), scale = Math.round(w / (n * box) * 100);
       return `<w:r>${maskRPr(rPr, scale)}<w:t xml:space="preserve">${BL.FIG.repeat(n)}</w:t></w:r>`;
     }).join("");
   });
 }
 
-// Page number fields. The docx package writes PAGE and NUMPAGES as one run holding begin, instruction, separate and end with no
-// result text, and LibreOffice then draws the number in the document default (9pt, near black) instead of the run's 7pt grey.
-// Writing the field the way Word does, one run per part with a result run between separate and end, keeps the formatting
-// (tested in LibreOffice: only this form worked). Applied to plain editions only, so
-// older editions keep their footers.
+// Page number fields. The docx package writes PAGE and NUMPAGES as one run holding begin, instruction, separate and end
+// with no result text, and LibreOffice then draws the number in the document default (9pt, near black) instead of the
+// run's 7pt grey. Writing the field the way Word does, one run per part with a result run between separate and end,
+// keeps the formatting (in LibreOffice only this form worked). Applied only to plain editions and editions with the
+// name footer (the fieldResults option), so earlier editions keep their footers.
 function splitFieldRuns(xml) {
   // One run at a time: a pattern spanning runs picked up the previous run's formatting.
   return xml.replace(/<w:r>((?:(?!<\/w:r>)[\s\S])*)<\/w:r>/g, (whole, inner) => {
@@ -144,5 +160,5 @@ async function save(doc, outPath, o = {}) {
   fs.writeFileSync(outPath, await zip.generateAsync({ type: "nodebuffer" }));
   console.log("written");
 }
-// joinDigitHangul은 시험이 옛 판과 새 판의 차이를 본다(tests/test_guards.py)
+// joinDigitHangul is exported for tests that check the difference between frozen and new editions
 module.exports = { save, joinDigitHangul };
