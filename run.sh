@@ -11,8 +11,11 @@
 #   OFFEROWL_CPUS=6      CPU cap of the container
 #   OFFEROWL_MEM=4g      memory cap of the container
 #   OFFEROWL_ASSETS=DIR  mount DIR read-only at /resume-assets (private logos and screenshots); no mount when unset
-#   OFFEROWL_THEME, OFFEROWL_THEME_FILE, OFFEROWL_FRESH, OFFEROWL_NOLOGOS, OFFEROWL_PROFILE, OFFEROWL_LANG
-#                        handed on to the scripts inside the container (see docs/USAGE.md)
+#   OFFEROWL_THEME, OFFEROWL_THEME_FILE, OFFEROWL_FRESH, OFFEROWL_NOLOGOS, OFFEROWL_PROFILE, OFFEROWL_LANG,
+#   OFFEROWL_RENDERER    handed on to the scripts inside the container (see docs/USAGE.md and docs/RENDER.md)
+# The container is the `container` renderer. The `html` renderer (OFFEROWL_RENDERER=html) typesets on the host with the
+# PC's own Chrome or Edge and does not use this script; inside the container the same setting makes src/resume.py print
+# with the container's Chromium instead of LibreOffice.
 #   OFFEROWL_DRY_RUN=1   print the docker command, one word per line, and stop (the tests use it; Docker is not needed)
 set -euo pipefail
 
@@ -74,7 +77,7 @@ MEM="${MEM:-4g}"
 # here. Each is handed over under both names with the same value, so code that still reads the old RESUME_ name and
 # code that reads the new OFFEROWL_ name see the same thing. LANG has no old name.
 PASS=()
-for v in THEME THEME_FILE FRESH NOLOGOS PROFILE LANG; do
+for v in THEME THEME_FILE FRESH NOLOGOS PROFILE LANG RENDERER; do
     new="OFFEROWL_$v"
     old="RESUME_$v"
     if [ -n "${!new+x}" ]; then

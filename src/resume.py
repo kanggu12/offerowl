@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""The commands that turn a profile into documents. Runs on the host: typesetting runs in the render container
-(./run.sh) and the AI backends are CLIs that live on the host.
+"""The commands that turn a profile into documents. Runs on the host. Typesetting runs in one of two renderers, chosen
+with OFFEROWL_RENDERER: `container` (the default) runs LibreOffice and Chromium in the render container (./run.sh);
+`html` runs on the host with the Edge or Chrome already installed and needs no Docker (src/render_html, docs/RENDER.md).
+The AI backends are CLIs that live on the host.
 
 People call these through the launcher (`./offerowl <command>`); `python3 src/resume.py <command>` still works.
 
@@ -48,8 +50,8 @@ MSG = {
         "cmd_init": "Copy the example profile and settings into a folder to start from",
         "cmd_ingest": "Read your old resumes, reports and slides and propose fact candidates (uses the AI backend)",
         "cmd_draft": "Ask the AI backend for sentences, job-posting fit, a translation or figure ideas (uses the AI backend)",
-        "cmd_build": "Build the resume and the portfolio deck from a profile, then check them (needs Docker)",
-        "cmd_selftest": "Build the fictional example end to end and check it (needs Docker)",
+        "cmd_build": "Build the resume and the portfolio deck from a profile, then check them (needs Docker, or Chrome or Edge with OFFEROWL_RENDERER=html)",
+        "cmd_selftest": "Build the fictional example end to end and check it (needs Docker, or Chrome or Edge with OFFEROWL_RENDERER=html)",
         "cmd_llm": "Show which AI backend is in use and which ones are available",
         "usage_head": "Usage: {prog} <command> [options]",
         "commands": "Commands:",
@@ -64,7 +66,14 @@ MSG = {
         "usage_selftest": ("Usage: offerowl selftest [--if-changed]\n"
                            "  Builds the fictional example end to end and checks it. --if-changed skips the run when the\n"
                            "  inputs have not changed since the last pass."),
-        "need_docker": "Docker was not found. Typesetting runs in a container; install Docker and try again.",
+        "need_docker": "Docker was not found. Typesetting runs in a container; install Docker and try again, or set OFFEROWL_RENDERER=html to typeset with Chrome or Edge.",
+        "need_html": "The browser renderer (OFFEROWL_RENDERER=html) is missing on this PC: {what}.",
+        "part_browser": "Chrome or Edge",
+        "part_node": "Node.js",
+        "part_pillow": "Pillow for Python",
+        "part_libs": "the typesetting libraries (OFFEROWL_NET=1 ./run.sh npm ci)",
+        "part_fonts": "the font files",
+        "bad_renderer": "OFFEROWL_RENDERER must be html or container, not {value}.",
         "file_missing": "File not found: {path}",
         "init_exists": "{folder} already has {files}. Add --force to overwrite.",
         "init_done": "Wrote {folder}/profile.json and job.json. Edit them, then run: offerowl build {folder}/profile.json {folder}/job.json",
@@ -86,8 +95,8 @@ MSG = {
         "cmd_init": "예제 프로필과 설정을 폴더에 복사한다(여기서부터 고쳐 쓴다)",
         "cmd_ingest": "예전 이력서, 보고서, 슬라이드에서 사실 후보를 뽑는다(AI 백엔드를 쓴다)",
         "cmd_draft": "AI 백엔드에 문장 초안, 공고 맞춤, 번역, 그림 제안을 맡긴다(AI 백엔드를 쓴다)",
-        "cmd_build": "프로필로 이력서와 포트폴리오 덱을 만들고 검사한다(Docker가 필요하다)",
-        "cmd_selftest": "가상의 예제로 처음부터 끝까지 만들고 검사한다(Docker가 필요하다)",
+        "cmd_build": "프로필로 이력서와 포트폴리오 덱을 만들고 검사한다(Docker, 또는 OFFEROWL_RENDERER=html일 때 Chrome이나 Edge가 필요하다)",
+        "cmd_selftest": "가상의 예제로 처음부터 끝까지 만들고 검사한다(Docker, 또는 OFFEROWL_RENDERER=html일 때 Chrome이나 Edge가 필요하다)",
         "cmd_llm": "쓰이는 AI 백엔드와 쓸 수 있는 백엔드를 보인다",
         "usage_head": "쓰는 법: {prog} <명령> [옵션]",
         "commands": "명령:",
@@ -102,7 +111,14 @@ MSG = {
         "usage_selftest": ("쓰는 법: offerowl selftest [--if-changed]\n"
                            "  가상의 예제로 처음부터 끝까지 만들고 검사한다. --if-changed는 지난 통과 뒤\n"
                            "  입력이 그대로면 건너뛴다."),
-        "need_docker": "Docker를 찾지 못했다. 조판은 컨테이너에서 돈다. Docker를 설치한 뒤 다시 한다.",
+        "need_docker": "Docker를 찾지 못했다. 조판은 컨테이너에서 돈다. Docker를 설치한 뒤 다시 하거나, OFFEROWL_RENDERER=html을 설정해 Chrome이나 Edge로 조판한다.",
+        "need_html": "브라우저 조판(OFFEROWL_RENDERER=html)에 필요한 것이 이 PC에 없다: {what}",
+        "part_browser": "Chrome 또는 Edge",
+        "part_node": "Node.js(자바스크립트 실행기)",
+        "part_pillow": "Python용 Pillow",
+        "part_libs": "조판 라이브러리(OFFEROWL_NET=1 ./run.sh npm ci)",
+        "part_fonts": "글꼴 파일",
+        "bad_renderer": "OFFEROWL_RENDERER는 html 또는 container여야 한다. 지금 값: {value}",
         "file_missing": "파일이 없다: {path}",
         "init_exists": "이미 있는 파일({folder}): {files}. 덮어쓰려면 --force를 붙인다.",
         "init_done": "{folder}/profile.json, job.json을 만들었다. 고친 뒤: offerowl build {folder}/profile.json {folder}/job.json",
@@ -130,20 +146,80 @@ def t(key: str, **kw) -> str:
 
 # ---------------------------------------------------------------- running things
 
+RENDERERS = ("container", "html")  # the two ways to typeset: the render container, or the PC's own browser
+
+
+def renderer() -> str:
+    """The renderer in use: OFFEROWL_RENDERER (or the older RESUME_RENDERER), `container` when unset. An unknown value
+    stops with a message instead of falling back, so a typo never silently picks the other renderer"""
+    value = llm.setting("RENDERER", "container").strip().lower() or "container"  # an empty value means the default
+    if value not in RENDERERS:
+        raise SystemExit(t("bad_renderer", value=value))
+    return value
+
+
 def in_container() -> bool:
     """Inside the render container the tools are called directly, without ./run.sh"""
     return pathlib.Path("/.dockerenv").exists()
 
 
+def local() -> bool:
+    """True when the typesetting tools run in this process's own system: inside the container, or with the html renderer"""
+    return in_container() or renderer() == "html"
+
+
 def sh(cmd: list[str], env: dict | None = None) -> subprocess.CompletedProcess:
-    """Run a typesetting tool. On the host it goes through ./run.sh because LibreOffice and the fonts live in the container"""
-    full = cmd if in_container() else [str(ROOT / "run.sh")] + cmd
+    """Run a typesetting or measuring tool. With the container renderer it goes through ./run.sh, because LibreOffice and
+    the fonts live in the container. With the html renderer (and inside the container) it runs here; `python3` is then
+    this Python, since Windows has no python3 command"""
+    if local():
+        full = [sys.executable] + cmd[1:] if cmd[:1] == ["python3"] else cmd
+        env = dict(env or os.environ, PYTHONDONTWRITEBYTECODE="1")  # no .pyc files in the repository, as run.sh does
+    else:
+        full = [str(ROOT / "run.sh")] + cmd
     return subprocess.run(full, cwd=ROOT, capture_output=True, text=True, env=env)
 
 
 def docker_missing() -> bool:
-    """True when typesetting would need Docker and it is not installed (inside the container the tools are already there)"""
-    return not in_container() and shutil.which("docker") is None
+    """True when typesetting would need Docker and it is not installed (inside the container the tools are already
+    there, and the html renderer needs no Docker)"""
+    return not local() and shutil.which("docker") is None
+
+
+def html_renderer():
+    """src/render_html/render.py, loaded under a private name (its siblings browser and fonts have common names)"""
+    import importlib.util  # a module from a file, under the name chosen here
+    if "offerowl_render" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("offerowl_render", ROOT / "src" / "render_html" / "render.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["offerowl_render"] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules["offerowl_render"]
+
+
+def html_missing() -> list[str]:
+    """What the html renderer lacks on this PC (a browser, Node.js, Pillow, fonts), empty when it can run"""
+    if renderer() != "html":
+        return []
+    return html_renderer().doctor()["html"]["needs"]
+
+
+def missing_words(needs: list[str]) -> str:
+    """The missing parts in plain words of the message language"""
+    words = {"browser": t("part_browser"), "node": t("part_node"), "pillow": t("part_pillow"), "node_modules": t("part_libs")}
+    return ", ".join(words.get(n, t("part_fonts") if n.startswith("fonts:") else n) for n in needs)
+
+
+def renderers() -> dict:
+    """What each renderer needs on this PC and whether it can run: the report behind `offerowl doctor`"""
+    report = html_renderer().doctor()
+    report["in_use"] = renderer()
+    return report
+
+
+def node() -> str:
+    """The Node.js command for the DOCX and deck writers on the host"""
+    return shutil.which("node") or "node"
 
 
 def rel(p: str) -> str:
@@ -195,6 +271,8 @@ CHROME = "chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-u
 def build(profile: str, cfg: str | None = None) -> pathlib.Path:
     """Make the resume DOCX from the profile and convert it to PDF; returns the PDF path. The old output is deleted first
     so that a failure cannot hide behind a file from an earlier run"""
+    if renderer() == "html":  # the PC's own browser instead of LibreOffice
+        return build_html(profile, cfg)
     out, job = job_file(profile, cfg)
     pdf = ROOT / "output" / f"{out}.pdf"
     pdf.unlink(missing_ok=True)
@@ -208,10 +286,68 @@ def build(profile: str, cfg: str | None = None) -> pathlib.Path:
     return pdf
 
 
+def run_steps(steps: list, env: dict, fail_key: str) -> None:
+    """Run the writer steps of the html renderer one after the other on this PC; stop at the first that fails"""
+    for cmd in steps:
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env)
+        if r.returncode != 0:
+            raise SystemExit(t(fail_key) + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+
+
+def html_env(**extra) -> dict:
+    """The environment of the writer steps: the settings as they are, no .pyc files in the repository"""
+    return dict(os.environ, PYTHONDONTWRITEBYTECODE="1", **extra)
+
+
+def build_html(profile: str, cfg: str | None = None) -> pathlib.Path:
+    """The html renderer's resume: the same figures and the same DOCX as the container (generic_figs.py,
+    generic_form.js), then the DOCX is typeset by the PC's browser (src/render_html) instead of LibreOffice"""
+    missing = html_missing()
+    if missing:
+        raise SystemExit(t("need_html", what=missing_words(missing)))
+    out, job = job_file(profile, cfg)
+    pdf, docx = ROOT / "output" / f"{out}.pdf", ROOT / "output" / f"{out}.docx"
+    for f in (pdf, docx):  # an old file must not pass for a new one
+        f.unlink(missing_ok=True)
+    c = load_cfg(cfg)
+    run_steps([[sys.executable, "src/generic_figs.py", rel(profile), out, c.get("lang") or "ko"],  # timeline and hierarchy
+               [node(), "src/generic_form.js", rel(profile), job]],                                 # the DOCX
+              html_env(GENERIC_THEME=c.get("theme") or "navy"), "build_failed")
+    R = html_renderer()
+    try:
+        R.docx_to_pdf(docx, pdf)
+    except RuntimeError as e:  # no browser, or it made no PDF
+        raise SystemExit(t("build_failed") + "\n" + str(e))
+    return pdf
+
+
+def build_deck_html(profile: str, cfg: str | None = None) -> pathlib.Path:
+    """The html renderer's deck: the same HTML as the container (generic_deck.js), printed and measured by the PC's browser"""
+    missing = html_missing()
+    if missing:
+        raise SystemExit(t("need_html", what=missing_words(missing)))
+    base, job = job_file(profile, cfg)
+    out = base + "_deck"  # generic_deck.js appends _deck to the output name itself
+    for suf in (".pdf", ".probe.json"):
+        (ROOT / "output" / f"{out}{suf}").unlink(missing_ok=True)
+    run_steps([[node(), "src/generic_deck.js", rel(profile), job]], html_env(), "deck_failed")
+    R = html_renderer()
+    import probe_extract  # noqa: E402  the deck's own measurement, read out of the DOM (src/ is on the path)
+    page, pdf = ROOT / "output" / f"{out}.html", ROOT / "output" / f"{out}.pdf"
+    try:
+        R.html_to_pdf(page, pdf)
+        (ROOT / "output" / f"{out}.probe.json").write_text(probe_extract.extract(R.dump_dom(page)), encoding="utf-8")
+    except (RuntimeError, ValueError) as e:  # no browser, no PDF, or the page reported no measurement
+        raise SystemExit(t("deck_failed") + "\n" + str(e))
+    return pdf
+
+
 def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
     """Make the portfolio deck HTML from the profile and print it to PDF with Chromium (src/generic_deck.js). The page is
     opened a second time so that the browser measures every slide; the result goes to .probe.json for the checks
     (src/probe_extract.py). Old outputs are deleted first"""
+    if renderer() == "html":  # the PC's own browser prints the same page
+        return build_deck_html(profile, cfg)
     base, job = job_file(profile, cfg)
     out = base + "_deck"  # generic_deck.js appends _deck to the output name itself
     for suf in (".pdf", ".probe.json"):
@@ -258,6 +394,10 @@ def selftest_inputs_hash() -> str:
     except FileNotFoundError:  # no Docker on this machine: the image cannot be part of the fingerprint
         image_id = ""
     h.update(image_id.encode())  # an image rebuilt from the same Dockerfile differs too
+    if renderer() == "html":  # the browser renderer: another renderer, and a browser update can move lines
+        B = html_renderer().browser  # the browser in use
+        b = B.find()
+        h.update(("html\0" + (b["path"] + "\0" + B.version(b["path"]) if b else "")).encode())
     for rel_path in SELFTEST_INPUTS:
         p = ROOT / rel_path
         files = sorted(x for x in p.rglob("*") if x.is_file() and "__pycache__" not in x.parts) if p.is_dir() else ([p] if p.exists() else [])
