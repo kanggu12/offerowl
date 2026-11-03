@@ -24,9 +24,10 @@ COMPONENTS = {
     "cover": ("src/cover.py", 3),
     "interview": ("src/interview/cli.py", 4),
     "panel": ("apps/panel/server.py", 5),
+    "doctor": ("src/doctor.py", 6),  # checks what Offerowl needs on this PC (docs/INSTALL.md)
 }
 DATA_COMMANDS = ("import", "export")  # JSON Resume in and out, served by src/write_jsonresume.py
-ORDER = ["init", "ingest", "draft", "build", "cover", "interview", "panel", "import", "export", "selftest", "llm"]  # the order of a first application
+ORDER = ["init", "ingest", "draft", "build", "cover", "interview", "panel", "import", "export", "selftest", "llm", "doctor"]  # the order of a first application
 NOT_INSTALLED_EXIT = 3  # a distinct exit code, so that scripts can tell "not there yet" from "failed"
 
 # Messages of the launcher itself, in both languages (tests/cli checks that the keys and placeholders match).
@@ -38,6 +39,7 @@ MSG = {
         "cmd_cover": "Build a cover letter from a profile and a job posting",
         "cmd_interview": "Prepare the interview kit: question map, scenes, audits, search view",
         "cmd_panel": "Open the local web panel",
+        "cmd_doctor": "Check what Offerowl needs on this PC and what to do about what is missing",
         "cmd_import": "Read a JSON Resume file into a new profile",
         "cmd_export": "Write a profile as a JSON Resume file",
         "not_installed_tag": "(not installed yet)",
@@ -58,6 +60,7 @@ MSG = {
         "cmd_cover": "프로필과 채용 공고로 자기소개서를 만든다",
         "cmd_interview": "면접 자료를 준비한다: 질문 지도, 장면, 점검, 검색 화면",
         "cmd_panel": "로컬 웹 패널을 연다",
+        "cmd_doctor": "이 PC에서 Offerowl에 필요한 것을 점검하고, 빠진 것은 어떻게 할지 알려 준다",
         "cmd_import": "JSON Resume 파일을 새 프로필로 읽는다",
         "cmd_export": "프로필을 JSON Resume 파일로 쓴다",
         "not_installed_tag": "(아직 설치되지 않음)",

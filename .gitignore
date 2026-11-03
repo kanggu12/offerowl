@@ -6,3 +6,6 @@ __pycache__/
 .DS_Store
 fonts/.uuid
 examples/interview/out/
+*.egg-info/
+dist/
+deploy/docker/.env

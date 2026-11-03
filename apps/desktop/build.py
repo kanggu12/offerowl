@@ -31,6 +31,8 @@ SEP = os.pathsep  # --add-data takes "source<sep>destination"
 # Files the app reads at run time, beside its code: (source, folder inside the app).
 DATA = [
     ("apps/panel", "apps/panel"),  # the panel's server modules and its page (imported from here at run time)
+    ("apps/api", "apps/api"),  # the API the panel is built on
+    ("core", "core"),  # the data model: the JSON schemas the API validates with are read from files at run time
     ("src", "src"),  # the engine's modules and scripts
     ("examples", "examples"),  # the example profile
     ("fonts", "fonts"),  # Pretendard for the page and the documents
