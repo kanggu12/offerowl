@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이력서 확인</title>
+<style>
+/* 색은 Slack 화이트/다크 값, 구조는 유리(떠 있는 층)와 양각(누르는 것), 글자는 13px 한 크기 */
+:root {
+  --bg: #f8f8f8; --bg2: #ffffff; --sheet: #ffffff; --ink: #1d1c1d; --sub: #616061; --line: #e2e2e2;
+  --acc: #1264a3; --on-acc: #ffffff; --ok: #007a5a; --no: #e01e5a; --warn: #ecb22e;
+  /* 종류 색은 13px 글자로 4.5:1 이상(2026-10-29 청록 4.19, 주황 4.29 였다) */
+  --k-role: #1264a3; --k-project: #007a5a; --k-education: #8c3fbf; --k-skill: #08706f; --k-paper: #a34f00; --k-other: #616061;
+  --glass: rgba(255,255,255,.72); --edge: rgba(255,255,255,.9);
+  --relief: -3px -3px 7px rgba(255,255,255,.95), 3px 3px 8px rgba(0,0,0,.10);
+  --relief-sm: -2px -2px 4px rgba(255,255,255,.95), 2px 2px 5px rgba(0,0,0,.10);
+  --sunken: inset 2px 2px 5px rgba(0,0,0,.09), inset -2px -2px 5px rgba(255,255,255,.9);
+}
+@media (prefers-color-scheme: dark) {
+  /* 다크는 Slack 보다 조금 더 검게, 글자와 색은 밝고 선명하게 */
+  :root {
+    --bg: #161719; --bg2: #1c1d20; --sheet: #1f2023; --ink: #e3e4e5; --sub: #a9abae; --line: #2e3034;
+    --acc: #4ea8ff; --on-acc: #0b1a2b; --ok: #2bd9a0; --no: #ff5c8a; --warn: #ffc83d;
+    --k-role: #4ea8ff; --k-project: #2bd9a0; --k-education: #c58bff; --k-skill: #3fe0e0; --k-paper: #ffa04d; --k-other: #b8babd;
+    --glass: rgba(31,32,35,.74); --edge: rgba(255,255,255,.07);
+    --relief: -2px -2px 6px rgba(255,255,255,.04), 3px 3px 8px rgba(0,0,0,.55);
+    --relief-sm: -1px -1px 3px rgba(255,255,255,.04), 2px 2px 5px rgba(0,0,0,.5);
+    --sunken: inset 2px 2px 5px rgba(0,0,0,.55), inset -1px -1px 3px rgba(255,255,255,.04);
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* .row 의 display:flex 가 hidden 을 이겨 숨긴 줄이 점처럼 남았다 */
+html { height: 100%; }
+/* body 는 최소 높이만 준다. height:100% 이면 좁은 화면에서 머리 줄의 sticky 기준이 화면 높이로 묶여 스크롤하면 머리가 사라졌다 */
+body {
+  margin: 0; min-height: 100%;
+  font: 13px/1.5 "Pretendard", -apple-system, "Segoe UI", "Noto Sans KR", sans-serif; color: var(--ink);
+  background: linear-gradient(var(--bg2), var(--bg) 40%) fixed, var(--bg);
+}
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 18px 18px;
+  mask-image: linear-gradient(transparent, #000 30%, transparent); }
+/* 머리는 맨 위에서 표면 없이 바탕에 녹는다. 쪽이 내려가면 유리로 */
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 50px;
+  transition: background .2s, box-shadow .2s; }
+header.scrolled { background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 var(--edge), 0 1px 0 var(--line), 0 6px 16px rgba(0,0,0,.08); }
+header b { font-size: 13px; }
+.status { padding: 3px 10px; border-radius: 999px; box-shadow: var(--sunken); color: var(--sub); border: 0; background: transparent; font: inherit; cursor: pointer; }
+.status i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px;
+  background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.status.bad i { background: var(--no); box-shadow: 0 0 6px var(--no); }
+.saved { color: var(--ok); opacity: 0; transition: opacity .3s; }
+.saved.on { opacity: 1; }
+#tabs { display: none; margin-left: auto; }
+main { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(340px, 1.2fr) minmax(320px, 1.1fr); gap: 12px; padding: 0 16px 12px;
+  height: calc(100dvh - 50px); }
+section.col { min-height: 0; display: flex; flex-direction: column; background: var(--sheet); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: var(--relief); overflow: hidden; }
+.col h2 { font-size: 13px; margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+.col h2 span { color: var(--sub); font-weight: 400; }
+.scroll { overflow: auto; padding: 10px 12px; flex: 1; }
+button { font: inherit; color: var(--ink); background: var(--sheet); border: 0; border-radius: 8px; padding: 4px 10px;
+  box-shadow: var(--relief-sm); cursor: pointer; }
+button:active, button.on { box-shadow: var(--sunken); }
+button:disabled { opacity: .55; cursor: progress; }
+button.primary { background: var(--acc); color: var(--on-acc); font-weight: 600; }
+button.x { padding: 0 7px; line-height: 20px; color: var(--sub); box-shadow: none; background: transparent; }
+button.x:hover { color: var(--no); }
+button.add { color: var(--acc); }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; box-shadow: var(--sunken); flex-wrap: wrap; }
+.seg button { box-shadow: none; padding: 2px 8px; background: transparent; }
+.seg button.on { background: var(--sheet); box-shadow: var(--relief-sm); }
+input, textarea, select { font: inherit; color: var(--ink); background: var(--bg); border: 0; border-radius: 7px; padding: 5px 8px;
+  box-shadow: var(--sunken); width: 100%; min-width: 0; }
+::placeholder { color: var(--sub); opacity: .8; }
+/* 소개와 과제 요약은 글 높이만큼 늘어난다(셋째 줄이 잘려 보였다) */
+textarea { resize: vertical; min-height: 44px; field-sizing: content; }
+.org { margin: 12px 0 4px; color: var(--sub); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.org:first-child { margin-top: 0; }
+.cand { border-radius: 9px; padding: 7px 9px; margin-bottom: 6px; border: 1px solid var(--line); }
+.cand.accepted { border-color: var(--ok); }
+.cand.rejected { opacity: .5; }
+.cand .top { display: flex; gap: 6px; align-items: baseline; }
+.kind { font-weight: 700; }
+.cand .title { font-weight: 600; flex: 1; }
+.cand .q { color: var(--sub); margin-top: 3px; border-left: 2px solid var(--line); padding-left: 7px; }
+.cand .acts { display: flex; gap: 6px; margin-top: 5px; }
+.cand .acts .yes.on { color: var(--ok); } .cand .acts .no.on { color: var(--no); }
+.filters { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.grid { display: grid; grid-template-columns: 90px 1fr; gap: 6px 8px; align-items: center; margin-bottom: 10px; }
+.grid label { color: var(--sub); }
+.box { border-radius: 10px; padding: 8px; margin-bottom: 8px; border: 1px solid var(--line); }
+/* 칸 이름표: 값이 차도 무슨 칸인지 보이게(placeholder 만 있으면 채운 뒤에 알 수 없었다) */
+.lf { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lf > span { font-size: 11px; color: var(--sub); padding-left: 2px; }
+.row4 { display: grid; grid-template-columns: 1.3fr 1.1fr .7fr .7fr auto; gap: 6px; align-items: end; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.edu { display: grid; grid-template-columns: 1.2fr 1fr .6fr .7fr .7fr auto; gap: 6px; align-items: end; }
+.skill { display: grid; grid-template-columns: minmax(90px, max-content) 1fr auto; gap: 6px 8px; align-items: center; margin-bottom: 6px; }
+.item { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-bottom: 6px; align-items: end; }
+.proj { display: grid; gap: 4px; margin: 8px 0 0 10px; padding-left: 8px; border-left: 2px solid var(--k-project); }
+.proj .ph { display: grid; grid-template-columns: 1fr 150px auto; gap: 6px; align-items: end; }
+.sub { color: var(--sub); }
+.warn { color: var(--no); }
+a { color: var(--acc); }
+.steps { margin: 8px 0 0; padding-left: 18px; color: var(--sub); }
+.steps li { margin: 4px 0; }
+#pages { background: var(--bg); box-shadow: var(--sunken); position: relative; }
+#pages img { display: block; width: 100%; margin: 0 0 10px; border-radius: 4px; box-shadow: var(--relief-sm); background: #fff; }
+#pages.stale img { opacity: .45; filter: grayscale(.6); }
+.stale-note { display: none; position: sticky; top: 0; z-index: 1; margin-bottom: 8px; padding: 6px 10px; border-radius: 8px;
+  background: var(--glass); backdrop-filter: blur(10px); box-shadow: var(--relief-sm); color: var(--ink); }
+#pages.stale .stale-note { display: block; }
+.card-issues { margin-bottom: 10px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--no); background: var(--sheet); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; z-index: 9;
+  background: var(--glass); backdrop-filter: blur(14px); box-shadow: var(--relief); display: none; }
+.toast.on { display: block; }
+/* 좁은 화면: 세 칸을 탭으로 하나씩(한 줄로 쌓으면 초안이 후보 164개 아래 2만 픽셀 밖으로 밀렸다) */
+@media (max-width: 1000px) {
+  #tabs { display: inline-flex; }
+  header { flex-wrap: wrap; }
+  main { grid-template-columns: 1fr; height: calc(100dvh - 60px); }
+  section.col { display: none; }
+  section.col.show { display: flex; }
+  .row4 { grid-template-columns: 1fr 1fr; }
+  .row4 > button.x { grid-column: 2; justify-self: end; }
+  .edu { grid-template-columns: 1fr 1fr; }
+  .proj .ph { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header>
+  <b>이력서 확인</b>
+  <button class="status" id="status" title="채울 칸으로 가기"><i></i><span>불러오는 중</span></button>
+  <span class="saved" id="saved">저장됨</span>
+  <div class="seg" id="tabs"><button data-c="c1" class="on">후보</button><button data-c="c2">초안</button><button data-c="c3">이력서</button></div>
+</header>
+<main>
+  <section class="col show" id="c1">
+    <h2>사실 후보 <span id="ccount"></span></h2>
+    <div class="filters">
+      <input id="q" placeholder="찾기: 회사, 제목, 문장" aria-label="후보 찾기">
+      <div class="seg" id="st"></div>
+      <div class="seg" id="kinds"></div>
+    </div>
+    <div class="scroll" id="cands"></div>
+  </section>
+  <section class="col" id="c2">
+    <h2>프로필 초안</h2>
+    <div class="scroll" id="draft"></div>
+  </section>
+  <section class="col" id="c3">
+    <h2>이력서와 포트폴리오</h2>
+    <div class="row">
+      <div class="seg" id="lang"><button data-v="ko" class="on">국문</button><button data-v="en">영문</button></div>
+      <label class="lf" style="width:150px"><span>파일 이름</span><input id="out" placeholder="예: my_resume"></label>
+      <button class="primary" id="build">만들기</button>
+      <span class="sub" id="bmsg"></span>
+    </div>
+    <div class="row" id="focusRow"><span class="sub">앞에 강조할 기술 분류(JD 가 요구하는 것)</span><div class="seg" id="focus"></div></div>
+    <div id="empty" class="scroll">
+      <b>이력서를 만드는 순서</b>
+      <ol class="steps"><li>왼쪽 후보에서 맞는 사실을 넣는다(없으면 가운데 초안에 직접 쓴다)</li>
+        <li>가운데에서 이름과 이메일을 채우고 문장을 다듬는다</li><li>만들기를 누른다. 이력서와 포트폴리오, 검사 결과가 여기 나온다</li></ol>
+    </div>
+    <div id="pages" class="scroll" hidden></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+// 화면 상태: 서버의 후보, 초안, 막는 빈칸. 글은 모두 textContent 로 넣는다(후보 글은 원자료에서 온 것이라 HTML 로 해석하지 않는다)
+let S = { candidates: [], draft: null, problems: [] }, kind = "all", stf = "all", lang = "ko", focus = new Set(), built = false;
+const KIND = { role: "직무", project: "과제", education: "학력", skill: "기술", paper: "논문", patent: "특허", award: "수상", certificate: "자격", other: "기타" };
+const STF = { all: "전체", "": "안 본 것", accepted: "넣음", rejected: "뺌" };
+const color = k => `var(--k-${({ patent: "paper", award: "paper", certificate: "paper" })[k] || (KIND[k] ? k : "other")})`;
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null && k !== "")); return e; };
+// 회사 이름 묶기(서버 review.org_key 와 같은 규칙): '(주)', '주식회사', 괄호 안, 공백을 뺀다
+const orgKey = s => (s || "").replace(/\(주\)|주식회사|\([^)]*\)/g, "").replace(/\s+/g, "").toLowerCase();
+
+async function api(path, body) {                     // 쓰는 요청은 JSON 본문(서버가 다른 출처와 폼 전송을 막는다)
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({ error: "서버 응답을 읽지 못했다" }));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), 3500); }
+function flashSaved() { const e = $("saved"); e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), 1200); }
+function setStatus() {
+  const bad = S.problems || [];
+  $("status").classList.toggle("bad", bad.length > 0);
+  $("status").lastChild.textContent = bad.length ? bad.join(", ") : "만들 수 있음";
+}
+
+function renderCands() {                              // 왼쪽: 찾기, 상태와 종류 거르기, 회사별 후보(같은 회사 다른 표기는 한 무리)
+  const q = $("q").value.trim().toLowerCase();
+  const match = c => (kind === "all" || c.kind === kind) && (stf === "all" || c.status === stf) &&
+    (!q || [c.org, c.title, c.statement, c.quote].join(" ").toLowerCase().includes(q));
+  const counts = {}, sc = { all: 0, "": 0, accepted: 0, rejected: 0 };
+  S.candidates.forEach(c => { counts[c.kind] = (counts[c.kind] || 0) + 1; sc.all++; sc[c.status || ""]++; });
+  const seg = (id, items, cur, set, col) => {
+    $(id).replaceChildren(...items.map(([k, label]) => {
+      const b = el("button", { className: k === cur ? "on" : "", textContent: label });
+      if (col && col(k)) b.style.color = col(k);
+      b.onclick = () => { set(k); renderCands(); };
+      return b;
+    }));
+  };
+  seg("st", Object.entries(STF).map(([k, v]) => [k, `${v} ${sc[k]}`]), stf, v => stf = v);
+  seg("kinds", [["all", "모든 종류"], ...Object.keys(KIND).filter(k => counts[k]).map(k => [k, `${KIND[k]} ${counts[k]}`])], kind, v => kind = v,
+      k => k === "all" ? "" : color(k));
+  const groups = new Map();                           // 회사 열쇠 -> [보이는 이름, 후보들]
+  for (const c of S.candidates.filter(match)) {
+    const k = orgKey(c.org) || "~";
+    if (!groups.has(k)) groups.set(k, [c.org || "소속 없음", []]);
+    groups.get(k)[1].push(c);
+  }
+  const box = $("cands"); box.replaceChildren();
+  // 소속 없는 후보는 맨 아래
+  for (const [k, [org, list]] of [...groups].sort((a, b) => (a[0] === "~") - (b[0] === "~"))) {
+    box.append(el("div", { className: "org", textContent: `${org}  ${list.length}` }));
+    for (const c of list) {
+      const yes = el("button", { className: "yes" + (c.status === "accepted" ? " on" : ""), textContent: "넣기" });
+      const no = el("button", { className: "no" + (c.status === "rejected" ? " on" : ""), textContent: "빼기" });
+      yes.onclick = () => act(c.cid, "accept"); no.onclick = () => act(c.cid, "reject");
+      const kd = el("span", { className: "kind", textContent: KIND[c.kind] || c.kind }); kd.style.color = color(c.kind);
+      box.append(el("div", { className: "cand " + c.status },
+        el("div", { className: "top" }, kd, el("span", { className: "title", textContent: c.title }), el("span", { className: "sub", textContent: c.period || "" })),
+        el("div", { textContent: c.statement }),
+        el("div", { className: "q", textContent: "원문: " + c.quote }),
+        el("div", { className: "acts" }, yes, no)));
+    }
+  }
+  $("ccount").textContent = S.candidates.length ? `${sc.accepted}개 넣음, ${sc[""]}개 안 봄` : "";
+  if (!S.candidates.length) box.append(el("div", { className: "sub", textContent: "아직 뽑은 후보가 없다. 원자료(이력서, 보고서, 슬라이드)에서 뽑은 사실이 여기 나온다. 없어도 가운데 초안에 직접 써서 만들 수 있다" }));
+  else if (!box.children.length) box.append(el("div", { className: "sub", textContent: "거른 조건에 맞는 후보가 없다" }));
+}
+
+// 초안 칸 하나. 칸마다 경로(data-path)를 달아 다시 그린 뒤에도 포커스를 되살린다. 칸을 벗어나면 저장
+function field(obj, key, path, ph, multi) {
+  const f = el(multi ? "textarea" : "input", { value: obj[key] ?? "", placeholder: ph || "" });
+  f.dataset.path = path;
+  f.onchange = () => { obj[key] = f.value; save(false); };
+  return f;
+}
+const lf = (label, input) => el("label", { className: "lf" }, el("span", { textContent: label }), input);
+const xbtn = (title, fn) => { const b = el("button", { className: "x", textContent: "×", title }); b.setAttribute("aria-label", title); b.onclick = fn; return b; };
+const addbtn = (label, fn) => { const b = el("button", { className: "add", textContent: "+ " + label }); b.onclick = fn; return b; };
+
+function renderDraft() {                              // 가운데: 사람, 요약, 경력과 과제, 기술, 학력, 목록 절
+  const d = S.draft, box = $("draft");
+  const keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.path : null; // 포커스 칸
+  const top = box.scrollTop;
+  box.replaceChildren();
+  d.summary.intro ||= { ko: "", en: "" };
+  box.append(el("div", { className: "grid" },
+    el("label", { textContent: "이름" }), field(d.person, "name", "p.name", "예: 홍길동"),
+    el("label", { textContent: "영문 이름" }), field(d.person, "name_en", "p.name_en", "예: Hong, Gildong"),
+    el("label", { textContent: "이메일" }), field(d.person, "email", "p.email", "예: me@example.com"),
+    el("label", { textContent: "전화" }), field(d.person, "phone", "p.phone", "예: 010-0000-0000"),
+    el("label", { textContent: "한 줄 정체성" }), field(d.person, "tagline", "p.tagline", "예: BACKEND PLATFORM ENGINEER"),
+    el("label", { textContent: "머리 문장" }), field(d.summary, "headline", "s.headline", "예: 결제 백엔드와 배포 플랫폼을 설계하고 운영"),
+    el("label", { textContent: "소개(국문)" }), field(d.summary.intro, "ko", "s.ko", "두세 문장", true),
+    el("label", { textContent: "소개(영문)" }), field(d.summary.intro, "en", "s.en", "영문판에 쓸 때만", true)));
+  box.append(el("div", { className: "org" }, "경력", addbtn("경력 더하기", () => { d.roles.push({ org: "", title: "", dept: "", place: "", start: "", end: "", projects: [] }); save(true); })));
+  d.roles.forEach((r, ri) => {
+    const projs = r.projects.map((p, pi) => el("div", { className: "proj" },
+      el("div", { className: "ph" }, lf("과제", field(p, "title", `r${ri}.p${pi}.title`, "예: 결제 승인 서비스 재설계")),
+        lf("기간", field(p, "period", `r${ri}.p${pi}.period`, "예: 2023.01 ~ 2023.09")),
+        xbtn("과제 지우기", () => { r.projects.splice(pi, 1); save(true); })),
+      lf("한두 문장(강조할 구절은 ==구절== 로 감싼다)", field(p, "summary", `r${ri}.p${pi}.summary`, "무엇을 했고 무엇이 달라졌나", true))));
+    const now = el("input", { type: "checkbox", checked: r.end === null, style: "width:auto;box-shadow:none" });
+    now.onchange = () => { r.end = now.checked ? null : ""; save(true); };
+    box.append(el("div", { className: "box" },
+      el("div", { className: "row4" }, lf("회사", field(r, "org", `r${ri}.org`, "예: 알파페이")), lf("직무", field(r, "title", `r${ri}.title`, "예: 백엔드 엔지니어")),
+        lf("시작", field(r, "start", `r${ri}.start`, "2022.03")),
+        r.end === null ? lf("끝", el("input", { value: "재직 중", disabled: true })) : lf("끝", field(r, "end", `r${ri}.end`, "모르면 비움")),
+        xbtn("경력 지우기", () => { if (confirm(`'${r.org || "이 경력"}' 과 과제 ${r.projects.length}개를 지울까요?`)) { d.roles.splice(ri, 1); save(true); } })),
+      el("label", { className: "sub", style: "display:flex;gap:6px;align-items:center;margin-top:6px" }, now, "지금 다니는 곳"),
+      el("div", { className: "row2" }, lf("부서", field(r, "dept", `r${ri}.dept`, "예: 결제플랫폼팀")), lf("근무지", field(r, "place", `r${ri}.place`, "예: 서울"))),
+      ...projs,
+      el("div", { style: "margin:8px 0 0 10px" }, addbtn("과제 더하기", () => { r.projects.push({ id: "m" + Date.now(), title: "", period: "", summary: "" }); save(true); }))));
+  });
+  box.append(el("div", { className: "org" }, "보유기술", addbtn("분류 더하기", () => { d.skills.push({ category: "", items: [] }); save(true); })));
+  d.skills.forEach((s, si) => {
+    const items = el("input", { value: s.items.join(", "), placeholder: "쉼표로 나눈다" });
+    items.dataset.path = `k${si}.items`;
+    items.onchange = () => { s.items = items.value.split(",").map(x => x.trim()).filter(Boolean); save(false); };
+    box.append(el("div", { className: "skill" }, field(s, "category", `k${si}.cat`, "분류"), items, xbtn("분류 지우기", () => { d.skills.splice(si, 1); save(true); })));
+  });
+  box.append(el("div", { className: "org" }, "학력", addbtn("학력 더하기", () => { d.education.push({ school: "", major: "", degree: "", start: "", end: "" }); save(true); })));
+  d.education.forEach((e, ei) => box.append(el("div", { className: "box edu" },
+    lf("학교", field(e, "school", `e${ei}.school`)), lf("전공", field(e, "major", `e${ei}.major`)), lf("학위", field(e, "degree", `e${ei}.degree`, "예: 학사")),
+    lf("시작", field(e, "start", `e${ei}.start`, "2013.03")), lf("끝", field(e, "end", `e${ei}.end`, "2019.02")),
+    xbtn("학력 지우기", () => { d.education.splice(ei, 1); save(true); }))));
+  box.append(el("div", { className: "org" }, "자격, 수상, 논문 같은 목록", addbtn("목록 더하기", () => { d.sections.push({ title: "", items: [""] }); save(true); })));
+  d.sections.forEach((s, si) => {
+    box.append(el("div", { className: "box" },
+      el("div", { className: "item" }, lf("목록 이름", field(s, "title", `t${si}.title`, "예: 자격증")), xbtn("목록 지우기", () => { d.sections.splice(si, 1); save(true); })),
+      ...s.items.map((_, ii) => el("div", { className: "item" }, field(s.items, ii, `t${si}.i${ii}`, "항목 하나"),
+        xbtn("항목 지우기", () => { s.items.splice(ii, 1); save(true); }))),
+      addbtn("항목 더하기", () => { s.items.push(""); save(true); })));
+  });
+  box.scrollTop = top;
+  if (keep) { const f = box.querySelector(`[data-path="${keep}"]`); if (f) f.focus({ preventScroll: true }); }
+}
+
+function renderFocus() {                              // 오른쪽: JD 앞 층으로 둘 기술 분류(분류가 없으면 줄을 숨긴다)
+  const cats = S.draft.skills.map(s => s.category).filter(Boolean);
+  $("focusRow").hidden = !cats.length;
+  [...focus].forEach(f => { if (!cats.includes(f)) focus.delete(f); });   // 지운 분류는 고른 목록에서도
+  $("focus").replaceChildren(...cats.map(c => {
+    const b = el("button", { className: focus.has(c) ? "on" : "", textContent: c });
+    b.onclick = () => { focus.has(c) ? focus.delete(c) : focus.add(c); renderFocus(); markStale(); };
+    return b;
+  }));
+}
+
+function markStale() { if (!$("pages").hidden) $("pages").classList.add("stale"); }   // 고친 뒤 다시 만들지 않은 미리보기
+function render() { renderCands(); renderDraft(); renderFocus(); setStatus(); }
+
+async function load() {
+  S = await api("/api/state");
+  const j = S.job || {};                               // 마지막 설정과 결과를 그대로 되살린다
+  if (j.out) $("out").value = j.out;
+  if (j.lang) setLang(j.lang);
+  (j.skillsFocus || []).forEach(f => focus.add(f));
+  render();
+  if (S.last_pdf) showResult({ pdf: S.last_pdf, images: S.last_images, deck: S.last_deck, issues: S.last_issues });
+}
+async function act(cid, action) {
+  try {
+    S = await api("/api/candidate", { cid, action }); render(); markStale();
+    if (S.note) toast(S.note);
+  } catch (e) { toast("실패: " + e.message); }
+}
+// 저장. 구조가 바뀌지 않은 고침(칸 글)은 초안을 다시 그리지 않는다(Tab 으로 넘어간 칸의 포커스와 친 글이 사라졌다)
+let saving = Promise.resolve();
+function save(structural) {
+  saving = saving.then(async () => {                   // 저장은 차례로(앞 저장이 끝나기 전에 다음 칸을 고쳐도 순서가 섞이지 않게)
+    try {
+      const before = S.draft.roles.length;
+      const res = await api("/api/draft", { draft: S.draft });
+      S.problems = res.problems; S.candidates = res.candidates;
+      if (structural || res.draft.roles.length !== before) { S.draft = res.draft; renderDraft(); }  // 회사가 합쳐졌거나 항목을 더하고 지움
+      renderCands(); renderFocus(); setStatus(); flashSaved(); markStale();
+      $("bmsg").querySelector(".warn") && $("bmsg").replaceChildren();          // 지난 실패 문구는 지운다
+    } catch (e) { toast("저장 실패: " + e.message); }
+  });
+  return saving;
+}
+function setLang(v) { lang = v; [...$("lang").children].forEach(b => b.classList.toggle("on", b.dataset.v === lang)); }
+$("lang").onclick = e => { if (e.target.dataset.v) { setLang(e.target.dataset.v); markStale(); } };
+$("q").oninput = () => renderCands();
+$("status").onclick = () => {                         // 채울 칸으로 간다
+  const first = { "이름을 채워 주세요": "p.name", "이메일을 채워 주세요": "p.email" }[S.problems[0]];
+  if (first) { showTab("c2"); const f = document.querySelector(`[data-path="${first}"]`); if (f) f.focus(); }
+  else if (S.problems.length) showTab("c1");
+};
+function showTab(id) {                                // 좁은 화면의 탭
+  document.querySelectorAll("section.col").forEach(s => s.classList.toggle("show", s.id === id));
+  [...$("tabs").children].forEach(b => b.classList.toggle("on", b.dataset.c === id));
+}
+$("tabs").onclick = e => { if (e.target.dataset.c) showTab(e.target.dataset.c); };
+
+function showResult(r) {                              // 쪽 그림을 쌓고 PDF 는 링크로(헤드리스 브라우저도 그린다)
+  $("empty").hidden = true; $("pages").hidden = false; $("pages").classList.remove("stale");
+  const t = Date.now();                                 // 새 파일을 다시 읽게
+  const issues = r.issues;
+  const list = issues && issues.length ? el("div", { className: "card-issues" }, el("b", { className: "warn", textContent: `검사에서 ${issues.length}건` }),
+    ...issues.map(i => el("div", { className: "sub", textContent: "· " + i }))) : null;
+  $("pages").replaceChildren(el("div", { className: "stale-note", textContent: "고친 뒤 아직 다시 만들지 않았다. 만들기를 누르면 바뀐다" }),
+    ...[list, ...(r.images || []).map(src => el("img", { src: src + "?t=" + t, alt: "쪽" }))].filter(Boolean));
+  $("bmsg").replaceChildren(el("a", { href: r.pdf + "?t=" + t, target: "_blank", textContent: "이력서 PDF" }),
+    r.deck ? "  " : "", r.deck ? el("a", { href: r.deck + "?t=" + t, target: "_blank", textContent: "포트폴리오 PDF" }) : "",
+    issues ? el("span", { className: issues.length ? "warn" : "sub", textContent: issues.length ? `  검사 ${issues.length}건` : "  검사 통과" }) : "");
+}
+$("build").onclick = async () => {
+  const b = $("build");
+  b.disabled = true; b.textContent = "만드는 중";
+  try {
+    await saving;                                       // 고치던 칸이 저장된 뒤에 만든다
+    const r = await api("/api/build", { out: $("out").value || "draft_resume", lang, skillsFocus: focus.size ? [...focus] : null });
+    built = true; showResult(r);
+  } catch (e) { $("bmsg").replaceChildren(el("span", { className: "warn", textContent: "만들지 못했다: " + e.message })); }
+  finally { b.disabled = false; b.textContent = "만들기"; }
+};
+addEventListener("scroll", () => document.querySelector("header").classList.toggle("scrolled", scrollY > 4), { passive: true });
+load().catch(e => { $("status").classList.add("bad"); $("status").lastChild.textContent = "서버에 닿지 못했다: " + e.message; });
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+ "_comment": "블라인드판(RESUME_BLIND=1) 가림 표. 가릴 회사, 고객사, 연락처를 mask 에 정규식으로 적는다. 비어 있으면 아무것도 가리지 않는다",
+ "mask": [],
+ "mask_fill": "8B1A1A",
+ "leak": [],
+ "contacts_unlink": [],
+ "logo_mask": {},
+ "footer": {
+  "ko": "블라인드 버전",
+  "en": "Blind version"
+ },
+ "mark_fill": "8B1A1A",
+ "banner": {
+  "ko": [
+   "블라인드",
+   "이름과 연락처를 가린 판"
+  ],
+  "en": [
+   "BLIND",
+   "Name and contacts masked"
+  ]
+ },
+ "mask_whole": []
+}

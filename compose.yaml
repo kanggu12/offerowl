@@ -1,0 +1,26 @@
+# 확인 화면(src/ui/server.py, 2026-10-29). 조판 이미지(Dockerfile)를 그대로 쓴다.
+#   docker compose up -d ui     http://127.0.0.1:8791
+#   docker compose down
+# 이 PC 밖에서는 열리지 않게 127.0.0.1 에만 연다. 저절로 다시 뜨지 않는다(restart: "no", WSL 도구 규칙)
+services:
+  ui:
+    build: .
+    image: offerowl:ui
+    command: ["bash", "-c", "bash src/fonts.sh >/dev/null 2>&1; exec python3 src/ui/server.py"]
+    working_dir: /work
+    # 저장소 파일 주인과 같은 사용자(이 PC 는 root). 다른 PC 는 RESUME_UID=$(id -u) RESUME_GID=$(id -g) docker compose up -d ui
+    user: "${RESUME_UID:-0}:${RESUME_GID:-0}"
+    environment:
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - .:/work
+      - ../resume-assets:/resume-assets:ro
+    ports:
+      - "127.0.0.1:8791:8791"
+    mem_limit: 2g
+    cpus: 2
+    restart: "no"
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "2" }

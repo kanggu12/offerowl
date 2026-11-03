@@ -1,0 +1,44 @@
+{
+ "_comment": [
+  "이력서 색 묶음(layout.js가 읽는다). 강조색 하나만 쓰고 본문 글자는 어느 묶음이든 회색 계열 그대로다. RESUME_THEME로 고르고, RESUME_THEME_FILE로 묶음을 더하거나 덮는다.",
+  "navy는 2026-10-13 '색 표현 좀 잘 해보고' 에 고른 묶음: 구조는 짙은 남색, 작은 강조는 밝은 청색 하나, 바탕 틴트는 같은 청색 계열의 아주 옅은 두 단계. 포트폴리오 theme.css와 같은 색이어야 한다(check_form_parity.py)",
+  "칸: nameFill 이름 칸 바탕, nameText 이름 글자, sec 절 제목, rule 선, band 띠 바탕, bandText 띠 글자, head 표 머리 바탕, headText 표 머리 글자, key 표 첫 열, acc 강조, acc2 작은 강조(없으면 acc)"
+ ],
+ "mono": {
+  "nameFill": "E4E4E4",
+  "nameText": "1F1F1F",
+  "sec": "1F1F1F",
+  "rule": "B8B8B8",
+  "band": "EDEDED",
+  "bandText": "1F1F1F",
+  "head": "DCDCDC",
+  "headText": "1F1F1F",
+  "key": "F2F2F2",
+  "acc": "1F1F1F"
+ },
+ "navy": {
+  "nameFill": "1B2E4B",
+  "nameText": "FFFFFF",
+  "sec": "1B2E4B",
+  "rule": "C9D4E3",
+  "band": "EEF3F9",
+  "bandText": "1B2E4B",
+  "head": "1B2E4B",
+  "headText": "FFFFFF",
+  "key": "F5F8FC",
+  "acc": "1B2E4B",
+  "acc2": "2F6EBA"
+ },
+ "teal": {
+  "nameFill": "1D5C63",
+  "nameText": "FFFFFF",
+  "sec": "1D5C63",
+  "rule": "1D5C63",
+  "band": "E6F0F0",
+  "bandText": "1D5C63",
+  "head": "1D5C63",
+  "headText": "FFFFFF",
+  "key": "EEF5F5",
+  "acc": "1D5C63"
+ }
+}
