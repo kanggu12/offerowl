@@ -1,8 +1,9 @@
 # Interview kit
 
-The interview kit turns a job's scene files into a search view you keep open during the interview, and checks those
-scenes before you rely on them. It is the "Interview kit" of [DESIGN.md](DESIGN.md) and closes phase 4 of
-[ROADMAP.md](ROADMAP.md). The code is the `src/interview/` package; the commands run through `src/interview/cli.py`.
+The interview kit turns a job's scene files into a search view you keep open during the interview, checks those
+scenes before you rely on them, and lets you practise them aloud beforehand. It is the "Interview kit" of
+[DESIGN.md](DESIGN.md) and closes phase 4 of [ROADMAP.md](ROADMAP.md). The code is the `src/interview/` package; the
+commands run through `src/interview/cli.py`.
 
 ```bash
 python3 src/interview/cli.py serve --job <workspace>/jobs/<job>          # the search view on http://127.0.0.1:8796
@@ -11,16 +12,18 @@ python3 src/interview/cli.py cards --job <workspace>/jobs/<job>          # card 
 python3 src/interview/cli.py eval  --job <workspace>/jobs/<job>          # search hit rate on the job's eval set
 python3 src/interview/cli.py plan  --job <workspace>/jobs/<job>          # question map
 python3 src/interview/cli.py draft --job <workspace>/jobs/<job>          # new scenes for planned questions (model)
-python3 src/interview/cli.py audit --job <workspace>/jobs/<job>          # posting coverage, and consistency with --consistency (model)
+python3 src/interview/cli.py audit --job <workspace>/jobs/<job>          # posting coverage and portfolio claims; consistency with --consistency (model)
+python3 src/interview/cli.py cue   --job <workspace>/jobs/<job>          # printable cue cards
 ```
 
 `--job` takes the job folder or its `interview/` folder. Every command also takes `--kit` (a kit.json kept somewhere
 else), `--workspace`, `--profile` and `--out`. Messages are in Korean or English: `OFFEROWL_LANG=ko|en`, else the
 kit's `ui`, else Korean (the kit is written for Korean speakers who interview in English).
 
-Only `cards` and `eval` need a browser (Playwright with Chromium: `pip install playwright && python3 -m playwright
-install chromium`). Only `draft`, `audit --consistency` and `plan --phrase` call a model. Everything else uses the
-Python standard library.
+Only `cards`, `eval` and `cue --pdf` need a browser (Playwright with Chromium: `pip install playwright && python3 -m
+playwright install chromium`). Only `draft`, `audit --consistency`, `audit --judge`, `plan --phrase` and practice
+mode with an agent call a model. Practice mode transcribes speech only when faster-whisper is installed. Everything
+else uses the Python standard library.
 
 ## The workspace
 
@@ -32,7 +35,8 @@ jobs/<job>/posting.md         the posting
 jobs/<job>/research/*.md      company research notes
 jobs/<job>/submitted/         the resume and portfolio that were sent (text, markdown or PDF)
 jobs/<job>/interview/         scene files (*.md), kit.json, alts.json, eval_questions.json
-out/interview/<job>/          what the commands write: plan, drafts, audit, eval and card results
+out/interview/<job>/          what the commands write: plan, drafts, audit, eval and card results, cue cards, and
+                              practice/ (one file per practice session) and model_cache/ (the audit's model answers)
 ```
 
 Nothing is written into the job folder: every output goes to `--out`, by default `<workspace>/out/interview/<job>`.
@@ -88,7 +92,7 @@ Every key is optional.
 | `research` | `research/*.md` | company research for the question map |
 | `grow_skip` | none | ids or section letters left out of the length-growth rule |
 | `draft_sections` | `posting P, resume R, portfolio F, term Q, behavioral D, company C, opening O` | the section letter a drafted scene of each kind joins |
-| `coverage` | `{"strong": 0.6, "weak": 0.3}` | coverage thresholds |
+| `coverage` | `{"strong": 0.6, "weak": 0.3, "spoken": true, "strong_roles": ["scenes", "deep"]}` | coverage thresholds; whether a scene is measured on what it says only, and the roles that can rate a line strong |
 | `size_queries` | first, middle and last eval question | the three searches of `cards --sizes` |
 
 `alts.json` maps an item id to other ways the question may be asked. `eval_questions.json` is
@@ -132,6 +136,68 @@ blends similarity into the ranking. Without `--model` there is no switch.
 
 The server listens on 127.0.0.1 only and refuses requests whose Host header names another address. In a container,
 use `--host 0.0.0.0` and publish the port to 127.0.0.1 only.
+
+On a window 720 pixels wide or less (a phone) the same page changes shape: the question box takes its own row under
+the keys, the tabs scroll sideways, the contents are one column, and the answers are one column that scrolls down
+instead of screens that slide sideways, a size larger. Wider windows keep the board as it was: the phone rule never
+applies at the sizes `cards` and `eval` measure by default, and `cards --size 390x844` measures every card in the
+phone layout.
+
+## Practice mode
+
+The 연습 (Practice) key in the bar, or the page's address with `#practice` (the panel links there), opens a mock
+interview. It is for practice only: the microphone is used only between Record and Stop, the feedback and your own
+script appear only after you answer, and nothing listens to or suggests anything during a real interview.
+
+- **Questions.** The question map (`plan`, built when practice first opens) gives the topics an interviewer has in
+  front of them. Every topic a scene covers becomes one question, one per scene, the kinds taken in turn (posting,
+  resume, portfolio, behavioral and company by default; openings and terms on request). Without an agent the
+  question is the scene's own first interviewer line and the follow-ups are its later interviewer lines (the fixed
+  list). With an agent, one call per session (`src/llm.py run()`) phrases the questions as an interviewer would, and
+  one call per answer asks a follow-up about what you actually said, in English whatever language the agent usually
+  answers you in; a follow-up that comes back in another language gives way to the scene's own.
+- **Answers.** Record answers aloud (the browser's MediaRecorder) or type them. A recording is transcribed on this
+  PC when faster-whisper is installed (below); otherwise its time and pauses are still measured and you type what you
+  said. You can play the recording back in the tab; it is never saved.
+- **Feedback, without a model,** compared with the scene's answer for that turn and with the job's evidence:
+  - length: words against the scene's (short under 60 percent, long over 150 percent), and for a spoken answer its
+    time against the scene spoken at 140 words a minute, and your own rate;
+  - long pauses: silences of 2.5 seconds or more inside the answer, from the speech model's word times, else from the
+    microphone level the page records every 50 ms;
+  - fillers: the style pack's `fillers` list (um, uh, you know, ...; "like" only between commas, "kind of" not after
+    "what"), with their rate a minute;
+  - departures from your facts: a number changed against the same unit in the scene ("5 minutes" where it says 4,
+    number words read as digits), numbers and names found neither in the scene nor in the evidence, and claims
+    stronger than the scene's ("I led" where the scene gives the work to the team, a colleague or a proposal). With
+    an agent, the follow-up call also lists departures; each is kept only when both of its quotes are found;
+  - the key phrase: the scene's `==key phrase==` for that turn, landed when 60 percent of its words were said.
+- **Timer and sessions.** The pane shows the session's clock and the answer's clock. Each session is kept on this PC
+  as `<out>/practice/<id>.json` (every turn, its feedback and a summary: answers, time, mean length, long pauses,
+  fillers, departures, key phrases landed); only the newest 500 files are kept. The setup screen lists the recent
+  sessions, and the summary links to the session's cue cards.
+
+| Setting | Meaning |
+|---|---|
+| `serve --backend` | the agent for practice (default: `OFFEROWL_LLM`, else the signed-in Claude Code CLI); `none` keeps to the fixed list |
+| `OFFEROWL_STT_PYTHON` | a Python that has faster-whisper (default: the one running the server) |
+| `OFFEROWL_WHISPER_MODEL` | model size or folder, default `base` (`small` is slower and more accurate) |
+| `OFFEROWL_WHISPER_THREADS` | CPU threads for a transcription, default 4 |
+| `OFFEROWL_WHISPER_DOWNLOAD=1` | allow one download of the model; without it only a model already on this PC is used |
+
+The speech model never runs inside the server: each recording is decoded by `src/interview/transcribe.py` in its own
+process at a lower priority, because a process holding the model's native threads must not start other programs, and
+the server starts the agent's CLI. Recording needs a page the browser trusts with the microphone, which on a phone
+means the page reached as `127.0.0.1` (for example through `adb reverse tcp:8796 tcp:8796`) or over HTTPS; typed
+answers work on any page the server answers.
+
+## Cue cards
+
+`/cue` on the search view (`?ids=A1,B2`, `?sec=A,B`, `?roles=scenes,deep`) and the `cue` command print one scene per
+card: the title, each interviewer line small and grey, my lines at full size with `**stress**` in bold, the
+`==key phrase==` on the yellow highlighter, a faint mark for each breath and a new line for each sentence mark, and the
+해석 under each of my lines in small type. Cards flow in two columns on A4 with dashed edges to cut along, and a card
+breaks only when it is longer than a page; on a phone the page is one column. `cue --pdf` prints the page to
+`cue_cards.pdf` with Playwright.
 
 ## Checks
 
@@ -190,15 +256,107 @@ a scene file.
 
 ## Audits (`audit`)
 
-Coverage rates every posting line: a term counts when an item uses the word, a synonym, or (for a Korean word) all its
-syllable pairs, and an item is about the line when a term is in its title, key line or phrasings. Strong: an item uses
-at least 60 percent of the line's terms and is about it; weak: an item uses at least 30 percent; none: no item does.
-The covering items and their shares are listed.
+`audit` writes `audit.json` and `audit.md` (and `recall.json` with `--key`) to the output folder.
 
-`audit --consistency` compares each scene's English with the submitted resume and portfolio: the closest lines and
-pages go with each scene, a few scenes per model call, and the model lists disagreements (numbers, dates, scope,
-names, claims) with an exact quote from each side. A flag is kept only when both quotes are found in the texts; the
-others are counted as dropped. `--ids` and `--limit` keep the calls few. Results go to `audit.json` and `audit.md`.
+**Posting coverage** (no model) rates every posting line strong, weak or none (`src/interview/cover.py`). A term counts
+when an item uses the word, a synonym, or (for a Korean word) all its syllable pairs. Strong: a scene or a resume deep
+dive uses at least 60 percent of the line's terms and is about it (a term in its title, key line, first interviewer
+line or phrasings); weak: some item uses at least 30 percent; none: no item does. A scene is measured on what it says
+(titles, key line, dialogue in both languages), not on the writer's notes, which often quote the posting line they
+answer; and a "what is X" term entry can make a line weak but never strong, since a definition does not show you did
+the thing. `kit.json` `"coverage": {"spoken": false, "strong_roles": [...]}` restores the first version's rule.
+`--judge` adds one model call that reads each line with its closest scenes (the rule's covering scenes, then the
+closest by rare words) and says yes, partly or no: a strong line that no scene answers drops to weak, a weak line that
+a candidate answers rises to strong, and the judge's reasons go into the report.
+
+**Portfolio claims** (no model) list the lines of the portfolio an interviewer may ask about that no scene speaks to.
+The portfolio is read in reading order and cut into claims (a sentence, a badge or a label of two words or more). A
+claim is unanswered when it holds a phrase no scene or deep dive says: a number with its unit, where quantity words
+count as numbers and "1,000+" and "a thousand" are the same amount; a name; or two content words in a row. When the
+scenes give the same unit another amount ("Hundreds of researchers" against "dozens of researchers"), the claim says
+so and ranks higher. The rule ranks the claims by the rarity of what is missing and by their shape (badges and
+sentences before lists of tools) and lists the first 30. A portfolio holds many such claims (about a thousand on a
+32-page deck), and rarity alone does not tell a notable claim from an unusual pair of words, so `--judge` adds one
+call that reads every candidate and keeps the 20 an interviewer is most likely to ask about.
+
+**Consistency** (`--consistency`, model-assisted) compares each scene's English with the submitted resume and
+portfolio and with what the other scenes say:
+- The documents are read in reading order and cut into paragraphs; a short header (a company, a date line, a title)
+  stays with the paragraph it heads, because a date is only useful next to its name.
+- Each scene gets the paragraphs of each document and the other scenes' sentences that share its rarest words
+  (inverse document frequency over an inverted index, no model).
+- Scenes are ranked by risk: how often the scene limits its own scope ("already existed", "a colleague's", "stayed a
+  proposal"), claims in the first person ("I founded", "I ported"), gives dates or titles, and how closely it touches
+  the documents. `--calls N` sends only the N riskiest batches of 12 scenes; without it every scene that touches the
+  documents goes, four to a call.
+- The model lists disagreements of number, date, title, scope, claim or name with the documents or with another scene,
+  quoting both sides exactly. A flag is kept only when both quotes are found in the texts (the other scene's lines for
+  a scene-to-scene flag); the others are counted as dropped. `--ids` and `--limit` narrow the scenes.
+
+Every model answer of an audit is kept in `<out>/model_cache/` under a hash of the backend, the task and the prompt,
+so a rerun over the same scenes asks the model nothing again (the newest 400 answers are kept; delete the folder to
+ask afresh).
+
+## Answer keys
+
+`audit --key <file>` scores the audit against a person's own audit of the same kit:
+
+```json
+{
+ "coverage_gaps": [{"posting_line": "Terraform and infrastructure as code", "expect": "none"}],
+ "resume_contradictions": [{"id": "R2", "what": "the scene says ..., the resume says ..."}],
+ "portfolio_contradictions": [{"id": "R1", "what": "the scene says about 5 minutes, the portfolio says 4"}],
+ "portfolio_claims_without_answer": ["shown at the engineering day"]
+}
+```
+
+- A coverage gap is found when the audit rates the same posting line (60 percent of its words) weak or none.
+- A contradiction is found when a kept flag is on the same scene and is about the same problem: its quotes and reason
+  share at least two content words with the key's description. The document a flag quotes does not decide it, since a
+  person may file under the resume what the model shows from the portfolio. Flags on the same scene about another
+  problem are counted beside it as `same_scene`.
+- A claim is found when a listed claim holds at least half of the phrase's words, two of them for a phrase of two
+  words or more, and one of its names or numbers when it has any.
+- Recall is the share of the key's items found; precision is the share of the audit's findings (weak or none lines,
+  kept flags and listed claims) that match a key item. A key is one person's list, so precision against it counts real
+  findings the person did not list as misses.
+
+### Measured against a person's audit
+
+The scenes of one job were audited by hand (posting coverage, resume and
+portfolio consistency, portfolio claims without an answer) and fixed them; the copy before the fixes and the 30
+findings of that audit are the answer key. The kit holds 635 items, 588 of them scenes, 26 posting lines, a 6-page
+resume and a 32-page portfolio. The audit ran with `--judge --consistency --calls 9 --key`: 11 model calls (2 judges,
+9 consistency batches) of the signed-in Claude Code CLI, 244 seconds of model time in all.
+
+| Part | Key | First version | Found (matcher) | Found (read) | Audit findings | Of them in the key |
+|---|---|---|---|---|---|---|
+| Posting coverage gaps | 4 | 0 | 2 | 2 | 17 lines weak or none | 2 |
+| Resume contradictions | 12 | at most 3 | 8 | 7 | 29 kept flags, 0 dropped (both kinds) | 12 (10 by reading) |
+| Portfolio contradictions | 4 | at most 1 | 3 | 3 | | |
+| Portfolio claims without an answer | 10 | 0 (no such check) | 5 | 5 | 20 listed | 6 |
+| **All** | **30** | **at most 4 (13%)** | **18 (60%)** | **17 (57%)** | **66** | **20 (30%)** |
+
+- **First version.** Its coverage rule rated all four key lines strong. It had no portfolio claims check. Its
+  consistency pass sends scenes in file order, four to a call, so nine calls reach 36 scenes, of which 3 are among the
+  15 scenes the key names (they carry 4 of its items); the new risk order puts 14 of the 15 in its first 96 scenes
+  and all 15 in its first 108.
+- **Read.** The matcher counts one resume contradiction that reading does not: the flag on that scene is a real
+  disagreement (the resume ends the work a month before the scene does) but not the one the key describes.
+- **Precision by reading.** Of the 29 kept flags, 26 are real disagreements a careful reader would want to know
+  about, and 3 are not (two flags on one pair of scenes about "a switch" against "switches", and one quote that is
+  right in its own context). Ten of the 26 are the key's problems; the other 16 include the same resume claim
+  contradicted in four more scenes than the one the key names.
+- **Coverage.** Two of the four key lines are answered in this copy by scenes that first appear in it (they are absent
+  from the copy saved an hour earlier); the judge reads both as answered. With those scenes removed, the stricter rule
+  alone rates all four key lines weak.
+- **Not found:** two resume contradictions whose document side never reached the model (one project is named only
+  in the interviewer's question, and paragraphs are matched on my lines; the other claim sits in the resume's project
+  table, which splits apart in reading order), two scenes flagged for another problem, one portfolio contradiction
+  about where a measurement was made, and five portfolio claims, among them two numbers that disagree across two
+  badges and a table of requests.
+- **In-sample.** The risk signals, the prompts and the claims rule were written while looking at this key, so these
+  are in-sample numbers. A second person's key on another job would measure them out of sample.
 
 ## Models
 
@@ -210,15 +368,19 @@ with its sizes only, never its text (`output/_llm/calls.jsonl`).
 
 `examples/interview/` is a fictional workspace: the person of `examples/sample_ko.json` applying for a fictional
 platform job at a fictional company. It has a posting, research notes, a submitted resume and portfolio as text, three
-stories, a style pack, 15 scenes in three files, phrasings and a 15-question eval set. One scene (R1) says a rollback
-took "about 5" minutes where the portfolio says 4, so that `check --strict` and `audit --consistency` have something
-to find.
+stories, a style pack, 15 scenes in three files, phrasings, a 15-question eval set and an answer key
+(`expected_findings.json`). One scene (R1) says a rollback took "about 5" minutes where the portfolio says 4, so that
+`check --strict` and `audit --consistency` have something to find, and one portfolio line (the engineering day) is
+answered by no scene, for the portfolio claims.
 
 ```bash
 python3 src/interview/cli.py serve --job examples/interview/jobs/gamma-platform
 python3 src/interview/cli.py check --job examples/interview/jobs/gamma-platform
 python3 src/interview/cli.py plan  --job examples/interview/jobs/gamma-platform --out /tmp/iv   # --out keeps outputs out of the repository
-python3 -m pytest tests/interview          # no model, no browser
+python3 src/interview/cli.py audit --job examples/interview/jobs/gamma-platform --out /tmp/iv \
+        --key examples/interview/jobs/gamma-platform/expected_findings.json                       # coverage and claims scored, no model
+python3 src/interview/cli.py cue   --job examples/interview/jobs/gamma-platform --sec A --out /tmp/iv
+python3 -m pytest tests/interview          # no model, no browser, no speech model
 ```
 
 ## Relation to the private kit

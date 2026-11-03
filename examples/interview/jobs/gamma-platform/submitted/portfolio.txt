@@ -13,7 +13,8 @@ What I did: moved every team to one Argo CD application pattern, kept the Helm v
 repository, and made two approvals a rule before merge.
 Flow: a pull request changes the Helm values, two people approve, Argo CD syncs staging first and checks its state,
 and only an approved version is synced to production. Rollback is one step from the history screen.
-Result: the settings for each environment sit in one repository and every change is reviewed.Order event pipeline
+Result: the settings for each environment sit in one repository and every change is reviewed.
+The pattern was shown at the company engineering day as the reference setup (fictional example).Order event pipeline
 Beta Commerce, 2020.03 - 2021.04
 Problem: settlement and notifications called the order service directly, so one failure spread to the others.
 What I did: published every order status change as a Kafka event. Settlement and notifications consume the same

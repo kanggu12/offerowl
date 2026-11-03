@@ -176,28 +176,40 @@ class Job:
                 out.append(f)  # kept in its first place
         return out
 
+    def out_path(self, override=None):
+        """Where generated files go, without creating the folder (the server names it at start and writes later)."""
+        if override:  # the command line decides
+            return pathlib.Path(override).expanduser().resolve()  # resolved like the other user paths
+        if self.workspace:  # the workspace's output area
+            return self.workspace / "out" / "interview" / self.name  # one folder per job
+        return self.interview / "out"  # a bare job folder: next to the scenes
+
     def out_dir(self, override=None):
         """Where generated files go: --out, else <workspace>/out/interview/<job>, else <job>/interview/out."""
-        if override:  # the command line decides
-            p = pathlib.Path(override).expanduser().resolve()  # resolved like the other user paths
-        elif self.workspace:  # the workspace's output area
-            p = self.workspace / "out" / "interview" / self.name  # one folder per job
-        else:  # a bare job folder
-            p = self.interview / "out"  # next to the scenes
+        p = self.out_path(override)  # the same rule as out_path
         p.mkdir(parents=True, exist_ok=True)  # created on first use
         return p
 
 
-def read_text(path):
-    """Text of a material file; PDFs go through pdftotext when it is installed."""
+_PDF = {}  # (path, size, change time, layout) -> text: a PDF is converted once per run
+
+
+def read_text(path, layout=True):
+    """Text of a material file; PDFs go through pdftotext when it is installed. layout=True keeps the columns side by
+    side (the page shape the plan reads); layout=False gives reading order, where a sentence stays whole (the audit)."""
     p = pathlib.Path(path)  # accept str or Path
     if p.suffix.lower() == ".pdf":  # submitted documents are often PDFs
         import shutil  # is pdftotext there?
         import subprocess  # run it
         if not shutil.which("pdftotext"):  # no converter: the caller sees empty text and says so
             return ""
-        r = subprocess.run(["pdftotext", "-layout", str(p), "-"], capture_output=True, text=True, timeout=120)  # pages split by form feeds
-        return r.stdout if r.returncode == 0 else ""  # a failed conversion grounds nothing
+        st = p.stat()  # a changed file is converted again
+        key = (str(p.resolve()), st.st_size, st.st_mtime_ns, bool(layout))  # what the conversion depends on
+        if key not in _PDF:  # first time in this run
+            cmd = ["pdftotext"] + (["-layout"] if layout else []) + [str(p), "-"]  # pages split by form feeds in both modes
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)  # the conversion
+            _PDF[key] = r.stdout if r.returncode == 0 else ""  # a failed conversion grounds nothing
+        return _PDF[key]
     if p.suffix.lower() == ".json":  # the profile: every string value, one per line, so its facts read as text
         try:
             data = json.loads(p.read_text(encoding="utf-8"))  # the profile as data

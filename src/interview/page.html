@@ -152,7 +152,7 @@ b, strong { font-weight: 700; color: var(--ink); }
 .home svg { width: 16px; height: 16px; color: var(--ink); }
 .home:hover { border-color: var(--graphite); }
 .home:active { transform: translateY(1px); }
-body:not(.q) .home { background: var(--seg-on); border-color: var(--seg-on-line); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18); }  /* where you are: the key held down */
+body:not(.q) #home, body.practicing #practiceBtn { background: var(--seg-on); border-color: var(--seg-on-line); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18); }  /* where you are: the key held down */
 /* The question box: Classic's ask box, solid, its 1px edge the four pens' colours, a shadow under it */
 .search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; border-radius: 2px;
   border: 1px solid transparent;
@@ -359,6 +359,92 @@ mark.qm { color: inherit; background: none; text-decoration: underline; text-dec
   .seg button { padding: 1px 7px; }
   main { padding: 10px 12px; }
 }
+
+/* Practice mode: one column of Classic's paper in the middle of the desk. The board steps aside while it is open. */
+main.practicing { display: block; overflow-y: auto; }
+main.practicing #rank, main.practicing #cards { display: none; }
+.practice[hidden] { display: none; }
+.pr-wrap { max-width: 860px; margin: 0 auto; padding-bottom: 24px; font-size: 14px; }
+.pr-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.pr-head h2 { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -0.01em; }
+.pr-clock { font: 600 12.5px/1 var(--mono); color: var(--ink-2); }
+.pr-clock .lb { font: 600 11.5px/1 var(--sans); color: var(--graphite); }
+.pr-head .pr-clock:first-of-type { margin-left: auto; }
+.pr-only { margin: 6px 0 12px; padding: .5em .8em; border-radius: 2px; font-size: 12.5px; color: var(--ink-2); background: color-mix(in srgb, var(--warn-tone) 13%, transparent); }
+.pr-err { margin: 0 0 10px; padding: .5em .8em; border-radius: 2px; color: var(--ink); background: color-mix(in srgb, var(--pen-red) 14%, transparent); }
+.pr-card { position: relative; margin: 0 0 12px; padding: 16px 18px; border-radius: 2px; border: 1px solid var(--glass-line); background-color: var(--card-fill);
+  background-image: var(--page-sheen), var(--grain); background-size: auto, 220px 220px; box-shadow: var(--page-shadow); }
+.pr-card h3, .pr-scene h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 750; }
+.pr-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
+.pr-lab { flex: none; width: 92px; font-size: 12.5px; font-weight: 700; color: var(--graphite); }
+.pr-kinds { flex-wrap: wrap; }
+.pr-sw { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+.pr-dim { color: var(--graphite); font-size: 12.5px; }
+.pr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
+.pr-key { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; cursor: pointer; text-decoration: none; color: var(--ink);
+  border: 1px solid var(--key-line); border-radius: 5px; background: var(--key-fill); box-shadow: var(--key-shadow); font-size: 13.5px; font-weight: 650; }
+.pr-key svg { width: 16px; height: 16px; }
+.pr-key:hover { border-color: var(--graphite); }
+.pr-key:active { transform: translateY(1px); }
+.pr-key[disabled] { opacity: .5; cursor: default; transform: none; }
+.pr-key.pr-go { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.pr-stop .pr-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pen-red); animation: blink 1s ease-in-out infinite; }
+.pr-meter { display: inline-block; width: 120px; height: 6px; border-radius: 3px; background: var(--well); overflow: hidden; }
+.pr-meter span { display: block; height: 100%; width: 0; background: var(--ok); transition: width .05s linear; }
+.pr-qhead { display: flex; gap: 6px; margin-bottom: 8px; }
+.pr-chip { display: inline-block; padding: .08em .5em; border-radius: 2px; font: 700 11.5px/1.5 var(--sans); color: var(--k1); background: color-mix(in srgb, var(--k1) 14%, transparent); }
+.pr-chip.pr-kind { color: var(--k0); background: color-mix(in srgb, var(--k0) 14%, transparent); }
+.pr-topic { margin: 0 0 6px; font-size: 12.5px; color: var(--graphite); }
+.pr-question { margin: 0 0 6px; font-size: 19px; line-height: 1.45; font-weight: 650; letter-spacing: -0.01em; }
+.pr-ko summary { cursor: pointer; font-size: 12.5px; color: var(--graphite); }
+.pr-ko p { margin: 4px 0 0; color: var(--ink-2); }
+.pr-ask textarea { display: block; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 2px; border: 1px solid var(--rule-2); background: var(--ask-fill); color: var(--ink);
+  font: 400 14.5px/1.55 var(--sans); resize: vertical; }
+.pr-ask textarea:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.pr-wait::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--warn-tone); animation: blink 1s ease-in-out infinite; }
+.pr-rows { width: 100%; border-collapse: collapse; }
+.pr-rows th { width: 150px; padding: 7px 10px 7px 0; text-align: left; vertical-align: top; font-size: 12.5px; font-weight: 700; color: var(--graphite); }
+.pr-rows td { padding: 7px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.pr-rows tr:last-child td { border-bottom: 0; }
+.pr-bar { position: relative; display: block; width: 100%; max-width: 360px; height: 8px; margin: 3px 0 6px; border-radius: 4px; background: var(--well); overflow: hidden; }
+.pr-bar span { display: block; height: 100%; background: var(--ok); }
+.pr-bar span.short, .pr-bar span.long { background: var(--warn-tone); }
+.pr-bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink-2); }
+.v-ok { color: var(--ok); } .v-short, .v-long { color: var(--warn-tone); }
+.pr-deps { margin: 0; padding-left: 1.2em; } .pr-deps li::marker { color: var(--mark-blue); }
+.pr-said { margin: 0 0 6px; color: var(--ink-2); white-space: pre-wrap; }
+.pr-fu { margin: 12px 0 0; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.pr-scene .pr-cards { display: block; height: auto; overflow: visible; font-size: var(--fs-base, 13px); }
+.pr-scene .pr-cards .card { margin: 0; }
+.pr-hist { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pr-hist td { padding: 4px 8px 4px 0; border-bottom: 1px solid var(--rule); color: var(--ink-2); vertical-align: top; }
+.pr-sum { font-size: 15px; font-weight: 600; }
+mark.hl.pr-hl { font-weight: 650; }
+
+/* A phone: the bar wraps with the question box on its own row, and the answers are one column that scrolls down
+   instead of screens that slide sideways. The type is a size larger, for reading at arm's length. */
+@media (max-width: 720px) {
+  body { height: auto; min-height: 100vh; overflow-y: auto; }
+  .top { position: sticky; top: 0; }
+  .bar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px 6px; }
+  .search { order: 9; flex: 1 1 100%; height: 42px; }
+  .home span, #practiceBtn span { display: none; }
+  .home { padding: 0 11px; }
+  .seg button { height: 32px; padding: 1px 9px; }
+  .menu { padding: 0 10px 8px; }
+  main, main.browse, main.practicing { display: block; height: auto; padding: 10px; overflow: visible; }
+  .cards.phone { display: flex; flex-direction: column; gap: 10px; height: auto; overflow: visible; scroll-snap-type: none; font-size: 15px; }
+  .cards.phone .card { width: 100%; }
+  .cards.tocv { height: auto; overflow: visible; font-size: 15px; }
+  .cards.tocv .toc { column-count: 1 !important; }
+  .prefs { left: 8px; right: 8px; }
+  .pr-wrap, .pr-scene .pr-cards { font-size: 15px; }
+  .pr-head .pr-clock:first-of-type { margin-left: 0; }
+  .pr-question { font-size: 18px; }
+  .pr-rows th { width: 96px; }
+  .pr-card { padding: 14px; }
+  .pr-key { height: 40px; }
+}
 </style>
 </head>
 <body>
@@ -378,6 +464,10 @@ mark.qm { color: inherit; background: none; text-decoration: underline; text-dec
       <button type="button" data-lang="ko" title="Alt+2">KO</button>
       <button type="button" data-lang="en" title="Alt+3">EN</button>
     </div>
+    <button type="button" class="home" id="practiceBtn" title="{{practice_title}}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <span>{{practice}}</span>
+    </button>
     <button type="button" id="engine" class="engine" title="{{engine_title}}" aria-pressed="false"{{engine_hidden}}><span class="dot"></span><span class="lab">{{engine_label}}</span><span class="sw"><span class="knob"></span></span></button>
     <button type="button" class="icon-btn" id="prefs" title="{{prefs}}" aria-label="{{prefs}}" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
@@ -393,6 +483,7 @@ mark.qm { color: inherit; background: none; text-decoration: underline; text-dec
 <main id="main">
   <nav id="rank" class="rank" aria-label="{{rank_aria}}"></nav>
   <section id="cards" class="cards" aria-live="polite"></section>
+  <section id="practicePane" class="practice" aria-live="polite" hidden></section>
 </main>
 <script id="data" type="application/json">/*__DATA__*/null</script>
 <script>
@@ -731,7 +822,7 @@ function menuLabel(name) {  // "D. Behavioral, career, HR" -> "D" + short name
 }
 
 // ---------- view ----------
-let mode = "toc";  // toc, search or group
+let mode = "toc";  // toc, search, group or practice
 let current = "";  // query being shown
 let groupName = null;  // the group being shown in group mode
 let results = [];  // ranked [{i, score, kn, dn, sim, why}]
@@ -819,6 +910,14 @@ function plan(el, cForce, cache) {  // place every board answer: short ones stac
   }
   return { slots, order, cw, C };
 }
+const PHONE = window.matchMedia("(max-width: 720px)");  // a phone: one column that scrolls down (the same width as the CSS rule)
+function layoutPhone(el) {  // the board on a phone: every answer in one column, in rank order
+  el.className = "cards phone lang-" + lang;  // the phone's column (CSS)
+  el.innerHTML = board.map((r, k) => cardHtml(r, k)).join("");  // no measuring: the column grows with the cards
+  if (words.length) el.querySelectorAll(".card").forEach((c) => markQuery(c, words));  // the query's words underlined
+  boardOrder = board.map((_, k) => k); shownSet = new Set(board.map((r) => r.i)); nextOffset = 0;  // the same bookkeeping as the board
+  window.scrollTo(0, 0);  // the best answer first
+}
 function layout() {  // the board for the current results, scrolled to its start
   const el = $("#cards"); el.className = "cards lang-" + lang; el.style.overflowY = "";
   if (!results.length) {  // nothing matched: the script for questions without a script
@@ -828,6 +927,7 @@ function layout() {  // the board for the current results, scrolled to its start
     const last = Math.max(...results.map((r) => r.i));
     board = results.concat(ITEMS.slice(last + 1, last + 21).map((_, j) => ({ i: last + 1 + j, score: 0, kn: 0, dn: 0, sim: null, why: null }))).slice(0, 60);
   }
+  if (PHONE.matches) { layoutPhone(el); return; }  // a phone scrolls down instead of sliding sideways
   const cache = new Map(); const cols = (q) => q.slots.reduce((a, x) => a + (x.kind === "block" ? x.n : 1), 0);  // columns a plan takes
   let p = plan(el, 0, cache);
   const c0 = p.C;  // nothing more to show: fewer, wider columns until the answers fill them (never wider than about 1.7 columns)
@@ -862,6 +962,7 @@ function markVisible() {  // mark the side rows whose cards are on screen
 }
 function drawToc() {  // the contents: every item with its full title; in a small window the largest groups fold into one row each until it all fits
   const el = $("#cards"); el.className = "cards tocv"; el.style.overflow = "";
+  if (PHONE.matches) { tocHtml(el, new Set()); return; }  // a phone: one column of every group, scrolled down (CSS)
   const folded = new Set();  // script groups shown as one row instead of their items
   const openGroups = () => GROUPS.filter((g) => !isRow(g) && !isRef(g) && !folded.has(g.name)).sort((a, b) => b.items.length - a.items.length);
   tocHtml(el, folded);
@@ -919,7 +1020,10 @@ function measureTop() {  // the main area takes exactly the height left under th
 function show() {  // rank (or pick the group), then draw everything on one screen
   $("#main").classList.toggle("browse", mode === "toc");
   document.body.classList.toggle("q", mode !== "toc");
+  const practicing = mode === "practice";  // practice mode hides the board and shows its own pane (practice.js)
+  $("#main").classList.toggle("practicing", practicing); document.body.classList.toggle("practicing", practicing); $("#practicePane").hidden = !practicing;
   drawMenu(); measureTop();
+  if (practicing) { if (!(history.state && history.state.view)) history.pushState({ view: 1 }, ""); drawPractice(); return; }  // Back leaves practice; the session stays in memory
   offset = 0; backStack.length = 0;
   if (mode === "toc") { results = []; words = []; drawToc(); return; }
   if (!(history.state && history.state.view)) history.pushState({ view: 1 }, "");  // one step the back button can undo
@@ -963,7 +1067,7 @@ function openGroup(name) {  // a section from the tabs
 function setLang(v) {  // KO, EN or both; the type is refitted since the text length changes
   lang = v; store.set("lang", v);
   document.querySelectorAll(".seg button[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === v));
-  if (mode !== "toc") layout();
+  if (mode === "practice") drawPractice(); else if (mode !== "toc") layout();  // practice redraws its script card
 }
 function search(q) {  // put a query in the box and run it
   const box = $("#q"); box.value = q; box.dispatchEvent(new Event("input")); box.focus();
@@ -1003,7 +1107,7 @@ function applyPrefs() {  // the one type size and the column width, everywhere a
 }
 function setPref(name, v) {  // remember a setting and redraw with it
   if (name === "fs") { FSB = v; store.set("fs", v); } else { COLW = v; store.set("colw", v); }
-  applyPrefs(); measureTop(); if (mode === "toc") drawToc(); else layout();
+  applyPrefs(); measureTop(); if (mode === "toc") drawToc(); else if (mode === "practice") drawPractice(); else layout();
 }
 document.querySelectorAll(".seg[data-pref] button").forEach((b) => b.addEventListener("click", () => setPref(b.parentElement.dataset.pref, Number(b.dataset.v))));
 function togglePrefs(open) {  // the settings sheet under the bar
@@ -1020,7 +1124,7 @@ window.addEventListener("popstate", () => {  // back: from answers to the conten
 });
 let lastWheel = 0;  // time of the last screen turned by the wheel
 $("#cards").addEventListener("wheel", (e) => {  // a vertical wheel turns the board a screen at a time
-  if (mode === "toc" || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if (mode === "toc" || mode === "practice" || PHONE.matches || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;  // practice and the phone scroll down
   e.preventDefault();
   const now = Date.now(); if (now - lastWheel < 420) return; lastWheel = now;
   page(e.deltaY > 0 ? 1 : -1);
@@ -1030,6 +1134,10 @@ $("#cards").addEventListener("scroll", () => { cancelAnimationFrame(tScroll); tS
 let lastEsc = 0;  // time of the previous Escape
 document.addEventListener("keydown", (e) => {
   const q = $("#q");
+  if (mode === "practice" && document.activeElement !== q) {  // practice keeps its keys: typing goes into the answer box, not the search box
+    if (e.key === "Escape" && !$("#prefsPanel").hidden) { togglePrefs(false); e.preventDefault(); }  // Escape still closes the settings
+    return;
+  }
   if (e.altKey && !e.ctrlKey) {  // language shortcuts; Alt+letters open browser menus on Windows, so digits
     const v = { "1": "both", "2": "ko", "3": "en" }[e.code.replace("Digit", "")] || null;
     if (v) { setLang(v); e.preventDefault(); } return;
@@ -1037,7 +1145,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && document.activeElement === q && current) {  // Enter: search now (after pasting a question)
     clearTimeout(tKey); clearTimeout(tDense); if (engine === "on") fetchDense(current); else show(); e.preventDefault(); return;
   }
-  if (["ArrowDown", "PageDown", "ArrowUp", "PageUp"].includes(e.key) && mode !== "toc") { page(/Down/.test(e.key) ? 1 : -1); e.preventDefault(); return; }
+  if (["ArrowDown", "PageDown", "ArrowUp", "PageUp"].includes(e.key) && mode !== "toc" && !PHONE.matches) { page(/Down/.test(e.key) ? 1 : -1); e.preventDefault(); return; }  // a phone scrolls by itself
   if (e.key === "Escape" && !$("#prefsPanel").hidden) { togglePrefs(false); e.preventDefault(); return; }  // Escape closes the settings first
   if (e.key === "Escape") {  // once: keep the answers and select the question so the next one replaces it; twice: back to the contents
     const now = Date.now();
@@ -1054,8 +1162,8 @@ $("#theme").addEventListener("click", () => {  // light, dark, then back to the 
   store.set("theme", nxt);
 });
 let tResize = 0;  // refit after the window changes size
-window.addEventListener("resize", () => { clearTimeout(tResize); tResize = setTimeout(() => { measureTop(); if (mode === "toc") drawToc(); else layout(); }, 120); });
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measureTop(); if (mode === "toc") drawToc(); else layout(); });  // refit once the fonts are in
+window.addEventListener("resize", () => { clearTimeout(tResize); tResize = setTimeout(() => { measureTop(); if (mode === "toc") drawToc(); else if (mode !== "practice") layout(); }, 120); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measureTop(); if (mode === "toc") drawToc(); else if (mode !== "practice") layout(); });  // refit once the fonts are in
 
 // ---------- start ----------
 (function start() {
@@ -1070,5 +1178,6 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { me
   }
 })();
 </script>
+<script>/*__PRACTICE__*/</script>
 </body>
 </html>

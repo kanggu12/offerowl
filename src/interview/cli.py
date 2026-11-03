@@ -8,6 +8,7 @@
     python3 src/interview/cli.py plan  --job <dir> [--phrase]            question map from the posting, resume and portfolio
     python3 src/interview/cli.py draft --job <dir> [--ids P1,P2] [--limit N]   new scenes for planned questions
     python3 src/interview/cli.py audit --job <dir> [--consistency]       posting coverage and consistency with what was sent
+    python3 src/interview/cli.py cue   --job <dir> [--ids A1,A2] [--sec A] [--pdf]   printable cue cards
 
 <dir> is a job folder (<workspace>/jobs/<job>) or its interview folder. --kit names a kit.json kept elsewhere.
 Model calls go through src/llm.py (OFFEROWL_LLM or RESUME_LLM picks the backend; backend none never calls a model).
@@ -46,7 +47,8 @@ def cmd_serve(a):  # the serve subcommand
     job = open_job(a)  # the job, with the message language set
     cache = job.out_dir(a.out) / "vectors" if a.model else None  # the model's vector cache goes with the outputs
     # build the server and the index now, so the counts printed below are real
-    srv, index = server.make_server(job, port=a.port, host=a.host, model_dir=a.model, threads=a.threads, public_port=a.public_port, cache_dir=cache)
+    srv, index = server.make_server(job, port=a.port, host=a.host, model_dir=a.model, threads=a.threads, public_port=a.public_port, cache_dir=cache,
+                                    out_dir=job.out_path(a.out), backend=a.backend)  # practice sessions go to the output folder, written on the first session
     if not index.items:  # an empty folder is almost always a wrong path
         print(i18n.t("no_items", dir=job.interview))  # say where it looked, so a wrong --job is easy to spot
     # the address to open; behind a port mapping the browser's port, not the bound one
@@ -102,10 +104,19 @@ def cmd_draft(a):  # the draft subcommand
 
 
 def cmd_audit(a):  # the audit subcommand
-    """Posting coverage and consistency."""
+    """Posting coverage, portfolio claims and consistency, optionally scored against an answer key."""
     from interview import audit  # the audits
     job = open_job(a)  # the job, with the message language set
-    return audit.main(job, out=a.out, consistency=a.consistency, backend=a.backend, ids=a.ids, limit=a.limit)  # the model is used only with --consistency
+    # the model is used only with --consistency (and --judge); --key scores the result against a person's own audit
+    return audit.main(job, out=a.out, consistency=a.consistency, backend=a.backend, ids=a.ids, limit=a.limit,
+                      calls=a.calls, judge=a.judge, key=a.key)
+
+
+def cmd_cue(a):  # the cue subcommand
+    """Printable cue cards."""
+    from interview import cue  # the cards
+    job = open_job(a)  # the job, with the message language set
+    return cue.main(job, ids=a.ids, sections=a.sec, roles=a.roles, out=a.out, pdf=a.pdf)  # a file to print, and a PDF when asked
 
 
 def main(argv=None):  # the entry point, also called by the tests
@@ -123,6 +134,7 @@ def main(argv=None):  # the entry point, also called by the tests
     # without it the server stays keyword-only and needs no third-party packages
     p.add_argument("--model", help="bge-m3 folder (tokenizer.json, onnx/model_int8.onnx): turns on the optional similarity switch")
     p.add_argument("--threads", type=int, default=6, help="model threads")  # caps the model's CPU use so the machine stays responsive
+    p.add_argument("--backend", help="model backend for practice mode (claude-code, codex, openai-compat, none)")  # none: the fixed list
     p.set_defaults(fn=cmd_serve)  # main runs cmd_serve for this command
 
     p = sub.add_parser("check", help="check the scenes")  # the scene checker
@@ -182,7 +194,19 @@ def main(argv=None):  # the entry point, also called by the tests
     p.add_argument("--backend", help="model backend for --consistency")  # overrides OFFEROWL_LLM for this run
     p.add_argument("--ids", help="consistency for these items only, comma-separated")  # check a few scenes at a time
     p.add_argument("--limit", type=int, default=0, help="consistency for at most this many scenes")  # 0 means no cap; a cap keeps model spend small
+    # the budget decides which scenes go to the model: the riskiest first, a batch per call
+    p.add_argument("--calls", type=int, default=0, help="at most this many model calls for consistency (default: every scene that touches the documents)")
+    p.add_argument("--judge", action="store_true", help="one more call: does the closest scene really answer each posting line")  # the coverage rule cannot tell
+    p.add_argument("--key", help="an answer key (expected findings JSON): print recall and precision against it")  # a person's own audit
     p.set_defaults(fn=cmd_audit)  # main runs cmd_audit for this command
+
+    p = sub.add_parser("cue", help="printable cue cards")  # one scene per card
+    job_args(p)  # the shared job options
+    p.add_argument("--ids", help="only these items, comma-separated")  # the scenes to print
+    p.add_argument("--sec", help="only these section letters, comma-separated")  # a section at a time
+    p.add_argument("--roles", default="scenes", help="which kinds of item get cards (scenes, deep, terms; default scenes)")  # deep dives and terms on request
+    p.add_argument("--pdf", action="store_true", help="also print the page to PDF (Playwright)")  # a file to send to a printer
+    p.set_defaults(fn=cmd_cue)  # main runs cmd_cue for this command
 
     a = ap.parse_args(argv)  # argv lets the tests call main without a shell
     return a.fn(a)  # run the chosen command; its return value is the exit code

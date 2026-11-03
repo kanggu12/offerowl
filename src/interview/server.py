@@ -2,6 +2,7 @@
 
 The page ranks by keywords (BM25) in the browser, so this server only has to read the scene files and hand them over.
 It uses the standard library only. The similarity model is optional (`--model DIR`, see dense.py) and off by default.
+Practice mode (practice.py) answers under /api/practice/, and /cue serves the printable cue cards (cue.py).
 
     python3 src/interview/cli.py serve --job <workspace>/jobs/<job> [--port 8796]
 
@@ -20,15 +21,20 @@ import sys  # the import path when this file is started as a script
 if __package__ in (None, ""):  # started as a script (the panel runs src/interview/server.py): make the package importable
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # src/, where the interview package lives
 
-from interview import corpus, i18n  # scene parsing; strings
+from interview import corpus, cue, i18n, practice  # scene parsing; cue cards; strings; practice mode
 
 HERE = pathlib.Path(__file__).resolve().parent  # src/interview
 PAGE = HERE / "page.html"  # the single-page template
+PRACTICE_JS = HERE / "practice.js"  # practice mode, inlined into the page so a saved copy stays one file
 FONTS = HERE / "fonts"  # Pretendard and JetBrains Mono, served locally so nothing loads from the internet
 FONT_FILES = {"PretendardVariable.woff2", "JetBrainsMono.woff2"}  # the only files the /fonts route serves
 SYNONYMS = json.loads((HERE / "synonyms.json").read_text(encoding="utf-8"))["groups"]  # built-in synonym groups
 PAGE_FIELDS = ("id", "src", "role", "cat", "tko", "ten", "key", "text", "md")  # the item fields the page reads
 MAX_QUERY = 500  # longest similarity query accepted
+MAX_JSON = 256 * 1024  # the largest JSON body a practice call may send
+PRACTICE_GET = ("/api/practice/setup", "/api/practice/history")  # the practice reads
+PRACTICE_POST = ("/api/practice/start", "/api/practice/answer", "/api/practice/followup", "/api/practice/end",
+                 "/api/practice/transcribe")  # the practice writes
 
 
 class Index:  # one per server
@@ -81,15 +87,19 @@ class Index:  # one per server
         for k, v in fill.items():  # {{key}} -> the escaped string
             text = text.replace("{{" + k + "}}", html.escape(v, quote=True))  # fill each placeholder; escaping keeps a string from breaking the HTML
         text = text.replace("{{engine_hidden}}", "" if self.model else " hidden")  # no model: no switch
-        return text.replace("/*__DATA__*/null", self.data)  # the template's data placeholder
+        text = text.replace("/*__DATA__*/null", self.data)  # the template's data placeholder
+        # practice mode last, after the slots are filled; "</" escaped so no string in it can close the script tag
+        return text.replace("/*__PRACTICE__*/", PRACTICE_JS.read_text(encoding="utf-8").replace("</", "<\\/"))
 
 
 class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server binds a job to a subclass
-    """GET / (the page), /fonts/<file>, /api/health; with a model also /api/dense and POST /api/model/on|off."""
+    """GET / (the page), /cue, /fonts/<file>, /api/health and the practice reads; POST the practice writes; with a
+    model also /api/dense and POST /api/model/on|off."""
 
     server_version = "offerowl-interview"  # no Python version in the header
     index = None  # set by make_server
     dense = None  # the optional similarity model
+    practice = None  # practice mode (practice.Practice), set by make_server
     hosts = set()  # Host headers this server answers
     origins = set()  # Origin headers allowed to call the API
 
@@ -112,7 +122,10 @@ class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server bi
             self.send_header(k, v)  # add each extra header
         self.end_headers()  # the blank line before the body
         if self.command != "HEAD":  # HEAD gets headers only
-            self.wfile.write(data)  # the body
+            try:
+                self.wfile.write(data)  # the body
+            except (BrokenPipeError, ConnectionResetError):  # the client hung up first (a probe that reads only the status): normal, not an error
+                self.close_connection = True  # nothing more to send on this socket
 
     def _json(self, code, obj):  # the API's answers
         """A JSON answer."""
@@ -159,6 +172,13 @@ class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server bi
                              "rss_mb": _rss()})  # memory use for the page's tooltip
         elif url.path == "/api/dense":  # every item's best similarity to the query
             self._dense(urllib.parse.parse_qs(url.query).get("q", [""])[0])  # the first q value, empty when missing
+        elif url.path == "/cue":  # the printable cue cards
+            qs = urllib.parse.parse_qs(url.query)  # ?ids=A1,B2 or ?sec=A,B, and ?roles=scenes,deep
+            roles = tuple(r for r in (qs.get("roles", ["scenes"])[0] or "scenes").split(",") if r)  # which kinds of item get cards
+            body = cue.page(self.index.job, qs.get("ids", [""])[0] or None, qs.get("sec", [""])[0] or None, roles)  # the page
+            self._send(200, body, "text/html; charset=utf-8")  # printed by the browser
+        elif url.path in PRACTICE_GET:  # practice reads
+            self._practice(url.path, {})  # no body
         else:
             self._send(404, "not found", "text/plain; charset=utf-8")  # an unknown path
 
@@ -171,6 +191,9 @@ class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server bi
             self._send(403, "forbidden", "text/plain; charset=utf-8")  # refuse it
             return
         path = urllib.parse.urlsplit(self.path).path  # the path without a query
+        if path in PRACTICE_POST:  # practice mode
+            self._practice_post(path)  # reads its own body
+            return
         if self.dense is None or path not in ("/api/model/on", "/api/model/off"):  # keyword-only server
             self._send(404, "not found", "text/plain; charset=utf-8")  # nothing to switch
             return
@@ -178,6 +201,66 @@ class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server bi
         if state == "loading":  # build the vectors once the model is up
             threading.Thread(target=self._warm, daemon=True).start()  # in the background, so this answer returns at once
         self._json(200, {"state": state})  # the page shows the new state
+
+    def _body(self, cap):  # the practice writes send JSON or a recording
+        """The request body, or None when it is missing or larger than cap bytes."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)  # browsers always send it for fetch bodies
+        except ValueError:  # a malformed length
+            return None
+        if n <= 0 or n > cap:  # empty or too large: refused before reading
+            return None
+        return self.rfile.read(n)  # exactly the body
+
+    def _practice_post(self, path):  # POST /api/practice/...
+        """Read the body (a recording for /transcribe, JSON for the rest) and answer."""
+        if path == "/api/practice/transcribe":  # the recording itself
+            from interview import transcribe  # its size limit
+            audio = self._body(transcribe.MAX_BYTES)  # the browser's recording
+            if audio is None:  # empty or too large
+                self._json(413, {"error": "recording missing or too large"})
+                return
+            out = self.practice.transcribe(audio, self.headers.get("Content-Type", ""))  # in a separate process
+            self._json(200 if "text" in out else 503, out)  # 503 tells the page to ask for a typed answer
+            return
+        raw = self._body(MAX_JSON)  # a small JSON object
+        try:
+            data = json.loads(raw.decode("utf-8")) if raw else None  # the request
+        except (UnicodeDecodeError, ValueError):  # not JSON
+            data = None
+        if not isinstance(data, dict):  # every practice write sends an object
+            self._json(400, {"error": "a JSON object is expected"})
+            return
+        self._practice(path, data)  # the same dispatch as the reads
+
+    def _practice(self, path, d):  # every practice route
+        """Dispatch one practice call; a missing session or question is a 404, a bad value a 400."""
+        p = self.practice  # practice.Practice
+        try:
+            if path == "/api/practice/setup":  # what is available
+                out = p.setup()
+            elif path == "/api/practice/history":  # earlier sessions
+                out = {"sessions": p.store.list()}
+            elif path == "/api/practice/start":  # a new session
+                out = p.start(n=d.get("n", 8), kinds=d.get("kinds"), agent=bool(d.get("agent", True)), seed=d.get("seed"))
+            elif path == "/api/practice/answer":  # feedback on one answer
+                out = p.answer(d.get("sid"), d.get("qid"), turn=d.get("turn", 0), text=d.get("text", ""), typed=d.get("typed", True),
+                               seconds=d.get("seconds"), speech_seconds=d.get("speech_seconds"), pauses=d.get("pauses"),
+                               words=d.get("words"), question=d.get("question"))
+            elif path == "/api/practice/followup":  # the next question about this answer
+                out = p.followup(d.get("sid"), d.get("qid"), turn=d.get("turn", 0))
+            else:  # /api/practice/end
+                out = p.end(d.get("sid"), seconds=d.get("seconds"))
+        except KeyError as e:  # an unknown session or question
+            self._json(404, {"error": f"not found: {e}"})
+            return
+        except (TypeError, ValueError) as e:  # a value of the wrong type
+            self._json(400, {"error": str(e)[:200]})
+            return
+        except Exception as e:  # noqa: BLE001  anything else (a full disk, a broken scene file): the page shows it instead of a dropped connection
+            self._json(500, {"error": f"{type(e).__name__}: {e}"[:200]})
+            return
+        self._json(200, out)
 
     def _warm(self):  # runs in its own thread after a switch-on
         """Wait for the model, then embed the views so the first query is fast."""
@@ -217,8 +300,11 @@ def _rss():  # for /api/health
 
 
 # used by serve, the browser checks and the tests
-def make_server(job, port=8796, host="127.0.0.1", model_dir=None, threads=6, embedder=None, public_port=None, cache_dir=None):
-    """A ready (not yet serving) HTTP server for a job. port 0 picks a free port (tests)."""
+def make_server(job, port=8796, host="127.0.0.1", model_dir=None, threads=6, embedder=None, public_port=None, cache_dir=None,
+                out_dir=None, backend=None, practice_ask=None, stt=None):
+    """A ready (not yet serving) HTTP server for a job. port 0 picks a free port (tests). out_dir holds the practice
+    sessions (default: the job's output folder, created on the first session); backend, practice_ask and stt choose or
+    stand in for the model and the speech model of practice mode."""
     d = None  # no model: keyword search only
     if model_dir or embedder:  # the optional similarity half
         from interview import dense  # imported only when asked for
@@ -230,7 +316,8 @@ def make_server(job, port=8796, host="127.0.0.1", model_dir=None, threads=6, emb
     shown = public_port or real  # the port the browser uses (differs only behind a port mapping)
     index = Index(job, shown, model=d is not None)  # items and page data
     names = {f"127.0.0.1:{shown}", f"localhost:{shown}", f"[::1]:{shown}"}  # accepted Host headers
-    handler = type("BoundHandler", (Handler,), {"index": index, "dense": d, "hosts": names,  # a subclass per server, so two servers in one process keep their own state
+    prac = practice.Practice(job, out_dir or job.out_path(), backend=backend, ask=practice_ask, stt=stt)  # practice mode; writes only when a session starts
+    handler = type("BoundHandler", (Handler,), {"index": index, "dense": d, "hosts": names, "practice": prac,  # a subclass per server, so two servers in one process keep their own state
                                                 # origins allowed to call the API: a saved copy (null) and this server's own page
                                                 "origins": {"null", f"http://127.0.0.1:{shown}", f"http://localhost:{shown}"}})
     srv.RequestHandlerClass = handler  # bind this job's index to the handler
