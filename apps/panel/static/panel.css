@@ -1,0 +1,416 @@
+/* Offerowl's panel in Sidenote Classic (docs/DESIGN.md decision 6). The tokens are the ones the interview search view
+   read off the rendered Sidenote Classic panel (getComputedStyle, both themes): a notebook of grey paper on a dotted
+   desk, frosted colourless glass for what floats beside it (the step cards), a frame of graphite and white keys with
+   nearly square corners. What is read stays opaque: the notebook's page and the list of facts. Colour is rationed to
+   what it means: the yellow highlighter is the evidence, orange is what goes to the agent, blue is what stays on this
+   PC, red is what a check stopped or what went wrong, green is done (docs/VISUALS.md uses the same legend). */
+
+@font-face { font-family: "Pretendard"; src: url("/fonts/Pretendard-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }  /* Regular face for body text, served by the panel */
+@font-face { font-family: "Pretendard"; src: url("/fonts/Pretendard-SemiBold.ttf") format("truetype"); font-weight: 500 650; font-display: swap; }  /* SemiBold file answers weights 500 to 650 */
+@font-face { font-family: "Pretendard"; src: url("/fonts/Pretendard-Bold.ttf") format("truetype"); font-weight: 651 900; font-display: swap; }  /* Bold file answers weights 651 to 900 */
+
+:root {                                                                           /* light theme tokens, the default until dark is set */
+  --sans: "Pretendard", "Pretendard Variable", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;  /* Korean-first text stack with system fallbacks */
+  --mono: "JetBrains Mono", "D2Coding", Consolas, "Cascadia Mono", ui-monospace, monospace;  /* monospace for numbers, sizes, dates and periods */
+  /* paper grain: Classic's own fractal noise tile */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E");  /* inline SVG tile, so the grain needs no request */
+  --ribbon-cut: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%);   /* the bookmark ribbon's notched foot */
+  --mg-w: 116px;                                                                  /* the notebook's margin column ("Experience" fits) */
+  --rail-w: clamp(440px, 31vw, 640px);                                            /* the steps' column */
+  /* the desk and its light */
+  --paper: #f8f8f8; --paper-top: #fafafa; --paper-low: #f2f2f3; --dot: #e6e6e6; --lamp: rgba(255, 255, 255, .4);  /* desk base, its top and foot shades, dots, lamp glow */
+  --pool-1: rgba(0, 0, 0, .05); --pool-2: rgba(0, 0, 0, .03); --pool-3: rgba(0, 0, 0, .04);  /* the three soft shadow pools on the desk */
+  /* the paper: solid white with a sheen from the top left and grain; two pages under it */
+  --card-fill: #ffffff; --page-sheen: linear-gradient(145deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .25) 420px);  /* page fill and its sheen from the top left */
+  --page-shadow: inset 0 1px 0 #fff, 0 8px 20px -14px rgba(0, 0, 0, .3); --stack-1: #f6f6f6; --stack-2: #eeeeee;  /* page lift shadow and the two pages beneath */
+  --sheet: #ffffff; --sheet-2: #f8f8f8; --glass-line: rgba(29, 28, 29, .13);      /* plain sheet fills and the hairline around paper and glass */
+  /* lines and text */
+  --rule: #dddddd; --rule-2: #bbbabb; --ink: #1d1c1d; --ink-2: #3f3e3f; --graphite: #616061; --off: #6b6a6b; --icon: #8e9095;  /* dividers, then text from full ink down to icons */
+  /* the pens */
+  --margin: #e8453f; --pen-red: #d4101c; --pen-blue: #1a56c4; --pen: #1d1c1d; --pen-ink: #ffffff;  /* red margin line, red and blue pens, the main key */
+  --hl-yellow: rgba(240, 186, 20, .9); --hl-top: 86%; --hl-bot: 100%;             /* highlighter colour and the band it covers under letters */
+  /* what colour means here */
+  --ok: #007a5a; --bad: #cc1e54; --busy: #b25e00; --todo: #846726; --owl: #e0a800; --owl-ink: #846726;  /* status colours: done, stopped, working, needs you, evidence */
+  --to-agent: #b25e00; --on-pc: #1a56c4;                                          /* orange for sent to the agent, blue for stays here */
+  /* the frame: keys raised with a lit top edge, segments, glass */
+  --key-fill: linear-gradient(#ffffff, rgba(255, 255, 255, .6)); --key-line: rgba(0, 0, 0, .14);  /* raised key face and its outline */
+  --key-shadow: 1px 2px 3px rgba(0, 0, 0, .18), inset 0 1px 0 #ffffff;            /* key drop shadow with a lit top edge */
+  --key-icon-fill: linear-gradient(#ffffff, rgba(255, 255, 255, .6)); --key-icon-line: rgba(0, 0, 0, .14); --key-icon-shadow: 0 3px 8px -3px rgba(0, 0, 0, .55);  /* the bar's icon keys get a deeper shadow */
+  --seg-off: rgba(0, 0, 0, .04); --seg-on: rgba(0, 0, 0, .1); --seg-on-line: rgba(255, 255, 255, .95);  /* segment buttons: idle, chosen, and the chosen hairline */
+  --glass-fill: linear-gradient(145deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .5));  /* frosted fill of the glass step cards */
+  --glass-edge: rgba(255, 255, 255, .95); --glass-edge-top: rgba(255, 255, 255, .95); --glass-edge-left: rgba(255, 255, 255, .95);  /* glass edges, brighter on the top and left */
+  --glass-shadow: 0 10px 28px -14px rgba(0, 0, 0, .28);                           /* shadow under the floating glass cards */
+  --set-fill: color-mix(in srgb, #ffffff 93%, transparent); --set-shadow: 0 1px 0 rgba(29, 28, 29, .04), 0 14px 32px -20px rgba(29, 28, 29, .28);  /* nearly solid sheet for the menu, toast and stale note */
+  --pane-hover: rgba(29, 28, 29, .05); --pane-on: rgba(29, 28, 29, .08); --well: rgba(0, 0, 0, .045);  /* hover and pressed tints, and the recessed well */
+  --bar-fill: color-mix(in srgb, #fafafa 94%, transparent); --bar-line: rgba(0, 0, 0, .1);  /* the top bar's glass and its bottom line */
+  --ask-fill: #ffffff; --sw-off: #d8d9de; --sw-off-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12);  /* input fields and the switch track when off */
+  /* Sidenote's kind ring: ten hues at one lightness, one per kind of fact */
+  --k0: #714aab; --k1: #0366ab; --k2: #02736e; --k3: #017651; --k4: #5b6c02; --k5: #9f366c; --k6: #8e5302; --k7: #8e3e8f; --k8: #4858b7; --k9: #046f86;  /* one hue per fact kind, picked by KCOLOR in panel.js */
+  color-scheme: light;                                                            /* native controls and scrollbars draw light */
+}
+:root[data-theme="dark"] {                                                        /* dark theme: same tokens, set on html by theme.js */
+  --paper: #161719; --paper-top: #18191c; --paper-low: #121315; --dot: #26272a; --lamp: rgba(255, 255, 255, .03);  /* dark desk base, dots and a faint lamp */
+  --pool-1: rgba(255, 255, 255, .05); --pool-2: rgba(255, 255, 255, .03); --pool-3: rgba(255, 255, 255, .04);  /* pools turn to faint light on the dark desk */
+  --card-fill: #141517; --page-sheen: linear-gradient(145deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .012) 420px);  /* dark page fill with a weaker sheen */
+  --page-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 10px 22px -14px rgba(0, 0, 0, .75); --stack-1: #1a1b1e; --stack-2: #17181a;  /* dark page shadow and the pages beneath */
+  --sheet: #1d1e21; --sheet-2: #25262a; --glass-line: rgba(232, 232, 232, .12);   /* dark sheets and the glass hairline */
+  --rule: #303236; --rule-2: #48494e; --ink: #e3e4e5; --ink-2: #cbccce; --graphite: #b0b1b4; --off: #a0a2a5; --icon: #8e9095;  /* dark dividers and text, light on dark */
+  --margin: #d92b2b; --pen-red: #ff4545; --pen-blue: #8ab4f8; --pen: #e3e4e5; --pen-ink: #161719;  /* pens brightened to read on dark paper; main key turns light */
+  --hl-yellow: rgba(242, 199, 68, .78); --hl-top: 84%; --hl-bot: 100%;            /* highlighter softened for dark paper */
+  --ok: #2eb67d; --bad: #eb6a92; --busy: #f9a042; --todo: #ecb22e; --owl: #f2c744; --owl-ink: #ecb22e;  /* status colours lifted for contrast on dark */
+  --to-agent: #f9a042; --on-pc: #8ab4f8;                                          /* agent orange and on-PC blue for dark */
+  --key-fill: linear-gradient(#2a2b2f, #2a2b2f); --key-line: #48494e;             /* flat graphite keys with a grey outline */
+  --key-shadow: 1px 2px 4px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .09);  /* heavier key shadow with a faint lit top edge */
+  --key-icon-fill: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .07)); --key-icon-line: rgba(255, 255, 255, .34); --key-icon-shadow: 0 3px 8px -3px rgba(0, 0, 0, .55);  /* icon keys as light glass on dark */
+  --seg-off: rgba(255, 255, 255, .05); --seg-on: rgba(255, 255, 255, .16); --seg-on-line: rgba(255, 255, 255, .16);  /* segments as white tints on dark */
+  --glass-fill: linear-gradient(145deg, rgba(255, 255, 255, .13) 0, rgba(255, 255, 255, .06) 170px, rgba(255, 255, 255, .043) 420px);  /* dark glass that fades over its height */
+  --glass-edge: rgba(255, 255, 255, .13); --glass-edge-top: rgba(255, 255, 255, .3); --glass-edge-left: rgba(255, 255, 255, .22);  /* dark glass edges, lit on the top and left */
+  --glass-shadow: 0 14px 34px -16px rgba(0, 0, 0, .7);                            /* deeper shadow under dark glass */
+  --set-fill: color-mix(in srgb, #1d1e21 92%, transparent); --set-shadow: 0 1px 0 rgba(0, 0, 0, .3), 0 18px 36px -22px rgba(0, 0, 0, .7);  /* dark menu sheet and its shadow */
+  --pane-hover: rgba(255, 255, 255, .07); --pane-on: rgba(255, 255, 255, .11); --well: rgba(0, 0, 0, .3);  /* dark hover, pressed and well tints */
+  --bar-fill: color-mix(in srgb, #18191c 94%, transparent); --bar-line: rgba(255, 255, 255, .16);  /* dark bar glass and its bottom line */
+  --ask-fill: #26272b; --sw-off: #36373c; --sw-off-shadow: inset 0 1px 2px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(255, 255, 255, .12);  /* dark inputs and the off switch */
+  --k0: #c4a4fe; --k1: #79befe; --k2: #08d2ca; --k3: #3fd59c; --k4: #abc54b; --k5: #fe8dc1; --k6: #f9a042; --k7: #e993e9; --k8: #9fb3fe; --k9: #02cbf6;  /* kind hues lightened for dark paper */
+  color-scheme: dark;                                                             /* native controls and scrollbars draw dark */
+}
+
+* { box-sizing: border-box; }                                                     /* widths include padding and border */
+[hidden] { display: none !important; }                                            /* hidden wins over any display rule below */
+html { background: var(--paper); scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent; }  /* desk colour under the light layers; thin quiet scrollbars */
+body { margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; color: var(--ink); background: transparent;  /* window-high column; the panes scroll, not the page */
+  font: 400 13px/1.55 var(--sans); letter-spacing: -0.003em; word-break: keep-all; overflow-wrap: break-word;  /* 13px Pretendard; Korean breaks at spaces, long words still wrap */
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }      /* smoother, better-kerned glyphs */
+/* The desk: one lamp's light from the upper left and soft pools over the paper's top-to-bottom shade */
+body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;  /* fixed layer behind everything, never catches clicks */
+  background: radial-gradient(520px 420px at calc(100% - 120px) 180px, var(--pool-1), transparent 72%),  /* pool near the top right, behind the rail */
+              radial-gradient(460px 420px at calc(100% - 300px) 620px, var(--pool-2), transparent 72%),  /* pool in the middle of the rail */
+              radial-gradient(480px 380px at calc(100% - 60px) 960px, var(--pool-3), transparent 72%),  /* pool lower down on the right */
+              radial-gradient(1100px 620px at 12% -8%, var(--lamp), transparent 70%),  /* the lamp's light from the upper left */
+              linear-gradient(180deg, var(--paper-top) 0, var(--paper) 42%, var(--paper-low) 100%); }  /* the paper's shade from top to bottom */
+/* The notebook's dot grid on the desk, clear at the top and fading toward the foot */
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;  /* fixed dot layer above the shade, below the content */
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.3px); background-size: 22px 22px;  /* 1px dots on a 22px grid */
+  -webkit-mask-image: linear-gradient(180deg, #000 0, rgba(0, 0, 0, .55) 45%, transparent 92%);  /* dots fade out toward the foot (WebKit prefix) */
+  mask-image: linear-gradient(180deg, #000 0, rgba(0, 0, 0, .55) 45%, transparent 92%); }  /* the same fade, standard property */
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }  /* form controls take the page font and colour */
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }                /* Classic's focus ring is the ink */
+b, strong { font-weight: 700; color: var(--ink); }                                /* bold text in full ink */
+p { margin: 0; }                                                                  /* spacing comes from each container, not paragraph margins */
+
+/* ---------------------------------------------------------------- the bar: thick glass with the paper's grain */
+.top { position: relative; z-index: 10; flex: none; background-color: var(--bar-fill); background-image: var(--grain); background-size: 220px 220px;  /* z-index keeps the bar and its menu above the columns */
+  border-bottom: 1px solid var(--bar-line); box-shadow: 0 8px 22px -14px rgba(0, 0, 0, .55);  /* bottom line and a shadow cast onto the columns */
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }             /* frost the desk behind the bar */
+.bar { position: relative; display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 16px; }  /* one 54px row; anchors the dropdown menu */
+.brand { flex: none; display: block; line-height: 0; }                            /* logo link without a line-height gap */
+.brand .logo { height: 30px; width: auto; display: block; }                       /* wordmark at 30px tall */
+:root[data-theme="dark"] .only-light, :root:not([data-theme="dark"]) .only-dark { display: none; }  /* show only the logo that matches the theme */
+.jobpick { display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--rule-2); color: var(--graphite); font-size: 12.5px; font-weight: 600; }  /* job picker, set off from the logo by a rule */
+.jobpick select { height: 30px; max-width: 320px; padding: 0 28px 0 9px; border-radius: 5px; border: 1px solid var(--key-line); background: var(--key-fill); box-shadow: var(--key-shadow); color: var(--ink); font-weight: 650; }  /* the picker looks like a key; room for the arrow */
+.grow { flex: 1; }                                                                /* spacer that pushes the rest to the right */
+.saved { display: inline-flex; align-items: center; gap: 4px; color: var(--ok); font-size: 12.5px; font-weight: 650; opacity: 0; transition: opacity .3s ease; }  /* Saved mark, invisible until a write lands */
+.saved.on { opacity: 1; }                                                         /* shown briefly by flashSaved in panel.js */
+
+/* A key: Classic's raised button, white with a lit top edge (dark: graphite), corners at 5px */
+.key { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; cursor: pointer; white-space: nowrap;  /* base button: icon and label centred, one height */
+  border: 1px solid var(--key-line); border-radius: 5px; background: var(--key-fill); box-shadow: var(--key-shadow); font-size: 13px; font-weight: 650; color: var(--ink); }  /* outline, raised face, shadow and type of a key */
+.key:hover:not(:disabled) { border-color: var(--graphite); }                      /* darker outline on hover */
+.key:active:not(:disabled) { transform: translateY(1px); }                        /* a pressed key sinks one pixel */
+.key:disabled { opacity: .45; cursor: default; }                                  /* dimmed and inert while unavailable */
+.key.sm { height: 26px; padding: 0 9px; font-size: 12.5px; gap: 4px; }            /* small keys inside cards and bands */
+.key.icon { width: 36px; height: 34px; padding: 0; border-color: var(--key-icon-line); background: var(--key-icon-fill); box-shadow: var(--key-icon-shadow); }  /* square icon keys in the bar: theme and settings */
+/* The step's one main button: the pen itself, ink on paper (Classic's pen key) */
+.key.pen { background: var(--pen); color: var(--pen-ink); border-color: var(--pen); box-shadow: 1px 2px 3px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .14); }  /* dark fill marks the one main action */
+.key.pen:hover:not(:disabled) { background: color-mix(in srgb, var(--pen) 86%, var(--paper)); border-color: var(--pen); }  /* the pen key lightens a little on hover */
+.x { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--graphite); cursor: pointer; }  /* frameless close or remove button */
+.x:hover { color: var(--bad); background: var(--pane-hover); }                    /* turns red on hover because it removes something */
+.link { padding: 0; border: 0; background: none; color: var(--ink-2); font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px;  /* text button that reads as a link */
+  text-decoration-color: var(--rule-2); cursor: pointer; }                        /* soft underline colour until hover */
+.link:hover { color: var(--ink); text-decoration-color: var(--ink); }             /* full ink on hover */
+/* A segmented choice: Classic's settings segments, the chosen one pressed with a white hairline */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }                         /* a row of segment buttons that wraps */
+.seg button { cursor: pointer; height: 28px; padding: 0 9px; border-radius: 5px; border: 1px solid transparent; background: var(--seg-off); font-size: 12.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }  /* idle segment: tinted, no visible outline */
+.seg button:hover { background: var(--pane-hover); color: var(--ink); }           /* hover tint for an idle segment */
+.seg button.on { background: var(--seg-on); border-color: var(--seg-on-line); font-weight: 650; color: var(--ink); }  /* the chosen segment, pressed with a hairline */
+.seg .n { margin-left: 5px; font: 600 11px/1 var(--mono); color: var(--graphite); }  /* count beside a facts filter */
+
+/* The menu: Classic's settings sheet, nearly solid glass */
+.menu { position: absolute; z-index: 20; top: calc(100% + 6px); right: 12px; width: 340px; display: grid; gap: 10px; padding: 14px 16px; border-radius: 2px;  /* settings sheet hung under the bar's right edge */
+  background: var(--set-fill); border: 1px solid var(--glass-edge); border-top-color: var(--glass-edge-top); border-left-color: var(--glass-edge-left);  /* glass edges lit on the top and left */
+  box-shadow: var(--set-shadow); backdrop-filter: blur(24px) saturate(1.2); -webkit-backdrop-filter: blur(24px) saturate(1.2); }  /* shadow and heavy blur keep its text readable */
+.mrow { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 12.5px; font-weight: 650; color: var(--ink-2); }  /* label column and control column of a menu row */
+.mrow.col { grid-template-columns: 1fr; }                                         /* stacked fields for the local model settings */
+.menu hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--rule); }  /* divider before the folder action */
+.menu .item { justify-self: start; padding: 4px 0; border: 0; background: none; color: var(--ink); font-weight: 600; cursor: pointer; }  /* plain text action in the menu */
+.menu .item:hover { text-decoration: underline; text-underline-offset: 3px; }     /* underline on hover */
+
+/* The first-run guide: one note laid under the bar, glass over the desk */
+.guide { padding: 0 16px 10px; }                                                  /* room around the band under the bar */
+.band { display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 14px; border-radius: 2px;  /* one row: step, note, button, close */
+  background: color-mix(in srgb, var(--sheet) 70%, transparent); border: 1px solid var(--glass-line);  /* translucent sheet with a hairline */
+  box-shadow: inset 1px 1px 0 var(--glass-edge-top), 0 10px 24px -18px rgba(0, 0, 0, .5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }  /* lit inner edge, soft shadow, blur */
+.band p { flex: 1; min-width: 0; color: var(--ink); }                             /* the note takes the free width */
+.band .gstep { flex: none; font-weight: 750; font-size: 12.5px; color: var(--pen-red); }          /* the red pen marks where you are */
+.band.bad { background: color-mix(in srgb, var(--bad) 10%, var(--sheet)); }       /* red tint when the server stops answering */
+.band.bad p { font-weight: 650; }                                                 /* the offline note in heavier type */
+
+/* ---------------------------------------------------------------- the two columns */
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--rail-w); gap: 16px; padding: 14px 16px 0;  /* notebook left, rail right, filling the rest of the window */
+  transition: grid-template-columns .25s ease; }                                  /* the rail's width change animates */
+body[data-open="2"], body[data-open="6"] { --rail-w: clamp(560px, 42vw, 880px); }       /* facts and the board get room */
+.notebook { min-width: 0; min-height: 0; overflow-y: auto; padding: 0 4px 16px 0; scrollbar-gutter: stable; container-type: inline-size; }  /* scrolls on its own; container for the two-page query */
+.rail { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 0 4px 16px 0; scrollbar-gutter: stable; }  /* scrolls on its own, cards stacked with gaps */
+
+/* ---------------------------------------------------------------- the notebook: paper, the red margin, punched holes */
+.nbhead { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }      /* tabs and the made-at note above the sheet */
+.nbmeta { color: var(--graphite); font-size: 12px; }                              /* muted note of when the edition was made */
+/* One sheet, or an open notebook of two when the column is wide enough (the draft's two pages side by side) */
+.spread { display: grid; gap: 18px; min-height: calc(100% - 46px); align-content: stretch; }  /* sheets fill the column height below the tabs */
+@container (min-width: 1240px) { .spread.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }  /* two sheets side by side on a wide column */
+.sheet { position: relative; min-width: 0; padding: 20px 0 28px; border-radius: 2px; border: 1px solid var(--glass-line);  /* one page: room for the holes, hairline, square corners */
+  background-color: var(--card-fill); background-image: var(--page-sheen), var(--grain); background-size: auto, 220px 220px;  /* white fill, sheen and grain */
+  box-shadow: var(--page-shadow), 0 3px 0 -1px var(--stack-1), 0 3px 0 0 var(--glass-line), 0 6px 0 -2px var(--stack-2), 0 6px 0 -1px var(--glass-line); }  /* lift shadow plus two offset pages under it */
+.sheet::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--mg-w); width: 1.5px; background: var(--margin); opacity: .9; pointer-events: none; }  /* the red margin line at the margin column */
+.sheet::after { content: ""; position: absolute; top: 18px; bottom: 18px; left: 9px; width: 12px; pointer-events: none; opacity: .85;  /* a column of punched holes at the left edge */
+  background: radial-gradient(circle at 6px 6px, var(--paper-low) 0 4.4px, var(--rule-2) 4.6px 5.2px, transparent 5.5px) 0 0 / 12px 168px repeat-y; }  /* one hole every 168px, repeated down the page */
+.nrow { display: grid; grid-template-columns: var(--mg-w) minmax(0, 1fr); }       /* a margin label and its content */
+.nrow + .nrow { margin-top: 10px; }                                               /* space between rows */
+.mg { padding: 3px 14px 0 26px; text-align: right; font-size: 12.5px; font-weight: 650; line-height: 1.5; color: var(--graphite);  /* margin label, right-aligned against the red line */
+  overflow-wrap: normal; word-break: keep-all; }                                  /* a label wraps at its spaces only */
+.nc { min-width: 0; padding: 0 28px 12px 22px; }                                  /* content to the right of the margin */
+.mg.red { color: var(--pen-red); }                                                 /* the red pen: where to start */
+/* The first page: what it does, the six steps as a checklist, what stays on this PC */
+.welcome h1 { margin: 0; font-size: 22px; font-weight: 750; line-height: 1.35; letter-spacing: -0.02em; color: var(--ink); }  /* the first page's title */
+.welcome .sub { margin-top: 6px; max-width: 70ch; color: var(--ink-2); }          /* the line under the title */
+.wsteps { margin: 0; padding: 0; list-style: none; max-width: 860px; }            /* the six steps as a bare list */
+.wstep { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); }  /* checkbox, title and status in one row */
+.wstep:first-child { border-top: 0; padding-top: 2px; }                           /* no rule above the first step */
+.wstep .box { display: grid; place-items: center; width: 16px; height: 16px; margin-top: 2px; border: 1.5px solid var(--ink-2); border-radius: 2px; color: var(--ok); }  /* the checkbox; its tick is green */
+.wstep.done .box { border-color: var(--ok); }                                     /* green box once the step is done */
+.wt b { display: block; font-weight: 650; color: var(--ink); }                    /* the step's title */
+.wt span { display: block; font-size: 12.5px; color: var(--graphite); }           /* the step's short description */
+.ws { font-size: 12px; font-weight: 650; color: var(--graphite); white-space: nowrap; }  /* status word at the row's end */
+.ws.ok { color: var(--ok); } .ws.soon { color: var(--off); }                      /* green when done, muted when coming soon */
+.legend { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--ink-2); }  /* what stays here and what goes to the agent */
+.legend b { font-weight: 650; }                                                   /* legend labels in semibold */
+.legend b::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; background: currentColor; }  /* a dot in the label's colour */
+.legend .local b { color: var(--on-pc); } .legend .agent b { color: var(--to-agent); }  /* blue for this PC, orange for the agent */
+/* The draft's summary texts: overview cards, key projects, strengths, the stack, about me */
+.cards2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 22px; margin: 0; }  /* overview cards in two columns */
+.cards2 dt { font-weight: 650; color: var(--ink); }                               /* the card's title in full ink */
+.cards2 dd { margin: 1px 0 0; color: var(--ink-2); }                              /* card text, softer */
+.rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; margin: 0; }  /* label and text pairs, labels sized to fit */
+.rows dt { font-weight: 650; color: var(--ink); }                                 /* the row's label in full ink */
+.rows dd { margin: 0; color: var(--ink-2); }                                      /* row text, softer */
+.hls { display: grid; gap: 14px; }                                                /* space between key projects */
+.hlc .rows { margin-top: 4px; }                                                   /* gap under a key project's title */
+.about > div + div { margin-top: 10px; }                                          /* space between about-me items */
+.about p { margin-top: 2px; color: var(--ink-2); max-width: 86ch; }               /* about-me text at a readable width */
+.who-page h1 { margin: 0; font-size: 24px; font-weight: 750; line-height: 1.3; letter-spacing: -0.02em; color: var(--ink); }  /* the person's name on the profile page */
+.who-page h1 small { margin-left: 10px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--graphite); }  /* the English name beside it */
+.tagline { margin-top: 2px; font-size: 11.5px; font-weight: 650; letter-spacing: .08em; color: var(--graphite); }  /* spaced title line under the name */
+.headline { margin-top: 12px; font-size: 15px; font-weight: 650; color: var(--ink); }  /* the one-line headline */
+.intro { margin-top: 6px; color: var(--ink-2); max-width: 78ch; }                 /* introduction at a readable width */
+.draftnote { margin-top: 12px; font-size: 12px; color: var(--graphite); }         /* small note that this is a draft */
+.role + .role { margin-top: 16px; }                                               /* space between employers */
+.rhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 4px; border-bottom: 1.5px solid var(--rule-2); }  /* employer, title and period over a rule */
+.rhead b { font-size: 14px; }                                                     /* employer name a little larger */
+.rhead > span:not(.per) { color: var(--ink-2); font-weight: 600; }                /* job title beside the employer */
+.per { margin-left: auto; font: 500 12px/1.6 var(--mono); color: var(--graphite); white-space: nowrap; }  /* period pushed to the right, in mono */
+.proj { margin-top: 8px; }                                                        /* space above each project */
+.phead { display: flex; align-items: baseline; gap: 10px; }                       /* project title and its period */
+.phead b { font-weight: 650; }                                                    /* project title weight */
+.proj p { margin-top: 2px; color: var(--ink-2); max-width: 86ch; }                /* project summary at a readable width */
+/* The highlighter, as Classic lays it: a stroke under the letters, not a wash over them */
+mark.hl { color: var(--ink); font-weight: 650; padding: 0 .14em; margin: 0 -.04em; border-radius: 0;  /* marked phrase keeps the ink colour, square ends */
+  background: linear-gradient(180deg, transparent var(--hl-top), var(--hl-yellow) var(--hl-top), var(--hl-yellow) var(--hl-bot), transparent var(--hl-bot));  /* yellow stroke only along the bottom of the line */
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; }             /* each wrapped line gets its own stroke */
+.skills { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }  /* skill group and its items */
+.skills dt { font-weight: 650; color: var(--ink); }                               /* skill group name */
+.skills dd { margin: 0; color: var(--ink-2); }                                    /* the group's items, softer */
+ul.plain { margin: 0; padding-left: 16px; }                                       /* plain list for education and other sections */
+ul.plain li { margin: 2px 0; }                                                    /* small gap between items */
+ul.plain li::marker { color: var(--pen-blue); }                                                  /* the blue pen's marks */
+ul.plain .per { margin-left: 10px; }                                              /* the period follows the text, not the right edge */
+.empty { color: var(--graphite); }                                                /* muted text where nothing is made yet */
+.empty .sub { margin-top: 4px; }                                                  /* a second line under an empty note */
+/* Pages and slides fill the sheet: empty tracks collapse (auto-fit), so two pages on a wide screen are two large pages */
+.pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 18px; }  /* resume pages, at least 440px each */
+.slides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap: 16px; }  /* deck slides, at least 640px each */
+.pages .page { max-width: 900px; }                                                 /* a page never grows past what a screen shows whole */
+.page, .slide { margin: 0; }                                                      /* figures without default margins */
+.page img, .slide img { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--rule); border-radius: 1px;  /* page images on white with a thin border */
+  box-shadow: 0 10px 24px -16px rgba(0, 0, 0, .45); }                             /* shadow lifts the page off the sheet */
+.sheet.stale .page img, .sheet.stale .slide img { opacity: .5; filter: grayscale(.5); }  /* faded pages when the facts changed */
+.stalenote { position: sticky; top: 8px; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0 28px 12px calc(var(--mg-w) + 22px); padding: 7px 8px 7px 12px;  /* out-of-date note pinned to the top while scrolling */
+  border-radius: 2px; background: var(--set-fill); border: 1px solid var(--glass-line); box-shadow: var(--set-shadow); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }  /* solid sheet look so it reads over the pages */
+.stalenote p { flex: 1; color: var(--ink); font-weight: 600; }                    /* note text fills the row */
+
+/* ---------------------------------------------------------------- the rail: glass status cards */
+.card { position: relative; flex: none; padding: 13px 16px 14px; border-radius: 2px; background: var(--glass-fill);  /* a step or agent card on frosted glass */
+  border: 1px solid var(--glass-edge); border-top-color: var(--glass-edge-top); border-left-color: var(--glass-edge-left);  /* lit top and left edges */
+  box-shadow: var(--glass-shadow); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5); }  /* shadow and blur of the glass */
+/* The open step carries Classic's red ribbon: the bookmark of where you are */
+.card.step.open::before { content: ""; position: absolute; top: -1px; right: 14px; width: 11px; height: 26px; background: var(--margin); clip-path: var(--ribbon-cut); }  /* ribbon hanging from the card's top right */
+.shead { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 26px; padding: 0 24px 0 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); }  /* header is one toggle; right padding clears the ribbon */
+.shead.static { cursor: default; padding-right: 0; }                              /* the agent card's header does not toggle */
+.snum { flex: none; min-width: 12px; font: 700 12.5px/1 var(--mono); color: var(--graphite); }  /* step number in mono */
+.card.open .snum { color: var(--pen-red); }                                                      /* the red pen numbers the open step */
+.stitle { flex: none; font-size: 13.5px; font-weight: 700; letter-spacing: -0.005em; }  /* the step's title beside its number */
+.sline { margin-top: 6px; color: var(--ink-2); }                                  /* one-line summary under the header */
+.sline b { font-weight: 650; }                                                    /* bold numbers in the summary */
+.sline .red, .red { color: var(--bad); }                                          /* red for stopped or failed */
+.sbody { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }    /* the open step's content, stacked */
+.sfoot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; }  /* buttons at the card's foot, right-aligned */
+.card:not(.open) .sfoot { margin-top: 10px; }                                     /* tighter foot on closed cards */
+.sent { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--graphite); }  /* what this step sends, under a rule */
+.sent b { font-weight: 650; }                                                     /* the label's weight */
+.sent b::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; background: currentColor; }  /* a coloured dot before the label */
+.sent.agent b { color: var(--to-agent); }                                         /* orange: goes to the agent */
+.sent.local b { color: var(--on-pc); }                                            /* blue: stays on this PC */
+.senttag { margin-right: auto; font-size: 12px; font-weight: 650; white-space: nowrap; }        /* closed steps: what goes where, beside the button */
+.senttag::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; background: currentColor; }  /* the same dot as the open step's line */
+.senttag.agent { color: var(--to-agent); } .senttag.local { color: var(--on-pc); }  /* orange for the agent, blue for this PC */
+.err { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 8px 8px 12px; border-radius: 2px;  /* error band: the message and one fix */
+  background: color-mix(in srgb, var(--bad) 9%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent); }  /* light red fill and border */
+.err p { flex: 1; min-width: 0; color: var(--ink); font-weight: 600; }            /* the message takes the free width */
+
+/* A status pill: a lamp and a word, in the colour of what it means */
+.pill { --pc: var(--off); flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px 0 7px; border-radius: 999px;  /* muted by default; --pc sets its colour */
+  font-size: 12px; font-weight: 650; line-height: 1; white-space: nowrap; color: var(--pc); background: color-mix(in srgb, var(--pc) 12%, transparent); }  /* text and tint in the pill's colour */
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 38% 34%, color-mix(in srgb, var(--pc) 30%, #fff) 0 22%, var(--pc) 62%); }  /* the lamp: a small lit dot */
+.pill[data-state="ok"] { --pc: var(--ok); }                                       /* green: the step is done */
+.pill[data-state="bad"] { --pc: var(--bad); }                                     /* red: stopped or failed */
+.pill[data-state="busy"] { --pc: var(--busy); }                                   /* orange: something is working */
+.pill[data-state="busy"] i { animation: blink 1s ease-in-out infinite; }          /* the lamp blinks while working */
+.pill[data-state="todo"] { --pc: var(--todo); }                                   /* amber: needs you */
+.pill[data-state="soon"] i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--pc); }  /* hollow lamp for coming soon */
+@keyframes blink { 50% { opacity: .25; } }                                        /* the lamp's half fade */
+
+/* The agent card, as Sidenote's: a switch, the account in a well, the plan's usage */
+.switch { position: relative; flex: none; width: 40px; height: 24px; margin-left: auto; padding: 0; border: 0; border-radius: 12px; cursor: pointer; background: var(--sw-off); box-shadow: var(--sw-off-shadow); transition: background-color .2s ease; }  /* track of the agent on/off switch */
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #85868c; box-shadow: 0 1px 2px rgba(0, 0, 0, .4); transition: transform .2s ease; }  /* the knob, grey while off */
+.switch[aria-checked="true"] { background: #1a8a5a linear-gradient(rgba(0, 0, 0, .16), rgba(255, 255, 255, .08)); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(120, 240, 190, .4), 0 0 8px -2px rgba(46, 182, 125, .6); }  /* green lit track while on */
+.switch[aria-checked="true"]::after { transform: translateX(16px); background: #f1f1f3; box-shadow: 0 1px 3px rgba(0, 0, 0, .5), inset 0 1px 0 #fff; }  /* knob slides right and turns white */
+.who { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 1px; align-items: center; margin-top: 12px;  /* avatar beside the email and plan */
+  padding: 10px 12px; border-radius: 2px; background: var(--well); border: 1px solid var(--glass-line); }  /* set in a recessed well */
+.who .ava { grid-row: 1 / span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 15px; font-weight: 750;  /* round initial spanning both lines */
+  color: var(--ink); background: color-mix(in srgb, var(--k8) 20%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--k8) 60%, transparent); }  /* tinted with one kind hue and a ring */
+.who .mail { align-self: end; min-width: 0; font-size: 13.5px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* account email, cut with an ellipsis */
+.who .how { align-self: start; min-width: 0; font-size: 12px; font-weight: 500; color: var(--graphite); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* agent name and plan, cut with an ellipsis */
+.urow { display: grid; grid-template-columns: 64px 96px minmax(0, 1fr); align-items: center; gap: 10px; margin-top: 9px; font-size: 12px; }  /* label, bar and value of one usage line */
+.ulab { color: var(--graphite); }                                                 /* usage label: session or week */
+.ubar { height: 7px; border-radius: 4px; background: var(--well); box-shadow: inset 0 0 0 1px var(--glass-line); overflow: hidden; }  /* the usage track */
+.ubar i { display: block; height: 100%; border-radius: 4px; background: var(--k8); }  /* the used part; its width comes from panel.js */
+.uval { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* percentage used, cut when narrow */
+.uval b { font-weight: 700; }                                                     /* the percentage in bold */
+.ures { color: var(--graphite); }                                                 /* when the limit resets */
+
+/* Step 1: the drop zone and the files */
+.drop { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 18px 16px; border: 1.5px dashed var(--rule-2); border-radius: 2px;  /* dashed drop zone for files */
+  background: var(--well); color: var(--icon); text-align: center; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }  /* well fill, centred text, hover fade */
+.drop b { margin-top: 4px; font-size: 13.5px; color: var(--ink); }                /* the main prompt */
+.drop span { max-width: 46ch; font-size: 12px; color: var(--graphite); }          /* the accepted kinds of file */
+.drop:hover, body.dragging .drop { border-color: var(--ink); background: var(--pane-on); }  /* outlined in ink while a file is over the page */
+.mats { margin: 0; padding: 0; list-style: none; }                                /* list of added files */
+.mat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--rule); }  /* kind, name, size, state, remove */
+.mat:first-child { border-top: 0; }                                               /* no rule above the first file */
+.ktag { padding: 0 6px; border-radius: 2px; font-size: 11px; font-weight: 700; line-height: 1.6; color: var(--ink-2); background: var(--seg-on); }  /* the file kind tag */
+.mname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600; }  /* file name, cut with an ellipsis */
+.msize { font: 500 11.5px/1 var(--mono); color: var(--graphite); }                /* file size in mono */
+.mstate { font-size: 12px; font-weight: 650; color: var(--ok); white-space: nowrap; }  /* read state, green by default */
+.mstate.s-reading { color: var(--busy); }                                         /* orange while reading */
+.mstate.s-needs_agent, .mstate.s-stopped, .mstate.s-error { color: var(--bad); }  /* red when it needs the agent or failed */
+.mstate.s-no_text, .mstate.s-new { color: var(--graphite); }                      /* muted while waiting or when it has no text */
+
+/* Step 2: your details and the facts */
+.details, .typed { padding: 10px 12px 12px; border-radius: 2px; background: var(--well); }  /* your details and the typed-fact form sit in wells */
+.dhead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }  /* title and the More fields link */
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; }  /* two columns of fields */
+.fld { display: flex; flex-direction: column; gap: 3px; min-width: 0; }           /* label above its input */
+.fld.wide { grid-column: 1 / -1; }                                                /* a field across both columns */
+.fld > span { font-size: 11.5px; font-weight: 650; color: var(--graphite); }      /* the field's label, small and muted */
+.fld.bad > span { color: var(--bad); }                                            /* red label on a missing field */
+.fld input, .fld textarea, .fld select { width: 100%; min-width: 0; padding: 6px 9px; border-radius: 2px; border: 1px solid var(--rule-2); background: var(--ask-fill);  /* inputs fill the column, light border */
+  color: var(--ink); font-size: 13px; line-height: 1.45; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .05); }  /* inset shadow so the field reads as recessed */
+.fld textarea { resize: vertical; min-height: 64px; }                             /* resizes up and down only */
+.fld input:focus, .fld textarea:focus, .fld select:focus { outline: 2px solid var(--ink); outline-offset: -1px; border-color: transparent; }  /* ink outline replaces the border on focus */
+.fld.bad input { border-color: var(--bad); }                                      /* red border on a missing field */
+::placeholder { color: var(--off); opacity: 1; }                                  /* muted placeholder at full opacity (Firefox dims it) */
+.fhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }  /* the facts filter row */
+/* What is read stays opaque: the list of facts is paper, not glass */
+.well { max-height: min(56vh, 640px); overflow-y: auto; border-radius: 2px; border: 1px solid var(--glass-line); background-color: var(--card-fill);  /* scrolling paper list, capped in height */
+  background-image: var(--page-sheen); box-shadow: var(--page-shadow); scrollbar-width: thin; }  /* paper sheen and shadow, thin scrollbar */
+.facts { margin: 0; padding: 0; list-style: none; }                               /* bare list of facts */
+.fact { padding: 11px 14px 12px; border-bottom: 1px solid var(--rule); }          /* one fact, divided by rules */
+.fact:last-child { border-bottom: 0; }                                            /* no rule under the last fact */
+.ftop { display: flex; align-items: baseline; gap: 8px; }                         /* kind chip, title and edited tag */
+.kchip { flex: none; padding: 0 6px; border-radius: 2px; font-size: 11px; font-weight: 750; line-height: 1.6; color: var(--kc); background: color-mix(in srgb, var(--kc) 14%, transparent); }  /* kind chip in its kind hue, set as --kc */
+.ft { flex: 1; min-width: 0; font-weight: 650; color: var(--ink); }               /* the fact title takes the free width */
+.tag { flex: none; font-size: 11px; font-weight: 650; color: var(--graphite); }   /* the edited tag */
+.fmeta { margin-top: 1px; font-size: 12px; color: var(--graphite); }              /* company and period */
+.fst { margin-top: 4px; color: var(--ink); }                                      /* what the fact says */
+/* The quote a fact rests on: the evidence, marked with the owl's yellow */
+.q { margin: 7px 0 0; padding: 6px 10px; border-radius: 2px; background: var(--well); font-size: 12.5px; color: var(--ink-2); }  /* the quote in a well */
+.q .qt::before { content: "\201C"; margin-right: 3px; font-weight: 800; color: var(--owl); }  /* an opening quote mark in owl yellow */
+.q cite { display: block; margin-top: 2px; font-size: 11.5px; font-style: normal; font-weight: 650; color: var(--owl-ink); }  /* the source file name, in owl ink */
+.facts-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }        /* Keep, Edit and Drop keys */
+.key.sm.keep.on { color: var(--ok); border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .15); }  /* Keep pressed: green */
+.key.sm.dropbtn.on { color: var(--bad); border-color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .15); }  /* Drop pressed: red */
+.fact.s-rejected .ft, .fact.s-rejected .fst { color: var(--graphite); text-decoration: line-through; text-decoration-color: var(--rule-2); }  /* dropped facts struck through */
+.fact.editing { background: var(--sheet-2); }                                     /* the fact being edited on a tinted sheet */
+.add { align-self: flex-start; }                                                  /* the add link stays at the left */
+.empty { padding: 14px; }                                                         /* room around an empty note, as in the facts well */
+
+/* Step 3: the analysis and the job form */
+.plan { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; padding: 9px 12px; border-radius: 2px; background: var(--well); }  /* analysis result as label and value pairs */
+.plan dt { font-size: 12px; font-weight: 650; color: var(--graphite); }           /* the result's label, small and muted */
+.plan dd { margin: 0; font-weight: 600; color: var(--ink); }                      /* the result's value in full ink */
+
+/* Step 4: the choices and the findings */
+.opts { display: flex; flex-direction: column; gap: 8px; }                        /* rows for language, colour, pages and cover */
+.orow { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 10px; }  /* label column and choices */
+.orow > span { font-size: 12px; font-weight: 650; color: var(--graphite); }       /* the option row's label, small and muted */
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }                           /* colour choices that wrap */
+.sw { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px 0 6px; border-radius: 5px; border: 1px solid transparent; background: var(--seg-off);  /* a colour choice shaped like a segment */
+  font-size: 12.5px; color: var(--ink-2); cursor: pointer; }                      /* label and pointer */
+.sw i { display: block; width: 16px; height: 16px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }  /* the colour square */
+.sw-navy i { background: #1b2e4b; } .sw-teal i { background: #1d5c63; } .sw-mono i { background: #4a4a4a; }   /* the resume's own colours (src/themes.json) */
+.sw.on { background: var(--seg-on); border-color: var(--seg-on-line); color: var(--ink); font-weight: 650; }  /* the chosen colour */
+.findings { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--ink-2); }  /* list of check findings */
+.findings li + li { margin-top: 2px; }                                            /* small gap between findings */
+.lockline { color: var(--ok); font-weight: 650; }                                 /* green note that the edition was submitted */
+
+/* Step 6: the board */
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }  /* four stage columns */
+.col { min-height: 150px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 2px; background: var(--well); }  /* one stage column in a well */
+.col.over { background: var(--pane-on); outline: 1.5px dashed var(--rule-2); outline-offset: -2px; }  /* dashed outline while a card is dragged over */
+.col h4 { display: flex; justify-content: space-between; margin: 0 0 2px; font-size: 12px; font-weight: 700; color: var(--ink-2); }  /* stage name and count */
+.col h4 .n { font: 600 11px/1.6 var(--mono); color: var(--graphite); }            /* count in mono */
+.bcard { display: flex; flex-direction: column; gap: 1px; padding: 7px 9px 8px; border-radius: 2px; border: 1px solid var(--glass-line); background: var(--card-fill);  /* an application card, paper on the well */
+  box-shadow: var(--page-shadow); font-size: 12.5px; cursor: grab; }              /* shadow; grab cursor for dragging */
+.bcard b { font-weight: 650; overflow-wrap: anywhere; }                           /* company; long words wrap */
+.bcard .brole { color: var(--ink-2); overflow-wrap: anywhere; }                   /* the role under the company, softer */
+.bcard .bdate { font: 500 11.5px/1.6 var(--mono); color: var(--graphite); }       /* date of the current stage, in mono */
+.bcard .bnext { font-size: 12px; color: var(--ink-2); overflow-wrap: anywhere; }  /* the next step, softer */
+.bcard.on { outline: 2px solid var(--ink); outline-offset: -1px; cursor: default; }  /* the picked card outlined in ink */
+.bdetail { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px 12px 12px; border-radius: 2px; background: var(--well); }  /* the picked card's fields in a well */
+.bdetail .link { align-self: flex-start; }                                        /* remove link stays at the left */
+.bwho { color: var(--ink-2); }                                                    /* company, role and stage line */
+.grid3 { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 12px; }  /* date beside the next step */
+.grid3 .fld.wide { grid-column: 1 / -1; }                                         /* the result field spans both columns */
+
+/* Short notes at the foot of the window */
+.toast { position: fixed; z-index: 30; left: 50%; bottom: 20px; transform: translate(-50%, 12px); max-width: min(720px, calc(100vw - 40px)); padding: 10px 16px;  /* fixed at the bottom centre, starts slightly low */
+  border-radius: 2px; background: var(--set-fill); border: 1px solid var(--glass-line); box-shadow: var(--set-shadow); color: var(--ink); font-weight: 600;  /* solid sheet look */
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; }  /* blurred, hidden and click-through until shown */
+.toast.on { opacity: 1; transform: translate(-50%, 0); }                          /* slides up and fades in */
+
+/* A narrow window: the steps above the notebook, one column, the page scrolls */
+@media (max-width: 1100px) {                                                      /* below 1100px the layout becomes one column */
+  body { height: auto; overflow: auto; }                                          /* the page scrolls instead of the panes */
+  .layout { display: flex; flex-direction: column-reverse; }                      /* steps above the notebook */
+  .notebook, .rail { overflow: visible; }                                         /* panes grow to their content */
+  .jobpick span { display: none; }                                                /* hide the Job label to save bar room */
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }  /* no transitions or blinking when motion is reduced */

@@ -1,0 +1,144 @@
+"""A stand-in for the agent, for the tests and the desktop app's --check: it answers Offerowl's own prompts with fixed
+rules and never calls a model.
+
+It answers through the real code path of src/llm.py, in either of two ways:
+- as an OpenAI-compatible server (llm.py's `openai-compat` backend):  python3 standin.py serve <port>
+- as the `claude` CLI (llm.py's `claude-code` backend), when a test puts a script named `claude` that runs
+  `python3 standin.py claude "$@"` first on PATH. It also answers `claude auth status --json` with a fictional account.
+
+The answers:
+- fact extraction (src/ingest.py): one fact per line of the text; a line "Kind: org | period | title | statement" gives
+  that kind (Role, Project, Education, Skill, Certificate), any other line is an "other" fact. Every quote is the line
+  itself, so each fact rests on the text.
+- posting analysis (src/draft.py task_jd): the skill groups whose names appear in the posting, the projects whose title
+  words appear in it first.
+- the probe of llm.py: {"ok": true}.
+"""
+from __future__ import annotations
+
+import http.server  # the OpenAI-compatible front end
+import json  # prompts and answers
+import re  # reading the prompts
+import sys  # the CLI front end
+import threading  # serving from a test
+
+ACCOUNT = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "email": "seoyun@example.com",  # fictional, never a real account
+           "subscriptionType": "pro"}  # a fictional account, the shape `claude auth status --json` prints
+KINDS = {"role": "role", "경력": "role", "project": "project", "과제": "project", "education": "education", "학력": "education",  # Korean and English labels of the fixture lines
+         "skill": "skill", "기술": "skill", "certificate": "certificate", "자격": "certificate"}  # line labels to fact kinds
+
+
+def facts(text: str) -> dict:
+    """One grounded fact per line of the text between <<< and >>>."""
+    m = re.search(r"<<<\n(.*?)\n>>>", text, re.S)  # the file's text inside the prompt
+    out = []  # the facts
+    for line in (m.group(1) if m else "").splitlines():  # each line
+        line = line.strip()  # no edge spaces
+        if len(line) < 6 or line.startswith("#"):  # headings and blanks carry no fact
+            continue  # nothing to say about such a line
+        head, _, rest = line.partition(":")  # "Project: org | period | title | statement"
+        parts = [p.strip() for p in rest.split("|")] if "|" in rest else []  # the labelled fields
+        kind = KINDS.get(head.strip().lower()) if parts else None  # the label's kind
+        if kind and len(parts) >= 3:  # a labelled line
+            org, period, title = parts[0], parts[1], parts[2]  # its fields
+            statement = parts[3] if len(parts) > 3 else title  # what was done
+            out.append({"kind": kind, "org": org, "period": period, "title": title, "statement": statement, "quote": line[:199]})  # a labelled fact, quoted whole
+        else:  # any other line is a plain fact
+            out.append({"kind": "other", "org": "", "period": "", "title": line[:40], "statement": line, "quote": line[:199]})  # an unlabelled line is still a fact, quoted whole
+    return {"facts": out[:40]}  # a bounded answer
+
+
+def posting(text: str) -> dict:
+    """The posting analysis: skill groups named in the posting, projects ordered by the posting's words."""
+    jd = re.search(r"Job description:\n<<<\n(.*?)\n>>>", text, re.S)  # the posting
+    jd_low = (jd.group(1) if jd else "").lower()  # for matching
+    cats = json.loads(re.search(r"Skill categories: (\[.*?\])\n", text).group(1)) if "Skill categories: [" in text else []  # the names the task listed
+    comps = json.loads(re.search(r"Competencies: (\[.*?\])\n", text).group(1)) if "Competencies: [" in text else []  # the strengths the task listed
+    projs = re.findall(r"^- ([^:\n]+): (.*)$", text, re.M)  # "- id: title"
+    focus = [c for c in cats if c.lower() in jd_low] or cats[:2]  # named groups first, else the first two
+    score = lambda t: sum(1 for w in re.findall(r"[\w가-힣]{2,}", t.lower()) if w in jd_low)  # title words in the posting
+    order = [pid for pid, title in sorted(projs, key=lambda p: -score(p[1]))]  # most matching first (stable)
+    return {"skillsFocus": focus, "competencyWeak": [], "projectOrder": order, "_comps": len(comps)}
+
+
+def answer(prompt: str) -> str:
+    """The stand-in's reply to one of Offerowl's prompts, as the text a model would write."""
+    if "List every career fact in this text" in prompt:  # src/ingest.py
+        return json.dumps(facts(prompt), ensure_ascii=False)
+    if "Pick what this job needs" in prompt:  # src/draft.py task_jd
+        out = posting(prompt)  # the analysis
+        out.pop("_comps", None)  # only the keys the task asks for
+        return json.dumps(out, ensure_ascii=False)
+    if '{"ok": true}' in prompt:  # llm.py --probe
+        return '{"ok": true}'
+    return json.dumps({"error": "the stand-in does not know this task"})  # anything else fails its key check
+
+
+def usage() -> dict:
+    """Fictional plan usage, its windows starting again 2 h 13 min and 4 days from now (the shape the usage address sends)."""
+    import datetime  # ISO times
+    now = datetime.datetime.now(datetime.timezone.utc)  # in UTC, as the address writes them
+    iso = lambda d: (now + d).isoformat().replace("+00:00", "Z")  # "2026-11-04T03:00:00Z"
+    return {"five_hour": {"utilization": 24.0, "resets_at": iso(datetime.timedelta(hours=2, minutes=13, seconds=30))},
+            "seven_day": {"utilization": 9.0, "resets_at": iso(datetime.timedelta(days=4, minutes=1))}}  # the shape the real address sends
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    """/v1/chat/completions and /v1/models as an OpenAI-compatible server answers them, and /api/oauth/usage."""
+
+    def _send(self, code: int, body: dict) -> None:
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")  # JSON reply
+        self.send_response(code)  # status first
+        self.send_header("Content-Type", "application/json")  # always JSON
+        self.send_header("Content-Length", str(len(data)))  # so the client knows where the body ends
+        self.end_headers()  # headers done
+        self.wfile.write(data)  # the body
+
+    def do_GET(self):  # noqa: N802  (http.server's names)
+        if self.path.startswith("/v1/models"):  # llm.py's local server check
+            return self._send(200, {"data": [{"id": "standin"}]})  # one model
+        if self.path.startswith("/api/oauth/usage"):  # the agent card's usage in the tests
+            return self._send(200, usage())  # the agent card's usage in the tests
+        return self._send(404, {"error": "not found"})
+
+    def do_POST(self):  # noqa: N802
+        n = int(self.headers.get("Content-Length") or 0)  # body length
+        body = json.loads(self.rfile.read(n) or b"{}")  # the request
+        msgs = body.get("messages") or []  # system and user
+        prompt = "\n".join(str(m.get("content") or "") for m in msgs if m.get("role") == "user")  # the user's text
+        return self._send(200, {"choices": [{"message": {"role": "assistant", "content": answer(prompt)}}]})
+
+    def log_message(self, *_):  # quiet
+        pass  # no request lines in the test output
+
+
+def serve(port: int = 0) -> http.server.ThreadingHTTPServer:
+    """Start the stand-in on 127.0.0.1 (a free port when 0) in a thread and return the server."""
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)  # loopback only
+    threading.Thread(target=srv.serve_forever, daemon=True, name="standin").start()  # in the background
+    return srv
+
+
+def as_claude(argv: list) -> int:
+    """The `claude` CLI as src/llm.py and apps/panel/agent.py call it."""
+    if argv[:2] == ["auth", "status"]:  # the agent card
+        print(json.dumps(ACCOUNT))  # the agent card reads this
+        return 0
+    if argv[:2] == ["auth", "login"]:  # a sign-in from the panel: nothing to do
+        return 0
+    if "-p" in argv:  # one prompt on stdin, the answer on stdout
+        print(answer(sys.stdin.read()))  # the prompt comes on stdin, as llm.py sends it
+        return 0
+    return 1  # anything else is not a call Offerowl makes
+
+
+if __name__ == "__main__":  # run as a program
+    if sys.argv[1:2] == ["serve"]:  # python3 standin.py serve <port>
+        srv = serve(int(sys.argv[2]) if len(sys.argv) > 2 else 0)  # a port to bind, or a free one
+        print(srv.server_address[1], flush=True)  # the port, for whoever started it
+        threading.Event().wait()  # until stopped
+    elif sys.argv[1:2] == ["claude"]:  # python3 standin.py claude <args>
+        raise SystemExit(as_claude(sys.argv[2:]))  # the CLI front end's exit code
+    else:
+        print(__doc__)  # how to use it
+        raise SystemExit(1)  # an unknown command is a failure

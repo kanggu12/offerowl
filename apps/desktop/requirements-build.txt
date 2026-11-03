@@ -1,0 +1,4 @@
+# What apps/desktop/build.py needs. The app itself uses only the standard library; the tray icon uses pystray and Pillow.
+pyinstaller==6.21.0
+pystray==0.19.5
+pillow==11.3.0

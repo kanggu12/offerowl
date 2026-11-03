@@ -1,0 +1,402 @@
+"""Facts: the candidates read from the material, what the person kept, dropped and edited, and the profile built
+from the kept ones.
+
+Three kinds of candidate share one list (sources/candidates.json):
+- "ingest": found by src/ingest.py in a file, with the quote it rests on. Kept ones go into the profile through
+  src/review.py's accept(), the same rule the old review screen used.
+- "profile": an item of an imported Offerowl profile (examples/sample_ko.json is one). The imported profile is
+  kept as base.json; each of its items becomes a candidate that points at it (`ref`), so the profile keeps every
+  field the generators read (points, figures, highlights) while only the items the person kept go in.
+- "typed": a fact the person typed in, which is its own quote.
+
+Only kept facts reach the profile (README: "keeps only the facts you confirm"). profile/profile.json is always
+rebuilt from base.json, the candidates, review.json (kept or dropped), edits.json and details.json, so an undo of any
+of those files gives back exactly the profile that went with it.
+"""
+from __future__ import annotations
+
+import copy  # the base profile is never changed in place
+import hashlib  # ids of imported items
+import json  # quotes of structured items
+import sys  # the engine's folder on the import path
+from pathlib import Path  # paths
+
+ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
+sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
+import review  # noqa: E402  the merge rules of the old review screen
+
+from .workspace import Workspace, read_json, write_json  # noqa: E402  files and undo
+
+# The files a fact change touches (relative to the workspace), for Workspace.change().
+FACT_FILES = ["sources/candidates.json", "sources/review.json", "sources/edits.json", "profile/details.json",  # every file a fact change can write, so one undo restores them all
+              "profile/base.json", "profile/profile.json", "sources/materials.json"]
+# The person's own fields, edited in "Your details" and laid over the profile.
+DETAIL_KEYS = ("name", "name_en", "email", "phone", "tagline", "headline", "intro")  # the fields 'Your details' edits
+# Kinds that come from an imported profile's summary and texts, beside the ingest kinds of src/ingest.py.
+TEXT_KINDS = ("card", "highlight", "layer", "competency", "about", "motivation")  # the summary texts an imported profile gives as facts
+# Section titles of an imported profile mapped to fact kinds (the rest are "other").
+SECTION_KIND = {"자격증": "certificate", "certificates": "certificate", "수상": "award", "awards": "award", "논문": "paper",  # a list's name decides its kind chip
+                "publications": "paper", "특허": "patent", "patents": "patent"}
+
+
+def pick(v):
+    """A field that may be written per language ({ko, en}): the Korean text, else the English, else as it is."""
+    if isinstance(v, dict) and ("ko" in v or "en" in v):  # a per-language field
+        return v.get("ko") if v.get("ko") not in (None, "") else v.get("en")  # Korean first, as the profile is written
+    return v  # a plain value
+
+
+def text_of(v) -> str:
+    """A value as one line of text for a card (lists joined, None empty)."""
+    if v is None:  # an absent value reads as nothing
+        return ""  # nothing
+    if isinstance(v, (list, tuple)):  # a paragraph list or a row
+        return " ".join(text_of(x) for x in v if x not in (None, ""))  # joined with spaces
+    return str(v)  # numbers and strings
+
+
+def item_id(material: str, ref: list) -> str:
+    """A stable id for an imported item: the same file and position give the same id after a reload."""
+    return hashlib.sha1(("profile\x1f" + material + "\x1f" + json.dumps(ref)).encode("utf-8")).hexdigest()[:12]  # the file, the position: stable across reloads
+
+
+def period_of(start, end) -> str:
+    """A role's or a school's dates as one line ('2022.03 ~ ', '2019.07 ~ 2022.02')."""
+    s, e = str(start or ""), end  # start text; end may be None (still there)
+    if not s and not e:  # neither date known
+        return ""  # no dates
+    return f"{s} ~ {'' if e is None else str(e)}".strip()  # 'start ~ end', or 'start ~' while still there
+
+
+# ------------------------------------------------------------------------------------------- import
+
+def import_profile(doc: dict, material: str, name: str) -> tuple[dict, list[dict]]:
+    """An imported profile as (base, candidates). Every item a resume line is made of becomes one candidate."""
+    base = copy.deepcopy(doc)  # kept whole: fields the cards do not show (points, figures) still reach the generators
+    src = {"material": material, "name": name}  # where each fact came from
+    cands = []  # one per item
+
+    def add(kind, ref, title="", org="", period="", statement="", quote=""):
+        cands.append({"cid": item_id(material, ref), "origin": "profile", "kind": kind, "ref": ref, "org": org,  # the card's fields, the path into the base
+                      "period": period, "title": title, "statement": statement,
+                      "quote": quote or statement or title, "source": src})  # one fact card
+
+    for ri, r in enumerate(base.get("roles") or []):  # each job held
+        if not isinstance(r, dict):  # a broken entry would break the profile
+            continue  # a broken entry is left out
+        add("role", ["roles", ri], title=text_of(r.get("title")), org=text_of(r.get("org")),  # the job held: title, company, dates
+            period=period_of(r.get("start"), r.get("end")),
+            statement=" · ".join(x for x in (text_of(r.get("dept")), text_of(r.get("place"))) if x),
+            quote=" · ".join(x for x in (text_of(r.get("org")), text_of(r.get("title")), text_of(r.get("dept")),
+                                         period_of(r.get("start"), r.get("end"))) if x))
+        for pi, p in enumerate(r.get("projects") or []):  # each project at that job
+            if isinstance(p, dict):  # only real project entries
+                add("project", ["roles", ri, "projects", pi], title=text_of(p.get("title")), org=text_of(r.get("org")),  # its title, company and period
+                    period=text_of(p.get("period")), statement=text_of(p.get("summary")).replace("==", ""),  # the card shows it without highlight marks
+                    quote=text_of(p.get("summary")))  # the quote keeps the text exactly as written
+    for ei, e in enumerate(base.get("education") or []):  # each school
+        if isinstance(e, dict):  # only real school entries
+            add("education", ["education", ei], title=" ".join(x for x in (text_of(e.get("major")), text_of(e.get("degree"))) if x),  # major and degree as one line
+                org=text_of(e.get("school")), period=period_of(e.get("start"), e.get("end")))  # the school and its dates
+    for si, s in enumerate(base.get("skills") or []):  # each skill group
+        if isinstance(s, dict):  # only real skill groups
+            add("skill", ["skills", si], title=text_of(s.get("category")), statement=", ".join(map(str, s.get("items") or [])))  # the group's name and its items
+    for si, s in enumerate(base.get("sections") or []):  # certificates, awards and other lists
+        if not isinstance(s, dict):  # a broken section is left out
+            continue  # next section
+        kind = SECTION_KIND.get(str(s.get("title") or "").strip().lower(), "other")  # by the list's name
+        for ii, it in enumerate(s.get("items") or []):  # each line of the list
+            add(kind, ["sections", si, "items", ii], title=text_of(it), org=text_of(s.get("title")))  # one card per line of the list
+    summ = base.get("summary") if isinstance(base.get("summary"), dict) else {}  # the summary block
+    # The headline and the introduction are the person's own words: they go to "Your details", not to fact cards
+    for key, kind in (("cards", "card"), ("layers", "layer")):  # two-column cards and the stack layers
+        rows = pick(summ.get(key))  # the list (per language or plain)
+        lang = "ko" if isinstance(summ.get(key), dict) else None  # where the list sits
+        for i, row in enumerate(rows if isinstance(rows, list) else []):  # each card or layer
+            if isinstance(row, (list, tuple)) and row:  # [title, text, ...]
+                ref = ["summary", key] + ([lang] if lang else []) + [i]  # its place
+                add(kind, ref, title=text_of(row[0]), statement=text_of(row[1:]))  # the head and the rest of the row
+    hl = pick(summ.get("highlights"))  # the key project cards
+    hl_lang = "ko" if isinstance(summ.get("highlights"), dict) else None  # per-language list or plain
+    for i, h in enumerate(hl if isinstance(hl, list) else []):  # each card
+        if isinstance(h, dict):  # {title, where, rows}
+            rows = [f"{text_of(r[0])}: {text_of(r[1:])}" for r in h.get("rows") or [] if isinstance(r, (list, tuple)) and r]  # label: text for each row of the card
+            add("highlight", ["summary", "highlights"] + ([hl_lang] if hl_lang else []) + [i],  # its place, in the per-language list when there is one
+                title=text_of(h.get("title")), org=text_of(h.get("where")), statement=" / ".join(rows))  # the title and where, the rows as one statement
+    comps = pick(base.get("competencies"))  # strengths
+    comp_lang = "ko" if isinstance(base.get("competencies"), dict) else None  # strengths may be written per language
+    for i, c in enumerate(comps if isinstance(comps, list) else []):  # each strength
+        if isinstance(c, (list, tuple)) and c:  # [head, text]
+            add("competency", ["competencies"] + ([comp_lang] if comp_lang else []) + [i], title=text_of(c[0]),  # its place, its head and its text
+                statement=text_of(c[1:]))
+    about = pick(base.get("about"))  # the about-me band
+    about_lang = "ko" if isinstance(base.get("about"), dict) else None  # the about-me band may be per language
+    for i, a in enumerate(about if isinstance(about, list) else []):  # each paragraph
+        if isinstance(a, (list, tuple)) and a:  # [title, paragraph or paragraphs]
+            add("about", ["about"] + ([about_lang] if about_lang else []) + [i], title=text_of(a[0]), statement=text_of(a[1:]))  # its place, its title and its text
+    if text_of(pick(base.get("motivation"))):  # why this role
+        add("motivation", ["motivation"], statement=text_of(pick(base.get("motivation"))))  # the one motivation text
+    return base, cands  # the profile kept whole and its cards
+
+
+def details_from(doc: dict) -> dict:
+    """The person's own fields of an imported profile, for "Your details"."""
+    p = doc.get("person") if isinstance(doc.get("person"), dict) else {}  # who
+    s = doc.get("summary") if isinstance(doc.get("summary"), dict) else {}  # the summary
+    return {"name": text_of(p.get("name")), "name_en": text_of(p.get("name_en")), "email": text_of(p.get("email")),  # what 'Your details' starts from
+            "phone": text_of(p.get("phone")), "tagline": text_of(p.get("tagline")), "headline": text_of(s.get("headline")),
+            "intro": text_of(pick(s.get("intro")))}
+
+
+# ------------------------------------------------------------------------------------------- building the profile
+
+def _get(doc, ref):
+    """The value at a path inside the profile, or None when the path is gone."""
+    cur = doc  # walk down
+    for k in ref:  # one level at a time
+        try:
+            cur = cur[k]  # one level
+        except (KeyError, IndexError, TypeError):  # the path no longer exists
+            return None  # the path does not exist (any more)
+    return cur  # the value at the path
+
+
+def _apply_edit(draft: dict, c: dict, e: dict) -> None:
+    """Lay one edited imported fact over its item in the profile. Only the fields its card shows are written."""
+    ref, kind = c["ref"], c["kind"]  # where and what
+    item = _get(draft, ref)  # the item itself
+    title, org, period, statement = (e.get(k, c.get(k, "")) for k in ("title", "org", "period", "statement"))  # new values
+    if kind == "role" and isinstance(item, dict):  # a job held
+        start, end = review.period(period)  # '2022.03 ~' -> ('2022.03', None)
+        item.update(title=title, org=org, start=start or item.get("start", ""), end=end if (start or end) else item.get("end"))  # dates read the way review.py reads them
+    elif kind == "project" and isinstance(item, dict):  # a project
+        item.update(title=title, period=period, summary=statement if "statement" in e else item.get("summary", ""))  # the summary only when it was edited
+    elif kind == "education" and isinstance(item, dict):  # a school
+        start, end = review.period(period)  # dates
+        if title != c.get("title"):  # the card shows "major degree" as one title: an edited title replaces both
+            item.pop("degree", None)  # the degree is now inside the major's text
+        item.update(school=org, major=title if title != c.get("title") else item.get("major", ""),  # the major only when the title was edited
+                    start=start or item.get("start", ""), end=end or item.get("end", ""))  # dates kept unless new ones were typed
+    elif kind == "skill" and isinstance(item, dict):  # a skill group
+        item.update(category=title, items=[x.strip() for x in statement.split(",") if x.strip()])  # items typed as a comma list
+    elif kind in ("card", "layer", "competency", "about") and isinstance(item, list):  # [head, text, ...]
+        parent = _get(draft, ref[:-1])  # the list holding it
+        if isinstance(parent, list):  # the row's own list
+            parent[ref[-1]] = [title, statement] + (list(item[2:]) if kind == "layer" and "statement" not in e else [])  # a layer keeps its third column unless edited
+    elif kind == "highlight" and isinstance(item, dict):  # a key project card: its title and where; rows kept
+        item.update(title=title, where=org)  # rows stay as the profile has them
+    elif kind == "motivation":  # why this role
+        draft["motivation"] = statement if not isinstance(draft.get("motivation"), dict) else {**draft["motivation"], "ko": statement}  # the motivation in the shape the profile has
+    elif ref[:1] == ["sections"]:  # one line of a list section
+        parent = _get(draft, ref[:-1])  # the items list
+        if isinstance(parent, list) and ref[-1] < len(parent):  # a line that still exists
+            parent[ref[-1]] = title  # the line
+
+
+def _remove(draft: dict, refs: list) -> None:
+    """Take the dropped imported items out. Deeper and later paths go first, so the earlier indices stay right. A role
+    whose card was dropped stays only as the holder of projects that were kept, with its own fields blanked."""
+    roles_dropped = set()  # roles whose own card was dropped
+    for ref in sorted(refs, key=lambda r: [str(x) if isinstance(x, str) else f"{x:06d}" for x in r], reverse=True):  # deepest and latest first, so earlier indices stay right
+        if len(ref) == 2 and ref[0] == "roles":  # a role: decide after its projects
+            roles_dropped.add(ref[1])  # decided after its projects
+            continue  # next path
+        if ref == ["motivation"]:  # why this role
+            draft.pop("motivation", None)  # the generators skip a missing motivation
+            continue  # next path
+        parent = _get(draft, ref[:-1])  # the list holding the item
+        if isinstance(parent, list) and isinstance(ref[-1], int) and ref[-1] < len(parent):  # an index that still exists
+            parent.pop(ref[-1])  # out
+            if ref[-2] == "ko":  # a per-language list: the English list loses the same row
+                twin = _get(draft, ref[:-2] + ["en"])  # the English twin of a Korean list
+                if isinstance(twin, list) and ref[-1] < len(twin):  # same row, when it exists
+                    twin.pop(ref[-1])  # out of the English list too
+    for ri in sorted(roles_dropped, reverse=True):  # roles last, from the end
+        r = _get(draft, ["roles", ri])  # the role whose card was dropped
+        if not isinstance(r, dict):  # already gone
+            continue  # next role
+        if r.get("projects"):  # kept projects need their company
+            r.update(title="", dept="", place="", start="", end="")  # only the company name is left
+        else:
+            draft["roles"].pop(ri)  # nothing left of it
+    draft["sections"] = [s for s in draft.get("sections") or [] if not isinstance(s, dict) or s.get("items")]  # empty lists go
+    draft["skills"] = [s for s in draft.get("skills") or [] if not isinstance(s, dict) or s.get("items")]  # empty groups go
+
+
+def edited(c: dict, edits: dict) -> dict:
+    """A candidate with the person's edits laid over it."""
+    e = edits.get(c["cid"]) or {}  # the edited fields
+    return {**c, **{k: v for k, v in e.items() if k in ("kind", "org", "period", "title", "statement")}}  # shown fields only
+
+
+def build_profile(base: dict | None, cands: list, status: dict, edits: dict, details: dict) -> dict:
+    """The profile from everything kept: the imported items that were kept (edited), then the person's details, then
+    each kept ingest or typed fact through review.accept(), then companies of the same name merged."""
+    draft = copy.deepcopy(base) if isinstance(base, dict) and base.get("schema") == review.SCHEMA else review.empty()  # start
+    drops = []  # imported items not kept
+    for c in cands:  # imported items first: their paths point into the base
+        if c.get("origin") != "profile":  # only imported items point into the base
+            continue  # the rest come after
+        if status.get(c["cid"]) == "accepted":  # kept
+            if c["cid"] in edits:  # the person's version
+                _apply_edit(draft, c, edits[c["cid"]])  # the person's version
+        else:
+            drops.append(c["ref"])  # not kept: not in the profile
+    _remove(draft, drops)  # after the edits, so the paths were still right while editing
+    draft = review.normalize(draft)  # every key the rules below expect
+    person, summ = draft["person"], draft["summary"]  # where the details go
+    for k in ("name", "name_en", "email", "phone", "tagline"):  # the person's own fields
+        if k in details:  # only fields the person set
+            person[k] = details[k]  # laid over the profile
+    if "headline" in details:  # an empty headline is a choice too
+        summ["headline"] = details["headline"]  # laid over the summary
+    if "intro" in details:  # the introduction (Korean, or the only text), in the shape the profile already has
+        if isinstance(summ.get("intro"), dict):  # a per-language introduction
+            summ["intro"]["ko"] = details["intro"]  # the Korean text; an English one stays
+        else:
+            summ["intro"] = details["intro"]  # a plain text stays plain
+    for c in cands:  # facts read from files, and typed ones
+        if c.get("origin") in ("ingest", "typed") and status.get(c["cid"]) == "accepted":  # kept facts from files or typed
+            review.accept(draft, edited(c, edits), c["cid"])  # the old screen's rule
+    keys = [(r, r.get("key")) for r in draft["roles"]]  # the keys a profile set (logos and chapters are found by them)
+    review.merge_roles(draft)  # a company typed twice is one entry (it rewrites every key to the company's name)
+    for r, key in keys:  # every role that had a key
+        if key:  # merge_roles replaced it with the company name
+            r["key"] = key  # the profile's own key wins: generic_profile.js finds logos by it
+    return draft  # the profile the generators read
+
+
+def problems(draft: dict) -> list[str]:
+    """What stops a resume from being made, as codes the panel words in either language."""
+    out = []  # codes
+    p = draft.get("person") or {}  # who
+    if not str(p.get("name") or "").strip():  # a resume needs a name
+        out.append("name_missing")  # the band offers 'Your details'
+    if not str(p.get("email") or "").strip():  # and an email
+        out.append("email_missing")  # the band offers 'Your details'
+    if not draft.get("roles"):  # and at least one job held
+        out.append("no_roles")  # the band offers step 2
+    return out  # codes, worded by the page
+
+
+class Facts:
+    """The facts of one workspace: reading and changing them, and rebuilding the profile after every change."""
+
+    def __init__(self, ws: Workspace):
+        self.ws = ws  # the workspace
+
+    # the files
+    def candidates(self) -> list:
+        return read_json(self.ws.path("sources", "candidates.json"), {"kept": []}).get("kept", [])  # the list
+
+    def status(self) -> dict:
+        return read_json(self.ws.path("sources", "review.json"), {})  # cid -> accepted | rejected
+
+    def edits(self) -> dict:
+        return read_json(self.ws.path("sources", "edits.json"), {})  # cid -> edited fields
+
+    def details(self) -> dict:
+        return read_json(self.ws.path("profile", "details.json"), {})  # the person's own fields
+
+    def base(self) -> dict | None:
+        return read_json(self.ws.path("profile", "base.json"), None)  # the imported profile, if any
+
+    def profile(self) -> dict:
+        """The profile as last built (built now when it was never written)."""
+        p = read_json(self.ws.path("profile", "profile.json"), None)  # the file
+        return p if isinstance(p, dict) else self.rebuild()  # built once when it was never written
+
+    def rebuild(self) -> dict:
+        """Build profile/profile.json from the fact files. Called inside every change, so undo restores both."""
+        draft = build_profile(self.base(), self.candidates(), self.status(), self.edits(), self.details())  # the profile
+        write_json(self.ws.path("profile", "profile.json"), draft)  # saved beside its sources
+        return draft  # for the caller, already saved
+
+    def _save_cands(self, kept: list, dropped: list | None = None) -> None:
+        """Write the candidate list (dropped ones kept for the record)."""
+        old = read_json(self.ws.path("sources", "candidates.json"), {"kept": [], "dropped": []})  # what is there
+        write_json(self.ws.path("sources", "candidates.json"),  # the list, with the record of dropped ones
+                   {"kept": kept, "dropped": (old.get("dropped") or []) + (dropped or [])})  # saved
+
+    def add_candidates(self, new: list, dropped: list | None = None) -> int:
+        """Add candidates that are not there yet (by id). Returns how many were new."""
+        kept = self.candidates()  # existing
+        seen = {c["cid"] for c in kept}  # their ids
+        fresh = [c for c in new if c["cid"] not in seen]  # only new ones
+        self._save_cands(kept + fresh, dropped)  # appended in reading order
+        return len(fresh)  # how many were new
+
+    def import_profile(self, doc: dict, material: str, name: str) -> int:
+        """Use an Offerowl profile file as material: its items become facts to confirm, and its own fields fill
+        "Your details" where they are empty. A second profile file replaces the first one's items."""
+        base, cands = import_profile(doc, material, name)  # base and its items
+        kept = [c for c in self.candidates() if c.get("origin") != "profile"]  # facts from other files stay
+        self._save_cands(kept + cands)  # the new items after them
+        write_json(self.ws.path("profile", "base.json"), base)  # the profile they point into
+        det = self.details()  # what the person typed
+        for k, v in details_from(doc).items():  # fill only what is empty
+            if v and not det.get(k):  # only what the person left empty
+                det[k] = v  # from the profile file
+        write_json(self.ws.path("profile", "details.json"), det)  # saved
+        return len(cands)  # how many items it gave
+
+    def ingest_candidates(self, kept: list, material_of) -> list:
+        """src/ingest.py's kept candidates as panel candidates: their id is review.cid(), and their source names the
+        material, not a path (no file paths on screen)."""
+        out = []  # converted
+        for c in kept:  # each fact found
+            src = c.get("source") or {}  # {"file": path, "offset": n}
+            mid, name = material_of(src.get("file", ""))  # which material it came from
+            out.append({**{k: c.get(k, "") for k in ("kind", "org", "period", "title", "statement", "quote")},  # the fields a card shows
+                        "cid": review.cid(c), "origin": "ingest", "org_key": c.get("org_key", ""),  # the same id rule as the old review screen
+                        "source": {"material": mid, "name": name, "offset": src.get("offset", 0),  # a material and a name, never a path
+                                   "more": max(0, len(c.get("sources") or []) - 1)}})  # the same fact elsewhere too
+        return out  # in reading order
+
+    def set_status(self, cid: str, value: str | None) -> None:
+        """Keep, drop, or put back to 'to confirm' (None)."""
+        st = self.status()  # current
+        if value is None:  # back to 'to confirm'
+            st.pop(cid, None)  # to confirm again
+        else:
+            st[cid] = value  # accepted or rejected
+        write_json(self.ws.path("sources", "review.json"), st)  # saved
+
+    def set_edit(self, cid: str, fields: dict) -> None:
+        """The person's version of a fact (only the shown fields)."""
+        ed = self.edits()  # current
+        clean = {k: str(v)[:2000] for k, v in fields.items() if k in ("kind", "org", "period", "title", "statement")}  # bounded
+        if clean:  # nothing to save otherwise
+            ed[cid] = {**ed.get(cid, {}), **clean}  # merged with earlier edits
+        write_json(self.ws.path("sources", "edits.json"), ed)  # saved
+
+    def set_details(self, fields: dict) -> None:
+        """The person's own fields."""
+        det = self.details()  # current
+        det.update({k: str(v)[:4000] for k, v in fields.items() if k in DETAIL_KEYS})  # known fields only
+        write_json(self.ws.path("profile", "details.json"), det)  # saved
+
+    def add_typed(self, fields: dict) -> str:
+        """A fact the person typed: its own quote, kept at once (they wrote it)."""
+        c = {k: str(fields.get(k) or "")[:2000] for k in ("kind", "org", "period", "title", "statement")}  # the fields
+        if c["kind"] not in ("role", "project", "education", "skill", "paper", "patent", "award", "certificate", "other"):  # only the kinds the review rules know
+            c["kind"] = "other"  # unknown kinds are listed as other
+        c.update(origin="typed", quote=c["statement"] or c["title"], source={"material": "", "name": ""})  # typed by them
+        c["cid"] = review.cid(c)  # the same id rule as ingested facts
+        self.add_candidates([c])  # listed
+        self.set_status(c["cid"], "accepted")  # kept
+        return c["cid"]  # the new fact's id
+
+    def view(self) -> dict:
+        """The facts as the panel shows them: each candidate with its state and edits, and the counts."""
+        st, ed = self.status(), self.edits()  # states and edits
+        rows = []  # one per candidate
+        for c in self.candidates():  # in reading order
+            e = ed.get(c["cid"]) or {}  # edited fields
+            rows.append({k: c.get(k) for k in ("cid", "origin", "kind", "org", "period", "title", "statement", "quote")}  # the fields a card shows
+                        | {"source": {k: (c.get("source") or {}).get(k) for k in ("material", "name", "more")},  # where it came from, by name only
+                           "status": st.get(c["cid"], ""), "edited": bool(e), "edit": e})  # kept, dropped or to confirm, and edits
+        counts = {"found": len(rows), "kept": sum(r["status"] == "accepted" for r in rows),  # the totals the step card shows
+                  "dropped": sum(r["status"] == "rejected" for r in rows)}  # totals
+        counts["to_confirm"] = counts["found"] - counts["kept"] - counts["dropped"]  # the rest
+        return {"rows": rows, "counts": counts}  # everything step 2 draws
