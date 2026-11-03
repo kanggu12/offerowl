@@ -1,5 +1,12 @@
 {
- "_comment": "일반 경로 문체 묶음(기본, 2026-10-29). 누구에게나 거는 규칙은 비워 둔다. 사람마다 자기 묶음 파일을 만들어 job.json 의 style 칸에 이름을 적는다",
+ "_comment": "The default style pack: rules for everyone, kept small. Make your own pack (docs/WRITING.md) in <workspace>/style/<name>.json and name it with --style or in job.json; a pack overrides only the keys it sets.",
  "banned_chars": "",
- "banned_patterns": []
+ "banned_patterns": [],
+ "resume": {
+  "numbers": "evidence",
+  "banned_words": {
+   "en": ["world-class", "cutting-edge", "best-in-class", "game-changing", "revolutionized", "revolutionary", "seamlessly", "synergy", "rockstar", "ninja", "guru"],
+   "ko": ["혁신적", "획기적", "압도적", "탁월한", "완벽하게", "최고의"]
+  }
+ }
 }

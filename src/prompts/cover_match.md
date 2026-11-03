@@ -10,12 +10,12 @@ Profile entries (id | where | when | title | opening words | key words). An entr
 
 For every posting line give:
 - "ids": up to three entry ids that show the person doing this work, best first. Use only ids from the list above. Empty when nothing shows it.
-- "strength": "strong" when the entries show the work the line asks for, "weak" when they show only part of it or a nearby field, "none" when nothing shows it. A related field is not a match. Lines about a degree or years of experience are judged from the education and the career entries.
+- "strength": "strong" when the entries show the work the line asks for, "weak" when they show only part of it (say which part in "basis"), "none" when nothing shows it. A related field is not a match. Lines about a degree or years of experience are judged from the education and the career entries.
 - "missing": tools, products, certificates or skills that the line names and the chosen entries do not show. Copy each as the line writes it. Empty when nothing is missing.
 - "basis": one short sentence in English that names what in the entries answers the line, or what is absent.
 
 Then give:
-- "groups": a plan for the body of a one-page cover letter, which has room for three to five paragraphs and about ten lines in all. Pick the lines that matter most for this role. Prefer duties to requirements; leave out lines that are weak, routine (a degree, years of experience, communication skills, "stay up to date") or already answered by another line. Put the lines you keep into groups of neighbouring lines that tell one story. Keep the posting's order: no line may sit in an earlier group than a line that comes before it. "theme" is a short phrase for what the paragraph is about.
+- "groups": a plan for the body of a one-page cover letter, which has room for three to five paragraphs and about ten lines in all. Pick the lines that matter most for this role. Prefer duties to requirements, and keep a requirement the entries show in part: answering the part the person can show is better than silence. Leave out lines that are routine (a degree, years of experience, a certificate) or already answered by another line. Put the lines you keep into groups of neighbouring lines that tell one story. Keep the posting's order: no line may sit in an earlier group than a line that comes before it. "theme" is a short phrase for what the paragraph is about.
 - "fit": up to five entry ids that best show who this person is for this role overall. They feed the opening of the letter.
 
 Return JSON only, in this shape:

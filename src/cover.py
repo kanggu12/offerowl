@@ -69,6 +69,7 @@ MSG = {  # one table per language with the same keys; t() falls back to English
         "check_fail": "cover check: FAIL ({bad} failed, {ok} passed, {skip} not run)",
         "c_facts": "fact check", "c_evidence": "evidence ids", "c_repeat": "no resume sentence repeated", "c_duties": "duties covered in order",
         "c_gaps": "no claim beyond the profile", "c_style": "style pack", "c_length": "length", "c_page": "one page", "c_layout": "layout",
+        "c_claims": "claim strength", "r_claims": "{n} sentences checked, {k} claim more than their evidence",
         "r_facts": "{n} sentences checked, {k} flagged", "r_evidence": "{n} sentences, {k} without a valid evidence id",
         "r_repeat": "{n} sentences against {m} resume lines, {k} repeated", "r_repeat_src": "the profile's resume-bound text (no resume file given)",
         "r_duties": "{a} of {b} planned lines answered, order {order}", "r_gaps": "{k} claims of tools the profile lacks, {m} lines marked none answered",
@@ -81,7 +82,7 @@ MSG = {  # one table per language with the same keys; t() falls back to English
         "i_name": "name or tool not in the cited evidence: {detail}", "i_org": "organisation not in the cited evidence: {detail}",
         "i_name_src": "declared source for {detail} is not in the cited evidence", "i_gap_term": "claims a tool the profile does not show: {detail}",
         "i_banned_char": "banned character {detail}", "i_banned_pattern": "banned wording: {detail}", "i_banned_word": "banned word: {detail}",
-        "i_too_long": "sentence too long ({detail} words)", "i_repeat": "repeats a resume line ({detail})",
+        "i_too_long": "sentence too long ({detail} words)", "i_repeat": "repeats a resume line ({detail})", "i_claim": "{detail}",
         "i_stale": "evidence {id} changed or vanished since the plan was made",
         "i_gap_line": "answers line {id}, which the plan marks as not shown by the profile",
         "i_missing_line": "line {id} is not answered", "i_order": "line {a} is answered after line {b}",
@@ -106,6 +107,7 @@ MSG = {  # one table per language with the same keys; t() falls back to English
         "check_fail": "자기소개서 검사: 실패(실패 {bad}, 통과 {ok}, 실행 안 함 {skip})",
         "c_facts": "사실 대조", "c_evidence": "근거 번호", "c_repeat": "이력서 문장 되풀이 없음", "c_duties": "공고 순서대로 업무 대응",
         "c_gaps": "프로필 밖 주장 없음", "c_style": "문체 묶음", "c_length": "분량", "c_page": "한 쪽", "c_layout": "조판",
+        "c_claims": "주장 세기", "r_claims": "문장 {n}개 검사, {k}개가 근거보다 세게 주장",
         "r_facts": "문장 {n}개 검사, {k}개 걸림", "r_evidence": "문장 {n}개 가운데 근거 번호가 틀린 것 {k}개",
         "r_repeat": "문장 {n}개를 이력서 {m}줄과 대조, {k}개 되풀이", "r_repeat_src": "프로필의 이력서용 글(이력서 파일을 주지 않음)",
         "r_duties": "계획한 {b}줄 가운데 {a}줄에 답함, 순서 {order}", "r_gaps": "프로필에 없는 도구를 주장한 것 {k}개, 없음으로 표시한 줄에 답한 것 {m}개",
@@ -118,7 +120,7 @@ MSG = {  # one table per language with the same keys; t() falls back to English
         "i_name": "달아 둔 근거에 없는 이름이나 도구: {detail}", "i_org": "달아 둔 근거에 없는 회사·기관 이름: {detail}",
         "i_name_src": "{detail} 의 원문이 달아 둔 근거에 없다", "i_gap_term": "프로필에 없는 도구를 주장: {detail}",
         "i_banned_char": "금지 글자 {detail}", "i_banned_pattern": "금지 꼴: {detail}", "i_banned_word": "금지 낱말: {detail}",
-        "i_too_long": "문장이 길다({detail}단어)", "i_repeat": "이력서 줄과 겹침({detail})",
+        "i_too_long": "문장이 길다({detail}단어)", "i_repeat": "이력서 줄과 겹침({detail})", "i_claim": "{detail}",
         "i_stale": "근거 {id} 가 계획을 만든 뒤 바뀌었거나 없어졌다",
         "i_gap_line": "계획이 프로필로 보일 수 없다고 한 {id} 줄에 답했다",
         "i_missing_line": "{id} 줄에 답하지 않았다", "i_order": "{a} 줄에 {b} 줄보다 늦게 답했다",
@@ -462,6 +464,8 @@ def units_of(profile: dict, lang: str = "ko") -> dict:
     add("summary#headline", S.get("headline"), kind="summary", resume=True)  # the headline is printed on the resume, hence resume=True
     intro = D.pick(S.get("intro"), lang)  # pick takes the language side of a {ko, en} field
     add("summary#intro", intro if isinstance(intro, str) else "", kind="summary", resume=True)  # a missing or non-text intro becomes empty text, which add() ignores
+    direction = D.pick(S.get("direction"), lang)  # the direction or position the person states for themselves (not printed on the resume)
+    add("summary#direction", direction if isinstance(direction, str) else "", kind="summary")  # citable by the opening and the motivation
     for i, c in enumerate(as_list(D.pick(S.get("cards"), lang)), 1):  # [[title, text], ...]
         # cards in loose profiles may be malformed; only [title, text] lists are used
         if isinstance(c, list):
@@ -495,11 +499,12 @@ def units_of(profile: dict, lang: str = "ko") -> dict:
                 add(f"{rk}#c{ci}.{bi}", (clean_text(c.get("title")) + ": " if c.get("title") else "") + b, kind="context", head=head)  # the section title leads the block so the unit says which section it came from
         for pi, p in enumerate(as_list(r.get("projects")), 1):  # a project without an id gets role key plus position
             pid = str(p.get("id") or f"{rk}-{pi}")  # project id
-            phead = head + " | " + clean_text(p.get("title")) + (" | " + clean_text(p.get("period")) if p.get("period") else "")  # role head, project title and period: what the model sees above the blocks of a project
+            ptitle, pperiod = D.pick(p.get("title"), lang), D.pick(p.get("period"), lang)  # a drafted profile holds {ko, en} pairs; the letter's language is read
+            phead = head + " | " + clean_text(ptitle) + (" | " + clean_text(pperiod) if pperiod else "")  # role head, project title and period: what the model sees above the blocks of a project
             heads[pid] = phead  # kept for prompts and for unit_text()
             # company, title and period of each project, for the candidate list shown to the model
             meta[pid] = {"org": clean_text(r.get("org") or (r.get("career") or {}).get("en", {}).get("name") or r.get("heading") or rk),
-                         "title": clean_text(p.get("title")), "period": clean_text(p.get("period"))}
+                         "title": clean_text(ptitle), "period": clean_text(pperiod)}
             n = 0  # block counter
             # adds the next numbered block of this project
             def put(text, resume=False):
@@ -508,17 +513,17 @@ def units_of(profile: dict, lang: str = "ko") -> dict:
                 if clean_text(text):
                     n += 1
                     add(f"{pid}#{n}", text, kind="project", pid=pid, head=phead, resume=resume)
-            put(p.get("summary"), resume=True)  # the resume prints the summary
-            for q in as_list(p.get("points")):  # portfolio bullets are not on the resume
-                put(q)  # each bullet is a block of its own, so a sentence can point at one
-            put(p.get("notes"))  # the free notes of a project; the resume flag stays False like the bullets
-            for b in split_blocks(p.get("body_md", "")):  # the author's export keeps the ledger text here
+            put(D.pick(p.get("summary"), lang), resume=True)  # the resume prints the summary
+            for q in as_list(D.pick(p.get("points"), lang)):  # portfolio bullets are not on the resume
+                put(D.pick(q, lang))  # each bullet is a block of its own, so a sentence can point at one
+            put(D.pick(p.get("notes"), lang))  # the free notes of a project; the resume flag stays False like the bullets
+            for b in split_blocks(D.pick(p.get("body_md", ""), lang)):  # the author's export keeps the ledger text here
                 put(b)  # a body of several blocks becomes several units
             # text inside a figure is citable evidence like any other block
             for f in figure_text(p.get("figure")):
                 put(f)
             if pid not in proj:  # a project without text still has its title as evidence
-                put(p.get("title"))  # the title alone still names the project and gives it something to cite
+                put(ptitle)  # the title alone still names the project and gives it something to cite
 
     for s in as_list(profile.get("skills")):  # category: items
         # a skills row needs a category; spaces in the id become underscores so an id has no blanks
@@ -613,7 +618,9 @@ TRANSLIT = {"linux": "리눅스", "unix": "유닉스", "kubernetes": "쿠버네�
             "jenkins": "젠킨스", "terraform": "테라폼", "git": "깃", "github": "깃허브", "gitlab": "깃랩", "prometheus": "프로메테우스",
             "grafana": "그라파나", "kafka": "카프카", "redis": "레디스", "mysql": "마이에스큐엘", "nginx": "엔진엑스", "aws": "에이더블유에스",
             "azure": "애저", "javascript": "자바스크립트", "typescript": "타입스크립트", "elasticsearch": "엘라스틱서치", "kibana": "키바나",
-            "hadoop": "하둡", "spark": "스파크", "airflow": "에어플로", "helm": "헬름", "argocd": "아르고", "openshift": "오픈시프트"}
+            "hadoop": "하둡", "spark": "스파크", "airflow": "에어플로", "helm": "헬름", "argocd": "아르고", "openshift": "오픈시프트",
+            "ethernet": "이더넷", "infiniband": "인피니밴드", "nvidia": "엔비디아", "intel": "인텔", "oracle": "오라클", "google": "구글",
+            "microsoft": "마이크로소프트", "naver": "네이버", "samsung": "삼성", "windows": "윈도우", "android": "안드로이드", "excel": "엑셀"}
 HANGUL_STEM = re.compile(r"[가-힣]{2,}")  # a Korean word
 LATIN_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9+#]*(?:[./-][A-Za-z0-9+#]+)*")  # a Latin word, kept whole when dotted or hyphenated
 
@@ -754,7 +761,8 @@ def strict_name(part: str) -> bool:
 
 
 # Tool names that are also everyday words: written in lowercase or at the start of a sentence they are not taken for the tool.
-ORDINARY_TOOLS = {"go", "swift", "spark", "chef", "salt", "vault", "consul", "nomad", "puppet", "ruby", "flask", "rust", "ray", "dask", "pipe", "stack"}
+ORDINARY_TOOLS = {"go", "swift", "spark", "chef", "salt", "vault", "consul", "nomad", "puppet", "ruby", "flask", "rust", "ray", "dask", "pipe", "stack",
+                  "rest", "put", "get", "post", "head", "patch", "delete", "ring", "mesh", "fold", "core", "node", "pod", "job", "jobs"}
 
 
 def tool_vocab(U: dict) -> dict:
@@ -802,7 +810,8 @@ def name_locations(U: dict) -> dict:
 EN_COUNT = re.compile(r"\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|"
                       r"forty|fifty|sixty|seventy|eighty|ninety|hundred|hundreds|thousand|thousands|million|millions|billion|dozen|dozens|double|doubled|triple|"
                       r"tripled|twice|half|zero)\b", re.I)  # spelled-out amounts (one stays: it is also a pronoun)
-KO_COUNT = re.compile(r"(?:두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|수십|수백|수천|수만|십여|백여|천여)\s*(?:개|곳|번|가지|명|대|건|차례|단계|배|달|주|해|분기|종|장|쪽)")  # counted amounts (한 stays out: it is the everyday 'a' as often as 'one')
+KO_COUNT = re.compile(r"(?<![가-힣])(?:두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|수십|수백|수천|수만|십여|백여|천여)"
+                      r"(?:\s+(?:개|곳|번|가지|명|대|건|차례|단계|배|달|주|해|분기|종|장|쪽)|(?:개|곳|번|가지|명|건|차례|단계))")  # a word of its own: 차세대, 세대, 열대 and 세종 are not counts  # counted amounts (한 stays out: it is the everyday 'a' as often as 'one')
 
 
 def number_issues(text: str, evidence: str, policy: str) -> list[dict]:
@@ -996,13 +1005,15 @@ def check_groups(raw, lines: list[dict], max_groups: int = 5) -> list[dict] | No
 
 
 def trim_groups(groups: list[dict], lines: list[dict], max_lines: int) -> tuple[list[dict], list[str]]:
-    """Keep the lines that matter most when the groups hold more than a one-page letter can answer: strong before weak, duties before
-    requirements before preferred lines, then the posting's order. Returns (groups without the dropped lines, dropped ids)."""
+    """Keep the lines that matter most when the groups hold more than a one-page letter can answer: duties before requirements
+    before preferred lines, strong before weak inside a kind, then the posting's order. A requirement the profile shows in
+    part ranks above a nice-to-have it shows fully: the submitted letters answer the compiler and English requirements and
+    leave the preferred storage lines to the resume. Returns (groups without the dropped lines, dropped ids)."""
     by = {l["id"]: l for l in lines}  # line lookup for the ranking key
     held = [x for g in groups for x in g["lines"]]  # every line some paragraph holds, in group order
     if len(held) <= max_lines:  # nothing to cut
         return groups, []  # unchanged, nothing dropped
-    rank = lambda x: ({"strong": 0, "weak": 1}.get(by[x]["strength"], 2), {"duty": 0, "requirement": 1, "preferred": 2}[by[x]["kind"]], by[x]["order"])  # smaller sorts first: strong before weak, duty before requirement, then posting order
+    rank = lambda x: ({"duty": 0, "requirement": 1, "preferred": 2}[by[x]["kind"]], {"strong": 0, "weak": 1}.get(by[x]["strength"], 2), by[x]["order"])  # smaller sorts first: duty before requirement before preferred, strong before weak, then posting order
     keep = set(sorted(held, key=rank)[:max_lines])  # the best max_lines lines survive
     out = []  # groups without the dropped lines
     for g in groups:  # groups keep their order and their themes
@@ -1014,14 +1025,78 @@ def trim_groups(groups: list[dict], lines: list[dict], max_lines: int) -> tuple[
     return out, [x for x in held if x not in keep]  # the dropped ids go into the plan notes
 
 
+# A line about a degree, years of experience or a certificate is answered by the resume, not by a paragraph of the letter
+ROUTINE_LINE = re.compile(r"\bdegree\b|bachelor|master'?s|ph\.?\s?d|diploma|\b\d+\s*\+?\s*years?\b|\byears of\b|certif|"
+                          r"학위|학사|석사|박사|\d+\s*년\s*이상|경력\s*\d+\s*년|자격증", re.I)
+
+
+def partial_cover(lex: Lex, l: dict) -> float:
+    """How much of a line its evidence shows once the tools it names and the profile lacks are set aside."""
+    text = l["text"]  # the line as the posting writes it
+    for m in l.get("missing") or []:  # a missing tool is a gap, not a part of the line the evidence could show
+        text = re.sub(r"(?<![A-Za-z0-9])" + re.escape(m) + r"(?![A-Za-z0-9])", " ", text)  # the missing tool is cut out of the line
+    return lex.coverage(text, l["ev"])  # weighted share of the remaining terms
+
+
+def add_weak_lines(groups: list[dict], lines: list[dict], lex: Lex | None = None, how: str = "model", max_groups: int = 5) -> tuple[list[dict], list[str]]:
+    """Give a paragraph to the weak lines that have evidence and no paragraph yet: the profile shows part of what they ask,
+    and a one-page letter should answer that part (a compiler requirement shown by porting work, an English line shown by
+    work with partners abroad). Lines about degrees, years or certificates stay out. A line inside the span of a group joins
+    it; lines between groups form a new group together; the groups stay in the posting's order. Returns (groups, added ids)."""
+    by = {l["id"]: l for l in lines}  # lines by id
+    held = {x for g in groups for x in g["lines"]}  # lines a paragraph already answers
+    def shown_in_part(l):  # the model judged the line partly shown; a line lowered for a missing tool, or rated by words, must show the rest in its words
+        if how == "model" and l.get("source") != "model":  # the model left this line out of its answer: the word rating is too rough to act on
+            return False
+        if l.get("lowered") or l.get("source") == "words":  # weak because of a missing tool, or by word overlap only
+            return bool(lex) and partial_cover(lex, l) >= 0.3
+        return True  # the model's own "weak": part of the line is shown
+    todo = [l for l in lines if l["strength"] == "weak" and l["ev"] and l["id"] not in held and l["kind"] in ("duty", "requirement")
+            and not ROUTINE_LINE.search(l["text"]) and shown_in_part(l)]  # weak lines with evidence, without a paragraph, that a paragraph can answer
+    if not todo:  # nothing to add
+        return groups, []
+    out = [{**g, "lines": list(g["lines"])} for g in groups]  # copies, so the caller's groups stay as they were
+    span = lambda g: (min(by[x]["order"] for x in g["lines"]), max(by[x]["order"] for x in g["lines"]))  # the first and last line order of a group
+    fresh = []  # weak lines that fall between groups, in order
+    for l in todo:  # in the posting's order
+        home = next((g for g in out if span(g)[0] < l["order"] < span(g)[1]), None)  # a group whose span holds the line
+        if home:  # inside a group: join it
+            home["lines"].append(l["id"])  # the line joins the group whose span holds it
+            home["lines"].sort(key=lambda x: by[x]["order"])  # the posting's order inside the group
+        else:  # between groups: keep for a new group
+            fresh.append(l)  # kept for a new group
+    for l in fresh:  # neighbouring weak lines share one new group
+        prev = next((g for g in out if g.get("_new") and abs(span(g)[1] - l["order"]) <= 3  # a new group close before it
+                     and not any(span(h)[0] < l["order"] and span(h)[0] > span(g)[1] for h in out if h is not g)), None)  # a new group just before it, with no old group between them
+        if prev:  # join it, and let the theme name both lines
+            prev["lines"].append(l["id"])  # the line joins it
+            prev["theme"] = (prev["theme"] + "; " + by[l["id"]]["text"][:40])[:80]  # the theme names both lines
+        else:
+            out.append({"lines": [l["id"]], "theme": by[l["id"]]["text"][:60], "_new": True})  # the line's own words name the paragraph until a person edits the theme
+    out.sort(key=lambda g: span(g)[0])  # groups follow the posting by their first line
+    while len(out) > max_groups:  # merge the two neighbours with the fewest lines together
+        i = min(range(len(out) - 1), key=lambda j: len(out[j]["lines"]) + len(out[j + 1]["lines"]))  # the neighbours with the fewest lines together
+        out[i]["lines"] = sorted(out[i]["lines"] + out[i + 1]["lines"], key=lambda x: by[x]["order"])  # their lines merge in the posting's order
+        out[i]["theme"] = "; ".join(t for t in (out[i].get("theme"), out[i + 1].get("theme")) if t)[:80]  # and their themes
+        del out[i + 1]  # the right neighbour is gone
+    for i, g in enumerate(out, 1):  # ids g1.. in order; the private marker goes
+        g["id"] = f"g{i}"  # ids in order
+        g.pop("_new", None)  # the private marker goes
+    return out, [l["id"] for l in todo]
+
+
 def match_with_model(lex: Lex, lines: list[dict], role: str, company: str, backend: str | None, cand: dict) -> dict | None:
     """One model call: for every posting line the best entries, a strength, missing tools; plus paragraph groups and overall fit."""
     U = lex.U  # the profile's units, for the details of each entry
     index = []  # one line per profile entry: where, when, title, opening words and the words that mark the rest of it
+    q_all = lex.query(" ".join(l["text"] for l in lines))  # every posting line at once, to find the blocks of a project that speak to the posting
     for pid in cand["projects"]:  # one index row per project
         m = U["meta"][pid]  # company, title and period of the project
-        body = " ".join(U["index"][x]["text"] for x in U["proj"][pid])[:200]  # only the opening words, to keep the prompt short
-        index.append(f"{pid} | {m['org']} | {m['period']} | {m['title']} | {body} | key words: {', '.join(lex.keywords(pid))}")  # the key words show what the opening may hide
+        body = " ".join(U["index"][x]["text"] for x in U["proj"][pid])[:200]  # the opening words
+        best = sorted(U["proj"][pid], key=lambda b: -lex.score(q_all, b))[:2]  # the two blocks that share the most terms with the posting
+        deep = " / ".join(f"[{b}] {U['index'][b]['text'][:150]}" for b in best if lex.score(q_all, b) > 0 and b != U["proj"][pid][0])  # work deep inside the project, which the opening words hide
+        index.append(f"{pid} | {m['org']} | {m['period']} | {m['title']} | {body} | key words: {', '.join(lex.keywords(pid))}"
+                     + (f" | also: {deep}" if deep else ""))  # the key words and the deep blocks show what the opening may hide
     for uid in cand["loose"]:  # summary, skills and similar units belong to no project
         index.append(f"{uid} | {U['index'][uid]['text'][:160]}")  # a short cut of the text is enough to recognise the unit
     hints = {l["id"]: [f"{pid}[{','.join(lex.shared_terms(l['text'], pid))}]" for pid, _ in lex.rank(l["text"], 3)] for l in lines}  # best word matches and the words that link them
@@ -1102,9 +1177,10 @@ def plan(profile: dict, posting_text: str, *, lang: str | None = None, company: 
                 ev.append(holder)  # the line can now cite where the tool is shown
         if ev:  # the added entries may have shown the tools, so count again
             miss = missing_in(lex, l["text"], ev, declared)  # the same test, now with the larger evidence
-        if strength == "strong" and miss:  # only a strong line is lowered by a missing tool; weak and none stay as they are
-            strength = "weak"  # a line is not strongly shown when a tool it names is not
-        l.update(ev=ev, strength=strength, missing=miss, basis=basis, source=("model" if m else "words"))  # the plan line now carries its evidence, strength, gaps and origin
+        lowered = strength == "strong" and bool(miss)  # only a strong line is lowered by a missing tool; weak and none stay as they are
+        if lowered:  # a line is not strongly shown when a tool it names is not
+            strength = "weak"  # the line keeps its evidence but not its strength
+        l.update(ev=ev, strength=strength, missing=miss, basis=basis, source=("model" if m else "words"), lowered=lowered)  # the plan line now carries its evidence, strength, gaps and origin
     gap_terms = []  # a tool is a gap only when no entry of the profile names it
     for l in lines:  # gather the tools no entry shows, over all lines
         for x in l["missing"]:  # missing tools of this line
@@ -1115,6 +1191,9 @@ def plan(profile: dict, posting_text: str, *, lang: str | None = None, company: 
         groups = deterministic_groups(lines)  # else neighbouring lines, by the plan itself
         if model:  # with no model there is nothing to explain, the matching note above covers it
             notes.append("the model's paragraph groups were not sound; the plan groups neighbouring lines itself")  # the user learns why the grouping looks mechanical
+    groups, weak_added = add_weak_lines(groups, lines, lex, how)  # weak lines with evidence get a paragraph too
+    if weak_added:  # say which, so the user can take them out again
+        notes.append(f"weak lines with evidence were given a paragraph: {', '.join(weak_added)}")  # listed, so a person can take them out again
     groups, trimmed = trim_groups(groups, lines, max_lines)  # a one-page letter answers only so many lines
     if trimmed:  # lines were cut to fit one page
         notes.append(f"{len(trimmed)} lines were left out to keep the letter to one page: {', '.join(trimmed)}")  # names the lines, so the user can add them back by hand
@@ -1215,16 +1294,19 @@ class Ctx:
     gap_terms: list  # tools the profile lacks and the posting asks for
     vocab: dict  # tool and product names of the whole profile: a sentence may not use one that its evidence lacks
     where: dict  # name-like words of the profile -> where they live, for the hint under a rejected name
+    glossary: list = dataclasses.field(default_factory=list)  # (Korean, English) spellings of names: one side in a sentence, the other in its evidence
+    lex: object = None  # word matching over the units, to narrow a cited project to the blocks a claim is held against
 
 
-def make_ctx(U: dict, plan: dict, style: dict) -> Ctx:
-    """The checking context of a plan."""
+def make_ctx(U: dict, plan: dict, style: dict, glossary: list | None = None) -> Ctx:
+    """The checking context of a plan. `glossary` comes from factcheck.glossary_of(profile)."""
     post = plan.get("posting", {})  # a hand-made plan may have no posting block
     ident = " ".join([post.get("company", ""), post.get("role", ""), post.get("location", "")] + list(plan.get("allow", [])))  # company, role and place of work may be named freely, with the plan's own list
     allow = set(F.latin_tokens(ident)) | {flat(x) for x in [post.get("company", "")] + list(plan.get("allow", [])) if x}  # Latin words and whole Korean names
     ov = post.get("overview", "")  # the overview is the posting's text about the company and team
     names = {p.lower() for p, ini in name_parts(ov) if name_like(p, ini)} if plan.get("lang") == "en" else set(F.latin_tokens(ov))  # English: name-like words of the overview; Korean: its Latin words
-    return Ctx(plan.get("lang", "en"), U, style, allow, names, list(plan.get("gap_terms", [])), tool_vocab(U), name_locations(U))  # the vocabulary and the word locations are built once here, not for every sentence
+    return Ctx(plan.get("lang", "en"), U, style, allow, names, list(plan.get("gap_terms", [])), tool_vocab(U), name_locations(U),  # the vocabulary and the word locations are built once here, not for every sentence
+               list(glossary or []), Lex(U))  # the glossary and the word index, also built once
 
 
 def evidence_for(U: dict, ids) -> str:
@@ -1255,14 +1337,34 @@ def fact_issues(s: dict, kind: str, ctx: Ctx) -> list[dict]:
                 declared.append(written)  # this spelling is now backed
             else:  # the declared source is not in the cited evidence
                 bad.append(issue("name_src", detail=written))  # a made-up source cannot launder a name
+    declared += F.glossary_accept(text, E, ctx.glossary)  # a spelling whose twin in the other language stands in the cited evidence needs no declaration
     E_ext = E + "\n" + "\n".join(declared)  # the verified spellings count as evidence words
     allow = set(ctx.allow) | (ctx.overview if kind in ("opening", "motivation") else set())  # the posting's overview names are allowed only where the letter speaks of the company
     bad += number_issues(text, E, ctx.style["cover"]["numbers"])  # the policy comes from the style pack: forbid or evidence
     bad += name_issues(text, E_ext, allow, ctx.vocab, ctx.where, ctx.lang)  # checked against E_ext, so declared spellings count
+    if valid and not s.get("frame"):  # a claim of leading, designing, building or owning must not outgrow its evidence
+        for c in F.claim_issues(text, claim_blocks(ctx, valid, text)):  # each claim class against the cited blocks
+            bad.append(issue("claim", detail=F.claim_text(c, ui_lang())))  # the message quotes the evidence's word
     for g in ctx.gap_terms:  # a tool the posting asks for and the profile lacks must not be claimed
         if re.search(r"(?<![A-Za-z0-9])" + re.escape(g) + r"(?![A-Za-z0-9])", text, re.I):  # whole word, any case, so rust and Rust are the same tool
             bad.append(issue("gap_term", detail=g))  # claims a tool that the profile does not show
     return bad + style_issues(text, ctx.style, ctx.lang)  # style problems come last in the list
+
+
+def claim_blocks(ctx: Ctx, ids, text: str) -> list[str]:
+    """The evidence a claim is held against: each cited block, and for a cited project the three blocks that share the most
+    terms with the sentence (all of its blocks when none does)."""
+    out = []  # block texts
+    q = ctx.lex.query(text) if ctx.lex else []  # the sentence's terms with their twins in the other language
+    for i in ids:  # each cited id
+        if i in ctx.U["index"]:  # one unit
+            out.append(ctx.U["index"][i]["text"])  # the block's own text
+        elif i in ctx.U["proj"]:  # a whole project: its blocks that speak to the sentence
+            blocks = ctx.U["proj"][i]  # the project's blocks
+            scored = sorted(((ctx.lex.score(q, b) if ctx.lex else 0.0, b) for b in blocks), reverse=True)  # best first
+            best = [b for sc, b in scored[:3] if sc > 0] or blocks  # every block when none shares a term
+            out += [ctx.U["index"][b]["text"] for b in best]  # the blocks that speak to the sentence
+    return out
 
 
 def norm_sentence(x) -> dict | None:
@@ -1376,8 +1478,11 @@ SYSTEM = ("You write a cover letter from facts the person gave. Use only the fac
 EV_CAP = 2400  # characters of one project shown to the model; the blocks that fit the posting lines best are kept
 LANGNAME = {"ko": "Korean", "en": "English"}  # how the prompts name the letter's language
 KIND_PURPOSE = {  # what each paragraph kind is asked to do; the plan listing and the repair request print these lines
-    "opening": "Opening. Say which role you apply for and give a short picture of who you are for it, using the evidence listed.",
-    "motivation": "Why this team. Connect what the posting says about the company and the team with your own experience, using the evidence listed. Claim nothing about the company that the posting does not say.",
+    "opening": ("Opening. Say which role you apply for and give a short picture of who you are for it, using the evidence listed: the "
+                "clients, places and systems it names, and the side of the work you took. When the evidence or the plan states your "
+                "direction, carry it."),
+    "motivation": ("Why this team. Connect what the posting says about the company and the team with your own experience, using the "
+                   "evidence listed. Claim nothing about the company that the posting does not say."),
     "duties": "Answer the posting lines below, in the order given, with what you did.",
     "closing": "Closing. One or two framing sentences: thanks, and an offer to talk. No facts about you.",
 }
@@ -1392,25 +1497,38 @@ def display_name(profile: dict, lang: str) -> str:
     return P.get("name", "")  # a Korean letter signs with the Korean name; empty when the profile has none
 
 
-def paragraph_plan(plan: dict, U: dict) -> list[dict]:
-    """The paragraphs of the letter: opening, optional motivation, one per planned group, closing; with the evidence each may use."""
+def paragraph_plan(plan: dict, U: dict, lex: Lex | None = None) -> list[dict]:
+    """The paragraphs of the letter: opening, optional motivation, one per planned group, closing; with the evidence each may use.
+    With a word index, a duty paragraph also gets the projects that word matching ranks high for its lines, and the opening
+    every project the plan matched: facts deep inside a project the plan did not choose (a checkpoint design, compile and
+    link errors) were otherwise out of reach."""
     heads = [u["id"] for u in U["units"] if u["kind"] == "role"][-2:][::-1]  # the two most recent roles
-    summary = [u["id"] for u in U["units"] if u["id"].startswith("summary#")]  # headline, intro, cards, highlights, layers: where clients and places are named
-    pool = list(dict.fromkeys(plan.get("fit", []) + summary + heads))  # the opening may cite all of them
+    summary = [u["id"] for u in U["units"] if u["id"].startswith("summary#") and u["id"] != "summary#direction"]  # headline, intro, cards, highlights, layers: where clients and places are named
+    statements = [u["id"] for u in U["units"] if u["kind"] == "statement" or u["id"] == "summary#direction"]  # the person's own about, motivation and direction
+    by_id = {l["id"]: l for l in plan["lines"]}  # lines by id, to collect the evidence of each group
+    used = list(dict.fromkeys(e for g in plan["groups"] for x in g["lines"] for e in by_id[x]["ev"])) if lex else []  # every entry the planned lines rest on
+    pool = list(dict.fromkeys(plan.get("fit", []) + summary + heads + statements + used))  # the opening may cite all of them
     broad = [i for i in summary if i.startswith(("summary#l", "summary#h"))]  # the layers and highlights show the whole path through the stack
     paras = [{"id": "p1", "kind": "opening", "lines": [], "pool": pool}]  # the opening is always first
     if plan.get("motivation"):  # only when the posting said something about the company
-        paras.append({"id": f"p{len(paras) + 1}", "kind": "motivation", "lines": [], "pool": list(dict.fromkeys(plan.get("fit", []) + broad))})  # it draws on the best-fitting projects and the broad rows
-    by_id = {l["id"]: l for l in plan["lines"]}  # lines by id, to collect the evidence of each group
+        paras.append({"id": f"p{len(paras) + 1}", "kind": "motivation", "lines": [], "pool": list(dict.fromkeys(plan.get("fit", []) + broad + statements))})  # the best-fitting projects, the broad rows and the person's own statements
     for g in plan["groups"]:  # one paragraph per planned group, in the posting's order
         ev = list(dict.fromkeys(e for x in g["lines"] for e in by_id[x]["ev"]))  # the evidence of all its lines, without repeats
+        if lex:  # projects that word matching ranks high for a line join the pool
+            for x in g["lines"]:  # each line of the group
+                ranked = [(pid, sc) for pid, sc in lex.rank(by_id[x]["text"], 6) if pid in U["proj"]]  # projects only; loose rows are in the plan already
+                top = ranked[0][1] if ranked else 0.0  # the best score for this line
+                ev += [pid for pid, sc in ranked[:3] if sc >= 0.4 * top and pid not in ev][:2]  # at most two more per line, close to the best
+            ev = list(dict.fromkeys(ev))  # once each, in order
         paras.append({"id": f"p{len(paras) + 1}", "kind": "duties", "lines": list(g["lines"]), "pool": ev, "theme": g.get("theme", "")})  # the group's theme travels along with the paragraph
     paras.append({"id": f"p{len(paras) + 1}", "kind": "closing", "lines": [], "pool": []})  # the closing has no facts to cite
     return paras  # the skeleton of the letter; draft fills in the sentences
 
 
-def evidence_listing(U: dict, lex: Lex, ids, focus: str) -> str:
-    """The evidence block of a prompt: for every id, its blocks as `[id] text`; long projects keep the blocks that fit `focus` best."""
+def evidence_listing(U: dict, lex: Lex, ids, focus, glossary=None) -> str:
+    """The evidence block of a prompt: for every id, its blocks as `[id] text`; long projects keep the blocks that fit `focus` best.
+    `focus` is one text, or {id: text} so that each project keeps the blocks that fit the paragraphs it serves. With a glossary,
+    a last line lists the names the evidence holds with their spelling in the other language."""
     out, seen = [], set()  # prompt lines, and the project ids already listed
     for pid in ids:  # the ids mix project ids and loose unit ids
         # the same project can sit in several pools; show it once
@@ -1420,7 +1538,7 @@ def evidence_listing(U: dict, lex: Lex, ids, focus: str) -> str:
         if pid in U["proj"]:  # a project id lists its blocks; a block id lists one unit (see the branch below)
             blocks = list(U["proj"][pid])  # copy, so trimming never touches the unit table
             if sum(len(U["index"][b]["text"]) for b in blocks) > EV_CAP:  # keep the blocks that matter for the posting
-                q = lex.query(focus)  # terms of all posting lines, to score each block
+                q = lex.query(focus.get(pid, "") if isinstance(focus, dict) else focus)  # terms of the lines this project serves, to score each block
                 best = sorted(blocks, key=lambda b: -lex.score(q, b))  # most relevant block first
                 keep, size = set(), 0  # keep holds the chosen block ids, size their characters so far
                 for b in best:  # best first, so the cap cuts the weakest blocks
@@ -1433,6 +1551,11 @@ def evidence_listing(U: dict, lex: Lex, ids, focus: str) -> str:
         elif pid in U["index"]:  # a loose unit such as a summary line or a skills row
             u = U["index"][pid]  # the unit behind that id
             out.append(f"[{pid}] {'(resume) ' if u['resume'] else ''}{u['text']}")  # same bracket form as the project blocks, so one citing rule covers both
+    if glossary:  # the names in this evidence, with the spelling of the other language, so the letter keeps them
+        text = " ".join(out)  # everything listed above
+        names = [f"{ko} = {en}" for ko, en in glossary if ko in text and len(ko) >= 2][:40]  # pairs whose Korean side is in the listed evidence
+        if names:  # at least one pair applies
+            out.append("Names in this evidence and their English spelling (keep them; no declaration needed): " + "; ".join(names))  # the model sees each spelling it may use
     return "\n".join(out)  # one prompt line per entry
 
 
@@ -1477,6 +1600,10 @@ def plan_listing(paras: list[dict], plan: dict, limits: dict | None = None, unit
     out = []  # one text block per paragraph
     for p in paras:  # in the letter's order
         row = f"{p['id']} ({p['kind']}): {KIND_PURPOSE[p['kind']]}" + (f" At most {limits[p['id']]} {unit}." if limits else "")  # header with the paragraph's purpose and, when limits are given, its size limit
+        if p.get("theme"):  # the paragraph's theme, which a person may have edited in plan.json
+            row += f"\n   Theme: {p['theme']}"  # under the paragraph's header
+        if p["kind"] in ("opening", "motivation") and plan.get("direction"):  # a direction the person wrote into the plan
+            row += f"\n   The person's stated direction (their own words; you may restate it as a framing sentence): {plan['direction']}"  # a frame sentence may restate it
         for x in p["lines"]:  # the posting lines this paragraph answers, in the posting's order
             row += f"\n   {x}. {by_id[x]['text']}" + (f"  [not shown by the profile: {', '.join(by_id[x]['missing'])}]" if by_id[x]["missing"] else "")  # tools the profile lacks are flagged, so the model does not claim them
         if p["pool"]:  # the evidence ids this paragraph may cite
@@ -1515,11 +1642,17 @@ def draft(profile: dict, plan: dict, *, style: dict | None = None, resume: list[
     lang = plan["lang"]  # the plan fixes the language of the letter
     U = units_of(profile, lang)  # evidence is read from the profile as it is now, so stale_issues can notice a changed profile
     style = style or load_style(None)  # the default style pack when the caller gives none
-    ctx = make_ctx(U, plan, style)  # what every sentence is checked against: allowed names, tool vocabulary, gap terms
+    glossary = F.glossary_of(profile)  # names across languages, from the profile itself
+    ctx = make_ctx(U, plan, style, glossary)  # what every sentence is checked against: allowed names, tool vocabulary, gap terms, glossary
     resume = resume if resume is not None else resume_lines(profile, lang)  # an explicit empty list means no resume to compare with; only None falls back to the profile's resume text
-    paras = paragraph_plan(plan, U)  # the fixed skeleton of the letter: kind, lines and evidence pool of each paragraph
-    lex = Lex(U)  # word matching, to pick the evidence blocks that fit the posting
-    focus = " ".join(l["text"] for l in plan["lines"])  # all posting lines as one text, used to rank the blocks of long projects
+    lex = ctx.lex  # word matching, to pick the evidence blocks that fit the posting
+    paras = paragraph_plan(plan, U, lex)  # the fixed skeleton of the letter: kind, lines and evidence pool of each paragraph
+    by_line = {l["id"]: l["text"] for l in plan["lines"]}  # line texts, for the focus of each project
+    everything = " ".join(l["text"] for l in plan["lines"])  # all posting lines as one text: the focus of the opening and the motivation
+    focus = {}  # id -> the lines of the paragraphs whose pool holds it, used to rank the blocks of long projects
+    for p in paras:  # each paragraph
+        for i in p["pool"]:  # each id it may cite
+            focus[i] = (focus.get(i, "") + " " + (" ".join(by_line[x] for x in p["lines"]) or everything)).strip()  # the lines of the paragraphs it serves; the opening and motivation take the whole posting
     mixed = lang == "en" and hangul_share(" ".join(u["text"] for u in U["units"])) > 0.2  # evidence in Korean, letter in English
     ids = list(dict.fromkeys(i for p in paras for i in p["pool"]))  # every id any paragraph may cite, once, for the evidence block of the prompt
     rules = rules_text(plan, style, lang, mixed or lang == "ko")  # the respelling rule is always given for a Korean letter, and for an English letter over Korean evidence
@@ -1531,7 +1664,7 @@ def draft(profile: dict, plan: dict, *, style: dict | None = None, resume: list[
     calls = 0  # model calls actually made, reported in the stats
     # the one call for the whole body: paragraph plan with limits, size target, evidence and rules
     result = ask_model("cover-draft", prompt_text("cover_draft", overview=post.get("overview", "") or "(none)", plan=plan_listing(paras, plan, limits, "words" if lang == "en" else "characters"),
-                                                  words=budget_text(style, lang), evidence=evidence_listing(U, lex, ids, focus), **shared), backend)
+                                                  words=budget_text(style, lang), evidence=evidence_listing(U, lex, ids, focus, glossary), **shared), backend)  # the glossary line ends the evidence block
     calls += 1
     if raw is not None and isinstance(result, dict):  # only a usable answer is worth keeping for audit
         raw.append({"task": "cover-draft", "answer": result})  # what the model wrote, kept for audit and for re-checking after a rule change
@@ -1554,7 +1687,7 @@ def draft(profile: dict, plan: dict, *, style: dict | None = None, resume: list[
         if not todo:  # a clean draft needs no second call
             break  # no second call is needed, so the rounds end
         fixed = ask_model("cover-repair", prompt_text("cover_repair", items=repair_listing(cover, paras, todo, plan, ctx, resume), evidence=evidence_listing(  # ask only about those paragraphs, with the verdict on each sentence
-            U, lex, list(dict.fromkeys(i for p in paras if p["id"] in todo for i in p["pool"])), focus), **shared), backend)  # the evidence pool of just the paragraphs being rewritten
+            U, lex, list(dict.fromkeys(i for p in paras if p["id"] in todo for i in p["pool"])), focus, glossary), **shared), backend)  # the evidence pool of just the paragraphs being rewritten
         calls += 1  # the repair is a model call too
         if raw is not None and isinstance(fixed, dict):  # the same audit record as for the first answer
             raw.append({"task": "cover-repair", "answer": fixed})  # the repair answer as the model wrote it, before any check
@@ -1702,6 +1835,7 @@ def stats_of(cover: dict, calls: int) -> dict:
 EVIDENCE_CODES = {"unknown_id", "no_ev", "frame_ev", "frame_where"}  # problems with the ids of a sentence
 STYLE_CODES = {"banned_char", "banned_pattern", "banned_word", "too_long"}  # problems with the wording
 GAP_CODES = {"gap_term"}  # claims beyond the profile
+CLAIM_CODES = {"claim"}  # a part claimed larger than the evidence states
 
 
 def pdf_pages(pdf: str) -> int:
@@ -1752,7 +1886,7 @@ def check_cover(profile: dict, cover: dict, *, plan: dict | None = None, pdf: st
     style = load_style(style_spec or (plan or {}).get("style") or "default", hints)  # the explicit style first, then the one the plan was made with, then the default
     U = units_of(profile, lang)  # evidence as the profile holds it now
     shell = {"lang": lang, "posting": {**cover.get("job", {}), "overview": ""}, "gap_terms": [], "lines": []}  # a hand-written letter has no plan
-    ctx = make_ctx(U, plan or shell, style)  # the shell supplies only the job names, so allowed names still come from the cover file
+    ctx = make_ctx(U, plan or shell, style, F.glossary_of(profile))  # the shell supplies only the job names, so allowed names still come from the cover file
     paras = cover["paragraphs"]  # the paragraphs as saved, in print order
     flagged, total = [], 0  # sentences with problems, and how many sentences were looked at
     for par in paras:  # every paragraph, whatever its kind
@@ -1780,7 +1914,7 @@ def check_cover(profile: dict, cover: dict, *, plan: dict | None = None, pdf: st
                 out.append({**f, "issues": sub})  # the same sentence record with a reduced issue list
         return out  # the flagged items of one check
 
-    rest = EVIDENCE_CODES | STYLE_CODES | GAP_CODES  # codes that have their own check; whatever is left belongs to the facts check
+    rest = EVIDENCE_CODES | STYLE_CODES | GAP_CODES | CLAIM_CODES  # codes that have their own check; whatever is left belongs to the facts check
     ev_items = pick_codes(EVIDENCE_CODES)  # problems with the evidence ids
     stale = [{"paragraph": "-", "sentence": 0, "text": "", "issues": [i]} for i in (stale_issues(U, plan) if plan else [])]  # the profile may have changed since the plan was made
     add("evidence", "fail" if ev_items or stale else "pass", t("r_evidence", n=total, k=len(ev_items)), ev_items + stale)  # a stale plan fails this check too, because its ids may point at changed text
@@ -1802,6 +1936,8 @@ def check_cover(profile: dict, cover: dict, *, plan: dict | None = None, pdf: st
             [{"paragraph": "-", "sentence": 0, "text": "", "issues": [c]} for c in cov])  # each issue becomes an item without sentence text
     else:  # no plan means nothing to compare with: skipped, never passed
         add("duties", "skip", t("r_skip_plan"))  # the detail says the plan is missing
+    claim_items = pick_codes(CLAIM_CODES)  # led, designed, built or owned where the evidence says helped, proposed or with the team
+    add("claims", "fail" if claim_items else "pass", t("r_claims", n=total, k=len(claim_items)), claim_items)  # a claim beyond the evidence fails the letter
     gap_items = pick_codes(GAP_CODES)  # claims of tools the profile lacks
     add("gaps", "fail" if gap_items else "pass", t("r_gaps", k=len(gap_items), m=len([c for c in (coverage_issues(paras, plan) if plan else []) if c["code"] == "gap_line"])), gap_items)  # answers to lines marked none are only counted here; they fail the duties check
     sty = pick_codes(STYLE_CODES)  # banned characters, patterns and words, and run-on sentences

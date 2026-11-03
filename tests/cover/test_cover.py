@@ -648,16 +648,16 @@ class CheckTests(unittest.TestCase):  # check_cover: every category passes on th
         for lang in ("ko", "en"):  # one letter per language
             res, _ = self.check(lang)  # no PDF and no extra options
             self.assertTrue(res["ok"], res)  # ok means no check failed; the result is the failure message
-            # no PDF is given, so page and layout are skipped and the other seven pass
+            # no PDF is given, so page and layout are skipped and the other eight pass (claim strength included)
             self.assertEqual(self.status(res), {"evidence": "pass", "facts": "pass", "repeat": "pass", "duties": "pass", "gaps": "pass",
-                                                "style": "pass", "length": "pass", "page": "skip", "layout": "skip"})
+                                                "claims": "pass", "style": "pass", "length": "pass", "page": "skip", "layout": "skip"})
 
     def test_a_skipped_check_is_not_a_pass(self):  # a check that did not run is shown as skipped, never as passed
         out = io.StringIO()  # capture the printed report
         res, _ = self.check("en")  # English example letter
         C.print_check(res, out)  # writes into the buffer instead of the screen
         self.assertIn("[skip] one page: no PDF given", out.getvalue())  # the skipped check is named, with the reason
-        self.assertTrue(out.getvalue().strip().endswith("cover check: PASS (7 passed, 2 not run)"))  # the verdict line counts seven passes and two checks that did not run
+        self.assertTrue(out.getvalue().strip().endswith("cover check: PASS (8 passed, 2 not run)"))  # the verdict line counts eight passes (claim strength included) and two checks that did not run
 
     def test_every_category_can_fail(self):  # each check category can be made to fail
         cover = json.loads((EX / "cover_en.json").read_text(encoding="utf-8"))  # a fresh copy of the example letter to break

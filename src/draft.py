@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""LLM 제안 단계: 문장 쓰기, JD 분석, 번역, 포트폴리오 그림 제안.
+"""AI drafts: every resume part, posting fit, translation and portfolio figures.
+
+  python3 src/draft.py write <profile.json> [--job posting.md] [--style pack] [--langs ko,en] [--parts ...]
+        every part the resume prints (headline, introduction, cards, selected projects, competencies, items, about,
+        motivation) in Korean and English, each sentence with its evidence ids -> <profile>.draft.json (src/write_resume.py)
+  python3 src/draft.py check <profile.draft.json> [--style pack]
+        hold every drafted sentence against its evidence again (facts, claim strength, style, text without evidence)
+
+The notes below describe the older tasks (jd, translate, figures), which are unchanged.
+
+LLM 제안 단계: 문장 쓰기, JD 분석, 번역, 포트폴리오 그림 제안.
 
 일반 경로(다른 사람의 프로필)에만 쓴다. 내 문장 표(items_latest_*.js)와 기본 판은 읽지도 쓰지도 않는다.
 - 입력 프로필은 덮지 않는다. 제안을 적용한 새 프로필(<이름>.<작업>.json)과 제안 기록(output/_draft/<이름>.<작업>.json)을 낸다
@@ -143,7 +153,18 @@ def ask(task, prompt, required, schema, result, log):
 
 
 def task_write(prof: dict, cands: list, style: dict, lang: str = "ko") -> tuple:
-    """과제 요약(한두 문장, 결과 한 구절에 ==강조==)과 머리 문장, 소개 초안. (새 프로필, 기록)"""
+    """Every resume part from the evidence, through src/write_resume.py (the drafting step that replaced the per-project
+    summaries below). Returns (new profile, the record's texts). The command line reaches write_resume.main() directly."""
+    import write_resume as W  # imported here: write_resume imports cover.py, which imports this module
+    try:
+        new, rec = W.draft(prof, style=W.load_style(style.get("_name") if isinstance(style, dict) else None))  # the named pack, else the default
+    except W.Stopped as e:  # the model never answered: the caller sees the same exception as before
+        raise Stopped(str(e), copy.deepcopy(prof), [])
+    return new, rec["texts"]  # the new profile and every drafted text with its checks
+
+
+def task_write_v1(prof: dict, cands: list, style: dict, lang: str = "ko") -> tuple:
+    """(Older, kept for reference) 과제 요약(한두 문장, 결과 한 구절에 ==강조==)과 머리 문장, 소개 초안. (새 프로필, 기록)"""
     new, log = copy.deepcopy(prof), []
     for ri, r in enumerate(as_list(new.get("roles"))):
         for pi, p in enumerate(as_list(r.get("projects"))):
@@ -435,6 +456,9 @@ def task_figures(prof: dict, cands: list, style: dict | None = None) -> tuple:
 
 def main() -> int:
     a = sys.argv[1:]
+    if a and a[0] in ("write", "check"):  # the drafting step of every resume part and its check (src/write_resume.py)
+        import write_resume  # imported here: it imports cover.py, which imports this module
+        return write_resume.main(a)  # its own parser reads the options
     if len(a) < 2 or a[0] not in ("write", "jd", "translate", "figures") or (a[0] == "jd" and (len(a) < 3 or a[2].startswith("--"))):
         print(__doc__)
         return 1
