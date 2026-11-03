@@ -106,8 +106,20 @@ Many of Offerowl's steps are decisions, not writing:
 - whether two statements contradict each other.
 
 Non-autoregressive "System 1" decision models now do this kind of typed decision in tens of milliseconds on a CPU.
-One example is Laya (ConvAI Innovations, September 2026): Apache 2.0, about 421M parameters, with English,
-multilingual and typed-decision checkpoints, and an ONNX build. Laya compares itself with Jev.
+Two current examples:
+
+| Model | Maker | How you get it | Notes |
+|---|---|---|---|
+| Laya | ConvAI Innovations, September 2026 | Open weights, Apache 2.0 | About 421M parameters. English, multilingual and typed-decision checkpoints, and an ONNX build |
+| Jev | TypeSafe AI | A closed, hosted API only: early access, also through OpenRouter and Vercel AI Gateway | No published weights. The vendor quotes 70 to 500 ms per decision |
+
+The order Offerowl takes:
+1. **Laya first.** It runs on the PC, which keeps the local-first promise.
+2. **Jev only as an opt-in decision backend** reached through a gateway key. The panel says plainly that the decision
+   inputs leave the PC.
+3. **The same pattern on the backend you already have.** Ask the chosen agent or a local model for typed JSON
+   decisions under a schema. It is measured on the same sets, with the caveat that schema-constrained output does
+   not reproduce a calibrated decision model.
 
 The plan:
 - **Scope.** Writing stays with the one chosen AI backend. A decision model may take only decision steps, as an
