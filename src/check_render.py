@@ -1,25 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-조판 회귀 검사. 렌더한 페이지를 기준선과 대조한다.
+Typesetting regression check: compares the rendered pages with a baseline.
 
-verify.py 와 check_facts.py 는 텍스트만 본다. 라벨이 두 줄로 넘어가거나,
-회사 머리글만 페이지 끝에 남는 것은 텍스트로 드러나지 않아 지금까지 사람이
-렌더해서 눈으로 찾아야 했다.
+Text checks cannot see a label that wraps onto two lines or a company header left alone at the end of a page. Those
+only show up when the document is rendered, so this check looks at the rendered pages.
 
-마지막 페이지가 얼마나 찼는지는 검사하지 않는다. 그것을 검사하면 페이지 수에
-상한을 두는 것과 같아진다.
+It does not check how full the last page is, because that would amount to a page limit.
 
-두 가지를 한다.
-  1. 기준선 대조   페이지 이미지 해시가 바뀌면 알린다. 의도한 변경이면 --update
-  2. 규칙 검사     기준선과 무관하게 항상 본다 (아래 상수)
+It does two things.
+  1. Baseline comparison  reports when the hash of a page image changes. Run with --update when the change is intended
+  2. Rule checks          always run, independent of the baseline (the constants below)
 
-렌더는 결정적이다. 같은 docx 를 두 번 변환해 페이지 해시가 일치하는 것을
-2026-09-03 에 확인했다. 해시가 흔들리면 이 검사가 아니라 렌더를 먼저 의심한다.
+Rendering is deterministic: converting the same docx twice gives identical page hashes. When the hashes wobble,
+suspect the rendering before this check.
 
-사용:
-  python3 src/check_render.py output/이력서.pdf
-  python3 src/check_render.py output/이력서.pdf --update    # 기준선 갱신
+Usage:
+  python3 src/check_render.py output/resume.pdf
+  python3 src/check_render.py output/resume.pdf --update    # update the baseline
 """
 import sys, json, re, hashlib, math, subprocess, tempfile, pathlib
 
@@ -27,49 +25,47 @@ DPI = 100
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BASE = ROOT / "render-baseline"
 
-# 규칙 검사 임계값
+# thresholds of the rule checks
 #
-# **마지막 페이지 여백은 검사하지 않는다.** 본문이 끝나는 자리가 곧 마지막 장이고,
-# 그것을 채우려면 내용을 줄이거나 여백을 깎는 수밖에 없다. 쪽수에는
-# 상한을 두지 않는다. 2026-09-04 에 이 검사를 지웠다.
-# 이 검사가 있는 동안 그것을 통과시키려고 하단 여백을 0.65인치까지 깎고
-# 핵심 역량 항목 둘을 합쳤다. 검사가 규칙을 어기게 만든 것이라 원인을 지운다.
+# **The bottom gap of the last page is not checked.** The place where the body ends is the last page, and the only ways
+# to fill it are to cut content or to shave the margins. Such a check works as a page cap, and it pushes the layout to
+# shave the bottom margin and merge items just to pass, which breaks the layout rules. So the check does not exist.
 #
-# 중간 페이지 여백은 계속 본다. 문서 한가운데가 비는 것은 끝나서가 아니라
-# keepNext 나 표가 잘못 묶여 생긴 조판 사고이기 때문이다.
-SHORT_DOC_PAGES = 12   # 이 쪽수 이하를 짧은 문서로 본다
-# 짧은 문서 중간 페이지 하단 공백 상한 (%). 프로젝트 머리(번호, 제목, 부제)와
-# 첫 라벨 행은 keepNext 로 묶여 있어 통째로 다음 장에 넘어간다. 그 덩어리가
-# 한 쪽의 20% 가까이 되므로 18 로는 만족시킬 방법이 없다. 22 로 올렸다.
-# 진짜 구멍(30% 이상)은 여전히 잡는다
+# The bottom gap of the middle pages is still checked. An empty stretch in the middle of a document is not an ending,
+# it is a layout accident from a keepNext or a table that is bound the wrong way.
+SHORT_DOC_PAGES = 12   # up to this many pages counts as a short document
+# upper bound of the bottom gap of a middle page in a short document (%). The project header (number, title, subtitle)
+# and the first label row are bound with keepNext and move to the next page as one block. That block takes nearly 20% of
+# a page, so a bound of 18 cannot be met. A real hole (30% or more) is still caught
 MAX_MID_GAP = 22
-# 긴 문서 중간 페이지 하단 공백 상한 (%). 35 는 표 행이 두세 줄이던 시절 값이고,
-# 영문 대장의 수상 표는 기관명이 길어 한 행이 대여섯 줄이다. 절 제목과 첫 행을 함께
-# 넘기면(keepNext) 38% 가 남는데 그건 사고가 아니라 옳은 동작이다. 42 로 올렸다.
-# 절반 넘게 빈 중간 페이지는 여전히 잡는다
+# upper bound of the bottom gap of a middle page in a long document (%). 35 suits table rows of two or three lines, but
+# the awards table of the English edition has long organisation names and one row takes five or six lines. When the
+# section title and the first row move together (keepNext), 38% remains, which is correct behaviour and not an accident.
+# A middle page that is more than half empty is still caught
 LONG_MID_GAP = 42
-# 쓰는 중인 공고별 경력기술서(--fill-last)는 마지막 쪽 하단 공백도 본다.
-#, 이어 "…". 09-04 에 지운 검사와
-# 방향이 반대다. 그때는 통과시키려고 여백을 깎고 항목을 합쳤다. 이 검사의 해결은 대장 사실로 채우는 것 하나뿐이고 실패 문구에 적는다.
-# 기본판과 옛 판, 라벨형 옛 이력서에는 걸지 않는다(pipeline.py)
+# Under --fill-last (a resume tailored to one application and not yet submitted) the bottom gap of the last page is
+# checked as well. This is the opposite of the last-page check that is deliberately absent: that one could only be passed
+# by shaving margins and merging items, while this one has a single fix, filling the page with facts from the profile,
+# and the failure message says so. It is not applied to the default edition, to editions that were already submitted or
+# to old label-style resumes (the caller decides when to pass the flag)
 FILL_LAST_MAX = 12
-# 아래 여백 1080 twips(54pt)가 A4 높이 841.9pt 에서 차지하는 몫. 마지막 쪽에 남은 줄을 셀 때 본문이 내려갈 수 있는 끝이다
+# the share that the bottom margin of 1080 twips (54 pt) takes of the A4 height of 841.9 pt. It is the lowest point the body can reach, used when counting the lines left on the last page
 BOTTOM_MARGIN_PCT = 6.4
-MIN_TOP_INK = 3        # 페이지 첫 줄이 이보다 얇으면 흘러넘친 조각으로 본다 (줄 수)
-COVER_MAX_LINES = 12   # 첫 장이 이보다 적은 줄이면 표지로 본다
+MIN_TOP_INK = 3        # a page whose first line is thinner than this (in lines) is taken for an overflowed fragment
+COVER_MAX_LINES = 12   # a first page with this many lines or fewer is taken for a cover
 
 
 def wrapped_labels(pdf):
-    """조판이 그린 라벨이 한 줄에 온전히 남았는지 본다.
+    """Checks that the labels the typesetter drew each stay whole on one line.
 
-    라벨 열이 좁으면 '장애 대응과 근본원인 분석' 이 '장애 대응과 근본원인' 과
-    '분석' 로 갈라진다. 텍스트만 보면 갈라진 조각이 새 라벨처럼 보여서 구분되지
-    않으므로, 조판이 실제로 그린 목록(<이름>.labels.json)을 기준으로 맞춘다.
-    검사기가 목록 사본을 들고 있으면 내용이 바뀔 때 조용히 낡는다.
+    When the label column is narrow, a label such as 'Incident response and root-cause analysis' splits into 'Incident
+    response and root-cause' and 'analysis'. From the text alone the split pieces look like new labels and cannot be told
+    apart, so the match is made against the list the typesetter actually drew (<name>.labels.json). A checker that kept its
+    own copy of the list would silently go stale when the content changes.
     """
     labels_file = pathlib.Path(pdf).with_suffix(".labels.json")
     if not labels_file.exists():
-        # 조판이 목록을 안 내보냈다. 검사를 조용히 건너뛰면 안 된다
+        # the typesetter did not export the list. The check must not be skipped silently
         return [f"라벨 목록 {labels_file.name} 이 없어 라벨 검사를 못 함"]
     raw = labels_file.read_text(encoding="utf-8").strip()
     if not raw:
@@ -83,18 +79,17 @@ def wrapped_labels(pdf):
         if not any(lb in ln for ln in lines):
             bad.append(f"라벨 '{lb}' 이 한 줄에 안 들어감 (열 폭 부족)")
 
-    # 라벨이 접히지 않아도 탭 정지를 넘기면 본문이 다음 정지로 밀린다. 그 줄만
-    # 본문이 오른쪽으로 튀는데 위 검사로는 안 잡힌다. 2026-09-04 에 'Long Context'
-    # 가 그랬다. -layout 의 글자 열은 한글이 두 칸을 차지해 자리 비교에 못 쓴다.
-    # -bbox-layout 의 실제 x 좌표로 본다
+    # Even when a label does not wrap, going past the tab stop pushes the body to the next stop. Only that line's body jumps
+    # to the right, and the check above does not catch it. The character columns of -layout cannot be used to compare
+    # positions because a Korean character takes two columns, so the real x coordinates of -bbox-layout are used
     tab_file = pathlib.Path(pdf).with_name(pathlib.Path(pdf).stem + ".labels-tab.json")
     if not tab_file.exists():
         return bad + [f"탭 라벨 목록 {tab_file.name} 이 없어 탭 넘침 검사를 못 함"]
     tabs = set(json.loads(tab_file.read_text(encoding="utf-8")))
     xml = subprocess.run(["pdftotext", "-bbox-layout", pdf, "-"],
                          capture_output=True, text=True).stdout
-    # 한 시각적 줄이 큰 공백에서 <line> 두 개로 갈린다. 밀린 본문이 바로 그
-    # 두 번째 조각이라 합치지 않으면 넘침을 못 본다. yMin 으로 묶는다
+    # one visual line is split into two <line> elements at a large space. The pushed body is exactly that second fragment,
+    # so without merging them the overflow is not seen. They are grouped by yMin
     rows = {}
     for ln in re.findall(r"<line[^>]*yMin=\"([\d.]+)\"[^>]*>(.*?)</line>", xml, re.S):
         y, body = ln
@@ -105,8 +100,8 @@ def wrapped_labels(pdf):
         ws = sorted(rows[y], key=lambda p: float(p[0]))
         if len(ws) < 2:
             continue
-        # 라벨 줄은 왼쪽 여백에서 시작한다. 표 설명 칸(x=136 부근)에도 라벨과
-        # 같은 낱말로 시작하는 줄이 있어 그것까지 세면 거짓 실패가 난다
+        # a label line starts at the left margin. The description column of the table (around x=136) also has lines that begin
+        # with the same word as a label, and counting those would give false failures
         if float(ws[0][0]) > 45:
             continue
         for k in (1, 2):
@@ -115,8 +110,8 @@ def wrapped_labels(pdf):
                     " ".join(t for _, t in ws[:k]))
                 break
     if starts:
-        # 가장 많이 쓰인 자리가 탭 정지다. 그보다 왼쪽에서 시작하는 줄은 라벨과
-        # 같은 낱말로 시작하는 본문 줄이라 넘어간다. 오른쪽으로 밀린 것만 본다
+        # the most used position is the tab stop. Lines that start left of it are body lines that begin with the same word as a
+        # label, so they are skipped. Only those pushed to the right are looked at
         stop = max(starts, key=lambda k: len(starts[k]))
         for xpos, labs in starts.items():
             if xpos > stop + 4:
@@ -126,15 +121,16 @@ def wrapped_labels(pdf):
 
 
 def render(pdf, outdir):
-    # 무압축 PPM 으로 받는다. PNG 로 받으면 pdftoppm 이 압축하는 데 21개 문서에 23초를 썼다(2026-10-14 측정, PPM 은 2.4초).
-    # 화소는 같다. 해시는 PPM 파일 바이트(머리 + RGB)의 md5 라 PNG 시절 기준선과는 값이 다르다. 그때 기준선을 한 번 다시 썼고
-    # 해시 말고 다른 수치(top, bottom, lines, tail_gap)는 한 쪽도 달라지지 않은 것을 확인했다
+    # Ask pdftoppm for uncompressed PPM. Compressing PNG took 23 s for a set of 21 documents, against 2.4 s for PPM, and the
+    # pixels are the same. The hash is the md5 of the PPM file bytes (header plus RGB), not of PNG bytes. The other numbers
+    # (top, bottom, lines, tail_gap) do not depend on the image format
     subprocess.run(["pdftoppm", "-r", str(DPI), pdf, str(outdir / "p")], check=True)
     return sorted(outdir.glob("p-*.ppm"))
 
 
-# 밝기 170 미만(글자 잉크)을 1 로 바꾸는 표. 행마다 짝수 열의 잉크 화소 수를 bytes.translate 와 count 로 센다.
-# 화소를 하나씩 읽던 반복문이 21개 문서에 30초였다(2026-10-14 측정). 세는 대상(짝수 열, 170 미만)은 그대로다
+# a table that turns a brightness below 170 (text ink) into 1. For each row the ink pixels of the even columns are counted
+# with bytes.translate and count. A loop that read the pixels one at a time took 30 s for a set of 21 documents; what is
+# counted (even columns, below 170) is the same
 _DARK = bytes(1 if v < 170 else 0 for v in range(256))
 
 
@@ -144,8 +140,9 @@ def page_stats(path):
     w, h = im.size
     data = im.tobytes()
     rows = [data[y * w:(y + 1) * w:2].translate(_DARK).count(1) for y in range(h)]
-    # 세로 쪽(이력서)은 바닥글 자리(아래 50pt)를 본문으로 치지 않는다. 2026-11-02 이름 바닥글이 굵어 잉크로 잡히자 모든 쪽 끝이 바닥글이 되어
-    # 마지막 쪽 공백 15%가 4.9%로 나왔다. 본문은 아래 여백 54pt 위에서 끝나므로 이 선을 넘지 않는다(겹침은 footer_clearance가 본다)
+    # on a portrait page (a resume) the footer area (the bottom 50 pt) does not count as body. A bold name footer is caught as
+    # ink, which would make every page end at the footer and shrink the measured gap of the last page (a 15% gap reads as
+    # 4.9%). The body ends above the 54 pt bottom margin, so it never crosses this line (overlap is footer_clearance's job)
     floor = int(h * (1 - 50 / 841.9)) if h > w else h
     body = [y for y, v in enumerate(rows) if v > 10 and y < floor]
     lines = 0
@@ -162,7 +159,7 @@ def page_stats(path):
         "bottom": body[-1] if body else 0,
         "tail_gap": round(100 * (h - (body[-1] if body else h)) / h, 1),
         "lines": lines,
-        # 줄 간격(가운데값, 쪽 높이에 대한 %). 마지막 쪽에 몇 줄이 남았는지 셈하는 데만 쓰고 기준선 대조에는 쓰지 않는다
+        # line pitch (median, as % of the page height). Used only to count how many lines are left on the last page, not for the baseline comparison
         "pitch": round(100 * gaps[len(gaps) // 2] / h, 2) if gaps else 0,
     }
 
@@ -173,11 +170,11 @@ def collect(pdf):
 
 
 def footer_clearance(pdf, floor=5.0):
-    """본문 마지막 줄과 쪽번호가 붙지 않았는지 좌표로 본다.
+    """Checks by coordinates that the last body line does not touch the page number.
 
-    docx 의 하단 여백이 footer 위치보다 작으면 본문이 쪽번호 영역으로 흘러 들어간다.
-    조판은 정상으로 보이고 검사도 통과하는데 렌더에서만 둘이 겹친다. 2026-09-05 에
-    bottom 이 170 twips 라 대장 7쪽과 영문 이력서 1쪽에서 실제로 닿아 있었다.
+    When the bottom margin of the docx is smaller than the footer position, the body runs into the page-number area. The
+    layout looks normal and the other checks pass, and only the render shows the two overlapping. A bottom margin of 170
+    twips makes them touch.
     """
     xml = subprocess.run(["pdftotext", "-bbox-layout", pdf, "-"],
                          capture_output=True, text=True).stdout
@@ -187,10 +184,12 @@ def footer_clearance(pdf, floor=5.0):
                     for m in re.finditer(r'<line xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"', body))
         if len(ls) < 2:
             continue
-        # 바닥글은 한 줄이라도 글자 묶음이 둘일 수 있다(왼쪽 이름, 오른쪽 쪽번호). 같은 높이의 묶음은
-        # 바닥글로 함께 치고 그 위 줄과 잰다. 그러지 않으면 바닥글끼리 겹쳤다고 잡는다
-        # 글꼴이 달라 두 묶음의 윗선이 2pt 쯤 어긋나므로 4pt 안쪽은 같은 줄로 본다
-        # 폭이 좁은 묶음(150pt 미만)만 바닥글로 친다. 본문 줄이 내려와 겹치면 폭이 넓어 여기 안 들고 잡힌다
+        # The footer can have two text groups even in one line (the name on the left, the page number on the right). Groups at
+        # the same height count together as the footer and are measured against the line above. Otherwise the footer pieces
+        # would be reported as overlapping each other.
+        # The fonts differ, so the top lines of the two groups are off by about 2 pt; within 4 pt counts as the same line.
+        # Only narrow groups (under 150 pt) count as footer. A body line that came down and overlaps is wide, so it is not in
+        # here and gets caught
         foot_rows = [l for l in ls if l[0] >= ls[-1][0] - 4.0 and l[2] < 150]
         if not foot_rows:
             foot_rows = [ls[-1]]
@@ -204,26 +203,24 @@ def footer_clearance(pdf, floor=5.0):
 
 
 def number_unit_split(pdf):
-    """수와 단위가 줄바꿈으로 갈렸는지 본다.
+    """Checks whether a number and its unit were split by a line break.
 
-    "…" 처럼 숫자로 줄이 끝나고 다음 줄이 단위로 시작하면
-    한글 조판에서 잘못된 것이다. 텍스트로는 안 보이고 좌표로만 드러난다.
-    2026-09-06 에 경력 라벨 하나에서 실제로 나왔다.
+    When a line ends with a number and the next line starts with its unit, that is wrong in Korean typesetting. It cannot
+    be seen in the text, only by coordinates.
     """
     xml = subprocess.run(["pdftotext", "-bbox-layout", pdf, "-"],
                          capture_output=True, text=True).stdout
-    # `\b` 는 한글 뒤에서 안 먹는다. "…"와 "…" 이 둘 다 낱말 문자라 경계가
-    # 서지 않아 "…" 같은 진짜 갈림을 통째로 놓쳤다(2026-09-07 확인).
-    # 단위 뒤가 한글이 아니거나, 조사면 잡는다. "…", "…", "…" 처럼
-    # 단위 글자로 시작하는 낱말은 조사 목록에 없어 걸리지 않는다
+    # `\b` does not work after a Korean letter: the unit and the syllable after it are both word characters, so no boundary
+    # is found and a real split would be missed. A line start counts as a unit when it is not followed by a Korean letter or
+    # when it is followed by a particle. Words that merely start with a unit character are not in the particle list, so they
+    # are not caught
     UNITS = "시간|회|건|대|장|개|명|쪽|종|배|초|분|주|월|년|행|번|권|편"
     JOSA = "을|를|이|가|은|는|과|와|씩|째|당|짜리|밖에|만큼|뿐"
     unit = rf"^(?:{UNITS})(?:(?![가-힣])|(?={JOSA}))"
     out = []
     for i, body in enumerate(re.findall(r"<page[^>]*>(.*?)</page>", xml, re.S), 1):
-        # 같은 y 에 조각이 여럿이면 x 로 이어 읽어야 한다. (y, 글자) 로 정렬하면
-        # 회사명과 설명이 가나다순으로 뒤집혀 인접 비교가 어긋난다. 2026-09-06 에
-        # 대장 5쪽의 "…" 을 이 이유로 놓쳤다
+        # when one y has several fragments they must be read in order of x. Sorting by (y, text) would put a company name and
+        # its description in alphabetical order, which breaks the comparison of neighbouring lines
         lines = []
         for m in re.finditer(r'<line xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>(.*?)</line>', body, re.S):
             lines.append((float(m.group(2)), float(m.group(1)),
@@ -240,10 +237,10 @@ def rules(stats):
     bad = []
     n = len(stats)
     for i, s in enumerate(stats, 1):
-        # 표지는 원래 비어 있다. 첫 장이고 줄 수가 적으면 여백 규칙에서 뺀다
+        # a cover is empty by nature: a first page with few lines is left out of the margin rule
         if i == 1 and s["lines"] <= COVER_MAX_LINES:
             continue
-        # 마지막 장은 보지 않는다. 위 주석 참조. 단 --fill-last 면 FILL_LAST_MAX 로 본다
+        # the last page is not looked at (see the comment at the top). With --fill-last it is checked against FILL_LAST_MAX
         if i == n:
             if FILL_LAST and s["tail_gap"] > FILL_LAST_MAX:
                 need = math.ceil((s["tail_gap"] - FILL_LAST_MAX) / s["pitch"]) if s.get("pitch") else "?"
@@ -260,11 +257,11 @@ FILL_LAST = '--fill-last' in sys.argv
 
 
 def summary_on_first_page(pdf):
-    """경력기술서형 공고별 판의 경력요약 표는 1쪽 안에 끝나야 한다.
+    """In a career description tailored to one application, the career summary table must end on page 1.
 
-    2026-10-18 범용 AI 인프라 영문판에서 표가 1쪽과 2쪽으로 쪼개진 것을 렌더에서 봤다. 규칙은 있었지만
-    재는 검사가 없어서 앞선 공고별 영문판도 쪼개진 채 나갔다. 2쪽에서 학력 절 제목보다 앞에 기간(2020.01 - 2021.02 꼴)이
-    있으면 경력요약 행이 넘어온 것이다. --fill-last(쓰는 중인 공고별 판)일 때만 본다
+    A table split across pages 1 and 2 shows up only in the render, so it is measured here. If a period (in the form
+    2015.06 - 2016.04) appears on page 2 before the Education section title, the summary rows have spilled over.
+    Only checked with --fill-last
     """
     if not FILL_LAST:
         return []
@@ -308,7 +305,7 @@ def main(pdf, update):
     bad += number_unit_split(pdf)
     bad += summary_on_first_page(pdf)
 
-    # 쓰는 중인 공고별 판은 마지막 쪽에 몇 줄이 더 들어가는지 함께 알린다. 쪽 채움을 고쳐 보며 맞추던 것을 셈으로 바꾼다
+    # for an edition that is not yet submitted, also report how many more lines fit on the last page; it turns the trial and error of adjusting the page fill into a calculation
     room = ""
     if FILL_LAST and cur and cur[-1].get("pitch"):
         s = cur[-1]

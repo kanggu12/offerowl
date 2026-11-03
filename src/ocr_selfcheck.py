@@ -1,32 +1,33 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""스캔 PDF OCR 자체 확인. 예제 이력서 첫 쪽을 그림만 있는 PDF 로 바꿔 ingest.to_text(tesseract)가 읽는지 본다.
-resume.py selftest 가 컨테이너 안에서 부른다(회귀 시험 파일 없이도 돌게. 내보낸 사본에는 내 회귀 시험이 들어가지 않는다)
+"""Self-check for OCR on scanned PDFs. Turns page 1 of the example resume into an image-only PDF and checks that
+ingest.to_text (tesseract) can read it. resume.py selftest calls it inside the container, so it runs without any of
+the regression test files
 
   python3 src/ocr_selfcheck.py output/sample_ko.pdf
 """
-import pathlib  # 경로
+import pathlib  # file paths
 import subprocess  # pdftoppm, pdftotext
-import sys  # 인자
-import tempfile  # 그림과 PDF 를 잠깐 둘 곳
+import sys  # command-line arguments
+import tempfile  # a temporary place for the image and the PDF
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # src
-import ingest  # noqa: E402  OCR 이 들어 있는 글 변환
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # put src/ on the import path, so `import ingest` works from any folder
+import ingest  # noqa: E402  the text converter, which includes OCR
 
-WANT = ("알파페이", "베타커머스", "Kubernetes", "대표 프로젝트")  # 예제 첫 쪽에 있는 낱말(2026-10-30 두 쪽이 되며 자격증은 2쪽으로)
+WANT = ("알파페이", "베타커머스", "Kubernetes", "대표 프로젝트")  # words that appear on page 1 of the example (the certificates are on page 2)
 
 
 def main() -> int:
-    from PIL import Image  # 그림을 PDF 로
+    from PIL import Image  # used to save the image as a PDF
     src = pathlib.Path(sys.argv[1])
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["pdftoppm", "-r", "200", "-f", "1", "-l", "1", "-png", str(src), f"{tmp}/s"], check=True)  # 첫 쪽 그림
+        subprocess.run(["pdftoppm", "-r", "200", "-f", "1", "-l", "1", "-png", str(src), f"{tmp}/s"], check=True)  # page 1 as an image
         pdf = pathlib.Path(tmp) / "scan.pdf"
-        Image.open(next(pathlib.Path(tmp).glob("s*.png"))).convert("RGB").save(pdf)  # 글자층 없는 PDF
+        Image.open(next(pathlib.Path(tmp).glob("s*.png"))).convert("RGB").save(pdf)  # a PDF without a text layer
         if subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True).stdout.strip():
             print("OCR 자체 확인: 시험 PDF 에 글자층이 남았다  실패")
             return 1
-        text = ingest.to_text(pdf)  # 글자층이 없으니 OCR 로 읽힌다
+        text = ingest.to_text(pdf)  # with no text layer, the text can only come from OCR
     miss = [w for w in WANT if w not in text]
     print(f"OCR 자체 확인: 낱말 {len(WANT) - len(miss)}/{len(WANT)}" + ("  통과" if not miss else f", 못 읽음 {miss}  실패"))
     return 1 if miss else 0

@@ -176,7 +176,7 @@ def guess_lang(text: str) -> str:
 
 def strip_md(s: str) -> str:
     """A line of Markdown as plain text: emphasis, headings, quotes and links removed."""
-    s = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", s or "")  # [text](url) -> text
+    s = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", s or "")  # [text](url) becomes text
     s = re.sub(r"[*_`]{1,3}", "", s)  # emphasis and code marks
     s = re.sub(r"==", "", s)  # highlight marks of the resume
     s = re.sub(r"^\s*(?:#{1,6}\s+|>\s*)", "", s)  # heading and quote markers
@@ -413,7 +413,7 @@ def split_blocks(md: str) -> list[str]:
 
 def role_head(r: dict) -> str:
     """The words that identify a role in every project of it: company, title, department, place and period."""
-    career = r.get("career") or {}  # the author's export keeps names here
+    career = r.get("career") or {}  # the exporter's shape keeps names here
     parts = [r.get("org"), r.get("heading"), r.get("title"), r.get("dept"), r.get("place"), r.get("start"), r.get("end"), r.get("period")]  # every field a profile may use for a role, in both the generic and the exported shape
     for lang in ("ko", "en"):  # both spellings of the company and the role
         c = career.get(lang) or {}  # a language entry may be missing
@@ -446,7 +446,7 @@ def figure_text(fig) -> list[str]:
 
 
 def units_of(profile: dict, lang: str = "ko") -> dict:
-    """All citable units of a profile. Returns {units, index (id -> unit), proj (project id -> unit ids), heads}."""
+    """All citable units of a profile. Returns {units, index (unit by id), proj (unit ids by project id), heads}."""
     units, index, proj, heads, meta = [], {}, {}, {}, {}  # results; meta holds company, title and period of each project for listings
 
     def add(uid, text, *, kind, pid=None, head="", resume=False):  # registers one citable unit; skips empty text and ids that are already taken
@@ -517,7 +517,7 @@ def units_of(profile: dict, lang: str = "ko") -> dict:
             for q in as_list(D.pick(p.get("points"), lang)):  # portfolio bullets are not on the resume
                 put(D.pick(q, lang))  # each bullet is a block of its own, so a sentence can point at one
             put(D.pick(p.get("notes"), lang))  # the free notes of a project; the resume flag stays False like the bullets
-            for b in split_blocks(D.pick(p.get("body_md", ""), lang)):  # the author's export keeps the ledger text here
+            for b in split_blocks(D.pick(p.get("body_md", ""), lang)):  # the exporter's shape keeps the ledger text here
                 put(b)  # a body of several blocks becomes several units
             # text inside a figure is citable evidence like any other block
             for f in figure_text(p.get("figure")):
@@ -601,7 +601,7 @@ BRIDGE = {
     "review": "검토", "approval": "승인", "retry": "재시도", "idempotent": "멱등", "idempotency": "멱등", "queue": "큐", "stream": "스트림",
     "operations": "운영", "operation": "운영", "maintenance": "유지보수 점검", "capacity": "용량 증설", "scalability": "확장", "incident-response": "장애 대응",
 }
-KO_BRIDGE = collections.defaultdict(set)  # Korean stem -> English words, the reverse of BRIDGE
+KO_BRIDGE = collections.defaultdict(set)  # Korean stem to English words, the reverse of BRIDGE
 # filled once at import, so a Korean stem finds its English words
 for _en, _ko in BRIDGE.items():
     for _k in _ko.split():
@@ -630,7 +630,7 @@ def terms(text: str) -> list[str]:
     out = []  # Latin terms stay plain, Korean ones carry the prefix k: or b:
     for m in LATIN_TOKEN.finditer(text or ""):  # dotted and hyphenated words are single tokens here and are split below
         w = m.group(0).lower()  # case does not matter for matching
-        for p in [w] + [x for x in re.split(r"[./-]", w) if x and x != w]:  # ci/cd -> ci/cd, ci, cd
+        for p in [w] + [x for x in re.split(r"[./-]", w) if x and x != w]:  # ci/cd gives ci/cd, ci and cd
             # single letters and boilerplate words would match almost every unit
             if len(p) > 1 and p not in STOP_EN:
                 out.append(p)
@@ -643,9 +643,9 @@ def terms(text: str) -> list[str]:
 
 def bridge_terms(term: str) -> list[str]:
     """Terms of the other language that mean the same as this one."""
-    if term in BRIDGE:  # English -> Korean stems and their pairs
+    if term in BRIDGE:  # English word to Korean stems and their pairs
         return [x for k in BRIDGE[term].split() for x in ["k:" + k] + ["b:" + k[i:i + 2] for i in range(len(k) - 1)]]  # each Korean stem whole and as syllable pairs, the same forms that terms() produces
-    if term.startswith("k:") and term[2:] in KO_BRIDGE:  # Korean stem -> English words
+    if term.startswith("k:") and term[2:] in KO_BRIDGE:  # Korean stem to English words
         return sorted(KO_BRIDGE[term[2:]])  # sorted so the query order is stable from run to run
     return []  # no twin is known
 
@@ -683,7 +683,7 @@ class Lex:
     def rank(self, text: str, k: int = 6) -> list[tuple[str, float]]:
         """Projects (or loose units) ranked for a text: best block plus a quarter of the next two."""
         q = self.query(text)  # the line's terms plus their twins in the other language
-        best = collections.defaultdict(list)  # project (or unit) id -> block scores
+        best = collections.defaultdict(list)  # project (or unit) id to block scores
         # score every unit; those with no shared term stay out
         for uid in self.tf:
             sc = self.score(q, uid)
@@ -766,7 +766,7 @@ ORDINARY_TOOLS = {"go", "swift", "spark", "chef", "salt", "vault", "consul", "no
 
 
 def tool_vocab(U: dict) -> dict:
-    """Words that the profile uses as tool or product names (lowercase) -> the first unit ids that hold them: the unmistakable names (HPC,
+    """Words that the profile uses as tool or product names (lowercase), each with the first unit ids that hold it: the unmistakable names (HPC,
     InfiniBand, H100) of project, context and section text, and every single-word item of a skills row (Kubernetes, Terraform). Category
     names of skills rows, words inside longer items ('Storage' of 'IBM Storage Scale') and the labels of summary rows (CHALLENGE, RESULT)
     are left out, so that ordinary words are never taken for tools. A sentence may not use a vocabulary word that its evidence lacks."""
@@ -780,7 +780,7 @@ def tool_vocab(U: dict) -> dict:
     for u in U["units"]:  # every unit of the profile is scanned once
         if u["kind"] == "skills":  # skills rows list tools on purpose, so they get the generous rule
             for item in u["text"].split(":", 1)[-1].split(","):  # the items after the category name
-                item = re.sub(r"\(([^)]*)\)", r" \1 ", item).strip()  # IBM Storage Scale(GPFS) -> IBM Storage Scale GPFS
+                item = re.sub(r"\(([^)]*)\)", r" \1 ", item).strip()  # IBM Storage Scale(GPFS) becomes IBM Storage Scale GPFS
                 words = item.split()  # a multi-word item is a tool only through its strict words below
                 if len(words) == 1:  # a single-word item is a tool by itself
                     for w in re.split(r"[/]", words[0]):  # an item such as CI/CD names two tools
@@ -796,7 +796,7 @@ def tool_vocab(U: dict) -> dict:
 
 
 def name_locations(U: dict) -> dict:
-    """Every name-like word of the profile (lowercase) -> the first unit ids that hold it. Used only to tell a sentence where its word lives."""
+    """Every name-like word of the profile (lowercase), each with the first unit ids that hold it. Used only to tell a sentence where its word lives."""
     out = {}  # lowercase word to the first two unit ids that hold it
     for u in U["units"]:  # all units, not only the cited ones: the hint must point to wherever the word lives
         for part, _ in name_parts(u["head"] + " " + u["text"]):  # same scan as the vocabulary, but looser
@@ -811,7 +811,7 @@ EN_COUNT = re.compile(r"\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven
                       r"forty|fifty|sixty|seventy|eighty|ninety|hundred|hundreds|thousand|thousands|million|millions|billion|dozen|dozens|double|doubled|triple|"
                       r"tripled|twice|half|zero)\b", re.I)  # spelled-out amounts (one stays: it is also a pronoun)
 KO_COUNT = re.compile(r"(?<![가-힣])(?:두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|수십|수백|수천|수만|십여|백여|천여)"
-                      r"(?:\s+(?:개|곳|번|가지|명|대|건|차례|단계|배|달|주|해|분기|종|장|쪽)|(?:개|곳|번|가지|명|건|차례|단계))")  # a word of its own: 차세대, 세대, 열대 and 세종 are not counts  # counted amounts (한 stays out: it is the everyday 'a' as often as 'one')
+                      r"(?:\s+(?:개|곳|번|가지|명|대|건|차례|단계|배|달|주|해|분기|종|장|쪽)|(?:개|곳|번|가지|명|건|차례|단계))")  # spelled-out Korean amounts; the counter must be a word of its own, so 차세대, 세대, 열대 and 세종 are not counts (한 stays out: it is the everyday 'a' as often as 'one')
 
 
 def number_issues(text: str, evidence: str, policy: str) -> list[dict]:
@@ -894,7 +894,7 @@ def mentions(text: str, term: str) -> bool:
 
 
 def clean_terms(declared) -> list[str]:
-    """Missing-tool declarations as tool words: 'AMD (AOCC' -> AMD, AOCC; 'UNIX/Linux' -> UNIX, Linux; 'Bachelor's Degree' -> nothing.
+    """Missing-tool declarations as tool words: 'AMD (AOCC' gives AMD and AOCC, 'UNIX/Linux' gives UNIX and Linux, 'Bachelor's Degree' gives nothing.
     A Korean term stays whole. Only words on the known-tool list or written like a product name survive."""
     out = []  # clean tool words, no repeats
     for x in declared:  # the model declared these, so they are untrusted text
@@ -921,7 +921,7 @@ def computed_missing(lex: Lex, text: str, uids) -> list[str]:
     have_text = " ".join(unit_text(lex.U, e) for e in uids)  # for the Korean spellings
     out = []  # tools the line names and the evidence lacks
     for m in LATIN_TOKEN.finditer(text):  # every Latin token of the posting line
-        for w in dict.fromkeys(re.split(r"[./-]", m.group(0)) if re.search(r"[./-]", m.group(0)) else [m.group(0)]):  # UNIX/Linux -> UNIX, Linux
+        for w in dict.fromkeys(re.split(r"[./-]", m.group(0)) if re.search(r"[./-]", m.group(0)) else [m.group(0)]):  # UNIX/Linux gives UNIX and Linux
             low = w.lower()  # both the tool list and the term index are lowercase
             tool = low in TOOLS or bool(re.search(r"[a-z][A-Z]", w) or re.search(r"\d", w))  # on the tool list, or written like a product
             if tool and len(low) > 2 and low not in have and w not in out and not mentions(have_text, w):  # mentions() also finds a Korean spelling, which the term index misses
@@ -1293,7 +1293,7 @@ class Ctx:
     overview: set  # names that the posting's overview uses (allowed in the opening and the motivation)
     gap_terms: list  # tools the profile lacks and the posting asks for
     vocab: dict  # tool and product names of the whole profile: a sentence may not use one that its evidence lacks
-    where: dict  # name-like words of the profile -> where they live, for the hint under a rejected name
+    where: dict  # name-like words of the profile with where they live, for the hint under a rejected name
     glossary: list = dataclasses.field(default_factory=list)  # (Korean, English) spellings of names: one side in a sentence, the other in its evidence
     lex: object = None  # word matching over the units, to narrow a cited project to the blocks a claim is held against
 
@@ -1391,7 +1391,7 @@ def resume_lines(profile: dict, lang: str) -> list[str]:
 
 
 def resume_source(spec: str | None, profile: dict, lang: str) -> tuple[list[str], str]:
-    """(lines of the resume, where they came from). A PDF is read with pdftotext, text files as they are, nothing given -> the profile."""
+    """(lines of the resume, where they came from). A PDF is read with pdftotext, text files as they are, and when nothing is given the profile itself."""
     if spec:  # a resume file was given
         p = pathlib.Path(spec)  # the file kind is judged by its suffix
         if p.suffix.lower() == ".pdf":  # a PDF is read with pdftotext
@@ -1649,7 +1649,7 @@ def draft(profile: dict, plan: dict, *, style: dict | None = None, resume: list[
     paras = paragraph_plan(plan, U, lex)  # the fixed skeleton of the letter: kind, lines and evidence pool of each paragraph
     by_line = {l["id"]: l["text"] for l in plan["lines"]}  # line texts, for the focus of each project
     everything = " ".join(l["text"] for l in plan["lines"])  # all posting lines as one text: the focus of the opening and the motivation
-    focus = {}  # id -> the lines of the paragraphs whose pool holds it, used to rank the blocks of long projects
+    focus = {}  # id to the lines of the paragraphs whose pool holds it, used to rank the blocks of long projects
     for p in paras:  # each paragraph
         for i in p["pool"]:  # each id it may cite
             focus[i] = (focus.get(i, "") + " " + (" ".join(by_line[x] for x in p["lines"]) or everything)).strip()  # the lines of the paragraphs it serves; the opening and motivation take the whole posting
@@ -2006,7 +2006,7 @@ def stage(path) -> str:
 
 def out_name(cover_path: pathlib.Path, cfg: dict) -> str:
     """The name of the rendered files: letters, digits, Hangul, - and _ only, so no path or shell character gets through."""
-    where = cover_path.resolve().parent  # a file called cover.json is named after its job folder: jobs/<job>/cover/cover.json -> <job>_cover
+    where = cover_path.resolve().parent  # a file called cover.json is named after its job folder: jobs/<job>/cover/cover.json is named <job>_cover
     if where.name == "cover":  # jobs/<job>/cover/ holds the file
         where = where.parent  # use the job folder's name instead
     base = cfg.get("out") or (where.name + "_" + cover_path.stem if cover_path.stem == "cover" else cover_path.stem)  # a name from the job file wins; a plain cover.json takes the job folder's name so that letters of different jobs do not overwrite each other
@@ -2058,7 +2058,7 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
 # ───────── command line ─────────
 
 def workspace_hints(folder: pathlib.Path) -> list[pathlib.Path]:
-    """Folders where a style pack named in a plan may live: the folder itself and the four above it (jobs/<job>/cover -> the workspace root)."""
+    """Folders where a style pack named in a plan may live: the folder itself and the four above it (for jobs/<job>/cover that reaches the workspace root)."""
     here = pathlib.Path(folder).resolve()  # resolve first, so that '..' and links do not hide a parent
     return [here] + list(here.parents)[:4]  # the nearest folders first: a workspace's style/ sits at most four levels up
 

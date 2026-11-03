@@ -549,7 +549,7 @@ def check_render() -> Check:
 
 def browser_paths() -> list[tuple[str, str]]:
     """(name, path) of the Chromium-based browsers found on PATH and in the places each system installs them"""
-    found: dict[str, str] = {}  # real path -> name, one entry per file (google-chrome is often a link to google-chrome-stable)
+    found: dict[str, str] = {}  # real path to name, one entry per file (google-chrome is often a link to google-chrome-stable)
     for name in BROWSERS:  # the names a Linux package or a PATH entry uses
         path = shutil.which(name)  # on PATH
         if path:
@@ -646,7 +646,7 @@ def check_ai() -> Check:
     avail = llm.available()  # presence of each backend, by the engine's own rules
     found: list[str] = []  # what exists, as sentences
     fixes: list[str] = []  # what to do about what is not ready
-    ready: dict[str, bool] = {}  # backend -> can the AI steps use it right now
+    ready: dict[str, bool] = {}  # backend to whether the AI steps can use it right now
     if avail["claude-code"][0]:  # the CLI is installed
         state = llm.claude_signed_in()  # True, False, or None when the CLI cannot tell
         found.append(t("ai_claude_in" if state else "ai_claude_out" if state is False else "ai_claude_unknown"))
@@ -729,7 +729,7 @@ def check_poppler() -> Check:
     return row("poppler", "warn", t("poppler_missing"), t("poppler_fix_" + os_kind()))
 
 
-CHECKS = {  # name -> function, in the order of the report
+CHECKS = {  # name to function, in the order of the report
     "python": check_python, "data": check_data, "engine": check_engine, "libs": check_libs, "render": check_render,
     "browser": check_browser, "ai": check_ai, "fonts": check_fonts, "ports": check_ports, "poppler": check_poppler,
 }

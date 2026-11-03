@@ -148,7 +148,7 @@ RESUME_DEFAULTS = {  # every option has a default, so a style pack may leave the
     "highlights": 3,  # selected-project cards
     "ko_ending": "nominal",  # Korean items, cards and competencies end in a noun or a nominal form (the usual resume style); "plain" allows ~했다
     "banned_words": {"en": [], "ko": []},  # words a resume may not use (hype, dressed-up words)
-    "coined": {"en": {}, "ko": {}},  # coined term -> the term the industry uses
+    "coined": {"en": {}, "ko": {}},  # coined term to the term the industry uses
     "routine": {"en": [], "ko": []},  # words that make a highlighted result read as a routine duty (reported as polish)
     "title_end": {"en": [], "ko": []},  # when given, an item title should end with one of these work nouns (reported as polish)
     "rules": {"en": [], "ko": []},  # extra rules in words, carried by every prompt
@@ -247,7 +247,7 @@ class Ctx:
         ov = self.posting.get("overview", "")  # the posting's own text about the company, allowed in the motivation only
         self.overview = {p.lower() for p, ini in C.name_parts(ov) if C.name_like(p, ini)} | set(F.latin_tokens(ov))  # name-like words and Latin words of the posting's own text
         role = self.posting.get("role", "")  # the job the person seeks: the target card and the motivation may name it
-        initials = "".join(w[0] for w in re.findall(r"[A-Z][a-z]+", role)).lower()  # Site Reliability Engineer -> sre
+        initials = "".join(w[0] for w in re.findall(r"[A-Z][a-z]+", role)).lower()  # Site Reliability Engineer gives sre
         self.target = set(F.latin_tokens(role)) | ({initials} if len(initials) >= 2 else set()) | set(F.latin_tokens(" ".join(self.posting.get("lines", []))))  # the role, its initials and the words of the posting's lines
 
     def citable(self, uid: str) -> bool:
@@ -386,7 +386,7 @@ def hard(issues: list) -> list:
 def sentence_form(text: str, lang: str, style: dict) -> str:
     """A sentence as it is printed: Korean resume bullets end without a full stop, other sentences with one."""
     s = text.strip()  # the sentence as written
-    if lang == "ko" and style["resume"]["ko_ending"] == "nominal":  # 개조식: "... 재구성. ... 정상화"
+    if lang == "ko" and style["resume"]["ko_ending"] == "nominal":  # the terse noun-ending style: "... 재구성. ... 정상화"
         return s.rstrip(".")  # the joint adds the stop between sentences
     return s if s.endswith((".", "!", "?")) else s + "."  # prose ends with a stop
 
@@ -401,12 +401,12 @@ def joined(sentences: list, lang: str, style: dict) -> str:
 # ───────── the profile's shape ─────────
 
 def ym(s) -> float:
-    """A year-month as a fractional year (2024.05 -> 2024.33); 0 when unreadable. Two-digit years read as 20YY."""
+    """A year-month as a fractional year (2024.05 gives 2024.33); 0 when unreadable. Two-digit years read as 20YY."""
     m = re.search(r"((?:19|20)\d{2}|\d{2})[.\-/](\d{1,2})", str(s or ""))  # the first year-month of the text
     if not m:  # maybe a bare year
         y = re.search(r"(?:19|20)\d{2}", str(s or ""))  # a bare year counts from January
         return float(y.group(0)) if y else 0.0
-    y = int(m.group(1)) + (2000 if len(m.group(1)) == 2 else 0)  # 24 -> 2024
+    y = int(m.group(1)) + (2000 if len(m.group(1)) == 2 else 0)  # 24 reads as 2024
     return y + (min(max(int(m.group(2)), 1), 12) - 1) / 12  # the month as a fraction of the year
 
 
@@ -453,7 +453,7 @@ def shares(roles: list, total: int, words: int = 1200) -> dict:
     """How much each role may take: space in proportion to tenure (space follows time, measured in words,
     not items), at least one item, at most the role's projects. Returns {key: (low, high, words)}."""
     months = sum(x["months"] for x in roles) or 1  # all tenure
-    out = {}  # role key -> (low, high, words)
+    out = {}  # role key to (low, high, words)
     for x in roles:  # each role
         share = x["months"] / months  # its tenure share
         base = total * share  # its share of the items
@@ -665,8 +665,8 @@ def english_words(obj) -> set:
 
 def sentence_case(text: str, ordinary: set) -> str:
     """An English title in sentence case: a capitalised word after the first goes to lowercase when the run also writes it
-    as an ordinary lowercase word ("Unified Observability Rebuild" -> "unified Observability rebuild" when 'observability'
-    never stands in lowercase). Names, acronyms and mixed-case words keep their capitals, so an invented name is still
+    as an ordinary lowercase word ("Unified Observability Rebuild" becomes "Unified Observability rebuild" when 'rebuild'
+    is written in lowercase elsewhere in the run and 'observability' never is). Names, acronyms and mixed-case words keep their capitals, so an invented name is still
     caught by the name rule."""
     words = text.split(" ")  # spaces only, so punctuation stays with its word
     for i, w in enumerate(words[1:], 1):  # the first word keeps its capital
@@ -696,7 +696,7 @@ class Draft:
         """Register one text in every language and check it. Returns {lang: entry}."""
         R = self.ctx.style["resume"]  # the length limits
         texts, ids, nm = bilingual(obj, self.langs), (ids_of(obj) if ev is None else list(ev)), names_of(obj)  # text, ids, names
-        out = {}  # language -> entry
+        out = {}  # language to entry
         for lang in self.langs:  # each language is checked against the evidence in its own way
             limit = per_lang(R.get(f"{limit_key}_{'words' if lang == 'en' else 'chars'}"), lang, None) if limit_key else None  # the part's limit
             e = {"at": at, "kind": kind, "lang": lang, "text": texts[lang], "ev": list(ids), "names": nm, "frame": frame,  # everything the checks and the record need
@@ -968,7 +968,7 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
 
     if "items" in res:  # work-history items and company lines
         items, descs = res["items"]  # the items and the company lines
-        chosen = {}  # project id -> its new fields
+        chosen = {}  # project id to its new fields
         used, trimmed = {}, []  # English words each role has used; items left out for space
         for it in items:  # each drafted item
             sents = [s["entries"] for s in it["sentences"] if dr.ok(s["entries"])]  # sentences that survive in every language
@@ -1024,7 +1024,7 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
                 link(f"summary.cards.{k}", es)  # keyed by the card
         hl = [h for h in sm["highlights"] if dr.ok(h["title"]) and all(k in h["rows"] and dr.ok(h["rows"][k]) for k in ROW_KEYS)]  # complete cards only
         if hl:  # at least one complete card
-            role_of = {pid: x for x in roles_of(profile) for _, pid, _ in x["projects"]}  # project -> its role
+            role_of = {pid: x for x in roles_of(profile) for _, pid, _ in x["projects"]}  # project to its role
 
             def where(pid, l):  # "Nara Cloud  2024 ~ 2025": the role's short name and the project's years
                 x = role_of.get(pid)  # the project's role
@@ -1168,11 +1168,11 @@ def field_texts(profile: dict, lang: str) -> list:
         if isinstance(v, str) and v.strip():  # only real text
             out.append((f"summary.{k}", v))  # keyed like its link
     cards = pick(S.get("cards"), lang) or []  # [[label, text], ...]
-    keys = {v: k for k, v in LABELS["cards"][lang].items()}  # label -> key
+    keys = {v: k for k, v in LABELS["cards"][lang].items()}  # label to key
     for c in cards if isinstance(cards, list) else []:  # each card
         if isinstance(c, list) and len(c) > 1:  # a [label, text] card
             out.append((f"summary.cards.{keys.get(c[0], c[0])}", str(c[1])))  # keyed by the card
-    rows = {v: k for k, v in LABELS["rows"][lang].items()}  # row label -> key
+    rows = {v: k for k, v in LABELS["rows"][lang].items()}  # row label to key
     hls = pick(S.get("highlights"), lang) or []  # [{title, where, rows}]
     for i, h in enumerate(h for h in (hls if isinstance(hls, list) else []) if isinstance(h, dict)):  # each selected project, by position
         out.append((f"summary.highlights.{i}.title", str(h.get("title") or "")))  # its title
@@ -1337,7 +1337,7 @@ class SavedList(list):
 
 
 def cmd_write(a) -> int:
-    """write: profile (and posting) -> a new profile beside it, and the record."""
+    """write: reads a profile (and a posting), writes a new profile beside it and the record."""
     src = pathlib.Path(a.profile)  # the input
     prof = read_json(src)  # never changed
     style = load_style(a.style, hints_for(src))  # a workspace pack is found above the profile

@@ -5,15 +5,15 @@ letter (src/cover.py) use the same rules, so a fact that the evidence does not h
 Two kinds of rule live here:
 
 - Facts: numbers (with their units and counted words), Latin words (tools and product names) and Korean organisation
-  names must occur in the evidence. These rules close earlier gaps: numbers with
-  commas or units ('1,200', '30%', '3x'), counted words ('three times', 'half', 'millions'), Latin words that passed
-  because they were part of a longer evidence word ('Java' inside 'JavaScript'), and Korean organisation names.
+  names must occur in the evidence. The rules cover numbers with commas or units ('1,200', '30%', '3x'), counted words
+  ('three times', 'half', 'millions'), Latin words, which are matched as whole words so that one does not pass by being
+  part of a longer evidence word ('Java' inside 'JavaScript'), and Korean organisation names.
 - Claim strength: a sentence that says the person led, designed, built or owned something is flagged when the evidence
   it cites says the person helped, proposed, took part, or did it with the team or a colleague. The sentence passes when
   it carries the same qualifier itself ("designed and proposed").
 
-  unsupported(text, evidence) -> problems (an empty list passes)
-  claim_issues(text, evidence) -> problems of claim strength (an empty list passes)
+  unsupported(text, evidence)  gives the problems (an empty list passes)
+  claim_issues(text, evidence)  gives the problems of claim strength (an empty list passes)
 """
 import os  # the language of the messages
 import re  # every rule here is a pattern
@@ -70,7 +70,7 @@ def number_tokens(text: str) -> set:
     out = set()  # (value, kind) pairs
     for m in NUM.finditer(text or ""):  # every number with its unit
         raw, unit = m.group(1), (m.group(2) or "")  # the digits and the unit after them
-        v = float(raw.replace(",", ""))  # 1,200 -> 1200
+        v = float(raw.replace(",", ""))  # 1,200 becomes 1200
         if unit in ("%", "퍼센트"):  # a percentage
             out.add((v, "%"))  # a percentage
         elif unit in ("배", "x", "X", "×"):  # a multiple
@@ -88,7 +88,7 @@ def number_words(text: str) -> set:
 
 
 def latin_tokens(text: str) -> set:
-    """Latin words of a text, lowercase. Split at '.', '-' and '/' too (Node.js -> node, js). One-letter capitals (R, C) count."""
+    """Latin words of a text, lowercase. Split at '.', '-' and '/' too (Node.js gives node and js). One-letter capitals (R, C) count."""
     words = set()  # the words and their parts
     for w in re.findall(r"[A-Za-z][A-Za-z0-9+#]*(?:[.\-/][A-Za-z0-9+#]+)*", text or ""):  # a word, kept whole when dotted or hyphenated
         parts = {p.lower() for p in re.split(r"[.\-/]", w) if p}  # its parts
@@ -163,7 +163,7 @@ def highlight_ok(text: str, lang: str = "ko", count: tuple = (0, 1), size: tuple
 # Every pattern is applied to every text: a Korean sentence holds no English verbs and an English one no Hangul, so one
 # set of patterns serves both languages and a sentence in one language can be held against evidence in the other.
 
-CLAIMS = {  # claim class -> pattern; the classes are compared by name across languages
+CLAIMS = {  # claim class to pattern; the classes are compared by name across languages
     "lead": (r"\b(?:led|leading|headed|spearheaded|directed|drove|championed)\b|\bI lead\b|\b(?:team|tech|technical|project) lead\b"
              r"|주도|이끌|이끈|이끔|총괄|지휘|진두|리드(?:했|하였|한|하며|해|로|를 맡)|팀장|파트장|그룹장|(?<![A-Za-z])(?:PL|TPO|PM)(?![A-Za-z])"),
     "design": (r"\b(?:re)?(?:designed|architected|devised)\b|\bre-?architected\b"
@@ -174,7 +174,7 @@ CLAIMS = {  # claim class -> pattern; the classes are compared by name across la
     "own": (r"\b(?:owned|owning|owns)\b|\bin charge of\b|\bresponsible for\b|\btook (?:charge|ownership)\b"
             r"|담당(?:했|하였|한|해|하고|하여|하며|함)|책임(?:졌|지고|진|을 맡)|전담|맡(?:았|아|은|고|음)|오너|담당(?=\s*(?:$|[.,;·]))"),
 }
-HEDGES = {  # qualifier kind -> pattern; the kinds are the ones a sentence must keep when its evidence has them
+HEDGES = {  # qualifier kind to pattern; the kinds are the ones a sentence must keep when its evidence has them
     "helped": (r"\b(?:help(?:ed|ing|s)?|assist(?:ed|ing|s)?|contribut(?:ed|ing|es)\s+to)\b"
                r"|(?<![가-힣])(?:도왔|도와|도움을|돕는|돕고|거들)|(?<![가-힣])보조(?:했|하였|하고|하여|로)|(?:을|를) 지원(?:했|하였)"),  # a word of its own: 산점도와 is 'scatter plot and'
     "proposed": (r"\b(?:propos(?:ed|al|als|ing)|suggest(?:ed|ion|ions)|recommend(?:ed|ation|ations)|draft(?:ed|s)?)\b"
@@ -198,8 +198,8 @@ SENT_END = re.compile(r"(?<=[.!?。])\s+|\n+")  # sentence ends in both language
 
 
 def claims_of(text: str) -> dict:
-    """The claim classes of a text -> the first word that claims each."""
-    out = {}  # class -> the word as written
+    """The claim classes of a text, each with the first word that claims it."""
+    out = {}  # class to the word as written
     for k, rx in CLAIM_RE.items():  # every class once
         m = rx.search(text or "")  # the first occurrence is enough
         if m:  # first occurrence only
@@ -208,11 +208,11 @@ def claims_of(text: str) -> dict:
 
 
 def hedges_of(text: str) -> dict:
-    """The qualifiers of a text -> the first word of each kind. Adopted proposals, teams the person led and Korean
+    """The qualifiers of a text, each kind with its first word. Adopted proposals, teams the person led and Korean
     'A and B together' phrases are left out."""
     t = TEAM_OBJECT.sub(" ", text or "")  # "led the team" says nothing about who did the work
     t = BOTH_TOGETHER.sub(" ", t)  # "A와 B를 함께" lists two objects
-    out = {}  # kind -> the word as written
+    out = {}  # kind to the word as written
     for k, rx in HEDGE_RE.items():  # every kind once
         m = rx.search(t)  # the first occurrence is enough
         if m:  # first occurrence only
@@ -263,7 +263,7 @@ def claim_issues(text: str, evidence) -> list:
         if not hedged:  # the evidence never makes this claim: look for a qualifier in it
             hedged = [(s, h) for s, c, h in ev if set(h) - set(keep)]  # every qualified sentence of the cited evidence
             if hedged and any(_overlap(text, s) for s, _, _ in ev):  # the evidence speaks to the sentence somewhere
-                hedged = [(s, h) for s, h in hedged if _overlap(text, s)]  # then only a qualifier in that part counts  # a qualifier anywhere in the cited evidence
+                hedged = [(s, h) for s, h in hedged if _overlap(text, s)]  # then only a qualifier in that part counts
         if hedged:  # the evidence qualifies the work and the sentence does not
             s, h = max(hedged, key=lambda x: _overlap(text, x[0]))  # the qualified sentence closest to the claim is quoted
             kind = next(k for k in HEDGE_ORDER if k in set(h) - set(keep))  # the most specific qualifier is quoted

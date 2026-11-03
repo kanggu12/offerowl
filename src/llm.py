@@ -6,8 +6,8 @@ Extraction, posting analysis, drafting and translation all ask their questions t
 the checks never call a model, and every suggestion still goes through the rule-based fact check. One backend is used
 at a time, and the settings choose which.
 
-Settings are environment variables. Each has an OFFEROWL_ name and an older RESUME_ name, which this code had
-before it was exported from the private toolchain. The OFFEROWL_ name wins when both are set.
+Settings are environment variables. Each has an OFFEROWL_ name and an older RESUME_ name that is still read, so
+existing setups keep working. The OFFEROWL_ name wins when both are set.
 
   OFFEROWL_LLM=claude-code    the Claude Code CLI you are signed in to (`claude -p`); no API key
   OFFEROWL_LLM=codex          the Codex CLI (`codex exec`, after `codex login`)
@@ -51,7 +51,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 LOG = ROOT / "output" / "_llm" / "calls.jsonl"  # one line per call
 LOG_MAX = 1_000_000  # bytes; past this the log is rotated to calls.jsonl.1 and a new one starts
 BACKENDS = ("claude-code", "codex", "openai-compat", "none")  # the names a user can choose
-PREFIXES = ("OFFEROWL_", "RESUME_")  # new name first, then the old name from the private toolchain
+PREFIXES = ("OFFEROWL_", "RESUME_")  # new name first, then the older name that is still read
 LANGS = ("en", "ko")  # languages of the messages below; English is the fallback
 
 
@@ -202,7 +202,7 @@ def claude_signed_in():
 
 def default_backend() -> str:
     """The backend when nothing is set: Claude Code if it is installed and not known to be signed out, else Codex, else none"""
-    if shutil.which("claude") and claude_signed_in() is not False:  # None (cannot tell) still counts as usable, as it always did
+    if shutil.which("claude") and claude_signed_in() is not False:  # None (cannot tell) still counts as usable
         return "claude-code"
     if codex_cmd():  # installed is enough here: `codex login status` can be slow when Codex starts through npx
         return "codex"
@@ -335,7 +335,7 @@ def _codex(prompt: str, system: str | None, timeout: int, schema: dict | None = 
             if r.returncode == 0 and last.exists():
                 return last.read_text(encoding="utf-8").strip()
             err = (r.stderr or r.stdout).strip()
-            if re.search(r"\b401\b|Unauthorized|not logged in", err, re.I):  # asking again will not fix a login ("401" as a word: "14012 tokens" matched once)
+            if re.search(r"\b401\b|Unauthorized|not logged in", err, re.I):  # asking again will not fix a login ("401" must be a whole word, so "14012 tokens" does not match)
                 raise LLMUnavailable(t("codex_login_needed", code=r.returncode, err=err[-200:]))
         raise LLMUnavailable(t("codex_failed", code=r.returncode, err=err[-200:]))
 
@@ -394,7 +394,7 @@ def run(task: str, prompt: str, *, system: str | None = None, want_json: bool = 
     is asked again up to `retries` times. schema (JSON Schema) is only handed to backends that take one (Codex
     --output-schema); the others get the same shape from the prompt and from JSON mode"""
     name, _source = chosen(backend)  # explicit argument, then the settings, then the default order
-    if name not in BACKENDS:  # a settings mistake is not a format failure (callers used to read it as a bad answer and carry on)
+    if name not in BACKENDS:  # a settings mistake is not a format failure (a caller must not read it as a bad answer and carry on)
         raise LLMUnavailable(t("unknown_backend", name=name, choices=", ".join(BACKENDS)))
     ok, why = available()[name]  # can it be used right now
     if name == "none" or not ok:  # the path without a model

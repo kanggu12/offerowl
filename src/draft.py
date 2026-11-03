@@ -4,54 +4,57 @@
 
   python3 src/draft.py write <profile.json> [--job posting.md] [--style pack] [--langs ko,en] [--parts ...]
         every part the resume prints (headline, introduction, cards, selected projects, competencies, items, about,
-        motivation) in Korean and English, each sentence with its evidence ids -> <profile>.draft.json (src/write_resume.py)
+        motivation) in Korean and English, each sentence with its evidence ids, saved as <profile>.draft.json (src/write_resume.py)
   python3 src/draft.py check <profile.draft.json> [--style pack]
         hold every drafted sentence against its evidence again (facts, claim strength, style, text without evidence)
 
-The notes below describe the older tasks (jd, translate, figures), which are unchanged.
+The other tasks (jd, translate, figures) are described below.
 
-LLM 제안 단계: 문장 쓰기, JD 분석, 번역, 포트폴리오 그림 제안.
+The LLM suggestion steps: posting analysis, translation and portfolio figure suggestions.
 
-일반 경로(다른 사람의 프로필)에만 쓴다. 내 문장 표(items_latest_*.js)와 기본 판은 읽지도 쓰지도 않는다.
-- 입력 프로필은 덮지 않는다. 제안을 적용한 새 프로필(<이름>.<작업>.json)과 제안 기록(output/_draft/<이름>.<작업>.json)을 낸다
-- 모든 제안은 src/factcheck.py 규칙으로 거른다: 근거에 없는 숫자(단위 포함)와 숫자 낱말, 영문 낱말(도구, 제품 이름), 회사·기관 이름,
-  문체 묶음의 금지 글자와 꼴, 길이, 노란 강조. 걸린 제안은 버리고 사연을 기록에 남긴다(지어낸 사실이 들어가지 않게)
-- 근거는 프로필의 글과, 추출 후보 가운데 원문에 그대로 있는 인용(quote)만 쓴다. 확인 화면에서 뺀 후보는 쓰지 않는다
-- 작업마다 따로 묻는다(한 프롬프트에 형식을 여럿 넣으면 나머지 읽기가 나빠졌다, 2026-10 추출 실험)
-- LLM 이 중간에 멈추면(한도, 시간 초과) 그때까지의 제안과 기록은 남긴다
+They serve the generic path only (anyone's profile).
+- The input profile is never overwritten. A task writes a new profile with the suggestions applied (<name>.<task>.json)
+  and a record of the suggestions (output/_draft/<name>.<task>.json)
+- Every suggestion is filtered with the rules of src/factcheck.py: numbers (with units) and number words that the
+  evidence lacks, English words (tool and product names), company and institution names, banned characters and patterns
+  of the style pack, length and yellow highlights. A suggestion that is caught is dropped and the reason goes into the
+  record (so no invented fact gets in)
+- The evidence is the profile text plus those quotes of the extracted candidates that occur verbatim in the source.
+  Candidates removed in the review screen are not used
+- Each task is asked separately (several output formats in one prompt made the remaining reads worse in extraction trials)
+- When the LLM stops midway (limit, timeout), the suggestions and the record so far are kept
 
-  python3 src/draft.py write <프로필.json> [--cands output/_ingest/candidates.json] [--style 이름]   과제 요약, 머리 문장, 소개 초안
-  python3 src/draft.py jd <프로필.json> <JD.txt>                                                     앞 층 기술 분류, 뒤로 보낼 역량, 과제 순서
-  python3 src/draft.py translate <프로필.json>                                                       영문 프로필(<이름>.en.json)
-  python3 src/draft.py figures <프로필.json> [--cands ...]                                           과제마다 포트폴리오 그림 데이터
-LLM 은 RESUME_LLM(claude-code, codex, openai-compat)로 고른다(src/llm.py). 호스트에서 돈다.
+  python3 src/draft.py jd <profile.json> <JD.txt>              skill categories to put first, competencies to send back, project order
+  python3 src/draft.py translate <profile.json>                English profile (<name>.en.json)
+  python3 src/draft.py figures <profile.json> [--cands ...]    portfolio figure data for each project
+The LLM is chosen with OFFEROWL_LLM (claude-code, codex, openai-compat, none), see src/llm.py. It runs on the host.
 """
-import copy  # 프로필 사본
-import json  # 입출력
-import pathlib  # 경로
-import re  # 규칙
-import sys  # 인자
+import copy  # copies of the profile
+import json  # reading and writing files
+import pathlib  # file paths
+import re  # pattern rules
+import sys  # command-line arguments
 
-import factcheck as F  # 사실 대조 규칙 한 곳
-import llm  # LLM 연결부
+import factcheck as F  # the fact-checking rules, kept in one place
+import llm  # the LLM connection
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent  # 저장소 뿌리
-OUT = ROOT / "output" / "_draft"  # 제안 기록
-REVIEW = ROOT / "output" / "_profile" / "review.json"  # 확인 화면의 넣음, 뺌 상태(src/ui/server.py)
+ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
+OUT = ROOT / "output" / "_draft"  # record of the suggestions
+REVIEW = ROOT / "output" / "_profile" / "review.json"  # accepted and rejected state of the review screen (src/ui/server.py)
 
 
 class Stopped(Exception):
-    """LLM 이 중간에 멈췄다. 그때까지의 결과를 들고 나온다"""
+    """The LLM stopped midway. Carries the results so far"""
 
     def __init__(self, why, result, log):
         super().__init__(why)
         self.result, self.log = result, log
 
 
-# ───────── 규칙 ─────────
+# ───────── Rules ─────────
 
 def style_pack(name: str = "default") -> dict:
-    """문체 묶음(src/style/<이름>.json). 없는 이름이면 멈춘다(오타로 금지 글자 검사가 조용히 꺼지지 않게)"""
+    """A style pack (src/style/<name>.json). An unknown name stops the run (so a typo cannot silently switch the banned-character check off)"""
     f = ROOT / "src" / "style" / f"{name}.json"
     if not f.exists():
         raise SystemExit(f"문체 묶음이 없다: src/style/{name}.json")
@@ -59,7 +62,7 @@ def style_pack(name: str = "default") -> dict:
 
 
 def style_issues(text: str, style: dict) -> list:
-    """문체 묶음의 금지 글자와 금지 꼴"""
+    """Banned characters and banned patterns of the style pack"""
     bad = [f"금지 글자 '{c}'" for c in style.get("banned_chars", "") if c in text]
     for pat, why in style.get("banned_patterns", []):
         if re.search(pat, text):
@@ -68,7 +71,7 @@ def style_issues(text: str, style: dict) -> list:
 
 
 def check_text(text, evidence: str, *, style: dict, max_len: int, highlight: tuple = (0, 1), lang: str = "ko") -> list:
-    """제안 글 하나의 문제 목록(비면 통과)"""
+    """The problems of one suggested text (empty means it passes)"""
     if not isinstance(text, str) or not text.strip():
         return ["빈 글이거나 글이 아니다"]
     bad = [f"길이 {len(text)} > {max_len}"] if len(text) > max_len else []
@@ -77,33 +80,33 @@ def check_text(text, evidence: str, *, style: dict, max_len: int, highlight: tup
     return bad + style_issues(text, style)
 
 
-# ───────── 근거 ─────────
+# ───────── Evidence ─────────
 
 def load_cands(path: str | None) -> list:
-    """추출 후보(src/ingest.py 의 kept). 확인 화면에서 뺀 후보는 뺀다. 없으면 빈 목록"""
+    """The extracted candidates (the kept ones from src/ingest.py). Candidates rejected in the review screen are left out. An empty list when there is no file"""
     if not path:
         return []
     kept = json.loads(pathlib.Path(path).read_text(encoding="utf-8")).get("kept", [])
     if REVIEW.exists():
-        import review  # 후보 id 규칙(확인 화면과 같은 해시)
+        import review  # the candidate id rule (the same hash as the review screen)
         st = json.loads(REVIEW.read_text(encoding="utf-8"))
         kept = [c for c in kept if st.get(review.cid(c)) != "rejected"]
     return kept
 
 
 def org_key(org: str) -> str:
-    """회사 이름 묶기(review.org_key 와 같은 규칙)"""
+    """Company name key (the same rule as review.org_key)"""
     s = re.sub(r"\(주\)|주식회사|\([^)]*\)", "", org or "")
     return re.sub(r"\s+", "", s).lower()
 
 
 def as_list(v) -> list:
-    """None 이나 글 하나를 목록으로"""
+    """None or a single value as a list"""
     return [] if v is None else (v if isinstance(v, list) else [v])
 
 
 def project_evidence(role: dict, proj: dict, cands: list) -> str:
-    """과제 하나의 근거 글: 과제의 제목, 기간, 요약, 불릿, 메모(notes)와 같은 회사 후보의 원문 인용(원문에 그대로 있는 것만)"""
+    """The evidence text of one project: its title, period, summary, bullets and notes, plus the quotes of candidates from the same company (only those that occur verbatim in the source)"""
     parts = [proj.get("title", ""), proj.get("period", ""), proj.get("summary", ""), " ".join(map(str, as_list(proj.get("points")))),
              proj.get("notes", ""), role.get("org", ""), role.get("title", "")]
     k = org_key(role.get("org", ""))
@@ -112,7 +115,7 @@ def project_evidence(role: dict, proj: dict, cands: list) -> str:
 
 
 def profile_evidence(prof: dict, cands: list) -> str:
-    """프로필 전체의 근거 글(머리 문장, 소개용)"""
+    """The evidence text of the whole profile (for the headline and the introduction)"""
     parts = []
     for r in as_list(prof.get("roles")):
         parts.append(f"{r.get('org', '')} {r.get('title', '')} {r.get('start', '')} {r.get('end') or ''}")
@@ -124,14 +127,14 @@ def profile_evidence(prof: dict, cands: list) -> str:
 
 
 def pick(v, lang="ko"):
-    """{ko, en} 꼴이면 그 언어 것(없으면 ko), 아니면 그대로"""
+    """The value of that language when it has the {ko, en} shape (ko when missing), otherwise the value itself"""
     return (v.get(lang) or v.get("ko")) if isinstance(v, dict) and ("ko" in v or "en" in v) else v
 
 
-# ───────── 작업 ─────────
+# ───────── Tasks ─────────
 
 def obj_schema(**props) -> dict:
-    """엄격 모드 JSON Schema(모든 칸 required, additionalProperties false). 출력 스키마를 받는 백엔드(codex)에만 간다"""
+    """A strict-mode JSON Schema (every field required, additionalProperties false). Only backends that accept an output schema (codex) get it"""
     return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
 
 
@@ -142,7 +145,7 @@ SYSTEM = ("You help write a resume from facts the person gave. Use only facts in
 
 
 def ask(task, prompt, required, schema, result, log):
-    """LLM 한 번. 형식이 끝내 틀리면 None(기록에 남김), LLM 이 멈추면 Stopped 로 그때까지의 결과를 들고 나간다"""
+    """One LLM call. None when the format stays wrong in the end (logged in the record). When the LLM stops, raises Stopped carrying the results so far"""
     try:
         return llm.run(task, prompt, system=SYSTEM, want_json=True, required=required, schema=schema)
     except llm.LLMUnavailable as e:
@@ -153,18 +156,18 @@ def ask(task, prompt, required, schema, result, log):
 
 
 def task_write(prof: dict, cands: list, style: dict, lang: str = "ko") -> tuple:
-    """Every resume part from the evidence, through src/write_resume.py (the drafting step that replaced the per-project
-    summaries below). Returns (new profile, the record's texts). The command line reaches write_resume.main() directly."""
+    """Every resume part from the evidence, through src/write_resume.py (it supersedes the per-project summaries of task_write_v1
+    below). Returns (new profile, the record's texts). The command line reaches write_resume.main() directly."""
     import write_resume as W  # imported here: write_resume imports cover.py, which imports this module
     try:
         new, rec = W.draft(prof, style=W.load_style(style.get("_name") if isinstance(style, dict) else None))  # the named pack, else the default
-    except W.Stopped as e:  # the model never answered: the caller sees the same exception as before
+    except W.Stopped as e:  # the model never answered: the caller gets this module's Stopped, like from every other task
         raise Stopped(str(e), copy.deepcopy(prof), [])
     return new, rec["texts"]  # the new profile and every drafted text with its checks
 
 
 def task_write_v1(prof: dict, cands: list, style: dict, lang: str = "ko") -> tuple:
-    """(Older, kept for reference) 과제 요약(한두 문장, 결과 한 구절에 ==강조==)과 머리 문장, 소개 초안. (새 프로필, 기록)"""
+    """Older version, kept for reference (main() no longer reaches it): project summaries (one or two sentences, one result phrase in ==marks==), a headline and a draft introduction. Returns (new profile, record)"""
     new, log = copy.deepcopy(prof), []
     for ri, r in enumerate(as_list(new.get("roles"))):
         for pi, p in enumerate(as_list(r.get("projects"))):
@@ -208,7 +211,7 @@ def task_write_v1(prof: dict, cands: list, style: dict, lang: str = "ko") -> tup
 
 
 def task_jd(prof: dict, jd: str) -> tuple:
-    """JD 에 맞춘 앞 층 기술 분류(skillsFocus), 뒤로 보낼 역량(competencyWeak), 과제 순서(projectOrder). 프로필에 있는 이름만 받는다. (설정 제안, 기록)"""
+    """Skill categories to put first for a job posting (skillsFocus), competencies to send back (competencyWeak) and the project order (projectOrder). Only names that exist in the profile are accepted. Returns (config suggestion, record)"""
     cats = [s.get("category") for s in as_list(prof.get("skills")) if isinstance(s, dict) and s.get("category")]
     comps = [c[0] for c in as_list(pick(prof.get("competencies"))) if isinstance(c, (list, tuple)) and c]
     projs = [p["id"] for r in as_list(prof.get("roles")) for p in as_list(r.get("projects")) if p.get("id")]
@@ -226,20 +229,21 @@ def task_jd(prof: dict, jd: str) -> tuple:
     for key, allowed in (("skillsFocus", cats), ("competencyWeak", comps), ("projectOrder", projs)):
         got = [x for x in as_list(out.get(key)) if isinstance(x, str)]
         unknown = [x for x in got if x not in allowed]
-        good = list(dict.fromkeys(x for x in got if x in allowed))  # 겹침 없이, 순서 유지
-        # 빈 목록(뒤로 보낼 역량이 없다)은 버림이 아니다. 없는 이름이 섞였을 때만 걸린 것으로 센다
+        good = list(dict.fromkeys(x for x in got if x in allowed))  # without duplicates, order kept
+        # an empty list (no competency to send back) is not a rejection. A suggestion counts as caught only when unknown names are mixed in
         log.append({"where": key, "proposal": got, "kept": good if good else not unknown, "why": [f"없는 이름: {', '.join(unknown)}"] if unknown else []})
         if good:
             cfg[key] = good
-    if comps and set(cfg.get("competencyWeak", [])) == set(comps):  # 다 약하면 층이 없다
+    if comps and set(cfg.get("competencyWeak", [])) == set(comps):  # if every competency is sent back, no layer is left
         log.append({"where": "competencyWeak", "kept": False, "why": ["모든 역량을 뒤로 보내 버림"]})
         cfg.pop("competencyWeak")
     return cfg, log
 
 
 def _strings(prof: dict) -> list:
-    """번역할 글 칸: (경로, 국문 글, 이름 칸인가). 이름 칸(회사, 학교, 근무지, 부서, 직함, 제목)은 소리 나는 대로 옮겨도 되고,
-    문장 칸은 새 고유명사를 받지 않는다. 언어별 꼴({ko, en})은 ko 글을 en 경로로 옮기고, 소개는 intro.en 에 쓴다(국문은 그대로)"""
+    """The text fields to translate: (path, Korean text, is it a name field). Name fields (company, school, place, department,
+    job title, project title) may be transliterated, while sentence fields accept no new proper nouns. A per-language shape
+    ({ko, en}) translates the ko text into the en path, and the introduction goes to intro.en (the Korean one stays)"""
     out = []
 
     def add(path, text, name=False):
@@ -261,8 +265,8 @@ def _strings(prof: dict) -> list:
             for qi, q in enumerate(as_list(p.get("points"))):
                 add(("roles", ri, "projects", pi, "points", qi), q)
             fig = p.get("figure")
-            if isinstance(fig, dict):  # 그림 글(설명, 단계, 행)
-                add(("roles", ri, "projects", pi, "figure", "caption"), fig.get("caption"), True)  # 그림 설명은 제목 꼴(대문자 낱말이 흔하다)
+            if isinstance(fig, dict):  # figure text (caption, steps, rows)
+                add(("roles", ri, "projects", pi, "figure", "caption"), fig.get("caption"), True)  # a figure caption has the shape of a title (capitalised words are common)
                 key = "steps" if isinstance(fig.get("steps"), list) else "rows"
                 for si, st in enumerate(as_list(fig.get(key))):
                     for j, v in enumerate(st if isinstance(st, list) else []):
@@ -273,8 +277,8 @@ def _strings(prof: dict) -> list:
     for si, s in enumerate(as_list(prof.get("sections"))):
         add(("sections", si, "title"), s.get("title"), True)
         for ii, it in enumerate(as_list(s.get("items"))):
-            add(("sections", si, "items", ii), it, True)  # 자격증, 수상, 논문 같은 이름(정보처리기사 -> Information Processing Engineer)
-    for key in ("competencies", "about", "motivation"):  # 언어별 꼴이 될 수 있는 칸
+            add(("sections", si, "items", ii), it, True)  # names such as certificates, awards and papers, which are translated as names
+    for key in ("competencies", "about", "motivation"):  # fields that can have a per-language shape
         v = prof.get(key)
         src, dst = (v.get("ko"), (key, "en")) if isinstance(v, dict) else (v, (key,))
         if key == "motivation":
@@ -312,7 +316,8 @@ def _strings(prof: dict) -> list:
 
 
 def _set(prof, path, value):
-    """경로에 값을 넣는다. 언어별 꼴의 en 쪽이 아직 없으면 ko 를 본떠 만든다. 소개가 글 하나면 {ko: 글} 로 바꾼 뒤 en 을 더한다"""
+    """Sets the value at the path. When the en side of a per-language shape does not exist yet, it is created as a copy of ko.
+    When the introduction is a single text, it is turned into {ko: text} first and then en is added"""
     if path[:3] == ("summary", "intro", "en") and not isinstance((prof.get("summary") or {}).get("intro"), dict):
         prof.setdefault("summary", {})["intro"] = {"ko": prof["summary"].get("intro")}
     obj = prof
@@ -324,7 +329,7 @@ def _set(prof, path, value):
 
 
 def _english_issues(ko: str, en: str, name: bool, allowed: set, style: dict) -> list:
-    """번역 하나의 문제: 숫자, 숫자 낱말, 원문 영문 낱말 유지, 강조 개수, 금지 글자. 문장 칸은 새 고유명사(문장 첫 낱말이 아닌 대문자 낱말)를 받지 않는다"""
+    """The problems of one translation: numbers, number words, kept English words of the source, highlight count, banned characters. A sentence field accepts no new proper nouns (capitalised words that do not start a sentence)"""
     why = []
     kn, en_n = {v for v, _ in F.number_tokens(ko)}, {v for v, _ in F.number_tokens(en)}
     if kn - en_n:
@@ -351,11 +356,11 @@ def _english_issues(ko: str, en: str, name: bool, allowed: set, style: dict) -> 
 
 
 def task_translate(prof: dict, style: dict) -> tuple:
-    """국문 프로필을 영문으로. 통과하지 못한 칸은 국문 그대로 두고 기록. (새 프로필, 기록)"""
+    """Korean profile to English. Fields that do not pass stay in Korean and are recorded. Returns (new profile, record)"""
     new, log = copy.deepcopy(prof), []
     items = _strings(prof)
-    done = []  # (경로, 국문, 이름 칸, 영문)
-    for i in range(0, len(items), 25):  # 한 번에 25칸
+    done = []  # (path, Korean, name field, English)
+    for i in range(0, len(items), 25):  # 25 fields per call
         chunk = items[i:i + 25]
         src = {str(j): t for j, (_, t, _) in enumerate(chunk)}
         prompt = ("Translate each Korean resume field to natural, concise English for a resume. Keep numbers, product and tool names, "
@@ -365,7 +370,7 @@ def task_translate(prof: dict, style: dict) -> tuple:
                   'Return JSON: {"t": {"<id>": "<English>", ...}} with every id.')
         try:
             out = ask("draft-translate", prompt, ("t",), None, new, log)
-        except Stopped:  # 멈추면 지금까지 번역한 칸만 적용해 들고 나간다
+        except Stopped:  # when stopped, apply the fields translated so far and leave with them
             _apply_translations(new, log, prof, done, style)
             raise Stopped("LLM 이 멈췄다", new, log)
         got = out.get("t") if isinstance(out, dict) and isinstance(out.get("t"), dict) else {}
@@ -377,10 +382,11 @@ def task_translate(prof: dict, style: dict) -> tuple:
 
 
 def _apply_translations(new, log, prof, done, style):
-    """번역을 검사해 통과한 칸만 넣는다. 문장 칸의 고유명사는 이름 칸 번역(회사, 학교 등), 원문의 영문 낱말, 영문 이름에 있는 것만 받는다"""
+    """Checks the translations and puts in only the fields that pass. A proper noun in a sentence field is accepted only when it
+    is in the translation of a name field (company, school, ...), in an English word of the source or in an English name"""
     allowed = F.latin_tokens(json.dumps(prof, ensure_ascii=False))
     for path, ko, name, en in done:
-        if name and en:  # 이름 칸 번역의 낱말과, 띄어 쓴 이름을 붙인 꼴(Beta Commerce -> betacommerce)
+        if name and en:  # words of the name-field translation and the spaced name joined together (Beta Commerce gives betacommerce)
             words = re.findall(r"[A-Za-z][A-Za-z0-9+#.\-]*", en)
             allowed |= {w.lower() for w in words} | {"".join(words).lower()}
     allowed |= {w.lower() for w in re.findall(r"[A-Za-z]+", str((prof.get("person") or {}).get("name_en", "")))}
@@ -389,7 +395,7 @@ def _apply_translations(new, log, prof, done, style):
             log.append({"where": ".".join(map(str, path)), "before": ko, "proposal": None, "kept": False, "why": ["번역 없음이거나 글이 아니다"]})
             continue
         en = en.strip()
-        if "==" not in ko and "==" in en:  # 원문에 없는 강조 표시는 서식일 뿐이라 떼고 받는다
+        if "==" not in ko and "==" in en:  # an emphasis mark that the source lacks is only formatting, so it is removed and the translation is accepted
             en = en.replace("==", "")
         why = ["빈 번역"] if not en else _english_issues(ko, en, name, allowed, style)
         log.append({"where": ".".join(map(str, path)), "before": ko, "proposal": en, "kept": not why, "why": why})
@@ -409,7 +415,7 @@ FIG_PROMPT = ("Evidence about one project:\n<<<\n{ev}\n>>>\n\n"
 
 
 def check_figure(f, ev: str, style: dict | None = None) -> list:
-    """그림 데이터 검사(generic_deck.js checkFigure 와 같은 꼴 규칙에, 모든 글과 값의 근거 대조를 더함)"""
+    """Checks figure data: the same shape rules as checkFigure in generic_deck.js, plus a check of every text and value against the evidence"""
     if not isinstance(f, dict) or f.get("type") not in ("flow", "compare", "layers"):
         return ["모르는 그림 종류"]
     rows = f.get("steps") if f["type"] == "flow" else f.get("rows")
@@ -436,7 +442,7 @@ def check_figure(f, ev: str, style: dict | None = None) -> list:
 
 
 def task_figures(prof: dict, cands: list, style: dict | None = None) -> tuple:
-    """그림이 없는 과제마다 그림 데이터 제안. (새 프로필, 기록)"""
+    """Figure data suggested for every project that has no figure. Returns (new profile, record)"""
     new, log = copy.deepcopy(prof), []
     for ri, r in enumerate(as_list(new.get("roles"))):
         for pi, p in enumerate(as_list(r.get("projects"))):
@@ -476,7 +482,7 @@ def main() -> int:
             result, log = task_translate(prof, style)
         else:
             result, log = task_figures(prof, cands, style)
-    except Stopped as e:  # LLM 이 중간에 멈췄다: 그때까지의 결과는 남긴다
+    except Stopped as e:  # the LLM stopped midway: the results so far are kept
         stopped, result, log = str(e), e.result, e.log
         if not log:
             print(f"LLM 을 부르지 못했다({stopped}). RESUME_LLM 을 확인한다(python3 src/llm.py --list)")
@@ -484,7 +490,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"{src.stem}.{task}.json").write_text(json.dumps(log, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     suffix = {"write": "draft", "jd": "jd", "translate": "en", "figures": "figs"}[task]
-    dst = src.with_name(f"{src.stem}.{suffix}.json")  # 입력 옆 새 파일(입력은 덮지 않는다)
+    dst = src.with_name(f"{src.stem}.{suffix}.json")  # a new file next to the input (the input is never overwritten)
     dst.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     proposals = [x for x in log if "proposal" in x]
     kept = sum(1 for x in proposals if x.get("kept"))

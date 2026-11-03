@@ -13,9 +13,9 @@ does not use (volunteer work, interests, references, meta and any unknown keys) 
 
 How the parts map:
   basics            person (name, tagline from label, email, phone, links from url and profiles, location), summary.intro
-  work              roles: org, title, place, start and end; summary -> the role's desc; highlights -> one project per role
+  work              roles: org, title, place, start and end; summary becomes the role's desc, highlights become one project per role
                     whose title is the position and whose points are the highlights (the drafting step reads them as evidence)
-  projects          a project of the work entry it names (entity) or whose dates hold it; the rest -> a "Projects" section
+  projects          a project of the work entry it names (entity) or whose dates hold it; the rest go to a "Projects" section
   education         education: school, major (area), degree (studyType), note (score), start and end
   skills            skills: category (name), items (keywords; the name alone when there are none)
   awards, certificates, publications, languages   sections with dated lines or items
@@ -101,7 +101,7 @@ def key_of(name: str, taken: set) -> str:
     return k
 
 
-# ───────── import: JSON Resume -> profile ─────────
+# ───────── import: JSON Resume to profile ─────────
 
 def import_resume(jr: dict) -> dict:
     """An Offerowl profile from a JSON Resume document."""
@@ -212,7 +212,7 @@ def import_resume(jr: dict) -> dict:
     return prof
 
 
-# ───────── export: profile -> JSON Resume ─────────
+# ───────── export: profile to JSON Resume ─────────
 
 def role_fields(r: dict, lang: str) -> dict:
     """A role's organisation, position, place and dates from the generic or the exporter's shape."""
@@ -377,7 +377,7 @@ def main(argv=None) -> int:
     e = sub.add_parser("export", help="Offerowl profile -> JSON Resume")  # JSON Resume out
     e.add_argument("profile"), e.add_argument("--lang", choices=("en", "ko"), default="en"), e.add_argument("-o", "--out")  # the profile, the language and an optional output
     a = ap.parse_args(argv)  # None reads sys.argv; tests pass a list
-    if a.cmd == "import":  # JSON Resume -> profile
+    if a.cmd == "import":  # JSON Resume to profile
         src = pathlib.Path(a.resume)  # the input
         try:
             prof = import_resume(read_json(src))  # the mapping
@@ -389,7 +389,7 @@ def main(argv=None) -> int:
         print(f"import: {len(prof.get('roles', []))} roles, {len(prof.get('education', []))} schools, {len(prof.get('skills', []))} skill groups, "  # what came in
               f"{len(prof.get('sections', []))} sections -> {out}")  # and where it went
         return 0
-    src = pathlib.Path(a.profile)  # profile -> JSON Resume
+    src = pathlib.Path(a.profile)  # profile to JSON Resume
     prof = read_json(src)  # the input
     if prof.get("schema") != SCHEMA:  # only Offerowl profiles
         print(f"not an Offerowl profile ({SCHEMA}): {src}")  # say what is wrong

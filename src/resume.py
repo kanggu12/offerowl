@@ -224,8 +224,8 @@ def node() -> str:
 
 def rel(p: str) -> str:
     """The container mounts the repository at /work, so paths go over as repository-relative. A file outside the
-    repository is copied into output/_inputs/ first: init happily creates a starter in any folder, and build once
-    refused it for being outside the repository. Moving files is not left to the user"""
+    repository is copied into output/_inputs/ first: init creates a starter in any folder, and build must not refuse it
+    for being outside the repository. Moving files is not left to the user"""
     path = pathlib.Path(p).resolve()
     try:
         return str(path.relative_to(ROOT))  # already inside the repository
@@ -250,8 +250,8 @@ def load_cfg(cfg: str | None) -> dict:
 
 def job_file(profile: str, cfg: str | None) -> tuple:
     """(output name, settings path inside the repository). The output name is always written into the settings it hands over:
-    a profile outside the repository is copied under a new name, and the typesetter once wrote files under a different name
-    from the one we looked for. The settings used are written to output/_inputs/<name>.job.json"""
+    a profile outside the repository is copied under a new name, and without this the typesetter would write files under a
+    different name from the one we look for. The settings used are written to output/_inputs/<name>.job.json"""
     c = load_cfg(cfg)
     out = out_name(profile, c)
     c["out"] = out
@@ -262,8 +262,8 @@ def job_file(profile: str, cfg: str | None) -> tuple:
 
 
 # Shell snippets that run inside the container. File names are never spliced into the string; they arrive as positional
-# arguments ($1, $2, $3). A command placed in the settings' "out" really ran, and
-# that a file name with a space was split in two.
+# arguments ($1, $2, $3). So a command placed in the settings' "out" cannot run, and a file name with a space is not
+# split in two.
 FONTS = "bash src/fonts.sh >/dev/null 2>&1; "  # register the fonts first or LibreOffice typesets with other fonts
 CHROME = "chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --virtual-time-budget=30000 "
 
@@ -378,7 +378,7 @@ def check(profile: str, cfg: str | None, pdf: pathlib.Path, deck: pathlib.Path |
 
 # What the self-test depends on: everything under src/ (the typesetter, the modules it calls, the checks, the colour sets,
 # the style packs), the example, the fonts, and the container recipe. If none of it changed, the last pass still holds.
-# This used to be a list of file names, and it went stale as soon as a file was added; a folder cannot.
+# A folder is used and not a list of file names, because a list goes stale as soon as a file is added.
 # Caches are left out: they change without the code changing.
 SELFTEST_INPUTS = ["src", "examples", "fonts", "Dockerfile", "run.sh", "package-lock.json"]
 SELFTEST_MARK = ROOT / "output" / ".selftest.json"  # the input hash of the last pass
@@ -443,7 +443,7 @@ def selftest() -> int:
         print(t("selftest_planted_fail") + "\n" + caught.stdout)
         return 1
     # OCR of a scanned PDF (tesseract). It takes seven seconds, so it runs here and not in every regression run.
-    r = sh(["python3", "src/ocr_selfcheck.py", rel(str(pdf))])  # needs no regression-test files, so it works in the exported copy
+    r = sh(["python3", "src/ocr_selfcheck.py", rel(str(pdf))])  # needs no regression-test files, so it runs wherever the repository does
     if r.returncode != 0:
         print(t("selftest_ocr_fail") + "\n" + (r.stdout + r.stderr)[-800:])
         return 1
@@ -542,7 +542,7 @@ def cmd_llm(args: list[str]) -> int:
     return llm.main(args)
 
 
-# command name -> function. The launcher (./offerowl) builds its help from this table and adds its own entries.
+# command name to function. The launcher (./offerowl) builds its help from this table and adds its own entries.
 COMMANDS = {"init": cmd_init, "ingest": cmd_ingest, "draft": cmd_draft, "build": cmd_build, "selftest": cmd_selftest, "llm": cmd_llm}
 USAGE_KEYS = {"init": "usage_init", "build": "usage_build", "selftest": "usage_selftest"}  # commands with their own usage text; llm has llm.t("usage")
 
