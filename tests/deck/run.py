@@ -79,6 +79,8 @@ def fixture(lang: str) -> tuple:
     proj["alpha-3"]["figures"] = [gal["gantt"]]  # too wide for the side: it joins the matrix as a second panel
     proj["beta-2"]["figures"] = [gal["columns"]]  # the cache with its response times on the side
     proj["gamma-1"]["figures"] = [gal["rack"]]  # replaces the cluster squares with the rack layout
+    # A slide without cards whose two figures are both composites, as a drawing step can leave them: their panels join one frame, never nest
+    proj["beta-1"]["figure"], proj["beta-1"]["figures"] = {**gal["panels"], "panels": gal["panels"]["panels"][1:]}, [{**gal["panels"], "panels": gal["panels"]["panels"][2:]}]
     ko = lang == "ko"  # the edition picks every text below
     prof["chapters"] = [{  # a chapter that is not a company: research done during the degree, its study bar dark on the timeline
         "key": "research", "kind": "research", "name": "연구" if ko else "Research", "enName": "Research",  # the key names its timeline and logo files
