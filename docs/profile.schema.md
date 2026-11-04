@@ -1,6 +1,13 @@
 # Profile schema `resume-profile/0.1`
 
-The shape of the one file that holds a person's facts. A ledger exporter writes it from the person's own source files (facts/profile.md, confirmed.md, career.json, overview.json, a skills table) to `output/_profile/profile.json`. The file is personal data, so it stays outside git.
+The shape of the one file that holds a person's facts. The panel builds it from the facts you keep, and `offerowl init` copies an
+example to start one by hand. It holds personal data, so keep it out of any repository.
+
+A profile comes in two forms, and the loader (`src/profile_loader.js`) reads both.
+
+- **Plain fields**, below: what a person or the panel writes. A resume can be built from these alone.
+- **The ledger form**, in this table: a long record of every role and project with its evidence text, as a script of your own might
+  export it from your notes. It holds facts rather than sentences, so `draft write` turns it into resume text ([WRITING.md](WRITING.md)).
 
 | Key | Shape | Meaning |
 |---|---|---|
@@ -16,9 +23,9 @@ The shape of the one file that holds a person's facts. A ledger exporter writes 
 
 Every body field carries a `source`. A claim that the LLM makes during extraction cannot get in without a `source` as its evidence either.
 
-## Generic path fields (anyone's profile)
+## Profile fields
 
-These are the fields that `src/generic_form.js` (the resume) and `src/generic_deck.js` (the portfolio deck) read. The example is `examples/sample_ko.json` (a fictional person). Start with `python3 src/resume.py init <folder>`.
+These are the fields that `src/resume_form.js` (the resume) and `src/deck_slides.js` (the portfolio deck) read. The example is `examples/sample_ko.json` (a fictional person). Start with `python3 src/resume.py init <folder>`.
 
 | Key | Shape |
 |---|---|
@@ -39,13 +46,13 @@ These are the fields that `src/generic_form.js` (the resume) and `src/generic_de
 
 Text that differs by language can be given as `{ "ko": ..., "en": ... }` (`summary.intro`, `cards`, `highlights`, `layers`, `competencies`, `about`, `motivation`).
 The English edition is built from the `<name>.en.json` that `python3 src/resume.py draft translate` makes, with the setting `lang: "en"` (the English name comes first).
-The overview figures (timeline, hierarchy) are drawn by `src/generic_figs.py` before the build, at a fixed size, in the deck's font and colours.
+The overview figures (timeline, hierarchy) are drawn by `src/overview_figures.py` before the build, at a fixed size, in the deck's font and colours.
 
 Settings (job.json): `out`, `lang` (ko, en), `theme` (the name of a colour set), `skillsFocus` (the list of skill categories to put in the front layer), `competencyWeak`, `projectOrder` (the order of project ids), `motivation`, `photo`, `style` (the style pack `src/style/<name>.json`, default `default`), `maxPages` (the page limit of the resume, default 3). `python3 src/resume.py draft jd` proposes `skillsFocus`, `competencyWeak` and `projectOrder` from a job posting.
-A profile in the exporter's shape holds the ledger text (`body_md`) instead of sentences. The generic path reads it too (see [PARTS.md](PARTS.md)), but without the drafting step (`python3 src/draft.py write`, see [WRITING.md](WRITING.md)) the resume lists the ledger's project titles only.
+A profile in the ledger form holds evidence text (`body_md`) instead of sentences. The loader reads it too (see [PARTS.md](PARTS.md)), but without the drafting step (`python3 src/draft.py write`, see [WRITING.md](WRITING.md)) the resume lists the ledger's project titles only.
 
 Year and month are read as `2022.03`, `2022-03`, `2022/3`, `2022년 3월` or `2022`. An entry that cannot be read for a figure is left out of it and reported (the build continues).
 When a per-language field (`{ko, en}`) has no text in the language being built, the build stops (so nothing is dropped silently). For the English edition, `draft translate` fills in `en`.
 
-LLM: when `OFFEROWL_LLM` (or its older name `OFFEROWL_LLM`) is not set, a commercial AI is the default (the signed-in Claude Code, else Codex). A local model (`openai-compat`) is optional.
+AI: when `OFFEROWL_LLM` is not set, the signed-in Claude Code is the default, else Codex. A local model (`openai-compat`) is optional.
 The LLM is used only for fact extraction (`ingest`) and proposals (`draft`), and every result must pass the rules of `src/factcheck.py` (numbers and units, number words, English words and company or institution names that the evidence lacks) before it enters the profile.

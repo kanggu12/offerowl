@@ -3,7 +3,7 @@
 """Figure drafts for the portfolio deck: figure data proposed from each project's evidence, checked, reviewed, then applied.
 
 It replaces the older `draft.py figures` task (three simple types, one figure per project) with the figure library of
-src/generic_charts.js: a main figure (often several panels whose numbers match the project's cards) and a side figure per slide.
+src/deck_figures.js: a main figure (often several panels whose numbers match the project's cards) and a side figure per slide.
 
   python3 src/figure_draft.py propose <profile.json> [--only id,id] [--langs ko,en] [--max-calls 8] [--per-call N] [--out file]
         asks the AI backend (src/llm.py run) for figures for every deck project that has fewer than two, batched per chapter so that
@@ -38,7 +38,7 @@ import factcheck as F  # noqa: E402  the one fact-check rule set
 import llm  # noqa: E402  the one place that talks to a model
 
 SCHEMA = "offerowl-figure-proposals/1"  # the proposals file's format
-SLOTS = {"main": (760, 570), "side": (470, 240)}  # the canvas each slot is drawn on in the chapter deck (src/generic_deck.js)
+SLOTS = {"main": (760, 570), "side": (470, 240)}  # the canvas each slot is drawn on in the chapter deck (src/deck_slides.js)
 SIDE_TYPES = ("pipeline", "bars", "metric", "columns", "trend", "phases", "cluster")  # templates that fit the side column
 # The system prompt: evidence only, structure over invented numbers, JSON back
 SYSTEM = ("You turn a person's evidence into figure data for portfolio slides. Use only facts in the evidence: never add numbers, "
@@ -126,7 +126,7 @@ def cards_of(page: dict, lang: str) -> list:
 def catalog() -> dict:
     """The figure templates, their use and data shape, from the library itself (one source for the prompt and the docs)"""
     # Node prints the library's CATALOG as JSON
-    r = subprocess.run(["node", "-e", "process.stdout.write(JSON.stringify(require('./src/generic_charts').CATALOG))"], cwd=ROOT,
+    r = subprocess.run(["node", "-e", "process.stdout.write(JSON.stringify(require('./src/deck_figures').CATALOG))"], cwd=ROOT,
                        capture_output=True, text=True, check=True)  # a failure raises: the prompt needs the catalog
     return json.loads(r.stdout)  # type -> { use, shape }
 
@@ -275,13 +275,13 @@ def localize(v, lang):
 
 def side_rooms(prof: dict) -> dict:
     """The canvas height the deck leaves for a side figure on every project page (project id -> one height per page, the smaller of
-    the two languages), from the deck's own estimate (node src/generic_deck.js --rooms), so the review draws side figures where they go"""
+    the two languages), from the deck's own estimate (node src/deck_slides.js --rooms), so the review draws side figures where they go"""
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as t:  # node reads the profile from a file
         json.dump(prof, t, ensure_ascii=False)  # written as UTF-8 text
     out = {}  # project id -> rooms per page
     try:  # the temporary file goes even when node fails
         for lang in profile_langs(prof):  # the room differs by language (text widths)
-            r = subprocess.run(["node", "src/generic_deck.js", "--rooms", t.name, lang], cwd=ROOT, capture_output=True, text=True)  # the deck's own estimate
+            r = subprocess.run(["node", "src/deck_slides.js", "--rooms", t.name, lang], cwd=ROOT, capture_output=True, text=True)  # the deck's own estimate
             if r.returncode != 0:  # the profile does not load for the deck: the default side size stands
                 continue  # this language adds no rooms
             for k, v in json.loads(r.stdout).items():  # each project's rooms in this language
@@ -300,7 +300,7 @@ def check_drawing(items: list) -> list:
     figs = [{**localize(f, lang), "_w": size(slot)[0], "_h": size(slot)[1], "_lang": lang} for f, slot, lang in items]
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as t:  # node reads the figures from a file
         json.dump(figs, t, ensure_ascii=False)  # written as UTF-8 text
-    r = subprocess.run(["node", "src/generic_charts.js", "--audit", t.name], cwd=ROOT, capture_output=True, text=True)  # one node run audits every item
+    r = subprocess.run(["node", "src/deck_figures.js", "--audit", t.name], cwd=ROOT, capture_output=True, text=True)  # one node run audits every item
     pathlib.Path(t.name).unlink(missing_ok=True)  # not needed after the run
     if r.returncode != 0:  # node itself failed: every item fails with its message
         return [{"ok": False, "error": (r.stderr.strip().splitlines() or ["node failed"])[-1]} for _ in items]  # the last line of node's error

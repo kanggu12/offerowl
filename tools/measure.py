@@ -535,7 +535,7 @@ def part_build() -> None:
         docs[-1]["files"] = [p.name for p in sorted((tmp / "kit").glob("cue_cards.*")) if p.suffix in (".html", ".pdf")]
         docs[-1]["pages"] = pdf_pages(tmp / "kit" / "cue_cards.pdf")
         docs[-1]["verdict"] = last_line(cue.stdout.replace(str(tmp), "<out>"))
-        say("build: the generic check of the resume and the deck")
+        say("build: the document check of the resume and the deck")
         rc, check_text = quiet(R.check, str(EXAMPLE), str(job), pdf, deck)  # the same check `offerowl build` runs after building
     finally:
         shutil.rmtree(tmp, ignore_errors=True)  # the scratch folder goes; the PDFs stay in output/ (ignored by git)

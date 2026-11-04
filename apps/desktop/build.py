@@ -48,7 +48,7 @@ DATA = [
     ("docs/assets", "docs/assets"),  # the icon and the wordmark
 ]
 # Optional packages the app uses when they are there: the tray icon, and the drawing modules of the engine's figure scripts
-# (src/generic_figs.py draws with ImageFont as well).
+# (src/overview_figures.py draws with ImageFont as well).
 HIDDEN = ["pystray", "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont"]
 # pystray picks its backend at run time, out of PyInstaller's sight
 HIDDEN += ["pystray._win32"] if WINDOWS else (["pystray._darwin"] if sys.platform == "darwin" else

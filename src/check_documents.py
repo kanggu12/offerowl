@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Checks for the output of the generic path, for anyone's resume and portfolio deck.
+"""Checks for a finished resume and portfolio deck, for anyone's.
 
 Rules tied to one person's career (interview weak words, customer names, a blind table, company counts) do not belong
 here, so only checks that fit everyone are kept.
@@ -10,7 +10,7 @@ here, so only checks that fit everyone are kept.
         overflowing its box, footer intrusion, overlapping text and box overflow inside figures)
   style: banned characters and patterns of the style pack set in the config (src/style/<name>.json). The default pack is empty
 
-  python3 src/check_generic.py <profile.json> <resume.pdf> [deck.pdf] [--style name] [--max-pages N]
+  python3 src/check_documents.py <profile.json> <resume.pdf> [deck.pdf] [--style name] [--max-pages N]
 """
 import json  # the profile, the measurement result, the style pack
 import pathlib  # file paths
@@ -98,7 +98,7 @@ def check_deck(pdf: str, style: str) -> list:
         tag = f"{s['n']}장 '{s['title'][:20]}'"
         bad += [f"{tag}: {i}" for i in s["issues"]]  # element outside the slide, overflow, footer intrusion
         bad += [f"{tag}: [{i['kind']}] {i['msg']}" for i in s.get("svg", [])]  # defects inside figures
-    cut = pathlib.Path(str(pdf)[:-len(".pdf")] + ".cut.json")  # text that did not fit its figure frame and was cut out (generic_deck.js)
+    cut = pathlib.Path(str(pdf)[:-len(".pdf")] + ".cut.json")  # text that did not fit its figure frame and was cut out (deck_slides.js)
     if cut.exists():
         bad += json.loads(cut.read_text(encoding="utf-8"))
     text = subprocess.run(["pdftotext", pdf, "-"], capture_output=True, text=True).stdout
@@ -122,11 +122,11 @@ def main() -> int:
     for w in warn:
         print("  다듬을 거리: " + w)
     if bad:
-        print(f"일반 경로 검사: 결함 {len(bad)}건" + (f", 다듬을 거리 {len(warn)}건" if warn else "") + "  실패")
+        print(f"문서 검사: 결함 {len(bad)}건" + (f", 다듬을 거리 {len(warn)}건" if warn else "") + "  실패")
         for b in bad:
             print("  - " + b)
         return 1
-    print(f"일반 경로 검사: 이력서{'와 덱' if len(pos) > 2 else ''} 통과" + (f"(다듬을 거리 {len(warn)}건)" if warn else "") + f" (문체 묶음 {style})")
+    print(f"문서 검사: 이력서{'와 덱' if len(pos) > 2 else ''} 통과" + (f"(다듬을 거리 {len(warn)}건)" if warn else "") + f" (문체 묶음 {style})")
     return 0
 
 

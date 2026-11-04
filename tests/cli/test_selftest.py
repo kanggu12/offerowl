@@ -31,7 +31,7 @@ class SelftestTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         # The figures the typesetter is expected to have drawn, in the throwaway root.
-        figs = self.root / "output" / "_fig_generic"
+        figs = self.root / "output" / "_figures"
         figs.mkdir(parents=True)
         for kind in ("timeline", "stack"):
             (figs / f"sample_ko_{kind}.png").write_bytes(b"png")
@@ -49,7 +49,7 @@ class SelftestTest(unittest.TestCase):
         def fake_sh(cmd, env=None):
             if cmd[0] == "pdftotext":  # the text layer of the resume or the deck
                 return done(deck_text if "deck" in cmd[1] else resume_text)
-            if "check_generic.py" in cmd[1]:  # the planted-defect check
+            if "check_documents.py" in cmd[1]:  # the planted-defect check
                 self.planted_env = env
                 return planted or self.planted
             return ocr or self.ocr  # ocr_selfcheck.py
@@ -69,13 +69,13 @@ class SelftestTest(unittest.TestCase):
     def test_everything_right_passes_with_the_counts_in_the_line(self):
         rc, text = self.run_selftest()
         self.assertEqual(rc, 0)
-        self.assertEqual(text.strip(), "Generic path self-test: example resume 2 pages, deck 6 slides, "
-                                       f"{len(resume.WANT) + len(resume.DECK_WANT)} words checked, generic check passed, planted defect caught, OCR  PASS")
+        self.assertEqual(text.strip(), "Self-test: example resume 2 pages, deck 6 slides, "
+                                       f"{len(resume.WANT) + len(resume.DECK_WANT)} words checked, document check passed, planted defect caught, OCR  PASS")
 
     def test_the_pass_line_in_korean(self):
         rc, text = self.run_selftest(lang="ko")
         self.assertEqual(rc, 0)
-        self.assertTrue(text.strip().startswith("일반 경로 자체 시험: 예제 이력서 2쪽, 덱 6장,"))
+        self.assertTrue(text.strip().startswith("자체 시험: 예제 이력서 2쪽, 덱 6장,"))
         self.assertTrue(text.strip().endswith("OCR  통과"))
 
     def test_a_wrong_page_count_fails(self):
@@ -90,7 +90,7 @@ class SelftestTest(unittest.TestCase):
         self.assertIn(resume.WANT[0], text)
 
     def test_a_missing_figure_fails(self):
-        (self.root / "output" / "_fig_generic" / "sample_ko_stack.png").unlink()
+        (self.root / "output" / "_figures" / "sample_ko_stack.png").unlink()
         rc, text = self.run_selftest()
         self.assertEqual(rc, 1)
         self.assertIn("sample_ko_stack.png", text)
@@ -100,10 +100,10 @@ class SelftestTest(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("5 slides (expected 6)", text)
 
-    def test_a_failing_generic_check_on_the_example_fails(self):
+    def test_a_failing_document_check_on_the_example_fails(self):
         rc, text = self.run_selftest(check_rc=1)
         self.assertEqual(rc, 1)
-        self.assertIn("did not pass the generic check", text)
+        self.assertIn("did not pass the document check", text)
 
     def test_a_planted_defect_that_is_not_caught_fails(self):
         rc, text = self.run_selftest(planted=done("all fine", 0))  # the check passed the planted profile: it is blind
@@ -214,7 +214,7 @@ class InputsHashTest(unittest.TestCase):
     def test_a_new_file_under_src_changes_the_hash(self):
         # A folder, unlike a list of file names, also covers files added later.
         before = resume.selftest_inputs_hash()
-        (self.root / "src" / "generic_new_module.js").write_text("x", encoding="utf-8")
+        (self.root / "src" / "new_module.js").write_text("x", encoding="utf-8")
         self.assertNotEqual(resume.selftest_inputs_hash(), before)
 
     def test_the_example_the_fonts_and_the_recipe_count(self):

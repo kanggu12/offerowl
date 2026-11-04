@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests of the cover letter pipeline (src/cover.py, src/generic_cover.js).
+"""Tests of the cover letter pipeline (src/cover.py, src/cover_form.js).
 
 Nothing here calls a model: the backend is `none` or a stand-in that replaces llm.run. The render test needs Docker and is
 opt-in:  OFFEROWL_RENDER_TESTS=1 python3 -m unittest discover -s tests/cover
@@ -145,7 +145,7 @@ class EvidenceTests(unittest.TestCase):  # units_of, split_blocks and evidence_h
         for word in ("cluster", "storage", "scale", "request", "pull", "result", "label", "go"):  # category names, words inside longer items, summary labels, capitalised everyday words, and Go (an everyday word as well)
             self.assertNotIn(word, v)  # taking any of these for a tool would reject ordinary prose
 
-    def test_exported_profile_shape(self):  # the exported profile shape feeds evidence the same way as the generic shape
+    def test_exported_profile_shape(self):  # the exported profile shape feeds evidence the same way as the plain shape
         # bilingual intro, a role with career names, a context table, and a project whose text sits in a Markdown body
         prof = {"summary": {"intro": {"ko": "한국어 소개", "en": "English intro"}},
                 "roles": [{"key": "acme", "heading": "아크미 (Acme)", "period": "20.01 ~ 21.01", "career": {"en": {"name": "Acme", "role": "SRE"}},

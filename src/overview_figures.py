@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Figures and logo tiles for the generic resume and deck.
+"""Figures and logo tiles for the resume and deck.
 
 It draws the overview figures at a fixed size, in fixed fonts, colors and bar shapes; every value comes from the profile:
   timeline   career, education and service on one time axis. Labels go inside a bar when they fit (bold name, regular note after
@@ -11,10 +11,10 @@ It draws the overview figures at a fixed size, in fixed fonts, colors and bar sh
   logo tiles one square tile per company and school logo: an image is trimmed and padded on a white rounded tile, a monogram
              { text, color } is drawn as initials. The resume tables, the company bands and the deck chapters use the same tile.
 
-The profile is read through src/generic_profile.js (one loader for the resume, the deck and the figures).
+The profile is read through src/profile_loader.js (one loader for the resume, the deck and the figures).
 
-  python3 src/generic_figs.py <profile.json> <out name> [ko|en]
-    -> output/_fig_generic/<out>_timeline[_en].png, <out>_stack[_en].png, <out>_logo_<id>.png
+  python3 src/overview_figures.py <profile.json> <out name> [ko|en]
+    -> output/_figures/<out>_timeline[_en].png, <out>_stack[_en].png, <out>_logo_<id>.png
 """
 import datetime  # the end of ongoing bars
 import json  # the normalized profile and themes
@@ -28,7 +28,7 @@ import sys  # arguments
 from PIL import Image, ImageDraw, ImageFont  # drawing
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
-OUT = ROOT / "output" / "_fig_generic"  # generic figures (kept apart from the other output/_fig)
+OUT = ROOT / "output" / "_figures"  # the overview figures
 FD = str(ROOT / "fonts") + "/"  # Pretendard, the resume font
 S = 4  # drawing scale; the document places the image at 1/S
 W = 694 * S  # body width 10406 twips = 694 px at 96 dpi
@@ -47,7 +47,7 @@ def hex_rgb(h):
 
 def theme_navy():
     """The bar color: the theme's name-cell color, or a darker theme color when that one is light (light bars got light text)"""
-    name = os.environ.get("OFFEROWL_THEME") or os.environ.get("GENERIC_THEME") or "navy"  # the theme the build uses
+    name = os.environ.get("OFFEROWL_THEME") or os.environ.get("OFFEROWL_FIG_THEME") or "navy"  # the theme the build uses
     themes = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # built-in themes
     if os.environ.get("OFFEROWL_THEME_FILE"):  # a user's theme file adds to or overrides the built-in ones
         themes.update(json.loads(pathlib.Path(os.environ["OFFEROWL_THEME_FILE"]).read_text(encoding="utf-8")))
@@ -105,8 +105,8 @@ def span(x):
 
 
 def load_profile(path, lang):
-    """The normalized profile from src/generic_profile.js (the one loader every generic document uses)"""
-    r = subprocess.run(["node", str(ROOT / "src" / "generic_profile.js"), str(path), lang], capture_output=True, text=True)
+    """The normalized profile from src/profile_loader.js (the one loader every document uses)"""
+    r = subprocess.run(["node", str(ROOT / "src" / "profile_loader.js"), str(path), lang], capture_output=True, text=True)
     if r.returncode != 0:  # a profile the loader rejects stops the figures with its reason
         raise SystemExit("profile: " + (r.stderr.strip().splitlines() or ["unreadable"])[-1])
     return json.loads(r.stdout)
@@ -469,7 +469,7 @@ def main() -> int:
     edu_keys = {e.get("key") for e in prof.get("education") or []}
     role_keys = {r.get("key") for r in prof.get("roles") or []}
     for i, c in enumerate(extra):
-        key = re.sub(r"[^\w-]", "_", str(c.get("key") or f"ch{i + 1}"))  # the same key rule as generic_deck.js
+        key = re.sub(r"[^\w-]", "_", str(c.get("key") or f"ch{i + 1}"))  # the same key rule as deck_slides.js
         tk = c.get("timeline")
         if tk:
             try:

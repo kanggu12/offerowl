@@ -1,8 +1,8 @@
-// Unit checks of the figure library (src/generic_charts.js): every template in both languages and both schemes at the sizes the deck
+// Unit checks of the figure library (src/deck_figures.js): every template in both languages and both schemes at the sizes the deck
 // uses draws a clean SVG (no NaN or 'undefined', the static audit finds nothing, nothing cut), bad data stops with the field named,
 // over-long text is shortened and reported instead of overflowing, and the catalog covers every template. Node only, no browser.
 //   node tests/deck/figures_test.js     -> one line per failed check, then "figure tests: N passed, M failed"
-const CH = require("../../src/generic_charts");                   // the library under test
+const CH = require("../../src/deck_figures");                   // the library under test
 const G = require("./fixtures/gallery.json");                     // fictional figure data in both languages
 
 let pass = 0, fail = 0;                                           // counters for the final line

@@ -59,11 +59,11 @@ class ImportTests(unittest.TestCase):  # JSON Resume -> profile
             J.import_resume({"hello": "world"})  # neither basics nor work
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")  # the loader is JavaScript
-    def test_the_renderer_reads_an_imported_profile(self):  # the generic loader accepts it as it is
+    def test_the_renderer_reads_an_imported_profile(self):  # the profile loader accepts it as it is
         with tempfile.TemporaryDirectory() as tmp:  # a scratch folder
             f = pathlib.Path(tmp) / "p.json"  # the imported profile as a file
             f.write_text(json.dumps(self.prof, ensure_ascii=False), encoding="utf-8")  # as the renderer reads it
-            out = subprocess.run(["node", str(ROOT / "src" / "generic_profile.js"), str(f), "en"], capture_output=True, text=True, timeout=60)  # the loader's command line
+            out = subprocess.run(["node", str(ROOT / "src" / "profile_loader.js"), str(f), "en"], capture_output=True, text=True, timeout=60)  # the loader's command line
             self.assertEqual(out.returncode, 0, out.stderr)  # it read it
             self.assertEqual(json.loads(out.stdout)["roles"][0]["org"], "Northwind Payments")  # and found the role
 
@@ -99,7 +99,7 @@ class RoundTripTests(unittest.TestCase):  # both directions
         self.assertTrue(jr["work"][0]["highlights"][0].startswith("결제 승인 서비스 재설계 (2023.01 ~ 2023.09): "))  # an item as 'Title (period): summary'
         self.assertNotIn("==", json.dumps(jr, ensure_ascii=False))  # highlight marks never leave Offerowl
 
-    def test_a_ledger_profile_exports_in_english(self):  # the exporter's career block gives the English names
+    def test_a_ledger_profile_exports_in_english(self):  # a ledger's career block gives the English names
         jr = J.export_profile(copy.deepcopy(LEDGER), "en")  # the fictional ledger out in English
         self.assertEqual(jr["basics"]["name"], "Haneul Yoon")  # the Latin name in parentheses
         self.assertEqual([w["name"] for w in jr["work"]], ["Nara Cloud", "Dasom Soft"])  # the English employer names

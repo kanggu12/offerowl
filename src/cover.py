@@ -12,7 +12,7 @@ repeats no sentence of the resume, carries no numbers unless the style pack allo
         write the paragraphs through llm.run(); every sentence carries evidence ids and the fact check drops any
         sentence with a number, name or tool that its evidence lacks
   python3 src/cover.py build <profile.json> <cover.json> [--job job.json] [--dest dir]
-        render DOCX and PDF in the container (src/generic_cover.js, then LibreOffice); retries tighter spacing for one page
+        render DOCX and PDF in the container (src/cover_form.js, then LibreOffice); retries tighter spacing for one page
   python3 src/cover.py check <profile.json> <cover.json> [--pdf cover.pdf] [--resume file] [--style pack]
         fact check, no resume sentence repeated, duties covered in the posting's order, style, one page
   python3 src/cover.py run   <profile.json> <posting.md> [--dir out] [--resume file]     all four in a row
@@ -413,7 +413,7 @@ def split_blocks(md: str) -> list[str]:
 
 def role_head(r: dict) -> str:
     """The words that identify a role in every project of it: company, title, department, place and period."""
-    career = r.get("career") or {}  # the exporter's shape keeps names here
+    career = r.get("career") or {}  # the ledger form keeps names here
     parts = [r.get("org"), r.get("heading"), r.get("title"), r.get("dept"), r.get("place"), r.get("start"), r.get("end"), r.get("period")]  # every field a profile may use for a role, in both the generic and the exported shape
     for lang in ("ko", "en"):  # both spellings of the company and the role
         c = career.get(lang) or {}  # a language entry may be missing
@@ -517,7 +517,7 @@ def units_of(profile: dict, lang: str = "ko") -> dict:
             for q in as_list(D.pick(p.get("points"), lang)):  # portfolio bullets are not on the resume
                 put(D.pick(q, lang))  # each bullet is a block of its own, so a sentence can point at one
             put(D.pick(p.get("notes"), lang))  # the free notes of a project; the resume flag stays False like the bullets
-            for b in split_blocks(D.pick(p.get("body_md", ""), lang)):  # the exporter's shape keeps the ledger text here
+            for b in split_blocks(D.pick(p.get("body_md", ""), lang)):  # the ledger form keeps the ledger text here
                 put(b)  # a body of several blocks becomes several units
             # text inside a figure is citable evidence like any other block
             for f in figure_text(p.get("figure")):
@@ -534,7 +534,7 @@ def units_of(profile: dict, lang: str = "ko") -> dict:
         if isinstance(s, dict):
             body = ", ".join(map(str, as_list(s.get("items")))) or " ".join(split_blocks(s.get("body_md", "")))  # the list items when present, else the text blocks of the body
             add(f"sections#{i}", f"{s.get('title', '')}: {body}", kind="section")
-    for i, e in enumerate(as_list(profile.get("education")), 1):  # the generic and the exported shapes
+    for i, e in enumerate(as_list(profile.get("education")), 1):  # the plain and the exported shapes
         if isinstance(e, dict):  # a stray string in the list has no school or title fields
             loc = e.get(lang) or e.get("ko") or {}  # the letter's language first, Korean as the fallback
             text = f"{loc.get('title', '')} {loc.get('sub', '')}" if isinstance(loc, dict) and loc else " ".join(str(e.get(k, "")) for k in ("school", "major", "degree"))  # exported shape: title and sub of the language; generic shape: school, major and degree
@@ -2029,7 +2029,7 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
     if resume.renderer() == "html":  # the PC's own Chrome or Edge, no Docker (docs/RENDER.md)
         RH = resume.html_renderer()  # src/render_html/render.py
         def write(level):  # the DOCX at one density level, with the same writer the container runs
-            w = subprocess.run([resume.node(), "src/generic_cover.js", stage(profile_path), stage(cover_path),
+            w = subprocess.run([resume.node(), "src/cover_form.js", stage(profile_path), stage(cover_path),
                                 str(jobf.relative_to(ROOT)), "--density", str(level)], cwd=ROOT, capture_output=True, text=True)  # the writer runs on the host here
             return w.returncode, w.stdout[-1200:] + w.stderr[-1200:]  # the exit code and the tail of its output, for the error message
         res = RH.fit_pages(write, docx, pdf, max_pages=1)  # tighter spacing until one page, as the container script does
@@ -2038,7 +2038,7 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
         info = {"pdf": str(pdf), "docx": str(docx), "pages": res["pages"], "density": res["level"]}  # the same report shape as the container path
     else:  # the container path, unchanged
         script = ('bash src/fonts.sh >/dev/null 2>&1; d=0; n=0; for d in 0 1 2; do '  # fonts first, output silenced; then up to three tries, each with tighter spacing
-                  'node src/generic_cover.js "$1" "$2" "$3" --density "$d" || exit 3; '  # render the DOCX at this density; exit 3 marks a failure of this step
+                  'node src/cover_form.js "$1" "$2" "$3" --density "$d" || exit 3; '  # render the DOCX at this density; exit 3 marks a failure of this step
                   'soffice --headless --convert-to pdf --outdir output "output/$4.docx" >/dev/null || exit 4; '  # convert to PDF; exit 4 marks a failure of LibreOffice
                   'n=$(pdfinfo "output/$4.pdf" | awk \'/^Pages:/{print $2}\'); [ "$n" = 1 ] && break; done; echo "density $d pages $n"')  # stop at the first density that gives one page; the last output line reports density and page count for the host
         r = sh(["bash", "-c", script, "_", stage(profile_path), stage(cover_path), str(jobf.relative_to(ROOT)), out])  # the arguments become $1 to $4 in the script (profile, cover, job settings, output name); _ fills $0

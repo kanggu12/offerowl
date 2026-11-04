@@ -1,7 +1,7 @@
-// Cover letter renderer for the generic path: one profile file plus one cover JSON (written by `cover.py draft`) in, one
+// The cover letter renderer: one profile file plus one cover JSON (written by `cover.py draft`) in, one
 // DOCX out. The PDF comes from the same LibreOffice step as the resume (`cover.py build` runs both inside the container).
 //
-//   node src/generic_cover.js <profile.json> <cover.json> [job.json] [--density N]
+//   node src/cover_form.js <profile.json> <cover.json> [job.json] [--density N]
 //
 // job.json keys (all optional):
 //   out       name of the output file, written to output/<out>.docx (default: the cover file's name without .json)
@@ -15,7 +15,7 @@
 //   density   0, 1 or 2: how tightly the paragraphs are spaced. 0 is the spacing of the hand-built letters; the build
 //             step tries the next level only when the letter spills onto a second page
 //
-// It uses the same header (L.fheader) and the same prose paragraph (L.prose) as the generic resume, so the letter and the
+// It uses the same header (L.fheader) and the same prose paragraph (L.prose) as the resume, so the letter and the
 // resume of one application read as one set. Nothing here makes up text: every word comes from the cover JSON.
 const fs = require("fs");       // reads the profile and the cover JSON
 const path = require("path");   // builds the output path
@@ -102,7 +102,7 @@ if (require.main === module) {                                    // command lin
   const di = args.indexOf("--density");                           // optional spacing override
   const density = di >= 0 ? Number(args.splice(di, 2)[1]) : undefined; // remove the flag and its value from the positionals
   const [prof, cover, cfgPath] = args;                            // what is left: profile, cover, optional job file
-  if (!prof || !cover) { console.error("usage: node src/generic_cover.js <profile.json> <cover.json> [job.json] [--density N]"); process.exit(1); } // both inputs are required
+  if (!prof || !cover) { console.error("usage: node src/cover_form.js <profile.json> <cover.json> [job.json] [--density N]"); process.exit(1); } // both inputs are required
   const cfg = cfgPath ? JSON.parse(fs.readFileSync(cfgPath, "utf-8")) : {}; // render settings, when given
   if (density !== undefined) cfg.density = density;               // the flag wins over the file
   build(prof, cover, cfg);                                        // render

@@ -1,6 +1,6 @@
 """The resume as the canvas draws it, with the evidence of every sentence (core/schema/documents/resume.schema.json).
 
-The blocks follow the order in which src/generic_form.js prints the resume: headline, introduction, overview (cards and
+The blocks follow the order in which src/resume_form.js prints the resume: headline, introduction, overview (cards and
 key projects), career summary, education, core competencies, skills, experience, the other lists, about me and the
 motivation. Each piece of text is a sentence with an id that is its place in the profile ("roles.0.projects.1.summary.s0").
 
@@ -31,7 +31,7 @@ import factcheck  # noqa: E402  the rules that stop unsupported numbers, tools a
 from .facts import pick, text_of  # noqa: E402  per-language fields and plain text
 
 THEMES = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # the resume's colour packs (layout.js reads the same file)
-# The section names of the printed resume, per document language (src/generic_form.js LABEL, the parts the canvas shows).
+# The section names of the printed resume, per document language (src/resume_form.js LABEL, the parts the canvas shows).
 WORDS = {
     "ko": {"overview": "개요", "highlights": "대표 프로젝트", "career": "경력요약", "edu": "학력사항", "comp": "핵심역량",
            "skills": "보유기술", "detail": "상세경력사항", "about": "자기소개", "motivation": "지원 동기", "period": "기간",

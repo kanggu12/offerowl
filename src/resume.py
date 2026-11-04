@@ -35,7 +35,7 @@ DECK_SLIDES = 6  # cover, overview, three figure slides and the end slide
 WANT = ["한서윤", "알파페이", "베타커머스", "승인 경로를 독립 배포 단위로", "정보처리기사", "Kubernetes",
         "개요", "대표 프로젝트", "핵심역량", "자기소개", "지원 동기", "주문 이벤트 파이프라인"]
 DECK_WANT = ["한서윤", "경력 한눈에", "분리 전", "Argo CD 동기화", "Kafka", "END OF DOCUMENT", "주문 조회 캐시 도입"]
-# The planted-defect check reads the generic check's own wording. If src/check_generic.py changes or translates this
+# The planted-defect check reads the document check's own wording. If src/check_documents.py changes or translates this
 # message, change these two lines with it. The self-test runs that check with OFFEROWL_LANG=ko so the Korean text is stable.
 PLANTED_MARKER = "과제가 빠졌다: 이력서에 없는 과제"  # "project missing: ..." the defect we planted
 NO_STYLE_MARKER = "문체 묶음이 없다"  # "the style pack is missing": a different failure that must not pass for success
@@ -82,14 +82,14 @@ MSG = {
                      "  {folder}/job.json      settings of one build"),
         "build_failed": "Build failed:",
         "deck_failed": "Deck build failed:",
-        "selftest_resume_fail": "Generic path self-test: {pages} pages (expected {want}), missing {missing}  FAIL",
-        "selftest_deck_fail": "Generic path deck self-test: {pages} slides (expected {want}), missing text {missing}  FAIL",
-        "selftest_check_fail": "Generic path self-test: the example did not pass the generic check  FAIL",
-        "selftest_planted_fail": "Generic path self-test: the check missed a planted defect (a project that is not in the resume)  FAIL",
-        "selftest_ocr_fail": "Generic path self-test: the scanned-PDF OCR test failed  FAIL",
-        "selftest_pass": ("Generic path self-test: example resume {pages} pages, deck {slides} slides, {words} words checked, "
-                          "generic check passed, planted defect caught, OCR  PASS"),
-        "selftest_skip": "Generic path self-test: the generic inputs are unchanged since the last pass, skipped",
+        "selftest_resume_fail": "Self-test: {pages} pages (expected {want}), missing {missing}  FAIL",
+        "selftest_deck_fail": "Deck self-test: {pages} slides (expected {want}), missing text {missing}  FAIL",
+        "selftest_check_fail": "Self-test: the example did not pass the document check  FAIL",
+        "selftest_planted_fail": "Self-test: the check missed a planted defect (a project that is not in the resume)  FAIL",
+        "selftest_ocr_fail": "Self-test: the scanned-PDF OCR test failed  FAIL",
+        "selftest_pass": ("Self-test: example resume {pages} pages, deck {slides} slides, {words} words checked, "
+                          "document check passed, planted defect caught, OCR  PASS"),
+        "selftest_skip": "Self-test: the inputs are unchanged since the last pass, skipped",
     },
     "ko": {
         "cmd_init": "예제 프로필과 설정을 폴더에 복사한다(여기서부터 고쳐 쓴다)",
@@ -127,14 +127,14 @@ MSG = {
                      "  {folder}/job.json      한 번 만들 때의 설정"),
         "build_failed": "빌드 실패:",
         "deck_failed": "덱 빌드 실패:",
-        "selftest_resume_fail": "일반 경로 자체 시험: 쪽 {pages}({want} 이어야), 빠진 것 {missing}  실패",
-        "selftest_deck_fail": "일반 경로 덱 자체 시험: 쪽 {pages}({want} 이어야), 빠진 글 {missing}  실패",
-        "selftest_check_fail": "일반 경로 자체 시험: 예제가 일반 검사를 통과하지 못했다  실패",
-        "selftest_planted_fail": "일반 경로 자체 시험: 심은 결함(빠진 과제)을 검사가 못 잡았다  실패",
-        "selftest_ocr_fail": "일반 경로 자체 시험: 스캔 PDF OCR 시험 실패  실패",
-        "selftest_pass": ("일반 경로 자체 시험: 예제 이력서 {pages}쪽, 덱 {slides}장, 확인 낱말 {words}개, "
-                          "일반 검사 통과, 심은 결함 잡음, OCR  통과"),
-        "selftest_skip": "일반 경로 자체 시험: 범용 쪽 입력이 지난 통과 뒤 그대로라 건너뜀",
+        "selftest_resume_fail": "자체 시험: 쪽 {pages}({want} 이어야), 빠진 것 {missing}  실패",
+        "selftest_deck_fail": "덱 자체 시험: 쪽 {pages}({want} 이어야), 빠진 글 {missing}  실패",
+        "selftest_check_fail": "자체 시험: 예제가 문서 검사를 통과하지 못했다  실패",
+        "selftest_planted_fail": "자체 시험: 심은 결함(빠진 과제)을 검사가 못 잡았다  실패",
+        "selftest_ocr_fail": "자체 시험: 스캔 PDF OCR 시험 실패  실패",
+        "selftest_pass": ("자체 시험: 예제 이력서 {pages}쪽, 덱 {slides}장, 확인 낱말 {words}개, "
+                          "문서 검사 통과, 심은 결함 잡음, OCR  통과"),
+        "selftest_skip": "자체 시험: 입력이 지난 통과 뒤 그대로라 건너뜀",
     },
 }
 
@@ -150,7 +150,7 @@ RENDERERS = ("container", "html")  # the two ways to typeset: the render contain
 
 
 def renderer() -> str:
-    """The renderer in use: OFFEROWL_RENDERER (or the older OFFEROWL_RENDERER), `container` when unset. An unknown value
+    """The renderer in use: OFFEROWL_RENDERER, `container` when unset. An unknown value
     stops with a message instead of falling back, so a typo never silently picks the other renderer"""
     value = llm.setting("RENDERER", "container").strip().lower() or "container"  # an empty value means the default
     if value not in RENDERERS:
@@ -277,9 +277,9 @@ def build(profile: str, cfg: str | None = None) -> pathlib.Path:
     pdf = ROOT / "output" / f"{out}.pdf"
     pdf.unlink(missing_ok=True)
     c = load_cfg(cfg)
-    # Draw the overview figures (timeline, hierarchy) first (src/generic_figs.py); the theme name goes in as GENERIC_THEME.
-    script = (FONTS + 'GENERIC_THEME="$5" python3 src/generic_figs.py "$1" "$3" "$4" >/dev/null && '
-              'node src/generic_form.js "$1" "$2" && soffice --headless --convert-to pdf --outdir output "output/$3.docx" >/dev/null')
+    # Draw the overview figures (timeline, hierarchy) first (src/overview_figures.py); the theme name goes in as OFFEROWL_FIG_THEME.
+    script = (FONTS + 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" >/dev/null && '
+              'node src/resume_form.js "$1" "$2" && soffice --headless --convert-to pdf --outdir output "output/$3.docx" >/dev/null')
     r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy"])
     if r.returncode != 0 or not pdf.exists():
         raise SystemExit(t("build_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
@@ -300,8 +300,8 @@ def html_env(**extra) -> dict:
 
 
 def build_html(profile: str, cfg: str | None = None) -> pathlib.Path:
-    """The html renderer's resume: the same figures and the same DOCX as the container (generic_figs.py,
-    generic_form.js), then the DOCX is typeset by the PC's browser (src/render_html) instead of LibreOffice"""
+    """The html renderer's resume: the same figures and the same DOCX as the container (overview_figures.py,
+    resume_form.js), then the DOCX is typeset by the PC's browser (src/render_html) instead of LibreOffice"""
     missing = html_missing()
     if missing:
         raise SystemExit(t("need_html", what=missing_words(missing)))
@@ -310,9 +310,9 @@ def build_html(profile: str, cfg: str | None = None) -> pathlib.Path:
     for f in (pdf, docx):  # an old file must not pass for a new one
         f.unlink(missing_ok=True)
     c = load_cfg(cfg)
-    run_steps([[sys.executable, "src/generic_figs.py", rel(profile), out, c.get("lang") or "ko"],  # timeline and hierarchy
-               [node(), "src/generic_form.js", rel(profile), job]],                                 # the DOCX
-              html_env(GENERIC_THEME=c.get("theme") or "navy"), "build_failed")
+    run_steps([[sys.executable, "src/overview_figures.py", rel(profile), out, c.get("lang") or "ko"],  # timeline and hierarchy
+               [node(), "src/resume_form.js", rel(profile), job]],                                 # the DOCX
+              html_env(OFFEROWL_FIG_THEME=c.get("theme") or "navy"), "build_failed")
     R = html_renderer()
     try:
         R.docx_to_pdf(docx, pdf)
@@ -322,15 +322,15 @@ def build_html(profile: str, cfg: str | None = None) -> pathlib.Path:
 
 
 def build_deck_html(profile: str, cfg: str | None = None) -> pathlib.Path:
-    """The html renderer's deck: the same HTML as the container (generic_deck.js), printed and measured by the PC's browser"""
+    """The html renderer's deck: the same HTML as the container (deck_slides.js), printed and measured by the PC's browser"""
     missing = html_missing()
     if missing:
         raise SystemExit(t("need_html", what=missing_words(missing)))
     base, job = job_file(profile, cfg)
-    out = base + "_deck"  # generic_deck.js appends _deck to the output name itself
+    out = base + "_deck"  # deck_slides.js appends _deck to the output name itself
     for suf in (".pdf", ".probe.json"):
         (ROOT / "output" / f"{out}{suf}").unlink(missing_ok=True)
-    run_steps([[node(), "src/generic_deck.js", rel(profile), job]], html_env(), "deck_failed")
+    run_steps([[node(), "src/deck_slides.js", rel(profile), job]], html_env(), "deck_failed")
     R = html_renderer()
     import probe_extract  # noqa: E402  the deck's own measurement, read out of the DOM (src/ is on the path)
     page, pdf = ROOT / "output" / f"{out}.html", ROOT / "output" / f"{out}.pdf"
@@ -343,16 +343,16 @@ def build_deck_html(profile: str, cfg: str | None = None) -> pathlib.Path:
 
 
 def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
-    """Make the portfolio deck HTML from the profile and print it to PDF with Chromium (src/generic_deck.js). The page is
+    """Make the portfolio deck HTML from the profile and print it to PDF with Chromium (src/deck_slides.js). The page is
     opened a second time so that the browser measures every slide; the result goes to .probe.json for the checks
     (src/probe_extract.py). Old outputs are deleted first"""
     if renderer() == "html":  # the PC's own browser prints the same page
         return build_deck_html(profile, cfg)
     base, job = job_file(profile, cfg)
-    out = base + "_deck"  # generic_deck.js appends _deck to the output name itself
+    out = base + "_deck"  # deck_slides.js appends _deck to the output name itself
     for suf in (".pdf", ".probe.json"):
         (ROOT / "output" / f"{out}{suf}").unlink(missing_ok=True)
-    script = (FONTS + 'node src/generic_deck.js "$1" "$2" >/dev/null && '
+    script = (FONTS + 'node src/deck_slides.js "$1" "$2" >/dev/null && '
               + CHROME + '--user-data-dir=/tmp/chr --no-pdf-header-footer --print-to-pdf="output/$3.pdf" "output/$3.html" 2>/dev/null && '
               + CHROME + '--user-data-dir=/tmp/chr2 --window-size=1400,900 --dump-dom "output/$3.html" 2>/dev/null > "output/$3.dom" && '
               + 'python3 src/probe_extract.py "output/$3.dom" "output/$3.probe.json"; rc=$?; rm -f "output/$3.dom"; exit $rc')
@@ -364,10 +364,10 @@ def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
 
 
 def check(profile: str, cfg: str | None, pdf: pathlib.Path, deck: pathlib.Path | None) -> int:
-    """Run the generic check (src/check_generic.py) in the container. The settings' style (style pack) and maxPages
+    """Run the document check (src/check_documents.py) in the container. The settings' style (style pack) and maxPages
     (page limit) are handed over"""
     c = load_cfg(cfg)
-    cmd = ["python3", "src/check_generic.py", rel(profile), rel(str(pdf))] + ([rel(str(deck))] if deck else []) + \
+    cmd = ["python3", "src/check_documents.py", rel(profile), rel(str(pdf))] + ([rel(str(deck))] if deck else []) + \
           ["--style", c.get("style") or "default", "--max-pages", str(c.get("maxPages") or 3)]
     r = sh(cmd)
     print((r.stdout + r.stderr).strip())
@@ -413,7 +413,7 @@ def selftest() -> int:
     text = sh(["pdftotext", rel(str(pdf)), "-"]).stdout  # the text layer, from the container's pdftotext (the host may lack it)
     pages = text.count("\f")  # one form feed per page
     miss = [w for w in WANT if w not in text]
-    figs = [ROOT / "output" / "_fig_generic" / f"sample_ko_{k}.png" for k in ("timeline", "stack")]
+    figs = [ROOT / "output" / "_figures" / f"sample_ko_{k}.png" for k in ("timeline", "stack")]
     miss += [f.name for f in figs if not f.exists()]  # the figures the typesetter should have drawn
     if miss or pages != RESUME_PAGES:
         print(t("selftest_resume_fail", pages=pages, want=RESUME_PAGES, missing=miss))
@@ -426,7 +426,7 @@ def selftest() -> int:
     if dmiss or dpages != DECK_SLIDES:
         print(t("selftest_deck_fail", pages=dpages, want=DECK_SLIDES, missing=dmiss))
         return 1
-    # The generic check passes the example ...
+    # The document check passes the example ...
     if check(str(EXAMPLE), None, pdf, deck) != 0:
         print(t("selftest_check_fail"))
         return 1
@@ -435,7 +435,7 @@ def selftest() -> int:
     prof = json.loads(EXAMPLE.read_text(encoding="utf-8"))
     prof["roles"][0]["projects"].append({"id": "x", "title": "이력서에 없는 과제", "summary": ""})
     planted.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
-    caught = sh(["python3", "src/check_generic.py", rel(str(planted)), rel(str(pdf)), "--style", "default"],
+    caught = sh(["python3", "src/check_documents.py", rel(str(planted)), rel(str(pdf)), "--style", "default"],
                 env=dict(os.environ, OFFEROWL_LANG="ko"))  # Korean pinned: the marker below is the Korean message
     planted.unlink()
     # Read the reason as well as the exit code, so that a different failure (say, a missing style pack) cannot pass for the catch.
@@ -498,7 +498,7 @@ def cmd_draft(args: list[str]) -> int:
 
 
 def cmd_build(args: list[str]) -> int:
-    """build <profile.json> [job.json]: resume and deck, then the generic check"""
+    """build <profile.json> [job.json]: resume and deck, then the document check"""
     pos, flags = split_args(args)
     if len(pos) not in (1, 2) or flags:
         print(t("usage_build"), file=sys.stderr)

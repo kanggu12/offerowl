@@ -1,21 +1,21 @@
-// Profile loader for the generic path.
-// The resume (generic_form.js), the deck (generic_deck.js) and the figures (generic_figs.py) all read the profile through this
+// The profile loader.
+// The resume (resume_form.js), the deck (deck_slides.js) and the figures (overview_figures.py) all read the profile through this
 // one module, so the three documents cannot drift apart on names, periods, tenure or logos.
 //
 // It accepts two shapes of the same schema (resume-profile/0.1):
-//   1. the generic fields (docs/profile.schema.md "generic path fields": roles[].org, start, end, projects[].summary ...);
-//   2. the shape a ledger exporter writes (roles[].career.{start, end, ko, en}, education[].{ko, en}, service.{ko, en},
-//      sections[].body_md). Without this the generic path crashed on such a profile.
+//   1. the plain fields (docs/profile.schema.md "Profile fields": roles[].org, start, end, projects[].summary ...);
+//   2. the ledger form (roles[].career.{start, end, ko, en}, education[].{ko, en}, service.{ko, en},
+//      sections[].body_md). The loader turns it into plain fields.
 // Any text field may be a language pair { ko, en }; the loader picks the build language and stops when it is missing.
 //
-//   node src/generic_profile.js <profile.json> [ko|en]     prints the normalized profile as JSON (generic_figs.py reads it)
+//   node src/profile_loader.js <profile.json> [ko|en]     prints the normalized profile as JSON (overview_figures.py reads it)
 const fs = require("fs");     // read the profile and probe asset files
 const path = require("path"); // resolve asset paths next to the profile
 
 const LANGS = ["ko", "en"];   // the languages a language pair may hold
 
 // True when v is a language pair: a plain object whose keys are all language codes (at least one).
-// Objects that merely contain a ko or en key next to other keys (an exporter's career block) are not pairs.
+// Objects that merely contain a ko or en key next to other keys (a ledger's career block) are not pairs.
 function isPair(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;   // only plain objects can be pairs
   const keys = Object.keys(v);                                          // the object's keys
@@ -105,7 +105,7 @@ function asset(p, profileDir) {
   return tries.find(x => path.isAbsolute(x) && fs.existsSync(x)) || null;   // the first that exists
 }
 
-// A logo spec: an image path, or a monogram { text, color } that generic_figs.py draws as a tile
+// A logo spec: an image path, or a monogram { text, color } that overview_figures.py draws as a tile
 function logoSpec(v, key, assets, profileDir) {
   if (v && typeof v === "object" && v.text) return { monogram: String(v.text), color: v.color || null };   // drawn initials
   const file = asset(typeof v === "string" ? v : null, profileDir) ||   // an explicit image path
@@ -115,7 +115,7 @@ function logoSpec(v, key, assets, profileDir) {
 
 // Split a ledger-style education title 'Degree  School' (two spaces) into its two parts
 function splitTitle(t) {
-  const parts = String(t || "").split(/\s{2,}/);                         // the exporter separates with two spaces
+  const parts = String(t || "").split(/\s{2,}/);                         // a ledger separates with two spaces
   return parts.length > 1 ? { degree: parts[0], school: parts.slice(1).join(" ") } : { degree: "", school: parts[0] || "" };
 }
 
@@ -189,9 +189,9 @@ function load(profilePath, lang = "ko", cfg = {}) {
   // Summary blocks shared by the resume and the deck (one source so the two documents say the same thing)
   const S = pickDeep(raw.summary || {}, lang, "summary");
 
-  // Roles: generic fields first, the exporter's career block fills what is missing
+  // Roles: plain fields first, a ledger's career block fills what is missing
   const roles = (raw.roles || []).filter(r => r && (r.org || r.career)).map((r0, ri) => {
-    const c = r0.career || {};                                           // the exporter's career block (may be absent)
+    const c = r0.career || {};                                           // a ledger's career block (may be absent)
     const cl = c[lang] || {};                                            // its language half
     const full = c.full ? (c.full[lang] || {}) : {};                     // a longer job title some roles carry
     const r = pickDeep({ ...r0, career: undefined, projects: undefined, context: undefined }, lang, `roles[${ri}]`);   // the role's own text fields
@@ -217,7 +217,7 @@ function load(profilePath, lang = "ko", cfg = {}) {
       period: periodOf(start, end, lang, nowWord),                       // the shown period
       tenure: cfg.tenure === false ? "" : tenureText(months, lang),      // the shown tenure
       logo: logoSpec(r0.logo, key, assets, dir),                         // the company logo (image or monogram)
-      logoId: "role_" + String(key).replace(/[^\w-]/g, "_"),            // the tile name generic_figs.py writes
+      logoId: "role_" + String(key).replace(/[^\w-]/g, "_"),            // the tile name overview_figures.py writes
       projects,
     };
   });
@@ -228,11 +228,11 @@ function load(profilePath, lang = "ko", cfg = {}) {
   const projectIndex = {};
   for (const r of roles) for (const p of r.projects) { projectIndex[p.id] = p; projectIndex[p.title] = p; }
 
-  // Education: generic fields, or the exporter's { key, start, end, logo, ko: { title, sub, chart } }
+  // Education: plain fields, or the ledger form's { key, start, end, logo, ko: { title, sub, chart } }
   const education = (raw.education || []).map((e0, i) => {
-    const el = e0[lang] || {};                                           // the exporter's language half
+    const el = e0[lang] || {};                                           // the ledger's language half
     const e = pickDeep({ ...e0, ko: undefined, en: undefined }, lang, `education[${i}]`);
-    const t = splitTitle(el.title);                                      // 'Degree  School' from the exporter
+    const t = splitTitle(el.title);                                      // 'Degree  School' from a ledger
     // A bar that fades out (an unfinished degree) has no end date and is not ongoing: show the start only, like '2023.03 ~'
     const fadeTo = e.fadeTo || e0.chart_fade_to || null, end = fadeTo && e.end === null ? "" : e.end;
     return {
@@ -245,11 +245,11 @@ function load(profilePath, lang = "ko", cfg = {}) {
       chartShort: e.chartShort || el.chart_short || "", fadeTo, end,
       period: periodOf(e.start, end, lang, lang === "en" ? "Present" : "재학 중"),
       logo: logoSpec(e0.logo, typeof e0.logo === "string" && !/[./]/.test(e0.logo) ? e0.logo : e0.key, assets, dir),
-      logoId: "edu_" + String(e0.key || i + 1).replace(/[^\w-]/g, "_"),   // the tile name generic_figs.py writes
+      logoId: "edu_" + String(e0.key || i + 1).replace(/[^\w-]/g, "_"),   // the tile name overview_figures.py writes
     };
   }).filter(e => e.school || e.degree);                                  // an entry with neither says nothing
 
-  // Service (military or similar): { label, start, end } or the exporter's { start, end, ko: { chart } }
+  // Service (military or similar): { label, start, end } or the ledger form's { start, end, ko: { chart } }
   let service = null;
   if (raw.service && typeof raw.service === "object") {
     const s0 = raw.service, sl = s0[lang] || {};
@@ -289,7 +289,7 @@ function load(profilePath, lang = "ko", cfg = {}) {
 module.exports = { load, pickDeep, isPair, ym, monthsBetween, tenureText, normPeriod, mdBlocks };
 if (require.main === module) {                                           // command line: print the normalized profile
   const [prof, lang] = process.argv.slice(2);
-  if (!prof) { console.error("usage: node src/generic_profile.js <profile.json> [ko|en]"); process.exit(1); }
+  if (!prof) { console.error("usage: node src/profile_loader.js <profile.json> [ko|en]"); process.exit(1); }
   const out = load(prof, lang || "ko");
   delete out.projectIndex;                                               // the index repeats projects; the figures do not need it
   process.stdout.write(JSON.stringify(out));

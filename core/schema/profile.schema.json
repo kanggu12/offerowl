@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://offerowl.dev/schema/profile.schema.json",
   "title": "Offerowl profile (resume-profile/0.1)",
-  "description": "One person's confirmed facts, as src/generic_form.js, src/generic_deck.js, src/cover.py and the panel read them. The schema checks the shape; whether a resume can be made (a name, an email, one role) is the API's 'problems' list. Keys it does not name are allowed, so richer profiles (logos, figures, deck settings) pass.",
+  "description": "One person's confirmed facts, as src/resume_form.js, src/deck_slides.js, src/cover.py and the panel read them. The schema checks the shape; whether a resume can be made (a name, an email, one role) is the API's 'problems' list. Keys it does not name are allowed, so richer profiles (logos, figures, deck settings) pass.",
   "type": "object",
   "required": ["schema", "person"],
   "properties": {

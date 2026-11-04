@@ -1,4 +1,4 @@
-// Typesetting engine shared by every resume script. Content stays in the scripts that call it (generic_form.js); only
+// Typesetting engine shared by every resume script. Content stays in the scripts that call it (resume_form.js); only
 // layout lives here.
 // There must be one copy of this code: with two copies, a fix made in only one of them kept causing bugs (missing
 // keepNext, mismatched dates, a duplicate li2 definition, section spacing drift, label column width).

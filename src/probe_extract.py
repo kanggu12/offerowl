@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Take the deck measurement (#probe-out, written by the PROBE script of portfolio/deck.js) out of a chromium
---dump-dom result and save it as .probe.json. resume.py (the generic deck path) and the review screen server use it
+--dump-dom result and save it as .probe.json. resume.py (the deck) and the review screen server use it
 
   python3 src/probe_extract.py <dom file> <probe.json>
 """

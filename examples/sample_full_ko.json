@@ -1,6 +1,6 @@
 {
  "schema": "resume-profile/0.1",
- "_comment": "A fictional person for the full generic path (phase 2 parts): logos, tenure, evidence-backed competencies, structured sections, the deck's chapters and figure library. No real person, company or school. Figure values are made up for the example.",
+ "_comment": "A fictional person for every part of the resume and the deck: logos, tenure, evidence-backed competencies, structured sections, the deck's chapters and figure library. No real person, company or school. Figure values are made up for the example.",
  "person": {
   "name": "한서윤",
   "name_en": "Seoyun Han",

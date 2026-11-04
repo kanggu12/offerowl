@@ -10,7 +10,7 @@ What it builds (deck only: figures, deck HTML, Chromium print and probe; no Libr
   - the figure gallery (tests/deck/gallery.js): every template in light and dark, at the main and the side size, Korean and English;
   - the full fixture: the fictional examples/sample_full_<lang>.json with a research chapter, a project over two slides and two
     figures on the project slides, written to output/_deckw/ at test time.
-Checks: the browser probe finds no defect (one-word last lines are warnings, as in the generic check), nothing was cut from a figure,
+Checks: the browser probe finds no defect (one-word last lines are warnings, as in the document check), nothing was cut from a figure,
 the slide counts, the spread's page marks and page range, the research chapter's divider and timeline, figures per project slide,
 card marks, and no raw markup in the PDF text.
 Prints one line per failed check and ends with 'deck tests: N passed, M failed'.
@@ -47,7 +47,7 @@ def sh(args: list, **kw) -> subprocess.CompletedProcess:
 CHROME = "chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --virtual-time-budget=30000 "
 # Fonts; then figures and deck from a profile (exit 3, 4) or the gallery (exit 4); the PDF; the DOM for the probe, removed after
 DECK = ('bash src/fonts.sh >/dev/null 2>&1; '
-        'if [ -n "$1" ]; then python3 src/generic_figs.py "$1" "$3" "$4" >/dev/null || exit 3; node src/generic_deck.js "$1" "$2" >/dev/null || exit 4; '
+        'if [ -n "$1" ]; then python3 src/overview_figures.py "$1" "$3" "$4" >/dev/null || exit 3; node src/deck_slides.js "$1" "$2" >/dev/null || exit 4; '
         'else node tests/deck/gallery.js "$4" "$3" >/dev/null || exit 4; fi; '
         + CHROME + '--user-data-dir=/tmp/chr --no-pdf-header-footer --print-to-pdf="output/$3_deck.pdf" "output/$3_deck.html" 2>/dev/null && '
         + CHROME + '--user-data-dir=/tmp/chr2 --window-size=1400,900 --dump-dom "output/$3_deck.html" 2>/dev/null > "output/$3_deck.dom" && '
@@ -155,7 +155,7 @@ def full_checks(lang: str, res: dict):
     funder = "Funder" if lang == "en" else "연구 지원"  # the research kind's word for its partner
     ok(f"{name}: research chapter divider", any('class="slide chapter' in s and funder in s for s in secs))  # a divider slide that names the funder
     # The timeline drawn with the research chapter dark
-    ok(f"{name}: research chapter timeline", (OUT / "_fig_generic" / f"deckw_full_{lang}_timeline_ch_ch_research{'_en' if lang == 'en' else ''}.png").exists())
+    ok(f"{name}: research chapter timeline", (OUT / "_figures" / f"deckw_full_{lang}_timeline_ch_ch_research{'_en' if lang == 'en' else ''}.png").exists())
     ok(f"{name}: research chapter in the contents and rail", t.count("Research" if lang == "en" else "연구") >= 3)  # its name on the divider, the contents and the rail
     proj = [s for s in secs if 'class="pmeta"' in s]  # project slides
     count = lambda s0: sum(len(m.split("+")) if m.startswith("panels:") else 1 for m in re.findall(r'data-figure="([^"]+)"', s0))   # figures, panels one by one

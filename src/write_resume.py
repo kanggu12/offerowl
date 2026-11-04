@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Resume drafting: every part that the generic resume prints, written from the evidence in Korean and English (docs/WRITING.md).
+"""Resume drafting: every part that the resume prints, written from the evidence in Korean and English (docs/WRITING.md).
 
-The generic resume (src/generic_form.js) prints a headline, an introduction, overview cards, selected-project cards, core
+The resume (src/resume_form.js) prints a headline, an introduction, overview cards, selected-project cards, core
 competencies with their evidence projects, the work-history items, a company line per role, an "about me" and a motivation.
 A profile exported from a ledger holds the facts but none of those sentences. This step writes them:
 
@@ -412,7 +412,7 @@ def ym(s) -> float:
 
 def months_of(r: dict) -> int:
     """A role's tenure in months (the first and the last month count), 1 when unknown."""
-    c = r.get("career") or {}  # the exporter's shape
+    c = r.get("career") or {}  # the ledger form
     a, b = ym(r.get("start") or c.get("start")), ym(r.get("end") or c.get("end") or "")  # start and end
     if not a:  # no start: unknown tenure
         return 1
@@ -429,7 +429,7 @@ def role_key(r: dict, ri: int) -> str:
 
 def role_name(r: dict, lang: str) -> str:
     """A role's short name in a language (for the selected-project cards)."""
-    c = (r.get("career") or {}).get(lang) or {}  # the exporter's language half
+    c = (r.get("career") or {}).get(lang) or {}  # the ledger's language half
     return C.clean_text(c.get("short") or c.get("name") or pick(r.get("short"), lang) or pick(r.get("org"), lang) or r.get("heading") or r.get("key"))
 
 

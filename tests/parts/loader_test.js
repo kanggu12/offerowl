@@ -1,9 +1,9 @@
-// Unit checks of the generic profile loader (src/generic_profile.js) and the figure templates (src/generic_charts.js).
+// Unit checks of the profile loader (src/profile_loader.js) and the figure templates (src/deck_figures.js).
 // No rendering and no model calls: node only, so it runs in a second.
 //   node tests/parts/loader_test.js     -> one line per failed check, then "loader tests: N passed, M failed"
 const path = require("path");                                            // fixture paths
-const G = require("../../src/generic_profile");                          // the loader under test
-const CH = require("../../src/generic_charts");                          // the templates under test
+const G = require("../../src/profile_loader");                          // the loader under test
+const CH = require("../../src/deck_figures");                          // the templates under test
 
 let pass = 0, fail = 0;                                                   // counters for the final line
 function eq(name, got, want) {                                           // one equality check
@@ -41,7 +41,7 @@ eq("not a pair", G.isPair({ ko: "x", start: "2020" }), false);
 const blocks = G.mdBlocks("<!-- note -->\nA note for the person.\n\n## Journals\n| T | Y |\n|---|---|\n| **Paper** | 2021 |\n\n- [press] x — https://e.com\n- a talk");
 eq("md blocks", blocks, [{ caption: "Journals" }, { table: { head: ["T", "Y"], rows: [["Paper", "2021"]] } }, { item: "a talk" }]);
 
-// An exporter-shaped profile (fictional): names, roles, tenure, education and service come out in generic fields
+// A ledger-form profile (fictional): names, roles, tenure, education and service come out in plain fields
 const fx = path.join(__dirname, "fixtures", "export_shape.json");
 const ko = G.load(fx, "ko"), en = G.load(fx, "en");
 eq("name cleanup", [ko.person.name, ko.person.name_en], ["홍길동", "Gil-Dong Hong"]);

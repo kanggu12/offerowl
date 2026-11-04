@@ -1,6 +1,6 @@
-// Deck structure for the generic portfolio: chapter dividers, the contents slide, the side rail
+// The deck's structure: chapter dividers, the contents slide, the side rail
 // and the project slide header. Every value comes
-// from the normalized profile (src/generic_profile.js), so any profile gets the same structure:
+// from the normalized profile (src/profile_loader.js), so any profile gets the same structure:
 //   chapter divider  logo, chapter number, company, role, period, location, clients, a lead paragraph, the chapter's projects with
 //                    their page numbers, the core stack and the career timeline with this chapter's bar dark
 //   contents         chapter bars sized by slide count, then each chapter with its projects, taglines and pages
@@ -80,7 +80,7 @@ function chapterSlide(ch, lang) {
   // Role, period, location and clients as label and value pairs (empty ones are left out)
   const meta = [[W.role, ch.title], [W.period, ch.period], [W.place, ch.place], [W.clients, ch.clients]].filter(([, v]) => v)
     .map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join("");
-  // The chapter's career timeline (this role dark), drawn by generic_figs.py; none when the resume build did not run
+  // The chapter's career timeline (this role dark), drawn by overview_figures.py; none when the resume build did not run
   const timeline = ch.timeline ? `<figure class="fig natural chrome"><div class="frame bare"><img src="file://${ch.timeline}" alt="" style="width:100%"></div>` +
     `<figcaption><b>${esc(W.timeline)}</b> ${esc(W.timelineNote)}</figcaption></figure>` : "";
   // Left panel: logo, number, CHAPTER, name, English name (unless the name holds it), meta and lead

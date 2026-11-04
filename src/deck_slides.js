@@ -1,6 +1,6 @@
-// Generic portfolio (16:9 deck) from one profile file. It draws slides from data with one theme (portfolio/theme.css), slide frame (Deck, h) and drawing parts (portfolio/draw.js).
+// The portfolio (16:9 deck) from one profile file. It draws slides from data with one theme (portfolio/theme.css), slide frame (Deck, h) and drawing parts (portfolio/draw.js).
 // The name does not start with build_ on purpose (build_*.js files are document scripts that a pipeline may smoke-run).
-//   node src/generic_deck.js <profile.json> [job.json]   -> output/<out>_deck.html (resume.py prints it to PDF with chromium)
+//   node src/deck_slides.js <profile.json> [job.json]   -> output/<out>_deck.html (resume.py prints it to PDF with chromium)
 // Two layouts:
 //   default            cover, career overview, one slide per project with a figure, end (the layout the self-test pins)
 //   job deck "chapters" the chapter structure: cover with stat tiles and focus columns, contents, career at a glance,
@@ -16,14 +16,14 @@
 const fs = require("fs");                          // files
 const path = require("path");                      // paths
 const { Deck, h } = require("./portfolio/deck");   // the slide frame and HTML helpers
-const G = require("./generic_profile");            // one profile loader for resume, deck and figures
-const CH = require("./generic_charts");            // figure templates drawn with the shared drawing parts
-const ST = require("./generic_structure");         // chapters, contents, rail and project headers
+const G = require("./profile_loader");            // one profile loader for resume, deck and figures
+const CH = require("./deck_figures");            // figure templates drawn with the shared drawing parts
+const ST = require("./deck_structure");         // chapters, contents, rail and project headers
 
 // Figure text width estimate for the older templates below (Pretendard 13px): Hangul one em, other characters a little over half
 const textW = (s, size) => [...String(s)].reduce((w, c) => w + (/[ㄱ-힣]/.test(c) ? 1 : 0.56) * size, 0);
 const esc = h.esc;                                 // HTML and SVG escaping
-const CUT = [];                                    // text a figure had to drop (written to <out>_deck.cut.json; the generic check reports it)
+const CUT = [];                                    // text a figure had to drop (written to <out>_deck.cut.json; the document check reports it)
 // The older templates paint with the theme's CSS variables, so a theme file recolors them too
 const svg = (w, ht, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${ht}" width="${w}" height="${ht}" font-family="Pretendard">${body}</svg>`;
 // A rounded box painted through style, so a CSS variable can be its fill
@@ -152,7 +152,7 @@ function layers(rows, W = FW, Ht = FH) {
   return svg(W, Ht, out);                            // fills the frame
 }
 
-// Figure types: the first three older templates and the new library (generic_charts.js)
+// Figure types: the first three older templates and the new library (deck_figures.js)
 // The library's templates get the edition's language (legend words, defaults) and the project's name for cut notes
 let FIG_LANG = "ko";                                 // set by build() for the edition being drawn
 // The older templates by name; each takes the figure and a canvas size
@@ -212,7 +212,7 @@ function cardH(c, lang) {
   return 9 + lines(c.t, hz, true, c.no ? 443 : 468) * hl + 4 + body * bl;   // rule and padding, head lines (narrower beside a badge), gap, body lines
 }
 // The lede of a slide. A deck check holds p.lede to one line, but a person's text, English most of all, often runs to two, so the
-// generic deck draws the same look as a div that check does not hold to one line
+// deck draws the same look as a div that check does not hold to one line
 const lede = t => `<div class="lede">${h.rich(t)}</div>`;
 
 // Figure data checks: empty lists, non-numbers, negatives and blanks broke figures (-Infinity coordinates, 'undefined' text)
@@ -263,7 +263,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   }).map(x => x[0]);                                 // the projects without their indexes
   const roles = prof.roles;                         // newest first
   const out = cfg.out || path.basename(profilePath, ".json");   // the output name, the profile's file name by default
-  const figDir = path.join(__dirname, "..", "output", "_fig_generic");   // the resume build draws timelines and logo tiles here
+  const figDir = path.join(__dirname, "..", "output", "_figures");   // the resume build draws timelines and logo tiles here
   // A figure file of this deck and edition, or null when the resume build did not draw it
   const figFile = name => { const f = path.join(figDir, `${out}_${name}${lang === "en" ? "_en" : ""}.png`); return fs.existsSync(f) ? f : null; };
   const tile = id => { const f = path.join(figDir, `${out}_logo_${id}.png`); return id && fs.existsSync(f) ? f : null; };   // a logo tile drawn for an id, or null
@@ -410,7 +410,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
       });
       return sv.toString();                          // SVG for the figure frame
     })() : "";                                       // no layers: no figure
-    const tlg = figFile("timeline_deck");            // the flat deck timeline drawn by generic_figs.py
+    const tlg = figFile("timeline_deck");            // the flat deck timeline drawn by overview_figures.py
     deck.add({ part: W.overview, rail: rail(3) },    // the career slide, page 3
       eyebrow(h.sec(L.ov, "OVERVIEW"), "OVERVIEW"), S.glance ? lede(S.glance) : "",   // title, eyebrow and the glance lede
       // The flat timeline image, else the drawn one
@@ -524,7 +524,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     `<div class="bot">${contacts.map(([k, v, l]) => `<div class="cc" style="grid-template-columns:auto 1fr"><b>${esc(k)}</b>${l ? `<a href="${esc(l)}">${esc(v)}</a>` : `<span class="v">${esc(v)}</span>`}</div>`).join("")}</div></div>`);
 
   const n = deck.render(path.join(__dirname, "..", "output", out + "_deck.html"));   // the deck HTML; resume.py prints it to PDF
-  fs.writeFileSync(path.join(__dirname, "..", "output", out + "_deck.cut.json"), JSON.stringify(CUT, null, 1));   // the cut notes the generic check reports
+  fs.writeFileSync(path.join(__dirname, "..", "output", out + "_deck.cut.json"), JSON.stringify(CUT, null, 1));   // the cut notes the document check reports
   fs.writeFileSync(path.join(__dirname, "..", "output", out + "_deck.left.json"), JSON.stringify(LEFT, null, 1));   // figures with no place
   console.log("slides", n);                          // the slide count for the caller
   for (const l of LEFT) console.log("  left out: " + l);   // figures left out, printed so they are seen
@@ -551,12 +551,12 @@ function rooms(profilePath, lang) {
   return out;                                        // project id to rooms
 }
 
-if (require.main === module && process.argv[2] === "--rooms") {   // node src/generic_deck.js --rooms <profile.json> <ko|en>
+if (require.main === module && process.argv[2] === "--rooms") {   // node src/deck_slides.js --rooms <profile.json> <ko|en>
   process.stdout.write(JSON.stringify(rooms(process.argv[3], process.argv[4] || "ko")));   // JSON for figure_draft.py
   process.exit(0);                                   // the room estimate only, no deck
 }
 if (require.main === module) {                       // run as a command: build the deck
   const [prof, cfgPath] = process.argv.slice(2);     // the profile and the optional job file
-  if (!prof) { console.error("usage: node src/generic_deck.js <profile.json> [job.json]"); process.exit(1); }   // the usage line without a profile
+  if (!prof) { console.error("usage: node src/deck_slides.js <profile.json> [job.json]"); process.exit(1); }   // the usage line without a profile
   build(prof, cfgPath ? JSON.parse(fs.readFileSync(cfgPath, "utf-8")) : {});   // the job file's settings, or the defaults
 }

@@ -59,10 +59,10 @@
 <text x="482.0" y="157.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="482.0,646.0">layout.js</text>
 <text x="482.0" y="175.1" font-size="12.5" fill="#59636e" data-box="482.0,646.0">resume and letter DOCX</text>
 <rect x="468.0" y="204.0" width="192.0" height="62.0" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
-<text x="482.0" y="229.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="482.0,646.0">generic_form.js</text>
-<text x="482.0" y="247.1" font-size="12.5" fill="#59636e" data-box="482.0,646.0">the generic resume</text>
+<text x="482.0" y="229.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="482.0,646.0">resume_form.js</text>
+<text x="482.0" y="247.1" font-size="12.5" fill="#59636e" data-box="482.0,646.0">the resume&#x27;s parts</text>
 <rect x="468.0" y="276.0" width="192.0" height="62.0" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
-<text x="482.0" y="301.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="482.0,646.0">generic_deck.js</text>
+<text x="482.0" y="301.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="482.0,646.0">deck_slides.js</text>
 <text x="482.0" y="319.1" font-size="12.5" fill="#59636e" data-box="482.0,646.0">the 16:9 deck</text>
 <rect x="468.0" y="348.0" width="192.0" height="62.0" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
 <text x="482.0" y="373.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="482.0,646.0">render_html/</text>
@@ -73,7 +73,7 @@
 <text x="710.0" y="157.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="710.0,874.0">factcheck.py</text>
 <text x="710.0" y="175.1" font-size="12.5" fill="#59636e" data-box="710.0,874.0">numbers, names, claims</text>
 <rect x="696.0" y="204.0" width="192.0" height="62.0" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
-<text x="710.0" y="229.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="710.0,874.0">check_generic.py</text>
+<text x="710.0" y="229.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="710.0,874.0">check_documents.py</text>
 <text x="710.0" y="247.1" font-size="12.5" fill="#59636e" data-box="710.0,874.0">resume and deck checks</text>
 <rect x="696.0" y="276.0" width="192.0" height="62.0" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
 <text x="710.0" y="301.9" font-size="13.5" font-weight="600" font-family="ui-monospace, SFMono-Regular, &#x27;SF Mono&#x27;, Menlo, Consolas, &#x27;Liberation Mono&#x27;, monospace" fill="#1f2328" data-box="710.0,874.0">check_render.py</text>

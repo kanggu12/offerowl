@@ -462,7 +462,7 @@ def renderer_report() -> dict | None:
 
 
 def renderer_choice() -> str:  # the engine's own rule (src/resume.py: renderer)
-    """OFFEROWL_RENDERER (or the older OFFEROWL_RENDERER) in lower case, container when unset or empty"""
+    """OFFEROWL_RENDERER in lower case, container when unset or empty"""
     return llm.setting("RENDERER", "container").strip().lower() or "container"
 
 

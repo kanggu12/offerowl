@@ -3,7 +3,7 @@
 """JSON Resume interop: move a resume in and out of Offerowl (docs/WRITING.md).
 
 JSON Resume (https://jsonresume.org/schema, v1.0.0) is the open format many resume tools read and write. `import` turns
-one into an Offerowl profile (resume-profile/0.1, the generic fields of docs/profile.schema.md); `export` turns a profile
+one into an Offerowl profile (resume-profile/0.1, the fields of docs/profile.schema.md); `export` turns a profile
 into one, in Korean or English. What has no place on the other side is kept, not dropped: JSON Resume parts that Offerowl
 does not use (volunteer work, interests, references, meta and any unknown keys) travel in the profile under
 "_jsonresume" and come back on export, so a round trip loses nothing.
@@ -215,10 +215,10 @@ def import_resume(jr: dict) -> dict:
 # ───────── export: profile to JSON Resume ─────────
 
 def role_fields(r: dict, lang: str) -> dict:
-    """A role's organisation, position, place and dates from the generic or the exporter's shape."""
-    c = r.get("career") or {}  # the exporter's career block
+    """A role's organisation, position, place and dates from the plain or the ledger form."""
+    c = r.get("career") or {}  # a ledger's career block
     cl = c.get(lang) or c.get("en" if lang == "ko" else "ko") or {}  # its language half
-    org = plain(pick(r.get("org"), lang)) or plain(cl.get("name")) or plain(r.get("heading")) or plain(r.get("key"))  # the generic field first, then the exporter's names
+    org = plain(pick(r.get("org"), lang)) or plain(cl.get("name")) or plain(r.get("heading")) or plain(r.get("key"))  # the plain field first, then the exporter's names
     return {"org": org, "title": plain(pick(r.get("title"), lang)) or plain(cl.get("role")) or plain(c.get("title")),
             "place": plain(pick(r.get("place"), lang)) or plain(cl.get("place")),
             "start": r.get("start") or c.get("start") or "", "end": r.get("end", c.get("end", ""))}
@@ -294,12 +294,12 @@ def export_profile(prof: dict, lang: str = "en") -> dict:
     if work:  # at least one role
         out["work"] = work  # the work part
     edu = []  # one entry per school
-    for e in prof.get("education") or []:  # the generic shape, or the exporter's {ko: {title, sub}}
+    for e in prof.get("education") or []:  # the plain shape, or the ledger form's {ko: {title, sub}}
         if not isinstance(e, dict):  # a school needs fields
             continue  # skip it
-        el = e.get(lang) or {}  # the exporter's language half
+        el = e.get(lang) or {}  # the ledger's language half
         parts = [plain(x) for x in re.split(r"\s{2,}", str(el.get("title")).strip())] if el.get("title") else []  # 'Degree  School': split before the spaces collapse
-        school = plain(pick(e.get("school"), lang)) or (parts[-1] if parts else "")  # the generic field, else the exporter's title
+        school = plain(pick(e.get("school"), lang)) or (parts[-1] if parts else "")  # the plain field, else a ledger's title
         if not school:  # no school name
             continue  # skip it
         x = {"institution": school}  # the entry

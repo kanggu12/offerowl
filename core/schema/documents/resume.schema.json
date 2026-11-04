@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://offerowl.dev/schema/documents/resume.schema.json",
   "title": "The resume as the canvas draws it",
-  "description": "GET /api/v1/documents/resume answers with this. The page lays the blocks out on A4 sheets in the order the typeset resume prints them (src/generic_form.js); every piece of text is a sentence with its evidence, so a click shows where it came from and a sentence without evidence stops the export.",
+  "description": "GET /api/v1/documents/resume answers with this. The page lays the blocks out on A4 sheets in the order the typeset resume prints them (src/resume_form.js); every piece of text is a sentence with its evidence, so a click shows where it came from and a sentence without evidence stops the export.",
   "type": "object",
   "required": ["kind", "lang", "theme", "person", "blocks", "sentences", "counts"],
   "properties": {

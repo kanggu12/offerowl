@@ -47,7 +47,7 @@ body { font-family: "Pretendard", sans-serif; color: var(--body); font-size: 12.
 @media screen { .slide { margin: 0 auto 24px auto; box-shadow: 0 0 0 1px #ddd; } body { background: #888; } }
 
 /* Slide header: the top line holds the chapter number and name, the project and the period on the right; below it come the large
-   title and the grey subtitle after it. generic_structure.js fills the header line. There is no navy icon chip before the title:
+   title and the grey subtitle after it. deck_structure.js fills the header line. There is no navy icon chip before the title:
    a rounded icon tile ahead of a heading is decoration that carries no meaning. */
 .sec { flex: none; margin: 0 0 6px 0; }
 .eyebrow { display: flex; align-items: center; gap: 10px; height: 16px; font-size: 10.5px; font-weight: 700; letter-spacing: 1.6px;
@@ -57,7 +57,7 @@ body { font-family: "Pretendard", sans-serif; color: var(--body); font-size: 12.
 .eyebrow .pj { letter-spacing: 0.3px; font-weight: 600; color: var(--g700); padding-left: 10px; border-left: 1px solid var(--hair); }
 .eyebrow .en { margin-left: auto; letter-spacing: 1.2px; }
 .ttl { display: flex; align-items: center; gap: 12px; margin-top: 7px; }
-/* Logo plates at the end of a project title line (logoPlates in generic_structure.js): white plates of the same height as the
+/* Logo plates at the end of a project title line (logoPlates in deck_structure.js): white plates of the same height as the
    header chips, with a pale border */
 .ttl .logos { margin-left: auto; flex: none; display: flex; gap: 8px; align-items: center; }
 .ttl .logos .lg { height: 36px; padding: 0 12px; display: flex; align-items: center; background: #fff; border: 1px solid var(--rule); border-radius: 10px; }
@@ -257,7 +257,7 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
    counting it twice */
 .prose-only .eod .top, .prose-only .eod .tag, .prose-only .eod .lead, .prose-only .eod .bot { display: none; }
 
-/* Left guide rail (rails in generic_structure.js): index tabs like the edge of a book. There is one tab per chapter, with a height
+/* Left guide rail (rails in deck_structure.js): index tabs like the edge of a book. There is one tab per chapter, with a height
    proportional to its number of slides. The tab of the current chapter is navy and sticks out further, and a triangle points at
    the position of the current slide. */
 .rail { position: absolute; left: 0; top: 0; bottom: 0; width: 34px; }

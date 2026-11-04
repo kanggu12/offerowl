@@ -382,9 +382,9 @@ def diagram_modules() -> Fig:
                ["files to fact candidates", "merge the facts you keep", "deck measurements", "scanned pages"]),
               ("WRITE", 228, ["llm.py", "write_resume.py", "cover.py", "draft.py"],
                ["the one door to the AI", "resume parts", "cover letters", "fit, translation, figures"]),
-              ("RENDER", 456, ["layout.js", "generic_form.js", "generic_deck.js", "render_html/"],
+              ("RENDER", 456, ["layout.js", "resume_form.js", "deck_slides.js", "render_html/"],
                ["resume and letter DOCX", "the resume's parts", "the 16:9 deck", "typeset with your browser"]),
-              ("CHECK", 684, ["factcheck.py", "check_generic.py", "check_render.py", "style/"],
+              ("CHECK", 684, ["factcheck.py", "check_documents.py", "check_render.py", "style/"],
                ["numbers, names, claims", "resume and deck checks", "layout of the pages", "style packs"])]
     for name, x, files, notes in groups:  # four groups of the engine, side by side
         f.rect(x, 120, 216, 330, fill=None, stroke="line", sw=1.5, rx=14, dash="5 5")

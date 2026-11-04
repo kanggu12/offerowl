@@ -137,7 +137,7 @@ class TestFirstRun(PanelCase):
         self.assertEqual(0, m["counts"]["unsupported"])  # every sentence has evidence
         self.assertGreaterEqual(m["counts"]["sentences"], 30)  # every part of the example is drawn
         types = [b["type"] for b in m["blocks"]]  # the blocks in print order
-        self.assertEqual(["headline", "intro"], types[:2])  # as src/generic_form.js prints them
+        self.assertEqual(["headline", "intro"], types[:2])  # as src/resume_form.js prints them
         for want in ("cards", "highlights", "career", "education", "competencies", "skills", "role", "about", "motivation"):  # every part
             self.assertIn(want, types)  # drawn
         sid = next(k for k in m["sentences"] if k.startswith("roles.0.projects.0.summary"))  # a project's sentence

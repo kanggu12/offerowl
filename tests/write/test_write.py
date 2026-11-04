@@ -2,7 +2,7 @@
 """The resume drafting step (src/write_resume.py, `draft.py write` and `draft.py check`) with a stand-in model.
 
 The stand-in (standin.py) answers for the fictional ledger in fixtures/ledger_ko.json and plants the problems the checks
-must catch. No real model and no container: the drafted profile is read back through the generic loader with node, which
+must catch. No real model and no container: the drafted profile is read back through the profile loader with node, which
 is what the renderer reads."""
 import copy  # profiles are copied before a test spoils them
 import json  # every file is JSON
@@ -183,15 +183,15 @@ class DraftTests(unittest.TestCase):  # draft() with the stand-in
             W.draft(copy.deepcopy(LEDGER), posting_text=POSTING, style=W.load_style(PRIVATE), backend="none")  # never reaches a model
 
 
-class LoaderTests(unittest.TestCase):  # the drafted profile through the generic loader
+class LoaderTests(unittest.TestCase):  # the drafted profile through the profile loader
     @unittest.skipUnless(shutil.which("node"), "node is not installed")  # the loader is JavaScript
-    def test_the_renderer_reads_the_drafted_profile_in_both_languages(self):  # the generic loader is what the resume and the deck read
+    def test_the_renderer_reads_the_drafted_profile_in_both_languages(self):  # the profile loader is what the resume and the deck read
         new, _, _ = run_draft()  # one run
         with tempfile.TemporaryDirectory() as tmp:  # a scratch folder
             f = pathlib.Path(tmp) / "draft.json"  # the drafted profile as a file
             f.write_text(json.dumps(new, ensure_ascii=False), encoding="utf-8")  # as the renderer would read it
             for lang in ("ko", "en"):  # both editions
-                out = subprocess.run(["node", str(ROOT / "src" / "generic_profile.js"), str(f), lang], capture_output=True, text=True, timeout=60)  # the loader's command line
+                out = subprocess.run(["node", str(ROOT / "src" / "profile_loader.js"), str(f), lang], capture_output=True, text=True, timeout=60)  # the loader's command line
                 self.assertEqual(out.returncode, 0, out.stderr)  # it read the profile
                 p = json.loads(out.stdout)  # the normalized profile
                 self.assertTrue(p["summary"]["headline"])  # a string in that language

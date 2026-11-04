@@ -1,5 +1,5 @@
 // Offerowl's panel, part 2: the canvas. The resume is drawn from GET /api/v1/documents/resume as it will print: A4
-// sheets, the blocks in the order src/generic_form.js prints them, the theme's colours. The blocks are measured once
+// sheets, the blocks in the order src/resume_form.js prints them, the theme's colours. The blocks are measured once
 // and laid onto pages; the notebook's margin beside each page names its sections and marks a sentence without
 // evidence in red. Every sentence is a key: a click (or Enter) opens its evidence in the inspector.
 "use strict";                                                                       // catches undeclared names and silent writes early

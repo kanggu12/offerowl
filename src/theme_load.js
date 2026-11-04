@@ -2,7 +2,7 @@
 // once failed in three different ways on the same file). It adds the sets of OFFEROWL_THEME_FILE to the built-in sets of
 // src/themes.json, or overrides sets of the same name, and strips a leading '#' from values. A missing required field
 // or an unknown set name stops with a message that says what is wrong. layout.js (the resume) and portfolio/deck.js
-// (the deck) use it; the figure script (generic_figs.py) reads the same files in Python.
+// (the deck) use it; the figure script (overview_figures.py) reads the same files in Python.
 const fs = require("fs"); // file access
 
 const REQUIRED = ["nameFill", "nameText", "sec", "rule", "band", "bandText", "head", "headText", "key", "acc"]; // the fields the resume uses

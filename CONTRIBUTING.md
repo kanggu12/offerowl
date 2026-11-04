@@ -131,7 +131,7 @@ The resume stays in one accent colour with dark grey text, so it prints well.
 
 ### Add a figure to the deck
 
-1. Add a drawing function to `src/generic_charts.js` and list it in `DRAW`. It draws into a box and returns its parts, using `portfolio/draw.js`, so
+1. Add a drawing function to `src/deck_figures.js` and list it in `DRAW`. It draws into a box and returns its parts, using `portfolio/draw.js`, so
    the deck checks measure it like any other.
 2. Add its required fields to the validation below `DRAW`, and an entry to `CATALOG` with what it is for and its data shape. `src/figure_draft.py`
    reads the catalog, so the drafting step can propose the new type.
@@ -142,7 +142,7 @@ The resume stays in one accent colour with dark grey text, so it prints well.
 
 - For a sentence and its evidence: `src/factcheck.py`. Add planted cases that must be caught, and cases that must not, to
   `tests/write/test_claims.py` or `tests/write/`.
-- For a page: `src/check_generic.py` or `src/check_render.py`. The self-test plants a defect to prove that a check works: do the same.
+- For a page: `src/check_documents.py` or `src/check_render.py`. The self-test plants a defect to prove that a check works: do the same.
 - For an interview scene: `src/interview/check.py`, with a test in `tests/interview/test_check.py`.
 
 A check that can fail on good text needs a way to tell a person why, in both languages.
@@ -164,7 +164,7 @@ Drafting code does not change: prompts and schemas are the same for every backen
 1. **The panel.** Copy `apps/panel/static/i18n/ko.js` to `<lang>.js`. It is a table from the English words to yours. Add the language to `SUPPORTED` in
    `apps/panel/static/i18n.js` and load the file in `index.html`.
 2. **Messages.** The `MSG` tables in `offerowl`, `src/llm.py`, `src/resume.py`, `src/doctor.py` and `src/decide/cli.py`, and `LANGS` in `src/llm.py`.
-3. **Documents.** Section names and date forms are in `src/generic_form.js` and `src/generic_profile.js`. Fonts for the script go in `fonts/`.
+3. **Documents.** Section names and date forms are in `src/resume_form.js` and `src/profile_loader.js`. Fonts for the script go in `fonts/`.
 4. **Interview kit.** `src/interview/i18n.py`.
 
 Run `python3 -m unittest discover -s tests/cli` and `python3 tests/app/walk.py --out /tmp/walk`. A longer language often finds a layout that was too tight.

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Parts test: builds the fictional full example (examples/sample_full_ko.json, sample_full_en.json with the chapter
-deck) and the exporter-shaped fixture, then checks that every part docs/PARTS.md lists is there and nothing leaks.
+deck) and the ledger-form fixture, then checks that every part docs/PARTS.md lists is there and nothing leaks.
 
   python3 tests/parts/run.py            build (heavy: LibreOffice and Chromium in the render container) and check
   python3 tests/parts/run.py --no-build check the outputs already in output/
 
 Checks per build:
   - the loader unit tests (tests/parts/loader_test.js)
-  - the repository's generic check passes on the build (src/check_generic.py: missing roles and projects, page cap, footer, overflow)
+  - the document check passes on the build (src/check_documents.py: missing roles and projects, page cap, footer, overflow)
   - no raw markup or empty values in the PDF text ('==', '**', 'undefined', 'NaN', '[object', 'null', '\\n')
   - resume parts: tenure and total, evidence after competencies, structured sections, logos and figures embedded in the DOCX
   - deck parts: slide count, contents, chapter dividers, side rail, project meta line, journey, one figure per template type,
@@ -45,7 +45,7 @@ def text_of(pdf):
 
 
 def build(profile, job):
-    """resume.py build: resume and deck plus the repository's generic check. Returns (return code, last line)"""
+    """resume.py build: resume and deck plus the document check. Returns (return code, last line)"""
     r = subprocess.run(["nice", "-n", "15", sys.executable, str(ROOT / "src" / "resume.py"), "build", profile] + ([job] if job else []),
                        cwd=ROOT, capture_output=True, text=True)
     lines = (r.stdout + r.stderr).strip().splitlines()
@@ -102,18 +102,18 @@ def main():
     for name, prof, job, out in builds:
         if "--no-build" not in sys.argv:
             rc, last = build(prof, job)
-            ok(f"{name}: build and generic check", rc == 0, last)
+            ok(f"{name}: build and document check", rc == 0, last)
         pdf, docx = OUT / f"{out}.pdf", OUT / f"{out}.docx"
         ok(f"{name}: resume built", pdf.exists() and docx.exists())
         if not pdf.exists():
             continue
         t = text_of(pdf)
         no_raw(f"{name} resume", t)
-        if name == "export shape":  # the exporter's shape reaches the generic fields
+        if name == "export shape":  # the ledger form reaches the plain fields
             for w in ("홍길동", "가상전자(Example Electronics)", "플랫폼팀 / 선임", "2년 2개월", "총경력 3년 10개월", "가상 자격 1급"):
                 ok(f"{name}: resume shows '{w}'", w in t)
             # The service row is drawn in the timeline figure, not in the text layer
-            ok(f"{name}: timeline figure drawn", (OUT / "_fig_generic" / f"{out}_timeline.png").exists())
+            ok(f"{name}: timeline figure drawn", (OUT / "_figures" / f"{out}_timeline.png").exists())
             ok(f"{name}: ledger notes stay out", "원장 메모" not in t and "example.com/news" not in t)
             continue
         words = {"ko": ["총경력", "재직", "(승인 재설계)", "(주문 이벤트, 조회 캐시)", "기타사항", "발표", "행사 이름은 가상의 예제 값", "자기소개", "지원 동기", "공과대학"],

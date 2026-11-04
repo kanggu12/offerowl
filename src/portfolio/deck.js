@@ -1,11 +1,11 @@
 // Assembler for the 16:9 portfolio deck. It builds the slides as HTML; a separate step prints that HTML to PDF with chromium
-// (resume.py does it for the generic path).
+// (resume.py does it for the builders).
 // The look (colors, font, bands, cards, tags, yellow highlight) lives in theme.css and is carried over unchanged from the
 // career-history resume layout (layout.js).
 //
 // A measurement script (PROBE, at the bottom) runs on every slide. It measures elements that leave the slide, text that overflows
 // its box, footer intrusion, picture resolution and the empty space below a box, and leaves the result as JSON in #probe-out.
-// The checks (check_generic.py) judge the deck from that JSON, so none of this has to be found by eye.
+// The checks (check_documents.py) judge the deck from that JSON, so none of this has to be found by eye.
 const fs = require("fs");
 const path = require("path");
 // Blind edition, made for attaching to a public profile. Text matched by "mask" in src/blind.json is hidden behind a bar of its
@@ -134,7 +134,7 @@ const mkSvg = n => {
 const h = {
   esc, rich, src,
   // Header: the part of the title before a double space is the large title, the part after it the grey subtitle. The header line
-  // (chapter, project, label on the right) and the chips are filled in by generic_structure.js.
+  // (chapter, project, label on the right) and the chips are filled in by deck_structure.js.
   sec: (title, en, note) => {
     const t = String(tr(title)), [main, ...rest] = t.split(/\s{2,}/);
     // Pieces of a title that has no table entry are not added to the missing list (the whole title is already on it)
@@ -188,7 +188,7 @@ const glyphsOf = body => {
 // is --band, rule is --rule, key is --key). --deep is the name-cell color made a little darker. Without a theme file this
 // returns an empty string, so the default output stays byte-identical.
 function themeFileCss(name) {
-  // With a set name (the theme setting of the generic deck) use that set. Without a name, use OFFEROWL_THEME or navy, but only when a
+  // With a set name (the theme setting of the deck) use that set. Without a name, use OFFEROWL_THEME or navy, but only when a
   // theme file exists. With neither a name nor a file, return an empty string.
   if (!name && !process.env.OFFEROWL_THEME_FILE) return "";
   if (name === "navy" && !process.env.OFFEROWL_THEME_FILE) return "";   // the built-in navy is theme.css as it is, with hand-picked pale steps
@@ -207,8 +207,8 @@ function themeFileCss(name) {
 }
 
 class Deck {
-  // theme: name of a color set (generic deck). lang: 'ko' or 'en' (generic deck; without it the language comes from the DECK_LANG
-  // environment variable as before). css: CSS to append (generic deck only; a caller that omits it keeps the output byte-identical).
+  // theme: name of a color set (deck). lang: 'ko' or 'en' (deck; without it the language comes from the DECK_LANG
+  // environment variable as before). css: CSS to append (deck only; a caller that omits it keeps the output byte-identical).
   constructor({ title, footer, theme, lang, css }) { this.title = title; this.footer = footer; this.slides = []; this.theme = theme; this.lang = lang || LANG; this.css = css || ""; }
   // meta.company: the company section a slide belongs to (the length check counts by it). meta.part: the contents group.
   add(meta, ...parts) { this.slides.push({ meta, html: parts.join("") }); return this.slides.length; }
@@ -236,7 +236,7 @@ class Deck {
     const stem = outPath.replace(/\.html$/, "");
     fs.writeFileSync(stem + ".labels.json", "[]");
     fs.writeFileSync(stem + ".labels-tab.json", "[]");
-    // A project that spans several slides carries the same title (the project name) on each of them (generic_structure.js). The
+    // A project that spans several slides carries the same title (the project name) on each of them (deck_structure.js). The
     // repetition is intended, so the texts listed in <name>.repeat.json are exempt from the text-reuse check (a run of six words used
     // twice). A part marker such as (1/2) is cut from the title, and only texts that occur at least twice are listed.
     // The role, context and stack line (pmeta) repeats word for word on the following slides too, so it is listed as well.

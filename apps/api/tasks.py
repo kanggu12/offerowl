@@ -1,6 +1,6 @@
 """The API's long tasks, each in a thread of its own: reading material (src/ingest.py), the posting analysis
 (src/draft.py task_jd, or the fit by words without an agent), the English profile (src/draft.py task_translate), making
-the typeset documents (src/resume.py's build, build_deck and the generic checks), the cover letter (src/cover.py, called
+the typeset documents (src/resume.py's build, build_deck and the document checks), the cover letter (src/cover.py, called
 in this process), the interview kit (src/interview, in this process), tailoring all three for a job at once, and
 regenerating one sentence from its evidence.
 
@@ -368,7 +368,7 @@ class Tasks:
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
         name = "owl_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang  # the engine's output name
-        cfg = {"out": name, "lang": lang, "theme": theme, "maxPages": max_pages, "style": "default",  # what generic_form.js and generic_deck.js read
+        cfg = {"out": name, "lang": lang, "theme": theme, "maxPages": max_pages, "style": "default",  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         shutil.copyfile(src, out_dir / "profile.json")  # the profile it was made from (the lock freezes it too)
@@ -385,7 +385,7 @@ class Tasks:
                 self._set(key, state="error", error={"code": code, "detail": clean_reason(text)})  # the cleaned reason, never a path
                 return  # nothing else to do
             self._set(key, step="checking")  # the step the page shows
-            issues, notes = self._check(str(out_dir / "profile.json"), pdf, deck, max_pages)  # the generic checks
+            issues, notes = self._check(str(out_dir / "profile.json"), pdf, deck, max_pages)  # the document checks
             self._set(key, step="previews")  # the step the page shows
             for f in ("resume.pdf", "resume.docx", "deck.pdf"):  # the last edition's files go first
                 (out_dir / f).unlink(missing_ok=True)  # an old file must never pass for a new one
@@ -407,9 +407,9 @@ class Tasks:
         self._set(key, state="done", step="", result={"pages": pages, "slides": slides, "issues": len(issues)})  # the task's result
 
     def _check(self, profile: str, pdf: Path, deck: Path, max_pages: int) -> tuple[list, list]:
-        """src/check_generic.py on the edition, in the engine's container: (defects, notes to polish)."""
+        """src/check_documents.py on the edition, in the engine's container: (defects, notes to polish)."""
         import resume  # its sh() runs the tool where the typesetting runs
-        r = resume.sh(["python3", "src/check_generic.py", resume.rel(profile), resume.rel(str(pdf)), resume.rel(str(deck)),  # the generic checks, in the render container
+        r = resume.sh(["python3", "src/check_documents.py", resume.rel(profile), resume.rel(str(pdf)), resume.rel(str(deck)),  # the document checks, in the render container
                        "--style", "default", "--max-pages", str(max_pages)])  # the checks
         out = (r.stdout or "") + (r.stderr or "")  # their report
         notes = [line.split(":", 1)[1].strip() for line in out.splitlines()  # warnings to polish, in either language
@@ -555,7 +555,7 @@ class Tasks:
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
         name = "owl_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang  # the engine's output name
-        cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": "default",  # what generic_form.js and generic_deck.js read
+        cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": "default",  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         shutil.copyfile(src, out_dir / "profile.json")  # the profile it was made from (the lock freezes it too)

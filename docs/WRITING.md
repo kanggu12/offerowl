@@ -1,6 +1,6 @@
 # Writing: drafts from evidence
 
-A profile exported from a ledger holds facts, not resume sentences. This page describes the step that writes every part
+A profile in the ledger form ([profile.schema.md](profile.schema.md)) holds facts, not resume sentences. This page describes the step that writes every part
 the resume prints from those facts, the checks every drafted sentence passes, the style packs that carry a person's
 writing rules, the claim-strength check, how the cover letter uses them, and JSON Resume import and export.
 
@@ -28,7 +28,7 @@ writing rules, the claim-strength check, how the cover letter uses them, and JSO
 | Motivation | `motivation` | two or three sentences; a sentence about the company may only use the posting's own text |
 
 Every text is written in Korean and in English (`--langs ko,en`), as a language pair (`{"ko": ..., "en": ...}`), which the
-generic loader (`src/generic_profile.js`) reads for each edition. Projects the draft does not choose stay in the profile with
+profile loader (`src/profile_loader.js`) reads for each edition. Projects the draft does not choose stay in the profile with
 `resume: false`; a drafted project keeps what it replaced under `ledger`.
 
 With `--job`, every part is written for that posting. Without it, only the parts the profile lacks are written, and
@@ -218,4 +218,4 @@ python3 -m unittest discover -s tests/cover    # the cover letter, with the gap 
 
 The stand-in (`tests/write/standin.py`) answers for a fictional ledger (`tests/write/fixtures/ledger_ko.json`) and plants
 an overclaim, a counted amount under a pack that forbids numbers, and a client no evidence names; the tests check that
-the first two are repaired, the third dropped in both languages, and that the drafted profile loads in the generic loader.
+the first two are repaired, the third dropped in both languages, and that the drafted profile loads in the profile loader.

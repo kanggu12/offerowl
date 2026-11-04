@@ -100,7 +100,7 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
 
 ### Documents: the live canvas
 
-- The resume is drawn from `GET /api/v1/documents/resume`: A4 sheets, the parts in the order src/generic_form.js prints
+- The resume is drawn from `GET /api/v1/documents/resume`: A4 sheets, the parts in the order src/resume_form.js prints
   them (header, headline, introduction, overview with key projects, career summary, education, core competencies,
   skills, experience, the other lists, about me, motivation), in the theme's colours. On a wide screen two pages sit
   side by side.

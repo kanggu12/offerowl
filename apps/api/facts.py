@@ -285,7 +285,7 @@ def build_with_evidence(base: dict | None, cands: list, status: dict, edits: dic
     review.merge_roles(draft)  # a company typed twice is one entry (it rewrites every key to the company's name)
     for r, key in keys:  # every role that had a key
         if key:  # merge_roles replaced it with the company name
-            r["key"] = key  # the profile's own key wins: generic_profile.js finds logos by it
+            r["key"] = key  # the profile's own key wins: profile_loader.js finds logos by it
     return draft, evidence_map(draft, tags, texts, details)  # the profile the generators read, and where each fact went
 
 

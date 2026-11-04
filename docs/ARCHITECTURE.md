@@ -43,7 +43,7 @@ files.
 5. **Render.** `src/layout.js` writes the DOCX and a renderer makes the PDF ([RENDER.md](RENDER.md)). The deck is HTML printed
    by a browser.
 6. **Layout checks.** Page fill, line ends, overflow and, on slides, overlap, arrow ends, small text and contrast
-   (`src/check_render.py`, `src/check_generic.py`, the deck's browser probe).
+   (`src/check_render.py`, `src/check_documents.py`, the deck's browser probe).
 7. **Export.** The PDF and the DOCX. A sentence with no evidence blocks the export. "Lock when submitted" keeps exact copies
    with their hashes.
 
@@ -61,8 +61,8 @@ Where to start reading:
 | To understand | Read |
 |:---|:---|
 | How one call reaches a model | `src/llm.py`, then a prompt in `src/prompts/` |
-| How the resume is made | `src/generic_profile.js` (the loader), `src/generic_form.js`, `src/layout.js`, `src/save.js` |
-| How the deck is made | `src/generic_deck.js`, `src/generic_structure.js`, `src/generic_charts.js`, `src/portfolio/draw.js` |
+| How the resume is made | `src/profile_loader.js` (the loader), `src/resume_form.js`, `src/layout.js`, `src/save.js` |
+| How the deck is made | `src/deck_slides.js`, `src/deck_structure.js`, `src/deck_figures.js`, `src/portfolio/draw.js` |
 | What the panel can do | `apps/api/routes.py`: every endpoint in one table |
 | How the kit is made | `src/interview/cli.py`, then `plan.py`, `draft.py`, `audit.py` and `server.py` |
 | Which fields a document reads | [PARTS.md](PARTS.md) and [profile.schema.md](profile.schema.md) |

@@ -79,7 +79,7 @@ def build_cover_html(profile, cover, job, out: str) -> tuple[int, str]:
     """The cover letter with the browser renderer: the same DOCX writer and the same density loop as cover.py build,
     through render.fit_pages (the hook cover.py takes for OFFEROWL_RENDERER=html)"""
     def write(level):  # the DOCX at one density level
-        r = subprocess.run(["node", "src/generic_cover.js", str(profile), str(cover), str(job), "--density", str(level)],
+        r = subprocess.run(["node", "src/cover_form.js", str(profile), str(cover), str(job), "--density", str(level)],
                            cwd=ROOT, capture_output=True, text=True, env=env_for("html"))
         return r.returncode, (r.stdout + r.stderr)[-600:]
     res = R.fit_pages(write, OUT / f"{out}.docx", OUT / f"{out}.pdf", max_pages=1)

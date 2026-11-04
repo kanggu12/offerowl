@@ -22,7 +22,7 @@ python3 src/render_html/browser.py --list                           # the browse
 The default stays `container` until the gate below passes on every document (see "Can html be the default").
 An unknown value stops with a message; it never falls back to the other renderer by itself.
 
-Where the switch is wired in today: `src/resume.py` (`build`, `build_deck`, the generic check, `selftest`), so
+Where the switch is wired in today: `src/resume.py` (`build`, `build_deck`, the document check, `selftest`), so
 `./offerowl build` and `./offerowl selftest` follow it. `src/cover.py build` still runs the container; the parity script
 builds the cover letter with the browser through `render.fit_pages`, the same density loop.
 
@@ -37,7 +37,7 @@ and the DOCX stays the export format. The html renderer then does what LibreOffi
 2. `src/render_html/page.js` runs in that page before printing and applies LibreOffice's layout rules: line heights,
    tab stops, floating pictures, page breaks and the footer on every page.
 3. `src/render_html/browser.py` finds a browser and prints the page headless to PDF, at the page size of the DOCX.
-4. The deck is HTML already (`src/generic_deck.js`): the same driver prints it and reads the deck's own measurement out
+4. The deck is HTML already (`src/deck_slides.js`): the same driver prints it and reads the deck's own measurement out
    of the page (`.probe.json`), as the container did with a second Chromium run.
 
 Writing the design twice, once as DOCX and once as HTML templates, was the alternative. layout.js's own header records
@@ -109,10 +109,10 @@ version is read from the folder named after it next to the program.
 | Part | Why | Without it |
 |---|---|---|
 | A Chromium-family browser | prints the pages | the build stops: "is missing on this PC: Chrome or Edge" |
-| Node.js | `generic_form.js`, `generic_deck.js` and `generic_cover.js` write the DOCX and the deck page | the build stops and names Node.js |
-| Python with Pillow | `generic_figs.py` draws the timeline and the hierarchy figures | the build stops and names Pillow |
+| Node.js | `resume_form.js`, `deck_slides.js` and `cover_form.js` write the DOCX and the deck page | the build stops and names Node.js |
+| Python with Pillow | `overview_figures.py` draws the timeline and the hierarchy figures | the build stops and names Pillow |
 | `node_modules` | the docx package (`OFFEROWL_NET=1 ./run.sh npm ci` once) | the build stops and names the libraries |
-| poppler (`pdftotext`, `pdftoppm`) | the generic check and the self-test read the PDF | the check cannot run on that PC |
+| poppler (`pdftotext`, `pdftoppm`) | the document check and the self-test read the PDF | the check cannot run on that PC |
 
 `render.py doctor` (and `resume.renderers()` from Python) reports all of these for both renderers.
 
@@ -120,7 +120,7 @@ version is read from the folder named after it next to the program.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `OFFEROWL_RENDERER` (older `OFFEROWL_RENDERER`) | `html` or `container` | `container` |
+| `OFFEROWL_RENDERER` | `html` or `container` | `container` |
 | `OFFEROWL_BROWSER` | the browser to use | the search order above |
 | `OFFEROWL_FONT_DIRS` | more font folders, separated like PATH | none |
 | `OFFEROWL_KEEP_HTML` | `1` keeps the HTML page next to the PDF (`render.py docx`) for a look in a browser | off |
@@ -185,8 +185,8 @@ is under 1% on 6 of 13 resume and letter pages.
   margin in both. This is most of the strict share of the English resume and letter. The same measuring difference makes
   LibreOffice break an English line one word earlier now and then (seen once, in a real resume that is not in the
   repository); no fictional example shows it. Emulating it needs a justification step of our own in page.js.
-- **The label form.** layout.js still has the older label form (Palatino with NanumGothic), which the generic path does
-  not build. A real document in that form (not in the repository) keeps its page count but breaks a sixth of its lines
+- **The label form.** layout.js still has the older label form (Palatino with NanumGothic), which the builders do
+  not make. A real document in that form (not in the repository) keeps its page count but breaks a sixth of its lines
   differently.
 - **Keep-with-next before a picture.** In one real document's build LibreOffice left a section title alone at the
   bottom of a page and moved only its picture to the next one; in a test document it moved both, as the browser does.

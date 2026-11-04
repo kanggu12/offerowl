@@ -1,11 +1,11 @@
 // The name does not start with build_ on purpose: build_*.js files are document scripts that a pipeline may smoke-run without arguments.
-// Generic path: a career-description resume from one profile file (docs/profile.schema.md, "generic path fields").
+// A career-description resume from one profile file (docs/profile.schema.md, "Profile fields").
 // It uses the layout functions of layout.js, the themes and the job's two-layer options, and it draws these
 // parts: overview timeline and hierarchy figures, overview cards, selected project cards, a career summary with logos,
 // place, department and tenure, an education table with logos, core competencies with their evidence projects, the skills
 // table, company bands with logo, badge and description, structured sections (dated lines, tables, groups), about-me bands,
 // motivation and a name footer.
-//   node src/generic_form.js <profile.json> [job.json]
+//   node src/resume_form.js <profile.json> [job.json]
 //   job fields: out, lang ("ko"|"en"), theme, skillsFocus, skillsStrong, skillsHighlight, skillsEdit, competencyWeak,
 //   competencyDrop, projectOrder, motivation, photo, sections (titles to include, in order), tenure (false hides it),
 //   titleView ("full" reads a role's long title)
@@ -14,7 +14,7 @@
 const fs = require("fs");               // file checks
 const path = require("path");           // paths
 const L = require("./layout");          // the layout engine
-const G = require("./generic_profile"); // one profile loader for the resume, deck and figures
+const G = require("./profile_loader"); // one profile loader for the resume, deck and figures
 
 // Section names per language. The faint right-hand label is English in both editions
 const LABEL = {
@@ -66,7 +66,7 @@ function build(profilePath, cfg = {}) {
   if (cfg.footerLabel) L.setFooterLabel(cfg.footerLabel);
   else L.setFooterName(N1, lang === "ko" ? N2 || null : null);
   const out = cfg.out || path.basename(profilePath, ".json");            // output name (figure and tile names too)
-  const figDir = path.join(__dirname, "..", "output", "_fig_generic");   // generic_figs.py writes here before the build
+  const figDir = path.join(__dirname, "..", "output", "_figures");   // overview_figures.py writes here before the build
   const fig = kind => path.join(figDir, `${out}_${kind}${lang === "en" ? "_en" : ""}.png`);
   const tile = id => { const f = path.join(figDir, `${out}_logo_${id}.png`); return id && fs.existsSync(f) ? f : null; };   // logo tiles are language-free
   // Section heading. The faint English label on the right is for the Korean edition only; an English title needs no echo
@@ -253,6 +253,6 @@ function build(profilePath, cfg = {}) {
 module.exports = build;
 if (require.main === module) {                                           // command line
   const [prof, cfgPath] = process.argv.slice(2);
-  if (!prof) { console.error("usage: node src/generic_form.js <profile.json> [job.json]"); process.exit(1); }
+  if (!prof) { console.error("usage: node src/resume_form.js <profile.json> [job.json]"); process.exit(1); }
   build(prof, cfgPath ? JSON.parse(fs.readFileSync(cfgPath, "utf-8")) : {});
 }

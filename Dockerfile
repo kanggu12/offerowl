@@ -3,7 +3,7 @@
 # edited Dockerfile builds a new image instead of silently reusing a stale one.
 FROM node:22-bookworm-slim
 
-# python3-pil lets check_render.py and check_generic.py measure the page images.
+# python3-pil lets check_render.py and check_documents.py measure the page images.
 # python3-pikepdf tidies the metadata (title, author) of PDFs that are handed out; no script in this repository calls it yet.
 # fonts-crosextra-carlito is metric compatible with the Calibri that documents may ask for, so the container breaks lines
 # where a reader with Office would see them. Without a metric match LibreOffice rewraps lines, and a check that looks

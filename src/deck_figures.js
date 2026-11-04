@@ -1,4 +1,4 @@
-// Figure library for the generic deck.
+// The deck's figure library.
 // These templates draw common figure shapes from data, with the deck's drawing parts (portfolio/draw.js: measured text, rectangles, connectors whose
 // arrowheads snap to the box they point at), so the deck checks (overflow, overlap, arrows, small text, contrast) read them like
 // any other drawing.
@@ -27,10 +27,10 @@
 // ext (external, customer), data (data, storage), plan (proposed), stop (stopped, failed), hl (evidence). `legend` renames them.
 // Schemes: light (the deck's colors, draw.js C) and dark (for pictures on dark pages). Both pass the deck's contrast check.
 //
-// Every template returns an SVG string sized for its frame (W x H) and records text it had to shorten in the cut list (the generic
+// Every template returns an SVG string sized for its frame (W x H) and records text it had to shorten in the cut list (the document
 // check reports that list). audit() is a fast static check of the same drawing (text outside the canvas, text over text, text across
 // a box edge, text wider than its box) for tests and for the drafting step, which runs before any browser does.
-//   node src/generic_charts.js --audit <figure.json> [W H ko|en light|dark]   prints the audit of one figure as JSON
+//   node src/deck_figures.js --audit <figure.json> [W H ko|en light|dark]   prints the audit of one figure as JSON
 const { C, P, D, Svg, tw, stackY } = require("./portfolio/draw");   // the shared drawing parts
 
 // ───────── palettes and kinds ─────────
@@ -1387,7 +1387,7 @@ module.exports = { TEMPLATES, DRAW, render, check, audit, wrap, fit, lines, CATA
 if (require.main === module) {
   const a = process.argv.slice(2);                           // the command's arguments
   // Only --audit with a file is understood
-  if (a[0] !== "--audit" || !a[1]) { console.error("usage: node src/generic_charts.js --audit <figure.json> [W H ko|en light|dark]"); process.exit(1); }
+  if (a[0] !== "--audit" || !a[1]) { console.error("usage: node src/deck_figures.js --audit <figure.json> [W H ko|en light|dark]"); process.exit(1); }
   const figs = JSON.parse(require("fs").readFileSync(a[1], "utf-8"));   // one figure or a list of them
   const out = [].concat(figs).map(f => {                     // one result per figure, in order
     const W = +(f._w || a[2] || 760), H = +(f._h || a[3] || 570), cut = [];   // the figure's own slot size, else the arguments, else the main slot

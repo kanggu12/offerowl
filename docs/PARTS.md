@@ -5,17 +5,17 @@ format, see [profile.schema.md](profile.schema.md).
 
 ## The loader
 
-One loader, `src/generic_profile.js`, reads the profile for the resume, the deck and the figures, so the three cannot disagree on
+One loader, `src/profile_loader.js`, reads the profile for the resume, the deck and the figures, so the three cannot disagree on
 names, periods, tenure or logos. It reads two shapes of `resume-profile/0.1`:
 
-- the generic fields described in [profile.schema.md](profile.schema.md);
-- the shape a ledger exporter writes: `roles[].career` with `ko` and `en` halves, `education[]` and `service` with language halves,
+- the fields described in [profile.schema.md](profile.schema.md);
+- the ledger form: `roles[].career` with `ko` and `en` halves, `education[]` and `service` with language halves,
   and `sections[].body_md` markdown.
 
 Any text field may be a language pair `{ "ko": ..., "en": ... }`. A pair without the build language stops the build and names the
 field. An explicit `null` in a pair means the field has no text in that language.
 
-### Resume parts (`src/generic_form.js`)
+### Resume parts (`src/resume_form.js`)
 
 | Part | Profile fields | Job fields |
 |---|---|---|
@@ -38,7 +38,7 @@ field. An explicit `null` in a pair means the field has no text in that language
 The Korean edition keeps a faint English label to the right of each section title; the English edition has none. The tables have
 preset column widths per language, and `job.widths` overrides them.
 
-### Figures and logo tiles (`src/generic_figs.py`)
+### Figures and logo tiles (`src/overview_figures.py`)
 
 - Timeline: labels inside a bar (bold name, regular note after two spaces, a
   sub line), above a short career bar, or beside it; shared boundary months stay on one row; an unfinished degree with `fadeTo`
@@ -48,7 +48,7 @@ preset column widths per language, and `job.widths` overrides them.
 - Logo tiles: an image is trimmed and placed on a white rounded tile with a light outline; a square image with transparent corners
   is taken as a finished tile; `{ "text": "AB", "color": "#2F6EBA" }` draws a monogram.
 
-### Deck parts (`src/generic_deck.js`, `src/generic_structure.js`, `src/generic_charts.js`)
+### Deck parts (`src/deck_slides.js`, `src/deck_structure.js`, `src/deck_figures.js`)
 
 The default layout is unchanged (cover, career overview, one slide per project with a figure, end). The job field
 `"deck": "chapters"` turns on the chapter structure:
@@ -70,10 +70,10 @@ own smaller canvas.
 
 ## Tests
 
-- `node tests/parts/loader_test.js`: the loader (tenure, periods, language pairs, ledger markdown, exporter-shaped profiles) and
+- `node tests/parts/loader_test.js`: the loader (tenure, periods, language pairs, ledger markdown, ledger-form profiles) and
   the figure templates' data checks and drawings.
-- `python3 tests/parts/run.py`: builds the fictional full example in both languages with the chapter deck and an exporter-shaped
-  fixture, then checks the repository's generic check, raw markup in the text layer, every part listed above, embedded images,
+- `python3 tests/parts/run.py`: builds the fictional full example in both languages with the chapter deck and an ledger-form
+  fixture, then checks the document check, raw markup in the text layer, every part listed above, embedded images,
   deck structure, deck defects and cut figure text. `--no-build` checks existing outputs.
 - The fictional examples are `examples/sample_full_ko.json`, `examples/sample_full_en.json` with `examples/job_full_ko.json` and
-  `examples/job_full_en.json`; `tests/parts/fixtures/export_shape.json` is a fictional exporter-shaped profile.
+  `examples/job_full_en.json`; `tests/parts/fixtures/export_shape.json` is a fictional ledger-form profile.

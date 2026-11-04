@@ -112,7 +112,7 @@ def doctor() -> dict:
         pil = True
     except ImportError:
         pil = False
-    missing_fonts = fonts.missing(["Pretendard"])  # the family of the generic resume, the cover letter and the deck
+    missing_fonts = fonts.missing(["Pretendard"])  # the family of the resume, the cover letter and the deck
     html_needs = ([] if b else ["browser"]) + ([] if node else ["node"]) + ([] if pil else ["pillow"]) + \
                  (["fonts:" + ",".join(missing_fonts)] if missing_fonts else []) + \
                  ([] if (ROOT / "node_modules" / "docx").is_dir() else ["node_modules"])

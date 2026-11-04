@@ -304,7 +304,7 @@ def _items(s) -> list:
 
 def glossary_of(profile: dict) -> list:
     """Pairs (Korean spelling, English spelling) for names of one profile: its own "glossary" field, the two spellings of each
-    role's name, short name and places (an exporter's career block), a heading such as "가나전자 (Gana Electronics)", the
+    role's name, short name and places (a ledger's career block), a heading such as "가나전자 (Gana Electronics)", the
     cell-by-cell pairs of bilingual summary rows (layers, highlights, cards), and the places above."""
     pairs = []  # (ko, en), in the order found
 
@@ -323,7 +323,7 @@ def glossary_of(profile: dict) -> list:
     for r in (profile or {}).get("roles") or []:  # each role's names in both languages
         if not isinstance(r, dict):  # a stray value in the list
             continue  # skip it
-        c = r.get("career") or {}  # the exporter's shape keeps them here
+        c = r.get("career") or {}  # the ledger form keeps them here
         ko, en = c.get("ko") or {}, c.get("en") or {}  # the two halves
         for k in ("name", "short"):  # the full and the short company name
             add(ko.get(k), en.get(k))  # full and short names

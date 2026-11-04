@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Run one command inside the Offerowl render container (Node, LibreOffice, Chromium, Tesseract and the fonts).
 # Everything that typesets or measures runs in there, so the host stays clean.
-#   ./run.sh node src/generic_form.js profile.json job.json
-#   ./run.sh python3 src/check_generic.py output/resume.pdf
+#   ./run.sh node src/resume_form.js profile.json job.json
+#   ./run.sh python3 src/check_documents.py output/resume.pdf
 #   ./run.sh soffice --headless --convert-to pdf --outdir output output/resume.docx
 #
 # Settings are environment variables.

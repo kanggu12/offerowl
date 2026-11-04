@@ -40,7 +40,7 @@ slides do:
 - **Card numbers.** A card may carry a number, `[head, text, 1]` or `{ head, text, mark: 1 }`. A panel, a zone, a node or a
   before/after side with the same `mark` shows the same badge, so a reader can match a card to the part of the figure it explains.
 
-## The figure library (`src/generic_charts.js`)
+## The figure library (`src/deck_figures.js`)
 
 Every template draws from data with the deck's own drawing parts (`src/portfolio/draw.js`): measured text, boxes, and arrows
 whose heads snap to the box they point at. Because of that, the browser probe measures them like hand-drawn
@@ -99,9 +99,9 @@ height, such as a link crossing, does not count against a height), and the spare
 **Nothing is lost quietly.** Text that does not fit its box is shortened with an ellipsis, and the cut is listed; a room too
 narrow for one letter and the ellipsis shows nothing, and that is listed too. A figure taller than its frame is listed, and so are
 a link label with no room, a link to an unknown node, a link crossing that no lane order removes, and a band that would sit across
-the snake's turn. The generic check counts every
+the snake's turn. The document check counts every
 note as a defect. `audit(svg)` is a static check of a drawing, with no browser: text outside the canvas, text over text, text
-across a box edge, and text wider than its box. From the command line: `node src/generic_charts.js --audit fig.json [W H ko|en light|dark]`.
+across a box edge, and text wider than its box. From the command line: `node src/deck_figures.js --audit fig.json [W H ko|en light|dark]`.
 
 ## Spreads
 
@@ -128,12 +128,12 @@ A top-level `chapters` list adds chapters after the company chapters (research d
 
 - **Divider.** The divider shows the funder where a company divider shows its clients, labelled 연구 지원 or Funder (`kind:
   "opensource"` says 저장소 or Repository; `metaLabel` sets any word).
-- **Timeline.** `timeline` names the education entry (or role) the chapter belongs to. `src/generic_figs.py` draws the
+- **Timeline.** `timeline` names the education entry (or role) the chapter belongs to. `src/overview_figures.py` draws the
   chapter's timeline with that bar dark.
 - **Logo.** `logo` is an image next to the profile or a monogram, drawn as a tile like the company logos.
 - **Rail and contents.** The chapter takes a tab on the rail and a group in the contents.
 
-The shared loader (`src/generic_profile.js`) does not carry `chapters`, so the deck and the figures read them from the profile
+The shared loader (`src/profile_loader.js`) does not carry `chapters`, so the deck and the figures read them from the profile
 file with the loader's language rule (`pickDeep`).
 
 ## Drafting figures (`src/figure_draft.py`)
@@ -168,7 +168,7 @@ python3 src/figure_draft.py apply profile.figures.json profile.json # -> profile
 
   A proposal that fails any check cannot be accepted.
 - **Side room.** A side figure is drawn at the room its page's cards leave, as the deck computes it
-  (`node src/generic_deck.js --rooms profile.json ko`), with a number badge on every card, since `apply` numbers the cards that
+  (`node src/deck_slides.js --rooms profile.json ko`), with a number badge on every card, since `apply` numbers the cards that
   figure parts show and a badge narrows a card's head. A page whose cards fill the column gets no side figure.
 - **Fit.** A proposal that fails only on layout gets lighter forms tried in turn. Notes are box subs, step notes, side notes,
   panel notes and link labels:
@@ -236,5 +236,5 @@ python3 tests/deck/run.py --unit     # node and python only
 - **Short figures.** A short main figure with nothing to pack beside it is centered in a tall frame, with paper above and
   below it.
 - **Figures that find no place.** A figure that fits neither the side column nor the main composite is listed in
-  `<out>_deck.left.json` and printed. It is not drawn, and the cut list (which the generic check reads) stays clean. The review
+  `<out>_deck.left.json` and printed. It is not drawn, and the cut list (which the document check reads) stays clean. The review
   step's side-room check keeps this rare.

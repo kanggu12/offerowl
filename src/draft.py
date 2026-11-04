@@ -12,7 +12,7 @@ The other tasks (jd, translate, figures) are described below.
 
 The LLM suggestion steps: posting analysis, translation and portfolio figure suggestions.
 
-They serve the generic path only (anyone's profile).
+They serve the builders only (anyone's profile).
 - The input profile is never overwritten. A task writes a new profile with the suggestions applied (<name>.<task>.json)
   and a record of the suggestions (output/_draft/<name>.<task>.json)
 - Every suggestion is filtered with the rules of src/factcheck.py: numbers (with units) and number words that the
@@ -415,7 +415,7 @@ FIG_PROMPT = ("Evidence about one project:\n<<<\n{ev}\n>>>\n\n"
 
 
 def check_figure(f, ev: str, style: dict | None = None) -> list:
-    """Checks figure data: the same shape rules as checkFigure in generic_deck.js, plus a check of every text and value against the evidence"""
+    """Checks figure data: the same shape rules as checkFigure in deck_slides.js, plus a check of every text and value against the evidence"""
     if not isinstance(f, dict) or f.get("type") not in ("flow", "compare", "layers"):
         return ["모르는 그림 종류"]
     rows = f.get("steps") if f["type"] == "flow" else f.get("rows")
