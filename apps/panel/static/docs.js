@@ -252,7 +252,8 @@ function docBody(m, j) {                                                        
       S.agent.state !== "ready" ? band("agent_unavailable") : h("button", { class: "btn primary", onclick: () => tailorJob(j.id), text: t("Tailor this job") })));
     drawCover(c, m, body); return body;                                             // the letter
   }
-  return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("The deck is made with the PDFs") }),  // the deck has no live canvas yet
+  if (drawShots("deck", body)) return body;                                         // the deck has no live canvas: its slides as printed, once there are any
+  return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("The deck is made with the PDFs") }),  // none yet
     h("p", { text: t("Its slides come from the same profile. Make the PDFs to see them, then switch to Typeset PDF.") }),
     h("button", { class: "btn", onclick: () => { UI.mode = "typeset"; makePdfs(); }, text: t("Make PDFs") })));
 }
