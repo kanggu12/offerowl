@@ -140,6 +140,7 @@ RESUME_DEFAULTS = {  # every option has a default, so a style pack may leave the
     "intro_chars": {"ko": 170}, "intro_words": {"en": 48},  # the introduction
     "card_chars": {"ko": 70}, "card_words": {"en": 20},  # one overview card
     "stat_chars": {"ko": 9}, "stat_words": {"en": 3},  # a proof tile's value on the deck's cover: one line of a quarter of the name panel
+    "stat_en_chars": 16,  # and in English its letters too: three long words would still run past the tile
     "stat_note_chars": {"ko": 30}, "stat_note_words": {"en": 9},  # the note under it: three short lines
     "focus_chars": {"ko": 42}, "focus_words": {"en": 12},  # a focus column's line on the cover
     "row_chars": {"ko": 60}, "row_words": {"en": 18},  # one row of a selected-project card
@@ -367,6 +368,9 @@ def text_issues(text: str, lang: str, ids: list, names: dict, ctx: Ctx, *, kind:
     bad += style_issues(text, lang, kind, ctx.style)  # wording
     if limit and length_of(text, lang) > limit:  # longer than the part allows
         bad.append(issue("too_long", detail=f"{length_of(text, lang)} > {limit}"))  # the part's own limit
+    room = ctx.style["resume"].get("stat_en_chars", 16)  # a proof tile's letters in English
+    if kind == "stat" and lang == "en" and len(plain) > room:  # few words can still run past the tile
+        bad.append(issue("too_long", detail=f"{len(plain)} letters > {room}"))  # shortened in the repair round, or left out
     found = re.findall(r"==(.+?)==", text)  # highlighted phrases
     if not marks[0] <= len(found) <= marks[1] or text.count("==") % 2:  # too many, too few, or one left open
         bad.append(issue("highlight", detail=f"{len(found)} (allowed {marks[0]} to {marks[1]})"))  # the part decides how many highlights it takes
@@ -763,7 +767,7 @@ KIND_WORDS = {"item": "a sentence of a work-history item", "title": "a project t
               "desc": "the company line of a role", "headline": "the headline", "intro": "the introduction",
               "card": "an overview card", "row": "a row of a selected-project card", "competency": "a core competency",
               "about": "a sentence of the about me", "motivation": "a sentence of the motivation",
-              "deck": "a line of the portfolio deck's opening slides"}  # what each kind is, for the repair request
+              "deck": "a line of the portfolio deck's opening slides", "stat": "a proof tile's value on the deck's cover"}  # what each kind is, for the repair request
 
 
 # the stages
@@ -945,7 +949,7 @@ def stage_deck(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     roles = [u["id"] for u in ctx.U["ko"]["units"] if u["kind"] == "role"]  # every role's head, for the contents and the glance
     prompt = prompt_text("write_deck", target=target_text(posting), rules=rules_text(ctx.style), items=items_listing(view),  # the deck template
                          evidence=cited_listing(ctx, view, roles) + "\n" + loose_listing(ctx), ko_style=ko_style(ctx.style),  # the items' blocks, the role heads and the loose rows
-                         stat_ko=per_lang(R["stat_chars"], "ko", 9), stat_en=per_lang(R["stat_words"], "en", 3),  # a tile's value
+                         stat_ko=per_lang(R["stat_chars"], "ko", 9), stat_en=per_lang(R["stat_words"], "en", 3), stat_en_chars=R["stat_en_chars"],  # a tile's value
                          note_ko=per_lang(R["stat_note_chars"], "ko", 30), note_en=per_lang(R["stat_note_words"], "en", 9),  # the note under it
                          focus_ko=per_lang(R["focus_chars"], "ko", 42), focus_en=per_lang(R["focus_words"], "en", 12),  # a column's line
                          card_ko=per_lang(R["card_chars"], "ko", 70), card_en=per_lang(R["card_words"], "en", 20))  # the lines over the overview slides
@@ -955,9 +959,9 @@ def stage_deck(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     for key, head in (("stats", "value"), ("focus", "title")):  # the tiles and the columns
         for c in [c for c in C.as_list(got.get(key)) if isinstance(c, dict)][:4]:  # four at most
             i = len(out[key])  # its position, which keys its texts
-            out[key].append({"head": dr.add(f"summary.{key}.{i}.{head}", "short", {**bilingual(c.get(head), dr.langs), "names": names_of(c.get(head))},  # its head rests on its line's ids
-                                            limit_key="stat" if key == "stats" else "title", ev=ids_of(c)),  # a tile's value is short, a column's title as a title
-                             "text": dr.add(f"summary.{key}.{i}.text", "deck", c, limit_key="stat_note" if key == "stats" else "focus")})  # its line
+            head_es = dr.add(f"summary.{key}.{i}.{head}", "stat" if key == "stats" else "short", {**bilingual(c.get(head), dr.langs), "names": names_of(c.get(head))},  # its head rests on its line's ids
+                             limit_key="stat" if key == "stats" else "title", ev=ids_of(c))  # a tile's value is short, a column's title as a title
+            out[key].append({"head": head_es, "text": dr.add(f"summary.{key}.{i}.text", "deck", c, limit_key="stat_note" if key == "stats" else "focus")})  # its line
     for key in ("contents", "glance"):  # the two lines over the overview slides
         if isinstance(got.get(key), dict):  # written
             out[key] = dr.add(f"summary.{key}", "deck", got[key], limit_key="card")  # as long as a card
@@ -1273,7 +1277,9 @@ def kind_of(at: str) -> str:
     """The part kind of a field key."""
     if at.startswith("project.") and at.endswith(".summary"):  # an item's sentences
         return "item"
-    if at.endswith((".title", ".name", ".short", ".value")):  # names of things, and a proof tile's value
+    if at.endswith(".value"):  # a proof tile's value on the deck's cover
+        return "stat"
+    if at.endswith((".title", ".name", ".short")):  # names of things
         return "title"
     for prefix, kind in (("summary.headline", "headline"), ("summary.intro", "intro"), ("summary.cards.target", "target"), ("summary.cards", "card"),  # the longest prefix first: the target card before the other cards
                          ("summary.highlights", "row"), ("competencies", "competency"), ("about", "about"),  # the selected projects' rows, competencies, about me

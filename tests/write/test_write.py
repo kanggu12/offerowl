@@ -147,6 +147,10 @@ class DraftTests(unittest.TestCase):  # draft() with the stand-in
         long["stats"][0]["value"] = {"ko": "한 서버의 분석 플랫폼을 이관", "en": "Moved the whole analytics platform"}  # too long for a tile
         new2, _, _ = run_draft(style=W.load_style(None), **{"write-deck": long})  # drafted again
         self.assertNotIn("한 서버의 분석 플랫폼을 이관", json.dumps(new2["summary"].get("stats"), ensure_ascii=False))  # the stand-in cannot shorten it, so it is left out
+        wide = copy.deepcopy(standin.DECK)  # an English value of few words but many letters
+        wide["stats"][0]["value"] = {"ko": "플랫폼 이관", "en": "Active-Standby failover"}  # 23 letters, past a tile
+        new3, _, _ = run_draft(style=W.load_style(None), **{"write-deck": wide})  # drafted again
+        self.assertNotIn("Active-Standby failover", json.dumps(new3["summary"].get("stats"), ensure_ascii=False))  # left out, since the stand-in cannot shorten it
 
     def test_without_a_posting_only_missing_parts_are_drafted(self):  # a run that fills gaps keeps what the person wrote
         prof = copy.deepcopy(LEDGER)  # a ledger with a written summary
