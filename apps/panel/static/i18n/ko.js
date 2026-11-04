@@ -168,6 +168,7 @@ CATALOGS.ko = {
   "{n} application": "지원 {n}건", "{n} fact": "사실 {n}개", "{n} fact found": "사실 {n}개를 찾음", "{n} sentence": "문장 {n}개",
   "Undo {n} change?": "바꾼 것 {n}개를 되돌릴까요?", "{n} sentence has no evidence. Fix it before exporting.": "근거 없는 문장 {n}개. 내보내기 전에 고치세요.",
   // what an action sends, and the lock of a submitted application
+  "Double-click a sentence of the resume to change it where it stands.": "이력서 문장을 두 번 누르면 그 자리에서 고칠 수 있습니다.",
   "Written by the agent": "에이전트가 씀", "Wrote the resume": "이력서를 씀", "Write the resume": "이력서 쓰기", "Write it again": "다시 쓰기",
   "Writing the resume from your evidence": "근거로 이력서를 쓰는 중",
   "Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.": "에이전트가 {at}에 씀: 글 {n}개, 검사에 걸려 고쳐 쓴 글 {r}개, 뺀 글 {d}개.",

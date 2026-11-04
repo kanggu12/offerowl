@@ -128,6 +128,7 @@
 .s.unsupported { text-decoration: underline wavy #c8102e; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }   /* stopped: no evidence */
 .s.edited { text-decoration: underline dotted #1a56c4; text-underline-offset: 3px; }   /* changed by you, still inside the evidence */
 .s:focus-visible { outline: 2px solid #1a56c4; outline-offset: 1px; }
+.s.typing { cursor: text; background: #fff; color: #111; outline: 2px solid #1a56c4; outline-offset: 2px; text-decoration: none; }   /* typed over where it stands */
 
 /* the typeset pages */
 .shots { display: grid; gap: 18px; justify-content: center; }

@@ -145,6 +145,17 @@ def links_of(draft: dict | None, lang: str) -> dict[str, dict]:
     return {plain(x.get("text")): x for x in (draft or {}).get("evidence") or [] if isinstance(x, dict) and x.get("lang") == lang}  # later ones win
 
 
+def link_for(links: dict[str, dict], text: str) -> dict | None:
+    """The link of a sentence as the canvas cut it. An introduction is one linked text of several sentences, so a sentence
+    may be a part of its link's words. Short words are no sign of that."""
+    words = plain(text)  # as compared
+    if words in links:  # the usual case
+        return links[words]  # exact
+    if len(words) < 12:  # a word or two could sit anywhere
+        return None  # not drafted
+    return next((x for k, x in links.items() if words in k), None)  # the longer text that holds it
+
+
 def spot(draft: dict, merged_profile: dict, sid: str, lang: str):
     """Where a sentence's words live in the stored draft: (container, key, sentence number or None), or None for a
     sentence the draft does not own."""
@@ -222,6 +233,9 @@ def put_sentence(draft: dict, merged_profile: dict, sid: str, lang: str, new: st
     link = own_link(draft, lang, before, sid, merged_profile)  # its link
     if link is not None:  # a drafted sentence keeps its evidence ids
         pieces = [x.replace("==", "") for x in cut(new)] if n is not None else [new.replace("==", "")]  # new words may be more than one sentence
+        if plain(link.get("text")) != plain(before):  # one sentence of a longer linked text: the rest of it stays
+            old_words = before.replace("==", "").strip()  # as the link holds it
+            pieces = [str(link.get("text")).replace(old_words, " ".join(pieces))]  # the new words in their place
         link["text"], link["edited"] = pieces[0] if pieces else "", True  # the same checks look at it again
         for more in pieces[1:]:  # the other sentences rest on the same ids
             draft.setdefault("evidence", []).append({**link, "text": more})  # the canvas finds each by its words
@@ -237,7 +251,8 @@ def own_link(draft: dict, lang: str, text: str, sid: str, merged_profile: dict) 
             field = f"project.{merged_profile['roles'][int(m.group(1))]['projects'][int(m.group(2))].get('id')}.summary"  # its field
         except (KeyError, IndexError, TypeError, AttributeError):  # a stale page
             field = "project."  # any project
-    same = [x for x in draft.get("evidence") or [] if isinstance(x, dict) and x.get("lang") == lang and plain(x.get("text")) == plain(text)]  # the same words
+    mine = [x for x in draft.get("evidence") or [] if isinstance(x, dict) and x.get("lang") == lang]  # this language's
+    same = [x for x in mine if plain(x.get("text")) == plain(text)] or [x for x in mine if len(plain(text)) >= 12 and plain(text) in plain(x.get("text"))]  # the same words, else the text that holds them
     return next((x for x in same if str(x.get("at") or "").startswith(field)), same[0] if same else None)  # its own field first
 
 

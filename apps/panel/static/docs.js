@@ -306,11 +306,47 @@ async function exportPdfs() {                                                   
   const r = await act("/api/v1/jobs/export", { job: ed.id, lang: docLang() });      // refused when a sentence lacks evidence
   if (r && r.exported) toast(r.exported.length ? t("On your Desktop: {names}", { names: r.exported.join(", ") }) : t("Make the PDFs first."));
 }
+let lastHit = { sid: "", at: 0 };                                                   // the last click on a sentence: the first click redraws the canvas, so a browser's own double click would lose its target
+function editInPlace(sid, tries = 12) {                                             // type over a sentence where it stands on the page
+  const rec = sentenceOf(sid), el = document.querySelector(`#canvas .s[data-sid="${CSS.escape(sid)}"]`);  // its record and its words on the page
+  if (!rec || sid.startsWith("cover.")) return;                                     // only the resume's sentences can be changed
+  if (rec.locked) { toast(errorInfo("locked").msg); return; }                       // said plainly
+  if (!el) { if (tries) setTimeout(() => editInPlace(sid, tries - 1), 50); return; }  // the pages are still being laid out
+  UI.inplace = sid;                                                                 // the canvas is not redrawn under the caret
+  el.textContent = rec.text;                                                        // the words with their == marks, as the inspector's form has them
+  el.setAttribute("contenteditable", "plaintext-only");                             // plain words only, nothing pasted with its own style
+  el.classList.add("typing");                                                       // it looks like a field
+  el.focus();                                                                       // the keyboard goes here
+  const range = document.createRange(); range.selectNodeContents(el);               // every word of it
+  const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);    // selected, ready to be typed over
+  const finish = async (save) => {                                                  // Enter or leaving the sentence saves, Esc puts it back
+    if (UI.inplace !== sid) return;                                                 // already finished
+    UI.inplace = null;                                                              // the canvas may be redrawn again
+    const text = el.textContent.trim();                                             // the new words
+    el.removeAttribute("contenteditable");                                          // a sentence again
+    UI.sel = sid;                                                                   // saveSentence writes the selected sentence
+    if (save && text && text !== rec.text) await saveSentence(text);                // checked against the evidence there
+    $("canvas")._key = null; render();                                              // drawn from the model again
+  };
+  el.addEventListener("keydown", (e) => {                                           // the keys that end the typing
+    e.stopPropagation();                                                            // the page's own keys wait
+    if (e.key === "Enter") { e.preventDefault(); el.blur(); }                       // saved through blur, once
+    if (e.key === "Escape") { e.preventDefault(); finish(false).then(() => {}); }   // put back
+  });
+  el.addEventListener("blur", () => finish(true), { once: true });                  // leaving it saves
+}
 document.addEventListener("click", (e) => {                                         // a sentence on the canvas
   const s = e.target.closest && e.target.closest(".s[data-sid]");                   // the sentence clicked
-  if (s) { e.preventDefault(); select(s.dataset.sid); }                             // its evidence
+  if (!s || s.isContentEditable) return;                                            // elsewhere, or moving the caret inside the sentence being typed
+  e.preventDefault();                                                               // no text selection jump
+  const sid = s.dataset.sid, again = lastHit.sid === sid && Date.now() - lastHit.at < 450;  // the second click of a double click
+  lastHit = { sid, at: Date.now() };                                                // remembered
+  select(sid);                                                                      // its evidence
+  if (again) editInPlace(sid);                                                      // and the words, where they stand
 });
 document.addEventListener("keydown", (e) => {                                       // Enter or Space on a sentence
   const s = e.target.closest && e.target.closest(".s[data-sid]");                   // the focused sentence
-  if (s && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(s.dataset.sid); }  // as a click
+  if (!s || s.isContentEditable) return;                                            // elsewhere, or typing in it
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(s.dataset.sid); }  // as a click
+  if (e.key === "F2") { e.preventDefault(); select(s.dataset.sid); editInPlace(s.dataset.sid); }  // as a double click
 });

@@ -118,7 +118,8 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
 - Every sentence is a key. A click (or Enter) opens its evidence in the inspector: the source's own words in a note
   box with the sentence's words on the highlighter, the company and project it belongs to, and the name of the file it
   came from. The person's own words ("Your details") say so.
-- **Edit**: new words go into the fact the sentence rests on (one undo step). They are checked at once with
+- **Edit**, or a double click or F2 on the sentence to type over it where it stands (Enter saves, Esc puts it back): new words go into the
+  fact the sentence rests on, or into the draft that wrote it (one undo step). They are checked at once with
   src/factcheck.py: a number, a tool, a counted word or a company that the evidence does not hold, or a claim stronger
   than the evidence ("led" where it says "helped"), marks the sentence.
 - **Regenerate from the evidence**: the agent writes new words from that evidence alone, and they are used only when
@@ -220,7 +221,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   regenerating a sentence through src/llm.py; the safety rules; the in-process client; the schemas against the
   examples and against planted problems; the Korean table.
 - `walk.py` drives Chromium. It times the first run (welcome, language, the agent off, the example's file, the first
-  resume), then measures 29 states (every step of the first run, the resume, a selected sentence, an edit and an
+  resume), then measures 30 states (every step of the first run, the resume, a selected sentence, an edit and an
   unsupported sentence, the profile, a fact being edited and one being typed in, the job form, the fit, the tailored job, the resume for
   the job, the cover letter without an agent, the typeset view without a PDF, the interview board and its scripts,
   the tracker's board and timeline, each inspector tab, the menu, and the agent on through the stand-in) at 2560x1440,
@@ -236,7 +237,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
 
   The audit first runs on a page with one planted defect of each kind and stops when it misses one. The last lines
   read `first run: N s from the welcome to the first resume preview (backend none)` and
-  `walk: 29 states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0`. It keeps
+  `walk: 30 states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0`. It keeps
   `report.json` and one screenshot per view in the output folder.
 - `--check` starts the server with the stand-in agent (`OFFEROWL_PANEL_AGENT=standin`) on a free port. It fetches
   `/health` and the page, adds a small text file, lets the stand-in read it through src/ingest.py, and stops. It prints

@@ -116,8 +116,12 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
         if r.get("org") and flat(r["org"]) not in ft:
             bad.append(t("no_role", name=r["org"]))
         for p in r.get("projects", []):
-            if flat(p.get("title")) not in ft:
-                bad.append(t("no_project", name=p.get("title")))
+            if p.get("resume") is False:  # a draft left it off the resume on purpose
+                continue  # kept in the profile for the deck
+            title = p.get("title")  # a text, or one per language in a drafted profile
+            names = [x for x in title.values() if isinstance(x, str)] if isinstance(title, dict) else [title or ""]  # every spelling it has
+            if not any(flat(x) in ft for x in names):  # the edition prints one of them
+                bad.append(t("no_project", name=names[0] if names else ""))
     pages = text.count("\f")
     if pages > max_pages:
         bad.append(t("too_long", pages=pages, limit=max_pages))

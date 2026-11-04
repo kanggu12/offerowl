@@ -320,6 +320,15 @@ def main() -> int:  # 0 only when nothing was found
             w.settle(800)  # the new sentences are laid out
             page.evaluate("const m = resumeModel(); select(Object.keys(m.sentences).find((k) => m.sentences[k].drafted && k.includes('.projects.')))"); w.settle()  # a sentence it wrote
             w.shoot("documents_drafted")  # the draft, with who wrote the sentence and what it cites
+            page.evaluate("editInPlace(UI.sel)"); w.settle()  # the same sentence, typed over on the page
+            w.shoot("documents_edit_in_place")  # the words with their marks, where they stand
+            page.keyboard.press("Escape"); w.settle()  # put back
+            page.evaluate("editInPlace(UI.sel)"); w.settle()  # again, this time to save
+            page.keyboard.type("Moved the service and cut 97% of the wait")  # typed over the selected words
+            page.keyboard.press("Enter")  # saved
+            w.wait("((sentenceOf(UI.sel) || {}).text || '').startsWith('Moved the service and cut 97%') && sentenceOf(UI.sel).state === 'unsupported'", 20)  # checked: the evidence has no such number
+            w.api("/api/v1/undo", {})  # back
+            w.wait("(sentenceOf(UI.sel) || {}).state === 'ok'", 20)  # one undo step
             browser.close()  # the browser ends before the panel
     finally:  # always, even after a failure
         srv.terminate()  # the panel stops

@@ -8,6 +8,7 @@ import shutil  # temporary folders
 import sys  # the import path
 import tempfile  # a data folder per class
 import unittest  # the runner
+from unittest import mock  # no PDF for the check's rule
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
@@ -132,6 +133,36 @@ class Draft(unittest.TestCase):
         prof = json.loads((out / "profile.json").read_text(encoding="utf-8"))  # the edition's profile
         self.assertEqual(self.stored()["summary"]["headline"], prof["summary"]["headline"])  # the draft's sentences
         self.assertEqual("서윤", prof["person"]["name"][-2:])  # the facts' name
+
+    def test_the_document_check_reads_a_drafted_profile(self):
+        self.write()  # written
+        out = self.c.api.tasks.edition_inputs(GENERAL, "ko")  # the edition's inputs
+        prof = json.loads((out / "profile.json").read_text(encoding="utf-8"))  # titles as language pairs
+        sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
+        import check_documents as CD  # the check every edition goes through
+        printed = []  # what the PDF would hold: the titles of the printed projects, in Korean
+        for r in prof["roles"]:  # each role
+            printed.append(r["org"])  # its name
+            printed += [p["title"]["ko"] if isinstance(p["title"], dict) else p["title"] for p in r["projects"] if p.get("resume") is not False]  # its printed projects
+        with mock.patch.object(CD.P, "text", return_value="\n".join(printed)), mock.patch.object(CD.CR, "footer_clearance", return_value=[]), \
+                mock.patch.object(CD.CR, "number_unit_split", return_value=[]):  # no PDF needed for this rule
+            bad = CD.check_resume(prof, "x.pdf", "default", 3)  # the same call the build makes
+        self.assertEqual([], [x for x in bad if "project" in x.lower() or "프로젝트" in x])  # every printed project was found, and a left-out one is not asked for
+
+    def test_a_sentence_of_a_longer_linked_text_has_its_evidence(self):
+        self.write()  # written
+        d = self.stored()  # the stored draft
+        for x in d["evidence"]:  # the introduction's link
+            if x["at"] == "summary.intro" and x["lang"] == "ko":  # one text
+                x["text"] = "첫 문장은 사실 그대로 적었습니다. 둘째 문장도 사실 그대로 적었습니다."  # two sentences under one link
+        d["summary"]["intro"]["ko"] = "첫 문장은 사실 그대로 적었습니다. 둘째 문장도 사실 그대로 적었습니다."  # as an agent writes an introduction
+        (self.tmp / "workspace" / "jobs" / GENERAL / "draft.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")  # saved
+        m = self.resume()  # the canvas
+        self.assertTrue(m["sentences"]["summary.intro.s1"].get("drafted"), m["sentences"]["summary.intro.s1"])  # the second sentence is the draft's too
+        got = self.c.post("/api/v1/sentences/edit", {"sid": "summary.intro.s1", "text": "둘째 문장을 고쳐 적었습니다.", "lang": "ko", "job": GENERAL})["sentence"]  # one of the two
+        self.assertEqual("둘째 문장을 고쳐 적었습니다.", got["text"])  # changed
+        self.assertTrue(self.resume()["sentences"]["summary.intro.s0"].get("drafted"))  # the first still has its link
+        self.assertIn("첫 문장은 사실 그대로 적었습니다.", self.stored()["summary"]["intro"]["ko"])  # and its words
 
     def test_no_agent_writes_nothing(self):
         os.environ.pop("OFFEROWL_PANEL_AGENT", None)  # the stand-in off

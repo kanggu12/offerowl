@@ -34,7 +34,7 @@
   },
   {
    "kind": "interview",
-   "seconds": 0.6,
+   "seconds": 0.5,
    "files": [
     "cue_cards.html",
     "cue_cards.pdf"
@@ -45,7 +45,7 @@
  ],
  "kinds": 4,
  "files": 7,
- "seconds": 11.6,
- "check": "일반 경로 검사: 이력서와 덱 통과 (문체 묶음 default)",
+ "seconds": 11.5,
+ "check": "Document check: resume and deck passed (style pack default)",
  "check_exit": 0
 }

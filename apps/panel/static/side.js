@@ -32,7 +32,8 @@ function inspEvidence() {                                                       
   const counts = (m && m.counts) || {};                                             // its totals
   const rec = UI.sel ? sentenceOf(UI.sel) : null;                                   // the selected sentence
   if (!rec) return [h("div", { class: "ins-sec" }, h("h3", { text: t("Click a sentence to see its evidence") }),
-    h("p", { class: "hint", text: t("Every sentence on the canvas rests on a fact from your files. The evidence shows the source's own words and the file they came from.") })),
+    h("p", { class: "hint", text: t("Every sentence on the canvas rests on a fact from your files. The evidence shows the source's own words and the file they came from.") }),
+    h("p", { class: "hint", text: t("Double-click a sentence of the resume to change it where it stands.") })),
     m && m.draft && m.draft.counts && m.draft.at ? h("div", { class: "ins-sec" }, h("p", { class: "hint", text: t("Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.", { at: m.draft.at, n: m.draft.counts.written || 0, r: m.draft.counts.rewritten || 0, d: m.draft.counts.dropped || 0 }) }),
       agentOn() && edition() ? h("div", {}, h("button", { class: "btn small", onclick: () => writeResume(edition().id), text: t("Write it again") })) : null) : null,
     m && m.counts ? h("dl", { class: "kv" }, h("dt", { text: t("Sentences") }), h("dd", { text: String(counts.sentences) }),

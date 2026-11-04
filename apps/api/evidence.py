@@ -327,7 +327,7 @@ class Resume:
     def add(self, sid: str, text: str) -> str:
         """Register one sentence with its evidence and state. Returns its id."""
         text = str(text or "").strip()  # as printed
-        link = self.links.get(drafts.plain(text))  # a sentence the draft wrote
+        link = drafts.link_for(self.links, text)  # a sentence the draft wrote
         if link is not None:  # its evidence is what it cited
             return self.add_drafted(sid, text, link)  # registered
         ev, kind = self.evidence_of(sid)  # its facts

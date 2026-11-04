@@ -96,7 +96,7 @@ If you change a fact afterwards, the canvas says so and marks the sentences that
 **Click any sentence** of the resume or the letter to see its evidence on the right: the source's own words, the project and the file.
 A resume sentence also has three buttons:
 
-- **Edit**: your words go into the fact the sentence rests on, and they are checked at once. A number, tool or company the evidence
+- **Edit**, or double-click the sentence to type over it where it stands: your words are checked at once. A number, tool or company the evidence
   does not hold, or "led" where it says "helped", marks the sentence.
 - **Regenerate from the evidence**: the agent writes new words from that evidence alone, and they are kept only if they pass the same
   checks.

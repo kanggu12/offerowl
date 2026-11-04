@@ -78,6 +78,7 @@ function paneKey(name) {                                                        
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed
   const key = paneKey(name);                                                        // what it would show
   if (el._key === key) return;                                                      // the same: typing and focus stay
+  if (UI.inplace && el.id === "canvas") return;                                     // a sentence is being typed on the page: drawn again when it ends
   const focus = document.activeElement && el.contains(document.activeElement) ? keyOf(document.activeElement) : null;  // where the keyboard was
   const scroll = el.scrollTop;                                                      // where a scrolling pane was
   fn(el);                                                                           // drawn
