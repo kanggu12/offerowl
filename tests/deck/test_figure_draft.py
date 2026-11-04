@@ -242,6 +242,9 @@ def main():  # every check in order; the exit code for run.py
         ok("prune keeps figures that pass", gone == [] or all(g[0] != "a1" for g in gone), str(gone))
     ok("prune keeps a figure that passes", pruned["roles"][0]["projects"][0].get("figure") == GOOD)  # a1's figure stays
     ok("prune does not change its input", old["roles"][0]["projects"][2]["figure"] == crossing)  # the caller's profile stays
+    simple = json.loads((ROOT / "examples" / "sample_ko.json").read_text(encoding="utf-8"))  # the example: flow, compare and layers figures
+    kept, gone2 = FD.prune(simple)  # none of them is the library's to judge
+    ok("prune leaves the deck's simple templates alone", gone2 == [], str(gone2))
     print(f"figure draft tests: {PASS[0]} passed, {FAIL[0]} failed")  # the summary line run.py reads
     return 1 if FAIL[0] else 0  # any failure fails the run
 

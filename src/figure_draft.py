@@ -294,16 +294,21 @@ def side_rooms(prof: dict) -> dict:
 
 def prune(prof: dict, langs: list | None = None, only=None) -> tuple:
     """The profile without the figures whose drawing today's checks turn down at their slot (a figure drawn before a check was
-    added, or after its slide changed): a page's first figure is drawn at the main size, the others at the side size. Returns
-    (new profile, [(project id, page, caption)] taken out). A later propose() asks again for the gaps this leaves."""
+    added, or after its slide changed): a page's first figure is drawn at the main size, a later side-type figure at the side
+    size. A figure of the deck's simple templates (flow, compare, layers) is not the library's to draw, and a later figure of
+    another type joins the main one as a panel on the slide: neither is judged here. Returns (new profile, [(project id, page,
+    caption)] taken out). A later propose() asks again for the gaps this leaves."""
     new = copy.deepcopy(prof)  # the input is never changed
     langs = langs or profile_langs(new)  # every language the deck prints
+    lib = set(catalog())  # the types the library draws and audits
     spots, items = [], []  # (project, page, figure) of every figure, and what check_drawing draws
     for _w, _c, p in deck_projects(new):  # every deck project
         if only and p.get("id") not in only:  # a run limited to some projects
             continue
         for k, figs in enumerate(figures_of(p)):  # page by page
             for i, f in enumerate(figs):  # the main figure first
+                if not isinstance(f, dict) or f.get("type") not in lib or (i > 0 and f.get("type") not in SIDE_TYPES):  # not drawn where this would draw it
+                    continue  # the deck's own probe judges it on the printed slide
                 spots.append((p, k, f))  # where it is
                 items += [(f, "main" if i == 0 else "side", lang) for lang in langs]  # drawn in every language
     if not items:  # nothing drawn yet
