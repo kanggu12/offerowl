@@ -225,6 +225,23 @@ def main():  # every check in order; the exit code for run.py
         ok("command line apply", r3.returncode == 0 and "2 figure(s) added" in r3.stdout and newp["roles"][0]["projects"][0].get("figures"), r3.stdout[-300:])
         r4 = run("apply", str(t / "p.figures.json"), str(t / "p.json"), "--out", str(t / "p.json"))  # --out naming the input itself
         ok("apply never overwrites its input", r4.returncode == 1)  # refused with exit 1
+    # Figures drawn before a check existed: prune takes out the ones today's checks turn down, and keeps the rest
+    crossing = {"type": "architecture", "caption": {"ko": "**교차**", "en": "**Crossing**"},  # two arrows that cross between the second and third zones
+                "zones": [{"title": {"ko": "가", "en": "A"}, "nodes": [{"id": "a", "title": {"ko": "가", "en": "A"}}]},
+                          {"title": {"ko": "나", "en": "B"}, "nodes": [{"id": "b1", "title": {"ko": "나1", "en": "B1"}}, {"id": "b2", "title": {"ko": "나2", "en": "B2"}}]},
+                          {"title": {"ko": "다", "en": "C"}, "nodes": [{"id": "c1", "title": {"ko": "다1", "en": "C1"}}, {"id": "c2", "title": {"ko": "다2", "en": "C2"}}]}],
+                "links": [["a", "b1"], ["b1", "c2"], ["b2", "c1"]]}
+    old = copy.deepcopy(PROFILE)  # a profile whose a1 has a good figure and a3 a crossing one
+    old["roles"][0]["projects"][0]["figure"] = GOOD  # a figure that passes
+    old["roles"][0]["projects"][2]["figure"] = crossing  # one that does not, today
+    pruned, gone = FD.prune(old)  # today's checks over every figure
+    drawn = FD.check_drawing([(crossing, "main", "en")])[0]  # the crossing figure alone
+    if drawn.get("issues"):  # the library drew the links across each other
+        ok("prune takes out a figure today's checks turn down", [g[0] for g in gone] == ["a3"] and crossing not in FD.figures_of(pruned["roles"][0]["projects"][2])[0], str(gone))  # its other figure takes the main slot
+    else:  # the library routed them apart: nothing to take out
+        ok("prune keeps figures that pass", gone == [] or all(g[0] != "a1" for g in gone), str(gone))
+    ok("prune keeps a figure that passes", pruned["roles"][0]["projects"][0].get("figure") == GOOD)  # a1's figure stays
+    ok("prune does not change its input", old["roles"][0]["projects"][2]["figure"] == crossing)  # the caller's profile stays
     print(f"figure draft tests: {PASS[0]} passed, {FAIL[0]} failed")  # the summary line run.py reads
     return 1 if FAIL[0] else 0  # any failure fails the run
 

@@ -292,6 +292,40 @@ def side_rooms(prof: dict) -> dict:
     return out  # rooms per project
 
 
+def prune(prof: dict, langs: list | None = None, only=None) -> tuple:
+    """The profile without the figures whose drawing today's checks turn down at their slot (a figure drawn before a check was
+    added, or after its slide changed): a page's first figure is drawn at the main size, the others at the side size. Returns
+    (new profile, [(project id, page, caption)] taken out). A later propose() asks again for the gaps this leaves."""
+    new = copy.deepcopy(prof)  # the input is never changed
+    langs = langs or profile_langs(new)  # every language the deck prints
+    spots, items = [], []  # (project, page, figure) of every figure, and what check_drawing draws
+    for _w, _c, p in deck_projects(new):  # every deck project
+        if only and p.get("id") not in only:  # a run limited to some projects
+            continue
+        for k, figs in enumerate(figures_of(p)):  # page by page
+            for i, f in enumerate(figs):  # the main figure first
+                spots.append((p, k, f))  # where it is
+                items += [(f, "main" if i == 0 else "side", lang) for lang in langs]  # drawn in every language
+    if not items:  # nothing drawn yet
+        return new, []
+    drawn, per = check_drawing(items), len(langs)  # one node run; drawings per figure
+    bad, gone = set(), []  # the figures turned down, and their record
+    for n, (p, k, f) in enumerate(spots):  # each figure
+        if any(d.get("error") or d.get("issues") or d.get("cut") for d in drawn[n * per:(n + 1) * per]):  # the review would flag it today
+            bad.add(id(f))  # turned down
+            gone.append((p.get("id"), k, re.sub(r"[*]", "", str(pick(f.get("caption"), langs[0]) or f.get("type")))[:40]))  # named for the record
+    for p, k in {(id(p), k): (p, k) for p, k, f in spots if id(f) in bad}.values():  # each page that loses a figure
+        page = (p.get("pages") or [p])[k]  # the page
+        keep = [f for f in figures_of(p)[k] if id(f) not in bad]  # the figures that stay, in slot order
+        page.pop("figure", None)  # laid out again
+        page.pop("figures", None)
+        if keep:  # the first one takes the main slot
+            page["figure"] = keep[0]
+        if keep[1:]:  # the others follow
+            page["figures"] = keep[1:]
+    return new, gone
+
+
 def check_drawing(items: list) -> list:
     """Draw every (figure, slot or (width, height), lang) with the library; per item {ok, issues, cut, error} (one node run for all)"""
     size = lambda slot: SLOTS[slot] if isinstance(slot, str) else slot  # noqa: E731  a slot name or an explicit size

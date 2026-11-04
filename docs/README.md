@@ -95,7 +95,7 @@ If you change a fact afterwards, the canvas says so and marks the sentences that
 
 The deck uses the same sentences: a slide for each printed project, with what you were responsible for on top and what you did and what came of
 it as cards. On the **Portfolio deck** tab, **Draw the figures** has the agent draw figures for those slides from each project's evidence, and a
-figure that says what the evidence does not is left out.
+figure that says what the evidence does not is left out. Drawing again replaces the figures today's checks turn down and keeps the rest.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">

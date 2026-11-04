@@ -280,6 +280,7 @@ class Tasks:
         with self.model_lock:  # one model task at a time
             if self.backend() == "none":  # no agent: the slides keep their cards
                 return {"state": "needs_agent"}  # the page offers to turn it on
+            now, gone = FD.prune(now, langs, only=printed)  # figures today's checks turn down go first, so their places are asked for again
             doc = FD.propose(now, only=printed, langs=langs, max_calls=FIGURE_CALLS, ask=self.figure_ask)  # the proposals, each checked
             if any(f["status"] != "ok" for e in doc["projects"] for f in e["figures"]):  # one came back with a finding
                 doc = FD.repair(doc, now, ask=self.figure_ask)  # one more call with the findings
@@ -291,13 +292,17 @@ class Tasks:
         by_id = {p.get("id"): p for r in new.get("roles") or [] for p in r.get("projects") or [] if isinstance(p, dict)}  # the projects with their figures
         for r in d.get("roles") or []:  # the stored draft's roles
             for p in r.get("projects") or [] if isinstance(r, dict) else []:  # and projects
-                got = by_id.get(p.get("id")) if isinstance(p, dict) else None  # the same project
-                for k in D.FIGURE_KEYS:  # what the step adds
-                    if got and got.get(k):  # drawn
+                got = by_id.get(p.get("id")) if isinstance(p, dict) and p.get("id") in printed else None  # the same project, when this run looked at it
+                if got is None:  # a project off the resume keeps what it has
+                    continue
+                for k in D.FIGURE_KEYS:  # what the step adds or took out
+                    if got.get(k):  # drawn
                         p[k] = got[k]  # kept with the draft
+                    else:  # none left
+                        p.pop(k, None)  # a figure the checks turned down does not come back
         total = sum(len(e["figures"]) for e in doc["projects"])  # every proposal
         record = read_json(self.ws.job_dir(owner) / "draft.record.json", {}) or {}  # what the draft's run did
-        record["figures"] = {"added": added, "left_out": total - added, "calls": doc.get("calls", 0)}  # and this one
+        record["figures"] = {"added": added, "left_out": total - added, "calls": doc.get("calls", 0), "replaced": len(gone)}  # and this one
         with self.ws.change({"code": "undo_figures"}, D.files(owner)):  # one undo step
             write_json(self.ws.job_dir(owner) / "draft.json", d)  # the draft with its figures
             write_json(self.ws.job_dir(owner) / "draft.record.json", record)  # what the page shows
