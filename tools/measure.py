@@ -71,7 +71,7 @@ def run(args: list, env: dict | None = None, timeout: int = 1800) -> subprocess.
     """A command of the engine, run from the repository root as the docs show it, in English, at a low priority."""
     full = ["nice", "-n", "15"] + args if shutil.which("nice") else args  # the measurement must not crowd out other work on the PC
     env = {**os.environ, "OFFEROWL_LANG": "en", "PYTHONDONTWRITEBYTECODE": "1", **(env or {})}  # English verdict lines, no .pyc files in the repository
-    return subprocess.run(full, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)  # output kept for the verdicts
+    return subprocess.run(full, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)  # output kept for the verdicts
 
 
 def last_line(text: str) -> str:
@@ -442,7 +442,7 @@ def first_run_once(pw) -> dict:
     for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_LLM"):  # nothing from the caller's shell may turn an agent on
         env.pop(k, None)
     srv = subprocess.Popen([sys.executable, str(ROOT / "apps" / "panel" / "server.py"), "--port", "0", "--data", str(data)],
-                           env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)  # its first printed line is the address
+                           env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")  # its first printed line is the address
     try:
         base = srv.stdout.readline().strip()  # the panel's address
         browser = pw.chromium.launch()  # headless: no window on the desktop
