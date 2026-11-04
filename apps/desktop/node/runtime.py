@@ -124,7 +124,7 @@ def node_version(program: Path) -> str:  # the check that the unpacked program s
     """What `program --version` prints (such as `v22.23.4`), or an empty string when it does not start."""
     flags = {"creationflags": CREATE_NO_WINDOW} if sys.platform == "win32" else {}  # no console window flashes up from the windowless app
     try:  # a program that cannot start (wrong system, noexec folder, quarantined by a virus scanner)
-        r = subprocess.run([str(program), "--version"], capture_output=True, text=True, timeout=90, env=clean_env(os.environ), **flags)  # a virus scanner can hold the first start for a while
+        r = subprocess.run([str(program), "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, env=clean_env(os.environ), **flags)  # a virus scanner can hold the first start for a while
     except (OSError, subprocess.SubprocessError):  # cannot be started, or hangs
         return ""  # the caller treats it as a failed unpack
     return r.stdout.strip() if r.returncode == 0 else ""  # only a clean exit counts

@@ -1988,7 +1988,7 @@ def in_container() -> bool:
 def sh(cmd: list[str]) -> subprocess.CompletedProcess:
     """Run a render tool: through ./run.sh on the host (LibreOffice and the fonts live in the container), directly inside it."""
     full = cmd if in_container() else [str(ROOT / "run.sh")] + cmd  # on the host the run.sh script starts the container; inside it the tool runs as it is
-    return subprocess.run(full, cwd=ROOT, capture_output=True, text=True)  # run from the repository root so relative paths like src/ work; output is captured for the caller to read
+    return subprocess.run(full, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")  # run from the repository root so relative paths like src/ work; output is captured for the caller to read
 
 
 def stage(path) -> str:
@@ -2029,7 +2029,7 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
         RH = resume.html_renderer()  # src/render_html/render.py
         def write(level):  # the DOCX at one density level, with the same writer the container runs
             w = subprocess.run([resume.node(), "src/cover_form.js", stage(profile_path), stage(cover_path),
-                                str(jobf.relative_to(ROOT)), "--density", str(level)], cwd=ROOT, capture_output=True, text=True)  # the writer runs on the host here
+                                str(jobf.relative_to(ROOT)), "--density", str(level)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")  # the writer runs on the host here
             return w.returncode, w.stdout[-1200:] + w.stderr[-1200:]  # the exit code and the tail of its output, for the error message
         res = RH.fit_pages(write, docx, pdf, max_pages=1)  # tighter spacing until one page, as the container script does
         if "error" in res or not pdf.exists():  # a failed write or print, or no PDF at all

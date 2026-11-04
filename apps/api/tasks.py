@@ -63,7 +63,7 @@ def desktop_dir() -> Path:
         except (OSError, AttributeError, ValueError):  # an old Windows or no shell32: fall back
             pass  # fall through to the usual place
     if sys.platform.startswith("linux") and shutil.which("xdg-user-dir"):  # a localized Desktop name
-        r = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True)  # the Desktop's name in the person's language
+        r = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True, encoding="utf-8", errors="replace")  # the Desktop's name in the person's language
         if r.returncode == 0 and r.stdout.strip():  # only a real answer counts
             return Path(r.stdout.strip())  # that folder
     return Path.home() / "Desktop"  # macOS and the rest
@@ -330,7 +330,7 @@ class Tasks:
         env = {**os.environ, "OFFEROWL_NET": "1"}  # run.sh opens the network for this alone
         direct = Path("/.dockerenv").exists() or (not shutil.which("docker") and shutil.which("npm"))  # inside the container, or no Docker but npm on this PC
         cmd = ["npm", "ci"] if direct else [str(ROOT / "run.sh"), "npm", "ci"]  # otherwise through the container
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env, timeout=900)  # npm ci
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=900)  # npm ci
         log.info("setup: %s", (r.stdout + r.stderr)[-2000:])  # its output, for the log only
         ok = r.returncode == 0 and (ROOT / "node_modules" / "docx").is_dir()  # really there
         self._set("setup", state="done" if ok else "error", step="", error=None if ok else {"code": "setup_failed"})  # done only when the library is really there

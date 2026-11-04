@@ -38,7 +38,7 @@ def available():
     """(installed, a short reason). Checked once by asking the worker's Python to import faster-whisper."""
     if _state["ok"] is None:  # first call
         try:
-            r = subprocess.run([python(), "-c", "import faster_whisper"], capture_output=True, text=True, timeout=60)  # import only, no model
+            r = subprocess.run([python(), "-c", "import faster_whisper"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)  # import only, no model
             _state["ok"] = r.returncode == 0  # installed or not
             _state["why"] = "faster-whisper" if _state["ok"] else "faster-whisper is not installed"  # what the page shows
         except (OSError, subprocess.TimeoutExpired) as e:  # the named Python is missing or hangs
@@ -64,7 +64,7 @@ def transcribe(audio, mime="", lang="en"):
         path.write_bytes(audio)  # as the browser sent it
         cmd = [python(), str(HERE), str(path), "--lang", lang]  # the worker
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT)  # one decode per process
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT)  # one decode per process
         except subprocess.TimeoutExpired:  # a stuck decode is given up
             return {"error": f"transcription took longer than {TIMEOUT} s", "code": "timeout"}
     try:

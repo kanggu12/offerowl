@@ -34,6 +34,7 @@ import sys  # frozen or not
 import tempfile  # the check's own data folder
 import threading  # log pumps and the watch loop
 import time  # waiting
+import traceback  # a report instead of the bootloader's dialog
 import urllib.request  # asking the server
 import webbrowser  # opening the panel
 import zipfile  # the DOCX the check reads
@@ -145,7 +146,7 @@ def run_script(argv: list[str]) -> int:  # the engine starts its helper scripts 
     sys.argv = [str(script), *argv[1:]]  # what the script sees as its own command line
     sys.path.insert(0, str(script.resolve().parent))  # the script's folder first, as python puts it
     runpy.run_path(str(script), run_name="__main__")  # a SystemExit raised by the script passes through with its code
-    return 0  # the script ended without raising
+    return 0  # the script ended without raising (main() turns an exception into a report and exit 1)
 
 
 class CappedLog:  # a PC left running for weeks must not fill its disk
@@ -196,6 +197,8 @@ def ui_lang() -> str:  # the message boxes speak the person's language
 
 # The message boxes in Korean, keyed by their English (the logs stay English)
 KO = {
+    "Offerowl stopped because of an error. The details are in the logs folder of {path}.":
+        "오류로 Offerowl이 멈췄습니다. 자세한 내용은 {path}의 logs 폴더에 있습니다.",
     # shown when another program holds the port
     "Another program is using the port Offerowl needs ({port}). Close that program, then start Offerowl again.":
         "다른 프로그램이 Offerowl이 쓰는 포트({port})를 쓰고 있습니다. 그 프로그램을 끈 뒤 Offerowl을 다시 켜세요.",
@@ -702,7 +705,28 @@ def check() -> int:  # run by build.py on the built file
 
 
 def main(argv: list[str] | None = None) -> int:  # the one entry for the app and a checkout
+    """Run the role the command line names. An exception ends in a report and exit 1: the windowless app would otherwise stop
+    at PyInstaller's own dialog and wait for a click, which for a helper process nobody can see means forever."""
     argv = list(sys.argv[1:] if argv is None else argv)  # a copy, so a caller's own list is never changed
+    try:  # every role below
+        return roles(argv)  # its exit code
+    except Exception:  # noqa: BLE001  whatever it was, it is reported and not left to the bootloader
+        report = traceback.format_exc()  # what happened
+        print(report, file=sys.stderr)  # for the program that started this one
+        helper = bool(argv) and (argv[0].lower().endswith(".py") or argv[0] in ("--serve", "--smoke", "--check"))  # a process with no person at its screen
+        try:  # the person's log, when the data folder can be written
+            log = CappedLog(data_dir() / "logs" / "app.log")
+            log.write(report.encode("utf-8"))
+            log.close()
+        except OSError:  # no log then: the exit code still says it failed
+            pass
+        if not helper:  # the app a person started: it says so once
+            tell(t("Offerowl stopped because of an error. The details are in the logs folder of {path}.", path=data_dir()))
+        return 1  # a failure, with no dialog of the bootloader's
+
+
+def roles(argv: list[str]) -> int:  # one process plays one of these
+    """The script interpreter, the server, the document check, the app's own check, or the app itself."""
     script = bool(argv) and not argv[0].startswith("-") and argv[0].lower().endswith(".py")  # started as `Offerowl script.py ...` by the engine
     for name, fd in (("stdout", 1), ("stderr", 2)):  # the two output streams
         if getattr(sys, name) is None:  # the Windows app is built with no console

@@ -106,7 +106,7 @@ def span(x):
 
 def load_profile(path, lang):
     """The normalized profile from src/profile_loader.js (the one loader every document uses)"""
-    r = subprocess.run(["node", str(ROOT / "src" / "profile_loader.js"), str(path), lang], capture_output=True, text=True)
+    r = subprocess.run(["node", str(ROOT / "src" / "profile_loader.js"), str(path), lang], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:  # a profile the loader rejects stops the figures with its reason
         raise SystemExit("profile: " + (r.stderr.strip().splitlines() or ["unreadable"])[-1])
     return json.loads(r.stdout)

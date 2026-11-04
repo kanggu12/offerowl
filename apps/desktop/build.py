@@ -100,7 +100,8 @@ def main(argv: list[str] | None = None) -> int:  # one command builds the app an
     # one file, no prompts, no stale cache
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--name", "Offerowl",
             "--distpath", str(DIST), "--workpath", str(WORK / "pyinstaller"), "--specpath", str(WORK),
-            "--paths", str(ROOT / "apps")]  # desktop.app is found from here
+            "--paths", str(ROOT / "apps"),  # desktop.app is found from here
+            "--python-option", "X utf8"]  # UTF-8 for files and pipes on every system: Korean Windows would read Node.js's output as cp949
     for source, dest in DATA:  # each data folder from the list above
         args += ["--add-data", f"{ROOT / source}{SEP}{dest}"]  # copied into the app at the same path
     if runtime:  # Node.js and its libraries travel as data

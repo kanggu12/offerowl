@@ -7,6 +7,7 @@ import http.server  # a local stand-in for an OpenAI-compatible server
 import json  # requests and answers
 import os  # environment and file modes
 import pathlib  # paths
+import subprocess  # the shape of a finished command
 import sys  # module search path
 import tempfile  # throwaway folders
 import threading  # the stand-in server runs beside the test
@@ -64,6 +65,37 @@ def claude_cli(folder: pathlib.Path, signed_in: bool | None = True) -> None:
     else:
         body = CLAUDE.replace("@AUTH@", '{"loggedIn": %s}' % ("true" if signed_in else "false")).replace("@AUTH_RC@", "0")
     make_cli(folder, "claude", body)
+
+
+class WindowsCommandTest(unittest.TestCase):
+    """How a CLI is started on Windows, tested anywhere: npm installs a .cmd file there, which only cmd.exe can start."""
+
+    def test_a_cmd_file_goes_through_cmd_exe(self):
+        with mock.patch.object(llm, "WINDOWS", True), mock.patch.object(llm.shutil, "which", lambda _: r"C:\npm\claude.CMD"):
+            self.assertEqual(llm._argv(["claude", "-p"]), ["cmd", "/c", r"C:\npm\claude.CMD", "-p"])
+            self.assertTrue(llm._is_shim("claude"))
+
+    def test_an_exe_is_started_by_its_full_path(self):
+        with mock.patch.object(llm, "WINDOWS", True), mock.patch.object(llm.shutil, "which", lambda _: r"C:\bin\claude.exe"):
+            self.assertEqual(llm._argv(["claude", "-p"]), [r"C:\bin\claude.exe", "-p"])
+            self.assertFalse(llm._is_shim("claude"))
+
+    def test_elsewhere_the_command_stays_as_it_is(self):
+        with mock.patch.object(llm, "WINDOWS", False):
+            self.assertEqual(llm._argv(["claude", "-p"]), ["claude", "-p"])
+            self.assertFalse(llm._is_shim("claude"))
+
+    def test_the_instruction_goes_in_a_file_through_a_cmd_file(self):
+        seen = {}  # what the CLI would be started with
+
+        def fake_run(cmd, text_in, timeout, cwd=None):
+            seen["cmd"] = cmd
+            seen["instruction"] = pathlib.Path(cmd[cmd.index("--system-prompt-file") + 1]).read_text(encoding="utf-8")  # read while the file exists
+            return subprocess.CompletedProcess(cmd, 0, "answer", "")
+        with mock.patch.object(llm, "_is_shim", lambda _: True), mock.patch.object(llm, "_run", fake_run):
+            self.assertEqual(llm._claude("q", 'say "a & b"', 10), "answer")
+        self.assertEqual(seen["instruction"], 'say "a & b"')  # cmd.exe never sees these characters
+        self.assertNotIn("--system-prompt", seen["cmd"])
 
 
 class SettingNamesTest(unittest.TestCase):

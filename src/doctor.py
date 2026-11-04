@@ -402,7 +402,7 @@ def run(cmd: list[str], timeout: float = 10, stdout_only: bool = False) -> tuple
     """(exit code, output) of a command; (-1, reason) when it cannot start or does not finish in time. The command's
     input is empty so nothing waits on the terminal. The output holds both streams unless `stdout_only` (for JSON)."""
     try:  # a missing program or a hung one must not stop the doctor
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)  # output is read, never shown
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, stdin=subprocess.DEVNULL)  # output is read, never shown
     except (OSError, subprocess.TimeoutExpired) as exc:  # not found, not executable, too slow
         return -1, type(exc).__name__  # the kind of failure is enough
     return r.returncode, (r.stdout or "") if stdout_only else (r.stdout or "") + (r.stderr or "")  # both streams

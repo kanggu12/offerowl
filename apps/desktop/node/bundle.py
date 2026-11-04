@@ -217,7 +217,7 @@ def stage_libs(root: Path, stage: Path, say=say_nothing, npm: str | None = None)
         raise BuildError("npm was not found. Install Node.js (npm comes with it) to build the app: it fetches the libraries.")  # the fix
     say("npm ci --omit=dev")  # the build log shows the command
     r = subprocess.run([npm, "ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"],  # no dev packages, no install scripts, no network chatter
-                       cwd=stage, capture_output=True, text=True, timeout=900)
+                       cwd=stage, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
     if r.returncode != 0 or not (stage / "node_modules").is_dir():  # npm failed or installed nothing
         raise BuildError("npm ci failed:\n" + (r.stdout + r.stderr)[-2000:])  # its own words
     return stage / "node_modules"  # what gets pruned and bundled
@@ -327,7 +327,7 @@ def check_libs(stage: Path, node: Path, names: list, say=say_nothing) -> None:  
     """Load every library once with the packed Node.js from the folder that holds node_modules. A library the pruning
     broke fails here, in the build, and not at the person's first click."""
     code = "for (const n of process.argv.slice(1)) require(n)"  # node -e puts the extra arguments after argv[0]
-    r = subprocess.run([str(node), "-e", code, *names], cwd=stage, capture_output=True, text=True, timeout=120)  # the program that will ship
+    r = subprocess.run([str(node), "-e", code, *names], cwd=stage, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)  # the program that will ship
     if r.returncode != 0:  # one of the libraries did not load
         raise BuildError(f"the pruned libraries do not load with Node.js: {(r.stderr or r.stdout)[-1500:]}")  # node's own error
     say(f"loaded {', '.join(names)} with the packed Node.js")  # the build log

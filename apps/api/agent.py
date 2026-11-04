@@ -52,7 +52,7 @@ def run_cli(path: str, args: list, timeout: float = 20) -> tuple[int, str]:
         cmd = ["cmd", "/c", *cmd]  # through the shell that runs them
     flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW: no console flash from the windowless app
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, creationflags=flags)  # a hung or missing CLI must not hold a request
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, stdin=subprocess.DEVNULL, creationflags=flags)  # a hung or missing CLI must not hold a request
     except (OSError, subprocess.TimeoutExpired) as exc:  # missing, or it hung
         return 1, str(exc)
     return r.returncode, (r.stdout or "") + (r.stderr or "")  # both streams

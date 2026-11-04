@@ -177,7 +177,7 @@ def sh(cmd: list[str], env: dict | None = None) -> subprocess.CompletedProcess:
         env = dict(env or os.environ, PYTHONDONTWRITEBYTECODE="1")  # no .pyc files in the repository, as run.sh does
     else:
         full = [str(ROOT / "run.sh")] + cmd
-    return subprocess.run(full, cwd=ROOT, capture_output=True, text=True, env=env)
+    return subprocess.run(full, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
 
 
 def docker_missing() -> bool:
@@ -289,7 +289,7 @@ def build(profile: str, cfg: str | None = None) -> pathlib.Path:
 def run_steps(steps: list, env: dict, fail_key: str) -> None:
     """Run the writer steps of the html renderer one after the other on this PC; stop at the first that fails"""
     for cmd in steps:
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env)
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
         if r.returncode != 0:
             raise SystemExit(t(fail_key) + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
 
@@ -389,7 +389,7 @@ def selftest_inputs_hash() -> str:
     h = hashlib.sha256()
     tag = hashlib.md5((ROOT / "Dockerfile").read_bytes()).hexdigest()[:12]  # the same image naming rule as run.sh
     try:
-        img = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", f"offerowl-render:{tag}"], capture_output=True, text=True)
+        img = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", f"offerowl-render:{tag}"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         image_id = img.stdout.strip()
     except FileNotFoundError:  # no Docker on this machine: the image cannot be part of the fingerprint
         image_id = ""

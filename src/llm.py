@@ -38,7 +38,7 @@ import pathlib  # paths
 import re  # find the JSON block inside an answer, read CLI status text
 import shlex  # split OFFEROWL_CODEX_CMD the way a shell would
 import shutil  # is a CLI installed
-import signal  # kill a whole process group on timeout
+import signal  # end a whole process group on timeout
 import subprocess  # start the CLIs
 import sys  # command line
 import tempfile  # scratch folder for Codex's answer file
@@ -50,6 +50,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 LOG = ROOT / "output" / "_llm" / "calls.jsonl"  # one line per call
 LOG_MAX = 1_000_000  # bytes; past this the log is rotated to calls.jsonl.1 and a new one starts
 BACKENDS = ("claude-code", "codex", "openai-compat", "none")  # the names a user can choose
+WINDOWS = sys.platform == "win32"  # starting and stopping a CLI differ there
+SPAWN = {"creationflags": subprocess.CREATE_NO_WINDOW} if WINDOWS else {"start_new_session": True}  # no console window from the app; elsewhere its own session, so the group can be killed as one
 LANGS = ("en", "ko")  # languages of the messages below; English is the fallback
 
 
@@ -251,23 +253,44 @@ def codex_login_status(timeout: int = 60) -> str:
 
 # ---------------------------------------------------------------- running the CLIs
 
-def _run(cmd: list, text_in: str | None, timeout: int, cwd: str | None = None) -> subprocess.CompletedProcess:
-    """Run one command. On timeout the whole process group is killed: npx starts npm, which starts sh, which starts the
-    real program, and killing only the top one left the rest running to the end"""
+def _is_shim(program: str) -> bool:
+    """Is this CLI a Windows .cmd or .bat file? npm installs them that way, and only cmd.exe can start them."""
+    return WINDOWS and (shutil.which(program) or program).lower().endswith((".cmd", ".bat"))
+
+
+def _argv(cmd: list) -> list:
+    """The command as this system can start it: on Windows the program's full path, through cmd.exe for a .cmd or .bat file."""
+    if not WINDOWS:  # elsewhere the system finds the program on PATH by itself
+        return cmd
+    program = shutil.which(cmd[0]) or cmd[0]  # CreateProcess alone would look for an .exe only
+    return (["cmd", "/c", program] if _is_shim(cmd[0]) else [program]) + cmd[1:]
+
+
+def _kill_tree(p: subprocess.Popen) -> None:
+    """End a CLI and everything it started: npx starts npm, which starts sh, which starts the real program, and killing
+    only the top one left the rest running to the end."""
+    if WINDOWS:  # Windows has no process groups to signal
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
+        return
     try:
-        p = subprocess.Popen(cmd,
+        os.killpg(p.pid, signal.SIGKILL)  # the group of its own session
+    except ProcessLookupError:  # it ended between the timeout and the kill
+        pass
+
+
+def _run(cmd: list, text_in: str | None, timeout: int, cwd: str | None = None) -> subprocess.CompletedProcess:
+    """Run one command, and on timeout end it with everything it started."""
+    try:
+        p = subprocess.Popen(_argv(cmd),
                              stdin=subprocess.PIPE if text_in is not None else subprocess.DEVNULL,  # a CLI that reads stdin must not wait on the terminal
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=cwd,
-                             start_new_session=True)  # own session, so the group can be killed as one
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", cwd=cwd,  # UTF-8 whatever the system's locale says
+                             **SPAWN)
     except OSError as e:  # not executable, vanished since which() looked
         raise LLMUnavailable(t("cannot_start", cmd=cmd[0], err=e))
     try:
         out, err = p.communicate(text_in, timeout=timeout)  # send the prompt, wait for the answer
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)  # the group of the new session
-        except ProcessLookupError:  # it ended between the timeout and the kill
-            pass
+        _kill_tree(p)  # the CLI and what it started
         p.communicate()  # reap it and close the pipes
         raise LLMUnavailable(t("timed_out", cmd=cmd[0], sec=timeout))
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
@@ -285,9 +308,14 @@ def _log(rec: dict) -> None:
 def _claude(prompt: str, system: str | None, timeout: int) -> str:
     """Ask the signed-in Claude Code CLI once. Its tools are switched off: we only want text back"""
     cmd = ["claude", "-p", "--output-format", "text", "--tools", "", "--no-session-persistence"]  # ask once, keep no session
-    if system:  # a per-task system instruction
-        cmd += ["--system-prompt", system]
-    r = _run(cmd, prompt, timeout)  # the prompt goes through stdin, so its length is not limited by the command line
+    with tempfile.TemporaryDirectory() as tmp:  # holds the instruction when it cannot go on the command line
+        if system and _is_shim("claude"):  # cmd.exe would read the instruction's quotes and ampersands as its own
+            instruction = pathlib.Path(tmp) / "system.txt"
+            instruction.write_text(system, encoding="utf-8")
+            cmd += ["--system-prompt-file", str(instruction)]
+        elif system:  # a per-task system instruction
+            cmd += ["--system-prompt", system]
+        r = _run(cmd, prompt, timeout)  # the prompt goes through stdin, so its length is not limited by the command line
     if r.returncode != 0:  # for example a sign-in that expired
         raise LLMUnavailable(t("claude_failed", code=r.returncode, err=r.stderr.strip()[:200]))
     return r.stdout.strip()

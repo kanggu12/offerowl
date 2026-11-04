@@ -98,7 +98,7 @@ def in_container(path: pathlib.Path, make_script) -> str:
     script = f"cd /work/{rel.parent} && " + make_script(src.name)
     inside = pathlib.Path("/.dockerenv").exists()  # already inside a container (tests): run directly, on the host go through ./run.sh
     r = subprocess.run((["bash", "-c", script.replace("/work/", str(ROOT) + "/")] if inside else [str(ROOT / "run.sh"), "bash", "-c", script]),
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     shutil.rmtree(work, ignore_errors=True)
     return r.stdout
 

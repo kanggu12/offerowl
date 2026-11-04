@@ -35,7 +35,7 @@ def main() -> int:
         subprocess.run(["pdftoppm", "-r", "200", "-f", "1", "-l", "1", "-png", str(src), f"{tmp}/s"], check=True)  # page 1 as an image
         pdf = pathlib.Path(tmp) / "scan.pdf"
         Image.open(next(pathlib.Path(tmp).glob("s*.png"))).convert("RGB").save(pdf)  # a PDF without a text layer
-        if subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True).stdout.strip():
+        if subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip():
             print(t("layer"))
             return 1
         text = ingest.to_text(pdf)  # with no text layer, the text can only come from OCR

@@ -119,7 +119,7 @@ def version(path: str, platform: str | None = None) -> str:
             return ""
         return max(names, key=lambda n: [int(x) for x in n.split(".")]) if names else ""
     try:
-        r = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=20)
+        r = subprocess.run([path, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
         return (r.stdout or r.stderr).strip().splitlines()[0] if (r.stdout or r.stderr).strip() else ""
     except (OSError, subprocess.SubprocessError, IndexError):
         return ""
@@ -159,7 +159,7 @@ def _print_with(exe: str, page, pdf: pathlib.Path, budget_ms: int, timeout: int)
     try:
         cmd = [exe, *_flags(exe), *_sandbox(), "--user-data-dir=" + prof, "--virtual-time-budget=%d" % budget_ms,
                "--print-to-pdf=" + str(pdf.resolve()), _uri(page)]
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         why = (r.stderr or r.stdout)[-800:]
     except subprocess.TimeoutExpired:  # a browser that never finishes is skipped, not waited for
         why = "no PDF after %d seconds" % timeout
