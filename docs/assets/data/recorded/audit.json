@@ -3,7 +3,7 @@
  "task": "audit",
  "backend": "claude-code",
  "recorded": "2026-11-05",
- "seconds": 12.7,
+ "seconds": 13.2,
  "answers": [
   {
    "task": "interview-consistency",
@@ -16,7 +16,7 @@
       "doc": "portfolio",
       "doc_quote": "rollback from 30 to 4 minutes",
       "kind": "number",
-      "why": "The answer gives about 5 minutes for the rollback, but the portfolio gives 4 minutes."
+      "why": "The answer gives about 5 minutes for rollback, but the portfolio says 4 minutes."
      }
     ]
    }

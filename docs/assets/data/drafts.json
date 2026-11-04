@@ -8,32 +8,32 @@
   {
    "task": "resume",
    "unit": "sentences",
-   "drafted": 172,
-   "kept": 154,
-   "rewritten": 18,
-   "dropped": 0,
-   "stopped": 18,
-   "unsupported": 18,
+   "drafted": 174,
+   "kept": 165,
+   "rewritten": 8,
+   "dropped": 1,
+   "stopped": 9,
+   "unsupported": 9,
    "reasons": {
     "number": 4,
-    "name": 10,
-    "tool": 4,
+    "name": 5,
+    "tool": 0,
     "claim": 0,
     "evidence": 0,
     "style": 0,
     "form": 0
    },
-   "checked": 190,
+   "checked": 183,
    "calls": 6
   },
   {
    "task": "cover",
    "unit": "sentences",
-   "drafted": 17,
-   "rewritten_drafted": 0,
+   "drafted": 19,
+   "rewritten_drafted": 6,
    "reasons": {
     "number": 0,
-    "name": 0,
+    "name": 1,
     "tool": 0,
     "claim": 0,
     "evidence": 0,
@@ -41,12 +41,12 @@
     "form": 0
    },
    "trimmed": 0,
-   "stopped": 0,
-   "unsupported": 0,
-   "kept": 17,
-   "checked": 17,
+   "stopped": 1,
+   "unsupported": 1,
+   "kept": 21,
+   "checked": 25,
    "unresolved": 0,
-   "calls": 1
+   "calls": 2
   },
   {
    "task": "interview",
@@ -71,31 +71,31 @@
    "calls": 6
   }
  ],
- "checked": 213,
- "stopped": 18,
- "unsupported": 18,
+ "checked": 214,
+ "stopped": 10,
+ "unsupported": 10,
  "tapes": {
   "resume": {
    "backend": "claude-code",
    "recorded": "2026-11-05",
    "calls": 6,
-   "model_seconds": 203.8,
+   "model_seconds": 227.3,
    "served": 6,
    "same_prompt": 6
   },
   "cover": {
    "backend": "claude-code",
    "recorded": "2026-11-05",
-   "calls": 1,
-   "model_seconds": 41.2,
-   "served": 1,
-   "same_prompt": 1
+   "calls": 2,
+   "model_seconds": 43.9,
+   "served": 2,
+   "same_prompt": 2
   },
   "interview": {
    "backend": "claude-code",
    "recorded": "2026-11-05",
    "calls": 6,
-   "model_seconds": 183.2,
+   "model_seconds": 157.3,
    "served": 6,
    "same_prompt": 6
   },
@@ -103,7 +103,7 @@
    "backend": "claude-code",
    "recorded": "2026-11-05",
    "calls": 2,
-   "model_seconds": 12.7,
+   "model_seconds": 13.2,
    "served": 2,
    "same_prompt": 2
   }
