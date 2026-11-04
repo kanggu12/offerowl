@@ -695,7 +695,7 @@ class Tasks:
         st = self.ws.job(job_id) or {}  # the job
         out_dir = self.build_dir(job_id, lang)  # the edition
         who = str((self.facts.profile().get("person") or {}).get("name") or "").strip()  # the person's name
-        where = str(st.get("company") or st.get("role") or job_id).strip()  # the company
+        where = "" if job_id.startswith("-") else str(st.get("company") or st.get("role") or job_id).strip()  # the company; the edition with no job has none
         words = {"ko": {"resume": "이력서", "deck": "포트폴리오", "cover": "자기소개서"},  # the file names in the edition's language
                  "en": {"resume": "Resume", "deck": "Portfolio", "cover": "Cover letter"}}[lang]  # file name words
         dest = desktop_dir()  # the Desktop

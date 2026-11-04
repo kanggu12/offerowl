@@ -66,7 +66,6 @@ CATALOGS.ko = {
   "Add an old resume, a portfolio or notes, and keep the facts you want. The resume appears here as it will print.": "지난 이력서, 포트폴리오, 메모를 넣고 남길 사실을 고르면, 인쇄될 모습 그대로 여기에 이력서가 나옵니다.",
   "Add material": "자료 넣기", "No PDF yet": "아직 PDF 없음",
   "Make the PDFs to see the typeset pages. The live canvas shows the same document now.": "PDF를 만들면 조판한 쪽이 보입니다. 바로 보기에도 같은 문서가 있습니다.",
-  "Add a job first: PDFs are made for a job.": "먼저 공고를 넣으세요. PDF는 공고마다 만듭니다.",
   "A cover letter is written for one job": "자기소개서는 공고 하나에 맞춰 씁니다", "No cover letter yet": "아직 자기소개서 없음",
   "The agent writes it from this job's posting and your evidence, and every sentence names the fact it rests on.": "에이전트가 이 공고와 내 근거로 쓰고, 문장마다 기댄 사실을 밝힙니다.",
   "Tailor this job": "이 공고에 맞추기", "The deck is made with the PDFs": "덱은 PDF와 함께 만듭니다",

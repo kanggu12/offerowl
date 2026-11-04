@@ -108,6 +108,8 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
   sentence without evidence ("No evidence", with a red dot) or a locked sentence.
 - Tabs: Resume, Cover letter (drawn from the letter's draft, every sentence with its evidence units), Portfolio deck.
   "Typeset PDF" shows the PDF's own pages once "Make PDFs" made them.
+- With no job in view, "Make PDFs" makes a general edition: the same build, kept in the folder `jobs/-general/`, which is no job on
+  the board.
 - With a job in view the resume follows its plan: the skill groups the job needs lead, its strengths step back and
   its projects come in its order.
 

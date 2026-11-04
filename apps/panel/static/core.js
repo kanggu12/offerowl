@@ -165,6 +165,7 @@ const ISSUE = { number: "a number the evidence does not have: {w}", number_word:
   latin: "a tool or name the evidence does not have: {w}", org: "a company the evidence does not have: {w}", no_evidence: "no fact backs this sentence",
   claim: "it says {w}, the evidence says {said}", other: "something the evidence does not say: {w}" };
 const job = () => (S.jobs || []).find((j) => j.id === S.job) || null;               // the job in view
+const edition = () => job() || S.general || null;                                   // what PDFs are made for: the job in view, else the general edition
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
 const docLang = () => UI.docLang || S.profile_lang || "ko";                         // the document's language
 const rev = () => [S.history, S.undo && S.undo.code, (S.facts || {}).counts && JSON.stringify(S.facts.counts),  // what changes when the profile changes

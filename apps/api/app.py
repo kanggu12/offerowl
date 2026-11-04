@@ -22,13 +22,14 @@ from .workspace import STAGES, Workspace, read_json, today, write_json, write_te
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person the first run can try
 API_VERSION = 1  # the /api/v1 paths
+GENERAL = "-general"  # the folder of the edition with no job; a company name never makes a leading dash
 
 
 def data_dir() -> Path:
     """The app's data folder (OFFEROWL_DATA_DIR overrides it): %LOCALAPPDATA%\\Offerowl, ~/Library/Application
     Support/Offerowl, or $XDG_DATA_HOME/offerowl (~/.local/share/offerowl). The same rule as apps/desktop/app.py."""
     if os.environ.get("OFFEROWL_DATA_DIR"):  # tests and portable setups
-        return Path(os.environ["OFFEROWL_DATA_DIR"]).expanduser()  # a ~ in the setting means the home folder
+        return Path(os.environ["OFFEROWL_DATA_DIR"]).expanduser().resolve()  # a ~ means the home folder; a relative path stays where it was given
     if sys.platform == "win32":  # Windows keeps app data per user, not roaming
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Offerowl"  # its usual place when unset
     if sys.platform == "darwin":  # macOS has its own folder for app data
@@ -100,6 +101,14 @@ class Api:
                 {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [], "reason": "no_profile" if posting.strip() else "no_posting"}
         return self._fit_cache[key]  # the same answer while nothing changed
 
+    def general_view(self) -> dict:
+        """The edition made with no job in view: PDFs of the profile as it is, for a person who has not picked a posting yet."""
+        from . import documents  # editions
+        builds = documents.editions(self.tasks, GENERAL)  # per language
+        for b in builds.values():  # each edition
+            b["stale"] = b.get("profile") != self.profile_hash()  # facts changed since
+        return {"id": GENERAL, "builds": builds}  # the shape of a job, as far as the Documents view reads one
+
     def jobs_view(self) -> list[dict]:
         """Every job with its analysis, its fit's summary and its last editions."""
         from . import documents  # editions
@@ -156,7 +165,7 @@ class Api:
         return {  # one answer redraws the whole page
             "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "agent": self.card.card(), "materials": self.ws.materials(),
             "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
-            "jobs": jobs, "job": current, "tasks": self.tasks.state(), "onboarding": self.onboarding(),
+            "jobs": jobs, "job": current, "general": self.general_view(), "tasks": self.tasks.state(), "onboarding": self.onboarding(),
             "english": bool(self.tasks.english_profile()), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
             "features": {"cover": self.tasks.cover_available(), "interview": self.tasks.interview_available()},
             "undo": self.ws.undo_label(), "history": len(self.ws.history()), "themes": list(THEMES), "stages": list(STAGES),
@@ -256,6 +265,8 @@ class Api:
     def need_job(self, req: dict) -> str:
         """The job a request names, checked."""
         jid = str(req.get("job") or "")  # which job
+        if jid == GENERAL:  # the edition with no job: a folder with no card on the board
+            return jid
         if not jid or not self.ws.job(jid):  # no such job
             raise ValueError("job")  # answered as bad_request
         return jid  # it exists

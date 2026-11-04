@@ -279,6 +279,24 @@ class TestJobs(PanelCase):
         self.assertEqual("bad_link", r["what"])  # refused by name
 
 
+class TestGeneralEdition(PanelCase):
+    def test_pdfs_need_no_job(self):  # a person who has not picked a posting yet can still have a PDF of their resume
+        self.post("/api/v1/example", {})  # the fictional person
+        self.wait_task("ingest")
+        self.post("/api/v1/facts/keep-all", {})
+        state = self.get("/api/v1/state")
+        self.assertEqual(state["general"]["id"], "-general")
+        self.assertEqual(state["general"]["builds"], {})  # nothing made yet
+        self.assertEqual(state["jobs"], [])  # and it is no job on the board
+        started = self.post("/api/v1/jobs/build", {"job": "-general", "lang": "ko", "theme": "navy", "maxPages": 3, "cover": False})
+        self.assertTrue(started["started"])  # the same build as a job's
+        state = self.wait_task("build:-general", 300)
+        self.assertEqual(state["jobs"], [])  # still none
+        if not state["engine"]:  # where the typesetting can run, the PDFs are there
+            self.assertEqual(state["tasks"]["build:-general"]["state"], "done", state["tasks"]["build:-general"])
+            self.assertEqual(state["general"]["builds"]["ko"]["pages"], 2)
+
+
 class TestTracker(PanelCase):
     """The board, the timeline and reminders."""
 

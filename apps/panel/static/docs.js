@@ -185,8 +185,8 @@ function drawCover(c, m, host) {                                                
   host.append(h("div", { class: "pages" }, h("div", { class: "pagewrap" }, h("div", { class: "marginal", "aria-hidden": "true" }), sheet)));
   $("canvas").dataset.ready = "cover";                                              // drawn
 }
-function drawShots(kind, host) {                                                    // the typeset pages of the job in view
-  const j = job(), lang = docLang();                                                // the job and the edition
+function drawShots(kind, host) {                                                    // the typeset pages of the job in view, else of the general edition
+  const j = edition(), lang = docLang();                                            // the job and the edition
   const b = j && j.builds && j.builds[lang];                                        // its edition
   const n = b ? (kind === "deck" ? b.slides : kind === "cover" ? ((b.cover || {}).pages || 0) : b.pages) : 0;  // how many pages
   if (!n) return false;                                                             // nothing typeset yet
@@ -212,16 +212,17 @@ function viewDocuments(host) {                                                  
   const evsum = !m || !counts.sentences || m.missing && m.missing.length && !(m.blocks || []).length ? null :
     h("span", { class: "evsum" }, counts.unsupported ? h("span", { class: "chip bad", text: t("{n} without evidence", { n: counts.unsupported }) })
       : h("span", { class: "chip ok", text: t("Every sentence has evidence") }), " ", tn(counts.sentences || 0, "{n} sentence", "{n} sentences"));
-  const b = j && j.builds && j.builds[lang];                                        // the typeset edition
-  const exportBtn = h("button", { class: "btn primary", disabled: !j || !b || counts.unsupported > 0 || null,  // export needs a job, its PDFs, and evidence everywhere
+  const ed = edition(), b = ed && ed.builds && ed.builds[lang];                     // the typeset edition
+  const exportBtn = h("button", { class: "btn primary", disabled: !b || counts.unsupported > 0 || null,  // export needs the PDFs, and evidence everywhere
     title: null, onclick: () => exportPdfs(), text: t("Export to Desktop") });
-  const makeBtn = h("button", { class: "btn", disabled: !j || !!task("build:" + (j && j.id)).state && task("build:" + j.id).state === "running" || null,
-    onclick: () => makePdfs(), text: task("build:" + (j && j.id)).state === "running" ? t("Making the PDFs…") : t("Make PDFs") });
+  const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
+  const makeBtn = h("button", { class: "btn", disabled: !ed || building || null,
+    onclick: () => makePdfs(), text: building ? t("Making the PDFs…") : t("Make PDFs") });
   fill(host,
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : t("Your general edition: add a job to tailor it") }),
       h("span", { class: "spacer" }), h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))),
-    h("div", { class: "doctools" }, docTabs, modes, h("span", { class: "grow" }), evsum, j ? makeBtn : null, j ? exportBtn : null),
+    h("div", { class: "doctools" }, docTabs, modes, h("span", { class: "grow" }), evsum, makeBtn, exportBtn),
     counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     docBody(m, j));
@@ -237,8 +238,8 @@ function docBody(m, j) {                                                        
     h("button", { class: "btn primary", onclick: () => go("profile"), text: t("Add material") })));
   if (UI.mode === "typeset") {                                                      // the PDF's own pages
     if (!drawShots(UI.doc, body)) fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("No PDF yet") }),
-      h("p", { text: j ? t("Make the PDFs to see the typeset pages. The live canvas shows the same document now.") : t("Add a job first: PDFs are made for a job.") }),
-      j && S.engine ? band(S.engine) : null));
+      h("p", { text: t("Make the PDFs to see the typeset pages. The live canvas shows the same document now.") }),
+      S.engine ? band(S.engine) : null));
     return body;                                                                    // drawn
   }
   if (UI.doc === "resume") { requestAnimationFrame(() => { if (body.isConnected && !body.childElementCount) drawResume(m, body); }); return body; }  // laid out once in the page
@@ -253,7 +254,7 @@ function docBody(m, j) {                                                        
   }
   return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("The deck is made with the PDFs") }),  // the deck has no live canvas yet
     h("p", { text: t("Its slides come from the same profile. Make the PDFs to see them, then switch to Typeset PDF.") }),
-    j ? h("button", { class: "btn", onclick: () => { UI.mode = "typeset"; makePdfs(); }, text: t("Make PDFs") }) : null));
+    h("button", { class: "btn", onclick: () => { UI.mode = "typeset"; makePdfs(); }, text: t("Make PDFs") })));
 }
 function select(sid) {                                                              // a sentence opens its evidence
   UI.sel = sid; UI.editing = false; UI.tab = "evidence"; forget("sentence-edit");    // the inspector shows it
@@ -266,13 +267,13 @@ function selectNextBad() {                                                      
   if (sid) { select(sid); const el = document.querySelector(`[data-sid="${CSS.escape(sid)}"]`); if (el) el.scrollIntoView({ block: "center" }); }
 }
 async function makePdfs() {                                                         // the typeset PDFs of the job in view
-  const j = job(); if (!j) return;                                                  // a job is needed
+  const ed = edition(); if (!ed) return;                                            // the job in view, else the general edition
   if (S.engine) { toast(errorInfo(S.engine).msg); return; }                         // the typesetting cannot run here
-  await act("/api/v1/jobs/build", { job: j.id, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover });  // started
+  await act("/api/v1/jobs/build", { job: ed.id, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover && !!job() });  // started; a letter needs a job
 }
 async function exportPdfs() {                                                       // copies on the Desktop
-  const j = job(); if (!j) return;                                                  // a job is needed
-  const r = await act("/api/v1/jobs/export", { job: j.id, lang: docLang() });       // refused when a sentence lacks evidence
+  const ed = edition(); if (!ed) return;                                            // the job in view, else the general edition
+  const r = await act("/api/v1/jobs/export", { job: ed.id, lang: docLang() });      // refused when a sentence lacks evidence
   if (r && r.exported) toast(r.exported.length ? t("On your Desktop: {names}", { names: r.exported.join(", ") }) : t("Make the PDFs first."));
 }
 document.addEventListener("click", (e) => {                                         // a sentence on the canvas

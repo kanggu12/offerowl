@@ -51,7 +51,7 @@ CREATE_NO_WINDOW = 0x08000000  # a console program started from a windowless one
 def data_dir() -> Path:  # one place decides the folder on every system
     """Where the settings, the workspace and the logs go (OFFEROWL_DATA_DIR overrides it)."""
     if os.environ.get("OFFEROWL_DATA_DIR"):  # a chosen folder (tests, a portable copy) wins
-        return Path(os.environ["OFFEROWL_DATA_DIR"]).expanduser()  # a ~ in the variable means the home folder
+        return Path(os.environ["OFFEROWL_DATA_DIR"]).expanduser().resolve()  # a ~ means the home folder; a relative path must not follow the server's working folder
     if sys.platform == "win32":  # Windows keeps per-user app data under LOCALAPPDATA
         # the usual path stands in when LOCALAPPDATA is unset
         return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Offerowl"
