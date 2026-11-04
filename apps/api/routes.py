@@ -201,7 +201,7 @@ class Router:
             return {"undone": done}  # what came back
         if path == "/api/v1/jobs":  # a pasted posting or a link
             jid = a.add_job(req)  # its folder and card
-            t.analyze(jid)  # the analysis starts at once (the words without an agent)
+            t.analyze(jid, agent=False)  # the analysis starts at once, by words: adding a job sends nothing to the agent
             return {"job": jid}  # the new job's id
         if path == "/api/v1/jobs/select":  # another job in view
             a.ws.set_prefs(job=a.need_job(req))  # remembered with the workspace
@@ -219,7 +219,7 @@ class Router:
             if (a.ws.job(jid) or {}).get("locked"):  # its submitted copies are frozen
                 raise ValueError("locked")  # a submitted application is not made again
             return {"started": t.build(jid, lang_of(req.get("lang")), theme_of(req.get("theme")), pages_of(req.get("maxPages")),  # 1 to 6 pages
-                                       req.get("cover") is not False)}  # the letter too unless asked not to
+                                       req.get("cover") is not False)}  # the letter too unless asked not to; the agent is not asked
         if path in ("/api/v1/jobs/export", "/api/v1/jobs/lock"):  # copy to the Desktop, or freeze what was submitted
             jid, lang = a.need_job(req), lang_of(req.get("lang"))  # which job and edition
             model = documents.resume(t, lang, "navy", jid)  # its sentences

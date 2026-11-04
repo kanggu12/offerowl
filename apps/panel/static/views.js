@@ -23,8 +23,8 @@ function viewProfile(host) {                                                    
         field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
         field("headline", "Headline: one line on what you build and run", { wide: true }), field("intro", "Introduction", { wide: true, area: true }))),
     h("section", { class: "glass", style: "padding:16px 18px;display:grid;gap:12px", "aria-label": t("Your files") },
-      h("div", { class: "card-h" }, h("h3", { text: t("Your files") }), sentLine(true),
-        h("span", { class: "hint", text: t("The text of each file goes to the agent to find facts; a profile file is read without it.") })),
+      h("div", { class: "card-h" }, h("h3", { text: t("Your files") }), sentLine(agentOn()),
+        h("span", { class: "hint", text: agentOn() ? t("The text of each file goes to the agent to find facts; a profile file is read without it.") : t("With no agent on, only an Offerowl profile file is read.") })),
       dropZone(reading),
       S.materials.length ? h("div", { class: "rows" }, S.materials.map((m) => h("div", { class: "ob-file" },
         h("span", {}, h("b", { text: m.name }), " ", h("span", { class: "hint", text: materialState(m) })),
@@ -155,7 +155,7 @@ function jobDetail(j) {                                                         
       f ? h("div", { class: "fitcount" }, ["strong", "weak", "none"].map((k) => h("span", { class: "pill " + RATING_CLS[k], text: t(RATING_COUNT[k], { n: f.counts[k] }) }))) : null,
       h("p", { class: "hint", style: "flex:1 1 220px", text: t("Each line of the posting, rated by the evidence in your profile. Worked out on this PC by words; no agent is asked.") })),
     h("div", { class: "tailor well" },
-      h("div", { class: "card-h" }, h("h3", { text: t("Tailor the resume, the cover letter and the interview kit") }), sentLine(S.agent.state === "ready")),
+      h("div", { class: "card-h" }, h("h3", { text: t("Tailor the resume, the cover letter and the interview kit") }), sentLine(agentOn())),
       h("p", { class: "hint", text: S.agent.state === "ready" ? t("The agent orders your resume for this job, writes the cover letter and drafts a few interview scripts. Every sentence is checked against your evidence.")
         : t("Without an agent the resume is ordered by the fit and the interview questions are listed; the cover letter needs the agent.") }),
       h("div", { class: "parts" }, partView("resume", "Resume"), partView("cover", "Cover letter"), partView("interview", "Interview kit")),
@@ -181,7 +181,7 @@ function jobDetail(j) {                                                         
       h("button", { class: "btn quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));
 }
 const STEP_WORDS = { queued: "Starting", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
-  typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", interview_kit: "Making the interview questions" };
+  typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", typesetting_cover: "Typesetting the cover letter", interview_kit: "Making the interview questions" };
 function tailorJob(jid) {                                                           // one action for all three documents
   return act("/api/v1/jobs/tailor", { job: jid, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover, typeset: UI.typeset && !S.engine });
 }
@@ -221,6 +221,7 @@ function viewInterview(host) {                                                  
   if (!b) return fill(host, head, h("div", { class: "empty glass" }, h("p", { text: t("Reading the interview kit…") })));
   if (!b.ready) return fill(host, head, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
+    sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }),
       h("button", { class: "btn", onclick: () => tailorJob(j.id), text: t("Tailor all three") }))));
   fill(host, head,

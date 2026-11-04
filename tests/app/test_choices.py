@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""What the panel may send and overwrite: the backend named when starting, adding a job, making PDFs, a redirect and the deck in the question map."""
+import http.server  # a page that redirects
+import os  # the environment Tasks.backend writes
+import pathlib  # paths
+import shutil  # temporary folders
+import sys  # the import path
+import tempfile  # a data folder per test
+import threading  # the page in the background
+import unittest  # the runner
+from unittest import mock  # stand-ins for the CLIs and the steps of the letter
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
+sys.path.insert(0, str(ROOT))  # apps/ is found from here
+sys.path.insert(0, str(ROOT / "src"))  # so is cover.py
+from apps.api import agent as agentmod  # noqa: E402  the sign-in states
+from apps.api import app as appmod  # noqa: E402  the settings
+from apps.api import postings  # noqa: E402  the link fetch
+from apps.api.workspace import read_json, write_json  # noqa: E402  the files of a job
+import cover as covermod  # noqa: E402  the letter's steps
+
+LOCAL = {"backend": "openai-compat", "llm_url": "http://127.0.0.1:9", "llm_model": "small"}  # a local model named when starting
+INSTALLED = {"installed": True, "signed_in": True}  # an agent found on this PC
+
+
+class Base(unittest.TestCase):
+    """One data folder per test, with Claude Code found on this PC and nothing real called."""
+
+    def make(self, start=None, saved=None):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-choice-"))  # the data folder
+        self.addCleanup(shutil.rmtree, self.tmp, True)  # gone afterwards
+        if saved:  # an earlier run's settings
+            write_json(self.tmp / "settings.json", saved)
+        for p in (mock.patch.object(appmod, "START", start or {}), mock.patch.object(agentmod, "claude_status", return_value=INSTALLED),  # the patches the whole test needs
+                  mock.patch.object(agentmod, "codex_status", return_value={"installed": False}), mock.patch.object(agentmod, "local_status", return_value={"installed": False}),
+                  mock.patch.dict(os.environ, {"OFFEROWL_USAGE": "0"})):  # Tasks.backend writes the environment, which goes back afterwards
+            p.start()
+            self.addCleanup(p.stop)
+        for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND"):  # a class run earlier must not count
+            os.environ.pop(k, None)
+        api = appmod.Api(self.tmp)  # the object the routes call
+        api.card.refresh(force=True)  # looked up now, so the test does not race the first look
+        return api
+
+
+class StartChoiceTests(Base):
+    """A local model named when starting is what gets used, even with an agent on the PC."""
+
+    def test_the_named_backend_wins_over_the_agent_found(self):
+        a = self.make(LOCAL)  # Claude Code is installed too
+        self.assertEqual("openai-compat", a.card.chosen())  # never replaced
+        self.assertEqual("openai-compat", a.tasks.backend())  # the name llm.py gets
+        self.assertEqual(LOCAL["llm_url"], os.environ["OFFEROWL_LLM_URL"])  # the address is kept, not blanked
+        self.assertEqual("small", os.environ["OFFEROWL_LLM_MODEL"])  # and the model
+
+    def test_it_wins_over_a_saved_choice(self):
+        a = self.make(LOCAL, saved={"backend": "auto"})  # saved before the person named a local model
+        self.assertEqual("openai-compat", a.card.chosen())  # the name given at this start
+
+    def test_the_switch_brings_it_back(self):
+        a = self.make(LOCAL)  # a local model
+        a.set_settings({"agent": "off"})  # off
+        self.assertEqual("none", a.card.chosen())  # nothing is called
+        a.set_settings({"agent": "off"})  # off again must not forget it
+        a.set_settings({"agent": "on"})  # on
+        self.assertEqual("openai-compat", a.card.chosen())  # the local model, not the agent found
+
+    def test_a_choice_in_the_menu_wins_afterwards(self):
+        a = self.make(LOCAL)  # a local model
+        a.set_settings({"backend": "claude-code"})  # the person changed it
+        self.assertEqual("claude-code", a.card.chosen())  # as chosen
+        a.set_settings({"llm_url": "http://127.0.0.1:10"})  # and the address
+        self.assertEqual("http://127.0.0.1:10", a.settings()["llm_url"])  # as typed
+
+    def test_with_nothing_named_it_looks_for_an_agent(self):
+        a = self.make()  # nothing named
+        self.assertEqual("claude-code", a.card.chosen())  # the agent found
+        a.set_settings({"agent": "off"})  # off
+        self.assertEqual("none", a.card.chosen())  # off
+        a.set_settings({"agent": "on"})  # on
+        self.assertEqual("claude-code", a.card.chosen())  # found again
+
+    def test_an_unknown_name_is_ignored(self):
+        a = self.make({"backend": "gpt-whatever"})  # not a backend
+        self.assertEqual("claude-code", a.card.chosen())  # as if unset
+
+
+class CoverStepTests(Base):
+    """Making PDFs typesets the letter that is there; only tailoring asks for a new one."""
+
+    def letter(self, a, backend="claude-code", written=True):
+        """A job's edition folder, with a reviewed letter when written, and the steps stood in for."""
+        out = a.tasks.build_dir("job", "ko")  # the edition
+        (out / "cover").mkdir(parents=True)  # the letter's folder
+        write_json(out / "job.json", {"theme": "navy"})  # the edition's theme
+        (a.ws.job_dir("job")).mkdir(parents=True, exist_ok=True)  # the job
+        if written:  # a letter the person reviewed
+            write_json(out / "cover" / "cover.json", {"reviewed": True})
+        self.steps = []  # what ran
+
+        def main(argv):  # cover.py's entry: writes what each step writes
+            self.steps.append(argv[0])  # in order
+            d = out / "cover"  # its files
+            if argv[0] == "draft":  # a new letter
+                write_json(d / "cover.json", {"reviewed": False})
+            if argv[0] == "build":  # typeset
+                (d / "cover.pdf").write_bytes(b"%PDF")
+                (d / "cover.docx").write_bytes(b"PK")
+            return 0  # passed
+
+        for p in (mock.patch.object(covermod, "main", main), mock.patch.object(a.tasks, "backend", return_value=backend), mock.patch.object(a.tasks, "engine_ready", return_value=""),
+                  mock.patch.object(a.tasks, "_previews", return_value=1), mock.patch.object(a.card, "chosen", return_value=backend)):  # no model and no typesetting really run
+            p.start()
+            self.addCleanup(p.stop)
+        return out
+
+    def test_making_pdfs_keeps_a_reviewed_letter(self):
+        a = self.make()  # the agent is on
+        out = self.letter(a)  # a reviewed letter
+        got = a.tasks._cover("job", "ko", out, write=False)  # as Make PDFs calls it
+        self.assertEqual(["build", "check"], self.steps)  # the agent was not asked
+        self.assertTrue(read_json(out / "cover" / "cover.json", {})["reviewed"])  # the letter is the same one
+        self.assertEqual("done", got["state"])  # and it has its PDF
+        self.assertTrue((out / "cover.pdf").is_file() and (out / "cover.docx").is_file())  # both beside the resume
+
+    def test_tailoring_writes_a_new_letter(self):
+        a = self.make()  # the agent is on
+        out = self.letter(a)  # an older letter
+        a.tasks._cover("job", "ko", out)  # as tailoring calls it
+        self.assertEqual(["plan", "draft", "build", "check"], self.steps)  # all four steps
+        self.assertFalse(read_json(out / "cover" / "cover.json", {})["reviewed"])  # a new letter
+
+    def test_with_no_agent_the_written_letter_is_still_typeset(self):
+        a = self.make()  # the PC
+        out = self.letter(a, backend="none")  # the agent is off, and a letter was written earlier
+        self.assertEqual("done", a.tasks._cover("job", "ko", out)["state"])  # its PDF is made
+        self.assertEqual(["build", "check"], self.steps)  # nothing was asked
+
+    def test_no_letter_says_why(self):
+        a = self.make()  # the PC
+        out = self.letter(a, written=False)  # nothing written, the agent on
+        self.assertEqual("not_written", a.tasks._cover("job", "ko", out, write=False)["state"])  # tailoring writes it
+        self.assertEqual([], self.steps)  # nothing ran
+        a.card.chosen.return_value = "none"  # the agent off
+        a.tasks.backend.return_value = "none"
+        self.assertEqual("needs_agent", a.tasks._cover("job", "ko", out)["state"])  # the page offers to turn it on
+
+    def test_a_failed_typesetting_shows_no_old_pages(self):
+        a = self.make()  # the agent on
+        out = self.letter(a)  # a reviewed letter with old pages
+        (out / "cover" / "cover.pdf").write_bytes(b"old")  # an earlier typesetting
+        with mock.patch.object(covermod, "main", return_value=2):  # the build fails
+            got = a.tasks._cover("job", "ko", out, write=False)  # as Make PDFs calls it
+        self.assertEqual("drafted", got["state"])  # the letter stands, without pages
+        self.assertFalse((out / "cover" / "cover.pdf").exists())  # the old pages are not shown as new
+
+
+class RedirectTests(unittest.TestCase):
+    """A public page cannot lead the link fetch to this PC or its network."""
+
+    def setUp(self):
+        class Page(http.server.BaseHTTPRequestHandler):  # a page that redirects, then a page
+            def do_GET(self):
+                if self.path == "/go":  # the first hop
+                    self.send_response(302)
+                    self.send_header("Location", f"http://localhost:{self.server.server_address[1]}/inside")  # a name the patch below calls private
+                    self.end_headers()
+                    return
+                type(self).reached = True  # the fetch got here
+                body = b"<html><title>t</title><body>" + b"word " * 50 + b"</body></html>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):  # quiet
+                pass
+
+        Page.reached = False  # nothing fetched yet
+        self.page = Page  # for the test's check
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)  # a free port
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()  # it answers while the test runs
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}/go"  # the link
+
+    def test_a_redirect_to_a_private_host_is_refused(self):
+        with mock.patch.object(postings, "public_host", lambda host: host == "127.0.0.1"), mock.patch.dict(os.environ, {"no_proxy": "*"}):  # the first host counts as public, the next as private
+            with self.assertRaises(ValueError) as e:
+                postings.fetch(self.url)  # the way a pasted link goes
+        self.assertEqual("bad_link", str(e.exception))  # the code the page words
+        self.assertFalse(self.page.reached)  # nothing was sent there
+
+    def test_a_redirect_to_a_public_host_is_followed(self):
+        with mock.patch.object(postings, "public_host", lambda host: True), mock.patch.dict(os.environ, {"no_proxy": "*"}):  # both count as public
+            got = postings.fetch(self.url)  # followed
+        self.assertTrue(self.page.reached)  # the page was read
+        self.assertIn("word", got["text"])  # its text
+
+
+class KitDeckTests(Base):
+    """The question map asks about the deck's pages once its PDF is made."""
+
+    def test_the_map_has_the_deck_pages(self):
+        a = self.make()  # the PC
+        a.add_example("ko")  # the fictional person
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job
+        none = a.tasks.ensure_kit(jid, "ko")  # no PDFs yet
+        self.assertEqual([], [r for r in none if r["kind"] == "portfolio"])  # no pages to ask about
+        deck = a.tasks.build_dir(jid, "ko") / "deck.pdf"  # the edition's deck
+        deck.parent.mkdir(parents=True, exist_ok=True)  # its folder
+        deck.write_bytes(b"%PDF")  # the reader below stands in
+        with mock.patch("pdftools.text", return_value="Order platform\nMoved the order service from one large program to smaller services.\n\fLatency work\nFound the slow queries behind the checkout page and rewrote them.\n\f"):
+            rows = a.tasks.ensure_kit(jid, "ko")  # with the PDFs
+        pages = [r for r in rows if r["kind"] == "portfolio"]  # the deck's questions
+        self.assertEqual(2, len(pages))  # one per page
+        self.assertEqual("Order platform", pages[0]["text"])  # named by its title
+        deck.unlink()  # the PDFs were made again without a deck
+        self.assertEqual([], [r for r in a.tasks.ensure_kit(jid, "ko") if r["kind"] == "portfolio"])  # the old name does not stay
+
+
+if __name__ == "__main__":  # run as a script
+    unittest.main()

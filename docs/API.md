@@ -108,7 +108,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/interview/start` | `{job}` | Serves the kit's search view for the job on its own port, in this process |
 | `/api/v1/translate` | `{}` | The English profile for English editions (task `translate`, needs the agent) |
 | `/api/v1/engine/setup` | `{}` | Installs the typesetting libraries (task `setup`, the one step that uses the network) |
-| `/api/v1/settings` | `{lang, theme, backend, llm_url, llm_model}` | The settings. `backend` is `auto`, `claude-code`, `codex`, `openai-compat` or `none` |
+| `/api/v1/settings` | `{lang, theme, backend, agent, llm_url, llm_model}` | The settings. `backend` is `auto`, `claude-code`, `codex`, `openai-compat` or `none`. `agent` is the switch: `off`, or `on` to go back to the backend chosen before. `OFFEROWL_LLM`, `OFFEROWL_LLM_URL` and `OFFEROWL_LLM_MODEL`, set when Offerowl starts, win over saved settings until the menu changes them |
 | `/api/v1/onboarding` | `{step, done}` | Where the first run stands: `welcome`, `language`, `agent`, `files`, `preview`. `done: false` shows the tour again |
 | `/api/v1/guide` | `{hidden}` | The guide band of earlier pages, kept for them |
 | `/api/v1/agent/login` | `{}` | Starts the agent CLI's own sign-in, which opens the browser |

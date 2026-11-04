@@ -79,6 +79,19 @@ def public_host(host: str) -> bool:
     return True  # only public addresses
 
 
+class CheckedRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is a new link, so each hop is checked like the first: a public page must not lead the fetch to this PC or its network."""
+
+    def __init__(self, allow_local: bool):
+        self.allow_local = allow_local  # only the tests fetch from this PC
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        u = urllib.parse.urlsplit(newurl)  # where it leads
+        if u.scheme not in ("http", "https") or not u.hostname or (not self.allow_local and not public_host(u.hostname)):  # the rule of fetch()
+            raise ValueError("bad_link")  # refused, before anything is sent there
+        return super().redirect_request(req, fp, code, msg, headers, newurl)  # the usual redirect
+
+
 def fetch(url: str, allow_local: bool = False) -> dict:
     """{"text", "title", "url"} of a posting page. Raises ValueError with a code: bad_link, unreachable, too_large,
     not_text, empty. `allow_local` lets the tests fetch from a server on this PC."""
@@ -88,7 +101,7 @@ def fetch(url: str, allow_local: bool = False) -> dict:
     if not allow_local and not public_host(u.hostname):  # this PC, its network, or no such name
         raise ValueError("bad_link")  # refused
     req = urllib.request.Request(urllib.parse.urlunsplit(u), headers={"User-Agent": "offerowl", "Accept": "text/html,text/plain"})  # one GET
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}) if allow_local else urllib.request.ProxyHandler())  # local tests skip the proxy
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}) if allow_local else urllib.request.ProxyHandler(), CheckedRedirect(allow_local))  # local tests skip the proxy
     try:
         with opener.open(req, timeout=TIMEOUT) as r:  # bounded in time
             ctype = r.headers.get("Content-Type", "")  # what it says it is

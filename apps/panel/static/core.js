@@ -177,7 +177,7 @@ function errorInfo(code, ctx = {}) {                                            
   const E = {
     agent_unavailable: { msg: t("No agent is turned on, so the agent could not do this."), fix: t("Turn on the agent"), go: () => openAgentMenu() },
     agent_stopped: { msg: t("The agent stopped part way."), fix: t("Try again"), go: ctx.retry },
-    needs_translation: { msg: t("The English edition needs your profile in English."), fix: t("Translate with the agent"), go: () => act("/api/v1/translate", {}) },
+    needs_translation: { msg: t("The English edition needs your profile in English."), fix: t("Translate with the agent"), sent: t("Translating sends your whole profile to the agent."), go: () => act("/api/v1/translate", {}) },
     name_missing: { msg: t("Your name is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     email_missing: { msg: t("Your email address is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     no_roles: { msg: t("Keep at least one job you held."), fix: t("Open your profile"), go: () => go("profile") },
@@ -222,9 +222,13 @@ function flashSaved() {                                                         
 function pill(cls, text) { return h("span", { class: "pill " + cls, text }); }      // a lamp and a word
 function band(code, ctx) {                                                          // an error band with its one fix
   const e = errorInfo(code, ctx);                                                   // the words
-  return h("div", { class: "band", role: "alert" }, h("p", { text: e.msg }),
+  return h("div", { class: "band", role: "alert" }, h("p", { text: e.msg }), e.sent ? sendNote(e.sent) : null,
     e.fix ? (e.href ? h("a", { class: "btn small", href: e.href, target: "_blank", rel: "noopener", text: e.fix })
       : h("button", { class: "btn small", onclick: () => e.go && e.go(), text: e.fix })) : null);
+}
+function agentOn() { return !!(S && S.agent && S.agent.state === "ready"); }         // an agent that would answer now: the only case in which anything is sent
+function sendNote(what) {                                                           // the line beside a button that asks the agent: what goes to it
+  return agentOn() ? h("p", { class: "hint" }, sentLine(true), " ", what) : null;    // with no agent nothing is sent, so there is nothing to say
 }
 function sentLine(sent) {                                                           // what an action sends to the agent, or that nothing leaves the PC
   return sent ? h("span", { class: "chip ai", text: t("Sent to the agent") }) : h("span", { class: "chip pc", text: t("Stays on this PC") });

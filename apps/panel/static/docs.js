@@ -218,11 +218,13 @@ function viewDocuments(host) {                                                  
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
   const makeBtn = h("button", { class: "btn", disabled: !ed || building || null,
     onclick: () => makePdfs(), text: building ? t("Making the PDFs…") : t("Make PDFs") });
+  const lockBtn = !j ? null : j.locked ? h("span", { class: "chip ok", text: t("Submitted and locked") }) :  // the general edition is never submitted
+    h("button", { class: "btn", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id), text: t("Lock when submitted") });  // the rule of the export
   fill(host,
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : t("Your general edition: add a job to tailor it") }),
       h("span", { class: "spacer" }), h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))),
-    h("div", { class: "doctools" }, docTabs, modes, h("span", { class: "grow" }), evsum, makeBtn, exportBtn),
+    h("div", { class: "doctools" }, docTabs, modes, h("span", { class: "grow" }), evsum, makeBtn, exportBtn, lockBtn),
     counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     docBody(m, j));
@@ -249,6 +251,7 @@ function docBody(m, j) {                                                        
     if (!c) return fill(body, h("div", { class: "empty glass" }, h("p", { text: t("Laying out your pages…") })));
     if (c.state !== "drafted") return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("No cover letter yet") }),
       h("p", { text: t("The agent writes it from this job's posting and your evidence, and every sentence names the fact it rests on.") }),
+      sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
       S.agent.state !== "ready" ? band("agent_unavailable") : h("button", { class: "btn primary", onclick: () => tailorJob(j.id), text: t("Tailor this job") })));
     drawCover(c, m, body); return body;                                             // the letter
   }
@@ -271,6 +274,10 @@ async function makePdfs() {                                                     
   const ed = edition(); if (!ed) return;                                            // the job in view, else the general edition
   if (S.engine) { toast(errorInfo(S.engine).msg); return; }                         // the typesetting cannot run here
   await act("/api/v1/jobs/build", { job: ed.id, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover && !!job() });  // started; a letter needs a job
+}
+async function lockJob(jid) {                                                       // keep exact copies of what was sent
+  const r = await act("/api/v1/jobs/lock", { job: jid, lang: docLang() });          // refused when a sentence lacks evidence
+  if (r && r.locked) toast(t("Locked. Exact copies of what you submitted are kept with this job."));
 }
 async function exportPdfs() {                                                       // copies on the Desktop
   const ed = edition(); if (!ed) return;                                            // the job in view, else the general edition

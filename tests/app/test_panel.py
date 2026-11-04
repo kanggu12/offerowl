@@ -357,6 +357,9 @@ class TestStandin(PanelCase):
         notes_sid = next((k for k, v in model["sentences"].items() if any(e.get("file") == "notes_ko.txt" for e in v["evidence"])), None)  # a sentence read from the notes
         self.assertIsNotNone(notes_sid)  # the notes' facts are on the canvas with their file
         jid = self.post("/api/v1/jobs", {"company": "감마클라우드", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # its analysis starts at once
+        st = self.wait_task(f"analyze:{jid}")  # by words
+        self.assertEqual("words", next(j for j in st["jobs"] if j["id"] == jid)["plan"]["by"])  # adding a job sends nothing to the agent
+        self.post("/api/v1/jobs/analyze", {"job": jid})  # asked for
         st = self.wait_task(f"analyze:{jid}")  # the stand-in matched it
         plan = next(j for j in st["jobs"] if j["id"] == jid)["plan"]  # the analysis the page shows
         self.assertEqual(["Platform", "Data", "Observability"], plan["skillsFocus"])  # the groups the posting names

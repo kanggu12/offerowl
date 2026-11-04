@@ -54,7 +54,7 @@ function inspEvidence() {                                                       
       h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel), text: busy ? t("Writing…") : t("Regenerate from the evidence") }),
       h("button", { class: "btn small", "aria-pressed": rec.locked ? "true" : "false", onclick: () => act("/api/v1/sentences/lock", { sid: UI.sel, locked: !rec.locked, lang: docLang() }, rec.locked ? t("Unlocked.") : t("Locked: later drafts keep it.")) },
         icon("lock", 13), rec.locked ? t("Unlock") : t("Lock"))),
-    cover ? null : h("p", { class: "hint" }, sentLine(true), " ", t("Regenerating sends this sentence's evidence to the agent.")),
+    cover ? null : sendNote(t("Regenerating sends this sentence's evidence to the agent.")),
     regen.state === "error" ? band(regen.error.code, { retry: () => regenerate(UI.sel) }) : null,
     h("div", { class: "ins-sec" }, h("h3", { text: t("Evidence") }),
       (rec.evidence || []).length ? h("div", { class: "ev-list" }, rec.evidence.map((e) => e.where === "details" ? h("div", { class: "note", text: t("You wrote this in Your details.") })
@@ -95,6 +95,7 @@ function inspFit() {                                                            
     h("span", { class: "num", "aria-label": t("Fit {n} of 100", { n: f.score }) }, String(f.score), h("small", { text: " / 100" })),
     h("div", { class: "fitcount" }, ["strong", "weak", "none"].map((k) => pill(RATING_CLS[k], t(RATING_COUNT[k], { n: f.counts[k] }))))),
     f.gaps.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Gaps") }), h("ul", { style: "margin:0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm)" }, f.gaps.slice(0, 6).map((g) => h("li", { text: g })))) : null,
+    sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
     h("div", { class: "ev-actions" }, h("button", { class: "btn small", onclick: () => { UI.jobOpen = j.id; go("jobs"); }, text: t("See every line") }),
       h("button", { class: "btn primary small", onclick: () => tailorJob(j.id), disabled: task("tailor:" + j.id).state === "running" || null, text: t("Tailor all three") }))];
 }

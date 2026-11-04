@@ -303,7 +303,7 @@ def main() -> int:  # 0 only when nothing was found
                 w.shoot("documents_typeset")  # the PDF's own pages
 
             # ---- the agent on: the stand-in reads notes; the card shows the fictional account and its usage
-            w.api("/api/v1/settings", {"backend": "auto"})  # on, as the switch does
+            w.api("/api/v1/settings", {"agent": "on"})  # on, as the switch does
             w.api("/api/v1/agent/refresh", {})  # looked up now
             w.wait("S.agent.state === 'ready' && S.agent.usage", 30)  # signed in, with the plan's usage
             page.evaluate("go('profile')"); w.settle()  # the profile

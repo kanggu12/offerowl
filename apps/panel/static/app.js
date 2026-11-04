@@ -59,7 +59,7 @@ function drawNav(el) {                                                          
       a.email || a.plan ? h("span", { class: "acct", text: [a.email, a.plan].filter(Boolean).join(" · ") }) : null,
       a.usage && a.usage.session ? h("div", { class: "meter", role: "img", "aria-label": t("{n}% of the session used", { n: Math.round(a.usage.session.used) }) },
         h("i", { style: `width:${Math.min(100, a.usage.session.used)}%` })) : null,
-      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: a.backend !== "none", onchange: (e) => act("/api/v1/settings", { backend: e.target.checked ? "auto" : "none" }) }),
+      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: a.backend !== "none", onchange: (e) => act("/api/v1/settings", { agent: e.target.checked ? "on" : "off" }) }),
         h("span", { class: "track" }), t("Use the agent")),
       a.state === "signed_out" ? h("button", { class: "btn small", onclick: () => act("/api/v1/agent/login", {}), text: a.signing_in ? t("Signing in…") : t("Sign in") }) : null));
 }

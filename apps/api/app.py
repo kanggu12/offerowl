@@ -24,6 +24,10 @@ EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person the first
 EXAMPLE_EN = ROOT / "examples" / "sample_full_en.json"  # the same person, written in English, for someone using the panel in English
 API_VERSION = 1  # the /api/v1 paths
 GENERAL = "-general"  # the folder of the edition with no job; a company name never makes a leading dash
+# What the person named when starting Offerowl (a compose file, a Helm value, a shell). Read once, here, since
+# Tasks.backend later writes these names for src/llm.py. It keeps a local model from being replaced by an agent found on the PC.
+START = {"backend": os.environ.get("OFFEROWL_LLM", "").strip(), "llm_url": os.environ.get("OFFEROWL_LLM_URL", "").strip(),
+         "llm_model": os.environ.get("OFFEROWL_LLM_MODEL", "").strip()}
 
 
 def data_dir() -> Path:
@@ -45,6 +49,7 @@ class Api:
         self.data = Path(data)  # settings and logs
         self.data.mkdir(parents=True, exist_ok=True)  # the first start has no folder yet
         self.settings_file = self.data / "settings.json"  # the app's settings
+        self.start = {k: v for k, v in START.items() if v and (k != "backend" or v in BACKENDS)}  # a change in the menu takes a value out
         ws_dir = workspace or Path(self.settings().get("workspace") or self.data / "workspace")  # the path setting
         self.ws = Workspace(ws_dir)  # the person's files
         self.facts = Facts(self.ws)  # facts and the profile
@@ -60,7 +65,7 @@ class Api:
         """The app's settings: language, theme, backend and the local server's address."""
         s = read_json(self.settings_file, {})  # saved choices
         return {"lang": "auto", "theme": "auto", "backend": os.environ.get("OFFEROWL_PANEL_BACKEND", "auto"),  # tests preset the backend
-                "llm_url": "", "llm_model": "", **s}  # defaults under them
+                "llm_url": "", "llm_model": "", **s, **self.start}  # defaults under the saved choices, what was named at the start over both
 
     def set_settings(self, req: dict) -> dict:
         """Change the settings that were sent (each one checked)."""
@@ -69,12 +74,22 @@ class Api:
             s["lang"] = req["lang"]  # kept for the next start
         if req.get("theme") in ("auto", "light", "dark"):  # only a theme the page draws
             s["theme"] = req["theme"]  # kept for the next start
-        if req.get("backend") in BACKENDS:  # only a backend the menu offers
-            s["backend"] = req["backend"]  # the agent the tasks will call
+        choice = req.get("backend") if req.get("backend") in BACKENDS else None  # only a backend the menu offers
+        if req.get("agent") == "off":  # the switch: off, and it remembers what it switched off
+            now = self.settings()["backend"]  # the choice in force
+            if now != "none":  # switching off twice keeps the first choice
+                s["backend_on"] = now  # what the switch brings back
+            choice = "none"  # no agent
+        elif req.get("agent") == "on":  # the switch: back to what it was, so a local model is not lost on the way
+            choice = s.get("backend_on") or "auto"  # never switched off: look for one
+        if choice:  # the menu or the switch chose
+            s["backend"] = choice  # the agent the tasks will call
+            self.start.pop("backend", None)  # from here on the choice wins over what was named at the start
             self.card.at = 0.0  # look again with the new choice
         for k in ("llm_url", "llm_model"):  # the local model server's address and model
             if isinstance(req.get(k), str):  # a missing or odd value leaves it as it was
                 s[k] = req[k].strip()[:300]  # trimmed and bounded
+                self.start.pop(k, None)  # the menu wins from here on
         write_json(self.settings_file, s)  # saved
         return self.settings()  # with the defaults filled in again
 

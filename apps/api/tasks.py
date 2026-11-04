@@ -229,11 +229,11 @@ class Tasks:
 
     # ------------------------------------------------------------------ 3. the posting analysis
 
-    def analyze(self, job_id: str) -> bool:
-        """Match the posting to the profile (task "analyze:<job>")."""
-        return self.start(f"analyze:{job_id}", self._analyze, job_id)  # one analysis per job at a time
+    def analyze(self, job_id: str, agent: bool = True) -> bool:
+        """Match the posting to the profile (task "analyze:<job>"). agent=False keeps it on this PC, by words."""
+        return self.start(f"analyze:{job_id}", self._analyze, job_id, agent)  # one analysis per job at a time
 
-    def _analyze(self, job_id: str) -> None:
+    def _analyze(self, job_id: str, agent: bool = True) -> None:
         import draft  # src/draft.py
         from . import fit  # the fit by words
         key = f"analyze:{job_id}"  # this task
@@ -242,7 +242,7 @@ class Tasks:
         self._set(key, step="asking_agent")  # the step the page shows
         cfg, by = None, "words"  # the agent's plan when it answers, else the words
         with self.model_lock:  # one model task at a time
-            if self.backend() != "none":  # an agent is on: it picks what the job needs
+            if agent and self.backend() != "none":  # an agent is on and may be asked: it picks what the job needs
                 try:
                     cfg, steps = draft.task_jd(prof, posting)  # skill groups first, strengths back, project order
                     by = "agent"  # made by the agent
@@ -343,7 +343,8 @@ class Tasks:
         """Where a job's edition in one language is kept."""
         return self.ws.job_dir(job_id) / "resume" / lang  # jobs/<job>/resume/<lang>/
 
-    def _build(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True) -> None:
+    def _build(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, write_cover: bool = False) -> None:
+        """The PDFs of an edition. It typesets what is there: only tailoring (write_cover) asks the agent for a new letter."""
         import resume  # src/resume.py: the existing pipeline
         key = f"build:{job_id}"  # this task
         if lang not in LANGS or theme not in THEMES:  # the panel only offers these
@@ -396,14 +397,20 @@ class Tasks:
             shutil.copyfile(deck, out_dir / "deck.pdf")  # the deck
             pages = self._previews(out_dir / "resume.pdf", out_dir / "preview", "r", 110)  # resume pages
             slides = self._previews(out_dir / "deck.pdf", out_dir / "preview", "d", 80)  # deck slides
-        (out_dir / "cover.pdf").unlink(missing_ok=True)  # the last letter never stands for this edition's
+        for f in ("cover.pdf", "cover.docx"):  # the last letter's files
+            (out_dir / f).unlink(missing_ok=True)  # they never stand for this edition's
         if with_cover and self.cover_available():  # the letter needs its own step text
-            self._set(key, step="writing_cover")  # the step the page shows
-        cover = self._cover(job_id, lang, out_dir) if with_cover else None  # the cover letter, when that module exists
+            self._set(key, step="writing_cover" if write_cover else "typesetting_cover")  # the step the page shows
+        cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
         info = {"lang": lang, "theme": theme, "pages": pages, "slides": slides, "issues": issues, "notes": notes,  # what the inspector and the canvas show
                 "at": time.strftime("%Y-%m-%d %H:%M"), "profile": file_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile (stale editions are marked)
                 "maxPages": max_pages, "cover": cover}  # what the panel shows
         write_json(out_dir / "build.json", info)  # kept with the edition
+        if (self.ws.job_dir(job_id) / "interview" / "kit.json").is_file():  # a kit made before these PDFs
+            try:
+                self.ensure_kit(job_id, lang)  # its question map follows the new deck
+            except Exception:  # noqa: BLE001  the PDFs still stand
+                log.exception("interview kit for %s not refreshed", job_id)  # the trace for the log
         self._set(key, state="done", step="", result={"pages": pages, "slides": slides, "issues": len(issues)})  # the task's result
 
     def _check(self, profile: str, pdf: Path, deck: Path, max_pages: int) -> tuple[list, list]:
@@ -449,26 +456,33 @@ class Tasks:
         """The cover letter module (src/cover.py) is there."""
         return (ROOT / "src" / "cover.py").is_file()  # the module is optional: without it there is no cover letter step
 
-    def _cover(self, job_id: str, lang: str, out_dir: Path, render: bool = True) -> dict | None:
-        """The cover letter of this edition through src/cover.py's own steps (plan, draft, then build and check when
-        the typesetting can run), called in this process. Drafting needs the agent: without one the letter is not
-        made and the panel says so. Returns {state, pages, issues}, or None when src/cover.py is missing."""
+    def _cover(self, job_id: str, lang: str, out_dir: Path, render: bool = True, write: bool = True) -> dict | None:
+        """The cover letter of this edition through src/cover.py's own steps (plan and draft when write, then build and
+        check when the typesetting can run), called in this process. Drafting needs the agent. write=False, and a PC
+        with no agent, typeset the letter that is already there, so a letter the person reviewed is never replaced by
+        making its PDF. Returns {state, pages, issues}, or None when src/cover.py is missing."""
         if not self.cover_available():  # no module: nothing to show
             return None  # no cover letter step without the module
         import cover  # src/cover.py
         cdir = out_dir / "cover"  # the letter's own files
         profile, posting = str(out_dir / "profile.json"), str(self.ws.job_dir(job_id) / "posting.md")  # its inputs
         with self.model_lock:  # drafting asks the model (cover.py reads the company and role from the posting itself)
-            backend = self.backend()  # which agent
-            if backend == "none":  # no agent: no new letter, and an earlier draft stays as it is
-                return {"state": "needs_agent"}  # the page offers to turn the agent on
-            shutil.rmtree(cdir, ignore_errors=True)  # the last letter goes, now that a new one will be written
-            cdir.mkdir(parents=True)  # a fresh folder for this letter
+            backend = self.backend() if write else "none"  # which agent; none when only the typesetting was asked for
+            written = (cdir / "cover.json").is_file()  # a letter from an earlier tailoring
+            if backend == "none" and not written:  # nothing to typeset and nobody to write it
+                return {"state": "needs_agent" if self.card.chosen() == "none" else "not_written"}  # the page offers the agent, or tailoring
+            if backend != "none":  # a new letter
+                shutil.rmtree(cdir, ignore_errors=True)  # the last letter goes, now that a new one will be written
+            cdir.mkdir(parents=True, exist_ok=True)  # the letter's folder
             job = {"out": "owl_cover_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang, "lang": lang,  # its own output name, apart from the resume's
-                   "theme": read_json(out_dir / "job.json", {}).get("theme", "navy")}  # the letter's render settings
+                   "theme": read_json(out_dir / "job.json", {}).get("theme", "navy")}  # the letter's render settings, this edition's theme
             write_json(cdir / "job.json", job)  # cover.py's build reads it
-            steps = [["plan", profile, posting, "-o", str(cdir / "plan.json"), "--backend", backend, "--lang", lang],  # the posting's duties to evidence
-                     ["draft", profile, str(cdir / "plan.json"), "-o", str(cdir / "cover.json"), "--backend", backend]]  # paragraphs with evidence ids
+            steps = []  # the steps of this run
+            if backend != "none":  # only a new letter asks the model
+                steps += [["plan", profile, posting, "-o", str(cdir / "plan.json"), "--backend", backend, "--lang", lang],  # the posting's duties to evidence
+                          ["draft", profile, str(cdir / "plan.json"), "-o", str(cdir / "cover.json"), "--backend", backend]]  # paragraphs with evidence ids
+            for f in ("cover.pdf", "cover.docx", "check.json"):  # what an earlier typesetting left
+                (cdir / f).unlink(missing_ok=True)  # a failed run must not show the old pages as new
             if render and not self.engine_ready():  # the typesetting can run here
                 steps += [["build", profile, str(cdir / "cover.json"), "--job", str(cdir / "job.json")],  # DOCX and PDF
                           ["check", profile, str(cdir / "cover.json"), "--pdf", str(cdir / "cover.pdf"), "--json", str(cdir / "check.json")]]  # its checks
@@ -489,6 +503,8 @@ class Tasks:
         if not pdf.is_file():  # drafted, not typeset (no typesetting here)
             return {"state": "drafted", "pages": 0, "issues": []}  # the canvas still shows the letter
         shutil.copyfile(pdf, out_dir / "cover.pdf")  # beside the resume
+        if (cdir / "cover.docx").is_file():  # the Word copy, when one was written
+            shutil.copyfile(cdir / "cover.docx", out_dir / "cover.docx")  # beside the PDF too
         n = self._previews(out_dir / "cover.pdf", out_dir / "preview", "c", 110)  # its pages
         chk = read_json(cdir / "check.json", {})  # {ok, checks: [{key, status, detail}]}
         issues = [f"{c.get('key')}: {c.get('detail') or ''}".strip(": ") for c in chk.get("checks") or [] if c.get("status") == "fail"]  # the checks that failed, as short lines
@@ -579,7 +595,7 @@ class Tasks:
             return  # nothing else to do
         if typeset and not self.engine_ready():  # the PDFs too, where the typesetting can run
             self._set(key, step="typesetting_resume", parts=dict(parts))  # the step the page shows
-            self._build(job_id, lang, theme, max_pages, with_cover)  # the existing build (its own task record keeps the details)
+            self._build(job_id, lang, theme, max_pages, with_cover, write_cover=True)  # the existing build (its own task record keeps the details)
             built = read_json(self.build_dir(job_id, lang) / "build.json", {})  # what it made
             parts["cover"] = ((built.get("cover") or {}).get("state") or "failed") if with_cover else "skipped"  # the letter came with it
         elif with_cover:  # the letter drafted without typesetting
@@ -612,6 +628,12 @@ class Tasks:
         company = str(st.get("company") or st.get("role") or job_id)  # how the questions name the company
         kit = read_json(iv / "kit.json", {}) or {}  # earlier settings, kept
         kit.update(ui=lang, company={"ko": company, "en": company}, resume="interview/resume.txt")  # what this kit needs
+        pages = self._deck_text(self.build_dir(job_id, lang) / "deck.pdf")  # the deck's pages, once its PDF is made
+        if pages:  # the map asks about each page, as the interviewer would
+            (iv / "portfolio.txt").write_text(pages, encoding="utf-8")  # pages split by form feeds, as the map reads them
+            kit["portfolio"] = "interview/portfolio.txt"  # named in the kit
+        else:  # no deck yet: no pages to ask about
+            kit.pop("portfolio", None)  # a name of an older run must not stay
         write_json(iv / "kit.json", kit)  # saved
         (iv / "resume.txt").write_text(documents.resume_text(self, lang if lang == "ko" or self.profile_lang() == "en" else "ko", job_id),  # the resume's claims
                                         encoding="utf-8")  # the kit asks about each line
@@ -620,6 +642,18 @@ class Tasks:
         out = job.out_dir()  # <workspace>/out/interview/<job>
         write_json(out / "plan.json", {"job": job.name, "questions": rows})  # beside the drafts, as the kit's own plan command writes it
         return rows  # for the studio
+
+    @staticmethod
+    def _deck_text(pdf: Path) -> str:
+        """The text of the edition's deck, or "" when it is not made or nothing here can read a PDF."""
+        if not pdf.is_file():  # the PDFs were not made yet
+            return ""  # the question map goes without it
+        import pdftools  # the page text, with poppler or PDFium
+        try:
+            return pdftools.text(pdf)  # each page ended by a form feed
+        except Exception:  # noqa: BLE001  no reader on this PC, or a damaged file: the rest of the map still stands
+            log.exception("reading the deck failed")  # the reason for the log
+            return ""  # the question map goes without it
 
     def _draft_scenes(self, job_id: str, limit: int = 5) -> int:
         """A few new scripts for questions no scene covers, through src/interview/draft.py (checked in strict mode).
@@ -691,7 +725,7 @@ class Tasks:
     # ------------------------------------------------------------------ export and lock
 
     def export(self, job_id: str, lang: str) -> list[str]:
-        """Copy the edition's PDFs to the Desktop under readable names. Returns the names written."""
+        """Copy the edition's PDFs and Word files to the Desktop under readable names. Returns the names written."""
         st = self.ws.job(job_id) or {}  # the job
         out_dir = self.build_dir(job_id, lang)  # the edition
         who = str((self.facts.profile().get("person") or {}).get("name") or "").strip()  # the person's name
@@ -701,14 +735,14 @@ class Tasks:
         dest = desktop_dir()  # the Desktop
         dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
         written = []  # names
-        for key, f in (("resume", "resume.pdf"), ("deck", "deck.pdf"), ("cover", "cover.pdf")):  # each document
+        for key, f in (("resume", "resume.pdf"), ("resume", "resume.docx"), ("deck", "deck.pdf"), ("cover", "cover.pdf"), ("cover", "cover.docx")):  # each file of each document
             src = out_dir / f  # the edition's copy
             if not src.is_file():  # a document not made this time
                 continue  # nothing to copy
             base = re.sub(r'[\\/:*?"<>|]+', "_", " ".join(x for x in (who, where, words[key]) if x))[:120]  # a safe name
-            name, n = f"{base}.pdf", 2  # first try
+            name, n = base + src.suffix, 2  # first try
             while (dest / name).exists():  # never overwrite
-                name, n = f"{base} ({n}).pdf", n + 1  # a number before the extension
+                name, n = f"{base} ({n}){src.suffix}", n + 1  # a number before the extension
             shutil.copyfile(src, dest / name)  # a plain copy: the edition stays where it is
             written.append(name)  # the toast lists the names
         return written  # the names, never the folder
@@ -717,7 +751,7 @@ class Tasks:
         """Freeze what was submitted: exact copies and their hashes in jobs/<job>/submitted/, the board's card moved to
         submitted with today's date. None when the edition was never made."""
         out_dir = self.build_dir(job_id, lang)  # the edition
-        files = {f: out_dir / f for f in ("resume.pdf", "resume.docx", "deck.pdf", "cover.pdf", "profile.json", "job.json")  # everything this edition is made of
+        files = {f: out_dir / f for f in ("resume.pdf", "resume.docx", "deck.pdf", "cover.pdf", "cover.docx", "profile.json", "job.json")  # everything this edition is made of
                  if (out_dir / f).is_file()}  # what there is
         if "resume.pdf" not in files:  # no resume, nothing to lock
             return None  # the endpoint answers bad_request

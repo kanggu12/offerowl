@@ -46,7 +46,7 @@ function obAgent() {                                                            
     h("div", {}, h("button", { class: "btn", onclick: () => act("/api/v1/agent/login", {}), text: a.signing_in ? t("Signing in…") : t("Sign in to {agent}", { agent: name }) }))];
   else if (a.state === "off") body = [h("div", { class: "card-h" }, h("h3", { text: t("The AI agent is turned off") }), pill("off", t("Off"))),
     h("p", { class: "hint", text: t("Offerowl still makes your documents from a profile file. Turn the agent on to read other files and write cover letters.") }),
-    h("div", {}, h("button", { class: "btn", onclick: () => act("/api/v1/settings", { backend: "auto" }), text: t("Turn on the agent") }))];
+    h("div", {}, h("button", { class: "btn", onclick: () => act("/api/v1/settings", { agent: "on" }), text: t("Turn on the agent") }))];
   else body = [h("div", { class: "card-h" }, h("h3", { text: t("No AI agent found") }), pill("off", t("Off"))),
     h("p", { class: "hint", text: t("Offerowl still makes your documents from a profile file. Reading other files and writing cover letters need an agent such as Claude Code.") }),
     h("a", { href: "https://docs.claude.com/en/docs/claude-code/setup", target: "_blank", rel: "noopener", text: t("How to get Claude Code") })];
@@ -57,7 +57,7 @@ function obAgent() {                                                            
     h("p", { class: "hint" }, sentLine(true), " ", t("Only the text of the files you add and the postings you paste go to it, and the panel marks each one.")),
     h("div", { class: "ob-actions" }, h("button", { class: "btn quiet", onclick: () => obGo("language"), text: t("Back") }),
       h("div", { class: "left" },
-        ready || !found ? null : h("button", { class: "btn", onclick: () => { act("/api/v1/settings", { backend: "none" }); obGo("files"); }, text: t("Continue without AI") }),
+        ready || !found ? null : h("button", { class: "btn", onclick: () => { act("/api/v1/settings", { agent: "off" }); obGo("files"); }, text: t("Continue without AI") }),
         ready ? h("button", { class: "btn primary big", "data-ob": "use-agent", onclick: () => { act("/api/v1/settings", { backend: a.backend === "standin" ? "auto" : a.backend }); obGo("files"); }, text: t("Use {agent}", { agent: name }) })
           : h("button", { class: "btn primary big", "data-ob": "no-agent", onclick: () => obGo("files"), text: found ? t("Continue") : t("Continue without AI") })))];
 }
@@ -67,7 +67,8 @@ function obFiles() {                                                            
   const done = !reading && c.found > 0;                                             // facts to show
   return [h("h1", { id: "ob-title", text: done ? tn(c.found, "{n} fact found", "{n} facts found") : t("Add your files") }),
     h("p", { class: "lead", text: done ? t("Keep them all to see your resume now; you can drop or change any of them later, one by one.") :
-      t("An old resume, a portfolio, notes or an Offerowl profile. They stay on this PC.") }),
+      t("An old resume, a portfolio, notes or an Offerowl profile.") }),
+    done ? null : h("p", { class: "hint" }, sentLine(agentOn()), " ", agentOn() ? t("The text of each file goes to the agent to find facts; a profile file is read without it.") : t("With no agent on, only an Offerowl profile file is read.")),
     done ? null : dropZone(reading),
     S.materials.length ? h("div", { class: "ob-files rows" }, S.materials.map((m) => h("div", { class: "ob-file" }, h("b", { text: m.name }),
       m.state === "reading" ? pill("busy", t("Reading")) : h("span", { class: "hint", text: materialState(m) })))) : null,

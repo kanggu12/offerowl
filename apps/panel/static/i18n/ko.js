@@ -32,7 +32,7 @@ CATALOGS.ko = {
   "Continue without AI": "AI 없이 계속", "Continue": "계속", "Use {agent}": "{agent} 쓰기",
   "Add your files": "파일 넣기", "{n} facts found": "사실 {n}개를 찾음",
   "Keep them all to see your resume now; you can drop or change any of them later, one by one.": "모두 남기면 바로 이력서를 볼 수 있습니다. 나중에 하나씩 빼거나 고칠 수 있습니다.",
-  "An old resume, a portfolio, notes or an Offerowl profile. They stay on this PC.": "지난 이력서, 포트폴리오, 메모, Offerowl 프로필. 파일은 이 PC에 남습니다.",
+  "An old resume, a portfolio, notes or an Offerowl profile.": "지난 이력서, 포트폴리오, 메모, Offerowl 프로필.",
   "Review them first": "먼저 하나씩 보기", "Keep all and show my resume": "모두 남기고 이력서 보기",
   "This is your resume. Click any sentence to see where it came from.": "내 이력서입니다. 문장을 누르면 근거가 보입니다.",
   // files and facts
@@ -167,6 +167,13 @@ CATALOGS.ko = {
   // counts of one (English has its own words for them)
   "{n} application": "지원 {n}건", "{n} fact": "사실 {n}개", "{n} fact found": "사실 {n}개를 찾음", "{n} sentence": "문장 {n}개",
   "Undo {n} change?": "바꾼 것 {n}개를 되돌릴까요?", "{n} sentence has no evidence. Fix it before exporting.": "근거 없는 문장 {n}개. 내보내기 전에 고치세요.",
+  // what an action sends, and the lock of a submitted application
+  "Tailoring sends the posting and your evidence to the agent.": "맞춤 작성은 공고와 근거를 에이전트에 보냅니다.",
+  "Translating sends your whole profile to the agent.": "번역은 프로필 전체를 에이전트에 보냅니다.",
+  "With no agent on, only an Offerowl profile file is read.": "에이전트가 꺼져 있으면 Offerowl 프로필 파일만 읽습니다.",
+  "Lock when submitted": "제출본으로 잠그기", "Submitted and locked": "제출하고 잠금",
+  "Locked. Exact copies of what you submitted are kept with this job.": "잠갔습니다. 제출한 파일의 사본을 이 지원에 보관합니다.",
+  "Typesetting the cover letter": "커버레터 조판 중",
   // times
   "just now": "방금", "{n} min ago": "{n}분 전", "{n} h ago": "{n}시간 전", "{n} d ago": "{n}일 전",
 };
