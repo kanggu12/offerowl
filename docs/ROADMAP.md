@@ -26,9 +26,30 @@ interview kit. A phase that makes Offerowl's version of any of them worse does n
 - Drafts (write, posting analysis, translate, figures). Every suggestion goes through the fact check.
 - Generic resume and deck with themes, and checks for both.
 
-## Next
+## Status (2026-11-04)
 
-1. Run the self-test in this repository.
-2. Phase 1 layout and the `offerowl` command.
-3. Bring in the interview kit (phase 4) early, because it is the newest and least shared part. Its checks already
-   exist.
+| Area | State on main | Still open |
+|---|---|---|
+| Command, settings, CI | Done | CI has not run on GitHub (no remote yet) |
+| Resume and deck typesetting | With the reference text, pages match within a fraction of a percent | The deck's figure library |
+| Drafting step, claim-strength check, JSON Resume | Done | Project choice, page-1 density and narrative against the reference |
+| Cover letter | Done | The English-communication line is cut by the line budget |
+| Interview kit (view, checks, eval, plan, draft, audit, practice) | Done | Audit recall against a human answer key is 18 of 30 |
+| Panel (three panes) and HTTP API | Done | Editing in place on the canvas; a live deck view |
+| Renderer without Docker | Works; lines and pages match | English justified lines differ slightly, so the container stays the default |
+| App image, Helm chart, pip package, doctor | Done | Desktop app making documents |
+| Comments and docs in plain English | Done | |
+| README, docs site, pictures | Logo done | Measured pictures and the README |
+| Decision models for decision steps | Planned (OVERHAUL 2b) | Evaluation started on the branch; no results table yet |
+
+## Next, in order
+
+1. Finish each part and merge it:
+   - the deck figures, gated on 0 deck defects and the parity tests;
+   - the decision layer, gated on the evaluation table and Korean support;
+   - the pictures and the README, gated on rerunnable numbers;
+   - the desktop app's documents, gated on an end-to-end run with no Docker.
+2. Re-run the render checks after the comment pass: the self-test with both renderers and the parity tests.
+3. Finish the README, the user guide with screenshots, the architecture page and the contributor files.
+4. Have one person who does not use a terminal make a resume and an interview kit with no help.
+5. Decide the license and when the repository goes public.
