@@ -9,8 +9,9 @@ cover letter and an interview kit from them.
 
 - **Panel:** first run with no path, key or command; three panes; the resume written from your facts, per job or in general; evidence on click;
   typing over a sentence on the canvas; job fit; tailoring; interview studio; tracker.
-- **Documents:** resume in Korean and English (DOCX, PDF), deck with a library of figures drawn from data, cover letter, interview kit with
-  a question map, dialogue scripts, audits, search, spoken practice and cue cards.
+- **Documents:** resume in Korean and English (DOCX, PDF), deck with a library of figures drawn from data and a cover drafted from the
+  evidence, cover letter, interview kit with a question map, dialogue scripts that use the resume's English names, audits, search, spoken
+  practice and cue cards.
 - **Checks:** quotes checked on import; numbers, names, tools and claim strength checked before a document comes out; page, overflow and
   slide checks; a search eval and card checks for the kit.
 - **AI backends:** Claude Code and Codex through your own sign-in, a local OpenAI-compatible server, or none.
