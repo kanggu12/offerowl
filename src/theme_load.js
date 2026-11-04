@@ -9,16 +9,16 @@ const REQUIRED = ["nameFill", "nameText", "sec", "rule", "band", "bandText", "he
 const HEX = /^[0-9A-Fa-f]{6}$/; // shape of a color value
 
 function clean(name, t) {
-  if (!t || typeof t !== "object") throw new Error(`색 묶음 '${name}' 이 객체가 아니다`);
+  if (!t || typeof t !== "object") throw new Error(`colour set '${name}' is not an object`);
   const out = {};
   for (const [k, v] of Object.entries(t)) {
     if (k.startsWith("_")) continue;                                  // comment field
     const x = String(v).replace(/^#/, "").toUpperCase();              // '#1D5C63' is accepted too
-    if (!HEX.test(x)) throw new Error(`색 묶음 '${name}' 의 ${k} 값이 색이 아니다: ${v}`);
+    if (!HEX.test(x)) throw new Error(`colour set '${name}': the value of ${k} is not a colour: ${v}`);
     out[k] = x;
   }
   const miss = REQUIRED.filter(k => !out[k]);
-  if (miss.length) throw new Error(`색 묶음 '${name}' 에 빠진 칸: ${miss.join(", ")}`);
+  if (miss.length) throw new Error(`colour set '${name}' lacks: ${miss.join(", ")}`);
   return out;
 }
 
@@ -33,7 +33,7 @@ function load() {
 const THEMES = load();
 // One set by name. An unknown name stops with the list of names that can be chosen
 function theme(name) {
-  if (!THEMES[name]) throw new Error(`모르는 색 묶음 '${name}' (고를 수 있는 것: ${Object.keys(THEMES).join(", ")})`);
+  if (!THEMES[name]) throw new Error(`unknown colour set '${name}' (the sets: ${Object.keys(THEMES).join(", ")})`);
   return THEMES[name];
 }
 

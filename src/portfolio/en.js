@@ -1,2 +1,3 @@
-// 포트폴리오 영문 대응표(국문 문자열 -> 영문). 일반 경로 덱은 영문 글을 프로필에 직접 쓰므로 비워 둔다
+// A table from Korean strings to English ones, for a deck that draws Korean text in its English edition. It is empty because
+// the deck takes its English text straight from the profile.
 module.exports = {};
