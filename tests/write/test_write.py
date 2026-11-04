@@ -53,7 +53,7 @@ def run_draft(style=None, posting=POSTING, **over):
 class DraftTests(unittest.TestCase):  # draft() with the stand-in
     def test_every_part_is_written_in_both_languages(self):  # headline, intro, cards, selected projects, competencies, items, about, motivation
         new, rec, m = run_draft()  # one run with the planted problems
-        self.assertEqual([c[0] for c in m.calls], ["write-items", "write-summary", "write-competencies", "write-about", "write-repair"])  # four stages and one repair
+        self.assertEqual([c[0] for c in m.calls], ["write-items", "write-summary", "write-competencies", "write-about", "write-deck", "write-repair"])  # five stages and one repair
         for lang in ("ko", "en"):  # both editions
             p = rec["check"]["parts"][lang]  # what the renderer would print
             self.assertTrue(p["headline"] and p["intro"] and p["motivation"], p)  # the top of the resume and the motivation
@@ -130,11 +130,25 @@ class DraftTests(unittest.TestCase):  # draft() with the stand-in
         self.assertFalse(res["ok"])  # it fails
         self.assertTrue(any(x["at"] == "summary.headline" and x["lang"] == "en" for x in res["unlinked"]))  # and says which field
 
+    def test_the_deck_s_opening_words_rest_on_the_evidence(self):  # tiles, columns and lines for the deck, held to the same checks
+        bad = copy.deepcopy(standin.DECK)  # the usual answer, with one tile that claims a number
+        bad["stats"].append({"value": {"ko": "지연 70% 감소", "en": "70% less latency"}, "ko": "쿼리 지연 감소", "en": "Cut query latency", "ev": ["nara-1#4"]})  # 70 is in no evidence
+        new, rec, m = run_draft(style=W.load_style(None), **{"write-deck": bad})  # every part, the default pack (numbers must be in the evidence)
+        S = new["summary"]  # where the deck's words go
+        self.assertEqual(3, len(S["stats"]["ko"]))  # three tiles: the one with the made-up number did not pass
+        self.assertNotIn("70", json.dumps(S["stats"], ensure_ascii=False))  # and nothing of it was printed
+        self.assertEqual(["Platform moves", "Deployment"], [f[0] for f in S["focus"]["en"]])  # the columns, in both languages
+        self.assertTrue(S["contents"]["en"].startswith("Most recent first"))  # the line over the contents
+        linked = {x["at"] for x in new["evidence"]}  # every drafted text with its ids
+        self.assertIn("summary.stats.0.value", linked)  # a tile's head
+        self.assertIn("summary.focus.1.text", linked)  # a column's line
+        self.assertEqual([], [x for x in rec["check"]["facts"] if x["at"].startswith("summary.stats") or x["at"].startswith("summary.focus")])  # the independent check finds nothing in them
+
     def test_without_a_posting_only_missing_parts_are_drafted(self):  # a run that fills gaps keeps what the person wrote
         prof = copy.deepcopy(LEDGER)  # a ledger with a written summary
         prof["summary"].update(headline="직접 쓴 머리 문장", intro="직접 쓴 소개", cards=[["a", "b"], ["c", "d"]],  # the person's own top of the resume
                                highlights=[{"title": "t", "where": "w", "rows": [["문제", "x"], ["한 일", "y"], ["결과", "z"]]}])  # one selected-project card
-        self.assertEqual(W.missing_parts(prof), ["items", "competencies", "about"])  # the summary is there already
+        self.assertEqual(W.missing_parts(prof), ["items", "competencies", "about", "deck"])  # the summary is there already
         with Model() as m:  # the stand-in
             new, rec = W.draft(prof, style=W.load_style(PRIVATE))  # no posting: fill what is missing
         self.assertNotIn("write-summary", [c[0] for c in m.calls])  # not asked

@@ -88,7 +88,8 @@ def merged(base: dict, draft: dict) -> dict:
     S, D = out.setdefault("summary", {}), draft.get("summary") or {}  # the top of the resume
     if not isinstance(S, dict):  # a broken summary
         S = out["summary"] = {}  # replaced
-    for key, mark in (("headline", "summary.headline"), ("intro", "summary.intro"), ("cards", "summary.cards."), ("highlights", "summary.highlights.")):  # its parts
+    for key, mark in (("headline", "summary.headline"), ("intro", "summary.intro"), ("cards", "summary.cards."), ("highlights", "summary.highlights."),  # its parts
+                      ("stats", "summary.stats."), ("focus", "summary.focus."), ("contents", "summary.contents"), ("glance", "summary.glance")):  # and the deck's opening slides
         if key in D and any(a == mark or a.startswith(mark) for a in did):  # the draft wrote it
             S[key] = D[key]  # both languages
     for key in ("competencies", "about", "motivation"):  # the other parts

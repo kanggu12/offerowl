@@ -46,7 +46,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 PROMPTS = ROOT / "src" / "prompts"  # prompt templates (write_*.md)
 SCHEMA_RECORD = "offerowl-write/0.1"  # the draft record and the _draft stamp of a new profile
 LANGS = ("ko", "en")  # the two languages of every part
-PARTS = ("items", "summary", "competencies", "about")  # the drafting stages, in order
+PARTS = ("items", "summary", "competencies", "about", "deck")  # the drafting stages, in order
 SYSTEM = ("You write resume text from facts the person gave. Use only the facts in the evidence you cite. Never add numbers, tools, "  # evidence only, and never a larger part than the evidence gives
           "products, clients, places or results that the evidence does not state, and never make the person's part larger than "
           "the evidence makes it. Return only JSON.")  # the system text of every call
@@ -759,7 +759,8 @@ class Draft:
 KIND_WORDS = {"item": "a sentence of a work-history item", "title": "a project title", "short": "a short name or a section title",  # what each kind is, for the repair request
               "desc": "the company line of a role", "headline": "the headline", "intro": "the introduction",
               "card": "an overview card", "row": "a row of a selected-project card", "competency": "a core competency",
-              "about": "a sentence of the about me", "motivation": "a sentence of the motivation"}  # what each kind is, for the repair request
+              "about": "a sentence of the about me", "motivation": "a sentence of the motivation",
+              "deck": "a line of the portfolio deck's opening slides"}  # what each kind is, for the repair request
 
 
 # the stages
@@ -933,6 +934,29 @@ def stage_about(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     return {"about": about, "quote": quote, "motivation": mot}
 
 
+def stage_deck(dr: Draft, ask, items: list, posting: dict | None) -> dict:
+    """The words of the deck's opening slides: proof tiles and focus columns on the cover, a line over the contents and one over
+    the career at a glance. One call: a form of its own, so the other stages' prompts stay as they are."""
+    ctx, R = dr.ctx, dr.ctx.style["resume"]  # context and options
+    view = item_view(dr, items)  # what the items say so far
+    roles = [u["id"] for u in ctx.U["ko"]["units"] if u["kind"] == "role"]  # every role's head, for the contents and the glance
+    prompt = prompt_text("write_deck", target=target_text(posting), rules=rules_text(ctx.style), items=items_listing(view),  # the deck template
+                         evidence=cited_listing(ctx, view, roles) + "\n" + loose_listing(ctx), ko_style=ko_style(ctx.style),  # the items' blocks, the role heads and the loose rows
+                         card_ko=per_lang(R["card_chars"], "ko", 70), card_en=per_lang(R["card_words"], "en", 20))  # one tile or column is as long as a card
+    dr.calls += 1  # one call
+    got = ask("write-deck", prompt, ("stats", "focus")) or {}  # {"stats": [...], "focus": [...], "contents": {...}, "glance": {...}}
+    out = {"stats": [], "focus": [], "contents": None, "glance": None}  # what survives
+    for key, head in (("stats", "value"), ("focus", "title")):  # the tiles and the columns
+        for c in [c for c in C.as_list(got.get(key)) if isinstance(c, dict)][:4]:  # four at most
+            i = len(out[key])  # its position, which keys its texts
+            out[key].append({"head": dr.add(f"summary.{key}.{i}.{head}", "short", {**bilingual(c.get(head), dr.langs), "names": names_of(c.get(head))}, limit_key="title", ev=ids_of(c)),  # its head rests on its line's ids
+                             "text": dr.add(f"summary.{key}.{i}.text", "deck", c, limit_key="card")})  # its line
+    for key in ("contents", "glance"):  # the two lines over the overview slides
+        if isinstance(got.get(key), dict):  # written
+            out[key] = dr.add(f"summary.{key}", "deck", got[key], limit_key="card")  # as long as a card
+    return out
+
+
 # assembly
 
 def one_mark(text: str) -> str:
@@ -1080,6 +1104,19 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
             put(new, "motivation", {l: " ".join(sentence_form(es[l]["text"], l, {"resume": {"ko_ending": "plain"}}) for es in sents) for l in L})  # one paragraph per language
             for es in sents:  # each sentence
                 link("motivation", es)  # linked to the motivation
+    if "deck" in res:  # the deck's opening slides
+        dk = res["deck"]  # the stage's texts
+        for key in ("stats", "focus"):  # tiles and columns: [head, line] per language
+            rows = [c for c in dk[key] if dr.ok(c["head"]) and dr.ok(c["text"])]  # both parts survived
+            if len(rows) >= 2:  # one alone reads as a mistake
+                put(S, key, {l: [[c["head"][l]["text"], c["text"][l]["text"]] for c in rows] for l in L})  # both languages
+                for i, c in enumerate(rows):  # each one's evidence
+                    link(f"summary.{key}.{i}.{'value' if key == 'stats' else 'title'}", c["head"])  # its head
+                    link(f"summary.{key}.{i}.text", c["text"])  # its line
+        for key in ("contents", "glance"):  # one line each
+            if dk.get(key) and dr.ok(dk[key]):  # survived in every language
+                put(S, key, dr.pair(dk[key]))  # both languages
+                link(f"summary.{key}", dk[key])  # its evidence
     redone = {x["at"] for x in links}  # fields this run wrote
     keep = [x for x in (new.get("evidence") or []) if isinstance(x, dict) and x.get("at") not in redone]  # links of fields an earlier run wrote
     new["evidence"] = keep + links  # every drafted sentence with its ids
@@ -1100,6 +1137,8 @@ def missing_parts(profile: dict) -> list:
         out.append("competencies")  # the competencies stage
     if not (profile.get("about") and profile.get("motivation")):  # no about me or no motivation
         out.append("about")  # the about stage writes both
+    if not (S.get("stats") and S.get("focus")):  # the deck's cover has no tiles or columns
+        out.append("deck")  # the deck stage writes them
     return out
 
 
@@ -1140,6 +1179,8 @@ def draft(profile: dict, *, posting_text: str | None = None, style: dict | None 
             res["competencies"] = stage_competencies(dr, ask, items, posting)  # four to six, with their projects
         if "about" in wanted:  # the about me and the motivation
             res["about"] = stage_about(dr, ask, items, posting)  # one call for both
+        if "deck" in wanted:  # the deck's opening slides
+            res["deck"] = stage_deck(dr, ask, items, posting)  # one call
         dr.repair(ask)  # one call for everything that failed
     except Stopped as e:  # keep what was written before the model stopped
         stopped = str(e)  # the reason goes into the record
@@ -1180,6 +1221,14 @@ def field_texts(profile: dict, lang: str) -> list:
         for r in C.as_list(h.get("rows")):  # each row
             if isinstance(r, list) and len(r) > 1:  # a [label, text] row
                 out.append((f"summary.highlights.{i}.{rows.get(r[0], r[0])}", str(r[1])))  # keyed by position and row
+    for key, head in (("stats", "value"), ("focus", "title")):  # the deck's tiles and columns: [[head, line], ...]
+        for i, c in enumerate(c for c in (pick(S.get(key), lang) or []) if isinstance(c, list) and len(c) > 1):  # each one, by position
+            out.append((f"summary.{key}.{i}.{head}", str(c[0])))  # its head
+            out.append((f"summary.{key}.{i}.text", str(c[1])))  # its line
+    for key in ("contents", "glance"):  # one line each
+        v = pick(S.get(key), lang)  # the language side
+        if isinstance(v, str) and v.strip():  # only real text
+            out.append((f"summary.{key}", v))  # keyed like its link
     comps = pick(profile.get("competencies"), lang) or []  # [{name, text, evidence}]
     for i, c in enumerate(c for c in (comps if isinstance(comps, list) else []) if isinstance(c, dict)):  # each competency, by position
         out.append((f"competencies.{i}.name", str(c.get("name") or "")))  # its name
@@ -1217,11 +1266,12 @@ def kind_of(at: str) -> str:
     """The part kind of a field key."""
     if at.startswith("project.") and at.endswith(".summary"):  # an item's sentences
         return "item"
-    if at.endswith((".title", ".name", ".short")):  # names of things
+    if at.endswith((".title", ".name", ".short", ".value")):  # names of things, and a proof tile's value
         return "title"
     for prefix, kind in (("summary.headline", "headline"), ("summary.intro", "intro"), ("summary.cards.target", "target"), ("summary.cards", "card"),  # the longest prefix first: the target card before the other cards
                          ("summary.highlights", "row"), ("competencies", "competency"), ("about", "about"),  # the selected projects' rows, competencies, about me
-                         ("motivation", "motivation"), ("role.", "desc")):  # the motivation and the company lines
+                         ("motivation", "motivation"), ("role.", "desc"), ("summary.stats", "deck"), ("summary.focus", "deck"),  # the motivation, the company lines
+                         ("summary.contents", "deck"), ("summary.glance", "deck")):  # and the deck's opening slides
         if at.startswith(prefix):  # the first prefix that fits
             return kind
     return "item"
