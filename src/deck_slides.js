@@ -181,10 +181,16 @@ const toLib = f => f.type === "compare" ? { ...f, type: "metric", rows: f.rows }
 // Several figures as one main figure: panels titled by their captions, with the marks they carry. Two stack ('2v'), three take one wide
 // panel over two ('1+2'), four make a grid. A figure with no library twin is left out and reported, never dropped silently
 function autoPanels(list) {
-  // The library forms; a figure with none is reported and left out
-  const ok = list.map(toLib).filter(f => { if (CH.DRAW[f.type]) return true; CUT.push(`figure '${boldOf(f.caption) || f.type}' did not fit on its slide (no panel form)`); return false; });
-  return { type: "panels", caption: list[0].caption, layout: ok.length === 2 ? "2v" : ok.length === 3 ? "1+2" : "2x2",   // the layout from the count, as described above
-    panels: ok.slice(0, 4).map(f => ({ title: boldOf(f.caption), mark: f.mark, note: f.note, figure: f })) };   // up to four panels, titled by caption, with their marks and notes
+  const parts = [];                                  // the panels, in the figures' order
+  for (const f0 of list) {                           // each figure
+    if (f0.type === "panels") { parts.push(...(f0.panels || [])); continue; }   // a composite gives its own panels: panels never nest
+    const f = toLib(f0);                             // its library form
+    if (!CH.DRAW[f.type]) { CUT.push(`figure '${boldOf(f.caption) || f.type}' did not fit on its slide (no panel form)`); continue; }   // a figure with none is reported and left out
+    parts.push({ title: boldOf(f.caption), mark: f.mark, note: f.note, figure: f });   // titled by its caption, with its mark and note
+  }
+  parts.slice(4).forEach(p => CUT.push(`figure '${p.title || (p.figure || {}).type}' did not fit on its slide (four panels at most)`));   // what does not fit is said, never dropped silently
+  const ok = parts.slice(0, 4);                      // four panels at most
+  return { type: "panels", caption: list[0].caption, layout: ok.length <= 2 ? "2v" : ok.length === 3 ? "1+2" : "2x2", panels: ok };   // the layout from the count, as described above
 }
 
 const LEFT = [];                                    // figures that found no place on their slide (written to <out>_deck.left.json, printed)
@@ -281,7 +287,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   // Cover: name panel (stat tiles under the tagline in the chapter layout), contacts, headline, intro, timeline, and cards or focus columns
   const stats = chapters ? (S.stats || []).slice(0, 4) : [];
   // The stat tiles: a bold value over its note
-  const proof = stats.length ? `<div class="proof">${stats.map(([v, n]) => `<span><b>${esc(v)}</b><i>${esc(n || "")}</i></span>`).join("")}</div>` : "";
+  const proof = stats.length ? `<div class="proof"${stats.length < 4 ? ` style="grid-template-columns: repeat(${stats.length}, minmax(0, 1fr))"` : ""}>${stats.map(([v, n]) => `<span><b>${esc(v)}</b><i>${esc(n || "")}</i></span>`).join("")}</div>` : "";   // three tiles share the row too
   // The cover's middle: the career path strip when roles carry journey lines (chapter layout), else the flat deck timeline the
   // resume build drew, else the simple timeline drawn here
   const yearsOf = r => { const a = String(r.start || "").slice(0, 4), b = r.end === null ? "" : String(r.end || "").slice(0, 4); return b && b !== a ? `${a}${lang === "en" ? " - " : " ~ "}${b}` : a; };   // the edition's range mark
@@ -290,7 +296,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     name: r.short || r.org, logo: tile(r.logoId), title: r.titleLong || r.title, line: (r.journey || {}).line, key: (r.journey || {}).key }))) : "";   // each role's name, logo, title and line
   const tlPng = chapters && !path_ ? figFile("timeline_deck") : null;   // else the resume build's flat timeline image
   const tlSvg = path_ || tlPng ? "" : timeline(roles, prof.education || []);   // else the simple timeline drawn here
-  const focus = chapters && (S.focus || []).length ? S.focus.slice(0, 4) : coverCards(S, roles);   // focus columns in the chapter layout, else the three cover cards
+  const focus = chapters && (S.focus || []).length >= 3 ? S.focus.slice(0, 4) : coverCards(S, roles);   // three or four focus columns in the chapter layout, else the three cover cards
   deck.add({ cls: "cover", kind: "front" },          // the cover slide
     // The name panel: the edition's name first, the other small under it
     `<div class="top"><div class="name"><div class="kind">PORTFOLIO</div><h1>${esc(N1)}${N2 ? `<small>${esc(N2)}</small>` : ""}</h1>` +
@@ -458,13 +464,17 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
           if (fitsSide) side = cand;                 // it takes the side slot
           const join = fitsSide ? rest.slice(1) : rest;   // the figures left over join the main figure, one by one, while it still draws whole
           for (const f of join) {                    // each leftover figure in order
-            const g = toLib(f), part = { title: boldOf(f.caption), mark: f.mark, figure: g };   // as a panel titled by its caption
+            const g = toLib(f);                      // its library form
+            // Panels never nest: a composite gives its own panels, any other figure is one panel titled by its caption
+            const parts = g.type === "panels" ? (g.panels || []) : [{ title: boldOf(f.caption), mark: f.mark, figure: g }];
+            const base = main.type === "panels" ? main.panels : CH.DRAW[toLib(main).type] ? [{ title: boldOf(main.caption), mark: main.mark, note: main.note, figure: toLib(main) }] : null;   // the main figure's panels
             let next = null;                         // the main figure with this one added
-            if (main.type === "panels" && main.panels.length < 4 && CH.DRAW[g.type]) {   // a composite takes it as one more panel
-              // The panels so far plus this one, and how many the layout holds
-              const all = [...main.panels, part], holds = { "1": 1, "2": 2, "3": 3, "2v": 2, "3v": 3, "1+2": 3, "2+1": 3, "2x2": 4 }[main.layout] || 1;
-              next = { ...main, panels: all, layout: all.length <= holds ? main.layout : all.length === 3 ? "1+2" : "2x2" };   // the layout kept when it holds them, else three or four in a grid
-            } else if (main.type !== "panels" && CH.DRAW[toLib(main).type] && CH.DRAW[g.type]) next = autoPanels([main, f]);   // a single main figure and this one become a pair of panels
+            if (base && parts.length && parts.every(x => x && x.figure && CH.DRAW[x.figure.type] && x.figure.type !== "panels") && base.length + parts.length <= 4) {   // four panels at most
+              const all = [...base, ...parts];       // the panels so far and these
+              const holds = { "1": 1, "2": 2, "3": 3, "2v": 2, "3v": 3, "1+2": 3, "2+1": 3, "2x2": 4 }[main.layout] || 1;   // how many the layout holds
+              next = { type: "panels", caption: main.caption, ...(main.type === "panels" ? main : {}), panels: all,   // the composite, or a new one around a single main figure
+                layout: main.type === "panels" && all.length <= holds ? main.layout : all.length === 2 ? "2v" : all.length === 3 ? "1+2" : "2x2" };   // the layout kept when it holds them, else two, three or four
+            }
             const trial = [];                        // notes of a trial drawing
             if (next) CH.render(next, MAIN[0], MAIN[1], trial, { lang });   // drawn once at the main size
             if (next && !trial.length) main = next;  // it fits: one more panel

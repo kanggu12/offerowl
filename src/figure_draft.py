@@ -680,6 +680,9 @@ def apply(doc: dict, prof: dict, style: dict | None = None) -> tuple:
                 continue  # the next proposal
             page = (p.get("pages") or [p])[f["page"]]  # the page the figure belongs to
             fig = {k: v for k, v in f["figure"].items() if not k.startswith("_")}  # private keys (such as _w, _h, _lang) stay out of the profile
+            if f["slot"] == "main" and page.get("figure"):  # the page kept its main figure: a second one would crowd the slide
+                notes.append(f"{f['n']}: not applied (the page has its main figure)")  # said, never dropped silently
+                continue  # the next proposal
             number_cards(page, marks_in(fig))  # the cards show the badges their figure parts show
             if not page.get("figure"):  # the main slot first
                 page["figure"] = fig  # the main figure

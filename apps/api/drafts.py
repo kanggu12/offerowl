@@ -120,7 +120,8 @@ def merged(base: dict, draft: dict) -> dict:
                 p.pop("resume", None)  # on the resume
                 p.update(slide_parts(draft, ids[id(p)], q))  # its slide: the scope on top, the rest as cards
             elif q.get("resume") is False:  # the draft left it off the resume
-                p["resume"] = False  # kept in the profile, for the deck
+                p["resume"] = False  # kept in the profile for later drafts
+                p["deck"] = False  # the slides follow the resume: a slide needs the sentences only a printed project has
             for key in FIGURE_KEYS:  # figures the figure step drew, drafted project or not
                 if q.get(key):  # drawn
                     p[key] = q[key]  # both languages
@@ -319,7 +320,7 @@ def carry_figures(new: dict, *others) -> None:
                     drawn.setdefault(p.get("id"), {k: p[k] for k in FIGURE_KEYS if p.get(k)})  # the first one found wins
     for r in new.get("roles") or []:  # the new draft's roles
         for p in r.get("projects") or [] if isinstance(r, dict) else []:  # and projects
-            if isinstance(p, dict) and p.get("id") in drawn:  # drawn before
+            if isinstance(p, dict) and p.get("id") in drawn and p.get("resume") is not False:  # drawn before, and printed now
                 p.update(drawn[p["id"]])  # kept
 
 
