@@ -110,16 +110,9 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/engine/setup` | `{}` | Installs the typesetting libraries (task `setup`, the one step that uses the network) |
 | `/api/v1/settings` | `{lang, theme, backend, agent, llm_url, llm_model}` | The settings. `backend` is `auto`, `claude-code`, `codex`, `openai-compat` or `none`. `agent` is the switch: `off`, or `on` to go back to the backend chosen before. `OFFEROWL_LLM`, `OFFEROWL_LLM_URL` and `OFFEROWL_LLM_MODEL`, set when Offerowl starts, win over saved settings until the menu changes them |
 | `/api/v1/onboarding` | `{step, done}` | Where the first run stands: `welcome`, `language`, `agent`, `files`, `preview`. `done: false` shows the tour again |
-| `/api/v1/guide` | `{hidden}` | The guide band of earlier pages, kept for them |
 | `/api/v1/agent/login` | `{}` | Starts the agent CLI's own sign-in, which opens the browser |
 | `/api/v1/agent/refresh` | `{}` | Reads the agent card again now |
 | `/api/v1/open` | `{what: workspace\|desktop}` | Shows a folder in the file manager. The folder's path never reaches the page |
-
-The earlier paths still answer, mapped to these: `/api/state`, `/api/material`, `/api/ingest`, `/api/fact`,
-`/api/facts/keep_all`, `/api/fact/add`, `/api/details`, `/api/undo`, `/api/job`, `/api/job/select`,
-`/api/job/analyze`, `/api/build`, `/api/translate`, `/api/engine/setup`, `/api/export`, `/api/lock`, `/api/board`,
-`/api/board/next`, `/api/settings`, `/api/guide`, `/api/agent/login`, `/api/agent/refresh`,
-`/api/interview/start` and `/api/open`.
 
 ## What is sent to the agent
 

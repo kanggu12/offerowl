@@ -107,7 +107,7 @@ a.btn.primary { color: var(--primary-ink); }
 .ribbon { position: absolute; top: -1px; right: 18px; width: 14px; height: 24px; background: var(--margin);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
 
-/* a number on a highlighter stroke, as in Sidenote's stats strip */
+/* a number on a highlighter stroke */
 .num { display: inline-block; font-size: var(--fs-num); font-weight: 800; line-height: 1.05; letter-spacing: -.02em;
   background: linear-gradient(transparent 58%, var(--hl-strong) 58%, var(--hl-strong) 92%, transparent 92%); padding: 0 4px; }
 .num small { font-size: .45em; font-weight: 700; }

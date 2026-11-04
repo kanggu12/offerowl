@@ -77,7 +77,6 @@ for v in THEME THEME_FILE FRESH NOLOGOS PROFILE LANG RENDERER; do
     fi
 done
 # The deck's own switch for building without its private assets.
-[ -z "${DECK_ALLOW_MISSING+x}" ] || PASS+=(-e "DECK_ALLOW_MISSING=$DECK_ALLOW_MISSING")
 
 # The command. PYTHONDONTWRITEBYTECODE keeps .pyc files out of the repository: a file restored by git within the same
 # second and byte size would make Python load the stale .pyc. The container name carries the PID, so concurrent runs

@@ -2,8 +2,7 @@
 # -*- coding: utf-8 -*-
 """Figure drafts for the portfolio deck: figure data proposed from each project's evidence, checked, reviewed, then applied.
 
-It replaces the older `draft.py figures` task (three simple types, one figure per project) with the figure library of
-src/deck_figures.js: a main figure (often several panels whose numbers match the project's cards) and a side figure per slide.
+It draws on the figure library of src/deck_figures.js: a main figure (often several panels whose numbers match the project's cards) and a side figure per slide.
 
   python3 src/figure_draft.py propose <profile.json> [--only id,id] [--langs ko,en] [--max-calls 8] [--per-call N] [--out file]
         asks the AI backend (src/llm.py run) for figures for every deck project that has fewer than two, batched per chapter so that

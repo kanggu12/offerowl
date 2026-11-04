@@ -38,7 +38,6 @@ from apps.api.web import ApiHandler  # noqa: E402  the table behind HTTP
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 STATIC = Path(__file__).resolve().parent / "static"  # the page
 PORT = 8797  # the panel's port (docs/APP.md)
-Panel = Api  # an older name of the API object, kept for callers that still use it
 log = logging.getLogger("offerowl.panel")  # the panel's log
 
 

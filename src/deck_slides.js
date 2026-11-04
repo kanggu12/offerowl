@@ -19,11 +19,11 @@ const G = require("./profile_loader");            // one profile loader for resu
 const CH = require("./deck_figures");            // figure templates drawn with the shared drawing parts
 const ST = require("./deck_structure");         // chapters, contents, rail and project headers
 
-// Figure text width estimate for the older templates below (Pretendard 13px): Hangul one em, other characters a little over half
+// Figure text width estimate for the simple templates below (Pretendard 13px): Hangul one em, other characters a little over half
 const textW = (s, size) => [...String(s)].reduce((w, c) => w + (/[ㄱ-힣]/.test(c) ? 1 : 0.56) * size, 0);
 const esc = h.esc;                                 // HTML and SVG escaping
 const CUT = [];                                    // text a figure had to drop (written to <out>_deck.cut.json; the document check reports it)
-// The older templates paint with the theme's CSS variables, so a theme file recolors them too
+// The simple templates paint with the theme's CSS variables, so a theme file recolors them too
 const svg = (w, ht, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${ht}" width="${w}" height="${ht}" font-family="Pretendard">${body}</svg>`;
 // A rounded box painted through style, so a CSS variable can be its fill
 const rect = (x, y, w, ht, fill, r = 6, extra = "") => `<rect x="${x}" y="${y}" width="${w}" height="${ht}" rx="${r}" style="fill:${fill}" ${extra}/>`;
@@ -151,23 +151,23 @@ function layers(rows, W = FW, Ht = FH) {
   return svg(W, Ht, out);                            // fills the frame
 }
 
-// Figure types: the first three older templates and the new library (deck_figures.js)
+// Figure types: the three simple templates and the library (deck_figures.js)
 // The library's templates get the edition's language (legend words, defaults) and the project's name for cut notes
 let FIG_LANG = "ko";                                 // set by build() for the edition being drawn
-// The older templates by name; each takes the figure and a canvas size
+// The simple templates by name; each takes the figure and a canvas size
 const FIG = { flow: (f, w, ht) => flow(f.steps, w, ht), compare: (f, w, ht) => compare(f, w, ht), layers: (f, w, ht) => layers(f.rows, w, ht),
   // Every library template, with the edition, the cut list and the figure's name for notes
   ...Object.fromEntries(Object.entries(CH.TEMPLATES).map(([k, fn]) => [k, (f, w = FW, ht = FH, where) => fn(f, w, ht, CUT, { lang: FIG_LANG, where: where || k })])) };
-const OLD = new Set(["flow", "compare", "layers"]); // the older templates fill their canvas (no natural height)
+const SIMPLE = new Set(["flow", "compare", "layers"]); // the simple templates fill their canvas (no natural height)
 
 // The chapter layout's canvases. The main figure sits in the 674 px column of split-64 (a 662 x 497 frame), so it is drawn at 760 x 570
 // (scale 0.87: the smallest figure text, 10, shows at 8.7 px). The side figure fills the right column's width (470) at the height the
 // cards leave. A figure-only slide (split-46) draws at 700 x 488
 const MAIN = [760, 570], SIDE_W = 470, WIDE = [700, 488];
 
-// The natural height of a figure at a width (the library trims a drawing to what it needs); the older templates fill whatever they get
+// The natural height of a figure at a width (the library trims a drawing to what it needs); the simple templates fill whatever they get
 function naturalH(f, w, cap = 1400) {
-  if (OLD.has(f.type)) return cap;                   // the older ones have no natural height
+  if (SIMPLE.has(f.type)) return cap;                   // the simple ones have no natural height
   const svg = CH.render(f, w, cap, [], { lang: FIG_LANG });   // drawn once into a tall canvas, its notes discarded
   return +(svg.match(/viewBox="0 0 [\d.]+ ([\d.]+)"/) || [0, cap])[1];   // the height it trimmed itself to
 }
@@ -175,7 +175,7 @@ function naturalH(f, w, cap = 1400) {
 // The bold head of a caption ('**Deploy path** from a change to production' -> 'Deploy path'), or the caption without markup
 const boldOf = c => { const m = String(c || "").match(/\*\*(.+?)\*\*/); return (m ? m[1] : String(c || "").replace(/\*\*|==/g, "")).trim(); };
 
-// The older templates as library templates, so they can sit in a panel: compare is a metric, flow a pipeline. layers has no twin
+// The simple templates as library templates, so they can sit in a panel: compare is a metric, flow a pipeline. layers has no twin
 const toLib = f => f.type === "compare" ? { ...f, type: "metric", rows: f.rows } : f.type === "flow" ? { ...f, type: "pipeline", steps: f.steps } : f;
 
 // Several figures as one main figure: panels titled by their captions, with the marks they carry. Two stack ('2v'), three take one wide
@@ -217,7 +217,7 @@ const lede = t => `<div class="lede">${h.rich(t)}</div>`;
 // Figure data checks: empty lists, non-numbers, negatives and blanks broke figures (-Infinity coordinates, 'undefined' text)
 function checkFigure(f, where) {
   if (CH.TEMPLATES[f.type]) return CH.check(f, where);   // library figures use the library's checks
-  const list = f.type === "flow" ? f.steps : f.rows;   // the older templates' one list
+  const list = f.type === "flow" ? f.steps : f.rows;   // the simple templates' one list
   if (!Array.isArray(list) || !list.length) throw new Error(`${where}: ${f.type === "flow" ? "steps" : "rows"} is empty`);   // an empty list drew -Infinity coordinates
   if (list.length > 8) throw new Error(`${where}: eight items at most (${list.length})`);   // more do not fit the frame
   for (const r of list) {                            // every item
@@ -443,7 +443,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
         if (rest.length) {                           // the second figure goes to the side when it fits there without losing text
           const cand = rest[0], trial = [];          // the next figure
           // A library figure, not a composite, with room, that draws whole at the side size
-          const fitsSide = !OLD.has(cand.type) && cand.type !== "panels" && room >= 110 && (() => { CH.render(cand, SIDE_W, Math.min(300, room), trial, { lang }); return !trial.length; })();
+          const fitsSide = !SIMPLE.has(cand.type) && cand.type !== "panels" && room >= 110 && (() => { CH.render(cand, SIDE_W, Math.min(300, room), trial, { lang }); return !trial.length; })();
           if (fitsSide) side = cand;                 // it takes the side slot
           const join = fitsSide ? rest.slice(1) : rest;   // the figures left over join the main figure, one by one, while it still draws whole
           for (const f of join) {                    // each leftover figure in order
@@ -530,7 +530,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   return n;                                          // the slide count
 }
 
-module.exports = { build, timeline, flow, compare, layers, FIG, rooms };   // the deck, its older templates and the room estimate
+module.exports = { build, timeline, flow, compare, layers, FIG, rooms };   // the deck, its simple templates and the room estimate
 // The side room of every deck project page (a project id to one height per page), for src/figure_draft.py: its review draws a side
 // figure at the room the cards leave, so a figure it accepts fits where the deck puts it
 function rooms(profilePath, lang) {

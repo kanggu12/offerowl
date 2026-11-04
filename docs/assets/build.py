@@ -6,7 +6,7 @@
                                                 leaves its box or overlaps other text (needs Playwright with Chromium)
 
 The numbers come from tools/measure.py, which writes docs/assets/data/*.json; nothing here is typed by hand. The house
-style follows Sidenote's pictures: text stays text, boxes have rounded corners, a pale fill and a thin border, a bold
+style: text stays text, boxes have rounded corners, a pale fill and a thin border, a bold
 title over gray lines, arrows carry short labels, and colour means one thing everywhere:
 
   blue    stays on your PC              orange  sent to the AI backend
@@ -50,7 +50,7 @@ THEMES = {
 }
 
 
-# ───────── measuring text ─────────
+# measuring text
 
 _FONT_CACHE = {}  # (weight, mono, size) -> PIL font
 
@@ -95,7 +95,7 @@ def num(n: float) -> str:
     return f"{int(n):,}"
 
 
-# ───────── a figure ─────────
+# a figure
 
 class Fig:
     """One picture as a list of shapes with colour names; render() writes it once per theme, so the light and the dark
@@ -128,7 +128,7 @@ class Fig:
         return w
 
     def hl(self, x, y, w, h=15):
-        """The highlighter stroke under a number or a word: a slanted, rounded band, as in Sidenote's stats."""
+        """The highlighter stroke under a number or a word: a slanted, rounded band."""
         self.items.append(("hl", dict(x=x, y=y, w=w, h=h)))
 
     # composite parts
@@ -140,7 +140,7 @@ class Fig:
         body = []  # the gray lines, wrapped to the box
         for ln in lines:
             body += wrap(ln, sub, inner[1] - inner[0]) if wrap_lines else [ln]
-        gap1, gap = size * 1.27, sub * 1.4  # title to first line; line to line (Sidenote's spacing)
+        gap1, gap = size * 1.27, sub * 1.4  # title to first line; line to line
         block = size * 0.72 + (gap1 + (len(body) - 1) * gap + sub * 0.22 if body else 0)  # cap of the title to the last line's foot
         ty = y + (h - block) / 2 + size * 0.72  # the title's baseline
         if hl_title:  # the title sits on the highlighter: it is evidence
@@ -208,7 +208,7 @@ class Fig:
                 dash = f' stroke-dasharray="{a["dash"]}"' if a["dash"] else ""
                 stroke = f' stroke="{col(a["stroke"])}" stroke-width="{a["sw"]:g}"' if a["stroke"] else ""
                 out.append(f'<path d="{a["d"]}" fill="{col(a["fill"])}"{stroke}{dash}{(" " + a["extra"]) if a["extra"] else ""}/>')
-            elif kind == "hl":  # the highlighter: the same slant and rounding as Sidenote's
+            elif kind == "hl":  # the highlighter: the same slant and rounding as the stats
                 out.append(f'<rect x="{a["x"]:.1f}" y="{a["y"]:.1f}" width="{a["w"]:.1f}" height="{a["h"]:.1f}" rx="4" fill="{T["hl"]}" '
                            f'transform="skewX(-12) translate({math.tan(math.radians(12)) * (a["y"] + a["h"] / 2):.1f} 0)"/>')
             elif kind == "text":
@@ -231,7 +231,7 @@ class Fig:
         return bad
 
 
-# ───────── the diagrams (no data) ─────────
+# the diagrams (no data)
 
 LEGEND_PC = ("blue", "stays on your PC", "box")  # the legend entries the diagrams share
 LEGEND_AI = ("orange", "sent to the AI backend", "box")
@@ -400,7 +400,7 @@ def diagram_modules() -> Fig:
     return f
 
 
-# ───────── the check in a browser ─────────
+# the check in a browser
 
 MEASURE = """(force) => {
   // every text of the SVG: its rendered box against the room it was given (data-box), and against every other text
@@ -455,7 +455,7 @@ def check(paths: list, out_dir: pathlib.Path) -> int:
     return problems
 
 
-# ───────── the pictures with numbers ─────────
+# the pictures with numbers
 
 def load(name: str) -> dict:
     """One data file of tools/measure.py; a missing file stops with the command that makes it."""
@@ -466,7 +466,7 @@ def load(name: str) -> dict:
 
 
 def stats() -> Fig:
-    """Four measured numbers on the highlighter, as Sidenote's stats strip."""
+    """Four measured numbers on the highlighter."""
     B, E, D, R = load("build"), load("evidence"), load("drafts"), load("firstrun")  # the measured parts
     drafted = sum(t["drafted"] for t in D["tasks"])  # every drafted text, scenes once each
     share = round(100 * E["with_evidence"] / E["printed"])  # printed sentences that cite evidence

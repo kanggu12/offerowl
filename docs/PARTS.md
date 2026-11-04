@@ -33,7 +33,6 @@ field. An explicit `null` in a pair means the field has no text in that language
 | Other sections | `sections[]` with `items`, `lines` (`[main, org, date]`), `rows` and `head` with `align`, styled cells `{ t, bold, accent }`, `note`, `groups` of those, or a ledger `body_md` (tables and plain bullets only) | `sections` (titles to keep, in order) |
 | About me with an optional quote box | `about: [[title, text], { quote, text }]` | |
 | Motivation | `motivation` | `motivation` |
-| Name footer | | `footerLabel` keeps the older label footer |
 
 The Korean edition keeps a faint English label to the right of each section title; the English edition has none. The tables have
 preset column widths per language, and `job.widths` overrides them.

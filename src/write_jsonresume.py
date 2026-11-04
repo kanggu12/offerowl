@@ -43,7 +43,7 @@ SECTION_TITLES = {  # the section a JSON Resume part becomes, per language, and 
 }
 
 
-# ───────── small helpers ─────────
+# small helpers
 
 def plain(v) -> str:
     """Text without highlight and bold marks, one space between words."""
@@ -101,7 +101,7 @@ def key_of(name: str, taken: set) -> str:
     return k
 
 
-# ───────── import: JSON Resume to profile ─────────
+# import: JSON Resume to profile
 
 def import_resume(jr: dict) -> dict:
     """An Offerowl profile from a JSON Resume document."""
@@ -212,7 +212,7 @@ def import_resume(jr: dict) -> dict:
     return prof
 
 
-# ───────── export: profile to JSON Resume ─────────
+# export: profile to JSON Resume
 
 def role_fields(r: dict, lang: str) -> dict:
     """A role's organisation, position, place and dates from the plain or the ledger form."""
@@ -351,7 +351,7 @@ def export_profile(prof: dict, lang: str = "en") -> dict:
     return out
 
 
-# ───────── command line ─────────
+# command line
 
 def read_json(path) -> dict:
     """A JSON file, or a clear stop."""

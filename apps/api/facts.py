@@ -23,7 +23,7 @@ from pathlib import Path  # paths
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
-import review  # noqa: E402  the merge rules of the old review screen
+import review  # noqa: E402  the merge rules of the review step
 
 from .workspace import Workspace, read_json, write_json  # noqa: E402  files and undo
 
@@ -280,7 +280,7 @@ def build_with_evidence(base: dict | None, cands: list, status: dict, edits: dic
             summ["intro"] = details["intro"]  # a plain text stays plain
     for c in cands:  # facts read from files, and typed ones
         if c.get("origin") in ("ingest", "typed") and status.get(c["cid"]) == "accepted":  # kept facts from files or typed
-            review.accept(draft, edited(c, edits), c["cid"])  # the old screen's rule
+            review.accept(draft, edited(c, edits), c["cid"])  # the review step's rule
     keys = [(r, r.get("key")) for r in draft["roles"]]  # the keys a profile set (logos and chapters are found by them)
     review.merge_roles(draft)  # a company typed twice is one entry (it rewrites every key to the company's name)
     for r, key in keys:  # every role that had a key
@@ -444,7 +444,7 @@ class Facts:
             src = c.get("source") or {}  # {"file": path, "offset": n}
             mid, name = material_of(src.get("file", ""))  # which material it came from
             out.append({**{k: c.get(k, "") for k in ("kind", "org", "period", "title", "statement", "quote")},  # the fields a card shows
-                        "cid": review.cid(c), "origin": "ingest", "org_key": c.get("org_key", ""),  # the same id rule as the old review screen
+                        "cid": review.cid(c), "origin": "ingest", "org_key": c.get("org_key", ""),  # the same id rule as the review step
                         "source": {"material": mid, "name": name, "offset": src.get("offset", 0),  # a material and a name, never a path
                                    "more": max(0, len(c.get("sources") or []) - 1)}})  # the same fact elsewhere too
         return out  # in reading order

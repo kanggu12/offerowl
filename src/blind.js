@@ -1,4 +1,4 @@
-// Blind edition for LinkedIn attachments. With OFFEROWL_BLIND=1, text that matches the mask patterns of src/blind.json is
+// Blind edition, for sharing a document with names and contacts hidden. With OFFEROWL_BLIND=1, text that matches the mask patterns of src/blind.json is
 // covered by a bar of the original width (mask_fill color, dark red). The text is never replaced by other words, only
 // covered. save.js calls this for each text run of the docx, and deck.js for each text node of the HTML and SVG. The
 // table and the principles are in the header comment of blind.json.

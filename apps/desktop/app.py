@@ -1,6 +1,6 @@
 """Offerowl as one program on one PC: it starts the panel's server as a child, opens the panel in the browser, puts
 an icon in the notification area, and starts the server again if it stops. The one-file app (build.py) runs this; so
-does `python3 apps/desktop/app.py` from a checkout. It follows Sidenote's desktop/app.py.
+does `python3 apps/desktop/app.py` from a checkout.
 
     Offerowl.exe                  start the panel and open it (when it is already running: open it)
     Offerowl.exe --no-browser     the same, without opening the panel
@@ -658,17 +658,17 @@ def check() -> int:  # run by build.py on the built file
                 # a small project line the stand-in can find a fact in
                 note = "Project: Example Co | 2023.01 ~ 2023.06 | Payment service rewrite | Split the payment path from the order service\n"
                 # sent as a raw file, as the panel's file picker does
-                req = urllib.request.Request(base + "/api/material", data=note.encode("utf-8"), method="POST",
+                req = urllib.request.Request(base + "/api/v1/materials", data=note.encode("utf-8"), method="POST",
                                              headers={"Content-Type": "application/octet-stream", "X-File-Name": "check.txt"})
                 with _open(req, timeout=10) as r:  # the upload must succeed to go on
                     mid = json.loads(r.read())["material"]["id"]  # the material's id
                 # asks the engine to read the uploaded file
-                req = urllib.request.Request(base + "/api/ingest", data=json.dumps({"ids": [mid]}).encode(), method="POST",
+                req = urllib.request.Request(base + "/api/v1/materials/read", data=json.dumps({"ids": [mid]}).encode(), method="POST",
                                              headers={"Content-Type": "application/json"})
                 _open(req, timeout=10).close()  # the stand-in reads it
 
                 def facts_found():  # ingest runs in the background, so its state is polled
-                    with _open(base + "/api/state", timeout=10) as r:  # the panel's whole state, tasks included
+                    with _open(base + "/api/v1/state", timeout=10) as r:  # the panel's whole state, tasks included
                         st = json.loads(r.read())  # parsed once per poll
                     return st if (st["tasks"].get("ingest") or {}).get("state") in ("done", "error") else None  # finished either way ends the wait
                 st = None  # no result until the poll below

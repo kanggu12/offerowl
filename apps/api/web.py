@@ -126,7 +126,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return  # the 403 is already sent
         path = urllib.parse.urlsplit(self.path).path  # without the query
         try:  # the body's checks: refusals become 403, bad bodies 400
-            if path in ("/api/v1/materials", "/api/material"):  # a file upload: its own body type, which no other site's page can send
+            if path == "/api/v1/materials":  # a file upload: its own body type, which no other site's page can send
                 return self.upload()  # it checks its own headers
             req = self.read_json()  # every other write is JSON
         except PermissionError as exc:  # origin, type or size refused

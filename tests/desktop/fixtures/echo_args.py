@@ -1,4 +1,4 @@
-"""A stand-in for an engine script, started by tests/desktop/test_app.py through the app's interpreter role."""
+"""A stand-in for an engine script, started through the app's interpreter role."""
 import json  # the report
 import os  # paths
 import sys  # the command line the script sees

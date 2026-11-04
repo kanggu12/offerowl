@@ -1,5 +1,5 @@
-// The panel's Korean: each English text of the panel's scripts as written there, and its Korean (i18n.js). The style
-// follows Sidenote's panel: short noun phrases for states, a verb for each button. "{name|이/가}" picks the particle.
+// The panel's Korean: each English text of the panel's scripts as written there, and its Korean (i18n.js). The style:
+// short noun phrases for states, a verb for each button. "{name|이/가}" picks the particle.
 CATALOGS.ko = {
   // the navigation, the bar and the menu
   "Profile": "프로필", "Jobs": "공고", "Documents": "문서", "Interview": "면접", "Tracker": "지원 현황", "Navigation": "탐색",

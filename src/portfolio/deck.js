@@ -93,9 +93,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const ASSETS = fs.existsSync("/resume-assets") ? "/resume-assets" : (process.env.OFFEROWL_ASSETS || path.join(ROOT, "assets"));
 
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-// rich() below turns ==phrase== into a yellow highlight (the same notation as the resume) and **text** into bold. In the English
-// edition the whole sentence goes through the table first and the notation is expanded afterwards (i18n.js).
-const { tr, LANG, HANGUL, fragment } = require("./i18n");
+// rich() below turns ==phrase== into a yellow highlight (the same notation as the resume) and **text** into bold.
 // A hyphenated word (CI-CD, Scale-out) is wrapped into one nowrap unit so that a line never breaks after its hyphen.
 // A command-line option (--user) gets the same treatment, so it never splits into '--' and 'user'.
 const nobreak = t => t.replace(/(^|[^\w&#;-])([A-Za-z0-9]+(?:-[A-Za-z0-9]+)+)(?=$|[^\w-])/g, '$1<span class="nw">$2</span>')
@@ -106,7 +104,7 @@ const nobreak = t => t.replace(/(^|[^\w&#;-])([A-Za-z0-9]+(?:-[A-Za-z0-9]+)+)(?=
 // are not affected.
 const JOSA = "을|를|이|가|은|는|의|으로|로|와|과|에서|에|까지|부터|도|만|에는|에서는|으로는|이나|이라|이며|이고|이라는|라는|보다|처럼|마다|와는|과는|로는|에게";
 const keepJosa = t => t.replace(new RegExp(`([A-Za-z0-9)\\]%+]) (${JOSA})(?=[\\s.,)/]|$)`, "g"), "$1\u00a0$2");
-const rich = s => nobreak(keepJosa(esc(tr(s)))).replace(/==(.+?)==/g, "<mark>$1</mark>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+const rich = s => nobreak(keepJosa(esc(s))).replace(/==(.+?)==/g, "<mark>$1</mark>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 
 // Picture path. Forms: "pf:<folder>/<file>.png" (a picture under portfolio/ in the assets folder), "fig:<file>.png" (a generated
 // figure under output/_fig) and "logo:<name>" (a logo tile under output/_logos).
@@ -134,16 +132,15 @@ const h = {
   // Header: the part of the title before a double space is the large title, the part after it the grey subtitle. The header line
   // (chapter, project, label on the right) and the chips are filled in by deck_structure.js.
   sec: (title, en, note) => {
-    const t = String(tr(title)), [main, ...rest] = t.split(/\s{2,}/);
+    const t = String(title), [main, ...rest] = t.split(/\s{2,}/);
     // Pieces of a title that has no table entry are not added to the missing list (the whole title is already on it)
-    if (HANGUL.test(t)) fragment([main, rest.join(" ")].filter(x => x && x !== t));
     return `<div class="sec" data-en="${esc(en || "")}"><!--EYEBROW--><div class="ttl"><h1>${rich(main)}` +
       (rest.length ? `<span class="t2">${rich(rest.join(" "))}</span>` : "") + `</h1>${note ? `<span class="note">${rich(note)}</span>` : ""}</div></div>`;
   },
   lede: t => `<p class="lede">${rich(t)}</p>`,
   cap: t => `<div class="cap">${rich(t)}</div>`,
   sub: t => `<div class="sub">${rich(t)}</div>`,
-  tags: ts => ts && ts.length ? `<div class="tags">${ts.map(t => `<span>${esc(tr(t))}</span>`).join("")}</div>` : "",
+  tags: ts => ts && ts.length ? `<div class="tags">${ts.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : "",
   // Card. A body that is an array becomes a bullet list. The number that pairs a card with a figure sits at the right end of the
   // title line (the same side where the figure panel carries its number), so the titles of cards with and without a number start
   // in the same column. Cards carry no line icon: it would be decoration with no fixed meaning.
@@ -156,7 +153,7 @@ const h = {
   hcard: c => `<div class="hcard"><div class="hd"><b>${rich(c.title)}</b><span>${rich(c.where || "")}</span></div>` +
     // A row's third value (extra detail) follows the main value only on the wide portfolio card; the narrow resume card shows the
     // main value alone.
-    `<div class="bd">${c.rows.map(([k, v, more]) => `<span class="k">${esc(tr(k))}</span><span class="v">${rich(v)}${more ? ". " + rich(more) : ""}</span>`).join("")}` + `</div></div>`,
+    `<div class="bd">${c.rows.map(([k, v, more]) => `<span class="k">${esc(k)}</span><span class="v">${rich(v)}${more ? ". " + rich(more) : ""}</span>`).join("")}` + `</div></div>`,
   // Bullet list (the resume's fbul). An item may be a [bold lead, text] pair.
   bul: items => `<ul class="bul">${items.map(it => Array.isArray(it)
     ? `<li><b>${rich(it[0])}</b> ${rich(it[1])}</li>` : `<li>${rich(it)}</li>`).join("")}</ul>`,
@@ -205,27 +202,26 @@ function themeFileCss(name) {
 }
 
 class Deck {
-  // theme: name of a color set (deck). lang: 'ko' or 'en' (deck; without it the language comes from the DECK_LANG
-  // environment variable as before). css: CSS to append (deck only; a caller that omits it keeps the output byte-identical).
-  constructor({ title, footer, theme, lang, css }) { this.title = title; this.footer = footer; this.slides = []; this.theme = theme; this.lang = lang || LANG; this.css = css || ""; }
+  // theme: name of a color set. lang: 'ko' (the default) or 'en'. css: CSS to append.
+  constructor({ title, footer, theme, lang, css }) { this.title = title; this.footer = footer; this.slides = []; this.theme = theme; this.lang = lang || "ko"; this.css = css || ""; }
   // meta.company: the company section a slide belongs to (the length check counts by it). meta.part: the contents group.
   add(meta, ...parts) { this.slides.push({ meta, html: parts.join("") }); return this.slides.length; }
   render(outPath) {
     // The English edition appends theme_en.css (body text size and letter spacing). The Korean HTML is not affected.
     const css = fs.readFileSync(path.join(__dirname, "theme.css"), "utf8") +
       (this.lang === "en" ? fs.readFileSync(path.join(__dirname, "theme_en.css"), "utf8") : "") +
-      (BL.on ? BLIND_CSS(LANG) : "") + themeFileCss(this.theme) + this.css;
+      (BL.on ? BLIND_CSS(this.lang) : "") + themeFileCss(this.theme) + this.css;
     const n = this.slides.length;
     let body = this.slides.map((s, i) =>
       `<section class="slide${s.meta.cls ? " " + s.meta.cls : ""}" data-company="${esc(s.meta.company || "")}" data-part="${esc(s.meta.part || "")}" ` +
       `data-kind="${esc(s.meta.kind || "")}">` +
-      s.html + (s.meta.rail || "") + (s.meta.nofoot ? "" : `<div class="foot"><span>${esc(tr(this.footer))}${BL.on ? `<b class="bv">${BL.T.footer[LANG === "en" ? "en" : "ko"]}</b>` : ""}${s.meta.footnote ? "   " + esc(tr(s.meta.footnote)) : ""}</span>` +
+      s.html + (s.meta.rail || "") + (s.meta.nofoot ? "" : `<div class="foot"><span>${esc(this.footer)}${BL.on ? `<b class="bv">${BL.T.footer[this.lang === "en" ? "en" : "ko"]}</b>` : ""}${s.meta.footnote ? "   " + esc(s.meta.footnote) : ""}</span>` +
         `<span class="n">${i + 1} / ${n}</span></div>`) +
       `</section>`).join("\n");
     // The blind edition (OFFEROWL_BLIND=1) masks matching text run by run (src/blind.json: customer names and the like). Attributes
     // inside tags (picture paths, links) are left alone.
     if (BL.on) body = blindHtml(body);
-    const html = `<!doctype html><html lang="${this.lang}"><head><meta charset="utf-8"><title>${esc(tr(this.title))}</title>` +
+    const html = `<!doctype html><html lang="${this.lang}"><head><meta charset="utf-8"><title>${esc(this.title)}</title>` +
       `<style>${css}</style><script>if (location.search.indexOf("prose") >= 0) document.documentElement.classList.add("prose-only")</script>` +
       `</head><body>${body}<pre id="probe-out"></pre><script>window.GLYPHS = ${JSON.stringify(glyphsOf(body))};</script>${BL.on ? `<script>${BLIND_JS}</script>` : ""}<script>${PROBE}</script></body></html>`;
     fs.mkdirSync(path.dirname(outPath), { recursive: true });

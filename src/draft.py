@@ -51,7 +51,7 @@ class Stopped(Exception):
         self.result, self.log = result, log
 
 
-# ───────── Rules ─────────
+# Rules
 
 MSG = {  # what this step says, in both languages with the same keys
     "en": {
@@ -143,7 +143,7 @@ def check_text(text, evidence: str, *, style: dict, max_len: int, highlight: tup
     return bad + style_issues(text, style)
 
 
-# ───────── Evidence ─────────
+# Evidence
 
 def load_cands(path: str | None) -> list:
     """The extracted candidates (the kept ones from src/ingest.py). Candidates rejected in the review screen are left out. An empty list when there is no file"""
@@ -194,7 +194,7 @@ def pick(v, lang="ko"):
     return (v.get(lang) or v.get("ko")) if isinstance(v, dict) and ("ko" in v or "en" in v) else v
 
 
-# ───────── Tasks ─────────
+# Tasks
 
 def obj_schema(**props) -> dict:
     """A strict-mode JSON Schema (every field required, additionalProperties false). Only backends that accept an output schema (codex) get it"""
@@ -219,58 +219,13 @@ def ask(task, prompt, required, schema, result, log):
 
 
 def task_write(prof: dict, cands: list, style: dict, lang: str = "ko") -> tuple:
-    """Every resume part from the evidence, through src/write_resume.py (it supersedes the per-project summaries of task_write_v1
-    below). Returns (new profile, the record's texts). The command line reaches write_resume.main() directly."""
+    """Every resume part from the evidence, through src/write_resume.py. Returns (new profile, the record's texts). The command line reaches write_resume.main() directly."""
     import write_resume as W  # imported here: write_resume imports cover.py, which imports this module
     try:
         new, rec = W.draft(prof, style=W.load_style(style.get("_name") if isinstance(style, dict) else None))  # the named pack, else the default
     except W.Stopped as e:  # the model never answered: the caller gets this module's Stopped, like from every other task
         raise Stopped(str(e), copy.deepcopy(prof), [])
     return new, rec["texts"]  # the new profile and every drafted text with its checks
-
-
-def task_write_v1(prof: dict, cands: list, style: dict, lang: str = "ko") -> tuple:
-    """Older version, kept for reference (main() no longer reaches it): project summaries (one or two sentences, one result phrase in ==marks==), a headline and a draft introduction. Returns (new profile, record)"""
-    new, log = copy.deepcopy(prof), []
-    for ri, r in enumerate(as_list(new.get("roles"))):
-        for pi, p in enumerate(as_list(r.get("projects"))):
-            ev = project_evidence(r, p, cands)
-            prompt = (f"Evidence about one project at {r.get('org', '')}:\n<<<\n{ev}\n>>>\n\n"
-                      "Write the resume line for this project in Korean: one or two sentences, under 150 characters, plain past tense "
-                      "('~했다' style), what was done and what changed. Wrap exactly one short result phrase (4 to 30 Korean characters) "
-                      "in ==double equals==. Use only facts from the evidence.\n"
-                      'Return JSON: {"summary": "..."}')
-            out = ask("draft-write", prompt, ("summary",), obj_schema(summary=STR), new, log)
-            if out is None:
-                continue
-            text = out.get("summary")
-            why = check_text(text, ev, style=style, max_len=160, highlight=(1, 1))
-            log.append({"where": f"roles[{ri}].projects[{pi}]", "title": p.get("title"), "before": p.get("summary", ""),
-                        "proposal": text, "kept": not why, "why": why})
-            if not why:
-                p["summary"] = text.strip()
-    ev_all = profile_evidence(prof, cands)
-    prompt = (f"Evidence about one person's career:\n<<<\n{ev_all}\n>>>\n\n"
-              "Write in Korean: (1) headline: one line under 40 characters naming what they build and run; "
-              "(2) intro: two or three sentences under 220 characters. No ==marks==. Use only facts from the evidence.\n"
-              'Return JSON: {"headline": "...", "intro": "..."}')
-    out = ask("draft-summary", prompt, ("headline", "intro"), obj_schema(headline=STR, intro=STR), new, log)
-    if out is not None:
-        for key, limit in (("headline", 45), ("intro", 240)):
-            text = out.get(key)
-            why = check_text(text, ev_all, style=style, max_len=limit, highlight=(0, 0))
-            log.append({"where": f"summary.{key}", "proposal": text, "kept": not why, "why": why})
-            if not why:
-                if not isinstance(new.get("summary"), dict):
-                    new["summary"] = {}
-                summ = new["summary"]
-                if key == "intro":
-                    if not isinstance(summ.get("intro"), dict):
-                        summ["intro"] = {"ko": summ["intro"]} if isinstance(summ.get("intro"), str) else {}
-                    summ["intro"]["ko"] = text.strip()
-                else:
-                    summ[key] = text.strip()
-    return new, log
 
 
 def task_jd(prof: dict, jd: str) -> tuple:

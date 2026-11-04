@@ -45,12 +45,6 @@ class RunShTest(unittest.TestCase):
     def test_the_container_name_starts_with_offerowl(self):
         self.assertRegex(after(words(dry_run()), "--name"), r"^offerowl-render-\d+$")
 
-    def test_no_name_of_the_private_toolchain_is_left(self):
-        for path in (RUN_SH, COMPOSE, ROOT / "Dockerfile", ROOT / "package.json"):
-            text = path.read_text(encoding="utf-8")
-            self.assertNotIn("resume-kit", text, path.name)
-            self.assertNotIn("../resume-assets", text, path.name)  # the sibling-folder mount is gone
-
     def test_the_command_is_passed_through_after_the_image(self):
         cmd = words(dry_run("node", "--version"))
         self.assertEqual(cmd[-2:], ["node", "--version"])
@@ -95,7 +89,7 @@ class RunShTest(unittest.TestCase):
 
     def test_nothing_is_passed_that_was_not_set(self):
         joined = " ".join(words(dry_run()))
-        for name in ("THEME", "FRESH", "NOLOGOS", "PROFILE", "LANG", "DECK_ALLOW_MISSING"):
+        for name in ("THEME", "FRESH", "NOLOGOS", "PROFILE", "LANG"):
             self.assertNotIn(name + "=", joined, name)
 
     def test_the_script_passes_bash_and_shellcheck(self):
@@ -146,10 +140,6 @@ class ComposeTest(unittest.TestCase):
     def test_the_user_id(self):
         self.assertEqual(self.config()["services"]["ui"]["user"], "0:0")
         self.assertEqual(self.config(OFFEROWL_UID="5", OFFEROWL_GID="6")["services"]["ui"]["user"], "5:6")
-
-    def test_the_file_names_nothing_of_the_private_toolchain(self):
-        text = COMPOSE.read_text(encoding="utf-8")
-        self.assertIsNone(re.search(r"resume-kit|\.\./resume-assets|8791", text))
 
 
 if __name__ == "__main__":

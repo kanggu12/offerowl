@@ -36,7 +36,7 @@ RESUMES = [
     ("sample_ko", EX / "sample_ko.json", None),
     ("sample_full_ko", EX / "sample_full_ko.json", EX / "job_full_ko.json"),
     ("sample_full_en", EX / "sample_full_en.json", EX / "job_full_en.json"),
-    ("export_shape", ROOT / "tests" / "parity" / "fixtures" / "export_shape.json", None),
+    ("export_shape", ROOT / "tests" / "parts" / "fixtures" / "export_shape.json", None),
 ]
 # (name, profile, cover file, job file): the example letters of docs/COVER.md.
 COVERS = [

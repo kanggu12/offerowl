@@ -261,7 +261,7 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
    proportional to its number of slides. The tab of the current chapter is navy and sticks out further, and a triangle points at
    the position of the current slide. */
 .rail { position: absolute; left: 0; top: 0; bottom: 0; width: 34px; }
-/* Inactive tab text is --grey (contrast 4.78:1; the color before it gave 2.79:1). The marker for the current slide sits outside
+/* Inactive tab text is --grey (contrast 4.78:1). The marker for the current slide sits outside
    the tab, on its right, because inside the tab it came within 2 to 4px of the name text and read as one of its letters. */
 .rail .seg { position: absolute; left: 0; width: 22px; border-radius: 0 6px 6px 0; background: var(--band); color: var(--grey); overflow: hidden; }
 .rail .seg svg { display: block; }
@@ -384,8 +384,7 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
 /* The left part of a chapter cover's footer sits on the navy panel */
 .slide.chapter .foot span:first-child { color: rgba(255, 255, 255, 0.5); }
 
-/* One line under the header of a project's first slide: role, context, stack (it replaces the project cover, which no longer
-   exists) */
+/* One line under the header of a project's first slide: role, context, stack */
 .sec .pmeta { display: flex; flex-wrap: wrap; column-gap: 24px; row-gap: 2px; margin-top: 7px; font-size: 12.5px; line-height: 1.5; color: var(--g900); }
 .sec .pmeta b { font-size: 10.5px; font-weight: 700; letter-spacing: 1px; color: var(--blue); margin-right: 8px; }
 

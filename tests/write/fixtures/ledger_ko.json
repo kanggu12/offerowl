@@ -1,6 +1,6 @@
 {
  "schema": "resume-profile/0.1",
- "_comment": "A fictional person in the shape a ledger exporter writes: Korean ledger notes, no resume sentences yet. No real person, company or school.",
+ "_comment": "A fictional person in the ledger form: Korean notes, no resume sentences yet. No real person, company or school.",
  "person": {"name": "윤하늘 (Haneul Yoon)", "email": "haneul@example.com", "phone": "010-0000-0000"},
  "summary": {
   "layers": {

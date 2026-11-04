@@ -1,5 +1,5 @@
 // The panel's words in the person's language. The code is written in English; Korean is a table from the English to
-// its own words (i18n/ko.js adds itself to CATALOGS), as in Sidenote's panel. The language is the one picked in the
+// its own words (i18n/ko.js adds itself to CATALOGS). The language is the one picked in the
 // menu (kept in this browser), else `?lang=` in the address, else the browser's: Korean when it lists Korean first.
 //
 //   t("Keep")                        the word itself, or its translation

@@ -40,8 +40,8 @@ and the DOCX stays the export format. The html renderer then does what LibreOffi
 4. The deck is HTML already (`src/deck_slides.js`): the same driver prints it and reads the deck's own measurement out
    of the page (`.probe.json`), as the container did with a second Chromium run.
 
-Writing the design twice, once as DOCX and once as HTML templates, was the alternative. layout.js's own header records
-why that was rejected before: the same code in two files drifted apart and bugs fixed in one came back from the other.
+Writing the design twice, once as DOCX and once as HTML templates, was the alternative. That was rejected: the same code in two
+files drifts apart, and a bug fixed in one comes back from the other.
 Converting the DOCX means a change to layout.js reaches the PDF and the DOCX export together.
 
 ### Fonts

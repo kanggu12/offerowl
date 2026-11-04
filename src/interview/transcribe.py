@@ -1,6 +1,6 @@
 """The optional speech-to-text step of practice mode: a recorded answer in, its words and their times out.
 
-It uses faster-whisper when it is installed, as Sidenote's server/transcriber.py does, and nothing otherwise: the page
+It uses faster-whisper when it is installed, and nothing otherwise: the page
 then asks for a typed answer and still measures pauses from the microphone level. The model never runs inside the
 server process. Each recording is decoded by a separate process (this file run as a script), because a process that
 holds the model's native thread pool must not start other programs, and the server starts the agent's CLI. The worker
@@ -86,7 +86,7 @@ def work(path, model_name, lang):
     threads = int(os.environ.get("OFFEROWL_WHISPER_THREADS", "4") or 4)  # a few cores, not all of them
     local = os.environ.get("OFFEROWL_WHISPER_DOWNLOAD", "") != "1"  # no download unless asked once
     model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=max(1, threads), num_workers=1,
-                         local_files_only=local)  # int8 on the CPU, as Sidenote runs it
+                         local_files_only=local)  # int8 on the CPU, small and quick enough for speech
     segments, info = model.transcribe(path, language=lang or None, word_timestamps=True, vad_filter=False,
                                       initial_prompt=FILLER_PROMPT, condition_on_previous_text=False)  # word times give the pauses
     words, parts = [], []  # every word with its times; the text of each segment

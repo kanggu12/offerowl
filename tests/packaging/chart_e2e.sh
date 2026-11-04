@@ -69,7 +69,7 @@ forward() {   # forward the panel's port, replacing an earlier forward
   return 1
 }
 panel_setting() {   # panel_setting <key>: a value of the panel's saved settings, read through the API
-  curl -sf -m 5 "http://127.0.0.1:$PORT/api/state" | python3 -c "import json,sys; print(json.load(sys.stdin)['settings'][sys.argv[1]])" "$1"
+  curl -sf -m 5 "http://127.0.0.1:$PORT/api/v1/state" | python3 -c "import json,sys; print(json.load(sys.stdin)['settings'][sys.argv[1]])" "$1"
 }
 diagnose() {   # what a failed install leaves to read
   echo "  -- pods"; kc get pods -o wide 2>&1 | sed 's/^/     /'
@@ -119,7 +119,7 @@ check "the engine's output folder is writable" kc exec deploy/offerowl -- touch 
 check "no capability is left" test "$(kc exec deploy/offerowl -- sh -c "grep CapEff /proc/1/status | tr -d '[:space:]'")" = CapEff:0000000000000000
 
 echo "[a saved setting survives a replaced pod]"
-check "the panel saves a setting" curl -sf -m 5 -X POST "http://127.0.0.1:$PORT/api/settings" \
+check "the panel saves a setting" curl -sf -m 5 -X POST "http://127.0.0.1:$PORT/api/v1/settings" \
   -H "Content-Type: application/json" -H "Origin: http://127.0.0.1:$PORT" -d '{"lang":"ko"}'
 check "the setting is read back" test "$(panel_setting lang)" = ko
 kc delete pod -l app.kubernetes.io/name=offerowl --wait=true > /dev/null 2>&1

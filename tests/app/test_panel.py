@@ -389,7 +389,7 @@ class TestSafety(PanelCase):
         return r.status, r.read()  # the status is what the tests check
 
     def test_host_header(self):  # a foreign name pointed at this PC
-        for path in ("/api/v1/state", "/api/state", "/"):  # the API, the old path and the page
+        for path in ("/api/v1/state", "/"):  # the API and the page
             status, _ = self.raw("GET", path, {"Host": "evil.example:80"})  # DNS rebinding
             self.assertEqual(403, status, path)  # refused before any route
 
@@ -403,7 +403,7 @@ class TestSafety(PanelCase):
         self.assertEqual(403, status)  # a plain form post from another page cannot write
 
     def test_upload_needs_its_type(self):  # an upload sent with a form's type
-        for path in ("/api/v1/materials", "/api/material"):  # the new path and the old one
+        for path in ("/api/v1/materials",):  # the one upload path
             status, _ = self.raw("POST", path, {"Host": f"127.0.0.1:{self.port}", "Content-Type": "text/plain", "X-File-Name": "a.txt"}, b"hello")  # not raw bytes
             self.assertEqual(403, status, path)  # nothing is kept
 

@@ -56,7 +56,7 @@ Labelled lines are written `**label** text` or `- **label**: text`:
 | `해석` | the Korean translation of the line above it |
 | `핵심` | the one line to land |
 | `주의`, `꼬리 대비` | cautions and follow-up notes |
-| `KO`, `국문`, `EN` | older single-language answer fields, still shown |
+| `KO`, `국문`, `EN` | an answer in one language |
 
 Any other bold label in a bullet (`- **상세**: ...`) is a note. Bullets labelled with one of the kit's `hidden_labels`
 (default `사용자 원문`, `근거`) are notes for the writer and never appear on the page.
@@ -120,8 +120,7 @@ uses, with an `interview` object; lists add to the built-in ones:
 
 ## The search view (`serve`)
 
-`serve` reads the scene files and serves one page on 127.0.0.1 (port 8796 by default). The page is drawn in Sidenote
-Classic: the English scene first with the Korean 해석 note box under it (its badge on the first line), the interviewer's
+`serve` reads the scene files and serves one page on 127.0.0.1 (port 8796 by default). The page puts the English scene first with the Korean 해석 note box under it (its badge on the first line), the interviewer's
 lines dimmed, the contents screen that folds the largest groups until it fits, the tabs, the board of equal columns
 that places short answers in stacks and long ones across several columns, and the type size and column width settings.
 It ranks by keywords (BM25 over the title, key line, phrasings and text, with Korean particles stripped and synonym
@@ -348,5 +347,4 @@ python3 -m pytest tests/interview          # no model, no browser, no speech mod
 
 Nothing about one job lives in code. The source files, their labels and roles, the section names, the synonym pair for
 the company, the cross-reference patterns, the hidden labels, the fallback item and its advice, the search examples and
-the wording rules are all data (kit.json and the style pack). Job folders written for earlier versions of the kit load
-unchanged.
+the wording rules are all data (kit.json and the style pack). 

@@ -33,7 +33,7 @@
 //   node src/deck_figures.js --audit <figure.json> [W H ko|en light|dark]   prints the audit of one figure as JSON
 const { C, P, D, Svg, tw, stackY } = require("./portfolio/draw");   // the shared drawing parts
 
-// ───────── palettes and kinds ─────────
+// palettes and kinds
 
 // Scheme colors. light is the deck's own set (the figure frame is paper behind the drawing); dark paints its own page
 const PAL = {
@@ -100,7 +100,7 @@ const WORDS = {
 };
 const KINDS = Object.keys(KIND.light).filter(Boolean);       // the kind names a figure may use
 
-// ───────── text helpers ─────────
+// text helpers
 
 // Fit text to a width by trimming words (or characters when one word is left), so a label never runs out of its box; the cut is reported
 function fit(s, size, bold, width, cut, where) {
@@ -161,7 +161,7 @@ function ticks(lo, hi, n = 4) {
 const ym = s => { const m = String(s ?? "").match(/((?:19|20)\d{2})(?:[.\-/](\d{1,2}))?/); return m ? +m[1] * 12 + ((m[2] ? +m[2] : 1) - 1) : NaN; };
 const ymText = t => `${Math.floor(t / 12)}.${String((t % 12) + 1).padStart(2, "0")}`;   // a month count back to 'YYYY.MM'
 
-// ───────── drawing helpers (palette aware) ─────────
+// drawing helpers (palette aware)
 
 // The style of a kind in this figure's scheme; the kind is remembered for the legend
 function kindOf(ctx, kind, quiet) {
@@ -282,7 +282,7 @@ function legend(ctx, x, y, w, extra = []) {
   return { svg: out.join(""), h: 18 };                       // one legend row, 18 px tall
 }
 
-// ───────── templates ─────────
+// templates
 // Each draws into B = { x, y, w, h } and returns { parts: [svg strings], h: used height }
 
 // Steps left to right. Up to five fit one row; more wrap to a second row that runs right to left under the first (a snake), so every
@@ -1107,7 +1107,7 @@ function tree(fig, B, ctx) {
   return { parts, h: end - B.y + (lg.h && end + 24 <= B.y + B.h ? 26 : 4) };   // the tree, plus the legend row when it was drawn
 }
 
-// Several figures in one frame, each on a white panel with a title, an optional figure-to-card badge and a closing note: the reference
+// Several figures in one frame, each on a white panel with a title, an optional figure-to-card badge and a closing note: the
 // multi-panel figures. layout: '1+2' (one wide on top, two below), '2+1', '2' (side by side), '2v' (stacked), '3v', '2x2', '3'.
 // Rows get their height from what their figures need (measured by a dry run), and the frame's spare height is shared out; a figure
 // shorter than its panel is centered in it
@@ -1213,7 +1213,7 @@ function panels(fig, B, ctx) {
 
 const DRAW = { pipeline, beforeAfter, bars, matrix, phases, cluster, timeline, gantt, architecture, rack, metric, columns, trend, tree, panels };   // the templates by type name
 
-// ───────── public: drawing, checks, catalog, audit ─────────
+// public: drawing, checks, catalog, audit
 
 // Draw one figure as an SVG string of W x H (pipeline may end shorter). o: lang (ko|en), scheme (light|dark), where (names it in notes)
 function render(fig, W, H, cut, o = {}) {

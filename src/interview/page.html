@@ -9,9 +9,8 @@
 @font-face { font-family: "Pretendard Variable"; src: url("/fonts/PretendardVariable.woff2") format("woff2-variations"), url("/fonts/PretendardVariable.woff2") format("woff2"); font-weight: 45 920; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono.woff2") format("woff2-variations"), url("/fonts/JetBrainsMono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 
-/* Sidenote Classic, the design language of every Offerowl screen (docs/ARCHITECTURE.md, decision 6).
-   Every value below is a computed style of the Sidenote Classic panel, in both themes.
-   Classic is a notebook on a desk: grey paper with grain and a printed dot grid for what is read, frosted colourless glass for
+/* The design language of every Offerowl screen (docs/ARCHITECTURE.md, decision 6), in both themes.
+   It is a notebook on a desk: grey paper with grain and a printed dot grid for what is read, frosted colourless glass for
    what floats beside it, and a frame (buttons, switches, tabs) of graphite and white with nearly square corners. Colour is rationed
    to what is written: a yellow highlighter stroke under what is stressed, the red pen for labels and the red ribbon that marks
    where you are, the blue pen for list marks. Blue never paints the frame. */
@@ -49,7 +48,7 @@
   --ask-fill: #ffffff;
   --sw-off: #d8d9de; --sw-off-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12);
   --th-fill: #ebebeb; --code-fill: #f8f8f8; --code-inline: #f1f1f1;
-  /* Colour that means something, so parts can be told apart at a glance. Sidenote's own kind ring: ten hues at one
+  /* Colour that means something, so parts can be told apart at a glance. A ring of ten hues at one
      lightness, one per section (ids, section names, tabs), and one colour per kind of field (KO, EN, the spoken script, the key line, cautions) */
   --k0: #714aab; --k1: #0366ab; --k2: #02736e; --k3: #017651; --k4: #5b6c02; --k5: #9f366c; --k6: #8e5302; --k7: #8e3e8f; --k8: #4858b7; --k9: #046f86;
   --c-ko: #0366ab; --c-en: #02736e; --c-short: #017651; --c-key: #8e5302; --c-note: #cc1e54; --c-bold: #8e5302;
@@ -201,7 +200,7 @@ body:not(.q) #home, body.practicing #practiceBtn { background: var(--seg-on); bo
 .menu button .k { font: 700 11px/1 var(--mono); margin-right: 4px; color: var(--h, var(--graphite)); }
 .menu button.on { background: color-mix(in srgb, var(--h, var(--ink)) 16%, transparent); border-color: color-mix(in srgb, var(--h, var(--ink)) 45%, transparent); }
 
-/* Each section keeps one hue from Sidenote's kind ring: its ids, its name in the contents, its tab, the number chip on its cards */
+/* Each section keeps one hue from the ring: its ids, its name in the contents, its tab, the number chip on its cards */
 [data-c="O"], [data-c="J"], [data-c="N"] { --h: var(--k0); }  [data-c="A"], [data-c="K"], [data-c="S"] { --h: var(--k1); }
 [data-c="B"], [data-c="L"], [data-c="M"] { --h: var(--k2); }  [data-c="C"], [data-c="P"] { --h: var(--k3); }  [data-c="D"], [data-c="Q"] { --h: var(--k4); }
 [data-c="E"], [data-c="U"] { --h: var(--k5); }  [data-c="F"], [data-c="V"] { --h: var(--k6); }  [data-c="G"], [data-c="W"] { --h: var(--k7); }
@@ -247,7 +246,7 @@ main.browse .rank { display: none; }
 .card.flash { animation: flash 1.2s ease-out; }
 
 /* An answer is a page of Classic's paper: white at 66% over the desk, a sheen from the top left, grain and the printed dot grid,
-   nearly square corners. Narrow like Sidenote's own pages under 820px, so no punched holes or margin rule. */
+   nearly square corners. Narrow under 820px, so no punched holes or margin rule. */
 .card { position: relative; min-height: 0; padding: .9em 1.05em .95em; border-radius: 2px; border: 1px solid var(--glass-line);
   background-color: var(--card-fill);   /* solid: what is read stays opaque (glass is for status), no printed dots under small text */
   background-image: var(--page-sheen), var(--grain); background-size: auto, 220px 220px;

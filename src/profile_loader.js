@@ -177,7 +177,7 @@ function load(profilePath, lang = "ko", cfg = {}) {
   const nowWord = lang === "en" ? "Present" : "재직 중";                  // the ongoing end of a role
   const assets = raw.assets || {};                                       // asset folders (logos, photo)
 
-  // Person: name and contacts. Ledger exports keep LinkedIn and Scholar as separate keys; they become links
+  // Person: name and contacts. The ledger form keeps LinkedIn and Scholar as separate keys; they become links
   const P0 = pickDeep(raw.person || {}, lang, "person");
   const nm = cleanName(P0.name, P0.name_en);
   const links = [...(P0.links || [])];                                   // [label, shown text, address]

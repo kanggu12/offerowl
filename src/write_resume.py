@@ -4,7 +4,7 @@
 
 The resume (src/resume_form.js) prints a headline, an introduction, overview cards, selected-project cards, core
 competencies with their evidence projects, the work-history items, a company line per role, an "about me" and a motivation.
-A profile exported from a ledger holds the facts but none of those sentences. This step writes them:
+A profile in the ledger form holds the facts but none of those sentences. This step writes them:
 
   1. items        the work-history items of each role (one item is one project), in the order scope, decision, result,
                   with one highlighted phrase, and one company line per role
@@ -51,7 +51,7 @@ SYSTEM = ("You write resume text from facts the person gave. Use only the facts 
           "products, clients, places or results that the evidence does not state, and never make the person's part larger than "
           "the evidence makes it. Return only JSON.")  # the system text of every call
 
-# ───────── messages (Korean and English) ─────────
+# messages (Korean and English)
 
 MSG = {  # one table per language with the same keys; t() falls back to English
     "en": {
@@ -127,7 +127,7 @@ STYLE_CODES = {"banned_char", "banned_pattern", "banned_word", "coined", "too_lo
 CLAIM_CODES = {"claim"}  # stronger than the evidence
 POLISH_CODES = {"ending", "routine", "title_end"}  # worth a look, never a reason to drop
 
-# ───────── the style pack ─────────
+# the style pack
 
 RESUME_DEFAULTS = {  # every option has a default, so a style pack may leave the resume object out
     "numbers": "evidence",  # evidence: a number only when the cited evidence states it; forbid: no numbers in the prose at all
@@ -195,7 +195,7 @@ def per_lang(opt, lang: str, fallback):
     return opt if opt is not None else fallback  # one value for both languages
 
 
-# ───────── evidence ─────────
+# evidence
 
 CITABLE_KINDS = {"project", "context", "role", "skills", "section", "education"}  # ledger units a drafted sentence may cite
 # Summary rows that the draft never rewrites stay citable: the hierarchy rows name clients and places
@@ -306,7 +306,7 @@ def declared_names(text: str, names: dict, E: str, ctx: Ctx) -> tuple[list, list
     return ok, bad
 
 
-# ───────── the checks of one text ─────────
+# the checks of one text
 
 def length_of(text: str, lang: str) -> int:
     """Words in English, characters without spaces in Korean: the units of every limit."""
@@ -398,7 +398,7 @@ def joined(sentences: list, lang: str, style: dict) -> str:
     return ". ".join(forms) if nominal else " ".join(forms)
 
 
-# ───────── the profile's shape ─────────
+# the profile's shape
 
 def ym(s) -> float:
     """A year-month as a fractional year (2024.05 gives 2024.33); 0 when unreadable. Two-digit years read as 20YY."""
@@ -473,7 +473,7 @@ def posting_of(text: str | None) -> dict | None:
             "lines": [f"[{it['kind']}] {it['text']}" for it in p.get("items", [])], "sha": hashlib.sha256(text.encode()).hexdigest()[:16]}  # lines carry their kind for the prompt; the fingerprint goes into the stamp
 
 
-# ───────── prompts ─────────
+# prompts
 
 def prompt_text(name: str, **kw) -> str:
     """A template from src/prompts with its {{key}} placeholders filled."""
@@ -597,7 +597,7 @@ def evidence_block(ctx: Ctx, ids) -> str:
     return "\n".join(out)
 
 
-# ───────── the model ─────────
+# the model
 
 class Stopped(Exception):
     """The model stopped; the message says why."""
@@ -632,7 +632,7 @@ def replay_ask(answers: list):
     return ask
 
 
-# ───────── the texts of one run ─────────
+# the texts of one run
 
 def bilingual(obj, langs) -> dict:
     """{ko, en} texts of a model object, with runs of white space collapsed; a missing language is empty."""
@@ -762,7 +762,7 @@ KIND_WORDS = {"item": "a sentence of a work-history item", "title": "a project t
               "about": "a sentence of the about me", "motivation": "a sentence of the motivation"}  # what each kind is, for the repair request
 
 
-# ───────── the stages ─────────
+# the stages
 
 def stage_items(dr: Draft, ask, roles: list, total: int, posting: dict | None) -> tuple[list, dict]:
     """Work-history items and company lines, one call per group of roles. Returns (items, company lines by role key)."""
@@ -933,7 +933,7 @@ def stage_about(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     return {"about": about, "quote": quote, "motivation": mot}
 
 
-# ───────── assembly ─────────
+# assembly
 
 def one_mark(text: str) -> str:
     """Keep the first highlight of a text and drop the marks of any later one (an item has exactly one)."""
@@ -1085,7 +1085,7 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
     return new
 
 
-# ───────── the whole run ─────────
+# the whole run
 
 def missing_parts(profile: dict) -> list:
     """The parts a profile lacks: what a run without a posting drafts."""
@@ -1157,7 +1157,7 @@ def draft(profile: dict, *, posting_text: str | None = None, style: dict | None 
     return new, rec
 
 
-# ───────── checking a drafted profile ─────────
+# checking a drafted profile
 
 def field_texts(profile: dict, lang: str) -> list:
     """Every drafted field of a profile in one language: [(at, text)]. The keys match the "at" of the evidence list."""
@@ -1301,7 +1301,7 @@ def print_check(res: dict, out=None) -> None:
         print(t("check_fail", facts=len(res["facts"]), style=len(res["style"]), claims=len(res["claims"]), unlinked=len(res["unlinked"])), file=out)  # the verdict
 
 
-# ───────── command line ─────────
+# command line
 
 def read_json(path) -> dict:
     """A JSON file, or a clear stop."""
@@ -1393,7 +1393,6 @@ def main(argv=None) -> int:
     w.add_argument("--record", help="the draft record (default output/_draft/<profile>.write.json)")  # where the record goes
     w.add_argument("--raw", help="keep the model's answers here, for audit and replay")  # the answers, for replay
     w.add_argument("--replay", help="use stored answers instead of the model")  # a replay instead of the model
-    w.add_argument("--cands", help="accepted for compatibility: confirmed facts reach the draft through the profile")  # older command lines keep working
     c = sub.add_parser("check", help="check a drafted profile against its evidence")  # checking a drafted profile
     c.add_argument("profile")  # the drafted profile
     c.add_argument("--style")  # the style pack

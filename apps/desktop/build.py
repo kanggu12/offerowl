@@ -1,5 +1,5 @@
 """Builds Offerowl as one file with its own Python, for people who do not install Python: Offerowl.exe on Windows
-(Offerowl on macOS and Linux), with the panel and the engine inside. It follows Sidenote's desktop/build.py. Run it on
+(Offerowl on macOS and Linux), with the panel and the engine inside. Run it on
 the system it is for, from the repository's root:
 
     python -m pip install -r apps/desktop/requirements-build.txt

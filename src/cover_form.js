@@ -12,7 +12,7 @@
 //             a replaced name also becomes the signature
 //   signature the signature line itself (the cover file's signature, then the header name, when absent)
 //   photo     { file, w, layout } exactly as the resume takes it; letters normally go without one
-//   density   0, 1 or 2: how tightly the paragraphs are spaced. 0 is the spacing of the hand-built letters; the build
+//   density   0, 1 or 2: how tightly the paragraphs are spaced. 0 is the default spacing; the build
 //             step tries the next level only when the letter spills onto a second page
 //
 // It uses the same header (L.fheader) and the same prose paragraph (L.prose) as the resume, so the letter and the
@@ -31,15 +31,15 @@ const LABEL = {
   },
   en: {
     footer: "Cover Letter",                                          // footer text after the name
-    salutation: c => (c ? `Dear ${c} Hiring Team,` : "Dear Hiring Team,"), // greeting line, as in the hand-built letters
+    salutation: c => (c ? `Dear ${c} Hiring Team,` : "Dear Hiring Team,"), // greeting line
     closing: "Sincerely,",                                           // line above the signature
     phone: "Phone", email: "Email", location: "Location",            // contact labels in the header
   },
 };
 
-// Spacing per density level, in twips. Level 0 equals the hand-built letters (build_cover_*.js in the private toolchain).
+// Spacing per density level, in twips.
 const DENSITY = [
-  { after: 140, salBefore: 260, salAfter: 160, closeBefore: 200 },  // level 0: the spacing the hand-built letters use
+  { after: 140, salBefore: 260, salAfter: 160, closeBefore: 200 },  // level 0: the default spacing
   { after: 110, salBefore: 220, salAfter: 120, closeBefore: 160 },  // level 1: a little tighter, for letters a few lines too long
   { after: 80, salBefore: 180, salAfter: 100, closeBefore: 120 },   // level 2: the tightest; a letter longer than this must be shortened
 ];
@@ -77,7 +77,7 @@ function build(profilePath, coverPath, cfg = {}) {
   L.setFooterLabel(N1 + "  " + T.footer);                         // footer: name and document kind, then the page number
 
   const contacts = [];                                            // right-hand block of the header
-  if (P.location) contacts.push([T.location, P.location]);        // place first, as in the hand-built letters
+  if (P.location) contacts.push([T.location, P.location]);        // place first
   if (P.phone) contacts.push([T.phone, P.phone]);                 // the phone only when the person gave one
   contacts.push([T.email, P.email, "mailto:" + P.email]);         // the email is always there and always a link
   for (const l of P.links || []) contacts.push(l);                // [label, shown text, address]

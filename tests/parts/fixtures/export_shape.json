@@ -1,6 +1,6 @@
 {
  "schema": "resume-profile/0.1",
- "_comment": "A fictional profile in the shape a ledger exporter writes (roles[].career with ko and en halves, education and service with language halves, ledger markdown sections). No real person, company or school.",
+ "_comment": "A fictional profile in the ledger form (roles[].career with ko and en halves, education and service with language halves, ledger markdown sections). No real person, company or school.",
  "person": {
   "name": "홍 길 동 (Gil-Dong Hong)",
   "email": "gildong@example.com",

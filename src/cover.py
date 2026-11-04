@@ -48,7 +48,7 @@ PROMPTS = ROOT / "src" / "prompts"  # prompt templates (cover_*.md)
 SCHEMA_PLAN = "offerowl-cover-plan/0.1"  # plan.json
 SCHEMA_COVER = "offerowl-cover/0.1"  # cover.json
 
-# ───────── messages (Korean and English) ─────────
+# messages (Korean and English)
 
 MSG = {  # one table per language with the same keys; t() falls back to English
     "en": {
@@ -152,7 +152,7 @@ def issue_text(i: dict) -> str:
     return t("i_" + i["code"], **{k: v for k, v in i.items() if k != "code"})  # the detail fills the placeholders
 
 
-# ───────── small helpers ─────────
+# small helpers
 
 def as_list(v) -> list:
     """None or one value as a list."""
@@ -207,7 +207,7 @@ def prompt_text(name: str, **kw) -> str:
     return text.strip()  # no stray blank lines at the ends
 
 
-# ───────── the posting ─────────
+# the posting
 
 BULLET = re.compile(r"^\s*(?:[-*•·ㆍ▪◦○●■□▶▷✓✔]|\d{1,2}[.)])\s+")  # list markers in English and Korean postings
 # Heading words, checked in this order: "Preferred Qualifications" must win over "Qualifications".
@@ -360,7 +360,7 @@ def llm_posting(text: str, backend: str | None) -> dict | None:
     return {"company": str(out.get("company") or ""), "title": str(out.get("role") or ""), "items": items}  # the model's role field becomes the posting title
 
 
-# ───────── evidence units ─────────
+# evidence units
 # A unit is one citable piece of the profile. Project text splits into blocks (a bullet, a paragraph, a table row), so a
 # sentence can point at the lines it rests on. An id without a number (alpha-1) means the whole project.
 
@@ -572,7 +572,7 @@ def evidence_hash(U: dict, ids) -> str:
     return h.hexdigest()[:16]  # sixteen hex digits are plenty to notice a change and stay short in plan.json
 
 
-# ───────── word matching (the part of planning that needs no model) ─────────
+# word matching (the part of planning that needs no model)
 
 # words that never tell one posting line from another; terms() and relevance() skip them
 STOP_EN = set("""a an the and or of to in on for with by at from as is are was were be been being this that these those it its into over via per vs not no
@@ -727,7 +727,7 @@ class Lex:
         return got / sum(self.idf(x) for x in base)  # weighted by rarity, so missing a rare tool costs more than missing a common word
 
 
-# ───────── names, numbers and tools in a sentence ─────────
+# names, numbers and tools in a sentence
 
 WORD = LATIN_TOKEN  # the tokens the name rules look at
 # languages, months and weekdays are written with capitals but name no tool
@@ -871,7 +871,7 @@ def name_issues(text: str, evidence: str, allow: set, vocab: dict, where: dict, 
     return bad  # empty means every name and organisation is backed
 
 
-# ───────── the plan ─────────
+# the plan
 
 def line_ids(items: list[dict]) -> list[dict]:
     """Number the posting lines: d1.. for duties, q1.. for requirements, p1.. for preferred ones; `order` follows the posting."""
@@ -1221,7 +1221,7 @@ def plan(profile: dict, posting_text: str, *, lang: str | None = None, company: 
             "evidence_hash": evidence_hash(U, used)}  # stale_issues compares this against the profile later
 
 
-# ───────── the style pack ─────────
+# the style pack
 # The style pack is the same JSON file the resume drafts use (src/style/<name>.json). Cover letters read its banned_chars and
 # banned_patterns, and an optional "cover" object for the options below.
 
@@ -1230,10 +1230,10 @@ COVER_DEFAULTS = {  # every cover option has a default, so a style pack may leav
     "banned_words": [],  # words and phrases the letter must not use (case-insensitive)
     "tone": {"en": "plain and specific, in the first person, without hype or flattery",
              "ko": "담백하고 구체적인 1인칭, 합니다체, 과장이나 아부 표현 없이"},  # one line the draft prompt carries
-    "max_words": {"en": 560},  # budget of the whole body for a one-page letter in English (words); the hand-built letters run to about 500
+    "max_words": {"en": 560},  # budget of the whole body for a one-page letter in English (words)
     "max_chars": {"ko": 1900},  # the same for Korean (characters without spaces)
     "sentence_words": 55, "sentence_chars": 140,  # a sentence longer than this is a run-on
-    # Reusing a phrase of the resume is normal (the hand-built letter shares runs of up to 13 words with its resume); copying a sentence is not.
+    # Reusing a phrase of the resume is normal; copying a sentence is not.
     # A sentence repeats the resume when it shares a run of repeat_run words (characters in Korean), or a run of at least repeat_min that
     # makes up repeat_share of the sentence.
     "repeat_run": {"en": 14, "ko": 40}, "repeat_min": {"en": 6, "ko": 14}, "repeat_share": 0.6,
@@ -1282,7 +1282,7 @@ def style_issues(text: str, style: dict, lang: str) -> list[dict]:
     return bad  # empty means the wording is within the pack
 
 
-# ───────── the fact check of one sentence ─────────
+# the fact check of one sentence
 
 @dataclasses.dataclass  # a plain record that the checks pass around
 class Ctx:
@@ -1383,7 +1383,7 @@ def norm_sentence(x) -> dict | None:
             "frame": bool(x.get("frame")), "names": {str(k): str(v) for k, v in names.items()}}  # names becomes a map from text to text
 
 
-# ───────── the resume: what the letter must not repeat ─────────
+# the resume: what the letter must not repeat
 
 def resume_lines(profile: dict, lang: str) -> list[str]:
     """The text that the resume of this profile prints (summary, intro, competencies, statements): the stand-in when no resume file is given."""
@@ -1440,7 +1440,7 @@ def repeat_hits(paragraphs: list[dict], resume: list[str], lang: str, style: dic
     return hits  # empty when the letter says everything in its own words
 
 
-# ───────── coverage of the posting's lines, in order ─────────
+# coverage of the posting's lines, in order
 
 def answered_lines(paragraphs: list[dict]) -> dict:
     """{line id: (paragraph index, sentence index) of the first sentence that answers it}. A sentence without tags answers its paragraph's lines."""
@@ -1471,7 +1471,7 @@ def coverage_issues(paragraphs: list[dict], plan: dict) -> list[dict]:
     return bad  # empty means complete, in order and within the profile
 
 
-# ───────── drafting ─────────
+# drafting
 
 # system message sent with every drafting call; the checks later enforce the same limits
 SYSTEM = ("You write a cover letter from facts the person gave. Use only the facts in the evidence you cite. Never add numbers, tools, products, "
@@ -1832,7 +1832,7 @@ def stats_of(cover: dict, calls: int) -> dict:
     return {"words": w, "chars": c, "sentences": sum(len(p["sentences"]) for p in cover["paragraphs"]), "calls": calls}  # the counts kept in cover.json and shown in the draft summary
 
 
-# ───────── the check ─────────
+# the check
 EVIDENCE_CODES = {"unknown_id", "no_ev", "frame_ev", "frame_where"}  # problems with the ids of a sentence
 STYLE_CODES = {"banned_char", "banned_pattern", "banned_word", "too_long"}  # problems with the wording
 GAP_CODES = {"gap_term"}  # claims beyond the profile
@@ -1978,7 +1978,7 @@ def print_check(res: dict, out=None) -> None:
     print(t("check_pass", ok=ok, skip=skip) if not bad else t("check_fail", bad=bad, ok=ok, skip=skip), file=out)  # the last line is the verdict
 
 
-# ───────── build ─────────
+# build
 
 def in_container() -> bool:
     """Inside the render container the tools are on the path, so ./run.sh is not needed."""
@@ -2054,7 +2054,7 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
     return info  # paths, page count and the density that was used
 
 
-# ───────── command line ─────────
+# command line
 
 def workspace_hints(folder: pathlib.Path) -> list[pathlib.Path]:
     """Folders where a style pack named in a plan may live: the folder itself and the four above it (for jobs/<job>/cover that reaches the workspace root)."""

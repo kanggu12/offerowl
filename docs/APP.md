@@ -180,7 +180,7 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
 
 ## The design system
 
-`apps/panel/static/tokens.css` holds the tokens of Sidenote Classic for both looks: the dotted desk, opaque paper for
+`apps/panel/static/tokens.css` holds the design tokens for both looks: the dotted desk, opaque paper for
 everything that is read, glass for status, neumorphic keys (raised, pressed when held), the red margin, the
 highlighter, the ribbon on what is open, Pretendard. Colour carries meaning only, as in docs/VISUALS.md: blue stays on
 this PC, orange is sent to the agent, yellow is the evidence, red is stopped by a check (and the margin), green is

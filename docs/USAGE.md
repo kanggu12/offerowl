@@ -33,7 +33,7 @@ has changed since the last pass.
 ./offerowl init ~/my-application          # copy the example profile and settings; edit them from here
 ./offerowl ingest ~/my-material/          # (optional) fact candidates from old resumes, reports and slides; uses the AI backend
 docker compose up -d ui                   # (optional) review screen at http://127.0.0.1:8798: accept, drop and edit candidates
-./offerowl draft write ~/my-application/profile.json --cands output/_ingest/candidates.json   # (optional) first sentences -> profile.draft.json
+./offerowl draft write ~/my-application/profile.json   # (optional) first sentences -> profile.draft.json
 ./offerowl draft jd ~/my-application/profile.json posting.txt     # (optional) what the posting stresses: skills first, competencies to move back, project order
 ./offerowl draft translate ~/my-application/profile.json          # (optional) English profile -> profile.en.json
 ./offerowl draft figures ~/my-application/profile.json            # (optional) figure data for the deck -> profile.figs.json
@@ -147,6 +147,12 @@ docker compose --profile assets down
 ```
 
 Set `OFFEROWL_ASSETS` before you use that profile; without it the profile mounts the repository, which does nothing useful.
+
+## A blind edition
+
+For a document that hides who you are, set `OFFEROWL_BLIND=1`. Text that matches the table in `src/blind.json` is covered by a bar of the
+original width, a red band marks the first page, and the photo is left out. The words are covered, never replaced. Put the companies,
+customers and contacts to hide in the table's `mask`, as regular expressions: the table ships empty, and an empty table hides nothing.
 
 ## Colours and style
 

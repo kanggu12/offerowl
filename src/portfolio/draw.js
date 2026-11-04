@@ -9,8 +9,8 @@
 const C = {
   navy: "#1B2E4B", blue: "#2F6EBA", band: "#EEF3F9", key: "#F5F8FC", rule: "#C9D4E3", ink: "#1F1F1F",
   body: "#333333", grey: "#6B6B6B", faint: "#9A9A9A", line: "#D8D8D8", hl: "#FFF0A0", white: "#FFFFFF",
-  // Steps of one color family, used only for charts and for telling hierarchy levels apart. n3 is one step darker than the earlier
-  // #6B819F so that white text on it reaches a contrast of 5.0 (it was 4.0) and n3 text on white stays above 4.5. The probe's
+  // Steps of one color family, used only for charts and for telling hierarchy levels apart. n3 is dark enough that white text on it
+  // reaches a contrast of 5.0 and n3 text on white stays above 4.5. The probe's
   // contrast check measures it.
   n2: "#3A5578", n3: "#5B7290", b2: "#6E9BD1", b3: "#A9C3E4", b4: "#D5E2F2",
   // Two extra colors for telling categories apart. Blue, orange (a2) and teal (t2) are the set of three category colors. Every pair
@@ -36,9 +36,6 @@ const lumHex = h => { const v = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 1
 C.on = fill => /^#[0-9A-Fa-f]{6}$/.test(fill) && lumHex(fill) > 0.24 ? C.navy : C.white;
 
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-// In the English edition, figure text and text widths are swapped to English before they are drawn or measured (i18n.js). The
-// Korean edition is unchanged.
-const { tr, LANG } = require("./i18n");
 const r1 = v => Math.round(v * 10) / 10;
 
 // Text width, measured from the glyph advances in the Pretendard font files (opentype.js). Estimates per character class
@@ -61,7 +58,7 @@ const DESC = new Set("gjpqy,;()[]{}/|_@$Q");
 function inkV(s, size, bold) {
   const f = FONTS[weightOf(bold)], k = size / f.unitsPerEm;
   let top = -Infinity, bot = Infinity;
-  for (const ch of String(tr(s, true))) {
+  for (const ch of String(s)) {
     if (!ch.trim()) continue;
     const bb = f.charToGlyph(ch).getBoundingBox();
     if (bb.y2 <= bb.y1) continue;
@@ -101,7 +98,7 @@ function stackY(cy, lines, gaps = []) {
   return ys.map(v => v + sh);
 }
 function tw(s, size, bold, ls = 0) {
-  const str = String(tr(s, true));
+  const str = String(s);
   return FONTS[weightOf(bold)].getAdvanceWidth(str, size) + (ls ? ls * Math.max(0, [...str].length - 1) : 0);
 }
 
@@ -110,19 +107,6 @@ function tw(s, size, bold, ls = 0) {
 // screen. The clamp is applied here in fsz instead of at every call site.
 const MIN_TEXT = 10;
 const fsz = v => Math.max(v, MIN_TEXT);
-
-// Fitting figure text in the English edition. English is longer than Korean for the same meaning and overflows its box (maxw).
-// When it does, the size shrinks down to MIN_TEXT. If it still overflows by less than 12%, the glyphs are squeezed horizontally
-// to fit the box. Anything beyond that is left as it is, so the probe in deck.js reports the overflow (the sentence should be
-// shortened in the table). The Korean edition never changes the size.
-function fitEn(s, o) {
-  const size = fsz(o.size ?? 11.5);
-  if (LANG !== "en" || !o.maxw) return { size };
-  const wt = o.bold ? true : o.semi ? "semi" : false, w = tw(s, size, wt, o.ls || 0);
-  if (w <= o.maxw) return { size };
-  const z = Math.max(MIN_TEXT, Math.floor(size * o.maxw / w * 10) / 10), w2 = tw(s, z, wt, o.ls || 0);
-  return w2 <= o.maxw ? { size: z } : w2 <= o.maxw * 1.12 ? { size: z, len: r1(o.maxw - 0.5) } : { size: z };
-}
 
 const attrs = o => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== false)
   .map(([k, v]) => `${k}="${esc(v)}"`).join(" ");
@@ -149,12 +133,12 @@ const P = {
   // Text centered this way lands within about 0.1px of the center of the bands and boxes it sits in (shape centers and ink centers
   // compared on the same raster). Badges and pills are the parts that can look off, so their offsets are handled in those parts
   // (D.num, D.mark, D.pill).
-  text: (x, y, s, o = {}) => { const f = fitEn(s, o); return `<text ${attrs({ x: r1(x), y: r2(y + CENTRAL * f.size), "font-size": f.size, "font-weight": o.bold ? 700 : o.semi ? 600 : 400,
+  text: (x, y, s, o = {}) => { const size = fsz(o.size ?? 11.5); return `<text ${attrs({ x: r1(x), y: r2(y + CENTRAL * size), "font-size": size, "font-weight": o.bold ? 700 : o.semi ? 600 : 400,
     fill: o.fill ?? C.ink, "text-anchor": o.anchor ?? "start", "letter-spacing": o.ls,
-    "data-maxw": o.maxw ? r1(o.maxw) : undefined, opacity: o.op, textLength: f.len, lengthAdjust: f.len ? "spacingAndGlyphs" : undefined,
+    "data-maxw": o.maxw ? r1(o.maxw) : undefined, opacity: o.op,
     // halo: a white outline around text that sits on a line, so that it stays readable
     stroke: o.halo ? "#FFFFFF" : undefined, "stroke-width": o.halo ? 4 : undefined, "paint-order": o.halo ? "stroke" : undefined,
-    "stroke-linejoin": o.halo ? "round" : undefined })}>${splitSub(tr(s), f.size, o)}</text>`; },
+    "stroke-linejoin": o.halo ? "round" : undefined })}>${splitSub(s, size, o)}</text>`; },
 };
 
 // Figure text of the form 'name  description' (a double space). SVG collapses consecutive spaces into one, so such a label read
@@ -195,8 +179,7 @@ const DEFS = `<defs>${[["blue", C.blue], ["navy", C.navy], ["grey", C.faint]].ma
   `<path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join("")).join("")}</defs>`;
 
 // Arrow end snapping
-// Arrow end points used to be set by hand for each figure, so heads usually stopped 6 short of the box, some stopped 8 to 26 away
-// and some pierced the border. They are now fitted in one pass when the figure is exported:
+// Arrow end points are fitted in one pass when the figure is exported, so a head neither stops short of a box nor pierces it:
 // the head of a straight arrow (a path made only of M and L, or a line) moves to TIP_GAP before the first box border it meets in
 // its direction of travel (the tip of the head reaches about 1 past the end of the line, so it looks like it touches the border),
 // and the tail moves to start on the border of the box behind it. A rectangle that holds both ends of the arrow (a grouping
@@ -373,8 +356,7 @@ class Svg {
 }
 
 // Icons: lucide (ISC license) line icons inserted as they are. (x, y) is the center and s the side length.
-// Icons used to be symbols drawn by hand from basic shapes; lucide line icons replaced them. data-icon is set so that the probe
-// does not mistake the shapes inside an icon for boxes.
+// data-icon is set so that the probe does not mistake the shapes inside an icon for boxes.
 const fs = require("fs");
 const LUCIDE = path.join(__dirname, "..", "..", "node_modules", "lucide-static", "icons");
 const iconCache = {};

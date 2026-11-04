@@ -5,9 +5,6 @@ of web.py; the command line can call it in this process (client.py). docs/API.md
 Writes answer {"ok": true, ...} with the whole new state under "state" (the panel redraws from it), unless the query
 has state=0. Errors answer {"error": code, "what": detail}: 400 for a refused request, 404 for an unknown path or
 file, 500 for a bug (logged, never shown).
-
-The earlier paths (/api/state, /api/material, /api/ingest, ...) still answer, so the desktop app's check and src/ui
-keep working.
 """
 from __future__ import annotations
 
@@ -22,17 +19,6 @@ from .tasks import LANGS, THEMES, desktop_dir, open_in_files  # options and the 
 
 log = logging.getLogger("offerowl.api")  # the API's log
 JSON = "application/json; charset=utf-8"  # most answers
-ALIASES = {  # the earlier paths -> the v1 paths
-    "/api/state": "/api/v1/state", "/api/agent": "/api/v1/agent", "/api/material": "/api/v1/materials",
-    "/api/ingest": "/api/v1/materials/read", "/api/material/remove": "/api/v1/materials/remove", "/api/fact": "/api/v1/facts/decide",
-    "/api/facts/keep_all": "/api/v1/facts/keep-all", "/api/fact/add": "/api/v1/facts/add", "/api/details": "/api/v1/details",
-    "/api/undo": "/api/v1/undo", "/api/job": "/api/v1/jobs", "/api/job/select": "/api/v1/jobs/select",
-    "/api/job/analyze": "/api/v1/jobs/analyze", "/api/build": "/api/v1/jobs/build", "/api/translate": "/api/v1/translate",
-    "/api/engine/setup": "/api/v1/engine/setup", "/api/export": "/api/v1/jobs/export", "/api/lock": "/api/v1/jobs/lock",
-    "/api/board": "/api/v1/tracker/edit", "/api/board/next": "/api/v1/tracker/next", "/api/settings": "/api/v1/settings",
-    "/api/guide": "/api/v1/guide", "/api/agent/login": "/api/v1/agent/login", "/api/agent/refresh": "/api/v1/agent/refresh",
-    "/api/interview/start": "/api/v1/interview/start", "/api/open": "/api/v1/open",
-}
 FILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/files/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|deck\.pdf|cover\.pdf)$")  # an edition's files
 JOBPART = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)(?:/(fit|interview))?$")  # one job, its fit or its interview board
 
@@ -64,7 +50,6 @@ class Router:
 
     def handle(self, method: str, path: str, query: dict | None = None, body: dict | None = None) -> tuple[int, object, str]:
         """One request. `query` maps names to values (the first of each), `body` is a write's JSON object."""
-        path = ALIASES.get(path, path)  # the earlier paths
         query = query or {}  # no query
         try:
             if method == "GET":  # reads
@@ -258,9 +243,6 @@ class Router:
             return None  # the new state is the whole answer
         if path == "/api/v1/onboarding":  # where the first run stands
             a.set_onboarding(req)  # kept with the workspace
-            return None  # the new state is the whole answer
-        if path == "/api/v1/guide":  # the guide band of earlier pages (kept for them)
-            a.ws.set_prefs(guide_hidden=bool(req.get("hidden")))  # kept with the workspace
             return None  # the new state is the whole answer
         if path == "/api/v1/agent/login":  # the agent card's sign-in button
             return {"started": a.card.start_login()}  # False when no CLI is on this PC

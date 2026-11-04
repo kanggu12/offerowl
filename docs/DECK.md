@@ -21,8 +21,7 @@ The resume's layout, theme and drawing parts are shared (`src/portfolio/`). This
 
 ## Figures on a project slide
 
-A project's figures are `figure` plus `figures` (or, on a spread, each page's own). The deck places them the way the reference
-slides do:
+A project's figures are `figure` plus `figures` (or, on a spread, each page's own). The deck places them like this:
 
 | What the project has | Left column | Right column |
 |---|---|---|
@@ -31,7 +30,7 @@ slides do:
 | cards only | the cards in a grid | |
 
 - **Packing.** A main figure shorter than about 60% of its frame shares the frame with the next figure, as two panels. A lone strip
-  in a tall frame reads as empty, and reference main figures are always full multi-panel frames.
+  in a tall frame reads as empty.
 - **The side figure.** The second figure goes to the right column when it is a side type (`pipeline`, `bars`, `metric`,
   `columns`, `trend`, `phases`, `cluster`) and draws there without losing any text. Otherwise it joins the main figure as a panel.
 - **Three or four figures** become one main composite (`1+2` or `2x2`).

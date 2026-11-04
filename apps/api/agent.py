@@ -1,10 +1,9 @@
 """The agent card: which AI backend Offerowl uses, whether it is signed in, as whom, and how much of the plan is used.
 
-It follows Sidenote's server/agents.py:
 - Claude Code: `claude auth status --json` (local state only) for the sign-in, the account and the plan; the plan's tier
   ("Max 20x") from the login file; the plan's usage from the address Claude Code's own /usage reads, with the login
   Claude Code keeps, when that address is set (OFFEROWL_USAGE_URL, and OFFEROWL_USAGE_HEADER for the one header it
-  needs, "Name: value"; Sidenote's server/agents.py names both). The token is read, never written, never logged and
+  needs, "Name: value"). The token is read, never written, never logged and
   sent to that address only.
 - Codex: `codex login status`, and the account and plan from the claims of its login token.
 - A local OpenAI-compatible server, or none.

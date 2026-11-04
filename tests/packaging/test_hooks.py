@@ -107,7 +107,7 @@ class HookTest(unittest.TestCase):
         self.assertEqual(ask("evil.example.invalid"), 403)  # a name nobody listed is still refused
         # a write from the Ingress' page carries its Origin
         body = json.dumps({"lang": "ko"}).encode()
-        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/settings", data=body, method="POST",
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/settings", data=body, method="POST",
                                      headers={"Host": "panel.example.invalid", "Content-Type": "application/json", "Origin": "https://panel.example.invalid"})
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=5) as r:
             self.assertEqual(r.status, 200)

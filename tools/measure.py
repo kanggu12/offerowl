@@ -60,7 +60,7 @@ os.environ["OFFEROWL_LANG"] = "en"  # the engine's messages in English, so the v
 import llm  # noqa: E402  the one door to a model; the tape below stands in front of it
 
 
-# ───────── small helpers ─────────
+# small helpers
 
 def say(msg: str) -> None:
     """One progress line on stderr, so stdout stays for the summary."""
@@ -108,7 +108,7 @@ def quiet(fn, *args, **kw):
     return res, buf.getvalue()  # the caller may read the verdict from the text
 
 
-# ───────── the recorded answers ─────────
+# the recorded answers
 
 class Tape:
     """The AI backend's answers for one task, in front of llm.run(). Recording asks the real backend and keeps every
@@ -182,7 +182,7 @@ class Tape:
                 "same_prompt": self.same_prompt if not self.record else len(self.answers)}  # prompts unchanged since the recording
 
 
-# ───────── why a draft was stopped ─────────
+# why a draft was stopped
 
 # The checks' codes, grouped into the reasons the pictures show. The codes come from src/write_resume.py (resume),
 # src/cover.py (cover letter) and src/interview/check.py (interview scenes).
@@ -221,7 +221,7 @@ def reason(code: str, detail: str = "") -> str:
     return kind or "style"  # every other code of the checks is about wording (banned words, length, highlights)
 
 
-# ───────── part: drafts ─────────
+# part: drafts
 
 def draft_resume(tape: Tape) -> tuple[dict, dict, dict]:
     """The resume draft of the example for the posting, through src/write_resume.py. Returns (counts, record, new profile)."""
@@ -379,7 +379,7 @@ def part_drafts(record: bool) -> None:
     say(f"drafts: {checked} checks, {stopped} stopped, {unsupported} unsupported; resume {linked['sentences']} linked sentences")
 
 
-# ───────── part: interview ─────────
+# part: interview
 
 def part_interview() -> None:
     """The example kit, measured as a person would: scene checks, search hit rate, card defects, the rule audits."""
@@ -422,7 +422,7 @@ def part_interview() -> None:
     say(f"interview: {m.group(1)} scenes, eval top-1 {e['top1']}/{e['n']}, top-3 {e['top3']}/{e['n']}")
 
 
-# ───────── part: the first run ─────────
+# part: the first run
 
 def free_port() -> int:
     """A free port, picked by the system, so the measurement never clashes with a panel already running."""
@@ -496,7 +496,7 @@ def part_firstrun() -> None:
     say(f"firstrun: median {statistics.median(secs):.1f} s over {len(secs)} runs, {runs[0]['actions']} actions")
 
 
-# ───────── part: build ─────────
+# part: build
 
 def part_build() -> None:
     """Everything one profile makes, typeset with the renderer in use, each timed: the resume (DOCX, PDF), the deck
@@ -554,7 +554,7 @@ def pdf_pages(path: pathlib.Path) -> int | None:
     return n or None  # a compressed object stream hides them: unknown rather than wrong
 
 
-# ───────── command line ─────────
+# command line
 
 PARTS = {"drafts": part_drafts, "interview": part_interview, "firstrun": part_firstrun, "build": part_build}  # in the order they run
 

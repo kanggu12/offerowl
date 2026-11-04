@@ -1,6 +1,6 @@
 {
  "schema": "resume-profile/0.1",
- "_comment": "가상의 사람으로 만든 예제 프로필. 일반 경로(src/resume_form.js)의 시험 입력이다. 실제 인물, 회사와 관계없다",
+ "_comment": "An example profile of a fictional person, the test input of src/resume_form.js. No real person or company",
  "person": {
   "name": "한서윤",
   "name_en": "Seoyun Han",
