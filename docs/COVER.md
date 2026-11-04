@@ -111,8 +111,8 @@ For one sentence, against the text of the evidence it cites (a block id `alpha-1
 - **Numbers.** With `numbers: forbid` (the default) any number is dropped: digits, `40%`, and counted amounts
   (`three`, `dozens`, `두 개`). With `numbers: evidence` a number must be one that the evidence states.
 - **Names and tools, English letters.** A capitalised word inside a sentence, an upper-case word and a mixed-case word
-  (`Kafka`, `HPC`, `xCAT`) must occur in the cited evidence, and so must any tool name of the profile (a single-word item of a skills row, or an
-  unmistakable name such as `HPC` or `InfiniBand`) wherever it stands, in lowercase or at the start of a sentence. Ordinary
+  (`Kafka`, `AWS`, `gRPC`) must occur in the cited evidence, and so must any tool name of the profile (a single-word item of a skills row, or an
+  unmistakable name such as `AWS` or `PostgreSQL`) wherever it stands, in lowercase or at the start of a sentence. Ordinary
   lowercase words need nothing. A tool written in Korean in the
   evidence counts for its English name (`리눅스` for `Linux`). The company, the role and the place from the posting are
   allowed.

@@ -9,8 +9,8 @@ Every backend runs in a process of its own, so its peak memory is its own. The s
   public    the repository's fictional examples: posting lines by section (line_kind), the example kit's answer key
             and the reviewed cover plans (coverage), the planted claim cases of tests/write and a fictional set
             (claim), and fictional statement pairs (contradiction)
-  private   a JSON list in the same form, naming files outside the repository (a real kit and its answer key, a
-            real posting, statement pairs from a real audit); kept with the person's own data
+  private   a JSON list in the same form, naming files you keep outside the repository, such as your own kit and
+            its answer key, a posting, or statement pairs
 
 Results go to DIR: sets.json (the built items), raw-<backend>.json (every decision), results.json and results.md.
 The agent's answers are cached in DIR/agent_cache, so a rerun asks the model nothing again.

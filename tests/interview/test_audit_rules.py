@@ -46,7 +46,7 @@ class PartsTest(unittest.TestCase):  # the no-model parts
 
     def test_risk_order(self):
         """A scene that limits its scope and claims in the first person ranks above a plain one."""
-        hedged = audit.risk("Honestly, the stack already existed before I came; I founded the team in March 2024.", 30)
+        hedged = audit.risk("Honestly, the service already ran before I came; I set up the billing team in March 2024.", 30)
         plain = audit.risk("We use dashboards for every service.", 30)
         self.assertGreater(hedged, plain)  # riskier
         self.assertEqual(plain, 0)  # no signal at all

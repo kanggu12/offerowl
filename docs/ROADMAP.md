@@ -34,7 +34,7 @@ What is there, and what comes next. Plans change, and this page follows them. To
 
 **Writing and checks**
 - The choice of flagship projects, and the story of the opening and the motivation, which are still the weakest parts of a draft.
-- Better recall for the interview audit (60% against one person's audit of a real kit, [INTERVIEW.md](INTERVIEW.md)).
+- Better recall for the interview audit, measured against answer keys from more than the one example job.
 - A graded set per task, with a score per backend shown in the app.
 - Reading a LinkedIn export, your GitHub repositories and web pages.
 

@@ -114,7 +114,7 @@ python3 tests/decide/evaluate.py --out /tmp/decide --backends rules,agent,laya:m
 ```
 
 The agent's answers are cached in that folder, so a rerun asks the model nothing. Measured on 2026-11-04 with Claude
-Code as the agent, on 8 threads of a Ryzen 9 9950X, with no fine-tuning of any checkpoint.
+Code as the agent, on 8 threads of a desktop CPU, with no fine-tuning of any checkpoint.
 
 | Set | Task | Items | Rules | Pipeline today | Agent | Laya multilingual | Laya english | Laya typed-decisions |
 |:---|:---|---:|---:|---:|---:|---:|---:|---:|
@@ -123,19 +123,16 @@ Code as the agent, on 8 threads of a Ryzen 9 9950X, with no fine-tuning of any c
 | Reviewed cover plan, English | `coverage` | 15 | 0.40 | 0.53 | 0.87 | 0.60 | 0.47 | 0.40 |
 | Reviewed cover plan, Korean | `coverage` | 14 | 0.50 | 0.79 | 0.79 | 0.43 | 0.50 | 0.43 |
 | Example kit against its answer key | `coverage` | 13 | 0.23 | 0.23 | 0.54 | 0.39 | 0.69 | 0.69 |
-| Planted claim cases | `claim` | 23 | 1.00 | | 0.87 | 0.61 | 0.48 | 0.43 |
+| Planted claim cases | `claim` | 23 | 1.00 | | 0.87 | 0.65 | 0.48 | 0.43 |
 | Fictional claim cases | `claim` | 16 | 0.94 | | 1.00 | 0.38 | 0.44 | 0.44 |
 | Fictional statement pairs, English | `contradiction` | 12 | 0.67 | | 1.00 | 0.83 | 0.75 | 0.58 |
 | Fictional statement pairs, Korean | `contradiction` | 12 | 0.50 | | 1.00 | 0.67 | 0.67 | 0.75 |
 
 The cells are accuracy. "Pipeline today" is what the existing step decides on the same line with more context than the
-rules backend gets: the cover planner's word matching, and the interview audit's rating over the whole kit. A real
-application, kept outside the repository, gave the same picture: 29 posting lines (rules 0.69, agent 0.97, best Laya
-0.69) and 70 statement pairs from a human audit (rules 0.69, agent 0.80, best Laya 0.57).
+rules backend gets: the cover planner's word matching, and the interview audit's rating over the whole kit.
 
-The two kit rows of that application and the example need care. An answer key lists the gaps a person found, so a line
-it leaves out is not proven covered, and accuracy rewards flagging little. On the real kit Laya scored 0.58 to 0.81, but
-it found 0 to 2 of the key's 4 gaps, where the rules and the agent found all 4.
+The example kit's row needs care. An answer key lists the gaps a person found, so a line it leaves out is not proven
+covered, and accuracy rewards flagging little.
 
 | Backend | Peak memory | Load | Posting line | Claim | Pair | Coverage line (4 evidence texts) |
 |:---|---:|---:|---:|---:|---:|---:|
@@ -157,7 +154,7 @@ A decision model takes over a step only where it comes within a few points of th
 |:---|:---|:---|:---|
 | Kind of a posting line | The section heading, exactly, when there is one | 0.53 against 0.88 in English, 0.41 against 0.73 in Korean | Stays with the heading |
 | Coverage of a posting line | Word matching, or the agent when one is on | 0.60 against 0.87 in English, 0.50 against 0.79 in Korean | Stays |
-| Claim stronger than its evidence | `factcheck.claim_issues` | 0.61 against 0.87, and the rules score 1.00 | Stays with the rules |
+| Claim stronger than its evidence | `factcheck.claim_issues` | 0.65 against 0.87, and the rules score 1.00 | Stays with the rules |
 | Two statements contradict | The audit's rules, then the agent | 0.83 against 1.00 in English, 0.75 against 1.00 in Korean | Stays |
 
 No checkpoint passes on any step, so no step of Offerowl calls Laya or Jev, and nothing about them is on by default.

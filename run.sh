@@ -60,8 +60,8 @@ if [ -n "${OFFEROWL_ASSETS:-}" ]; then
     ASSETS=(-v "$(cd "$OFFEROWL_ASSETS" && pwd):/resume-assets:ro")
 fi
 
-# Resource caps. Heavy work does not run without a cap: with the old default of 2 CPUs a third of a full check was spent
-# printing the deck (six Chromium runs). The host has 32 threads. Change the caps with OFFEROWL_CPUS and OFFEROWL_MEM.
+# Resource caps, so that the container never takes the whole PC. Printing a deck starts six Chromium runs, so two CPUs
+# would be too few. Change the caps with OFFEROWL_CPUS and OFFEROWL_MEM.
 CPUS="$(setting CPUS)"
 CPUS="${CPUS:-6}"
 MEM="$(setting MEM)"
@@ -80,9 +80,8 @@ done
 [ -z "${DECK_ALLOW_MISSING+x}" ] || PASS+=(-e "DECK_ALLOW_MISSING=$DECK_ALLOW_MISSING")
 
 # The command. PYTHONDONTWRITEBYTECODE keeps .pyc files out of the repository: a file restored by git within the same
-# second and byte size makes Python load the stale .pyc, and a checker that had been broken on purpose kept running
-# broken after the restore. The container name carries the PID, so concurrent runs never collide and `docker ps` shows
-# whose it is.
+# second and byte size would make Python load the stale .pyc. The container name carries the PID, so concurrent runs
+# never collide and `docker ps` shows whose it is.
 CMD=(docker run --rm
     --name "offerowl-render-$$"
     --network "$NET"

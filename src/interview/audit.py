@@ -572,7 +572,7 @@ def score_key(key, rows, claims, kept):
     claim_hits = set()  # listed claims that match some key phrase
     for ph in phrases:  # each phrase
         want = set(_words(ph))  # its words
-        names = set(_words(" ".join(re.findall(r"\b(?:[A-Z][A-Za-z0-9]*|\d[\d,.]*)\b", ph))))  # its names and numbers ("Codex", "MIG", "500")
+        names = set(_words(" ".join(re.findall(r"\b(?:[A-Z][A-Za-z0-9]*|\d[\d,.]*)\b", ph))))  # its names and numbers ("Kafka", "AWS", "500")
         # claims that hold half of the words or more, and one of the names when the phrase has any ("Kafka events" is not "billing events")
         need = min(2, len(want))  # a phrase of two words or more needs two of them ("deploy platform" is not "Platform team")
         m = [k for k, c in enumerate(claims) if want and len(want & set(_words(c["text"]))) >= need

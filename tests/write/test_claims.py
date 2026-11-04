@@ -13,7 +13,7 @@ import factcheck as F  # noqa: E402  (the path is set above)
 CASES = [
     ("I designed the recovery scheme.", "학습 작업이 끊기면 사용자가 다시 돌려야 했다. 설계안을 만들어 제안했다", True),  # designed over "proposed"
     ("I designed and proposed a recovery scheme.", "설계안을 만들어 제안했다", False),  # the sentence keeps the qualifier
-    ("Built a standard package of the demand models.", "수요 예측 모델을 공통 묶음으로 팀과 함께 다시 만들었다", True),  # built over "with the team"
+    ("Built a shared component library for the payment pages.", "결제 화면을 공용 컴포넌트 묶음으로 팀과 함께 재구성했다", True),  # built over "with the team"
     ("Led the directory migration.", "디렉터리 이관 작업에 참여했다", True),  # led over "participated"
     ("Owned the release pipeline.", "동료와 함께 배포 파이프라인을 적용했다", True),  # owned over "a colleague"
     ("Built the user dashboard.", "사용자 대시보드 구축을 도왔다", True),  # built over "helped"
@@ -24,12 +24,12 @@ CASES = [
     ("Led the SRE team that built the platform.", "I led the team that built the platform.", False),  # "led the team" is not a qualifier
     ("파이프라인을 구축했다", "파이프라인 구축에 참여했다", True),  # Korean sentence over Korean evidence
     ("배포 체계 개편을 주도했다", "팀이 배포 체계 개편을 주도했다", True),  # the team did it
-    ("표준 모델 패키지 구축", "수요 예측 모델을 공통 묶음으로 팀과 함께 다시 만들었다", True),  # a bare work noun at the end claims too (resume bullet style)
-    ("Developed the model runner and the user interface.", "모델 실행기와 화면을 함께 개발했다", False),  # "A와 B를 함께" lists two objects
-    ("Led the split into a separate project.", "별도 저장소로 나눌 것을 제안해 관철했다", False),  # a proposal that went through is a result
-    ("Founded the operations team and set up the on-call rotation.", "운영 팀을 새로 만들었다. 온콜 순서를 문서로 고정했다", False),
-    ("Founded the company and built its backend.", "친구와 공동창업. API 서버를 만들었다", True),  # founded over "co-founded"
-    ("Designed the fabric as a non-blocking fat tree.", "공동 실험망의 스위치는 논블로킹 트리로 설계했다", False),  # "joint" names the network, not who designed
+    ("공용 컴포넌트 묶음 구축", "결제 화면을 공용 컴포넌트 묶음으로 팀과 함께 재구성했다", True),  # a bare work noun at the end claims too (resume bullet style)
+    ("Developed the order API and the admin screen.", "주문 API와 내부 관리 화면을 함께 개발했다", False),  # "A와 B를 함께" lists two objects
+    ("Led the split into a separate service.", "별도 서비스로 분리할 것을 제안해 관철했다", False),  # a proposal that went through is a result
+    ("Founded the data team and set up the review rotation.", "채용부터 팀 구성까지 직접 이끌어 데이터 팀을 신설했다. 리뷰 순번을 문서로 고정했다", False),
+    ("Founded the company and built its backend.", "친구들과 공동창업. 주문 API 서버를 구성했다", True),  # founded over "co-founded"
+    ("Designed the payment network as two zones.", "공동 결제망의 구역은 둘로 나눠 설계했다", False),  # "joint" names the network, not who designed
     ("Ran the weekly sync with the partners.", "파트너와 주간 회의를 운영했다", False),  # no claim of strength at all
 ]
 

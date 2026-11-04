@@ -542,7 +542,7 @@ function stemEn(w) {  // a light English stemmer: plurals and -ing, -ed
   if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") && !/\d/.test(w)) return w.slice(0, -1);
   return w;
 }
-const WORD = /[a-z0-9]+(?:[./+\-][a-z0-9]+)*|[가-힣]+/g;  // Latin words (with p/d, nccl-tests) or Hangul runs
+const WORD = /[a-z0-9]+(?:[./+\-][a-z0-9]+)*|[가-힣]+/g;  // Latin words (with ci/cd, load-tests) or Hangul runs
 
 function terms(s, forQuery) {  // [{t, w, whole}] for a text: whole words, Korean bigrams, word parts
   const out = [];  // weighted terms

@@ -740,9 +740,9 @@ def name_like(part: str, initial: bool) -> bool:
     if len(part) < 2:  # too short to be a name
         return False  # a single letter (I, A) is not a name
     if part.isupper():  # whole-word capitals are acronyms or product names
-        return True  # AI, HPC, MPI
+        return True  # AI, AWS, SQL
     if re.search(r"[a-z][A-Z]", part) or re.search(r"\d", part) or re.search(r"[+#]", part):  # inner capitals, digits, + and # are marks of product names
-        return True  # xCAT, InfiniBand, H100, C++
+        return True  # gRPC, PostgreSQL, S3, C++
     return part[0].isupper() and not initial  # a capitalised word inside a sentence
 
 
@@ -767,9 +767,9 @@ ORDINARY_TOOLS = {"go", "swift", "spark", "chef", "salt", "vault", "consul", "no
 
 
 def tool_vocab(U: dict) -> dict:
-    """Words that the profile uses as tool or product names (lowercase), each with the first unit ids that hold it: the unmistakable names (HPC,
-    InfiniBand, H100) of project, context and section text, and every single-word item of a skills row (Kubernetes, Terraform). Category
-    names of skills rows, words inside longer items ('Storage' of 'IBM Storage Scale') and the labels of summary rows (CHALLENGE, RESULT)
+    """Words that the profile uses as tool or product names (lowercase), each with the first unit ids that hold it: the unmistakable names (AWS,
+    PostgreSQL, S3) of project, context and section text, and every single-word item of a skills row (Kubernetes, Terraform). Category
+    names of skills rows, words inside longer items ('Web' of 'Amazon Web Services') and the labels of summary rows (CHALLENGE, RESULT)
     are left out, so that ordinary words are never taken for tools. A sentence may not use a vocabulary word that its evidence lacks."""
     vocab = {}  # lowercase word to the first two unit ids that hold it
 
@@ -781,14 +781,14 @@ def tool_vocab(U: dict) -> dict:
     for u in U["units"]:  # every unit of the profile is scanned once
         if u["kind"] == "skills":  # skills rows list tools on purpose, so they get the generous rule
             for item in u["text"].split(":", 1)[-1].split(","):  # the items after the category name
-                item = re.sub(r"\(([^)]*)\)", r" \1 ", item).strip()  # IBM Storage Scale(GPFS) becomes IBM Storage Scale GPFS
+                item = re.sub(r"\(([^)]*)\)", r" \1 ", item).strip()  # Amazon Web Services(AWS) becomes Amazon Web Services AWS
                 words = item.split()  # a multi-word item is a tool only through its strict words below
                 if len(words) == 1:  # a single-word item is a tool by itself
                     for w in re.split(r"[/]", words[0]):  # an item such as CI/CD names two tools
                         add(w.lower(), u["id"])  # sentences are compared in lowercase
                 for w in words:  # a longer item still contributes its unmistakable words
-                    if strict_name(w):  # but not its ordinary words, such as Storage in IBM Storage Scale
-                        add(w.lower(), u["id"])  # GPFS and similar names join the vocabulary
+                    if strict_name(w):  # but not its ordinary words, such as Web in Amazon Web Services
+                        add(w.lower(), u["id"])  # AWS and similar names join the vocabulary
         elif u["kind"] in ("project", "context", "section"):  # prose units give only names that cannot be ordinary words
             for part, _ in name_parts(u["head"] + " " + u["text"]):  # the head (company, role) and the text are scanned alike
                 if strict_name(part):  # a capital at the start of a word proves nothing, so only strict names pass

@@ -278,14 +278,14 @@ class Ctx:
         return out
 
 
-UNITS = {"gbps", "mbps", "kbps", "tbps", "gb", "mb", "kb", "tb", "pb", "eb", "gib", "mib", "tib", "mw", "kw", "w", "ghz", "mhz", "ms",  # units of a figure: 400Gbps and 30PB are numbers
+UNITS = {"gbps", "mbps", "kbps", "tbps", "gb", "mb", "kb", "tb", "pb", "eb", "gib", "mib", "tib", "mw", "kw", "w", "ghz", "mhz", "ms",  # units of a figure: 10Gbps and 5TB are numbers
          "ns", "us", "s", "nm", "bit", "bits", "bps", "fps", "x", "k", "m", "b", "g", "t", "p", "h", "hr", "hrs", "d", "yr", "yrs", "mo",
          "mos", "min", "mins", "sec", "secs", "tps", "qps", "rps", "ops", "gpu", "gpus", "node", "nodes", "core", "cores", "st", "nd",
-         "rd", "th"}  # letters after digits that make a figure (400Gbps, 30PB), not a name
+         "rd", "th"}  # letters after digits that make a figure (10Gbps, 5TB), not a name
 
 
 def mask_identifiers(text: str) -> str:
-    """Product names that start with digits (389DS, 3FS) are names, not numbers; figures with units (400Gbps, 30PB) stay numbers."""
+    """Product names that start with digits (1Password, 3scale) are names, not numbers; figures with units (10Gbps, 5TB) stay numbers."""
     def sub(m):  # one token that starts with digits and goes on with letters
         return "#" * len(m.group(0)) if m.group(2).lower() not in UNITS else m.group(0)  # a name is blanked, a figure kept
     return re.sub(r"(?<![\w.])(\d+)([A-Za-z][A-Za-z0-9]*)\b", sub, text or "")

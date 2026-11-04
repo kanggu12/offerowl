@@ -1,5 +1,5 @@
 // Drawing tools for the portfolio. Every picture is redrawn from scratch as a vector (SVG) in the resume theme. The original
-// screenshots (resume-assets/portfolio/) are used only for their structure and names: the numbers and people's names inside a
+// screenshots a person supplies are used only for their structure and names: the numbers and people's names inside a
 // screen are not copied. Values become bars, lines and progress bars, and only the information structure, such as menu and card
 // names, is kept.
 //

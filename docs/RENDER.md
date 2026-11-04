@@ -183,20 +183,16 @@ is under 1% on 6 of 13 resume and letter pages.
 - **Justified Latin lines.** On every justified English line LibreOffice adds about 0.045pt less per space than the line
   needs, so its lines end 0.5 to 1.4pt short of the margin; the browser fills the line. Korean justified lines fill the
   margin in both. This is most of the strict share of the English resume and letter. The same measuring difference makes
-  LibreOffice break an English line one word earlier now and then (seen once, in a real resume that is not in the
-  repository); no fictional example shows it. Emulating it needs a justification step of our own in page.js.
-- **The label form.** layout.js still has the older label form (Palatino with NanumGothic), which the builders do
-  not make. A real document in that form (not in the repository) keeps its page count but breaks a sixth of its lines
-  differently.
-- **Keep-with-next before a picture.** In one real document's build LibreOffice left a section title alone at the
-  bottom of a page and moved only its picture to the next one; in a test document it moved both, as the browser does.
-  The rule behind the exception is not known yet.
+  LibreOffice break an English line one word earlier now and then; no example in this repository shows it. Emulating it needs a justification step of our own in page.js.
+- **Keep-with-next before a picture.** LibreOffice can leave a section title alone at the bottom of a page and move
+  only its picture to the next one; in the test documents it moves both, as the browser does. The rule behind the
+  exception is not known yet.
 
 ### Can html be the default
 
 Not yet. The text layers and page counts match on every example, the decks are identical, and within one pixel every
-page is under 0.2%, but the strict share, the metric the gate names, is above 1% on most text pages, and one English
-line of a real resume breaks differently. Switching needs one of: a justification step that reproduces
+page is under 0.2%, but the strict share, the metric the gate names, is above 1% on most text pages, and an English
+line can break differently. Switching needs one of: a justification step that reproduces
 LibreOffice's for Latin text (then the line breaks match and the strict share drops), or a decision to judge parity
 within one pixel. Until then the container stays the default, and the desktop app can offer `html` where Docker is
 missing.

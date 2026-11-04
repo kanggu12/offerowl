@@ -124,25 +124,25 @@ class EvidenceTests(unittest.TestCase):  # units_of, split_blocks and evidence_h
         self.assertNotIn("Redis", whole)  # nothing from another project may leak in
 
     def test_body_md_blocks_split_bullets_headings_and_tables(self):  # every Markdown shape of body_md must split into the blocks that evidence ids point at
-        md = "첫 문단은 배경을 적는다.\n\n- 첫째 항목\n  이어 쓴 줄\n- 둘째 항목\n\n### 소제목\n\n소제목 아래 문단\n\n| 항목 | 내용 |\n|---|---|\n| 대상 | 슈퍼컴퓨터 두 기 |\n"  # a paragraph, a bullet with a wrapped line, a heading with a paragraph, and a two-column table
-        self.assertEqual(C.split_blocks(md), ["첫 문단은 배경을 적는다.", "첫째 항목 이어 쓴 줄", "둘째 항목", "소제목: 소제목 아래 문단", "대상 : 슈퍼컴퓨터 두 기"])  # a heading joins the paragraph under it
+        md = "첫 문단은 배경을 적는다.\n\n- 첫째 항목\n  이어 쓴 줄\n- 둘째 항목\n\n### 소제목\n\n소제목 아래 문단\n\n| 항목 | 내용 |\n|---|---|\n| 대상 | 결제 서버 두 대 |\n"  # a paragraph, a bullet with a wrapped line, a heading with a paragraph, and a two-column table
+        self.assertEqual(C.split_blocks(md), ["첫 문단은 배경을 적는다.", "첫째 항목 이어 쓴 줄", "둘째 항목", "소제목: 소제목 아래 문단", "대상 : 결제 서버 두 대"])  # a heading joins the paragraph under it
         blocks = C.split_blocks(md)  # split once, then look for single blocks
         self.assertIn("첫째 항목 이어 쓴 줄", blocks)  # a wrapped line joins the bullet it continues
-        self.assertIn("대상 : 슈퍼컴퓨터 두 기", blocks)  # a table data row becomes "cell : cell"
+        self.assertIn("대상 : 결제 서버 두 대", blocks)  # a table data row becomes "cell : cell"
         self.assertNotIn("항목 : 내용", blocks)  # a table header names columns and says nothing itself
 
     def test_a_heading_joins_the_block_under_it_and_ledger_comments_vanish(self):  # a heading prefixes the block under it, and notes to the ledger's owner are dropped
-        blocks = C.split_blocks("<!-- 2026-10-23 note to the author: ABC-123 -->\n본문 한 줄이다.\n\n### 소제목\n\n소제목 아래 문단이다.")  # the HTML comment is a note to the ledger's owner, not a fact the letter may use
+        blocks = C.split_blocks("<!-- note to the person -->\n본문 한 줄이다.\n\n### 소제목\n\n소제목 아래 문단이다.")  # the HTML comment is a note to the ledger's owner, not a fact the letter may use
         self.assertEqual(blocks, ["본문 한 줄이다.", "소제목: 소제목 아래 문단이다."])  # the note is gone and the heading text leads the paragraph under it
 
     def test_the_tool_vocabulary_holds_tools_and_not_ordinary_words(self):  # tool names enter the vocabulary, ordinary words and labels do not
         # a slash category, one-word items, a parenthesised alias, a mixed-case item, and a project full of capitalised everyday words
-        prof = {"summary": {"intro": "RESULT label stays out"}, "skills": [{"category": "Cluster/HPC", "items": ["Kubernetes", "IBM Storage Scale(GPFS)", "Go", "xCAT"]}],
-                "roles": [{"key": "a", "org": "Acme", "projects": [{"id": "a-1", "title": "t", "summary": "We tuned the Cluster with InfiniBand and Pull Request habits."}]}]}
+        prof = {"summary": {"intro": "RESULT label stays out"}, "skills": [{"category": "Data/Stream", "items": ["Kubernetes", "Apache Kafka(MSK)", "Go", "pgBouncer"]}],
+                "roles": [{"key": "a", "org": "Acme", "projects": [{"id": "a-1", "title": "t", "summary": "We tuned the Stream with ClickHouse and Pull Request habits."}]}]}
         v = C.tool_vocab(C.units_of(prof, "en"))  # the vocabulary a sentence is held against
-        for tool in ("kubernetes", "gpfs", "xcat", "infiniband"):  # one-word skills items, an alias in parentheses, a mixed-case word, and a name from project text
+        for tool in ("kubernetes", "msk", "pgbouncer", "clickhouse"):  # one-word skills items, an alias in parentheses, a mixed-case word, and a name from project text
             self.assertIn(tool, v)  # each of these is a tool the profile really uses
-        for word in ("cluster", "storage", "scale", "request", "pull", "result", "label", "go"):  # category names, words inside longer items, summary labels, capitalised everyday words, and Go (an everyday word as well)
+        for word in ("data", "stream", "apache", "request", "pull", "result", "label", "go"):  # category names, words inside longer items, summary labels, capitalised everyday words, and Go (an everyday word as well)
             self.assertNotIn(word, v)  # taking any of these for a tool would reject ordinary prose
 
     def test_exported_profile_shape(self):  # the exported profile shape feeds evidence the same way as the plain shape
@@ -371,14 +371,14 @@ class FactCheckTests(unittest.TestCase):  # fact_issues: ids, numbers, names, to
 
 class ResumeRepeatTests(unittest.TestCase):  # repeat_hits: a sentence copied from the resume is flagged, a reused phrase is not
     # two resume lines, one sentence per line, as a PDF text extraction would give them
-    RESUME = ["Metrics, logs and alerts on Prometheus, Thanos, Loki and Elastic Stack, with service levels judged by SLOs.",
-              "Turned server setup and releases into code with Ansible, Terraform and Jenkins, with a weekly check for changed settings."]
+    RESUME = ["Metrics, logs and alerts on Prometheus, Grafana and Loki, with service levels judged by error budgets.",
+              "Turned the payment service deployment into code with Argo CD, Helm, Kustomize and GitHub Actions, with a nightly check for manual changes."]
 
     def test_a_copied_line_is_found_and_a_new_wording_is_not(self):  # a verbatim resume line and most of a shorter variant are repeats; a fresh wording is not
         style = C.load_style(None)  # default run limits: 14 words, or 6 words that make up 60 percent of the sentence
         # one paragraph: the exact resume line, a shortened copy of it, and a new sentence on the same topic
-        par = [{"sentences": [{"text": "Turned server setup and releases into code with Ansible, Terraform and Jenkins, with a weekly check for changed settings."},
-                              {"text": "Turned server setup and releases into code with Ansible and Jenkins."},
+        par = [{"sentences": [{"text": "Turned the payment service deployment into code with Argo CD, Helm, Kustomize and GitHub Actions, with a nightly check for manual changes."},
+                              {"text": "Turned the payment service deployment into code with Argo CD, Helm and GitHub Actions."},
                               {"text": "I rebuilt observability on Prometheus and Loki after the old dashboards had gone blank."}]}]
         hits = C.repeat_hits(par, self.RESUME, "en", style)  # the same check that draft and check run
         self.assertEqual(list(hits), [(0, 0), (0, 1)])  # the whole line, and most of a shorter one
@@ -386,14 +386,14 @@ class ResumeRepeatTests(unittest.TestCase):  # repeat_hits: a sentence copied fr
 
     def test_reusing_a_phrase_is_allowed(self):  # sharing a long phrase is allowed when the sentence adds plenty of its own
         style = C.load_style(None)  # default run limits
-        par = [{"sentences": [{"text": "On the clusters I turned server setup and releases into code with Ansible, Terraform, then wrote the runbooks for the night shift myself."}]}]  # a phrase of the resume sits inside a longer sentence of the letter's own
+        par = [{"sentences": [{"text": "On the payment team I turned the payment service deployment into code with Argo CD, Helm, then wrote the runbooks for the night shift myself."}]}]  # a phrase of the resume sits inside a longer sentence of the letter's own
         n, _ = C.shared_run(par[0]["sentences"][0]["text"], "\n".join(self.RESUME), "en")  # measure the shared run directly
         self.assertGreaterEqual(n, 9)  # a long shared phrase ...
         self.assertEqual(C.repeat_hits(par, self.RESUME, "en", style), {})  # ... in a sentence that says more is not a copy
 
     def test_a_shared_tool_list_alone_is_not_a_repeat(self):  # a list of the same tools is not a copy of the line
         style = C.load_style(None)  # default run limits
-        par = [{"sentences": [{"text": "I run monitoring on Prometheus, Thanos, Loki and Grafana."}]}]  # only the tool names overlap with the resume line
+        par = [{"sentences": [{"text": "I run monitoring on Prometheus, Loki and Grafana."}]}]  # only the tool names overlap with the resume line
         self.assertEqual(C.repeat_hits(par, self.RESUME, "en", style), {})  # the shared run is shorter than the minimum, so there is no hit
 
     def test_korean_runs_count_characters(self):  # Korean runs are counted in characters, which survive spacing differences
@@ -416,7 +416,7 @@ class PlanHelperTests(unittest.TestCase):  # small helpers of the planner: tool 
                          ["AMD", "AOCC", "PGI", "OpenACC", "UNIX", "Linux", "gcc", "정보보안기사"])
 
     def test_mentions_matches_whole_words_only(self):  # a short tool name must not match inside a longer word
-        self.assertTrue(C.mentions("Run Ansible and Rust daily", "Rust"))  # a whole word in the middle of a sentence
+        self.assertTrue(C.mentions("Run Terraform/Helm and Rust daily", "Rust"))  # a whole word in the middle of a sentence
         self.assertTrue(C.mentions("run rust daily", "Rust"))  # lower case counts as the same tool
         self.assertFalse(C.mentions("trusted by many", "Rust"))  # "trusted" holds the letters but is not the word
         self.assertTrue(C.mentions("정보보안기사 자격증", "정보보안기사"))  # Korean terms match as plain text

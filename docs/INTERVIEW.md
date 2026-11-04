@@ -319,43 +319,6 @@ ask afresh).
   kept flags and listed claims) that match a key item. A key is one person's list, so precision against it counts real
   findings the person did not list as misses.
 
-### Measured against a person's audit
-
-The key comes from a real kit, kept outside the repository. A person audited the scenes of one job by hand (posting
-coverage, resume and portfolio consistency, portfolio claims without an answer) and then fixed them; the copy before the
-fixes and the 30 findings of that audit make up the key. The kit holds 635 items, 588 of them scenes, 26 posting lines, a 6-page
-resume and a 32-page portfolio. The audit ran with `--judge --consistency --calls 9 --key`: 11 model calls (2 judges,
-9 consistency batches) of the signed-in Claude Code CLI, 244 seconds of model time in all.
-
-| Part | Key | First version | Found (matcher) | Found (read) | Audit findings | Of them in the key |
-|---|---|---|---|---|---|---|
-| Posting coverage gaps | 4 | 0 | 2 | 2 | 17 lines weak or none | 2 |
-| Resume contradictions | 12 | at most 3 | 8 | 7 | 29 kept flags, 0 dropped (both kinds) | 12 (10 by reading) |
-| Portfolio contradictions | 4 | at most 1 | 3 | 3 | | |
-| Portfolio claims without an answer | 10 | 0 (no such check) | 5 | 5 | 20 listed | 6 |
-| **All** | **30** | **at most 4 (13%)** | **18 (60%)** | **17 (57%)** | **66** | **20 (30%)** |
-
-- **First version.** Its coverage rule rated all four key lines strong. It had no portfolio claims check. Its
-  consistency pass sends scenes in file order, four to a call, so nine calls reach 36 scenes, of which 3 are among the
-  15 scenes the key names (they carry 4 of its items); the new risk order puts 14 of the 15 in its first 96 scenes
-  and all 15 in its first 108.
-- **Read.** The matcher counts one resume contradiction that reading does not: the flag on that scene is a real
-  disagreement (the resume ends the work a month before the scene does) but not the one the key describes.
-- **Precision by reading.** Of the 29 kept flags, 26 are real disagreements a careful reader would want to know
-  about, and 3 are not (two flags on one pair of scenes about "a switch" against "switches", and one quote that is
-  right in its own context). Ten of the 26 are the key's problems; the other 16 include the same resume claim
-  contradicted in four more scenes than the one the key names.
-- **Coverage.** Two of the four key lines are answered in this copy by scenes that first appear in it (they are absent
-  from the copy saved an hour earlier); the judge reads both as answered. With those scenes removed, the stricter rule
-  alone rates all four key lines weak.
-- **Not found:** two resume contradictions whose document side never reached the model (one project is named only
-  in the interviewer's question, and paragraphs are matched on the person's lines; the other claim sits in the resume's project
-  table, which splits apart in reading order), two scenes flagged for another problem, one portfolio contradiction
-  about where a measurement was made, and five portfolio claims, among them two numbers that disagree across two
-  badges and a table of requests.
-- **In-sample.** The risk signals, the prompts and the claims rule were written while looking at this key, so these
-  are in-sample numbers. A second person's key on another job would measure them out of sample.
-
 ## Models
 
 Every model call goes through `src/llm.py` `run()`: `OFFEROWL_LLM=claude-code|codex|openai-compat|none`, or
@@ -386,5 +349,4 @@ python3 -m pytest tests/interview          # no model, no browser, no speech mod
 Nothing about one job lives in code. The source files, their labels and roles, the section names, the synonym pair for
 the company, the cross-reference patterns, the hidden labels, the fallback item and its advice, the search examples and
 the wording rules are all data (kit.json and the style pack). Job folders written for earlier versions of the kit load
-unchanged: on a real job of 636 items the kit loads the same items, draws the same pixels under the bar, ranks the eval
-set the same way and reports the same checker result as before.
+unchanged.

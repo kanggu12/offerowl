@@ -228,8 +228,8 @@ def english_names(text: str) -> set:
     for sent in re.split(r"(?<=[.!?:;])\s+|\s{2,}|,\s*", text):  # sentences and list parts
         words = re.findall(r"[A-Za-z][A-Za-z0-9+#.\-/]*", sent)  # Latin words, with the characters tool names use
         for i, w in enumerate(words):  # i: the word's place in its sentence
-            for k, w0 in enumerate(x for x in re.split(r"[-/]", w.strip(".-/")) if x):  # each part of 'kW-range' or 'P/D' on its own
-                if re.search(r"\d|[a-z][A-Z]|^[A-Z]{2,}", w0) or ((i > 0 or k > 0) and w0[:1].isupper()):  # MI300X, RoCE, GPFS, a capital mid-sentence
+            for k, w0 in enumerate(x for x in re.split(r"[-/]", w.strip(".-/")) if x):  # each part of 'kW-range' or 'CI/CD' on its own
+                if re.search(r"\d|[a-z][A-Z]|^[A-Z]{2,}", w0) or ((i > 0 or k > 0) and w0[:1].isupper()):  # S3, gRPC, AWS, a capital mid-sentence
                     out.add(w0.lower())  # compared without case
     return out - F.COMMON_EN  # common words are not names
 
