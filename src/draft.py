@@ -53,17 +53,80 @@ class Stopped(Exception):
 
 # ───────── Rules ─────────
 
+MSG = {  # what this step says, in both languages with the same keys
+    "en": {
+        "no_pack": "the style pack is missing: src/style/{name}.json",
+        "banned": "banned character '{c}'",
+        "empty": "empty, or not text",
+        "too_long": "length {n} > {limit}",
+        "bad_answer": "the answer's form: {why}",
+        "unknown_names": "names that do not exist: {names}",
+        "all_back": "it moved every competency back",
+        "lost_number": "a number was lost",
+        "new_number": "a new number",
+        "new_number_word": "new counted words: {words}",
+        "lost_latin": "lost English words: {words}",
+        "new_name": "new proper names: {words}",
+        "highlight_count": "the number of highlights differs",
+        "stopped_short": "the AI backend stopped",
+        "no_translation": "no translation, or not text",
+        "empty_translation": "an empty translation",
+        "unknown_figure": "an unknown kind of figure",
+        "rows_count": "two to eight rows",
+        "compare_row": "a compare row is [name, before, after], with values of 0 or more",
+        "value_missing": "values not in the evidence: {values}",
+        "empty_name": "a row with no name",
+        "no_llm": "The AI backend could not be called ({why}). Check OFFEROWL_LLM (python3 src/llm.py --list)",
+        "done": "{task}: {kept} of {n} proposals kept, {dropped} stopped by the rules{failed} -> {out}  (log {log})",
+        "done_failed": ", {n} answers in the wrong form",
+        "stopped": "  The AI backend stopped part way ({why}). This holds the proposals made until then",
+    },
+    "ko": {
+        "no_pack": "문체 묶음이 없다: src/style/{name}.json",
+        "banned": "금지 글자 '{c}'",
+        "empty": "빈 글이거나 글이 아니다",
+        "too_long": "길이 {n} > {limit}",
+        "bad_answer": "응답 형식: {why}",
+        "unknown_names": "없는 이름: {names}",
+        "all_back": "모든 역량을 뒤로 보내 버림",
+        "lost_number": "빠진 숫자",
+        "new_number": "새 숫자",
+        "new_number_word": "새 숫자 낱말: {words}",
+        "lost_latin": "빠진 영문 낱말: {words}",
+        "new_name": "새 고유명사: {words}",
+        "highlight_count": "강조 개수가 다르다",
+        "stopped_short": "LLM 이 멈췄다",
+        "no_translation": "번역 없음이거나 글이 아니다",
+        "empty_translation": "빈 번역",
+        "unknown_figure": "모르는 그림 종류",
+        "rows_count": "항목은 둘에서 여덟",
+        "compare_row": "비교 행은 [이름, 전, 후], 값은 0 이상의 수",
+        "value_missing": "근거에 없는 값: {values}",
+        "empty_name": "이름이 빈 항목",
+        "no_llm": "LLM 을 부르지 못했다({why}). OFFEROWL_LLM 을 확인한다(python3 src/llm.py --list)",
+        "done": "{task}: 제안 {n}개 가운데 {kept}개 받음, {dropped}개 규칙에 걸려 버림{failed} -> {out}  (기록 {log})",
+        "done_failed": ", 형식 실패 {n}건",
+        "stopped": "  LLM 이 중간에 멈췄다({why}). 그때까지의 제안만 담았다",
+    },
+}
+
+
+def t(key: str, **kw) -> str:
+    """A message of this step in the person's language."""
+    return llm.message(MSG, key, **kw)
+
+
 def style_pack(name: str = "default") -> dict:
     """A style pack (src/style/<name>.json). An unknown name stops the run (so a typo cannot silently switch the banned-character check off)"""
     f = ROOT / "src" / "style" / f"{name}.json"
     if not f.exists():
-        raise SystemExit(f"문체 묶음이 없다: src/style/{name}.json")
+        raise SystemExit(t("no_pack", name=name))
     return json.loads(f.read_text(encoding="utf-8"))
 
 
 def style_issues(text: str, style: dict) -> list:
     """Banned characters and banned patterns of the style pack"""
-    bad = [f"금지 글자 '{c}'" for c in style.get("banned_chars", "") if c in text]
+    bad = [t("banned", c=c) for c in style.get("banned_chars", "") if c in text]
     for pat, why in style.get("banned_patterns", []):
         if re.search(pat, text):
             bad.append(why)
@@ -73,8 +136,8 @@ def style_issues(text: str, style: dict) -> list:
 def check_text(text, evidence: str, *, style: dict, max_len: int, highlight: tuple = (0, 1), lang: str = "ko") -> list:
     """The problems of one suggested text (empty means it passes)"""
     if not isinstance(text, str) or not text.strip():
-        return ["빈 글이거나 글이 아니다"]
-    bad = [f"길이 {len(text)} > {max_len}"] if len(text) > max_len else []
+        return [t("empty")]
+    bad = [t("too_long", n=len(text), limit=max_len)] if len(text) > max_len else []
     bad += F.unsupported(text.replace("==", ""), evidence)
     bad += F.highlight_ok(text, lang, highlight)
     return bad + style_issues(text, style)
@@ -151,7 +214,7 @@ def ask(task, prompt, required, schema, result, log):
     except llm.LLMUnavailable as e:
         raise Stopped(str(e), result, log)
     except ValueError as e:
-        log.append({"where": task, "kept": False, "why": [f"응답 형식: {e}"]})
+        log.append({"where": task, "kept": False, "why": [t("bad_answer", why=e)]})
         return None
 
 
@@ -231,11 +294,11 @@ def task_jd(prof: dict, jd: str) -> tuple:
         unknown = [x for x in got if x not in allowed]
         good = list(dict.fromkeys(x for x in got if x in allowed))  # without duplicates, order kept
         # an empty list (no competency to send back) is not a rejection. A suggestion counts as caught only when unknown names are mixed in
-        log.append({"where": key, "proposal": got, "kept": good if good else not unknown, "why": [f"없는 이름: {', '.join(unknown)}"] if unknown else []})
+        log.append({"where": key, "proposal": got, "kept": good if good else not unknown, "why": [t("unknown_names", names=", ".join(unknown))] if unknown else []})
         if good:
             cfg[key] = good
     if comps and set(cfg.get("competencyWeak", [])) == set(comps):  # if every competency is sent back, no layer is left
-        log.append({"where": "competencyWeak", "kept": False, "why": ["모든 역량을 뒤로 보내 버림"]})
+        log.append({"where": "competencyWeak", "kept": False, "why": [t("all_back")]})
         cfg.pop("competencyWeak")
     return cfg, log
 
@@ -333,14 +396,14 @@ def _english_issues(ko: str, en: str, name: bool, allowed: set, style: dict) -> 
     why = []
     kn, en_n = {v for v, _ in F.number_tokens(ko)}, {v for v, _ in F.number_tokens(en)}
     if kn - en_n:
-        why.append("빠진 숫자")
+        why.append(t("lost_number"))
     if en_n - kn:
-        why.append("새 숫자")
+        why.append(t("new_number"))
     if F.number_words(en) and not re.search(r"배|절반|반|수십|수백|수천|수만|여러", ko):
-        why.append("새 숫자 낱말: " + ", ".join(sorted(F.number_words(en))))
+        why.append(t("new_number_word", words=", ".join(sorted(F.number_words(en)))))
     lost = sorted(w for w in F.latin_tokens(ko) if w not in en.lower())
     if lost:
-        why.append("빠진 영문 낱말: " + ", ".join(lost[:5]))
+        why.append(t("lost_latin", words=", ".join(lost[:5])))
     if not name:
         caps = set()
         for sent in re.split(r"(?<=[.!?:;])\s+", en):
@@ -349,9 +412,9 @@ def _english_issues(ko: str, en: str, name: bool, allowed: set, style: dict) -> 
         joined = {w.replace(" ", "") for w in allowed}
         new = sorted(w for w in caps if not F.plural_ok(w, allowed) and w not in joined and w not in F.COMMON_EN and w not in {"i", "a"})
         if new:
-            why.append("새 고유명사: " + ", ".join(new[:5]))
+            why.append(t("new_name", words=", ".join(new[:5])))
     if ko.count("==") != en.count("=="):
-        why.append("강조 개수가 다르다")
+        why.append(t("highlight_count"))
     return why + style_issues(en, style)
 
 
@@ -372,7 +435,7 @@ def task_translate(prof: dict, style: dict) -> tuple:
             out = ask("draft-translate", prompt, ("t",), None, new, log)
         except Stopped:  # when stopped, apply the fields translated so far and leave with them
             _apply_translations(new, log, prof, done, style)
-            raise Stopped("LLM 이 멈췄다", new, log)
+            raise Stopped(t("stopped_short"), new, log)
         got = out.get("t") if isinstance(out, dict) and isinstance(out.get("t"), dict) else {}
         for j, (path, ko, name) in enumerate(chunk):
             en = got.get(str(j))
@@ -392,12 +455,12 @@ def _apply_translations(new, log, prof, done, style):
     allowed |= {w.lower() for w in re.findall(r"[A-Za-z]+", str((prof.get("person") or {}).get("name_en", "")))}
     for path, ko, name, en in done:
         if en is None:
-            log.append({"where": ".".join(map(str, path)), "before": ko, "proposal": None, "kept": False, "why": ["번역 없음이거나 글이 아니다"]})
+            log.append({"where": ".".join(map(str, path)), "before": ko, "proposal": None, "kept": False, "why": [t("no_translation")]})
             continue
         en = en.strip()
         if "==" not in ko and "==" in en:  # an emphasis mark that the source lacks is only formatting, so it is removed and the translation is accepted
             en = en.replace("==", "")
-        why = ["빈 번역"] if not en else _english_issues(ko, en, name, allowed, style)
+        why = [t("empty_translation")] if not en else _english_issues(ko, en, name, allowed, style)
         log.append({"where": ".".join(map(str, path)), "before": ko, "proposal": en, "kept": not why, "why": why})
         if not why:
             _set(new, path, en)
@@ -417,23 +480,23 @@ FIG_PROMPT = ("Evidence about one project:\n<<<\n{ev}\n>>>\n\n"
 def check_figure(f, ev: str, style: dict | None = None) -> list:
     """Checks figure data: the same shape rules as checkFigure in deck_slides.js, plus a check of every text and value against the evidence"""
     if not isinstance(f, dict) or f.get("type") not in ("flow", "compare", "layers"):
-        return ["모르는 그림 종류"]
+        return [t("unknown_figure")]
     rows = f.get("steps") if f["type"] == "flow" else f.get("rows")
     if not isinstance(rows, list) or not 2 <= len(rows) <= 8:
-        return ["항목은 둘에서 여덟"]
+        return [t("rows_count")]
     bad, texts = [], [str(f.get("caption") or ""), str(f.get("unit") or "")]
     ev_vals = {v for v, _ in F.number_tokens(ev)}
     for r in rows:
         if f["type"] == "compare":
             if not (isinstance(r, list) and len(r) == 3 and r[0] and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in r[1:])):
-                bad.append("비교 행은 [이름, 전, 후], 값은 0 이상의 수")
+                bad.append(t("compare_row"))
                 continue
             missing = [v for v in r[1:] if float(v) not in ev_vals]
             if missing:
-                bad.append(f"근거에 없는 값: {missing}")
+                bad.append(t("value_missing", values=missing))
             texts.append(str(r[0]))
         elif not (isinstance(r, list) and r and isinstance(r[0], str) and r[0].strip()):
-            bad.append("이름이 빈 항목")
+            bad.append(t("empty_name"))
         else:
             texts += [str(x) for x in r if isinstance(x, str)]
     text = " ".join(texts)
@@ -485,7 +548,7 @@ def main() -> int:
     except Stopped as e:  # the LLM stopped midway: the results so far are kept
         stopped, result, log = str(e), e.result, e.log
         if not log:
-            print(f"LLM 을 부르지 못했다({stopped}). OFFEROWL_LLM 을 확인한다(python3 src/llm.py --list)")
+            print(t("no_llm", why=stopped))
             return 2
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"{src.stem}.{task}.json").write_text(json.dumps(log, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -494,12 +557,12 @@ def main() -> int:
     dst.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     proposals = [x for x in log if "proposal" in x]
     kept = sum(1 for x in proposals if x.get("kept"))
-    print(f"{task}: 제안 {len(proposals)}개 가운데 {kept}개 받음, {len(proposals) - kept}개 규칙에 걸려 버림"
-          + (f", 형식 실패 {len(log) - len(proposals)}건" if len(log) > len(proposals) else "") + f" -> {dst}  (기록 {OUT / (src.stem + '.' + task + '.json')})")
+    failed = t("done_failed", n=len(log) - len(proposals)) if len(log) > len(proposals) else ""  # answers in the wrong form, when there were any
+    print(t("done", task=task, n=len(proposals), kept=kept, dropped=len(proposals) - kept, failed=failed, out=dst, log=OUT / (src.stem + "." + task + ".json")))
     for x in [x for x in log if not x.get("kept")][:8]:
         print(f"  - {x['where']}: {'; '.join(x.get('why', []))}")
     if stopped:
-        print(f"  LLM 이 중간에 멈췄다({stopped[:120]}). 그때까지의 제안만 담았다")
+        print(t("stopped", why=stopped[:120]))
         return 2
     return 0
 

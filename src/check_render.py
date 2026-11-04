@@ -18,6 +18,11 @@ MSG = {  # what these checks say, in both languages with the same keys
 }
 
 
+def t(key: str, **kw) -> str:
+    """A message of these checks in the person's language."""
+    return llm.message(MSG, key, **kw)
+
+
 def footer_clearance(pdf, floor=5.0):
     """Checks that the body keeps clear of the page number.
 
@@ -46,7 +51,7 @@ def footer_clearance(pdf, floor=5.0):
             continue
         gap = min(l[0] for l in foot_rows) - max(l[1] for l in above)
         if gap < floor:
-            out.append(llm.message(MSG, "footer", page=i, gap=gap, floor=floor))
+            out.append(t("footer", page=i, gap=gap, floor=floor))
     return out
 
 
@@ -76,5 +81,5 @@ def number_unit_split(pdf):
         lines = [(y, t) for y, _, t in lines]
         for a, b in zip(lines, lines[1:]):
             if re.search(r"[\d,]+\s*[만억천백십]*여?$", a[1]) and re.match(unit, b[1]):
-                out.append(llm.message(MSG, "split", page=i, end=a[1][-24:], start=b[1][:20]))
+                out.append(t("split", page=i, end=a[1][-24:], start=b[1][:20]))
     return out

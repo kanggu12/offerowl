@@ -13,7 +13,7 @@ def extract(dom: str) -> str:
     """The measurement result as JSON text, taken from the DOM text. ValueError when there is none"""
     m = re.search(r'<pre id="probe-out">(.*?)</pre>', dom, re.S)
     if not m or not m.group(1).strip():
-        raise ValueError("측정 결과(#probe-out)가 비었다")
+        raise ValueError("the measurement (#probe-out) is empty")
     return html.unescape(m.group(1))
 
 

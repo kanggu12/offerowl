@@ -49,6 +49,39 @@ Return JSON: {{"facts": [{{"kind": one of {kinds}, "org": company or school or "
 
 
 IMAGES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp")  # image files that are read with OCR
+MSG = {  # what this step says, in both languages with the same keys
+    "en": {
+        "quote_short": "the quote is too short",
+        "quote_missing": "the quote is not in the source",
+        "title_missing": "the title is not in the source",
+        "org_missing": "the company is not in the source",
+        "no_text": "no text (a format it cannot read, or a scan with no OCR on this PC)",
+        "bad_answer": "the answer's form: {why}",
+        "not_a_list": "the answer's facts are not a list",
+        "no_llm": "The AI backend cannot be used ({why}). The last candidate file stays as it is. Text read from the files: {sizes}",
+        "size": "{name} {n} characters",
+        "done": "{files} files, {kept} candidates kept ({kinds}), {dropped} dropped for lack of evidence, {orgs} companies -> {out}",
+        "stopped": "  The AI backend stopped part way ({why}), so this holds the candidates found until then. Run it again for the other files",
+    },
+    "ko": {
+        "quote_short": "인용이 너무 짧다",
+        "quote_missing": "인용이 원문에 없다",
+        "title_missing": "제목이 원문에 없다",
+        "org_missing": "회사가 원문에 없다",
+        "no_text": "글 없음(형식 미지원이거나 OCR 로도 못 읽음)",
+        "bad_answer": "응답 형식: {why}",
+        "not_a_list": "응답의 facts 가 목록이 아니다",
+        "no_llm": "LLM 을 쓸 수 없다({why}). 지난 후보 파일은 그대로 둔다. 글 변환만 확인: {sizes}",
+        "size": "{name} {n}자",
+        "done": "파일 {files}개, 후보 {kept}개 채택({kinds}), 근거 없어 버림 {dropped}개, 회사 {orgs}곳  -> {out}",
+        "stopped": "  LLM 이 중간에 멈춰({why}) 그때까지 뽑은 후보만 담았다. 남은 파일은 다시 돌린다",
+    },
+}
+
+
+def t(key: str, **kw) -> str:
+    """A message of this step in the person's language."""
+    return llm.message(MSG, key, **kw)
 
 
 def in_container(path: pathlib.Path, make_script) -> str:
@@ -166,9 +199,9 @@ def grounded(fact: dict, piece: str) -> str | None:
     """Whether the candidate rests on the source text: the reason when there is a problem, None otherwise"""
     q = norm(fact.get("quote") or "")
     if len(q) < 4:  # a quote under 4 characters is no evidence (a 7-character quote like 'IEEE' plus a two-character Korean word still passes)
-        return "인용이 너무 짧다"
+        return t("quote_short")
     if q not in norm(piece):  # the quote is not in the source verbatim (only whitespace differences are allowed)
-        return "인용이 원문에 없다"
+        return t("quote_missing")
     # Numbers (with units), number words, English words (tool names) and company or institution names in the statement, title
     # and period must occur in the source piece (src/factcheck.py). The period becomes the start and end of the career entry
     # as it is, so an invented period must not pass. Numbers are compared as (value, unit) tokens, not as substrings of the
@@ -181,9 +214,9 @@ def grounded(fact: dict, piece: str) -> str | None:
     # for roles, education and certificates the title becomes a resume field as written, so it must be in the source (an
     # invented title such as 'CTO' would otherwise pass)
     if fact.get("kind") in ("role", "education", "certificate") and fact.get("title") and norm(fact["title"]).replace(" ", "") not in flat:
-        return "제목이 원문에 없다"
+        return t("title_missing")
     if fact.get("org") and org_key(fact["org"]) and org_key(fact["org"]) not in org_key(piece):  # the company name must be in the source too
-        return "회사가 원문에 없다"
+        return t("org_missing")
     return None
 
 
@@ -229,7 +262,7 @@ def extract(paths, backend=None, texts=None):
     for path in paths:
         text = texts.setdefault(str(path), to_text(path))  # convert once (OCR is slow)
         if not text.strip():  # a file without text
-            dropped.append({"file": str(path), "why": "글 없음(형식 미지원이거나 OCR 로도 못 읽음)"})
+            dropped.append({"file": str(path), "why": t("no_text")})
             continue
         parts = chunks(text)
         for n, (start, piece) in enumerate(parts, 1):
@@ -240,12 +273,12 @@ def extract(paths, backend=None, texts=None):
             except llm.LLMUnavailable as e:  # the LLM stopped (limit, timeout, connection): leave with what was extracted so far
                 raise Partial(str(e), dedupe(kept), dropped, asked)
             except ValueError as e:  # the format was wrong even after asking twice
-                dropped.append({"file": str(path), "offset": start, "why": f"응답 형식: {e}"})
+                dropped.append({"file": str(path), "offset": start, "why": t("bad_answer", why=e)})
                 continue
             asked += 1
             facts = data.get("facts") if isinstance(data, dict) else None
             if not isinstance(facts, list):
-                dropped.append({"file": str(path), "offset": start, "why": "응답의 facts 가 목록이 아니다"})
+                dropped.append({"file": str(path), "offset": start, "why": t("not_a_list")})
                 continue
             for f in facts:
                 if not isinstance(f, dict):  # an element that is not an object, such as a bare line of text
@@ -277,8 +310,8 @@ def main() -> int:
         kept, dropped = extract(paths, texts=texts)
     except Partial as e:  # the LLM stopped
         if not e.asked:  # not one piece got an answer: do not overwrite the previous candidate file with an empty one
-            lens = ", ".join(f"{p.name} {len(texts[str(p)]) if str(p) in texts else len(to_text(p))}자" for p in paths)
-            print(f"LLM 을 쓸 수 없다({e}). 지난 후보 파일은 그대로 둔다. 글 변환만 확인: {lens}")
+            sizes = ", ".join(t("size", name=p.name, n=len(texts[str(p)]) if str(p) in texts else len(to_text(p))) for p in paths)
+            print(t("no_llm", why=e, sizes=sizes))
             return 2
         stopped, kept, dropped = str(e), e.kept, e.dropped
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -286,10 +319,10 @@ def main() -> int:
     by = {}
     for f in kept:
         by[f["kind"]] = by.get(f["kind"], 0) + 1
-    print(f"파일 {len(paths)}개, 후보 {len(kept)}개 채택(" + ", ".join(f"{k} {v}" for k, v in sorted(by.items())) +
-          f"), 근거 없어 버림 {sum(1 for d in dropped if 'quote' in d)}개, 회사 {len({f['org_key'] for f in kept if f['org_key']})}곳  -> {OUT.relative_to(ROOT)}")
+    print(t("done", files=len(paths), kept=len(kept), kinds=", ".join(f"{k} {v}" for k, v in sorted(by.items())), dropped=sum(1 for d in dropped if "quote" in d),
+            orgs=len({f["org_key"] for f in kept if f["org_key"]}), out=OUT.relative_to(ROOT)))
     if stopped:
-        print(f"  LLM 이 중간에 멈춰({stopped[:120]}) 그때까지 뽑은 후보만 담았다. 남은 파일은 다시 돌린다")
+        print(t("stopped", why=stopped[:120]))
         return 2
     return 0
 

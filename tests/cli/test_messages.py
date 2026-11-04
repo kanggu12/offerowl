@@ -14,8 +14,14 @@ import unittest  # the test framework
 from support import LAUNCHER, SRC
 
 sys.path.insert(0, str(SRC))
+import check_documents  # noqa: E402  its messages
+import check_render  # noqa: E402  its messages
+import draft  # noqa: E402  its messages
+import ingest  # noqa: E402  its messages
 import llm  # noqa: E402  its messages
+import ocr_selfcheck  # noqa: E402  its messages
 import resume  # noqa: E402  its messages
+import review  # noqa: E402  its messages
 
 
 def load_launcher():
@@ -32,6 +38,12 @@ launcher = load_launcher()
 TABLES = {
     "llm": (llm.MSG, SRC / "llm.py"),
     "resume": (resume.MSG, SRC / "resume.py"),
+    "check_documents": (check_documents.MSG, SRC / "check_documents.py"),
+    "check_render": (check_render.MSG, SRC / "check_render.py"),
+    "draft": (draft.MSG, SRC / "draft.py"),
+    "ingest": (ingest.MSG, SRC / "ingest.py"),
+    "ocr_selfcheck": (ocr_selfcheck.MSG, SRC / "ocr_selfcheck.py"),
+    "review": (review.MSG, SRC / "review.py"),
     "launcher": (launcher.MSG, LAUNCHER),
 }
 

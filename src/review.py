@@ -12,11 +12,28 @@ numbers let a removal after a re-extraction delete a different item).
 import hashlib  # candidate id
 import re  # reading periods, grouping company names
 
+import llm  # the message helper and the language setting
+
 SCHEMA = "resume-profile/0.1"  # profile schema
 # kinds that go to a list section, with the section names (Korean, English)
 SECTION = {"paper": ("논문", "Publications"), "patent": ("특허", "Patents"), "award": ("수상", "Awards"),
            "certificate": ("자격증", "Certificates"), "other": ("기타", "Other")}
 ROLE_FIELDS = ("title", "start", "end")  # fields a role candidate fills
+
+
+MSG = {  # what this step says, in both languages with the same keys
+    "en": {"bad_profile": "this is not a profile in the expected form", "bad_field": "{field} is not in the expected form",
+           "no_org": "Company not set", "role_kept": "This role already has a title and dates, so they were left as they are. If they differ, change them in the draft",
+           "need_name": "Please fill in your name", "need_email": "Please fill in your email", "need_role": "Please add at least one role"},
+    "ko": {"bad_profile": "프로필 꼴이 다르다", "bad_field": "{field} 꼴이 다르다",
+           "no_org": "소속 미정", "role_kept": "이미 직무와 기간이 있어 바꾸지 않았다. 다르면 초안에서 고친다",
+           "need_name": "이름을 채워 주세요", "need_email": "이메일을 채워 주세요", "need_role": "경력을 하나 넣어 주세요"},
+}
+
+
+def t(key: str, **kw) -> str:
+    """A message of this step in the person's language."""
+    return llm.message(MSG, key, **kw)
 
 
 def empty() -> dict:
@@ -29,32 +46,32 @@ def normalize(draft) -> dict:
     """Bring a draft that a person edited and sent back into shape: fill the missing fields and reject wrong types
     (ValueError). Saving a malformed draft would block every later accept and reject, so it is refused here"""
     if not isinstance(draft, dict) or draft.get("schema") != SCHEMA:
-        raise ValueError("프로필 꼴이 다르다")
+        raise ValueError(t("bad_profile"))
     base = empty()
     for k, v in base.items():  # top-level fields that are missing
         draft.setdefault(k, v)
     for k in ("person", "summary"):
         if not isinstance(draft[k], dict):
-            raise ValueError(f"{k} 꼴이 다르다")
+            raise ValueError(t("bad_field", field=k))
     draft["summary"].setdefault("intro", {"ko": "", "en": ""})
     for k in ("roles", "education", "skills", "sections"):
         if not isinstance(draft[k], list) or not all(isinstance(x, dict) for x in draft[k]):
-            raise ValueError(f"{k} 꼴이 다르다")
+            raise ValueError(t("bad_field", field=k))
     for r in draft["roles"]:
         r.setdefault("projects", [])
         if not isinstance(r["projects"], list) or not all(isinstance(p, dict) for p in r["projects"]):
-            raise ValueError("과제 꼴이 다르다")
+            raise ValueError(t("bad_field", field="projects"))
         for f in ("org", "title", "dept", "place", "start"):
             r.setdefault(f, "")
         r.setdefault("end", "")
     for s in draft["skills"]:
         s.setdefault("category", "")
         if not isinstance(s.setdefault("items", []), list):
-            raise ValueError("기술 꼴이 다르다")
+            raise ValueError(t("bad_field", field="skills"))
     for s in draft["sections"]:
         s.setdefault("title", "")
         if not isinstance(s.setdefault("items", []), list):
-            raise ValueError("절 꼴이 다르다")
+            raise ValueError(t("bad_field", field="sections"))
     return draft
 
 
@@ -96,7 +113,7 @@ def _role(draft: dict, cand: dict, c: str) -> dict:
         if (r.get("key") or org_key(r.get("org"))) == key:
             return r
     # end: an empty string means unknown, null means still employed. A candidate alone cannot tell, so it stays an empty string
-    r = {"key": key, "org": cand.get("org") or "소속 미정", "title": "", "dept": "", "place": "", "start": "", "end": "",
+    r = {"key": key, "org": cand.get("org") or t("no_org"), "title": "", "dept": "", "place": "", "start": "", "end": "",
          "projects": [], "cand": c}
     draft["roles"].append(r)
     return r
@@ -119,7 +136,7 @@ def accept(draft: dict, cand: dict, c: str = None) -> str:
                     filled[f] = v
         r.setdefault("filled", {})[c] = filled  # fields this candidate filled and their values (on removal only the fields nobody changed are reset)
         if not filled:
-            return "이미 직무와 기간이 있어 바꾸지 않았다. 다르면 초안에서 고친다"
+            return t("role_kept")
     elif kind == "project":  # project: a bullet under that company
         r = _role(draft, cand, c)
         r["projects"].append({"id": "c" + c, "title": cand.get("title", ""), "period": cand.get("period", ""),
@@ -212,12 +229,12 @@ def problems(draft: dict) -> list:
     """Blanks that block building the resume (the wording is shown to the person as it is)"""
     out = []
     if draft.get("schema") != SCHEMA:
-        out.append("프로필 꼴이 다르다")
+        out.append(t("bad_profile"))
     p = draft.get("person") or {}
     if not p.get("name"):
-        out.append("이름을 채워 주세요")
+        out.append(t("need_name"))
     if not p.get("email"):
-        out.append("이메일을 채워 주세요")
+        out.append(t("need_email"))
     if not draft.get("roles"):
-        out.append("경력을 하나 넣어 주세요")
+        out.append(t("need_role"))
     return out
