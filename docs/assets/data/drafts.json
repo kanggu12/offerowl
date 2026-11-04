@@ -1,0 +1,135 @@
+{
+ "meta": {
+  "schema": "offerowl-measure/0.1",
+  "date": "2026-11-04",
+  "machine": "Linux x86_64, 32 CPUs, Python 3.10.12"
+ },
+ "tasks": [
+  {
+   "task": "resume",
+   "unit": "sentences",
+   "drafted": 136,
+   "kept": 120,
+   "rewritten": 16,
+   "dropped": 0,
+   "stopped": 16,
+   "unsupported": 16,
+   "reasons": {
+    "number": 4,
+    "name": 12,
+    "tool": 0,
+    "claim": 0,
+    "evidence": 0,
+    "style": 0,
+    "form": 0
+   },
+   "checked": 152,
+   "calls": 5
+  },
+  {
+   "task": "cover",
+   "unit": "sentences",
+   "drafted": 19,
+   "rewritten_drafted": 0,
+   "reasons": {
+    "number": 0,
+    "name": 0,
+    "tool": 0,
+    "claim": 0,
+    "evidence": 0,
+    "style": 0,
+    "form": 0
+   },
+   "trimmed": 0,
+   "stopped": 0,
+   "unsupported": 0,
+   "kept": 19,
+   "checked": 19,
+   "unresolved": 0,
+   "calls": 1
+  },
+  {
+   "task": "interview",
+   "unit": "scenes",
+   "drafted": 6,
+   "kept": 6,
+   "rewritten": 0,
+   "dropped": 0,
+   "stopped": 0,
+   "unsupported": 0,
+   "reasons": {
+    "number": 0,
+    "name": 0,
+    "tool": 0,
+    "claim": 0,
+    "evidence": 0,
+    "style": 0,
+    "form": 0
+   },
+   "checked": 6,
+   "verdict": "new scenes 6, skipped 0, check problems 0. Written to <out>/drafts/drafts-1.md",
+   "calls": 6
+  }
+ ],
+ "checked": 177,
+ "stopped": 16,
+ "unsupported": 16,
+ "tapes": {
+  "resume": {
+   "backend": "claude-code",
+   "recorded": "2026-11-04",
+   "calls": 5,
+   "model_seconds": 180.9,
+   "served": 5,
+   "same_prompt": 5
+  },
+  "cover": {
+   "backend": "claude-code",
+   "recorded": "2026-11-04",
+   "calls": 1,
+   "model_seconds": 34.0,
+   "served": 1,
+   "same_prompt": 1
+  },
+  "interview": {
+   "backend": "claude-code",
+   "recorded": "2026-11-04",
+   "calls": 6,
+   "model_seconds": 146.1,
+   "served": 6,
+   "same_prompt": 6
+  },
+  "audit": {
+   "backend": "claude-code",
+   "recorded": "2026-11-04",
+   "calls": 2,
+   "model_seconds": 9.7,
+   "served": 2,
+   "same_prompt": 2
+  }
+ },
+ "audit": {
+  "found": 3,
+  "key": 3,
+  "flags": 26,
+  "verdict": "against the answer key: recall 3/3 (100%), precision 3/26 (12%)",
+  "parts": {
+   "coverage": {
+    "key": 1,
+    "found": 1
+   },
+   "resume_contradictions": {
+    "key": 0,
+    "found": 0
+   },
+   "portfolio_contradictions": {
+    "key": 1,
+    "found": 1
+   },
+   "portfolio_claims": {
+    "key": 1,
+    "found": 1
+   }
+  }
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "schema": "offerowl-measure/0.1",
+ "task": "audit",
+ "backend": "claude-code",
+ "recorded": "2026-11-04",
+ "seconds": 9.7,
+ "answers": [
+  {
+   "task": "interview-consistency",
+   "prompt": "e8cfa8ca75005248",
+   "answer": {
+    "flags": [
+     {
+      "id": "R1",
+      "scene_quote": "a rollback from 30 minutes to about 5",
+      "doc": "portfolio",
+      "doc_quote": "rollback from 30 to 4 minutes",
+      "kind": "number",
+      "why": "롤백 시간이 포트폴리오에는 4분, 답변에는 약 5분으로 되어 있습니다."
+     }
+    ]
+   }
+  },
+  {
+   "task": "interview-consistency",
+   "prompt": "c147e2fd0fa69721",
+   "answer": {
+    "flags": []
+   }
+  }
+ ]
+}

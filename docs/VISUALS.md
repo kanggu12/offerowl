@@ -27,7 +27,10 @@ docs/assets are the reference.
 - **Real numbers only.**
   - Every number comes from a script in this repository run on the public example, never typed by hand.
   - `tools/measure.py` writes `docs/assets/data/*.json`, and `docs/assets/build.py` draws every SVG from them.
-  - Running both rebuilds every picture.
+  - Running both rebuilds every picture. `build.py --check DIR` renders each one in Chrome and counts text that leaves
+    its room or overlaps other text.
+  - Drafting needs a model's words, so its numbers replay `docs/assets/data/recorded/`, the answers of one recorded run.
+    `measure.py --record` records them again. A replay reports how many prompts still match the recording.
 
 ## The set
 
@@ -40,6 +43,7 @@ docs/assets are the reference.
 | `diagram-sentence` | How one sentence is made: evidence, then draft, then fact check (stopped branch in red), then style pack, then render, then layout checks, then export; a locked sentence skips the draft | none |
 | `diagram-interview` | From the posting, resume and portfolio to the question map, the scenes, the audits (coverage, consistency), the search view and practice | none |
 | `diagram-ways` | Ways to run: the app, Docker, Kubernetes (Helm) and the Python package, each with what runs where | none |
+| `diagram-modules` | The code as it is laid out: the programs a person starts, the engine by the part of the pipeline it serves, the interview kit | none |
 | `chart-interview` | Search hit rate (first, top three) and card defects at two screen sizes for the example's interview kit | measure.py |
 | `screenshot-light.png`, `screenshot-dark.png` | The panel with a resume on the canvas and the job inspector open, example person only | the panel, scripted |
 | `screenshot-interview-*.png` | The interview studio: question board, a scene card, practice mode | the panel, scripted |

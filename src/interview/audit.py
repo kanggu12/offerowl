@@ -182,7 +182,8 @@ class Related:  # one per audit run
                     continue
                 score[key] = score.get(key, 0.0) + self.idf.get(w, 0.0)  # its rarity
                 shared[key] = shared.get(key, 0) + 1  # and one more shared word
-        top = sorted((x for x in score.items() if shared[x[0]] >= min_shared and x[1] >= min_score), key=lambda x: -x[1])  # best first
+        # best first; rounding and the key settle ties the same way in every run, whatever order the query's words came in
+        top = sorted((x for x in score.items() if shared[x[0]] >= min_shared and x[1] >= min_score), key=lambda x: (-round(x[1], 9), str(x[0])))
         return top[:k]
 
 
