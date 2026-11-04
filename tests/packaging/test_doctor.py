@@ -409,14 +409,17 @@ class ChecksTest(unittest.TestCase):
         with env_with(self.bin, OFFEROWL_PANEL_PORT="not a number"):
             self.assertEqual(doctor.panel_port(), 8797)  # a typo does not stop the doctor
 
-    def test_poppler_warns_with_a_fix_for_the_system(self):
+    def test_a_missing_pdf_reader_warns_with_a_fix_for_the_system(self):
+        import pdftools  # the module the row asks
         fake_bin(self.bin)
-        with env_with(self.bin):
+        with env_with(self.bin), mock.patch.object(pdftools, "have_pdfium", lambda: False):
             r = doctor.check_poppler()
         self.assertEqual(r.status, "warn")
         self.assertTrue(r.fix)
-        fake_bin(self.bin, pdftotext="exit 0")
-        with env_with(self.bin):
+        with env_with(self.bin), mock.patch.object(pdftools, "have_pdfium", lambda: True):  # PDFium alone is enough
+            self.assertEqual(doctor.check_poppler().status, "ok")
+        fake_bin(self.bin, pdftotext="exit 0", pdftoppm="exit 0", pdfinfo="exit 0")  # and so is poppler alone
+        with env_with(self.bin), mock.patch.object(pdftools, "have_pdfium", lambda: False):
             self.assertEqual(doctor.check_poppler().status, "ok")
 
 

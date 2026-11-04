@@ -167,11 +167,11 @@ MSG = {
         "port_busy": "{port} is used by another program",
         "port_busy_fix": "Stop the program that uses port {port}, or start the panel on another port: offerowl panel --port <number>.",
         # poppler
-        "poppler_ok": "pdftotext is installed",
-        "poppler_missing": "pdftotext was not found; the interview kit cannot read the text of your submitted PDFs",
-        "poppler_fix_linux": "Install poppler: sudo apt install poppler-utils",
-        "poppler_fix_mac": "Install poppler: brew install poppler",
-        "poppler_fix_win": "Install poppler (https://github.com/oschwartz10612/poppler-windows/releases) and add its bin folder to PATH, or run Offerowl inside WSL.",
+        "poppler_ok": "{reader} reads PDFs here",
+        "poppler_missing": "nothing here reads PDFs: your old PDFs, the page previews and the checks need poppler or pypdfium2",
+        "poppler_fix_linux": "Install poppler (sudo apt install poppler-utils), or pypdfium2 (pip install 'offerowl[pdf]')",
+        "poppler_fix_mac": "Install poppler (brew install poppler), or pypdfium2 (pip install 'offerowl[pdf]')",
+        "poppler_fix_win": "Install pypdfium2: pip install 'offerowl[pdf]'. The desktop app already has it.",
         # summary
         "sum_ready": "Result: {warns} warning(s), no problem. Offerowl can make documents.",
         "sum_notready": "Result: {fails} problem(s), {warns} warning(s). The panel starts, but documents cannot be made until the FAIL lines are fixed.",
@@ -281,11 +281,11 @@ MSG = {
         "port_mine": "{port}은(는) 실행 중인 Offerowl이 쓴다",
         "port_busy": "{port}은(는) 다른 프로그램이 쓴다",
         "port_busy_fix": "포트 {port}을(를) 쓰는 프로그램을 끄거나, 패널을 다른 포트로 시작한다: offerowl panel --port <번호>.",
-        "poppler_ok": "pdftotext가 설치되어 있다",
-        "poppler_missing": "pdftotext를 찾지 못했다. 면접 자료가 낸 PDF의 글을 읽지 못한다",
-        "poppler_fix_linux": "poppler를 설치한다: sudo apt install poppler-utils",
-        "poppler_fix_mac": "poppler를 설치한다: brew install poppler",
-        "poppler_fix_win": "poppler를 설치하고(https://github.com/oschwartz10612/poppler-windows/releases) bin 폴더를 PATH에 넣거나, Offerowl을 WSL 안에서 실행한다.",
+        "poppler_ok": "{reader}로 PDF를 읽는다",
+        "poppler_missing": "PDF를 읽을 도구가 없다. 옛 PDF 읽기, 쪽 미리보기, 검사에 poppler나 pypdfium2가 필요하다",
+        "poppler_fix_linux": "poppler(sudo apt install poppler-utils)나 pypdfium2(pip install 'offerowl[pdf]')를 설치한다",
+        "poppler_fix_mac": "poppler(brew install poppler)나 pypdfium2(pip install 'offerowl[pdf]')를 설치한다",
+        "poppler_fix_win": "pypdfium2를 설치한다: pip install 'offerowl[pdf]'. 데스크톱 앱에는 이미 들어 있다.",
         "sum_ready": "결과: 주의 {warns}개, 문제 없음. Offerowl이 문서를 만들 수 있다.",
         "sum_notready": "결과: 문제 {fails}개, 주의 {warns}개. 패널은 켜지지만 실패 줄을 고치기 전에는 문서를 만들 수 없다.",
         "bad_only": "모르는 검사 이름: {names}. 선택지: {choices}",
@@ -724,8 +724,9 @@ def check_ports() -> Check:
 
 
 def check_poppler() -> Check:
-    if shutil.which("pdftotext"):  # poppler's text extractor, which the interview kit calls on the host
-        return row("poppler", "ok", t("poppler_ok"))
+    import pdftools  # the module that reads PDFs, with poppler or PDFium
+    if pdftools.reader():  # either one: the checks, the page previews and the interview kit can read a PDF here
+        return row("poppler", "ok", t("poppler_ok", reader={"poppler": "poppler", "pdfium": "pypdfium2"}[pdftools.reader()]))
     return row("poppler", "warn", t("poppler_missing"), t("poppler_fix_" + os_kind()))
 
 

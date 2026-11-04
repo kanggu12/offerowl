@@ -35,12 +35,13 @@ import os  # environment
 import pathlib  # paths
 import re  # most of the text work
 import shutil  # staging files for the container
-import subprocess  # container, pdftotext, pdfinfo
+import subprocess  # the container
 import sys  # exit codes
 
 import draft as D  # pick() for {ko, en} fields
 import factcheck as F  # number, name and organisation primitives
 import llm  # the one backend
+import pdftools  # the text, size and line boxes of a finished PDF, with poppler or PDFium
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 PROMPTS = ROOT / "src" / "prompts"  # prompt templates (cover_*.md)
@@ -1391,11 +1392,11 @@ def resume_lines(profile: dict, lang: str) -> list[str]:
 
 
 def resume_source(spec: str | None, profile: dict, lang: str) -> tuple[list[str], str]:
-    """(lines of the resume, where they came from). A PDF is read with pdftotext, text files as they are, and when nothing is given the profile itself."""
+    """(lines of the resume, where they came from). A PDF is read for its text, text files as they are, and when nothing is given the profile itself."""
     if spec:  # a resume file was given
         p = pathlib.Path(spec)  # the file kind is judged by its suffix
-        if p.suffix.lower() == ".pdf":  # a PDF is read with pdftotext
-            out = subprocess.run(["pdftotext", str(p), "-"], capture_output=True, text=True).stdout  # the dash sends the text to stdout
+        if p.suffix.lower() == ".pdf":  # a PDF's text layer
+            out = pdftools.text(p)  # with poppler or PDFium
             return [ln.strip() for ln in out.splitlines() if ln.strip()], str(p)  # blank lines go; the path says where the lines came from
         if p.suffix.lower() == ".json":  # a profile file stands for its own resume text
             return resume_lines(read_json(p, "profile"), lang), str(p)  # read_json stops with a message when the file is not JSON
@@ -1840,14 +1841,12 @@ CLAIM_CODES = {"claim"}  # a part claimed larger than the evidence states
 
 def pdf_pages(pdf: str) -> int:
     """Number of pages of a PDF."""
-    out = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout  # pdfinfo prints a Pages line; only its standard output matters
-    m = re.search(r"Pages:\s+(\d+)", out)  # the page count as text
-    return int(m.group(1)) if m else 0  # 0 for an unreadable file, which makes the one-page check fail
+    return pdftools.info(pdf)["pages"]  # 0 for an unreadable file, which makes the one-page check fail
 
 
 def orphan_lines(pdf: str) -> list[str]:
     """Paragraph ends that leave one word alone on the last line (a polish item, not a failure)."""
-    xml = subprocess.run(["pdftotext", "-bbox-layout", str(pdf), "-"], capture_output=True, text=True).stdout  # the bbox layout lists every text line and word with its position
+    xml = pdftools.bbox_layout(pdf)  # every text line and word with its position
     out = []  # polish findings
     for pn, body in enumerate(re.findall(r"<page[^>]*>(.*?)</page>", xml, re.S), 1):  # page by page, numbered from 1 for the messages
         rows = []  # (top, left, right, bottom, words) of every text line

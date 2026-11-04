@@ -96,7 +96,7 @@ class PyprojectTest(unittest.TestCase):
         self.assertEqual(p["dependencies"], [])  # the engine and the panel use only the standard library
         self.assertEqual(p["scripts"], {"offerowl": "offerowl.cli:main"})
         self.assertEqual(p["gui-scripts"], {"offerowl-app": "offerowl.cli:app_main"})
-        self.assertEqual(sorted(p["optional-dependencies"]), ["checks", "tray"])
+        self.assertEqual(sorted(p["optional-dependencies"]), ["checks", "pdf", "tray"])
 
     def test_the_tray_extra_pins_what_the_desktop_build_pins(self):
         pins = dict(line.split("==") for line in (ROOT / "apps" / "desktop" / "requirements-build.txt").read_text().splitlines()

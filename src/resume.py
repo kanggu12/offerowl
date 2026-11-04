@@ -406,11 +406,19 @@ def selftest_inputs_hash() -> str:
     return h.hexdigest()[:16]
 
 
+def pdf_text(pdf) -> str:
+    """A PDF's text: where the typesetting ran, since a host that uses the container may have no PDF reader of its own."""
+    if local():  # the html renderer, or inside the container
+        import pdftools  # with poppler or PDFium
+        return pdftools.text(pdf)
+    return sh(["pdftotext", rel(str(pdf)), "-"]).stdout  # the container's own poppler
+
+
 def selftest() -> int:
     """The example end to end: the resume has the right page count, names and highlighted phrases in its text layer;
     the deck has the right slide count and text; the check passes the example and catches a planted defect; OCR reads a scan"""
     pdf = build(str(EXAMPLE))
-    text = sh(["pdftotext", rel(str(pdf)), "-"]).stdout  # the text layer, from the container's pdftotext (the host may lack it)
+    text = pdf_text(pdf)  # the text layer
     pages = text.count("\f")  # one form feed per page
     miss = [w for w in WANT if w not in text]
     figs = [ROOT / "output" / "_figures" / f"sample_ko_{k}.png" for k in ("timeline", "stack")]
@@ -421,7 +429,7 @@ def selftest() -> int:
     # The deck: cover, overview, three figure slides, end slide. The three figure kinds (before and after, flow, hierarchy)
     # must have their words in the text layer.
     deck = build_deck(str(EXAMPLE))
-    dt = sh(["pdftotext", rel(str(deck)), "-"]).stdout
+    dt = pdf_text(deck)  # the deck's text layer
     dmiss, dpages = [w for w in DECK_WANT if w not in dt], dt.count("\f")
     if dmiss or dpages != DECK_SLIDES:
         print(t("selftest_deck_fail", pages=dpages, want=DECK_SLIDES, missing=dmiss))

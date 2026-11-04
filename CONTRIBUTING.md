@@ -88,7 +88,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | The interview kit | `python3 -m unittest discover -s tests/interview` | seconds |
 | The panel or the API | `python3 -m unittest tests/app/test_panel.py` | seconds |
 | How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` | minutes |
-| The renderer | `python3 -m unittest tests/render/test_render.py` | seconds |
+| The renderer, or how a PDF is read | `python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py` | seconds |
 | Resume parts, the full example | `python3 tests/parts/run.py` | minutes |
 | The deck and its figures | `python3 tests/deck/run.py` | minutes |
 | The app, an image, the chart, the package | `python3 -m unittest discover -s tests/packaging` | under a minute |

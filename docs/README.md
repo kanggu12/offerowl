@@ -39,8 +39,8 @@ Five steps on one card. None of them asks for a path, a key or a command.
 
    <img alt="The agent step with no agent on: a button to continue without AI, and a list of what still works" src="assets/guide-first-agent.png" width="720">
 
-4. **Your files.** Drop old resumes, portfolios, reports and notes (PDF, DOCX, PPTX, images, text), or choose **Try with an example
-   person**. The card says how many facts it found. A profile file is read without any AI. Other files need the agent. A JSON Resume file comes
+4. **Your files.** Drop old resumes, portfolios, reports and notes (PDF, DOCX, PPTX, text), or choose **Try with an example
+   person**. A scanned PDF or a picture needs OCR, which comes with the container, or with Tesseract on your PC. The card says how many facts it found. A profile file is read without any AI. Other files need the agent. A JSON Resume file comes
    in through `offerowl import`.
 
    <img alt="The files step after reading the example: 31 facts found, with a button to keep them all and show the resume" src="assets/guide-first-files.png" width="720">
@@ -191,6 +191,7 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 | "Port in use" | Another program holds 8797 or 8796. Stop it, or use `--port N` and `OFFEROWL_INTERVIEW_PORT` |
 | The panel answers 403 | The address bar must say `127.0.0.1` or `localhost`, and the panel's own port |
 | Windows warns about an unknown publisher | The files are not code-signed yet. Choose **More info**, then **Run anyway**, after checking the file against `SHA256SUMS` |
+| A file gives no facts and says it has no text | It is probably a scan. Use the container, install Tesseract, or copy its text into a text file |
 | A page runs long or a figure is cut | The check names the page. Shorten the sentence on the canvas or raise the page limit under **Style** |
 
 [INSTALL.md](INSTALL.md#if-something-does-not-work) has more. If it still does not work, [open an issue](https://github.com/kanggu12/offerowl/issues/new/choose).

@@ -28,9 +28,8 @@ const F = {
 };
 const INK = "1F1F1F", BODY = "333333", MID = "2B2B2B", GREY = "6B6B6B", FAINT = "9A9A9A", LINE = "D8D8D8";
 
-// Labels this engine actually drew. check_render.py uses this list to check that each label stays on one line. A
-// checker that kept its own copy of the labels would silently go stale whenever the wording changed, so the list is
-// exported from here.
+// Labels this engine actually drew. A checker can use this list to see that each label stays on one line. One that kept
+// its own copy of the labels would silently go stale whenever the wording changed, so the list is exported from here.
 const DRAWN_LABELS = [];
 // Header rows of the tables (the first word of the first and second cells). A table that runs onto the next page
 // repeats its header row, so the sentence-reuse check must leave that line out. A check that kept its own copy of the
@@ -53,8 +52,7 @@ let QUIET = 0;           // while above zero, rich() records no text; code that 
 
 // Width of the lab() label column. The original (Korean) value is 760: Korean labels are two or three characters and
 // fit. English labels such as Observability or Change control are longer and push the text to the next tab stop, so
-// English editions set a wider value (setLabelTab). The tab-overflow check in check_render.py catches labels that
-// overflow.
+// English editions set a wider value (setLabelTab).
 let LAB_TAB = 760;
 function setLabelTab(v) { LAB_TAB = v; }
 // Plain edition without decoration. It drops the left bar and the English label of the section titles, the grey band

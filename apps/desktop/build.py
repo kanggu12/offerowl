@@ -49,7 +49,8 @@ DATA = [
 ]
 # Optional packages the app uses when they are there: the tray icon, and the drawing modules of the engine's figure scripts
 # (src/overview_figures.py draws with ImageFont as well).
-HIDDEN = ["pystray", "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont"]
+# pypdfium2 reads PDFs (src/pdftools.py), since a PC rarely has poppler.
+HIDDEN = ["pystray", "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont", "pypdfium2", "pypdfium2_raw"]
 # pystray picks its backend at run time, out of PyInstaller's sight
 HIDDEN += ["pystray._win32"] if WINDOWS else (["pystray._darwin"] if sys.platform == "darwin" else
                                               ["pystray._xorg", "pystray._appindicator", "pystray._gtk"])

@@ -15,16 +15,62 @@ here, so only checks that fit everyone are kept.
 import json  # the profile, the measurement result, the style pack
 import pathlib  # file paths
 import re  # text search
-import subprocess  # pdftotext, pdfinfo, pdftoppm
 import sys  # command-line arguments
 import tempfile  # page images
 
 import check_render as CR  # footer clearance, numbers split from their units (layout checks shared with the other paths)
+import llm  # the message helper and the language setting
+import pdftools as P  # the PDF's text, size and page pictures, with poppler or PDFium
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 LAST_FILL_MIN = 0.15  # minimum share of the body area that text should fill on the last page; below it a few lines spilled onto an almost empty page
+MSG = {  # what this check prints, in both languages with the same keys
+    "en": {
+        "polish": "  to polish: {item}",
+        "failed": "Document check: {bad} defect(s){polish}  FAIL",
+        "failed_polish": ", {n} to polish",
+        "passed": "Document check: resume{deck} passed{polish} (style pack {style})",
+        "passed_deck": " and deck",
+        "passed_polish": " ({n} to polish)",
+        "no_pack": "the style pack is missing: src/style/{style}.json",
+        "banned": "banned character '{c}'",
+        "no_text": "the resume's text could not be read",
+        "no_role": "company missing: {name}",
+        "no_project": "project missing: {name}",
+        "too_long": "{pages} pages, more than the limit of {limit}",
+        "empty_last": "the last page is nearly empty (filled {fill:.0%}, at least {floor:.0%}). Shorten the pages before it or add to it",
+        "no_probe": "the measurement {name} is missing",
+        "slide_count": "the PDF has {pages} pages and the deck {slides} slides",
+        "not_wide": "the page size is not 16:9",
+        "slide": "slide {n} '{title}'",
+    },
+    "ko": {
+        "polish": "  다듬을 거리: {item}",
+        "failed": "문서 검사: 결함 {bad}건{polish}  실패",
+        "failed_polish": ", 다듬을 거리 {n}건",
+        "passed": "문서 검사: 이력서{deck} 통과{polish} (문체 묶음 {style})",
+        "passed_deck": "와 덱",
+        "passed_polish": "(다듬을 거리 {n}건)",
+        "no_pack": "문체 묶음이 없다: src/style/{style}.json",
+        "banned": "금지 글자 '{c}'",
+        "no_text": "이력서 글자를 못 읽었다",
+        "no_role": "회사가 빠졌다: {name}",
+        "no_project": "과제가 빠졌다: {name}",
+        "too_long": "쪽 수 {pages} > 상한 {limit}",
+        "empty_last": "마지막 쪽이 거의 비었다(채움 {fill:.0%}, 하한 {floor:.0%}). 앞 쪽에서 줄이거나 내용을 더한다",
+        "no_probe": "측정 결과 {name} 이 없다",
+        "slide_count": "PDF {pages}쪽, 장 {slides}개",
+        "not_wide": "쪽 크기가 16:9 가 아니다",
+        "slide": "{n}장 '{title}'",
+    },
+}
 # polish items (warnings): they go away only by editing someone else's text, so they are shown apart from defects (failures)
-WARN = ("외톨이 줄", "마지막 쪽이 거의 비었다")
+WARN = ("one-word last line", "the last page is nearly empty", "마지막 쪽이 거의 비었다")
+
+
+def t(key: str, **kw) -> str:
+    """A message of this check in the person's language."""
+    return llm.message(MSG, key, **kw)
 
 
 def flat(s: str) -> str:
@@ -36,9 +82,9 @@ def last_fill(pdf: str) -> float:
     """Share of the page height between the top margin and the last line of ink on the last page (the footer line is left out)"""
     from PIL import Image  # available both in the container and on the host
     with tempfile.TemporaryDirectory() as tmp:
-        n = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", pdf], capture_output=True, text=True).stdout).group(1))
-        subprocess.run(["pdftoppm", "-r", "30", "-gray", "-f", str(n), "-l", str(n), "-png", pdf, f"{tmp}/p"], check=True)
-        im = Image.open(next(pathlib.Path(tmp).glob("p*.png"))).convert("L")  # one grey value per pixel (with several channels from pdftoppm the comparison below broke)
+        n = P.info(pdf)["pages"]  # the last page
+        picture = P.render_png(pdf, pathlib.Path(tmp) / "p", dpi=30, gray=True, first=n, last=n)[0]  # small and grey: only where the ink stops matters
+        im = Image.open(picture).convert("L")  # one grey value per pixel (with several channels the comparison below broke)
         w, h = im.size
         px = im.load()
         rows = [y for y in range(h) if any(px[x, y] < 200 for x in range(0, w, 2))]  # rows that have ink
@@ -50,9 +96,9 @@ def style_issues(text: str, style: str) -> list:
     """Banned characters and banned patterns of the style pack"""
     f = ROOT / "src" / "style" / f"{style}.json"
     if not f.exists():
-        return [f"문체 묶음이 없다: src/style/{style}.json"]
+        return [t("no_pack", style=style)]
     pack = json.loads(f.read_text(encoding="utf-8"))
-    out = [f"금지 글자 '{c}'" for c in pack.get("banned_chars", "") if c in text]
+    out = [t("banned", c=c) for c in pack.get("banned_chars", "") if c in text]
     for pat, why in pack.get("banned_patterns", []):
         m = re.search(pat, text)
         if m:
@@ -62,22 +108,22 @@ def style_issues(text: str, style: str) -> list:
 
 def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
     """Resume checks. The list of problems"""
-    text = subprocess.run(["pdftotext", pdf, "-"], capture_output=True, text=True).stdout
+    text = P.text(pdf)
     if not text.strip():
-        return ["이력서 글자를 못 읽었다"]
+        return [t("no_text")]
     bad, ft = [], flat(text)
     for r in prof.get("roles", []):  # every company and project must appear (nothing may be dropped silently)
         if r.get("org") and flat(r["org"]) not in ft:
-            bad.append(f"회사가 빠졌다: {r['org']}")
+            bad.append(t("no_role", name=r["org"]))
         for p in r.get("projects", []):
             if flat(p.get("title")) not in ft:
-                bad.append(f"과제가 빠졌다: {p.get('title')}")
+                bad.append(t("no_project", name=p.get("title")))
     pages = text.count("\f")
     if pages > max_pages:
-        bad.append(f"쪽 수 {pages} > 상한 {max_pages}")
+        bad.append(t("too_long", pages=pages, limit=max_pages))
     bad += CR.footer_clearance(pdf) + CR.number_unit_split(pdf)  # layout checks shared with the other paths
     if pages > 1 and last_fill(pdf) < LAST_FILL_MIN:  # a one-page resume may be short
-        bad.append(f"마지막 쪽이 거의 비었다(채움 {last_fill(pdf):.0%}, 하한 {LAST_FILL_MIN:.0%}). 앞 쪽에서 줄이거나 내용을 더한다")
+        bad.append(t("empty_last", fill=last_fill(pdf), floor=LAST_FILL_MIN))
     return bad + style_issues(text, style)
 
 
@@ -85,23 +131,23 @@ def check_deck(pdf: str, style: str) -> list:
     """Deck checks. The browser measurement (.probe.json) and the PDF"""
     probe = pathlib.Path(pdf).with_suffix(".probe.json")
     if not probe.exists():
-        return [f"측정 결과 {probe.name} 이 없다"]
+        return [t("no_probe", name=probe.name)]
     slides = json.loads(probe.read_text(encoding="utf-8"))["slides"]
-    info = subprocess.run(["pdfinfo", pdf], capture_output=True, text=True).stdout
+    info = P.info(pdf)  # its page count and size
     bad = []
-    pages = int(re.search(r"Pages:\s+(\d+)", info).group(1))
+    pages = info["pages"]
     if pages != len(slides):
-        bad.append(f"PDF {pages}쪽, 장 {len(slides)}개")
-    if "960 x 540 pts" not in info:
-        bad.append("쪽 크기가 16:9 가 아니다")
+        bad.append(t("slide_count", pages=pages, slides=len(slides)))
+    if abs(info["width"] - 960) > 1 or abs(info["height"] - 540) > 1:  # 16:9 at the deck's own size, within rounding
+        bad.append(t("not_wide"))
     for s in slides:
-        tag = f"{s['n']}장 '{s['title'][:20]}'"
+        tag = t("slide", n=s["n"], title=s["title"][:20])
         bad += [f"{tag}: {i}" for i in s["issues"]]  # element outside the slide, overflow, footer intrusion
         bad += [f"{tag}: [{i['kind']}] {i['msg']}" for i in s.get("svg", [])]  # defects inside figures
     cut = pathlib.Path(str(pdf)[:-len(".pdf")] + ".cut.json")  # text that did not fit its figure frame and was cut out (deck_slides.js)
     if cut.exists():
         bad += json.loads(cut.read_text(encoding="utf-8"))
-    text = subprocess.run(["pdftotext", pdf, "-"], capture_output=True, text=True).stdout
+    text = P.text(pdf)
     return bad + style_issues(text, style)
 
 
@@ -120,13 +166,13 @@ def main() -> int:
     warn = [b for b in bad if any(w in b for w in WARN)]
     bad = [b for b in bad if b not in warn]
     for w in warn:
-        print("  다듬을 거리: " + w)
+        print(t("polish", item=w))
     if bad:
-        print(f"문서 검사: 결함 {len(bad)}건" + (f", 다듬을 거리 {len(warn)}건" if warn else "") + "  실패")
+        print(t("failed", bad=len(bad), polish=t("failed_polish", n=len(warn)) if warn else ""))
         for b in bad:
             print("  - " + b)
         return 1
-    print(f"문서 검사: 이력서{'와 덱' if len(pos) > 2 else ''} 통과" + (f"(다듬을 거리 {len(warn)}건)" if warn else "") + f" (문체 묶음 {style})")
+    print(t("passed", deck=t("passed_deck") if len(pos) > 2 else "", polish=t("passed_polish", n=len(warn)) if warn else "", style=style))
     return 0
 
 

@@ -27,8 +27,7 @@ const AUTOSPACE = '<w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/>';
 // U+2060 is used rather than U+200B because it carries no break opportunity.
 // Wording was reworked wherever it could be; what is left is certification names
 // and phrases that a checker requires verbatim. A checker that matches text has to
-// strip U+2060 first, so the invisible character cannot hide a banned term
-// (check_render.py does this for the PDF text).
+// strip U+2060 first, so the invisible character cannot hide a banned term.
 const WJ = "\u2060";
 // Particles after Latin words are written attached to them, so the joiner is also put between a Latin letter or a
 // closing bracket and the Hangul that follows. Without it the PDF showed a gap between a Latin word and its particle

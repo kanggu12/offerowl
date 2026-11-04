@@ -39,8 +39,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22  # the same major version as the render image, so `node --check` reads the code the way the image does
-      - name: Install the lint tool
-        run: python3 -m pip install flake8
+      - name: Install the lint tool, and the PDF reader the tests compare with poppler
+        run: python3 -m pip install flake8 pypdfium2==5.14.0
       - name: Syntax and lint (Python, JSON, JavaScript, shell)
         # --require-tools: a tool that is missing on the runner fails the step instead of being skipped.
         run: python3 tests/cli/lint.py --require-tools
@@ -55,7 +55,7 @@ jobs:
           python3 -m unittest discover -s tests/interview -v
           python3 -m unittest discover -s tests/decide -v
       - name: The renderer's rules, and the panel's API on the fictional example
-        run: python3 -m unittest tests/render/test_render.py tests/app/test_panel.py -v
+        run: python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py tests/app/test_panel.py -v
 
   selftest:
     # Slow: the first run builds the render image (LibreOffice, Chromium, Tesseract), then typesets the fictional example,

@@ -148,10 +148,10 @@ class Job:
         if named:  # a named file wins over the search below
             p = self.in_job(named)  # relative to the job folder
             return p if p.is_file() else None  # a named file that is missing gives None, never another file
-        sub = self.dir / "submitted"  # otherwise the first matching text file in submitted/, then a PDF (read with pdftotext)
+        sub = self.dir / "submitted"  # otherwise the first matching text file in submitted/, then a PDF
         # lower case before capitalized, text before PDF
         for pat in (f"*{kind}*.txt", f"*{kind}*.md", f"*{kind.capitalize()}*.txt", f"*{kind.capitalize()}*.md",
-                    f"*{kind}*.pdf", f"*{kind.capitalize()}*.pdf"):  # PDFs last, since they need pdftotext
+                    f"*{kind}*.pdf", f"*{kind.capitalize()}*.pdf"):  # PDFs last, since they need a PDF reader
             hits = sorted(sub.glob(pat)) if sub.is_dir() else []  # stable order
             if hits:  # the first pattern that matches decides
                 return hits[0]  # the first file in name order
@@ -195,20 +195,20 @@ _PDF = {}  # (path, size, change time, layout) -> text: a PDF is converted once 
 
 
 def read_text(path, layout=True):
-    """Text of a material file; PDFs go through pdftotext when it is installed. layout=True keeps the columns side by
+    """Text of a material file; PDFs are read when a PDF reader is here. layout=True keeps the columns side by
     side (the page shape the plan reads); layout=False gives reading order, where a sentence stays whole (the audit)."""
     p = pathlib.Path(path)  # accept str or Path
     if p.suffix.lower() == ".pdf":  # submitted documents are often PDFs
-        import shutil  # is pdftotext there?
-        import subprocess  # run it
-        if not shutil.which("pdftotext"):  # no converter: the caller sees empty text and says so
+        import pdftools  # the text layer, with poppler or PDFium
+        if not pdftools.reader():  # no reader: the caller sees empty text and says so
             return ""
         st = p.stat()  # a changed file is converted again
         key = (str(p.resolve()), st.st_size, st.st_mtime_ns, bool(layout))  # what the conversion depends on
         if key not in _PDF:  # first time in this run
-            cmd = ["pdftotext"] + (["-layout"] if layout else []) + [str(p), "-"]  # pages split by form feeds in both modes
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)  # the conversion
-            _PDF[key] = r.stdout if r.returncode == 0 else ""  # a failed conversion grounds nothing
+            try:  # a damaged file grounds nothing
+                _PDF[key] = pdftools.text(p, layout=layout)  # pages split by form feeds in both modes
+            except Exception:  # noqa: BLE001  each reader has its own errors for a damaged file
+                _PDF[key] = ""
         return _PDF[key]
     if p.suffix.lower() == ".json":  # the profile: every string value, one per line, so its facts read as text
         try:

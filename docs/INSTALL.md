@@ -19,7 +19,7 @@ do about it ([5](#5-the-doctor)).
 
 - With the browser that is already on your PC: Microsoft Edge, Google Chrome or Chromium. The desktop app always works this way
   and carries everything else it needs. For the Python package, set `OFFEROWL_RENDERER=html`; it then also needs Node.js 22 or
-  newer and Pillow for Python. (`offerowl doctor` says which way is in use.)
+  newer, Pillow for Python, and poppler or `pip install "offerowl[pdf]"` to read PDFs. (`offerowl doctor` says which way is in use.)
 - In a Docker container, where LibreOffice and Chromium run. The container and the Helm chart carry them. For the Python package
   this is the default: install Docker on your PC (Docker Desktop on Windows and macOS, with WSL 2 on Windows; Docker Engine on
   Linux). The first build of that image takes several minutes.
@@ -226,7 +226,8 @@ Docker it runs `npm ci` in the typesetting container, with `OFFEROWL_RENDERER=ht
 network and is the only step that does. Run it once; run it again after an update if the doctor asks.
 
 `offerowl-app` starts the panel with an icon in the notification area (`pip install "offerowl[tray]"` adds the icon's
-libraries), and `pip install "offerowl[checks]"` adds Playwright for the interview page checks.
+libraries), `pip install "offerowl[pdf]"` adds PDFium for reading PDFs on a PC with no poppler, and `pip install "offerowl[checks]"`
+adds Playwright for the interview page checks.
 
 The package carries the engine as data: the commands, the panel, the prompts and styles, the fonts, the schemas and the
 example. `OFFEROWL_ENGINE_ROOT=<folder>` makes the command use the engine in a checkout instead.
@@ -256,7 +257,7 @@ fails and 1 otherwise.
 | AI backend | Claude Code and Codex installed and signed in, a local model server answering, and which one is in use |
 | Fonts | the Pretendard files of the panel and the documents |
 | Ports | 8796 and 8797 (or `OFFEROWL_PANEL_PORT`) are free, or taken by a running Offerowl |
-| PDF reader | `pdftotext`, which the interview kit uses to read your submitted PDFs |
+| PDF reader | poppler or pypdfium2, for your old PDFs, the page previews, the checks and the interview kit |
 
 `offerowl doctor --json` prints the same rows for a script, `--only python,render` limits the rows (the names are in `--help`),
 and `OFFEROWL_LANG=ko` prints Korean.

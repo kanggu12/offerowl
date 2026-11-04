@@ -425,9 +425,10 @@ class Tasks:
         folder.mkdir(parents=True, exist_ok=True)  # the edition's preview folder
         for old in folder.glob(f"{prefix}-*.png"):  # the last edition's pages go
             old.unlink()  # pages of an older edition
-        if shutil.which("pdftoppm"):  # poppler on this PC
-            subprocess.run(["pdftoppm", "-r", str(dpi), "-png", str(pdf), str(folder / prefix)], capture_output=True)  # poppler on this PC: no container needed
-        else:  # the engine's container has it
+        import pdftools  # the page pictures, with poppler or PDFium
+        if pdftools.reader():  # either reader on this PC: no container needed
+            pages = pdftools.render_png(pdf, folder / prefix, dpi=dpi)  # named <prefix>-1.png ...
+        else:  # the engine's container has poppler
             import resume
             tmp = ROOT / "output" / "_panel_preview"  # inside the repository, which the container sees
             shutil.rmtree(tmp, ignore_errors=True)  # a clean folder the container can see
@@ -437,9 +438,8 @@ class Tasks:
             for f in tmp.glob(f"{prefix}-*.png"):  # the pictures it drew
                 shutil.move(str(f), folder / f.name)  # into the edition's preview folder
             shutil.rmtree(tmp, ignore_errors=True)  # nothing left behind
-        pages = sorted(folder.glob(f"{prefix}-*.png"), key=lambda p: int(re.search(r"-(\d+)\.png$", p.name).group(1)))  # in page order, not name order
-        for i, p in enumerate(pages, 1):  # pdftoppm pads the number by the page count (r-01.png): one name for all
-            p.rename(folder / f"{prefix}-{i}.png")  # one name pattern for every page count
+            pages = sorted(folder.glob(f"{prefix}-*.png"), key=lambda p: int(re.search(r"-(\d+)\.png$", p.name).group(1)))  # in page order, not name order
+            pages = [p.rename(folder / f"{prefix}-{i}.png") for i, p in enumerate(pages, 1)]  # pdftoppm pads the number by the page count (r-01.png): one name for all
         return len(pages)  # how many pages
 
     # ------------------------------------------------------------------ the cover letter and the interview kit

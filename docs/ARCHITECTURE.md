@@ -79,8 +79,8 @@ the container, in the Python package and inside the one-file app.
 
 The code is the same in each. What differs is who starts the server and what typesets:
 
-- **The app** is built with PyInstaller. It carries Python, the engine, Node.js (unpacked once into the data folder) and the
-  typesetting libraries, and it prints with the PC's own Chrome or Edge. When the engine starts one of its helper scripts, the
+- **The app** is built with PyInstaller. It carries Python, the engine, Node.js (unpacked once into the data folder), the
+  typesetting libraries and PDFium for reading PDFs, and it prints with the PC's own Chrome or Edge. When the engine starts one of its helper scripts, the
   app stands in for Python.
 - **The container** holds LibreOffice and Chromium, so its PDFs are the reference for the checks.
 - **The chart** runs that image in one pod with a volume claim.

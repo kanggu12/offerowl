@@ -12,7 +12,7 @@ FROM node:22-bookworm-slim
 # The three tool layers below are copied word for word from ../../Dockerfile (tests/packaging checks that they stay the
 # same). Identical layers come out of the build cache when the render image was built on this machine, and the
 # typeset output of the container and of ./run.sh cannot drift apart.
-# python3-pil lets check_render.py and check_documents.py measure the page images, python3-pikepdf tidies PDF metadata,
+# python3-pil lets check_documents.py measure the page images, python3-pikepdf tidies PDF metadata,
 # poppler-utils reads and rasterises PDFs, the fonts keep the line breaks of a reader with Office, and LibreOffice turns
 # the DOCX into a PDF.
 RUN apt-get update && apt-get install -y --no-install-recommends \

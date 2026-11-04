@@ -1,4 +1,6 @@
-# What apps/desktop/build.py needs. The app itself uses only the standard library; the tray icon uses pystray and Pillow.
+# What apps/desktop/build.py needs. The app uses the standard library, the tray icon and the figures use pystray and Pillow,
+# and pypdfium2 reads PDFs on a PC with no poppler.
 pyinstaller==6.21.0
 pystray==0.19.5
 pillow==11.3.0
+pypdfium2==5.14.0

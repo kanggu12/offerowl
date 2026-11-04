@@ -54,6 +54,7 @@ installed for editors and are left out of the app.
 | PyInstaller's bootloader | as built | GPL 2.0 with the bootloader exception, which allows this use | https://pyinstaller.org |
 | Pillow | pinned in `apps/desktop/requirements-build.txt` | MIT-CMU | https://python-pillow.org |
 | pystray | pinned in `apps/desktop/requirements-build.txt` | LGPL 3.0 | https://github.com/moses-palmer/pystray |
+| pypdfium2, with PDFium | pinned in `apps/desktop/requirements-build.txt` | Apache 2.0 or BSD-3-Clause; PDFium is BSD-3-Clause and Apache 2.0 | https://github.com/pypdfium2-team/pypdfium2 |
 
 ## In the container images
 

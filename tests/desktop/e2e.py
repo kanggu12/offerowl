@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""The one-file app, end to end, on a PC with no Docker and no Node.js: start the built file in a clean environment with
-a temporary home, make the example person's resume, deck and cover letter through the panel's HTTP API the way the
-panel does, stop it, start it again, and keep the files.
+"""The one-file app, end to end, on a PC with no Docker, no Node.js, no Python and no poppler: start the built file in a
+clean environment with a temporary home, make the example person's resume, deck and cover letter through the panel's HTTP
+API the way the panel does, stop it, start it again, and keep the files.
 
   python3 tests/desktop/e2e.py --app dist/Offerowl-linux-x64 --out <folder>
-  python3 tests/desktop/e2e.py --app dist/Offerowl-linux-x64 --out <folder> --no-poppler   # a PC without poppler: observe only
+  python3 tests/desktop/e2e.py --app dist/Offerowl-linux-x64 --out <folder> --poppler   # with poppler on the PATH too
   python3 tests/desktop/e2e.py compare --run <folder> --repo <checkout with node_modules> # the container build of the same inputs
 
 What it checks, each printed as `ok`, `FAIL` or `note` (the last line is `e2e: N checks, M failed`):
-  - the environment has no docker, no node and no python on PATH, and the app still starts;
+  - the environment has no docker, no node, no python and no poppler on PATH, and the app still starts;
   - the first start unpacks Node.js into the data folder, the second start does not;
   - the resume, the deck and the cover letter are typeset (PDF files, page counts, page pictures);
+  - the app reads an old PDF, as it must to take a person's files;
   - the app's temporary folder is gone after it stops.
 The cover letter is drafted by a small stand-in model server that answers from the example letter, so no real model is
 called. `compare` builds the same profile and settings with the render container and compares page counts and text.
@@ -58,7 +59,7 @@ def free_port() -> int:  # the app must not collide with a panel that is running
 
 
 def tools_folder(tmp: pathlib.Path, poppler: bool) -> pathlib.Path:
-    """A folder that is the whole PATH of the app: Chrome and (unless poppler is False) poppler's three programs, as links.
+    """A folder that is the whole PATH of the app: Chrome and (when poppler is True) poppler's three programs, as links.
     No docker, no node, no python."""
     d = tmp / "tools"
     d.mkdir()
@@ -196,9 +197,10 @@ def run(args) -> int:
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-e2e-"))  # the private world of the app: home, tools, temporary folder
     home = tmp / "home"
     home.mkdir()
-    tools = tools_folder(tmp, poppler=not args.no_poppler)
+    tools = tools_folder(tmp, poppler=args.poppler)
     env = clean_env(home, tools, tmp)
     check("the PATH holds no docker, node or python", not any(shutil.which(n, path=str(tools)) for n in ("docker", "node", "python3", "python")), str(sorted(p.name for p in tools.iterdir())))
+    check("poppler is on the PATH only when asked for", bool(shutil.which("pdftotext", path=str(tools))) == bool(args.poppler))
     check("the app is one file", exe.is_file(), f"{exe.stat().st_size / 1e6:.1f} MB")
     port = free_port()
     app = App(exe, env, home, port, out / "app-stdout.log")
@@ -228,14 +230,11 @@ def run(args) -> int:
         task = api.wait(f"build:{job}", 300)
         took = time.time() - t0
         note(f"Make PDFs (resume and deck) took {took:.1f} s: {json.dumps(task, ensure_ascii=False)[:400]}")
-        if args.no_poppler:  # observe only: what happens on a PC without poppler
-            (out / "no-poppler-task.json").write_text(json.dumps(task, ensure_ascii=False, indent=1), encoding="utf-8")
-        else:
-            check("Make PDFs ends done", task.get("state") == "done", json.dumps(task, ensure_ascii=False)[:300])
-            res = task.get("result") or {}
-            check("the resume is 2 pages", res.get("pages") == 2, str(res.get("pages")))
-            check("the deck is 6 slides", res.get("slides") == 6, str(res.get("slides")))
-            check("the checks found no defect", res.get("issues") == 0, str(res.get("issues")))
+        check("Make PDFs ends done", task.get("state") == "done", json.dumps(task, ensure_ascii=False)[:300])
+        res = task.get("result") or {}
+        check("the resume is 2 pages", res.get("pages") == 2, str(res.get("pages")))
+        check("the deck is 6 slides", res.get("slides") == 6, str(res.get("slides")))
+        check("the checks found no defect", res.get("issues") == 0, str(res.get("issues")))
         for name in ("resume.pdf", "deck.pdf"):
             try:
                 data_bytes = api.get(f"/api/v1/jobs/{jq}/files/ko/{name}", raw=True)
@@ -243,14 +242,16 @@ def run(args) -> int:
                 check(f"{name} comes through the API", data_bytes[:5] == b"%PDF-", f"{len(data_bytes) // 1024} KiB, {pdf_pages(out / name)} pages")
             except urllib.error.URLError as exc:
                 check(f"{name} comes through the API", False, str(exc))
-        if not args.no_poppler:
-            for name in ("preview/r-1.png", "preview/d-1.png"):
-                try:
-                    png = api.get(f"/api/v1/jobs/{jq}/files/ko/{name}", raw=True)
-                    (out / name.replace("/", "-")).write_bytes(png)
-                    check(f"{name} comes through the API", png[:4] == b"\x89PNG", f"{len(png) // 1024} KiB")
-                except urllib.error.URLError as exc:
-                    check(f"{name} comes through the API", False, str(exc))
+        for name in ("preview/r-1.png", "preview/d-1.png"):
+            try:
+                png = api.get(f"/api/v1/jobs/{jq}/files/ko/{name}", raw=True)
+                (out / name.replace("/", "-")).write_bytes(png)
+                check(f"{name} comes through the API", png[:4] == b"\x89PNG", f"{len(png) // 1024} KiB")
+            except urllib.error.URLError as exc:
+                check(f"{name} comes through the API", False, str(exc))
+        # An old PDF, as a person's files are: the app must read it with what it carries
+        read = subprocess.run([str(exe), str(ROOT / "tests" / "desktop" / "fixtures" / "read_pdf.py"), str(out / "resume.pdf")], env=env, cwd=home, capture_output=True, text=True, encoding="utf-8", timeout=120)
+        check("the app reads a PDF's text, with no poppler when none is there", read.returncode == 0 and "한서윤" in read.stdout and ("pdfium" in read.stdout or args.poppler), (read.stdout + read.stderr).strip()[:200])
         # 4. the cover letter: drafted by the stand-in model, typeset by the app
         stub = cover_stub()
         api.post("/api/v1/settings", {"backend": "openai-compat", "llm_url": f"http://127.0.0.1:{stub.server_address[1]}", "llm_model": "standin"})
@@ -264,8 +265,7 @@ def run(args) -> int:
             letter = api.get(f"/api/v1/jobs/{jq}/files/ko/cover.pdf", raw=True)
             (out / "cover.pdf").write_bytes(letter)
             check("cover.pdf comes through the API", letter[:5] == b"%PDF-", f"{len(letter) // 1024} KiB, {pdf_pages(out / 'cover.pdf')} pages")
-            if not args.no_poppler:
-                check("the cover letter is one page", pdf_pages(out / "cover.pdf") == 1)
+            check("the cover letter is one page", pdf_pages(out / "cover.pdf") == 1)
         except urllib.error.URLError as exc:
             check("cover.pdf comes through the API", False, str(exc))
         # 5. keep the inputs the container build needs, and the app's own log
@@ -360,7 +360,7 @@ def main() -> int:
     ap.add_argument("mode", nargs="?", default="run", choices=("run", "compare"))
     ap.add_argument("--app", help="the built file (run)")
     ap.add_argument("--out", help="folder for the PDFs, pictures, logs and e2e.json (run)")
-    ap.add_argument("--no-poppler", action="store_true", help="leave poppler off the PATH and only observe what the panel does (run)")
+    ap.add_argument("--poppler", action="store_true", help="put poppler on the PATH too, as some PCs have it (run)")
     ap.add_argument("--keep", action="store_true", help="keep the temporary home (run)")
     ap.add_argument("--run", help="a folder written by `run` (compare)")
     ap.add_argument("--repo", help="a checkout with node_modules, where the container builds (compare)")

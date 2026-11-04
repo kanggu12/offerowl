@@ -126,6 +126,7 @@ Settings are environment variables.
 | `OFFEROWL_UID`, `OFFEROWL_GID` | User the review screen runs as; on another PC set them to `$(id -u)` and `$(id -g)` | 0 and 0 |
 | `OFFEROWL_UI_PORT` | Port of the review screen, on the host and in the container | 8798 |
 | `OFFEROWL_DRY_RUN` | `1` makes `run.sh` print the docker command instead of running it | unset |
+| `OFFEROWL_PDF_READER` | `pdfium` reads PDFs with PDFium even where poppler is installed | poppler when it is installed |
 
 `./run.sh` hands these settings to the scripts in the container, along with `FRESH`, `NOLOGOS`, `PROFILE` and `LANG`.
 

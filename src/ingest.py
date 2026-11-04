@@ -17,12 +17,13 @@ import html  # entities in docx and pptx
 import json  # saving the candidates
 import pathlib  # file paths
 import re  # pulling text out of XML, tidying whitespace
-import subprocess  # pdftotext
+import subprocess  # tesseract, and the typesetting image
 import sys  # command-line arguments
 import zipfile  # docx and pptx are zip files of XML
 
 import factcheck as F  # the fact-checking rules, kept in one place
 import llm  # the LLM connection
+import pdftools  # the text and page pictures of a PDF, with poppler or PDFium
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 OUT = ROOT / "output" / "_ingest" / "candidates.json"  # where the candidates are saved (personal data, so it stays outside git)
@@ -70,18 +71,29 @@ def in_container(path: pathlib.Path, make_script) -> str:
 
 
 def ocr(path: pathlib.Path) -> str:
-    """Reads a scanned PDF or an image with tesseract (Korean and English). A PDF is turned into a 300 dpi image per page and
-    then read, an image is read directly. Pages are separated by two blank lines"""
+    """Reads a scanned PDF or an image with tesseract (Korean and English): the one on this PC when there is one, else the
+    one in the typesetting image. A PDF is turned into a 300 dpi image per page and then read, an image is read directly.
+    Pages are separated by two blank lines. Empty text when neither is here: the caller reports a file it could not read"""
+    import shutil  # is tesseract here?
+    import tempfile  # the page pictures
+    if shutil.which("tesseract") and pdftools.reader():  # on this PC, with no container
+        def read(picture) -> str:  # one picture's words
+            r = subprocess.run(["tesseract", str(picture), "stdout", "-l", "kor+eng"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            return r.stdout if r.returncode == 0 else ""
+        if path.suffix.lower() != ".pdf":  # an image is read directly
+            return read(path)
+        with tempfile.TemporaryDirectory() as tmp:  # the page pictures go with it
+            return "\n\n".join(read(p) for p in pdftools.render_png(path, pathlib.Path(tmp) / "pg", dpi=300))
+    if not (ROOT / "run.sh").is_file() or not shutil.which("docker"):  # the one-file app, or a PC without Docker: nothing can read a scan here
+        return ""
     return in_container(path, lambda n: (f"pdftoppm -r 300 -png {n} pg && for f in $(ls pg-*.png | sort -V); do tesseract $f stdout -l kor+eng 2>/dev/null; printf '\\n\\n'; done"
                                          if n.endswith(".pdf") else f"tesseract {n} stdout -l kor+eng 2>/dev/null"))
 
 
 def pdftotext(path: pathlib.Path) -> str:
-    """The text layer of a PDF. When the host has no pdftotext, the one in the typesetting image is used (the README tells
-    users to run the project with Docker)"""
-    import shutil
-    if shutil.which("pdftotext"):
-        return subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True).stdout
+    """The text layer of a PDF, with poppler or PDFium on this PC, else with the pdftotext of the typesetting image"""
+    if pdftools.reader():  # no container needed
+        return pdftools.text(path, layout=True)
     return in_container(path, lambda n: f"pdftotext -layout {n} -")
 
 
