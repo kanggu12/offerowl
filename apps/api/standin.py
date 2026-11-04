@@ -16,7 +16,7 @@ The answers:
   so the new words rest on the evidence by construction.
 - the resume draft (src/write_resume.py): each text is an evidence unit's own words, and the English says only that the
   work was done as recorded, so it claims nothing the evidence must back.
-- the deck's figures (src/figure_draft.py): one pipeline per project, its steps the evidence's own words.
+- the deck's figures (src/figure_draft.py): a pipeline per project for the main slot and the side, its steps the evidence's own words.
 - the profile's translation (src/draft.py task_translate): each Korean word becomes "word".
 - the probe of llm.py: {"ok": true}.
 """
@@ -145,7 +145,8 @@ def figures(prompt: str) -> dict:
         steps = [[{"ko": w, "en": ("First", "Next", "Last")[k]} if pair else w] for k, w in enumerate(words[:3])]  # at most three
         if len(steps) >= 3:  # a real sequence
             cap = {"ko": "**단계** 근거의 낱말", "en": "**Steps** from the record"} if pair else "**Steps** from the record"  # the caption
-            out.append({"id": pid, "why": "its evidence", "pages": [{"page": 0, "main": {"type": "pipeline", "caption": cap, "steps": steps}, "side": None}]})  # one figure
+            fig = {"type": "pipeline", "caption": cap, "steps": steps}  # three steps fit the main frame and the side column alike
+            out.append({"id": pid, "why": "its evidence", "pages": [{"page": 0, "main": fig, "side": dict(fig)}]})  # a page with a main figure keeps it and takes the side one
     return {"projects": out}  # the shape the step asks for
 
 
