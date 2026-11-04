@@ -252,13 +252,15 @@ def run(args) -> int:
         # An old PDF, as a person's files are: the app must read it with what it carries
         read = subprocess.run([str(exe), str(ROOT / "tests" / "desktop" / "fixtures" / "read_pdf.py"), str(out / "resume.pdf")], env=env, cwd=home, capture_output=True, text=True, encoding="utf-8", timeout=120)
         check("the app reads a PDF's text, with no poppler when none is there", read.returncode == 0 and "한서윤" in read.stdout and ("pdfium" in read.stdout or args.poppler), (read.stdout + read.stderr).strip()[:200])
-        # 4. the cover letter: drafted by the stand-in model, typeset by the app
+        # 4. the cover letter: written by tailoring, as the panel's button does, with the stand-in model, and typeset by the app.
+        # Make PDFs alone asks no agent, so it typesets a letter only once one is written
         stub = cover_stub()
         api.post("/api/v1/settings", {"backend": "openai-compat", "llm_url": f"http://127.0.0.1:{stub.server_address[1]}", "llm_model": "standin"})
         t0 = time.time()
-        api.post("/api/v1/jobs/build", {"job": job, "lang": "ko", "theme": "navy", "maxPages": 3, "cover": True})
-        task = api.wait(f"build:{job}", 600)
-        note(f"Make PDFs with the cover letter took {time.time() - t0:.1f} s: {json.dumps(task, ensure_ascii=False)[:400]}")
+        api.post("/api/v1/jobs/tailor", {"job": job, "lang": "ko", "theme": "navy", "maxPages": 3, "cover": True, "typeset": True})
+        task = api.wait(f"tailor:{job}", 600)
+        note(f"Tailoring with the cover letter took {time.time() - t0:.1f} s: {json.dumps(task, ensure_ascii=False)[:400]}")
+        check("tailoring wrote and typeset the letter", (task.get("parts") or {}).get("cover") == "done", json.dumps(task.get("parts"), ensure_ascii=False))
         edition = next((j for j in api.get("/api/v1/state")["jobs"] if j["id"] == job), {})
         note("the job's edition: " + json.dumps(edition.get("editions") or edition.get("edition") or {}, ensure_ascii=False)[:500])
         try:
