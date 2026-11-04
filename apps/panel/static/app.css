@@ -74,7 +74,7 @@
 /* ---------------------------------------------------------------- the canvas: documents on the desk */
 .doctools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .doctools .grow { flex: 1; }
-.docacts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }  /* Make PDFs, Export and Lock stay together when the row wraps */
+.docacts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-left: auto; }  /* Make PDFs, Export and Lock stay together when the row wraps */
 .evsum { font-size: var(--fs-sm); color: var(--ink-2); }
 .pages { display: grid; gap: 24px; justify-content: center; grid-template-columns: repeat(var(--cols, 1), auto); }
 .pagewrap { display: grid; grid-template-columns: 92px auto; align-items: start; }   /* the margin column, then the page */

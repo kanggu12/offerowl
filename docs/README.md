@@ -88,6 +88,11 @@ about-me and the motivation. Every sentence cites its evidence, a check stops wh
 fix it before the sentence is dropped. With no job in view it writes your general resume, and a job with no draft of its own uses that one.
 If you change a fact afterwards, the canvas says so and marks the sentences that rested on it.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-write-offer-dark.png">
+  <img alt="The Documents view with an agent on: above the resume, a band offers Write the resume, marked in orange as sent to the agent" src="assets/guide-write-offer-light.png">
+</picture>
+
 The deck uses the same sentences: a slide for each printed project, with what you were responsible for on top and what you did and what came of
 it as cards. On the **Portfolio deck** tab, **Draw the figures** has the agent draw figures for those slides from each project's evidence, and a
 figure that says what the evidence does not is left out.

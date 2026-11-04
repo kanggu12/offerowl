@@ -8,7 +8,7 @@
  "documents": [
   {
    "kind": "resume",
-   "seconds": 3.9,
+   "seconds": 3.8,
    "files": [
     "measure_resume_ko.docx",
     "measure_resume_ko.pdf"
@@ -17,7 +17,7 @@
   },
   {
    "kind": "deck",
-   "seconds": 3.7,
+   "seconds": 3.6,
    "files": [
     "measure_resume_ko_deck.pdf"
    ],
@@ -45,7 +45,7 @@
  ],
  "kinds": 4,
  "files": 7,
- "seconds": 11.5,
+ "seconds": 11.3,
  "check": "Document check: resume and deck passed (style pack default)",
  "check_exit": 0
 }
