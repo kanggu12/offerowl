@@ -493,15 +493,15 @@ class Converter:
         touch (save.js measured 1.8pt at 9pt); a WORD JOINER in between stops it, as save.js relies on. The gap is drawn
         as a right margin on the character before it, so the text layer stays as it is"""
         out = []  # pieces of this run: styled text and tabs
-        # A non-breaking hyphen is drawn as a plain hyphen, as LibreOffice draws it (its PDF holds '-'), with word joiners
-        # on both sides so that the line still cannot break there.
-        t = t.replace("\u2011", "\u2060-\u2060")
         for k, part in enumerate(t.split("\t")):  # the text between tabs
             if k:  # a tab before this part
                 out.append('<span class="tab" style="font-size:%s"></span>' % fmt(rp.size))
                 self._prev = " "  # a tab separates like a space
-            if part:
-                out.append(self._styled(part, rp))
+            for piece in re.split(r"(\S*\u2011\S*)", part):  # the words with a non-breaking hyphen, between the other text
+                if "\u2011" in piece:  # drawn as a plain hyphen, as LibreOffice draws it (its PDF holds '-'), in a span the line cannot break
+                    out.append('<span class="nb">%s</span>' % self._styled(piece.replace("\u2011", "-"), rp))
+                elif piece:  # everything else
+                    out.append(self._styled(piece, rp))
         inner = "".join(out)
         if link:  # a hyperlink keeps its target in the PDF
             return '<a href="%s">%s</a>' % (html.escape(link, quote=True), inner)
@@ -535,6 +535,9 @@ class Converter:
         pieces, buf = [], ""  # finished pieces and the current plain text
         prev = self._prev  # the character before this piece
         for ch in t:
+            if ch == "\u2060":  # a word joiner stops the gap and is not written: the PDF's text must stay searchable, as LibreOffice's is
+                prev = ch  # the next character sees no Hangul or Latin before it; keep-all already stops a line break here
+                continue
             if prev and ((ASIAN.match(prev) and LATIN.match(ch)) or (LATIN.match(prev) and ASIAN.match(ch))):
                 if buf:  # the character before the gap gets the margin
                     pieces.append(html.escape(buf[:-1], quote=False))

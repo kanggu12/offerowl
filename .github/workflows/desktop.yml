@@ -15,6 +15,7 @@ on:
       - "fonts/**"
       - "docs/assets/**"
       - "tests/app/**"
+      - "tests/desktop/**"
       - ".github/workflows/desktop.yml"
   pull_request:
     paths:
@@ -25,6 +26,7 @@ on:
       - "fonts/**"
       - "docs/assets/**"
       - "tests/app/**"
+      - "tests/desktop/**"
       - ".github/workflows/desktop.yml"
   workflow_call:       # release.yml builds the files it attaches with this
   workflow_dispatch:
@@ -77,6 +79,12 @@ jobs:
       - name: What was built
         shell: bash
         run: ls -l dist
+      # With no Docker, Node.js or Python on its PATH, the file makes the example's documents through the panel's API.
+      - name: The Linux file, end to end
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y poppler-utils
+          python tests/desktop/e2e.py --app dist/Offerowl-linux-x64 --out e2e-out
       - uses: actions/upload-artifact@v7
         with:
           name: Offerowl-${{ runner.os }}-${{ runner.arch }}

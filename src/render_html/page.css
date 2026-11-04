@@ -21,6 +21,8 @@ table.t td { overflow: visible; }
 /* The gap LibreOffice puts between Hangul and a Latin letter or a digit (a fifth of the font size). */
 .as { margin-right: 0.2em; }
 .asl { display: inline-block; width: 0.2em; height: 0; }
+/* A word with a non-breaking hyphen stays on one line. */
+.nb { white-space: nowrap; }
 img.inl { vertical-align: baseline; }
 img.flt { position: absolute; }
 a { color: inherit; text-decoration: none; }

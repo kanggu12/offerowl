@@ -5,10 +5,12 @@ does `python3 apps/desktop/app.py` from a checkout. It follows Sidenote's deskto
     Offerowl.exe                  start the panel and open it (when it is already running: open it)
     Offerowl.exe --no-browser     the same, without opening the panel
     Offerowl.exe --no-tray        without the notification-area icon (Ctrl+C or the system stops it)
-    Offerowl.exe --check          start the server with a stand-in agent on a free port, read one file through it, stop
+    Offerowl.exe --check          start the server with a stand-in agent on a free port, read one file through it, stop;
+                                  a copy that carries Node.js also makes the example resume, deck and cover letter
+    Offerowl.exe script.py [...]  run an engine script the way `python script.py` does (see run_script)
     python3 apps/desktop/app.py [...]   the same from a checkout
 
-The data folder holds the settings, the workspace and the logs:
+The data folder holds the settings, the workspace, the logs and the Node.js the app carries:
 
     Windows   %LOCALAPPDATA%\\Offerowl
     macOS     ~/Library/Application Support/Offerowl
@@ -16,12 +18,15 @@ The data folder holds the settings, the workspace and the logs:
 
 The logs, each capped in size with one older file kept, are in its logs/: what this program did (app.log), what the
 server printed (server-console.log), and the panel's own log (panel.log). OFFEROWL_DATA_DIR names another folder.
+The one-file app typesets with the PC's own Chrome or Edge and the Node.js it carries (apps/desktop/node/), unpacked
+into runtime/ of the data folder at the first start, so it needs no Docker.
 """
 from __future__ import annotations  # hints stay strings, so new hint syntax runs on older Pythons
 
 import argparse  # the command line
 import json  # the server's answers
 import os  # environment
+import runpy  # engine scripts run by this program as the interpreter
 import shutil  # which CLI is on PATH
 import socket  # free ports
 import subprocess  # the server child
@@ -31,6 +36,7 @@ import threading  # log pumps and the watch loop
 import time  # waiting
 import urllib.request  # asking the server
 import webbrowser  # opening the panel
+import zipfile  # the DOCX the check reads
 from pathlib import Path  # paths
 
 FROZEN = bool(getattr(sys, "frozen", False))  # the one-file app
@@ -54,8 +60,19 @@ def data_dir() -> Path:  # one place decides the folder on every system
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "offerowl"
 
 
-def server_env(base: dict, data: Path, port: int) -> dict:  # one recipe for both the real start and the check
-    """The server's environment: `base` with the app's defaults where it has none."""
+def node_runtime():  # imported late: the tests load this file by its path, with apps/ off the module path
+    """apps/desktop/node/runtime.py, which finds and unpacks the Node.js that comes with the app."""
+    try:  # the one-file app and `python -m desktop` import this file as desktop.app
+        from desktop.node import runtime  # the module next to this file
+    except ImportError:  # started as a script: only apps/desktop is on the module path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # apps/, where the desktop package is
+        from desktop.node import runtime  # now found
+    return runtime  # the module
+
+
+def server_env(base: dict, data: Path, port: int, runtime=None) -> dict:  # one recipe for both the real start and the check
+    """The server's environment: `base` with the app's defaults where it has none. `runtime` is the Node.js to hand to
+    the engine (runtime.Runtime), when there is one."""
     env = dict(base)  # a copy
     defaults = {  # what the app sets unless the caller already did
         "OFFEROWL_DATA_DIR": str(data),  # the panel keeps its settings and workspace here
@@ -65,6 +82,10 @@ def server_env(base: dict, data: Path, port: int) -> dict:  # one recipe for bot
     }
     for key, value in defaults.items():  # each default is weighed against the caller's own values
         env.setdefault(key, value)  # a value already set wins
+    if FROZEN:  # the one-file app has no render container inside it (run.sh and the Dockerfile are not bundled)
+        env["OFFEROWL_RENDERER"] = "html"  # so the PC's own Chrome or Edge typesets, whatever the person's shell says
+    if runtime is not None:  # a Node.js to use: the one this app unpacked, or the one the person named
+        env = runtime.apply(env)  # first on PATH, where src/resume.py looks for `node`, and named in OFFEROWL_NODE
     return env  # handed to Child as the server's whole environment
 
 
@@ -73,6 +94,58 @@ def role_cmd(*args: str) -> list[str]:  # the server is this same program, not a
     if FROZEN:  # a one-file app has no script path to pass
         return [sys.executable, *args]  # the app itself
     return [sys.executable, str(Path(__file__).resolve()), *args]  # this file from a checkout
+
+
+def hide_child_consoles() -> None:  # Windows only
+    """The Windows app has no console, so every console program the engine starts (Node.js, poppler) would open a black
+    window of its own. This makes every subprocess that this process starts later run without one."""
+    if sys.platform != "win32":  # no other system opens a window for a console program
+        return  # nothing to do
+    original = subprocess.Popen.__init__  # the constructor every subprocess call goes through
+    if getattr(original, "hides_consoles", False):  # an earlier call already replaced it
+        return  # once is enough
+
+    def init(self, *args, **kwargs):  # the same call with one more flag
+        kwargs["creationflags"] = kwargs.get("creationflags", 0) | CREATE_NO_WINDOW  # the child's console window is never shown
+        original(self, *args, **kwargs)  # the real constructor
+    init.hides_consoles = True  # the mark the check above looks for
+    subprocess.Popen.__init__ = init  # from now on
+
+
+def as_engine_process() -> None:  # the first thing every role that runs the engine does
+    """Set up this process to start other programs: they see the PC's library search path and open no console window."""
+    node_runtime().restore_process_env()  # PyInstaller's own folder must not be first on the search path of Node.js, the browser or poppler
+    hide_child_consoles()  # no black window per program on Windows
+
+
+def prepare_runtime(data: Path, log: "CappedLog | None"):  # a failure here must not keep the panel from starting
+    """The Node.js the engine will use, unpacked into the data folder at the first start; None when this copy of the
+    app carries none (a checkout) or when it could not be unpacked, which the log says. The panel works without it, and
+    "Make PDFs" then says that typesetting is missing."""
+    rt = node_runtime()  # the module
+    try:  # the unpack reads the app's own files and writes about 120 MB
+        found = rt.ensure(data, ROOT, say=lambda text: say(text, log))  # a few seconds the first time, none after
+    except rt.UnpackError as exc:  # a full disk, a damaged app file, a folder the system will not run programs from
+        say(f"the document tools could not be set up: {exc}", log)  # for the log; the panel keeps working
+        return None  # no Node.js: documents are not made
+    if found is not None:  # something to use
+        say(f"Node.js {found.version or '(chosen by OFFEROWL_NODE)'} is ready ({found.source})", log)  # which one, in the log
+    return found  # handed to server_env
+
+
+def run_script(argv: list[str]) -> int:  # the engine starts its helper scripts with sys.executable
+    """Run a Python script the way `python script.py args` does. src/resume.py starts its helper scripts (the figures,
+    the checks) with sys.executable, which in the one-file app is this program and not a Python, so this program must
+    be able to act as the interpreter for them. Nothing else is accepted: no options, no modules."""
+    script = Path(argv[0])  # relative to the working folder, as python reads it
+    if not script.is_file():  # nothing to run
+        print(f"offerowl-app: no such script: {argv[0]}", file=sys.stderr)  # where the caller's pipe reads it
+        return 2  # what python itself exits with for a missing file
+    as_engine_process()  # the scripts start programs too
+    sys.argv = [str(script), *argv[1:]]  # what the script sees as its own command line
+    sys.path.insert(0, str(script.resolve().parent))  # the script's folder first, as python puts it
+    runpy.run_path(str(script), run_name="__main__")  # a SystemExit raised by the script passes through with its code
+    return 0  # the script ended without raising
 
 
 class CappedLog:  # a PC left running for weeks must not fill its disk
@@ -391,7 +464,8 @@ def run(args) -> int:  # the normal start, from a double-click
         tell(t("Another program is using the port Offerowl needs ({port}). Close that program, then start Offerowl again.", port=port), log)
         log.close()  # nothing more to log
         return 1  # a start that did not happen
-    env = server_env(os.environ, data, port)  # the server's environment
+    runtime = prepare_runtime(data, log)  # Node.js for the documents: unpacked now at the first start, found at every later one
+    env = server_env(os.environ, data, port, runtime)  # the server's environment
     # the server's console output goes to its own capped log
     server = Child("server", role_cmd("--serve", "--port", str(port)), env, CappedLog(data / "logs" / "server-console.log"))
     stop = threading.Event()  # set by the icon's Quit, or when the server is given up on
@@ -485,15 +559,69 @@ def watch(server: Child, log: CappedLog, stop: threading.Event, code: dict) -> N
 
 def serve(port: int) -> int:  # the child role, so one file holds both programs
     """The panel's server itself, in this process (the --serve role)."""
+    as_engine_process()  # the server starts Node.js, the browser and poppler: they must see the PC's libraries, with no console window
     sys.path.insert(0, str(ROOT))  # apps/ is found from here
     from apps.panel import server as panel  # noqa: E402
     return panel.main(["--port", str(port)])  # the panel's own exit code becomes this one
 
 
+def smoke() -> int:  # the --smoke role, started by check() with the server's environment
+    """Make the example resume, deck and cover letter with the Node.js and the libraries this program carries, the way the
+    panel's "Make PDFs" does, and print one line for each step: `ok ...`, `skip ...` or `FAIL ...`. Exit 1 on a FAIL.
+    OFFEROWL_CHECK_DOCUMENTS=required makes a missing browser a failure instead of a skip."""
+    as_engine_process()  # the same set-up as the server's engine processes
+    sys.path.insert(0, str(ROOT / "src"))  # the engine's modules import as top-level names
+    failed = []  # steps that failed
+
+    def out(kind: str, text: str) -> None:  # one line per step, flushed so a hang leaves what was done
+        print(f"{kind} {text}", flush=True)  # check() reads these lines
+        if kind == "FAIL":  # counted
+            failed.append(text)  # for the exit code
+
+    def run(cmd: list, **kw) -> subprocess.CompletedProcess:  # every program here has a time limit
+        return subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, **kw)  # output kept for the message
+    try:  # the engine's build commands
+        import resume  # src/resume.py, as the panel's tasks use it
+        node = resume.node()  # the Node.js the engine will start
+        r = run([node, "--version"])  # does it start?
+        chosen = os.environ.get("OFFEROWL_NODE", "")  # the program this app handed over
+        ours = not chosen or (os.path.exists(node) and os.path.samefile(node, chosen))  # the engine found that one and not another on the PC
+        out("ok" if r.returncode == 0 and ours else "FAIL", f"documents: the engine runs Node.js {r.stdout.strip()}" + ("" if ours else ", not the one the app unpacked"))  # the version
+        r = run([node, "-e", "for (const n of ['docx', 'jszip', 'opentype.js']) require(n)"])  # the writers' libraries, from the engine's folder
+        out("ok" if r.returncode == 0 else "FAIL", "documents: docx, jszip and opentype.js load" if r.returncode == 0 else f"documents: a library does not load: {(r.stderr or r.stdout)[-400:]}")  # node's own error
+        leak = str(ROOT) in run([node, "-p", "process.env.LD_LIBRARY_PATH || ''"]).stdout  # what a program of the PC inherits from this one
+        out("FAIL" if leak else "ok", "documents: programs the engine starts " + ("inherit the app's library folder" if leak else "do not inherit the app's library folder"))  # PyInstaller's search path must not leak
+        missing = resume.html_missing()  # what the browser renderer lacks on this PC
+        if missing == ["browser"] and os.environ.get("OFFEROWL_CHECK_DOCUMENTS") != "required":  # no Chrome, Edge or Chromium here
+            out("skip", "documents: no Chrome, Edge or Chromium on this PC, so no PDF was printed")  # the writers above still ran
+        elif missing:  # a part the app should have brought
+            out("FAIL", "documents: the browser renderer lacks " + resume.missing_words(missing))  # named in plain words
+        else:  # everything is there: print
+            R = resume.html_renderer()  # src/render_html/render.py, for the page count of a PDF
+            example = str(resume.EXAMPLE)  # the fictional person
+            pdf = resume.build(example)  # the resume: figures, DOCX, PDF
+            pages, deck = R.pdf_pages(pdf), resume.build_deck(example)  # its pages, and the deck
+            with zipfile.ZipFile(pdf.with_suffix(".docx")) as z:  # the Word file that came with it
+                named = resume.WANT[0] in z.read("word/document.xml").decode("utf-8")  # the person's name is in it
+            out("ok" if pages == resume.RESUME_PAGES and named else "FAIL", f"documents: resume of {pages} pages (expected {resume.RESUME_PAGES}), DOCX holds the name: {named}")  # the engine's own expectations
+            slides = R.pdf_pages(deck)  # the deck's pages
+            out("ok" if slides == resume.DECK_SLIDES else "FAIL", f"documents: deck of {slides} slides (expected {resume.DECK_SLIDES})")  # likewise
+            import cover  # src/cover.py, which builds the letter through the same switch
+            letter = cover.build(example, str(ROOT / "examples" / "cover" / "cover_ko.json"))  # the example letter, typeset
+            out("ok" if letter["pages"] == 1 else "FAIL", f"documents: cover letter of {letter['pages']} pages (expected 1)")  # a letter is one page
+    except SystemExit as exc:  # the engine stops with the tool's own message
+        out("FAIL", f"documents: the engine stopped: {str(exc)[-500:]}")  # for the build log
+    except Exception as exc:  # a missing program, a timeout, a missing module
+        out("FAIL", f"documents: {type(exc).__name__}: {str(exc)[-500:]}")  # the same
+    return 1 if failed else 0  # check() reads the lines, build.py the exit code
+
+
 def check() -> int:  # run by build.py on the built file
     """Start the server with the stand-in agent on a free port, fetch its health and its page, add a small text file,
-    let the stand-in read it through src/ingest.py and src/llm.py, and stop. Exit 0 when all of it worked."""
+    let the stand-in read it through src/ingest.py and src/llm.py, and stop. A copy of the app that carries Node.js
+    also unpacks it and makes the example resume, deck and cover letter (see smoke). Exit 0 when all of it worked."""
     problems = []  # what failed
+    notes = []  # lines that are not failures: what was skipped
     for name in ("ingest", "review", "draft", "llm", "factcheck", "resume"):  # the engine modules the panel imports
         try:  # one failure must not hide the others
             sys.path.insert(0, str(ROOT / "src"))  # the engine's modules import as top-level names
@@ -501,8 +629,15 @@ def check() -> int:  # run by build.py on the built file
         except Exception as exc:  # a module the build left out shows up here, not at the first click
             problems.append(f"import {name}: {type(exc).__name__}: {exc}")  # recorded, and the check goes on
     port = free_port()  # never the panel's own port
-    with tempfile.TemporaryDirectory(prefix="offerowl-check-") as d:  # throwaway data, so the person's own is never touched
-        env = server_env(os.environ, Path(d), port)  # the same environment the real start uses
+    # throwaway data, so the person's own is never touched; Windows may still hold the unpacked program when the folder goes
+    with tempfile.TemporaryDirectory(prefix="offerowl-check-", ignore_cleanup_errors=True) as d:
+        rtm = node_runtime()  # the module that unpacks Node.js
+        try:  # this is the first start in a data folder that is empty, so the unpack is tested too
+            runtime = rtm.ensure(Path(d), ROOT)  # None for a copy that carries no Node.js
+        except rtm.UnpackError as exc:  # a damaged app file, a full disk, a folder the system will not run programs from
+            runtime = None  # no documents without it
+            problems.append(f"Node.js could not be unpacked: {exc}")  # the check fails: this app could not make documents
+        env = server_env(os.environ, Path(d), port, runtime)  # the same environment the real start uses
         env.update(OFFEROWL_PANEL_AGENT="standin", OFFEROWL_USAGE="0")  # the stand-in agent, no network
         log = CappedLog(Path(d) / "server.log")  # inside the temp folder, removed along with it
         server = Child("server", role_cmd("--serve", "--port", str(port)), env, log)  # the same --serve role the app uses
@@ -541,9 +676,25 @@ def check() -> int:  # run by build.py on the built file
                     problems.append("the stand-in found no fact in the check's file: " + json.dumps((st or {}).get("tasks")))
             except Exception as exc:  # a broken API must fail the check, not crash it
                 problems.append(f"the panel's API: {type(exc).__name__}: {exc}")  # names the exception so the cause is visible
+        mode = os.environ.get("OFFEROWL_CHECK_DOCUMENTS", "auto").strip().lower()  # auto: when the app carries Node.js; required: always, and a missing browser fails; off: never
+        if mode == "off" or (mode == "auto" and runtime is None):  # nothing to test
+            notes.append("skip documents: " + ("switched off" if mode == "off" else "this copy of the app carries no Node.js"))  # said, not hidden
+        elif runtime is None:  # required, and the unpack failed above
+            problems.append("documents: required, but there is no Node.js")  # the failure above has the reason
+        else:  # make the example documents with the Node.js that was just unpacked
+            try:  # a hung browser must fail the check, not hang the build
+                done = subprocess.run(role_cmd("--smoke"), env={**env, "OFFEROWL_CHECK_DOCUMENTS": mode}, cwd=str(ROOT), capture_output=True,
+                                      text=True, encoding="utf-8", errors="replace", timeout=600)  # the same environment as the server's engine
+                lines = [ln.strip() for ln in done.stdout.splitlines() if ln.startswith(("ok ", "skip ", "FAIL "))]  # the steps it reported
+                problems += [ln[5:] for ln in lines if ln.startswith("FAIL ")]  # failed steps
+                notes += [ln for ln in lines if not ln.startswith("FAIL ")]  # passed and skipped steps
+                if done.returncode != 0 and not any(ln.startswith("FAIL ") for ln in lines):  # it died before it could say why
+                    problems.append("documents: the document check stopped with exit " + str(done.returncode) + ": " + (done.stderr or "")[-600:])  # its last words
+            except subprocess.TimeoutExpired:  # no answer in ten minutes
+                problems.append("documents: the document check did not finish in 10 minutes")  # a hung print
         server.stop()  # before the temp folder is removed under it
         log.close()  # Windows cannot delete a file that is still open
-    report = [f"FAIL {p}" for p in problems] + ["ok" if not problems else f"{len(problems)} problem(s)"]  # one FAIL line each, then a summary line
+    report = [f"FAIL {p}" for p in problems] + notes + ["ok" if not problems else f"{len(problems)} problem(s)"]  # one FAIL line each, the steps that passed or were skipped, then a summary line
     print("\n".join(report))  # for a --check run from a console
     if os.environ.get("OFFEROWL_CHECK_LOG"):  # the Windows app has no console: build.py reads the file
         Path(os.environ["OFFEROWL_CHECK_LOG"]).write_text("\n".join(report) + "\n", encoding="utf-8")  # the report build.py prints
@@ -552,10 +703,18 @@ def check() -> int:  # run by build.py on the built file
 
 def main(argv: list[str] | None = None) -> int:  # the one entry for the app and a checkout
     argv = list(sys.argv[1:] if argv is None else argv)  # a copy, so a caller's own list is never changed
-    if sys.stdout is None:  # the Windows app is built with no console
-        sys.stdout = open(os.devnull, "w", encoding="utf-8")  # code that writes to sys.stdout directly would raise
-    if sys.stderr is None:  # the same gap for errors
-        sys.stderr = open(os.devnull, "w", encoding="utf-8")  # libraries that write to sys.stderr would raise
+    script = bool(argv) and not argv[0].startswith("-") and argv[0].lower().endswith(".py")  # started as `Offerowl script.py ...` by the engine
+    for name, fd in (("stdout", 1), ("stderr", 2)):  # the two output streams
+        if getattr(sys, name) is None:  # the Windows app is built with no console
+            stream = None  # nothing yet
+            if script:  # a script's output belongs to the engine that started it, which may have given this process pipes
+                try:  # the pipe is file descriptor 1 or 2 if there is one
+                    stream = open(fd, "w", encoding="utf-8", errors="replace", closefd=False)  # not closed with the stream: it is the process's own
+                except OSError:  # the process has no such descriptor
+                    stream = None  # the null device below
+            setattr(sys, name, stream or open(os.devnull, "w", encoding="utf-8"))  # code that writes to the stream directly would raise without one
+    if script:  # the engine uses this program as its Python
+        return run_script(argv)  # the script's own exit code
     # prog names the app in usage and error lines
     ap = argparse.ArgumentParser(prog="offerowl-app", description="Start Offerowl's panel on this PC and open it.")
     # the panel's own variable moves the app's port too
@@ -564,9 +723,12 @@ def main(argv: list[str] | None = None) -> int:  # the one entry for the app and
     ap.add_argument("--no-tray", action="store_true", help="no icon in the notification area")  # for systems with no tray, or a headless run
     ap.add_argument("--check", action="store_true", help="start with a stand-in agent on a free port, read one file, stop")  # build.py's smoke test
     ap.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)  # the server's own role
+    ap.add_argument("--smoke", action="store_true", help=argparse.SUPPRESS)  # the document check's own role
     args = ap.parse_args(argv)  # exits with a usage line on bad options
     if args.serve:  # the child role first: it must not start another app
         return serve(args.port)  # the server's exit code is the child's
+    if args.smoke:  # started by --check
+        return smoke()  # 1 when a step failed
     if args.check:  # the check needs no tray, lock or browser
         return check()  # 0 when all of it worked
     return run(args)  # no role flag: the normal start

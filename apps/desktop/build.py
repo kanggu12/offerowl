@@ -10,11 +10,19 @@ file through the engine, and fails the build when something it needs was left ou
 .github/workflows/desktop.yml does this on each system.
 
 What is inside: apps/panel (the server and its page), src/ (the engine: ingest, review, drafts, the typesetting
-scripts and their themes), examples/, fonts/ and docs/assets (the icon and the wordmark). Typesetting itself still
-runs in the render container (docs/DESIGN.md, "Desktop app", open question), so Docker is not part of the file.
+scripts and their themes), examples/, fonts/ and docs/assets (the icon and the wordmark). Documents need no Docker:
+the app typesets with the PC's own Chrome or Edge (OFFEROWL_RENDERER=html) and carries what the DOCX and deck writers
+need besides Python (apps/desktop/node/):
+
+- Node.js, the release pinned in node/pins.json. The build downloads the official archive, refuses it unless its SHA-256
+  is the pinned one, and packs the one program as runtime/node.xz. The app unpacks it once into the data folder.
+- node_modules/, the production libraries of package.json installed with npm ci and pruned (node/prune.json).
+
+`--no-runtime` leaves both out: a quicker build of an app that runs the panel but cannot make documents.
 """
 from __future__ import annotations  # hints stay strings, so new hint syntax runs on older Pythons
 
+import argparse  # --no-runtime
 import ast  # the imports of the bundled sources
 import os  # the separator of --add-data
 import platform  # the machine name
@@ -39,8 +47,9 @@ DATA = [
     ("fonts", "fonts"),  # Pretendard for the page and the documents
     ("docs/assets", "docs/assets"),  # the icon and the wordmark
 ]
-# Optional packages the app uses when they are there: the tray icon.
-HIDDEN = ["pystray", "PIL.Image", "PIL.ImageDraw"]
+# Optional packages the app uses when they are there: the tray icon, and the drawing modules of the engine's figure scripts
+# (src/generic_figs.py draws with ImageFont as well).
+HIDDEN = ["pystray", "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont"]
 # pystray picks its backend at run time, out of PyInstaller's sight
 HIDDEN += ["pystray._win32"] if WINDOWS else (["pystray._darwin"] if sys.platform == "darwin" else
                                               ["pystray._xorg", "pystray._appindicator", "pystray._gtk"])
@@ -75,16 +84,27 @@ def icon(path: Path) -> Path:  # Windows wants an .ico for the exe
     return path  # main() passes it to --icon
 
 
-def main() -> int:  # one command builds the app and checks it
+def main(argv: list[str] | None = None) -> int:  # one command builds the app and checks it
+    ap = argparse.ArgumentParser(description="Build the one-file app and check it.")  # what --help says
+    ap.add_argument("--no-runtime", action="store_true", help="leave Node.js and the libraries out: the app runs the panel but cannot make documents")  # quicker to build
+    opts = ap.parse_args(argv)  # exits with a usage line on bad options
     for d in (DIST / "Offerowl", WORK / "pyinstaller"):  # folders an earlier build left behind
         shutil.rmtree(d, ignore_errors=True)  # a clean build
     WORK.mkdir(exist_ok=True)  # the .ico, the spec and the check's report go here
+    runtime = None  # what the app carries of Node.js
+    if not opts.no_runtime:  # the normal build
+        sys.path.insert(0, str(ROOT / "apps"))  # makes desktop.node importable from the checkout
+        from desktop.node import bundle  # fetches, verifies, packs and prunes
+        runtime = bundle.build_runtime(ROOT, WORK)  # work/runtime (node.xz) and work/node-stage/node_modules, both checked
     # one file, no prompts, no stale cache
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--name", "Offerowl",
             "--distpath", str(DIST), "--workpath", str(WORK / "pyinstaller"), "--specpath", str(WORK),
             "--paths", str(ROOT / "apps")]  # desktop.app is found from here
     for source, dest in DATA:  # each data folder from the list above
         args += ["--add-data", f"{ROOT / source}{SEP}{dest}"]  # copied into the app at the same path
+    if runtime:  # Node.js and its libraries travel as data
+        args += ["--add-data", f"{runtime['runtime']}{SEP}runtime"]  # manifest.json, node.xz and the licence: unpacked into the data folder at the first start
+        args += ["--add-data", f"{runtime['node_modules']}{SEP}node_modules"]  # where src/ finds them: <engine folder>/node_modules
     for name in stdlib_imports([ROOT / "apps" / "panel", ROOT / "apps" / "api", ROOT / "core" / "schema", ROOT / "src"]) + HIDDEN:  # imports PyInstaller cannot trace, plus the tray
         args += ["--hidden-import", name]  # bundled even though no traced code imports it
     if WINDOWS:  # no console window: the icon and the panel are the program's face; problems show in a message box
@@ -96,8 +116,8 @@ def main() -> int:  # one command builds the app and checks it
     print(f"checking {exe}")  # marks where the check's output starts
     log = WORK / "check.log"  # the check's report, since a windowed exe has no console
     log.unlink(missing_ok=True)  # an old report must not pass for a new one
-    # a hung check fails the build after five minutes
-    done = subprocess.run([str(exe), "--check"], timeout=300, env={**os.environ, "OFFEROWL_CHECK_LOG": str(log)})
+    # a hung check fails the build after fifteen minutes (it unpacks Node.js and prints three documents)
+    done = subprocess.run([str(exe), "--check"], timeout=900, env={**os.environ, "OFFEROWL_CHECK_LOG": str(log)})
     print(log.read_text(encoding="utf-8") if log.is_file() else "(the check wrote no report)")  # a crash before the report shows as missing
     if done.returncode:  # any non-zero exit is a failed check
         raise SystemExit(f"{exe} --check failed with exit {done.returncode}")  # a broken app is never handed out
@@ -105,8 +125,8 @@ def main() -> int:  # one command builds the app and checks it
     # one name per architecture, whatever the OS calls it
     machine = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
     named = DIST / f"Offerowl-{system}-{machine}{'.exe' if WINDOWS else ''}"  # the file to hand out
-    shutil.copyfile(exe, named)  # the checked file itself, under its release name
-    print(f"wrote {named}")  # CI and the log show what was made
+    shutil.copy2(exe, named)  # the checked file itself, under its release name; copy2 keeps its execute bit
+    print(f"wrote {named} ({named.stat().st_size / 1e6:.1f} MB)")  # CI and the log show what was made, and how large
     return 0  # exit 0 tells CI the build passed
 
 

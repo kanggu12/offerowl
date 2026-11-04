@@ -33,7 +33,7 @@ except ImportError:  # 3.10: the third-party backport, or the copy pip carries
 # part of docs/ that ships. Keep this list, pyproject.toml's package-data and deploy/docker/Dockerfile.dockerignore equal.
 SHIPPED = {"apps", "core", "src", "examples", "fonts"}
 # Top-level folders that stay in the repository
-DEVELOPMENT_ONLY = {".github", "deploy", "docs", "tests"}
+DEVELOPMENT_ONLY = {".github", "deploy", "docs", "tests", "tools"}
 # Files the package carries beside those folders (the launcher, the typesetting libraries' list, the render container's starter)
 ROOT_FILES = {"offerowl", "package.json", "package-lock.json", "run.sh", "Dockerfile", "compose.yaml"}
 

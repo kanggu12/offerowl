@@ -88,6 +88,14 @@ class ConverterTest(unittest.TestCase):
         self.assertIn('class="as"', self.page(para("가상API")))
         self.assertNotIn('class="as"', self.page(para("가상\u2060API")))
 
+    def test_a_word_joiner_never_reaches_the_pdfs_text(self):  # a resume's text must stay searchable for the systems that read it
+        self.assertNotIn("\u2060", self.page(para("총경력 7\u2060년 5\u2060개월")))
+
+    def test_a_non_breaking_hyphen_is_a_plain_hyphen_in_a_word_that_stays_whole(self):
+        html = self.page(para("run multi\u2011node jobs"))
+        self.assertIn('class="nb"', html)  # the word cannot break
+        self.assertNotIn("\u2011", html)  # and the PDF's text holds '-'
+
     def test_a_left_border_sits_outside_the_indent(self):
         ppr = '<w:pBdr><w:left w:val="single" w:sz="36" w:space="6" w:color="1B2E4B"/></w:pBdr><w:ind w:left="140"/>'
         html = self.page(para("개요", ppr))
