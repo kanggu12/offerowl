@@ -239,7 +239,7 @@ only decide, and none has passed yet.
 ## Privacy
 
 Your files, your profile and your documents stay in a folder on your PC. With an agent on, these go to it: the text of a file you add; your facts and the posting when you write the resume or tailor
-a job; each project's evidence when you draw the deck's figures; the evidence of the sentence or part being written; your whole profile when you ask for the English edition; and, in
+a job; each project's evidence when you draw the deck's figures; the evidence of the sentence or part being written; the words of your profile that a draft does not hold when you ask for the English edition; and, in
 practice, your answers. They go to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a
 local model. Adding a job and making PDFs send
 nothing. With an agent on, the panel marks each action that sends something, and practice says so beside its agent switch.

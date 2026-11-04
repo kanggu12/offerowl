@@ -258,25 +258,73 @@ def task_jd(prof: dict, jd: str) -> tuple:
     return cfg, log
 
 
-def _strings(prof: dict) -> list:
+HANGUL = re.compile(r"[가-힣]")  # a text that still needs translating
+
+
+def md_units(md: str) -> list:
+    """The parts of a Markdown body that hold Korean, as ((line, cell), text): each cell of a table row, each bullet, heading
+    and plain line (cell -1 for a whole line). Notes in <!-- --> are not parts: they are not printed."""
+    out = []  # in reading order
+    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), str(md or ""), flags=re.S)  # notes blanked, so the line numbers stay
+    for li, ln in enumerate(text.split("\n")):  # line by line
+        if ln.strip().startswith("|"):  # a table row
+            cells = ln.strip().strip("|").split("|")  # its cells
+            if all(re.fullmatch(r"\s*:?-{2,}:?\s*", c) for c in cells):  # the separator row
+                continue  # nothing to say
+            out += [((li, ci), c.strip()) for ci, c in enumerate(cells) if HANGUL.search(c)]  # the cells in Korean
+        elif HANGUL.search(ln):  # a bullet, a heading or a line of text
+            out.append(((li, -1), re.sub(r"^\s*(?:[-*]|#{1,6})\s+", "", ln).strip()))  # its words, without the mark
+    return out
+
+
+def md_apply(md: str, repl: dict) -> str:
+    """The Markdown body with translated parts put back ({(line, cell): English}), and the notes in <!-- --> left out."""
+    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), str(md or ""), flags=re.S)  # the same line numbers as md_units
+    lines = text.split("\n")  # line by line
+    for li, ln in enumerate(lines):  # each line
+        if ln.strip().startswith("|"):  # a table row
+            lead = ln[:len(ln) - len(ln.lstrip())]  # its indent
+            cells = ln.strip().strip("|").split("|")  # its cells
+            cells = [f" {repl[(li, ci)]} " if (li, ci) in repl else c for ci, c in enumerate(cells)]  # translated where there is a translation
+            lines[li] = lead + "|" + "|".join(cells) + "|"  # the row again
+        elif (li, -1) in repl:  # a whole line
+            mark = re.match(r"^\s*(?:[-*]|#{1,6})\s+", ln)  # its bullet or heading mark
+            lines[li] = (mark.group(0) if mark else "") + repl[(li, -1)]  # the mark kept
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip() + "\n"  # the blank lines a note left are closed up
+
+
+def _strings(prof: dict, skip_drafted: bool = False) -> list:
     """The text fields to translate: (path, Korean text, is it a name field). Name fields (company, school, place, department,
     job title, project title) may be transliterated, while sentence fields accept no new proper nouns. A per-language shape
-    ({ko, en}) translates the ko text into the en path, and the introduction goes to intro.en (the Korean one stays)"""
+    ({ko, en}) translates the ko text into the en path, and the introduction goes to intro.en (the Korean one stays).
+    A per-language field whose en side the person already wrote is left alone. With skip_drafted, the parts a resume draft
+    writes in both languages are left out: the headline, the introduction, the cards and selected projects, the
+    competencies, about me, the motivation and the projects. Only what the draft does not hold is asked for."""
     out = []
 
     def add(path, text, name=False):
-        if isinstance(text, str) and text.strip():
+        if isinstance(text, str) and text.strip() and HANGUL.search(text):  # only what is still in Korean
             out.append((path, text, name))
+
+    def written(v):  # a per-language field whose English side exists
+        return isinstance(v, dict) and bool(v.get("en"))
 
     P = prof.get("person") or {}
     add(("person", "tagline"), P.get("tagline"), True)
     S = prof.get("summary") or {}
-    add(("summary", "headline"), S.get("headline"))
     intro = S.get("intro")
-    add(("summary", "intro", "en"), intro.get("ko") if isinstance(intro, dict) else intro)
+    if not skip_drafted:  # the draft writes the top of the resume in both languages
+        add(("summary", "headline"), S.get("headline"))
+        if not written(intro):  # the person's own English stays
+            add(("summary", "intro", "en"), intro.get("ko") if isinstance(intro, dict) else intro)
     for ri, r in enumerate(as_list(prof.get("roles"))):
         for k in ("org", "title", "dept", "place"):
             add(("roles", ri, k), r.get(k), True)
+        career = r.get("career") if isinstance(r.get("career"), dict) else {}  # a ledger's career block
+        if not r.get("org") and not (career.get("en") or {}).get("name"):  # a ledger role with no English name
+            add(("roles", ri, "heading"), r.get("heading"), True)  # its heading is what the resume prints
+        if skip_drafted:  # the draft writes each printed project's title and sentences
+            continue
         for pi, p in enumerate(as_list(r.get("projects"))):
             add(("roles", ri, "projects", pi, "title"), p.get("title"), True)
             add(("roles", ri, "projects", pi, "summary"), p.get("summary"))
@@ -296,8 +344,18 @@ def _strings(prof: dict) -> list:
         add(("sections", si, "title"), s.get("title"), True)
         for ii, it in enumerate(as_list(s.get("items"))):
             add(("sections", si, "items", ii), it, True)  # names such as certificates, awards and papers, which are translated as names
+        if isinstance(s.get("body_md"), str) and not s.get("items"):  # the ledger form: a Markdown body, often a table
+            for (li, ci), text in md_units(s["body_md"]):  # each cell and line in Korean
+                add(("sections", si, "body_md", li, ci), text, True)  # names and short phrases, as the items above
+    for si, s in enumerate(as_list(prof.get("skills"))):  # skill groups: their names, and items written in Korean
+        if isinstance(s, dict):
+            add(("skills", si, "category"), s.get("category"), True)
+            for ii, it in enumerate(as_list(s.get("items"))):
+                add(("skills", si, "items", ii), it, True)
     for key in ("competencies", "about", "motivation"):  # fields that can have a per-language shape
         v = prof.get(key)
+        if skip_drafted or written(v):  # the draft writes them, or the person did
+            continue
         src, dst = (v.get("ko"), (key, "en")) if isinstance(v, dict) else (v, (key,))
         if key == "motivation":
             if isinstance(src, list):
@@ -319,6 +377,8 @@ def _strings(prof: dict) -> list:
                         add(dst + (ci, 1, bi), b)
     for key in ("cards", "highlights", "layers"):
         v = S.get(key)
+        if written(v) or (skip_drafted and key != "layers"):  # the person's own English, or the draft's part
+            continue
         src, dst = (v.get("ko"), ("summary", key, "en")) if isinstance(v, dict) else (v, ("summary", key))
         for ci, c in enumerate(as_list(src)):
             if key == "highlights" and isinstance(c, dict):
@@ -373,10 +433,11 @@ def _english_issues(ko: str, en: str, name: bool, allowed: set, style: dict) -> 
     return why + style_issues(en, style)
 
 
-def task_translate(prof: dict, style: dict) -> tuple:
-    """Korean profile to English. Fields that do not pass stay in Korean and are recorded. Returns (new profile, record)"""
+def task_translate(prof: dict, style: dict, skip_drafted: bool = False) -> tuple:
+    """Korean profile to English. Fields that do not pass stay in Korean and are recorded. Returns (new profile, record).
+    skip_drafted asks only for what a resume draft does not write (see _strings)"""
     new, log = copy.deepcopy(prof), []
-    items = _strings(prof)
+    items = _strings(prof, skip_drafted)
     done = []  # (path, Korean, name field, English)
     for i in range(0, len(items), 25):  # 25 fields per call
         chunk = items[i:i + 25]
@@ -403,6 +464,7 @@ def _apply_translations(new, log, prof, done, style):
     """Checks the translations and puts in only the fields that pass. A proper noun in a sentence field is accepted only when it
     is in the translation of a name field (company, school, ...), in an English word of the source or in an English name"""
     allowed = F.latin_tokens(json.dumps(prof, ensure_ascii=False))
+    bodies = {}  # section index -> {(line, cell): English}
     for path, ko, name, en in done:
         if name and en:  # words of the name-field translation and the spaced name joined together (Beta Commerce gives betacommerce)
             words = re.findall(r"[A-Za-z][A-Za-z0-9+#.\-]*", en)
@@ -417,8 +479,12 @@ def _apply_translations(new, log, prof, done, style):
             en = en.replace("==", "")
         why = [t("empty_translation")] if not en else _english_issues(ko, en, name, allowed, style)
         log.append({"where": ".".join(map(str, path)), "before": ko, "proposal": en, "kept": not why, "why": why})
-        if not why:
+        if not why and path[2:3] == ("body_md",) and path[0] == "sections":  # one cell or line of a Markdown body
+            bodies.setdefault(path[1], {})[(path[3], path[4])] = en.replace("|", "/")  # a bar would split the table cell
+        elif not why:
             _set(new, path, en)
+    for si, repl in bodies.items():  # each Markdown body with translated parts
+        new["sections"][si]["body_md"] = md_apply(prof["sections"][si]["body_md"], repl)  # rebuilt around them, notes left out
     done.clear()
 
 

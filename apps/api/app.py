@@ -182,7 +182,7 @@ class Api:
             "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "agent": self.card.card(), "materials": self.ws.materials(),
             "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
             "jobs": jobs, "job": current, "general": self.general_view(), "tasks": self.tasks.state(), "onboarding": self.onboarding(),
-            "english": bool(self.tasks.english_profile()), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
+            "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
             "features": {"cover": self.tasks.cover_available(), "interview": self.tasks.interview_available()},
             "undo": self.ws.undo_label(), "history": len(self.ws.history()), "themes": list(THEMES), "stages": list(STAGES),
             "today": today(), "due": tracker.due(jobs), "open": prefs.get("open")}  # the step an entry point asked to open first (src/ui opens the facts)

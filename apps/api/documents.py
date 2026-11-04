@@ -18,11 +18,11 @@ DOC_LANGS = ("ko", "en")  # the editions
 SID = re.compile(r"^[a-z][a-z0-9_.]{0,80}$")  # a sentence id as the model writes them
 
 
-def profile_for(tasks, lang: str) -> tuple[dict | None, bool]:
+def profile_for(tasks, lang: str, job: str | None = None) -> tuple[dict | None, bool]:
     """(the profile to draw in this language, whether it is an agent's translation). (None, False) when the
-    English edition needs a translation that was never made from this profile."""
+    English edition needs a translation that was never made from this profile, or a partial one this job's draft does not complete."""
     if lang == "en" and tasks.profile_lang() == "ko":  # a Korean profile drawn in English
-        p = tasks.english_profile()  # the translation of this very profile
+        p = tasks.english_for(job)  # the translation of this very profile
         return (read_json(p, None), True) if p else (None, False)  # none yet: the page offers to translate
     return tasks.facts.profile(), False  # the profile itself
 
@@ -45,7 +45,7 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
     drawn yet: no facts kept, or the English profile missing."""
     from .facts import problems  # what stops a resume
     facts = tasks.facts  # the fact files
-    prof, translated = profile_for(tasks, lang)  # the profile to draw
+    prof, translated = profile_for(tasks, lang, job)  # the profile to draw
     if prof is None:  # the English edition without its translation
         return {"kind": "resume", "lang": lang, "theme": theme, "missing": ["needs_translation"], "blocks": [], "sentences": {}}  # the page offers the fix
     plan = read_json(tasks.ws.job_dir(job) / "plan.json", {}) if job else {}  # the job's analysis, when a job is in view
@@ -62,7 +62,7 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
 def model(tasks, lang: str = "ko", job: str | None = None) -> E.Resume:
     """The resume model object itself (for edits and regeneration, which need its evidence lookups)."""
     facts = tasks.facts  # the fact files
-    prof, translated = profile_for(tasks, lang)  # the profile in that language
+    prof, translated = profile_for(tasks, lang, job)  # the profile in that language
     if prof is None:  # nothing to edit in that language yet
         raise ValueError("needs_translation")  # the page offers to translate
     w = drawn(tasks, prof, lang, job)  # the facts, or a draft of them

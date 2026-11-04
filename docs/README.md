@@ -217,7 +217,7 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 
 - **What stays on your PC:** your files, profile, documents, tracker and practice sessions.
 - **What goes to the agent:** with the agent on, the text of a file you add; your facts and the posting when you write the resume or tailor a
-  job; each project's evidence when you draw the deck's figures; the evidence of the part being written; your whole profile when you ask for the English edition; and, in practice, your answers. It goes
+  job; each project's evidence when you draw the deck's figures; the evidence of the part being written; the words of your profile that a draft does not hold when you ask for the English edition; and, in practice, your answers. It goes
   to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a local model. Adding a job and making PDFs send nothing,
   and nothing is sent with the agent off.
 - **A posting's link** is fetched once from your PC, only from the public internet (each redirect is checked too), and only its text is kept.

@@ -178,7 +178,7 @@ function errorInfo(code, ctx = {}) {                                            
     agent_unavailable: { msg: t("No agent is turned on, so the agent could not do this."), fix: t("Turn on the agent"), go: () => openAgentMenu() },
     agent_stopped: { msg: t("The agent stopped part way."), fix: t("Try again"), go: ctx.retry },
     needs_draft: { msg: t("The slides use the resume's sentences. Write the resume first."), fix: t("Write the resume"), go: () => { const ed = edition(); if (ed) writeResume(ed.id); } },
-    needs_translation: { msg: t("The English edition needs your profile in English."), fix: t("Translate with the agent"), sent: t("Translating sends your whole profile to the agent."), go: () => act("/api/v1/translate", {}) },
+    needs_translation: { msg: t("The English edition needs your profile in English."), fix: t("Translate with the agent"), sent: t("Translating sends the words of your profile that a draft does not hold to the agent."), go: () => act("/api/v1/translate", { job: S.job || undefined }) },
     name_missing: { msg: t("Your name is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     email_missing: { msg: t("Your email address is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     no_roles: { msg: t("Keep at least one job you held."), fix: t("Open your profile"), go: () => go("profile") },

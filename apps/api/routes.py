@@ -241,7 +241,7 @@ class Router:
         if path == "/api/v1/interview/start":  # serve the kit's search view
             return {"started": t.start_interview(a.need_job(req))}  # False when it could not start
         if path == "/api/v1/translate":  # the English profile for English editions
-            return {"started": t.translate()}  # False when one already runs
+            return {"started": t.translate(a.job_in(req))}  # False when one already runs; the job's draft decides how much is asked
         if path == "/api/v1/engine/setup":  # install the typesetting libraries
             return {"started": t.setup_engine()}  # False when one already runs
         if path == "/api/v1/settings":  # the settings menu

@@ -184,7 +184,7 @@ CATALOGS.ko = {
   "These are the sentences of your facts. The agent can write a full resume from them: a headline, an introduction, your projects and your strengths.": "지금은 사실 문장 그대로입니다. 에이전트가 이 사실로 헤드라인, 소개, 프로젝트, 강점까지 이력서를 쓸 수 있습니다.",
   "Writing sends your facts and the posting to the agent.": "쓰기는 사실과 공고를 에이전트에 보냅니다.",
   "Tailoring sends the posting and your evidence to the agent.": "맞춤 작성은 공고와 근거를 에이전트에 보냅니다.",
-  "Translating sends your whole profile to the agent.": "번역은 프로필 전체를 에이전트에 보냅니다.",
+  "Translating sends the words of your profile that a draft does not hold to the agent.": "번역은 초안에 없는 프로필 글을 에이전트에 보냅니다.",
   "With no agent on, only an Offerowl profile file is read.": "에이전트가 꺼져 있으면 Offerowl 프로필 파일만 읽습니다.",
   "Lock when submitted": "제출본으로 잠그기", "Submitted and locked": "제출하고 잠금",
   "Locked. Exact copies of what you submitted are kept with this job.": "잠갔습니다. 제출한 파일의 사본을 이 지원에 보관합니다.",
