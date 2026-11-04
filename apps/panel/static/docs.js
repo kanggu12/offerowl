@@ -303,7 +303,7 @@ async function makePdfs() {                                                     
 function writeBand(m) {                                                             // the resume's state of writing, and the button that writes it
   const ed = edition(), d = m.draft, tk = ed ? task("write:" + ed.id) : {};         // the edition, its draft, the writing now
   if (!ed || (job() && job().locked)) return null;                                  // nothing to write for: no edition, or it was submitted
-  if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Writing the resume from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs
+  if (tk.state === "running" || task("tailor:" + ed.id).state === "running") return h("div", { class: "band ai" }, pill("busy", t("Writing the resume from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs, on its own or as part of tailoring
   const error = tk.state === "error" ? band(tk.error.code, { retry: () => writeResume(ed.id) }) : null;  // why the last try stopped
   const own = d && d.own;                                                           // this edition's own draft
   if (d && d.stale) return h("div", { class: "band" }, h("p", { text: t("Your facts changed after this was written. Write it again to use them.") }),  // the facts moved on

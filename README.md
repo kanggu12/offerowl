@@ -107,7 +107,8 @@ No Docker, Python or Node.js needed. PDFs print with the Chrome or Edge you alre
 3. The panel opens in your browser and walks you through five short steps. Drop your files, or choose **Try with an example
    person**, and your first resume is on the screen.
 4. For the writing steps, sign in to [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or
-   [Codex](https://github.com/openai/codex) once. Offerowl finds it by itself and asks you to confirm with one click.
+   [Codex](https://github.com/openai/codex) once. Offerowl finds it by itself and asks you to confirm with one click. Then
+   **Write the resume** and **Draw the figures** write and draw from your facts, and **Tailor all three** does it for a job.
 
 ### Docker
 
