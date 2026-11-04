@@ -81,7 +81,7 @@ One workspace with three panes.
   reminders due). Under it, the agent card: the agent in use, its sign-in, the account and plan, the plan's usage
   when that address is set , and one switch to use it or not.
 - **Canvas** (middle): the view itself. On Documents it shows the document as it will print.
-- **Inspector** (right): Evidence, Fit, Style, Theme and History.
+- **Inspector** (right, on Documents only; the other views use the width themselves): Evidence, Fit, Style, Theme and History.
 
 Below 1280 pixels the inspector becomes a drawer ("Inspector" in the view's head). Below 860 pixels (a phone) the
 navigation moves to a bar at the foot, the inspector opens as a sheet from below, and the pages reflow to the width.

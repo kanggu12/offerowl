@@ -99,7 +99,7 @@ Open **Documents**. The canvas shows the document as it will print.
 
 A sentence with no evidence has a red wave under it. **Show the first one** takes you there, and the export waits until it is fixed.
 
-The inspector on the right also has **Fit** for the job in view, **Style** for the language, the page limit and what tailoring makes,
+The inspector, which only Documents has, also holds **Fit** for the job in view, **Style** for the language, the page limit and what tailoring makes,
 **Theme** for the resume's colour and the app's look, and **History**, where a click takes back that change and everything after it.
 
 <img alt="The theme tab of the inspector, with the resume's colours and the app's light, dark or automatic look" src="assets/guide-inspector-theme.png">

@@ -113,6 +113,7 @@ function render() {                                                             
   drawPane($("canvas"), "canvas", (el) => ({ profile: viewProfile, jobs: viewJobs, documents: viewDocuments, interview: viewInterview, tracker: viewTracker }[UI.view] || viewDocuments)(el));
   $("canvas").setAttribute("aria-label", t(VIEWS.find(([k]) => k === UI.view)?.[1] || "Documents"));  // the main area's name
   $("canvas").dataset.view = UI.view;                                               // the layout reads which view it is
+  $("work").dataset.view = UI.view;                                                 // only a document has an inspector: its sentences, style and theme
   drawPane($("inspector"), "insp", drawInspector);                                  // the inspector
   $("scrim").classList.toggle("open", UI.drawer);                                   // the shade behind an open drawer
   $("skip").textContent = t("Skip to the document");                                // the first key on the page

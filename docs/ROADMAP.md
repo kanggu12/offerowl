@@ -24,7 +24,6 @@ What is there, and what comes next. Plans change, and this page follows them. To
 **The panel**
 - Edit in place on the canvas, instead of in the inspector.
 - A live view of the deck, as the resume has today.
-- An inspector that follows the view, so a tracker or a job shows what helps there.
 
 **Documents**
 - More resume forms and deck themes.
