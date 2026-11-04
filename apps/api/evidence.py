@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 import factcheck  # noqa: E402  the rules that stop unsupported numbers, tools and names
 
 from . import drafts  # noqa: E402  a job's drafted resume
-from .facts import pick, text_of  # noqa: E402  per-language fields and plain text
+from .facts import text_of  # noqa: E402  plain text
 
 THEMES = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # the resume's colour packs (layout.js reads the same file)
 # The section names of the printed resume, per document language (src/resume_form.js LABEL, the parts the canvas shows).

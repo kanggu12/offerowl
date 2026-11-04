@@ -172,8 +172,8 @@ Everything is in one folder of plain files:
 | Linux | `~/.local/share/offerowl` |
 
 To back up, copy the folder. To move to another PC, copy it there. To start over, quit Offerowl and delete it, which deletes your
-profile and documents for good. With the Python package, working copies also stay in the engine's `output/` folder until you uninstall it
-([INSTALL.md](INSTALL.md#4-the-python-package)). [ARCHITECTURE.md](ARCHITECTURE.md#your-workspace) lists what is inside.
+profile and documents for good. The panel leaves no copy in the engine's own folder. The `offerowl` commands write there, in `output/`, until you
+uninstall the package or delete that folder ([INSTALL.md](INSTALL.md#4-the-python-package)). [ARCHITECTURE.md](ARCHITECTURE.md#your-workspace) lists what is inside.
 
 ## 10. Keys, screens and languages
 

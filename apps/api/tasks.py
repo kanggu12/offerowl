@@ -489,6 +489,7 @@ class Tasks:
                 log.warning("build %s failed: %s", job_id, text[-3000:])  # in full, for the log only
                 code = "needs_translation" if re.search(r"언어|\ben\b", clean_reason(text)) and lang == "en" else "build_failed"  # an English edition missing its English text
                 self._set(key, state="error", error={"code": code, "detail": clean_reason(text)})  # the cleaned reason, never a path
+                self._clean_engine(job_id, lang, out_dir)  # a failed build leaves nothing behind either
                 return  # nothing else to do
             self._set(key, step="checking")  # the step the page shows
             issues, notes = self._check(str(out_dir / "profile.json"), pdf, deck, max_pages)  # the document checks
@@ -511,12 +512,27 @@ class Tasks:
                 "at": time.strftime("%Y-%m-%d %H:%M"), "profile": file_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile (stale editions are marked)
                 "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id)}  # what the panel shows; the draft it was made from
         write_json(out_dir / "build.json", info)  # kept with the edition
+        self._clean_engine(job_id, lang, out_dir)  # the edition has its own copies now
         if (self.ws.job_dir(job_id) / "interview" / "kit.json").is_file():  # a kit made before these PDFs
             try:
                 self.ensure_kit(job_id, lang)  # its question map follows the new deck
             except Exception:  # noqa: BLE001  the PDFs still stand
                 log.exception("interview kit for %s not refreshed", job_id)  # the trace for the log
         self._set(key, state="done", step="", result={"pages": pages, "slides": slides, "issues": len(issues)})  # the task's result
+
+    def _clean_engine(self, job_id: str, lang: str, out_dir: Path) -> None:
+        """A person's words do not stay in the engine's folder: its working copies of an edition go once the edition has its own, or failed."""
+        short = hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8]  # the name part the edition's outputs share
+        out = ROOT / "output"  # the engine's folder
+        names = (f"owl_{short}_{lang}", f"owl_cover_{short}_{lang}")  # the resume and deck's name, the letter's name
+        found = [f for n in names for pat in (f"{n}*", f"_figures/{n}_*", f"_inputs/{n}*") for f in out.glob(pat)]  # the PDFs, pictures and settings of this edition
+        for src in (out_dir / "profile.json", out_dir / "job.json", out_dir / "cover" / "cover.json", out_dir / "cover" / "plan.json", out_dir / "cover" / "job.json"):  # the inputs staged for the container
+            found.append(out / "_inputs" / (hashlib.sha1(str(src.resolve()).encode()).hexdigest()[:8] + "_" + src.name))  # named by the hash of their path
+        for f in found:  # each working copy
+            try:
+                f.unlink(missing_ok=True)  # gone
+            except OSError as exc:  # a file held open elsewhere: the next build tries again
+                log.info("working copy stays: %s", exc)  # for the log only
 
     def draft_stamp(self, job_id: str) -> str:
         """A short hash of the draft a job draws from ("" with none): PDFs made before a new draft are stale."""

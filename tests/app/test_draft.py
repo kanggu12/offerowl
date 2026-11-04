@@ -219,6 +219,21 @@ class Draft(unittest.TestCase):
         self.assertEqual(["en"], d["_draft"]["langs"])  # one language, so no tokens go to a Korean version nobody asked for
         self.assertTrue(c.get("/api/v1/documents/resume", lang="en")["draft"]["own"])  # on the canvas
 
+    def test_a_build_leaves_no_copy_in_the_engine(self):
+        tasks = self.c.api.tasks  # the object behind the client
+        out_dir = tasks.build_dir(GENERAL, "ko")  # the edition's folder
+        out_dir.mkdir(parents=True, exist_ok=True)  # made
+        (out_dir / "profile.json").write_text("{}", encoding="utf-8")  # its input
+        short = hashlib.sha1(GENERAL.encode("utf-8")).hexdigest()[:8]  # the name its outputs share
+        engine = ROOT / "output"  # the engine's folder
+        made = [engine / f"owl_{short}_ko.pdf", engine / "_figures" / f"owl_{short}_ko_timeline.png", engine / "_inputs" / f"owl_{short}_ko.job.json",  # what a build leaves
+                engine / "_inputs" / (hashlib.sha1(str((out_dir / "profile.json").resolve()).encode()).hexdigest()[:8] + "_profile.json")]  # and the stage of its input
+        for f in made:  # planted, so the test needs no typesetting
+            f.parent.mkdir(parents=True, exist_ok=True)  # the folders may be new
+            f.write_text("x", encoding="utf-8")  # a working copy
+        tasks._clean_engine(GENERAL, "ko", out_dir)  # as the build ends
+        self.assertEqual([], [f.name for f in made if f.exists()])  # nothing of it stays
+
     def test_no_agent_writes_nothing(self):
         os.environ.pop("OFFEROWL_PANEL_AGENT", None)  # the stand-in off
         self.c.post("/api/v1/settings", {"backend": "none"})  # no agent
