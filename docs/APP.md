@@ -123,7 +123,7 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
   than the evidence ("led" where it says "helped"), marks the sentence.
 - **Regenerate from the evidence**: the agent writes new words from that evidence alone, and they are used only when
   they pass the same checks. The inspector says that the evidence is sent.
-- **Lock**: later drafts keep the sentence as it is; a locked sentence cannot be edited until it is unlocked.
+- **Lock**: a locked sentence cannot be edited or regenerated until it is unlocked.
 - A sentence without evidence has a red wave under it, the toolbar counts it, a band offers "Show the first one", and
   the export and the lock are refused until it is fixed.
 

@@ -32,7 +32,7 @@ Five steps on one card. None of them asks for a path, a key or a command.
 
 1. **Welcome.** What Offerowl makes.
 2. **Language.** Korean or English, for the app and the documents at once.
-3. **The AI agent.** Offerowl looks for Claude Code, then Codex.
+3. **Your AI agent.** Offerowl looks for Claude Code, then Codex.
    - Signed in: one click, **Use Claude Code**.
    - Installed but signed out: **Sign in** opens the CLI's own sign-in page.
    - Missing or off: **Continue without AI**, and the page says what still works.
@@ -74,9 +74,9 @@ Open **Jobs**, paste the posting or give its link, and add it. You see at once h
 </picture>
 
 - **The fit** is a score out of 100, then each line of the posting rated strong, weak or none, with the evidence that covers it and
-  the tools it names that your profile never shows. Without an agent the fit goes by shared words, so in English it can read lower than a person
-  would: on the [measured sets](DECISIONS.md), the agent matched a reviewed plan on 87% of English lines and words alone on 53%. In Korean
-  both reached 79%.
+  the tools it names that your profile never shows. It goes by shared words on your PC, with no agent, so in English it can read lower than a
+  person would: on the [measured sets](DECISIONS.md), words alone matched a reviewed cover plan on 53% of English lines, and the agent that
+  plans the cover letter on 87%. In Korean both reached 79%.
 - **Tailor all three** orders the resume for the job, drafts the cover letter (this one needs the agent) and makes the interview
   kit's question map. Each part shows its own state.
 
@@ -89,13 +89,14 @@ Open **Documents**. The canvas shows the document as it will print.
   <img alt="A resume on the canvas with one sentence selected, and the inspector on the right showing the source's own words" src="assets/screenshot-light.png">
 </picture>
 
-**Click any sentence** to see its evidence on the right: the source's own words, the project and the file.
+**Click any sentence** of the resume or the letter to see its evidence on the right: the source's own words, the project and the file.
+A resume sentence also has three buttons:
 
 - **Edit**: your words go into the fact the sentence rests on, and they are checked at once. A number, tool or company the evidence
   does not hold, or "led" where it says "helped", marks the sentence.
 - **Regenerate from the evidence**: the agent writes new words from that evidence alone, and they are kept only if they pass the same
   checks.
-- **Lock**: later drafts keep the sentence as it is.
+- **Lock**: Edit and Regenerate leave the sentence alone until you unlock it.
 
 A sentence with no evidence has a red wave under it. **Show the first one** takes you there, and the export waits until it is fixed.
 
@@ -104,14 +105,14 @@ The inspector, which only Documents has, also holds **Fit** for the job in view,
 
 <img alt="The theme tab of the inspector, with the resume's colours and the app's light, dark or automatic look" src="assets/guide-inspector-theme.png">
 
-**Make PDFs** typesets the resume and the deck, and the cover letter when there is one. It needs no job: with none in view you get a
-general edition of your resume and deck. **Typeset PDF** then shows the pages as they came
-out, and **Export to Desktop** copies the files. **Lock when submitted** keeps exact copies with their hashes, so you can always see
-what you sent.
+**Make PDFs** typesets the resume and the deck, and the cover letter when one is written. It asks no agent, so the letter stays as it
+is. It needs no job: with none in view you get a general edition of your resume and deck. **Typeset PDF** then shows the pages as they
+came out, and **Export to Desktop** copies the PDFs and the Word files. **Lock when submitted** keeps exact copies with their hashes, so
+you can always see what you sent.
 
 ## 6. Prepare for the interview
 
-Open **Interview**. The question map comes from the posting, your resume, your portfolio and the terms you used, by category, with a lamp
+Open **Interview**. The question map comes from the posting, your resume, your deck once its PDF is made, and the terms you used, by category, with a lamp
 for whether a script answers each question.
 
 <picture>
@@ -124,7 +125,8 @@ the translation under it, the interviewer dimmed. Each answer marks breaths, sen
 
 - **Open the search view**: type a word from the question and the scene comes up.
 - **Practice**: the app asks, you answer aloud, and it shows your length and pauses, and where you left your facts. A transcript needs
-  faster-whisper; without it you type what you said.
+  faster-whisper and its speech model on this PC (`OFFEROWL_WHISPER_DOWNLOAD=1` lets it download the model once); without them you type
+  what you said.
 - **Cue cards to print**: one scene per card.
 
 To check a kit against what you submitted, run `offerowl interview audit`: it rates each posting line and compares each script with your
@@ -145,11 +147,11 @@ The card under the navigation shows the agent in use, its sign-in and one switch
 |:---|:---|
 | Claude Code | Install it, run `claude` once in a terminal to sign in, and turn the switch on |
 | Codex | Install it, run `codex login`, and turn the switch on |
-| A local model | Start Ollama, vLLM or LM Studio, and set `OFFEROWL_LLM=openai-compat` and `OFFEROWL_LLM_URL` before starting Offerowl ([USAGE.md](USAGE.md#the-ai-backend)) |
+| A local model | Start Ollama, vLLM or LM Studio. In **Settings**, set **AI agent** to **Local model** and type the server's address. `OFFEROWL_LLM=openai-compat` and `OFFEROWL_LLM_URL`, set before starting, do the same and win over a saved choice ([USAGE.md](USAGE.md#the-ai-backend)) |
 | No AI | Leave the switch off. You still get the canvas, the fit by words, typesetting, every check, search, practice and the tracker |
 
-Each action that sends something says so in orange, **Sent to the agent**, and says what it sends. The rest say **Stays on this PC** in
-blue.
+With an agent on, each action that sends something says so in orange, **Sent to the agent**, and says what it sends. The rest say **Stays on
+this PC** in blue. Practice says so beside its agent switch.
 
 ## 9. Your files
 
@@ -162,7 +164,8 @@ Everything is in one folder of plain files:
 | Linux | `~/.local/share/offerowl` |
 
 To back up, copy the folder. To move to another PC, copy it there. To start over, quit Offerowl and delete it, which deletes your
-profile and documents for good. [ARCHITECTURE.md](ARCHITECTURE.md#your-workspace) lists what is inside.
+profile and documents for good. With the Python package, working copies also stay in the engine's `output/` folder until you uninstall it
+([INSTALL.md](INSTALL.md#4-the-python-package)). [ARCHITECTURE.md](ARCHITECTURE.md#your-workspace) lists what is inside.
 
 ## 10. Keys, screens and languages
 
@@ -200,12 +203,14 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 ## 12. Security and privacy
 
 - **What stays on your PC:** your files, profile, documents, tracker and practice sessions.
-- **What goes to the agent:** with the agent on, the text of a file you add, the evidence of the part being written and, in practice, the text
-  of your answer. It goes to Anthropic for Claude Code, to OpenAI for Codex, and nowhere else for a local server. Nothing is sent with the agent
-  off.
-- **A posting's link** is fetched once from your PC, only from the public internet, and only its text is kept.
+- **What goes to the agent:** with the agent on, the text of a file you add; the posting, your skill groups and project titles when you tailor a
+  job; the evidence of the part being written; your whole profile when you ask for the English edition; and, in practice, your answers. It goes
+  to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a local model. Adding a job and making PDFs send nothing,
+  and nothing is sent with the agent off.
+- **A posting's link** is fetched once from your PC, only from the public internet (each redirect is checked too), and only its text is kept.
 - **No telemetry.** Offerowl sends nothing about you or your use.
-- **The panel has no login**, so it listens on 127.0.0.1 and refuses requests addressed to any other host. Do not publish its port to a network.
+- **The panel has no login**, so it refuses requests addressed to any other host and stays on your own PC: the app and the Python package listen on
+  127.0.0.1, the compose file publishes its ports on 127.0.0.1, and the Helm chart's Service stays inside the cluster. Do not publish its port to a network.
   A Helm install exposes nothing by default, and an Ingress needs a login in front of it ([INSTALL.md](INSTALL.md#3-a-kubernetes-cluster-helm)).
 - **Practice recordings** are transcribed on your PC and never saved. Each session's text and feedback are kept in its output folder.
 

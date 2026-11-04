@@ -35,14 +35,14 @@ sends it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-pieces-dark.svg">
-  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend only pieces of evidence and the posting, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="docs/assets/diagram-pieces-light.svg">
+  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend the text of the files you add, the posting and the evidence of the part being written, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="docs/assets/diagram-pieces-light.svg">
 </picture>
 
 Every drafted sentence takes the same path, and most contributions touch one box of it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-sentence-dark.svg">
-  <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported. A sentence you locked skips the draft and keeps your words" src="docs/assets/diagram-sentence-light.svg">
+  <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported" src="docs/assets/diagram-sentence-light.svg">
 </picture>
 
 The code is laid out by that path. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says where to start reading for each part.
@@ -54,8 +54,8 @@ The code is laid out by that path. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 
 
 ## Set up
 
-You need Python 3.10 or newer, and either Docker or a browser with Node.js 22 or newer for typesetting. Nothing else is needed for the panel,
-the checks or most tests: the engine and the panel use only the standard library.
+You need Python 3.10 or newer, and for typesetting either Docker, or a browser with Node.js 22 or newer, Pillow, and poppler or pypdfium2. The
+engine and the panel use only the standard library, so most tests need nothing more.
 
 ```bash
 git clone https://github.com/kanggu12/offerowl && cd offerowl
@@ -86,18 +86,18 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | Drafting, claim strength, style packs, JSON Resume | `python3 -m unittest discover -s tests/write` | seconds |
 | The cover letter | `python3 -m unittest discover -s tests/cover` | seconds |
 | The interview kit | `python3 -m unittest discover -s tests/interview` | seconds |
-| The panel or the API | `python3 -m unittest tests/app/test_panel.py` | seconds |
+| The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py` | seconds |
 | How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` | minutes |
 | The renderer, or how a PDF is read | `python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py` | seconds |
 | Resume parts, the full example | `python3 tests/parts/run.py` | minutes |
 | The deck and its figures | `python3 tests/deck/run.py` | minutes |
 | The app, an image, the chart, the package | `python3 -m unittest discover -s tests/packaging` | under a minute |
-| The one-file app | `python apps/desktop/build.py`, then `python3 tests/desktop/e2e.py --app dist/Offerowl-linux-x64 --out /tmp/e2e` | minutes |
+| The one-file app | `pip install -r apps/desktop/requirements-build.txt`, `python apps/desktop/build.py`, then `python3 tests/desktop/e2e.py --app dist/Offerowl-linux-x64 --out /tmp/e2e` | minutes |
 | A decision backend | `python3 -m unittest discover -s tests/decide` | seconds |
 | Everything a document goes through | `./offerowl selftest` | under a minute |
 
-CI runs these on every push, with no model anywhere (`OFFEROWL_LLM=none`). Tests that need a model use stand-ins, so no test costs anything or
-needs an account.
+CI runs these on pushes to main and on pull requests, with no model anywhere (`OFFEROWL_LLM=none`). `walk.py` is yours to run, and the one-file app's
+run starts only when its files change. Tests that need a model use stand-ins, so no test costs anything or needs an account.
 
 `walk.py` drives the panel through 27 states at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
 overlaps, stray markup, file paths on screen and contrast, and keeps a screenshot of each view. Look at the screenshots too: the measure finds
@@ -124,7 +124,7 @@ defects, not bad design.
 ### Add a colour set
 
 1. Add a set to `src/themes.json`. Its header says what each field colours.
-2. Offer it on the panel: `inspTheme` in `apps/panel/static/side.js`, and `THEMES` in `apps/api/tasks.py`.
+2. Offer it on the panel: `inspTheme` in `apps/panel/static/side.js`, `THEMES` in `apps/api/tasks.py`, and the list in `core/schema/documents/edition.schema.json`.
 3. Build it: `OFFEROWL_THEME=<name> ./offerowl build examples/sample_full_en.json examples/job_full_en.json`, and look at both documents.
 
 The resume stays in one accent colour with dark grey text, so it prints well.
@@ -151,8 +151,8 @@ A check that can fail on good text needs a way to tell a person why, in both lan
 
 Everything goes through `src/llm.py`:
 
-1. Add its name to `BACKENDS`, its check to `available()` and its call to `run()`. It takes a prompt and a schema, and gives back text or JSON. It gets
-   no tools, and it keeps no session.
+1. Add its name to `BACKENDS`, its check to `available()` and its call to `run()`. It takes a prompt and a schema, and gives back text or JSON. It must not
+   be able to act on anything: Claude Code runs with its tools off, and Codex in its read-only sandbox. It keeps no session.
 2. Add the words for `--list` in both languages to the tables at the top.
 3. Add a stand-in test to `tests/cli/test_settings.py` that records the arguments and answers with fixed JSON.
 4. If the panel should find it by itself, add it to `apps/api/agent.py`.
@@ -163,7 +163,8 @@ Drafting code does not change: prompts and schemas are the same for every backen
 
 1. **The panel.** Copy `apps/panel/static/i18n/ko.js` to `<lang>.js`. It is a table from the English words to yours. Add the language to `SUPPORTED` in
    `apps/panel/static/i18n.js` and load the file in `index.html`.
-2. **Messages.** The `MSG` tables in `offerowl`, `src/llm.py`, `src/resume.py`, `src/doctor.py` and `src/decide/cli.py`, and `LANGS` in `src/llm.py`.
+   Add it to the language buttons in `apps/panel/static/app.js`, to `set_settings` in `apps/api/app.py`, and to `LANGS` in `apps/api/tasks.py`.
+2. **Messages.** Every `MSG` table (`git grep -l "MSG = "` lists them), and `LANGS` in `src/llm.py`.
 3. **Documents.** Section names and date forms are in `src/resume_form.js` and `src/profile_loader.js`. Fonts for the script go in `fonts/`.
 4. **Interview kit.** `src/interview/i18n.py`.
 
@@ -171,7 +172,8 @@ Run `python3 -m unittest discover -s tests/cli` and `python3 tests/app/walk.py -
 
 ### Measure a decision model
 
-Add a backend to `src/decide/` with the shape of `laya.py` or `jev.py`, then run it on the same sets as the others:
+Add a backend to `src/decide/` with the shape of `laya.py` or `jev.py`, add its name to `BACKENDS` and its branch in `decide()` in
+`src/decide/__init__.py`, then run it on the same sets as the others:
 
 ```bash
 python3 tests/decide/evaluate.py --out /tmp/decide --backends rules,agent,<yours>

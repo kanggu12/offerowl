@@ -19,7 +19,7 @@ do about it ([5](#5-the-doctor)).
 
 - With the browser that is already on your PC: Microsoft Edge, Google Chrome or Chromium. The desktop app always works this way
   and carries everything else it needs. For the Python package, set `OFFEROWL_RENDERER=html`; it then also needs Node.js 22 or
-  newer, Pillow for Python, and poppler or `pip install "offerowl[pdf]"` to read PDFs. (`offerowl doctor` says which way is in use.)
+  newer, Pillow for Python, and poppler or pypdfium2 (`pipx inject offerowl pypdfium2`) to read PDFs. (`offerowl doctor` says which way is in use.)
 - In a Docker container, where LibreOffice and Chromium run. The container and the Helm chart carry them. For the Python package
   this is the default: install Docker on your PC (Docker Desktop on Windows and macOS, with WSL 2 on Windows; Docker Engine on
   Linux). The first build of that image takes several minutes.
@@ -163,7 +163,7 @@ port number on both sides (the panel answers only requests addressed to its own 
 kubectl --namespace offerowl port-forward svc/offerowl 8797:8797 8796:8796
 ```
 
-and open <http://127.0.0.1:8797>. The second port is the interview view that step 5 of the panel opens. `helm test offerowl
+and open <http://127.0.0.1:8797>. The second port is the search view that **Interview** opens in the panel. `helm test offerowl
 --namespace offerowl` asks the panel's health check through the Service.
 
 Put your settings in a file and pass it with `-f`. Every value is described in `deploy/helm/offerowl/values.yaml`:
@@ -225,15 +225,15 @@ The first time, the doctor lists the typesetting libraries as missing and prints
 Docker it runs `npm ci` in the typesetting container, with `OFFEROWL_RENDERER=html` it runs `npm ci` on your PC. It needs the
 network and is the only step that does. Run it once; run it again after an update if the doctor asks.
 
-`offerowl-app` starts the panel with an icon in the notification area (`pip install "offerowl[tray]"` adds the icon's
-libraries), `pip install "offerowl[pdf]"` adds PDFium for reading PDFs on a PC with no poppler, and `pip install "offerowl[checks]"`
-adds Playwright for the interview page checks.
+`offerowl-app` starts the panel with an icon in the notification area (`pipx inject offerowl pystray pillow` adds the icon's
+libraries), `pipx inject offerowl pypdfium2` adds PDFium for reading PDFs on a PC with no poppler, and `pipx inject offerowl playwright`
+adds Playwright for the interview page checks. In a virtual environment, `pip install` the same names.
 
 The package carries the engine as data: the commands, the panel, the prompts and styles, the fonts, the schemas and the
 example. `OFFEROWL_ENGINE_ROOT=<folder>` makes the command use the engine in a checkout instead.
 
-**Update.** `pipx upgrade offerowl`, or `pip install --upgrade offerowl` in the virtual environment, or the new wheel. Then run
-the doctor.
+**Update.** Take the new wheel from the Releases page: `pipx install --force ./offerowl-<version>-py3-none-any.whl`, or `pip install` it in
+the virtual environment. Then run the doctor.
 
 **Uninstall.** `pipx uninstall offerowl`, or delete the virtual environment. The engine's output and the typesetting libraries
 live inside it and go with it. Your files are in the data folder (section 1 lists it for each system) and stay until you

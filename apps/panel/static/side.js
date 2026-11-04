@@ -52,7 +52,7 @@ function inspEvidence() {                                                       
     cover || UI.editing ? null : h("div", { class: "ev-actions" },
       h("button", { class: "btn small", disabled: rec.locked || null, onclick: () => { UI.editing = true; render(); const f = document.querySelector('[data-key="sentence-edit"]'); if (f) f.focus(); }, text: t("Edit") }),
       h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel), text: busy ? t("Writing…") : t("Regenerate from the evidence") }),
-      h("button", { class: "btn small", "aria-pressed": rec.locked ? "true" : "false", onclick: () => act("/api/v1/sentences/lock", { sid: UI.sel, locked: !rec.locked, lang: docLang() }, rec.locked ? t("Unlocked.") : t("Locked: later drafts keep it.")) },
+      h("button", { class: "btn small", "aria-pressed": rec.locked ? "true" : "false", onclick: () => act("/api/v1/sentences/lock", { sid: UI.sel, locked: !rec.locked, lang: docLang() }, rec.locked ? t("Unlocked.") : t("Locked: Edit and Regenerate leave it alone.")) },
         icon("lock", 13), rec.locked ? t("Unlock") : t("Lock"))),
     cover ? null : sendNote(t("Regenerating sends this sentence's evidence to the agent.")),
     regen.state === "error" ? band(regen.error.code, { retry: () => regenerate(UI.sel) }) : null,

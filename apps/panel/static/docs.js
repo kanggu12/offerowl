@@ -266,8 +266,9 @@ function select(sid) {                                                          
   render();                                                                         // drawn
 }
 function selectNextBad() {                                                          // the first sentence without evidence
-  const m = resumeModel();                                                          // the resume
-  const sid = m && Object.keys(m.sentences).find((k) => m.sentences[k].state === "unsupported");  // the first one
+  const cov = UI.doc === "cover" ? coverModel() : null, m = resumeModel();          // the letter when it is on screen, else the resume
+  const sid = cov && cov.paragraphs ? ((cov.paragraphs.flatMap((p) => p.sentences).find((s) => s.state === "unsupported") || {}).sid)  // the letter's first one
+    : m && Object.keys(m.sentences).find((k) => m.sentences[k].state === "unsupported");  // the resume's first one
   if (sid) { select(sid); const el = document.querySelector(`[data-sid="${CSS.escape(sid)}"]`); if (el) el.scrollIntoView({ block: "center" }); }
 }
 async function makePdfs() {                                                         // the typeset PDFs of the job in view

@@ -112,7 +112,7 @@ version is read from the folder named after it next to the program.
 | Node.js | `resume_form.js`, `deck_slides.js` and `cover_form.js` write the DOCX and the deck page | the build stops and names Node.js |
 | Python with Pillow | `overview_figures.py` draws the timeline and the hierarchy figures | the build stops and names Pillow |
 | `node_modules` | the docx package (`OFFEROWL_NET=1 ./run.sh npm ci` once) | the build stops and names the libraries |
-| A PDF reader: poppler, or pypdfium2 (`pip install "offerowl[pdf]"`; the desktop app carries it) | the document check, the page previews and the self-test read the PDF (`src/pdftools.py`) | the check cannot run on that PC |
+| A PDF reader: poppler, or pypdfium2 (`pipx inject offerowl pypdfium2`; the desktop app carries it) | the document check, the page previews and the self-test read the PDF (`src/pdftools.py`) | the check cannot run on that PC |
 
 `render.py doctor` (and `resume.renderers()` from Python) reports all of these for both renderers.
 

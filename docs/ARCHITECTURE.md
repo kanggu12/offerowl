@@ -7,7 +7,7 @@ This page says how Offerowl is built and why. To use it, read the [user guide](R
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagram-pieces-dark.svg">
-  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend only pieces of evidence and the posting, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="assets/diagram-pieces-light.svg">
+  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend the text of the files you add, the posting and the evidence of the part being written, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="assets/diagram-pieces-light.svg">
 </picture>
 
 One local server does the work. The panel is a page in your browser that talks to it. The AI backend is a program or a
@@ -28,7 +28,7 @@ files.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagram-sentence-dark.svg">
-  <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported. A sentence you locked skips the draft and keeps your words" src="assets/diagram-sentence-light.svg">
+  <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported" src="assets/diagram-sentence-light.svg">
 </picture>
 
 1. **Evidence.** `src/ingest.py` turns files into text (PDF, DOCX, PPTX, images through OCR) and asks the backend for fact
@@ -36,6 +36,8 @@ files.
    the rest, and only kept facts reach the profile.
 2. **Draft.** `src/write_resume.py`, `src/cover.py`, `src/interview/draft.py` and `src/figure_draft.py` ask for typed JSON
    whose sentences cite evidence ids. A model never sees more than a step needs, and every call goes through `src/llm.py`.
+   The panel calls the cover letter's, the scripts' and one sentence's drafting. Its resume starts from the kept facts; a whole
+   resume draft runs from `offerowl draft write` for now.
 3. **Fact check.** `src/factcheck.py` compares each sentence with the evidence it cites: numbers and counted words, names,
    tools, and how strongly it states the person's part. A sentence that fails gets one repair call from the same evidence,
    and is dropped if it still fails.
@@ -47,7 +49,7 @@ files.
 7. **Export.** The PDF and the DOCX. A sentence with no evidence blocks the export. "Lock when submitted" keeps exact copies
    with their hashes.
 
-A locked sentence skips the draft, so a sentence you settled on stays as it is.
+A locked sentence keeps its words in the panel: Edit and Regenerate are refused until it is unlocked.
 
 ## The modules
 
@@ -97,6 +99,7 @@ wherever `OFFEROWL_DATA_DIR` points):
 | `workspace/profile/` | `profile.json` built from the confirmed facts, `evidence.json` (which facts each part rests on), your own details |
 | `workspace/sources/` | The files you added, the fact candidates, what you kept or dropped, your edits and locked sentences |
 | `workspace/jobs/<job>/` | `posting.md`, the plan, the card and its reminders, each edition's PDFs and checks, the interview kit, and frozen copies with hashes when you submit |
+| `workspace/out/interview/<job>/` | The question map, the drafted scripts and the practice sessions |
 | `workspace/.history/` | The last 50 undo steps |
 | `logs/` | Each log capped in size, with one older file kept |
 | `settings.json` | The language, the theme and the agent |
@@ -110,8 +113,8 @@ wherever `OFFEROWL_DATA_DIR` points):
    sentences are separate steps, and why a sentence cites ids rather than free text.
 3. **Rules first, models where only a model can.** Typesetting, the fact check, the layout checks, search and the fit by words need
    no model. So Offerowl stays useful with no AI at all, and its checks cannot be talked out of a result.
-4. **Local first.** Profiles, sources and outputs stay on the PC. The panel listens on 127.0.0.1, and every action that sends
-   something says so.
+4. **Local first.** Profiles, sources and outputs stay on the PC. The panel is open to that PC only, and with an agent on, every
+   action that sends something says so.
 5. **No terminal for normal use.** The first run asks for no path, key or command. The command line stays for automation and
    tests.
 6. **One design language.** Paper cards on a dotted desk, the red margin, the highlighter, glass status cards, Pretendard, light

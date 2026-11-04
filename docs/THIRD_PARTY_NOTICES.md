@@ -42,8 +42,8 @@ The logo's letters are outlines of Instrument Sans (SIL Open Font License 1.1).
 | xml | 1.0.1 | MIT |
 | xml-js | 1.6.11 | MIT |
 
-Only `docx`, `lucide-static` and `opentype.js` are asked for directly; the others come with them. `@types/node` and `undici-types` are
-installed for editors and are left out of the app.
+Only `docx`, `lucide-static` and `opentype.js` are asked for directly; the others come with them. `@types/node` and `undici-types` come
+with `docx` and are left out of the app.
 
 ## In the desktop app
 
@@ -54,11 +54,13 @@ installed for editors and are left out of the app.
 | PyInstaller's bootloader | as built | GPL 2.0 with the bootloader exception, which allows this use | https://pyinstaller.org |
 | Pillow | pinned in `apps/desktop/requirements-build.txt` | MIT-CMU | https://python-pillow.org |
 | pystray | pinned in `apps/desktop/requirements-build.txt` | LGPL 3.0 | https://github.com/moses-palmer/pystray |
+| six | comes with pystray | MIT | https://github.com/benjaminp/six |
+| python-xlib, on Linux | comes with pystray | LGPL 2.1 or later | https://github.com/python-xlib/python-xlib |
 | pypdfium2, with PDFium | pinned in `apps/desktop/requirements-build.txt` | Apache 2.0 or BSD-3-Clause; PDFium is BSD-3-Clause and Apache 2.0 | https://github.com/pypdfium2-team/pypdfium2 |
 
 ## In the container images
 
-The images add the packages of Debian's `node:22-bookworm-slim` base and these, each under its own license: LibreOffice Writer (MPL 2.0),
+The images add the packages of Debian's `node:22-bookworm-slim` base and these, each under its own license: tini (MIT), LibreOffice Writer (MPL 2.0),
 Chromium (BSD-3-Clause and others), Poppler (GPL 2.0 or 3.0), Tesseract OCR (Apache 2.0), Pillow, pikepdf (MPL 2.0), and the Nanum,
 TeX Gyre and Carlito fonts (SIL Open Font License 1.1, GUST Font License). Offerowl starts these programs and does not link to them.
 

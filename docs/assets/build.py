@@ -243,7 +243,7 @@ def diagram_pieces() -> Fig:
     """Your files and the panel; the Offerowl server; the one AI backend; the documents."""
     f = Fig(900, 392, "Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, "
                       "keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from "
-                      "that evidence, typesets and checks. It sends the AI backend only pieces of evidence and the posting, and gives "
+                      "that evidence, typesets and checks. It sends the AI backend the text of the files you add, the posting and the evidence of the part being written, and gives "
                       "back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC")
     f.box(0, 18, 170, 92, "Your files", ["old resumes, portfolios, notes, reports"])
     f.box(0, 214, 170, 112, "Panel", ["in your browser: confirm facts, add a job, edit any sentence"])
@@ -256,7 +256,7 @@ def diagram_pieces() -> Fig:
     f.arrow([(170.5, 64), (249, 64)], color="blue", label="your files", label_xy=(210, 56), label_box=(173, 247))
     f.arrow([(170.5, 250), (249, 250)], color="blue", label="your edits", label_xy=(210, 242), label_box=(173, 247))
     f.arrow([(249.5, 292), (171.5, 292)], color="blue", label=["evidence of", "a sentence"], label_xy=(210, 309), label_box=(173, 247))
-    f.arrow([(450.5, 152), (529, 152)], color="orange", label=["evidence,", "the posting"], label_xy=(490, 127), label_box=(453, 527))
+    f.arrow([(450.5, 152), (529, 152)], color="orange", label=["file text,", "evidence,", "the posting"], label_xy=(490, 113), label_box=(453, 527))
     f.arrow([(529.5, 200), (451.5, 200)], color="orange", label=["drafts", "citing it"], label_xy=(490, 217), label_box=(453, 527))
     f.path("M450.5,51 H745 V285", stroke="blue", sw=1.6, extra='stroke-linejoin="round"')  # the trunk the four branches leave from
     for i in range(4):  # the trunk to each document
@@ -268,34 +268,32 @@ def diagram_pieces() -> Fig:
 
 
 def diagram_sentence() -> Fig:
-    """How one sentence is made, from the evidence to the export, with the stopped branch and the lock."""
-    f = Fig(900, 404, "How one sentence is made. A fact you confirmed carries the source's own words. The AI backend drafts "
+    """How one sentence is made, from the evidence to the export, with the stopped branch."""
+    f = Fig(900, 378, "How one sentence is made. A fact you confirmed carries the source's own words. The AI backend drafts "
                       "the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim "
                       "against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped "
                       "if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then "
-                      "it can be exported. A sentence you locked skips the draft and keeps your words")
-    f.box(0, 44, 180, 104, "Evidence", ["a fact you confirmed, with the source's own words"], color="gold", hl_title=True)
-    f.box(240, 44, 180, 104, "Draft", ["the AI backend writes from the evidence and cites its ids"], color="orange")
-    f.box(480, 44, 180, 104, "Fact check", ["numbers, names, tools and claim strength"])
-    f.box(720, 44, 180, 104, "Style pack", ["banned words and patterns, lengths, highlights"])
-    f.box(480, 188, 180, 64, "Stopped", ["one rewrite, else dropped"], color="red", size=14, sub=12)
-    f.box(720, 296, 180, 92, "Render", ["DOCX and PDF from one layout"])
-    f.box(480, 296, 180, 92, "Layout checks", ["page fill, line ends, overflow"])
-    f.box(240, 296, 180, 92, "Export", ["the PDF and DOCX you send"], color="blue")
-    f.arrow([(180.5, 96), (239, 96)], color="orange", label="sent", label_xy=(210, 88), label_box=(183, 237))
-    f.arrow([(420.5, 96), (479, 96)], color="arrow", label="draft", label_xy=(450, 88), label_box=(423, 477))
-    f.arrow([(660.5, 96), (719, 96)], color="arrow", label="passes", label_xy=(690, 88), label_box=(663, 717))
-    f.arrow([(810, 148.5), (810, 295)], color="arrow", label="passes", label_xy=(818, 226), label_anchor="start", label_box=(818, 900))
-    f.arrow([(719.5, 342), (661, 342)], color="arrow")
-    f.arrow([(479.5, 342), (421, 342)], color="arrow", label="passes", label_xy=(450, 334), label_box=(423, 477))
-    f.arrow([(90, 43.5), (90, 18), (560, 18), (560, 43)], color="arrow")  # the lock's way past the draft
-    f.text(325, 13, "a locked sentence skips the draft", size=12, anchor="middle", box=(100, 550))
-    f.arrow([(570, 148.5), (570, 187)], color="red", label="fails", label_xy=(578, 172), label_anchor="start", label_box=(578, 660))
-    f.arrow([(479.5, 220), (330, 220), (330, 149)], color="red", label="rewrite", label_xy=(338, 212), label_anchor="start", label_box=(338, 476))
-    f.legend(0, 296, [LEGEND_EV], right=200)  # the legend in the empty corner, one entry a line
-    f.legend(0, 318, [LEGEND_AI], right=200)
-    f.legend(0, 340, [LEGEND_STOP], right=200)
-    f.legend(0, 362, [LEGEND_PC], right=200)
+                      "it can be exported")
+    f.box(0, 18, 180, 104, "Evidence", ["a fact you confirmed, with the source's own words"], color="gold", hl_title=True)
+    f.box(240, 18, 180, 104, "Draft", ["the AI backend writes from the evidence and cites its ids"], color="orange")
+    f.box(480, 18, 180, 104, "Fact check", ["numbers, names, tools and claim strength"])
+    f.box(720, 18, 180, 104, "Style pack", ["banned words and patterns, lengths, highlights"])
+    f.box(480, 162, 180, 64, "Stopped", ["one rewrite, else dropped"], color="red", size=14, sub=12)
+    f.box(720, 270, 180, 92, "Render", ["DOCX and PDF from one layout"])
+    f.box(480, 270, 180, 92, "Layout checks", ["page fill, line ends, overflow"])
+    f.box(240, 270, 180, 92, "Export", ["the PDF and DOCX you send"], color="blue")
+    f.arrow([(180.5, 70), (239, 70)], color="orange", label="sent", label_xy=(210, 62), label_box=(183, 237))
+    f.arrow([(420.5, 70), (479, 70)], color="arrow", label="draft", label_xy=(450, 62), label_box=(423, 477))
+    f.arrow([(660.5, 70), (719, 70)], color="arrow", label="passes", label_xy=(690, 62), label_box=(663, 717))
+    f.arrow([(810, 122.5), (810, 269)], color="arrow", label="passes", label_xy=(818, 200), label_anchor="start", label_box=(818, 900))
+    f.arrow([(719.5, 316), (661, 316)], color="arrow")
+    f.arrow([(479.5, 316), (421, 316)], color="arrow", label="passes", label_xy=(450, 308), label_box=(423, 477))
+    f.arrow([(570, 122.5), (570, 161)], color="red", label="fails", label_xy=(578, 146), label_anchor="start", label_box=(578, 660))
+    f.arrow([(479.5, 194), (330, 194), (330, 123)], color="red", label="rewrite", label_xy=(338, 186), label_anchor="start", label_box=(338, 476))
+    f.legend(0, 270, [LEGEND_EV], right=200)  # the legend in the empty corner, one entry a line
+    f.legend(0, 292, [LEGEND_AI], right=200)
+    f.legend(0, 314, [LEGEND_STOP], right=200)
+    f.legend(0, 336, [LEGEND_PC], right=200)
     return f
 
 

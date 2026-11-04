@@ -57,7 +57,8 @@ sentence means, so read what it writes: the panel shows each sentence with its e
 </picture>
 
 <sub>Measured on the fictional example by `tools/measure.py`, on one PC, typesetting in the container. Drafts replay one
-recorded run of the AI backend, so anyone can get the same counts. Timings change a little from run to run.</sub>
+recorded run of the AI backend, so anyone can get the same counts. The resume's drafts come from `offerowl draft write`. Timings
+change a little from run to run.</sub>
 
 Most AI writing tools ask you to trust the result. Offerowl makes each sentence show where it came from, and it stops the
 ones whose evidence does not hold.
@@ -67,9 +68,9 @@ ones whose evidence does not hold.
   <img alt="Texts drafted for the fictional example, by task. Resume: 136 texts, 120 passed as written, 16 stopped and rewritten from the same evidence, 0 dropped. Cover letter: 19 sentences, 0 stopped. Interview scenes: 6, 0 stopped. Why: 12 for a name the cited evidence lacks, 4 for a number the cited evidence lacks, 0 for a tool the profile does not show, 0 for a claim stronger than the evidence, 0 for wording the style pack bans" src="docs/assets/chart-factcheck-light.svg">
 </picture>
 
-- **Every sentence has a source.** Click a sentence on the canvas to see the source's own words and the file they came
-  from. Edit it, regenerate it from that evidence, or lock it so later drafts keep it. A sentence with no evidence is
-  marked, and it cannot be exported.
+- **Every sentence has a source.** Click a sentence of the resume or the letter on the canvas to see the source's own
+  words and the file they came from. A resume sentence can be edited, regenerated from that evidence, or locked against
+  both. A sentence with no evidence is marked, and it cannot be exported.
 - **Checked at both ends.** A fact candidate whose quote is not in its file is dropped when it is read. Before a document
   reaches you, every number, name and tool must be in the evidence the sentence cites, and "led" cannot stand where the
   evidence says "helped".
@@ -81,11 +82,11 @@ ones whose evidence does not hold.
 - **Uses the agent you already have.** Claude Code and Codex run through their own CLI and your sign-in, so no API key is
   needed. A local OpenAI-compatible server works too. One backend writes everything, and with none you still get
   typesetting, checks, search and the tracker.
-- **Local first.** The panel listens on 127.0.0.1. Your files stay on your PC, and every action that sends something to
-  the agent says so in orange.
+- **Local first.** The panel is open to your own PC only. Your files stay on it, and with an agent on, every action that
+  sends something says so.
 - **No terminal needed, and ready for a server.** One file for Windows, macOS and Linux, plus a container and a Helm chart
   from the same code.
-- **Open source.** MIT licensed, and CI runs the test suite on every push.
+- **Open source.** MIT licensed, and CI runs the test suite on pushes to main and on pull requests.
 
 ## Quick start
 
@@ -159,16 +160,21 @@ JSON Resume files go in and come out, so you can bring your data with you and ta
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-pieces-dark.svg">
-  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend only pieces of evidence and the posting, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="docs/assets/diagram-pieces-light.svg">
+  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend the text of the files you add, the posting and the evidence of the part being written, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="docs/assets/diagram-pieces-light.svg">
 </picture>
 
-Your files and the panel talk to one local server. It sends the evidence and the posting to the one AI backend you chose,
-and takes back drafts that cite that evidence. Every sentence then goes the same way:
+Your files and the panel talk to one local server. It sends the one AI backend you chose the text of the files you add, the
+posting and the evidence of the part being written, and takes back fact candidates and drafts that cite that evidence. A
+drafted sentence then goes this way:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-sentence-dark.svg">
-  <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported. A sentence you locked skips the draft and keeps your words" src="docs/assets/diagram-sentence-light.svg">
+  <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported" src="docs/assets/diagram-sentence-light.svg">
 </picture>
+
+In the panel, this is the way of the cover letter, the interview scripts and **Regenerate**. The panel's resume starts from the
+sentences of the facts you kept, so they are your own words. A whole new resume draft goes this way too, and for now it runs from
+the command line (`offerowl draft write`).
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the modules, the data and the reasons behind the design.
 
@@ -233,10 +239,15 @@ only decide, and none has passed yet.
 
 ## Privacy
 
-Your files, your profile and your documents stay in a folder on your PC. With an agent on, the text of a file you add and
-the evidence of the sentence or part being written go to it (to Anthropic for Claude Code, to OpenAI for Codex, nowhere
-for a local server). The panel marks each action that sends something, and marks the rest as staying on this PC. Offerowl
-sends no telemetry, and the panel has no login, so it listens on 127.0.0.1 only.
+Your files, your profile and your documents stay in a folder on your PC. With an agent on, these go to it: the text of a file you add; the posting, your skill groups and project titles when you
+tailor a job; the evidence of the sentence or part being written; your whole profile when you ask for the English edition;
+and, in practice, your answers. They go to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a
+local model. Adding a job and making PDFs send
+nothing. With an agent on, the panel marks each action that sends something, and practice says so beside its agent switch.
+Offerowl sends no telemetry.
+
+The panel has no login, so it is open to your own PC only: the app and the Python package listen on 127.0.0.1, the compose file
+publishes its ports on 127.0.0.1, and the Helm chart's Service stays inside the cluster until you forward it.
 
 ## Documentation
 

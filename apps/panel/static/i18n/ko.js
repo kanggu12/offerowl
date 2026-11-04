@@ -80,7 +80,7 @@ CATALOGS.ko = {
   "Sentences": "문장", "Edited by you": "직접 고침", "Locked": "잠금", "Without evidence": "근거 없음", "{n}: show the first": "{n}개, 첫 문장 보기",
   "As your evidence says": "근거 그대로", "Your own words": "직접 쓴 말", "Edited, still within the evidence": "고쳤지만 근거 안에 있음", "No evidence for this": "근거 없음",
   "New words": "새 문장", "To highlight a phrase, put two equals signs before it and after it. A number, tool or name that the evidence does not have stops the export.": "강조할 구절은 앞뒤에 등호를 두 개씩 붙이세요. 근거에 없는 숫자, 도구, 이름이 들어가면 내보낼 수 없습니다.",
-  "Writing…": "쓰는 중…", "Regenerate from the evidence": "근거로 다시 쓰기", "Unlocked.": "잠금을 풀었습니다.", "Locked: later drafts keep it.": "잠갔습니다. 다음 초안에서도 그대로 둡니다.",
+  "Writing…": "쓰는 중…", "Regenerate from the evidence": "근거로 다시 쓰기", "Unlocked.": "잠금을 풀었습니다.", "Locked: Edit and Regenerate leave it alone.": "잠갔습니다. 풀기 전까지 고치거나 다시 쓸 수 없습니다.",
   "Unlock": "잠금 풀기", "Lock": "잠그기", "Regenerating sends this sentence's evidence to the agent.": "다시 쓰기는 이 문장의 근거를 에이전트로 보냅니다.",
   "You wrote this in Your details.": "내 정보에 직접 쓴 말입니다.",
   "No fact backs this sentence. Edit it to say what your evidence says, regenerate it, or add the fact to your profile.": "이 문장을 받치는 사실이 없습니다. 근거대로 고치거나, 다시 쓰거나, 프로필에 사실을 넣으세요.",

@@ -9,7 +9,7 @@ checkout, and pass the arguments and the exit code through.
 Two commands are started here and not by the launcher:
 - `doctor` runs src/doctor.py directly, so it works with every version of the launcher;
 - `offerowl-app` runs apps/desktop/app.py (the panel with an icon in the notification area; pip install
-  "offerowl[tray]" adds the icon's libraries).
+  pystray and Pillow add the icon's libraries).
 
 OFFEROWL_ENGINE_ROOT names another engine folder (a checkout); it is how a developer tries a change with the installed
 command. An editable install (pip install -e .) needs no setting: the engine is then the checkout the package sits in.

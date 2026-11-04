@@ -89,7 +89,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/facts/add` | `{kind, org, period, title, statement}` | A fact typed by the person |
 | `/api/v1/details` | `{fields: {name, email, ...}}` | The person's own fields. Typing in one field is one undo step per pause |
 | `/api/v1/sentences/edit` | `{sid, text, lang}` | A sentence's new words, written into the fact it rests on. The answer's `sentence.state` says whether the evidence still covers it |
-| `/api/v1/sentences/lock` | `{sid, locked, lang}` | Locks a sentence so later drafts keep it, or unlocks it |
+| `/api/v1/sentences/lock` | `{sid, locked, lang}` | Locks a sentence against Edit and Regenerate, or unlocks it |
 | `/api/v1/sentences/regenerate` | `{sid, lang}` | New words from the sentence's evidence alone, from the agent and checked like every draft (task `regen:<sid>`) |
 | `/api/v1/undo` | `{}` | Takes back the last change |
 | `/api/v1/history/undo` | `{steps: n}` | Takes back the last n changes |

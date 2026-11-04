@@ -1,71 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 906 410" width="906" height="410" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported. A sentence you locked skips the draft and keeps your words">
-<rect x="0.0" y="44.0" width="180.0" height="104.0" rx="10" fill="#151b23" stroke="#d4a72c" stroke-width="2"/>
-<rect x="12.0" y="69.7" width="69.8" height="6.3" rx="4" fill="rgba(236,178,46,.78)" transform="skewX(-12) translate(15.5 0)"/>
-<text x="14.0" y="73.0" font-size="15" font-weight="600" fill="#f0f6fc" data-box="14.0,166.0">Evidence</text>
-<text x="14.0" y="92.0" font-size="12.5" fill="#9198a1" data-box="14.0,166.0">a fact you confirmed,</text>
-<text x="14.0" y="109.5" font-size="12.5" fill="#9198a1" data-box="14.0,166.0">with the source&#x27;s own</text>
-<text x="14.0" y="127.0" font-size="12.5" fill="#9198a1" data-box="14.0,166.0">words</text>
-<rect x="240.0" y="44.0" width="180.0" height="104.0" rx="10" fill="#151b23" stroke="#d95926" stroke-width="2"/>
-<text x="254.0" y="73.0" font-size="15" font-weight="600" fill="#f0f6fc" data-box="254.0,406.0">Draft</text>
-<text x="254.0" y="92.0" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">the AI backend writes</text>
-<text x="254.0" y="109.5" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">from the evidence and</text>
-<text x="254.0" y="127.0" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">cites its ids</text>
-<rect x="480.0" y="44.0" width="180.0" height="104.0" rx="10" fill="#151b23" stroke="#3d444d" stroke-width="1"/>
-<text x="494.0" y="81.8" font-size="15" font-weight="600" fill="#f0f6fc" data-box="494.0,646.0">Fact check</text>
-<text x="494.0" y="100.8" font-size="12.5" fill="#9198a1" data-box="494.0,646.0">numbers, names, tools</text>
-<text x="494.0" y="118.3" font-size="12.5" fill="#9198a1" data-box="494.0,646.0">and claim strength</text>
-<rect x="720.0" y="44.0" width="180.0" height="104.0" rx="10" fill="#151b23" stroke="#3d444d" stroke-width="1"/>
-<text x="734.0" y="73.0" font-size="15" font-weight="600" fill="#f0f6fc" data-box="734.0,886.0">Style pack</text>
-<text x="734.0" y="92.0" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">banned words and</text>
-<text x="734.0" y="109.5" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">patterns, lengths,</text>
-<text x="734.0" y="127.0" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">highlights</text>
-<rect x="480.0" y="188.0" width="180.0" height="64.0" rx="10" fill="#151b23" stroke="#ff8a8a" stroke-width="2"/>
-<text x="494.0" y="214.8" font-size="14" font-weight="600" fill="#f0f6fc" data-box="494.0,646.0">Stopped</text>
-<text x="494.0" y="232.6" font-size="12" fill="#9198a1" data-box="494.0,646.0">one rewrite, else dropped</text>
-<rect x="720.0" y="296.0" width="180.0" height="92.0" rx="10" fill="#151b23" stroke="#3d444d" stroke-width="1"/>
-<text x="734.0" y="327.8" font-size="15" font-weight="600" fill="#f0f6fc" data-box="734.0,886.0">Render</text>
-<text x="734.0" y="346.8" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">DOCX and PDF from one</text>
-<text x="734.0" y="364.3" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">layout</text>
-<rect x="480.0" y="296.0" width="180.0" height="92.0" rx="10" fill="#151b23" stroke="#3d444d" stroke-width="1"/>
-<text x="494.0" y="327.8" font-size="15" font-weight="600" fill="#f0f6fc" data-box="494.0,646.0">Layout checks</text>
-<text x="494.0" y="346.8" font-size="12.5" fill="#9198a1" data-box="494.0,646.0">page fill, line ends,</text>
-<text x="494.0" y="364.3" font-size="12.5" fill="#9198a1" data-box="494.0,646.0">overflow</text>
-<rect x="240.0" y="296.0" width="180.0" height="92.0" rx="10" fill="#151b23" stroke="#3987e5" stroke-width="2"/>
-<text x="254.0" y="327.8" font-size="15" font-weight="600" fill="#f0f6fc" data-box="254.0,406.0">Export</text>
-<text x="254.0" y="346.8" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">the PDF and DOCX you</text>
-<text x="254.0" y="364.3" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">send</text>
-<path d="M180.5,96.0 L231.5,96.0" fill="none" stroke="#d95926" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M239.0,96.0 L230.0,100.5 L230.0,91.5 Z" fill="#d95926"/>
-<text x="210.0" y="88.0" font-size="12" fill="#9198a1" text-anchor="middle" data-box="183.0,237.0">sent</text>
-<path d="M420.5,96.0 L471.5,96.0" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M479.0,96.0 L470.0,100.5 L470.0,91.5 Z" fill="#656c76"/>
-<text x="450.0" y="88.0" font-size="12" fill="#9198a1" text-anchor="middle" data-box="423.0,477.0">draft</text>
-<path d="M660.5,96.0 L711.5,96.0" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M719.0,96.0 L710.0,100.5 L710.0,91.5 Z" fill="#656c76"/>
-<text x="690.0" y="88.0" font-size="12" fill="#9198a1" text-anchor="middle" data-box="663.0,717.0">passes</text>
-<path d="M810.0,148.5 L810.0,287.5" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M810.0,295.0 L805.5,286.0 L814.5,286.0 Z" fill="#656c76"/>
-<text x="818.0" y="226.0" font-size="12" fill="#9198a1" data-box="818.0,900.0">passes</text>
-<path d="M719.5,342.0 L668.5,342.0" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M661.0,342.0 L670.0,337.5 L670.0,346.5 Z" fill="#656c76"/>
-<path d="M479.5,342.0 L428.5,342.0" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M421.0,342.0 L430.0,337.5 L430.0,346.5 Z" fill="#656c76"/>
-<text x="450.0" y="334.0" font-size="12" fill="#9198a1" text-anchor="middle" data-box="423.0,477.0">passes</text>
-<path d="M90.0,43.5 L90.0,18.0 L560.0,18.0 L560.0,35.5" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M560.0,43.0 L555.5,34.0 L564.5,34.0 Z" fill="#656c76"/>
-<text x="325.0" y="13.0" font-size="12" fill="#9198a1" text-anchor="middle" data-box="100.0,550.0">a locked sentence skips the draft</text>
-<path d="M570.0,148.5 L570.0,179.5" fill="none" stroke="#ff8a8a" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M570.0,187.0 L565.5,178.0 L574.5,178.0 Z" fill="#ff8a8a"/>
-<text x="578.0" y="172.0" font-size="12" fill="#9198a1" data-box="578.0,660.0">fails</text>
-<path d="M479.5,220.0 L330.0,220.0 L330.0,156.5" fill="none" stroke="#ff8a8a" stroke-width="1.6" stroke-linejoin="round"/>
-<path d="M330.0,149.0 L334.5,158.0 L325.5,158.0 Z" fill="#ff8a8a"/>
-<text x="338.0" y="212.0" font-size="12" fill="#9198a1" data-box="338.0,476.0">rewrite</text>
-<rect x="0.0" y="296.0" width="22.0" height="10.0" rx="3" fill="#151b23" stroke="#d4a72c" stroke-width="2"/>
-<text x="30.0" y="305.0" font-size="12" fill="#9198a1" data-box="30.0,200.0">the evidence</text>
-<rect x="0.0" y="318.0" width="22.0" height="10.0" rx="3" fill="#151b23" stroke="#d95926" stroke-width="2"/>
-<text x="30.0" y="327.0" font-size="12" fill="#9198a1" data-box="30.0,200.0">sent to the AI backend</text>
-<rect x="0.0" y="340.0" width="22.0" height="10.0" rx="3" fill="#151b23" stroke="#ff8a8a" stroke-width="2"/>
-<text x="30.0" y="349.0" font-size="12" fill="#9198a1" data-box="30.0,200.0">stopped by a check</text>
-<rect x="0.0" y="362.0" width="22.0" height="10.0" rx="3" fill="#151b23" stroke="#3987e5" stroke-width="2"/>
-<text x="30.0" y="371.0" font-size="12" fill="#9198a1" data-box="30.0,200.0">stays on your PC</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 906 384" width="906" height="384" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported">
+<rect x="0.0" y="18.0" width="180.0" height="104.0" rx="10" fill="#151b23" stroke="#d4a72c" stroke-width="2"/>
+<rect x="12.0" y="43.7" width="69.8" height="6.3" rx="4" fill="rgba(236,178,46,.78)" transform="skewX(-12) translate(10.0 0)"/>
+<text x="14.0" y="47.0" font-size="15" font-weight="600" fill="#f0f6fc" data-box="14.0,166.0">Evidence</text>
+<text x="14.0" y="66.0" font-size="12.5" fill="#9198a1" data-box="14.0,166.0">a fact you confirmed,</text>
+<text x="14.0" y="83.5" font-size="12.5" fill="#9198a1" data-box="14.0,166.0">with the source&#x27;s own</text>
+<text x="14.0" y="101.0" font-size="12.5" fill="#9198a1" data-box="14.0,166.0">words</text>
+<rect x="240.0" y="18.0" width="180.0" height="104.0" rx="10" fill="#151b23" stroke="#d95926" stroke-width="2"/>
+<text x="254.0" y="47.0" font-size="15" font-weight="600" fill="#f0f6fc" data-box="254.0,406.0">Draft</text>
+<text x="254.0" y="66.0" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">the AI backend writes</text>
+<text x="254.0" y="83.5" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">from the evidence and</text>
+<text x="254.0" y="101.0" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">cites its ids</text>
+<rect x="480.0" y="18.0" width="180.0" height="104.0" rx="10" fill="#151b23" stroke="#3d444d" stroke-width="1"/>
+<text x="494.0" y="55.8" font-size="15" font-weight="600" fill="#f0f6fc" data-box="494.0,646.0">Fact check</text>
+<text x="494.0" y="74.8" font-size="12.5" fill="#9198a1" data-box="494.0,646.0">numbers, names, tools</text>
+<text x="494.0" y="92.3" font-size="12.5" fill="#9198a1" data-box="494.0,646.0">and claim strength</text>
+<rect x="720.0" y="18.0" width="180.0" height="104.0" rx="10" fill="#151b23" stroke="#3d444d" stroke-width="1"/>
+<text x="734.0" y="47.0" font-size="15" font-weight="600" fill="#f0f6fc" data-box="734.0,886.0">Style pack</text>
+<text x="734.0" y="66.0" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">banned words and</text>
+<text x="734.0" y="83.5" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">patterns, lengths,</text>
+<text x="734.0" y="101.0" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">highlights</text>
+<rect x="480.0" y="162.0" width="180.0" height="64.0" rx="10" fill="#151b23" stroke="#ff8a8a" stroke-width="2"/>
+<text x="494.0" y="188.8" font-size="14" font-weight="600" fill="#f0f6fc" data-box="494.0,646.0">Stopped</text>
+<text x="494.0" y="206.6" font-size="12" fill="#9198a1" data-box="494.0,646.0">one rewrite, else dropped</text>
+<rect x="720.0" y="270.0" width="180.0" height="92.0" rx="10" fill="#151b23" stroke="#3d444d" stroke-width="1"/>
+<text x="734.0" y="301.8" font-size="15" font-weight="600" fill="#f0f6fc" data-box="734.0,886.0">Render</text>
+<text x="734.0" y="320.8" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">DOCX and PDF from one</text>
+<text x="734.0" y="338.3" font-size="12.5" fill="#9198a1" data-box="734.0,886.0">layout</text>
+<rect x="480.0" y="270.0" width="180.0" height="92.0" rx="10" fill="#151b23" stroke="#3d444d" stroke-width="1"/>
+<text x="494.0" y="301.8" font-size="15" font-weight="600" fill="#f0f6fc" data-box="494.0,646.0">Layout checks</text>
+<text x="494.0" y="320.8" font-size="12.5" fill="#9198a1" data-box="494.0,646.0">page fill, line ends,</text>
+<text x="494.0" y="338.3" font-size="12.5" fill="#9198a1" data-box="494.0,646.0">overflow</text>
+<rect x="240.0" y="270.0" width="180.0" height="92.0" rx="10" fill="#151b23" stroke="#3987e5" stroke-width="2"/>
+<text x="254.0" y="301.8" font-size="15" font-weight="600" fill="#f0f6fc" data-box="254.0,406.0">Export</text>
+<text x="254.0" y="320.8" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">the PDF and DOCX you</text>
+<text x="254.0" y="338.3" font-size="12.5" fill="#9198a1" data-box="254.0,406.0">send</text>
+<path d="M180.5,70.0 L231.5,70.0" fill="none" stroke="#d95926" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M239.0,70.0 L230.0,74.5 L230.0,65.5 Z" fill="#d95926"/>
+<text x="210.0" y="62.0" font-size="12" fill="#9198a1" text-anchor="middle" data-box="183.0,237.0">sent</text>
+<path d="M420.5,70.0 L471.5,70.0" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M479.0,70.0 L470.0,74.5 L470.0,65.5 Z" fill="#656c76"/>
+<text x="450.0" y="62.0" font-size="12" fill="#9198a1" text-anchor="middle" data-box="423.0,477.0">draft</text>
+<path d="M660.5,70.0 L711.5,70.0" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M719.0,70.0 L710.0,74.5 L710.0,65.5 Z" fill="#656c76"/>
+<text x="690.0" y="62.0" font-size="12" fill="#9198a1" text-anchor="middle" data-box="663.0,717.0">passes</text>
+<path d="M810.0,122.5 L810.0,261.5" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M810.0,269.0 L805.5,260.0 L814.5,260.0 Z" fill="#656c76"/>
+<text x="818.0" y="200.0" font-size="12" fill="#9198a1" data-box="818.0,900.0">passes</text>
+<path d="M719.5,316.0 L668.5,316.0" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M661.0,316.0 L670.0,311.5 L670.0,320.5 Z" fill="#656c76"/>
+<path d="M479.5,316.0 L428.5,316.0" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M421.0,316.0 L430.0,311.5 L430.0,320.5 Z" fill="#656c76"/>
+<text x="450.0" y="308.0" font-size="12" fill="#9198a1" text-anchor="middle" data-box="423.0,477.0">passes</text>
+<path d="M570.0,122.5 L570.0,153.5" fill="none" stroke="#ff8a8a" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M570.0,161.0 L565.5,152.0 L574.5,152.0 Z" fill="#ff8a8a"/>
+<text x="578.0" y="146.0" font-size="12" fill="#9198a1" data-box="578.0,660.0">fails</text>
+<path d="M479.5,194.0 L330.0,194.0 L330.0,130.5" fill="none" stroke="#ff8a8a" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M330.0,123.0 L334.5,132.0 L325.5,132.0 Z" fill="#ff8a8a"/>
+<text x="338.0" y="186.0" font-size="12" fill="#9198a1" data-box="338.0,476.0">rewrite</text>
+<rect x="0.0" y="270.0" width="22.0" height="10.0" rx="3" fill="#151b23" stroke="#d4a72c" stroke-width="2"/>
+<text x="30.0" y="279.0" font-size="12" fill="#9198a1" data-box="30.0,200.0">the evidence</text>
+<rect x="0.0" y="292.0" width="22.0" height="10.0" rx="3" fill="#151b23" stroke="#d95926" stroke-width="2"/>
+<text x="30.0" y="301.0" font-size="12" fill="#9198a1" data-box="30.0,200.0">sent to the AI backend</text>
+<rect x="0.0" y="314.0" width="22.0" height="10.0" rx="3" fill="#151b23" stroke="#ff8a8a" stroke-width="2"/>
+<text x="30.0" y="323.0" font-size="12" fill="#9198a1" data-box="30.0,200.0">stopped by a check</text>
+<rect x="0.0" y="336.0" width="22.0" height="10.0" rx="3" fill="#151b23" stroke="#3987e5" stroke-width="2"/>
+<text x="30.0" y="345.0" font-size="12" fill="#9198a1" data-box="30.0,200.0">stays on your PC</text>
 </svg>

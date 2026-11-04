@@ -16,9 +16,10 @@ Offerowl holds a person's career history and reads files and web pages they give
 
 - a web page, another program or another container that can talk to the panel or the interview view;
 - a file or a posting that makes the panel run script, reads a path outside the workspace, or fetches a private address;
-- text in a file or a posting that makes the AI backend do more than answer: the backends run with no tools;
+- text in a file or a posting that makes the AI backend do more than answer: Claude Code runs with its tools off, and Codex in its read-only sandbox;
 - a file or a sentence that leaves the PC in a way the [user guide](../docs/README.md#12-security-and-privacy) does not describe;
 - an agent login or a model server's key that can be read from outside the server, or that reaches a log.
 
-The panel listens on `127.0.0.1` only, and it has no login. Publishing its port to a network on purpose is outside what it is built to
-protect.
+The panel has no login. The app and the Python package listen on `127.0.0.1`. In the container and the pod it listens on every address
+inside its own network, and the compose file publishes its ports on `127.0.0.1` only; the Helm chart's Service stays inside the cluster.
+Publishing its port to a network on purpose is outside what it is built to protect.
