@@ -3,8 +3,7 @@
 Offerowl can typeset every document with the browser that is already on the PC: Edge on Windows, Chrome or Chromium
 anywhere, or the Chromium that Playwright downloads. It needs no Docker and no LibreOffice, so the desktop app can make
 documents on a PC that has neither. This page says how it works, what it needs, how it was checked against the container,
-and what still differs. It answers section 3 of [OVERHAUL.md](OVERHAUL.md) ("One renderer") and the open question of
-[DESIGN.md](DESIGN.md) ("Desktop app").
+and what still differs.
 
 ## Two renderers, one switch
 
@@ -140,8 +139,8 @@ Chromium.
   to the nearest line with the same text, because pdftotext's reading order across table columns depends on tiny
   position differences. Spaces are not compared: pdftotext splits letter-spaced text into words differently per
   producer.
-- **Pixels, strict:** the share of pixels whose grey value differs by more than 40 of 255 at 60 dpi, the metric of
-  [PARITY.md](PARITY.md). The rasters are aligned at the page's top-left corner and cropped to the common area: Chrome
+- **Pixels, strict:** the share of pixels whose grey value differs by more than 40 of 255 at 60 dpi, the metric the
+  parts test uses. The rasters are aligned at the page's top-left corner and cropped to the common area: Chrome
   prints A4 as 594.96pt wide and LibreOffice as 595.30pt, and stretching one onto the other instead shifts the right
   edge by a whole pixel.
 - **Pixels within one pixel:** a pixel counts only when no pixel within one pixel of it in the other image is that close,

@@ -42,7 +42,7 @@ The English edition is built from the `<name>.en.json` that `python3 src/resume.
 The overview figures (timeline, hierarchy) are drawn by `src/generic_figs.py` before the build, at a fixed size, in the deck's font and colours.
 
 Settings (job.json): `out`, `lang` (ko, en), `theme` (the name of a colour set), `skillsFocus` (the list of skill categories to put in the front layer), `competencyWeak`, `projectOrder` (the order of project ids), `motivation`, `photo`, `style` (the style pack `src/style/<name>.json`, default `default`), `maxPages` (the page limit of the resume, default 3). `python3 src/resume.py draft jd` proposes `skillsFocus`, `competencyWeak` and `projectOrder` from a job posting.
-A profile in the exporter's shape holds the ledger text (`body_md`) instead of sentences. The generic path reads it too (see [PARITY.md](PARITY.md)), but without the drafting step (`python3 src/draft.py write`, see [WRITING.md](WRITING.md)) the resume lists the ledger's project titles only.
+A profile in the exporter's shape holds the ledger text (`body_md`) instead of sentences. The generic path reads it too (see [PARTS.md](PARTS.md)), but without the drafting step (`python3 src/draft.py write`, see [WRITING.md](WRITING.md)) the resume lists the ledger's project titles only.
 
 Year and month are read as `2022.03`, `2022-03`, `2022/3`, `2022년 3월` or `2022`. An entry that cannot be read for a figure is left out of it and reported (the build continues).
 When a per-language field (`{ko, en}`) has no text in the language being built, the build stops (so nothing is dropped silently). For the English edition, `draft translate` fills in `en`.

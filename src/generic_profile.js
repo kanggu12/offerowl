@@ -5,7 +5,7 @@
 // It accepts two shapes of the same schema (resume-profile/0.1):
 //   1. the generic fields (docs/profile.schema.md "generic path fields": roles[].org, start, end, projects[].summary ...);
 //   2. the shape a ledger exporter writes (roles[].career.{start, end, ko, en}, education[].{ko, en}, service.{ko, en},
-//      sections[].body_md). Without this the generic path crashed on such a profile (2026-11-04 parity baseline).
+//      sections[].body_md). Without this the generic path crashed on such a profile.
 // Any text field may be a language pair { ko, en }; the loader picks the build language and stops when it is missing.
 //
 //   node src/generic_profile.js <profile.json> [ko|en]     prints the normalized profile as JSON (generic_figs.py reads it)

@@ -1,6 +1,6 @@
 """Where a job's interview kit lives, and the settings it carries.
 
-A workspace holds one person's material (see docs/DESIGN.md, "A user's workspace"):
+A workspace holds one person's material (see docs/ARCHITECTURE.md, "Your workspace"):
 
     profile/profile.json      the confirmed facts
     stories.md                behavioral stories, shared by every job

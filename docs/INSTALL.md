@@ -5,7 +5,7 @@ Offerowl runs on your own PC, in one of four ways. Pick the one that fits you; t
 
 | Way | For | You need | Section |
 |---|---|---|---|
-| The desktop app | people who never open a terminal; the panel without documents for now | the file for your system | [1](#1-the-desktop-app) |
+| The desktop app | people who never open a terminal | the file for your system, and Chrome or Edge for PDFs | [1](#1-the-desktop-app) |
 | A container | one PC or a home server, nothing else installed | Docker with Compose | [2](#2-a-container-docker-compose) |
 | A Helm chart | a Kubernetes cluster | Kubernetes 1.25 or newer, Helm 3.8 or newer | [3](#3-a-kubernetes-cluster-helm) |
 | A Python package | the command line, scripts, working on the code | Python 3.10 or newer | [4](#4-the-python-package) |
@@ -13,24 +13,19 @@ Offerowl runs on your own PC, in one of four ways. Pick the one that fits you; t
 Whichever you pick, run the doctor once. It checks what Offerowl needs and says, for each thing that is missing, what to
 do about it ([5](#5-the-doctor)).
 
-**Where the desktop app stands.** The one-file app runs the panel and the steps that need no typesetting. It cannot make
-documents yet, because the typesetting libraries are not inside the file and the app has no place to install them
-(docs/APP.md, "Open questions"). Until that changes, make documents with the container (section 2) or the Python package
-(section 4).
-
 ## What you need
 
 **Making documents.** The resume, the deck and the cover letter are typeset one of two ways:
 
-- By default in a Docker container, where LibreOffice and Chromium run. The container and the Helm chart carry them. For the
-  Python package, install Docker on your PC (Docker Desktop on Windows and macOS, with WSL 2 on Windows; Docker Engine on
+- With the browser that is already on your PC: Microsoft Edge, Google Chrome or Chromium. The desktop app always works this way
+  and carries everything else it needs. For the Python package, set `OFFEROWL_RENDERER=html`; it then also needs Node.js 22 or
+  newer and Pillow for Python. (`offerowl doctor` says which way is in use.)
+- In a Docker container, where LibreOffice and Chromium run. The container and the Helm chart carry them. For the Python package
+  this is the default: install Docker on your PC (Docker Desktop on Windows and macOS, with WSL 2 on Windows; Docker Engine on
   Linux). The first build of that image takes several minutes.
-- Or with the browser that is already on your PC and no Docker: set `OFFEROWL_RENDERER=html`. It needs Microsoft Edge, Google
-  Chrome or Chromium, Node.js 22 or newer, and Pillow for Python. (`offerowl doctor` says which way is in use.)
 
-Either way, the typesetting libraries are installed once, with the network (section 4 shows how). Without a way to typeset, the
-panel starts and you can add material, confirm facts and add jobs, but "Make PDFs" says that typesetting is missing. The desktop
-app carries neither way yet (see above).
+The Python package installs the typesetting libraries once, with the network (section 4 shows how). Without a way to typeset, the
+panel starts and you can add material, confirm facts and add jobs, but "Make PDFs" says that typesetting is missing.
 
 **The AI.** Optional. Offerowl uses one AI backend at a time (docs/USAGE.md, "The AI backend"):
 
@@ -55,8 +50,7 @@ model server or none.
 One file with its own Python, for Windows, macOS and Linux. It starts the panel, opens it in your browser and puts an icon in
 the notification area.
 
-1. Download the file for your system from the Releases page of the repository (replace `OWNER` with the account that
-   publishes the releases):
+1. Download the file for your system from the [Releases page](https://github.com/kanggu12/offerowl/releases):
 
    | System | File |
    |---|---|
@@ -70,7 +64,7 @@ the notification area.
 2. Check the download. The files are not code-signed yet. The release lists a SHA-256 for each in `SHA256SUMS`: in the
    download folder run `sha256sum -c --ignore-missing SHA256SUMS` (on Windows, compare `Get-FileHash Offerowl-windows-x64.exe`
    in PowerShell with its line). GitHub also records where each file was built:
-   `gh attestation verify Offerowl-linux-x64 --repo OWNER/offerowl`.
+   `gh attestation verify Offerowl-linux-x64 --repo kanggu12/offerowl`.
 3. Start it.
    - Windows: double-click `Offerowl-windows-x64.exe`. Windows may warn about an unknown publisher: choose **More info**, then
      **Run anyway**.
@@ -78,11 +72,11 @@ the notification area.
      `./Offerowl-macos-arm64`. (macOS refuses a file from the internet that is not signed; the second command says you trust it.)
    - Linux: `chmod +x Offerowl-linux-x64 && ./Offerowl-linux-x64`.
 4. The panel opens in your browser. The icon by the clock opens it again, opens the data folder, or quits. Sign in to Claude
-   Code or Codex first if you want the AI steps. Step 4 of the panel, making documents, is not available in the app yet (see the
-   top of this guide).
+   Code or Codex first if you want the AI steps. The first start unpacks the app's Node.js into the data folder, which takes a few
+   seconds and about 125 MB, and happens once.
 
 Options: `--no-browser`, `--no-tray` (a system with no notification area), `--port N`, and `--check` (starts a throwaway copy
-with a stand-in agent, reads one file, and stops). docs/APP.md describes the panel and the app.
+with a stand-in agent, reads one file, makes the example's documents, and stops). docs/APP.md describes the panel and the app.
 
 **Your files** are in the data folder: `%LOCALAPPDATA%\Offerowl` on Windows, `~/Library/Application Support/Offerowl` on
 macOS, `~/.local/share/offerowl` on Linux. It holds the settings, the workspace (your profile, jobs and documents) and the
@@ -105,10 +99,10 @@ docker compose -f deploy/docker/compose.yaml up -d --build
 ```
 
 Open <http://127.0.0.1:8797>. The first build downloads the tools and takes several minutes; after that it starts in seconds.
-To run a published image instead of building one, name it (replace `OWNER`, and use a version from the Releases page):
+To run a published image instead of building one, name it (use a version from the Releases page):
 
 ```bash
-OFFEROWL_APP_IMAGE=ghcr.io/OWNER/offerowl-app OFFEROWL_APP_TAG=0.1.0 \
+OFFEROWL_APP_IMAGE=ghcr.io/kanggu12/offerowl-app OFFEROWL_APP_TAG=0.1.0 \
   docker compose -f deploy/docker/compose.yaml up -d
 ```
 
@@ -146,10 +140,10 @@ removes the image.
 One pod with a volume for your files. You need a cluster (Kubernetes 1.25 or newer), `kubectl` and Helm 3.8 or newer, and a
 default storage class (or a claim you name).
 
-From the published chart (replace `OWNER`; the version is on the Releases page):
+From the published chart (the version is on the Releases page):
 
 ```bash
-helm install offerowl oci://ghcr.io/OWNER/charts/offerowl --version 0.1.0 \
+helm install offerowl oci://ghcr.io/kanggu12/charts/offerowl --version 0.1.0 \
   --namespace offerowl --create-namespace
 ```
 
@@ -199,7 +193,7 @@ resources:
   addressed to a host name it knows, and the chart gives it the Ingress hosts as `OFFEROWL_ALLOWED_HOSTS`. The interview view
   is reached by port-forward in any case.
 
-**Update.** `helm upgrade offerowl oci://ghcr.io/OWNER/charts/offerowl --version <new> --namespace offerowl` (or the checkout's
+**Update.** `helm upgrade offerowl oci://ghcr.io/kanggu12/charts/offerowl --version <new> --namespace offerowl` (or the checkout's
 path). The claim and your files stay.
 
 **Uninstall.** `helm uninstall offerowl --namespace offerowl`. To delete your files too:

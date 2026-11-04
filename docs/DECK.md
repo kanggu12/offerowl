@@ -1,7 +1,7 @@
 # The portfolio deck
 
-The deck is a 16:9 portfolio built from the same profile as the resume. With the job setting `"deck": "chapters"` it follows
-the reference structure:
+The deck is a 16:9 portfolio built from the same profile as the resume. With the job setting `"deck": "chapters"` it takes
+the chapter structure:
 
 - a cover with stat tiles, a career path and focus columns;
 - contents, and a career-at-a-glance slide;
@@ -223,41 +223,16 @@ python3 tests/deck/run.py --unit     # node and python only
   - card numbers, and no raw markup.
 
 
-## Measured against a hand-drawn deck
-
-A real profile was built through this path and compared slide by slide with its hand-drawn 32-slide deck. The figure data
-came from `figure_draft.py` and the profile's evidence, with nothing typed by hand:
-- seven model calls (six for proposals, one repair);
-- 44 proposals, of which 35 passed every check and went on the slides;
-- the first round flagged a count and a ratio that the evidence does not hold, and the repair call dropped both;
-- of the 9 left out, 2 were side figures on pages whose cards leave no room, 6 did not fit their frame even in their lightest
-  form, and 1 named a word the evidence lacks.
-
-| | Before the library | With the library | Hand-drawn deck |
-|---|---|---|---|
-| Slides | 29 | 32 | 32 |
-| A project over two slides, a research chapter | no | yes | yes |
-| Project slides with a figure | 4 of 20 | 22 of 22 | 22 of 22 |
-| Project slides with two or more figure parts | 0 | 18 of 22 | 22 of 22 |
-| Slides whose cards carry the numbers of figure parts | 0 | 19 | 12 |
-| Text labels in figures, per project slide | 2 | 29 | 71 |
-| Boxes in figures, per project slide | 1 | 20 | 80 |
-| Probe defects, English and Korean | 0, 0 | 0, 0 | 0, 0 |
-
-The structure now matches. The figures still carry about 40% of the hand-drawn labels and a quarter of the boxes. The drafting
-step chose pipelines and before/after structures far more often than the cluster grids, zoned architectures and measured
-charts a person draws.
-
 ## What still falls short
 
-- Hand-drawn figures are made for each project. They can include maps, protocol timing diagrams, screenshots and console
-  views, which no template draws. The library covers the common shapes (structure, flow, layout, time,
-  numbers), not every picture a project needs.
+- The library covers the common shapes (structure, flow, layout, time, numbers), not every picture a project needs. A map, a
+  protocol timing diagram, a screenshot or a console view is still a job for a person.
 - A template lays out what it is given; it does not choose the most telling view. That choice comes from the drafting step and
   the person reviewing it.
 - `audit()` approximates the browser's measures. The browser probe in the deck build is the final word.
 - **Density.** The fit step trades density for a clean drawing. It drops notes and panels rather than shrinking text below the
-  deck's 10 px floor.
+  deck's 10 px floor, and the drafting step chooses pipelines and before-and-after far more often than cluster grids, zoned
+  architectures and measured charts.
 - **Short figures.** A short main figure with nothing to pack beside it is centered in a tall frame, with paper above and
   below it.
 - **Figures that find no place.** A figure that fits neither the side column nor the main composite is listed in

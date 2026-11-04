@@ -199,22 +199,6 @@ On export a role's resume items become its highlights ("Title (period): summary"
 only project came from imported highlights gives them back as they were. Dates go out as `YYYY-MM`; a day is not kept,
 because the resume prints months.
 
-## Measured on a real profile
-
-A long ledger of 58 projects in five roles, written for one posting with a style pack
-(2026-11-04):
-
-- every part above in Korean and English: headline, introduction, 4 cards, 3 selected projects, 6 competencies, 5 company
-  lines, 18 items, 3 about sections, the motivation; 254 sentences, each linked to its evidence;
-- `draft check`: 0 fact flags and 0 claim flags; in the first round 27 texts failed (mostly names not in the cited
-  evidence, 2 claims stronger than their evidence) and the one repair call fixed all but one;
-- space per role within a few points of each role's tenure share, as in the person's own editions;
-- the cover letter on the drafted profile: 12 posting lines answered in order (including a compiler requirement that
-  a plan without the weak-line rule drops), 491 words, one page, every check passed; 2 calls.
-
-What it did not reach: the person's own choice of flagship projects, the density of the hand-tuned first page, and the
-narrative of the opening and the motivation.
-
 ## What the checks cannot see
 
 - Whether a sentence means what its evidence means. The checks compare numbers, names, tools and the strength of the

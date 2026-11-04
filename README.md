@@ -1,37 +1,270 @@
-# offerowl
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img alt="offerowl" src="docs/assets/logo-light.svg" width="380">
+  </picture>
+</p>
 
-**From one evidence-backed profile to a resume, a portfolio, a cover letter and an interview kit.**
+<p align="center">
+  <b>From one evidence-backed profile to a resume, a portfolio deck, a cover letter and an interview kit.</b><br>
+  It reads the files you already have, keeps only the facts you confirm, and checks every document against them.
+</p>
 
-Offerowl reads the material you already have (old resumes, portfolios, reports, notes), keeps only the facts you confirm,
-and builds every document of a job application from them: a resume, a 16:9 portfolio deck, a cover letter, and an
-interview kit with likely questions, dialogue scripts, a search view for your scripts and mock-interview practice.
-Every sentence points to the evidence it came from, and checks reject numbers and names that the evidence does not hold.
+<p align="center">
+  <a href="https://github.com/kanggu12/offerowl/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/kanggu12/offerowl/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/kanggu12/offerowl/releases"><img alt="Release" src="https://img.shields.io/github/v/release/kanggu12/offerowl?include_prereleases&sort=semver"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2a78d6.svg"></a>
+  <img alt="Runs on Windows, macOS and Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-555.svg">
+  <img alt="AI: Claude Code, Codex, a local model or none" src="https://img.shields.io/badge/AI-Claude%20Code%20%7C%20Codex%20%7C%20local%20%7C%20none-555.svg">
+  <img alt="Documents in Korean and English" src="https://img.shields.io/badge/documents-Korean%20%7C%20English-555.svg">
+</p>
 
-It runs on your own PC, and it uses the AI agent you are already signed in to (Claude Code or Codex) or a local model.
+<p align="center">
+  <a href="#quick-start">Quick start</a> |
+  <a href="#why-offerowl">Why Offerowl</a> |
+  <a href="#what-it-makes">What it makes</a> |
+  <a href="#how-it-compares">How it compares</a> |
+  <a href="docs/README.md">User guide</a> |
+  <a href="docs/ARCHITECTURE.md">Architecture</a> |
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-> Status: early. The engine has been used for real job applications; the plan to turn it into an app anyone can use
-> is in [docs/DESIGN.md](docs/DESIGN.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
-> Today it builds a resume and a deck from a profile file on the command line ([docs/USAGE.md](docs/USAGE.md)).
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-dark.png">
+    <img alt="The Offerowl panel: a resume on the canvas as it will print, one sentence selected, and on the right the source's own words that sentence rests on, with the file they came from" src="docs/assets/screenshot-light.png">
+  </picture>
+</p>
 
-## Usage
+Offerowl prepares the documents and the interview for the jobs you pick. Give it what you already have: old resumes,
+portfolios, reports, notes. It pulls out fact candidates, each with a quote from its source, and you confirm the ones
+that are true. For each job it then makes a resume, a 16:9 portfolio deck, a cover letter and an interview kit from those
+facts, and it checks them before you get them.
 
-You need Docker (the typesetting runs in a container), Python 3.10 or newer and bash (on Windows, WSL). For the AI
-steps, be signed in to Claude Code or Codex, or run a local model. Without one, building and checking still work and you
-fill in the facts yourself.
+It runs on your own PC and uses the AI agent you are already signed in to (Claude Code or Codex), a local model, or no AI
+at all. It does not search for jobs and it does not apply for you.
+
+## Before you send anything
+
+Offerowl checks numbers, names, tools and how strongly a sentence states your part. It cannot check everything a
+sentence means, so read what it writes: the panel shows each sentence with its evidence for that reason.
+
+## Why Offerowl
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.svg">
+  <img alt="4 documents from one profile; 98% sentences with evidence; 16 texts the check stopped; 1.8 s to the first resume" src="docs/assets/stats-light.svg">
+</picture>
+
+<sub>Measured on the fictional example by `tools/measure.py`, on one PC, typesetting in the container. Drafts replay one
+recorded run of the AI backend, so anyone can get the same counts. Timings change a little from run to run.</sub>
+
+Most AI writing tools ask you to trust the result. Offerowl makes each sentence show where it came from, and it stops the
+ones whose evidence does not hold.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/chart-factcheck-dark.svg">
+  <img alt="Texts drafted for the fictional example, by task. Resume: 136 texts, 120 passed as written, 16 stopped and rewritten from the same evidence, 0 dropped. Cover letter: 19 sentences, 0 stopped. Interview scenes: 6, 0 stopped. Why: 12 for a name the cited evidence lacks, 4 for a number the cited evidence lacks, 0 for a tool the profile does not show, 0 for a claim stronger than the evidence, 0 for wording the style pack bans" src="docs/assets/chart-factcheck-light.svg">
+</picture>
+
+- **Every sentence has a source.** Click a sentence on the canvas to see the source's own words and the file they came
+  from. Edit it, regenerate it from that evidence, or lock it so later drafts keep it. A sentence with no evidence is
+  marked, and it cannot be exported.
+- **Checked at both ends.** A fact candidate whose quote is not in its file is dropped when it is read. Before a document
+  reaches you, every number, name and tool must be in the evidence the sentence cites, and "led" cannot stand where the
+  evidence says "helped".
+- **Four documents, one set of facts.** The resume, the deck and the cover letter read the same profile, and the
+  interview audit compares each script with the resume and the portfolio you submitted.
+- **An interview kit from your own documents.** Likely questions from the posting, your resume, your portfolio and every
+  term you used. Dialogue scripts with a translation and speech marks, a search view over them, and spoken practice that
+  points out departures from your facts.
+- **Uses the agent you already have.** Claude Code and Codex run through their own CLI and your sign-in, so no API key is
+  needed. A local OpenAI-compatible server works too. One backend writes everything, and with none you still get
+  typesetting, checks, search and the tracker.
+- **Local first.** The panel listens on 127.0.0.1. Your files stay on your PC, and every action that sends something to
+  the agent says so in orange.
+- **No terminal needed, and ready for a server.** One file for Windows, macOS and Linux, plus a container and a Helm chart
+  from the same code.
+- **Open source.** MIT licensed, and CI runs the test suite on every push.
+
+## Quick start
+
+Pick one. They all open the same panel at <http://127.0.0.1:8797>.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-ways-dark.svg">
+  <img alt="Four ways to run Offerowl. The app is one file that starts the panel and its server on your PC and typesets with the browser you already have. The container runs the panel, the engine, the interview view and the typesetting tools together, with a volume for your files. The Helm chart runs the same in one pod with a volume claim, reached by a port-forward. The Python package gives the offerowl command and the panel, and typesets with Docker or with the browser already on your PC" src="docs/assets/diagram-ways-light.svg">
+</picture>
+
+### The app: no terminal
+
+No Docker, Python or Node.js needed. PDFs print with the Chrome or Edge you already have.
+
+1. Download the file for your system from the [latest release](https://github.com/kanggu12/offerowl/releases/latest):
+   `Offerowl-windows-x64.exe`, `Offerowl-macos-arm64`, `Offerowl-macos-x64` or `Offerowl-linux-x64`.
+2. Start it. Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**. On macOS and Linux,
+   [these two commands](docs/INSTALL.md#1-the-desktop-app) mark the file as a program first.
+3. The panel opens in your browser and walks you through five short steps. Drop your files, or choose **Try with an example
+   person**, and your first resume is on the screen.
+4. For the writing steps, sign in to [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or
+   [Codex](https://github.com/openai/codex) once. Offerowl finds it by itself and asks you to confirm with one click.
+
+### Docker
 
 ```bash
-OFFEROWL_NET=1 ./run.sh npm ci      # once: the typesetting libraries (the only step that needs the network)
-./offerowl selftest                 # build the fictional example end to end and check it
-./offerowl init ~/my-application    # copy the example profile and settings, then edit them
-./offerowl build ~/my-application/profile.json ~/my-application/job.json
-./offerowl --help                   # every command in plain words
+git clone https://github.com/kanggu12/offerowl && cd offerowl
+docker compose -f deploy/docker/compose.yaml up -d --build
 ```
 
-The commands are `init`, `ingest`, `draft`, `build`, `selftest` and `llm`, plus `cover`, `interview` and `panel` as
-those parts arrive (see [docs/ROADMAP.md](docs/ROADMAP.md)). One AI backend is used at a time: the Claude Code you are
-signed in to, else Codex, else none, or the one you name with `OFFEROWL_LLM`. The older `RESUME_*` setting names still
-work. The commands, the settings and the usual order of work are in [docs/USAGE.md](docs/USAGE.md).
+Open <http://127.0.0.1:8797>. The container carries the typesetting tools, and your files live in a volume.
 
-## Naming
+### Kubernetes
 
-The name is written in lowercase, `offerowl`, as a wordmark, a command and a package. In running text it is a noun: Offerowl.
+```bash
+helm install offerowl oci://ghcr.io/kanggu12/charts/offerowl --namespace offerowl --create-namespace
+kubectl --namespace offerowl port-forward svc/offerowl 8797:8797 8796:8796
+```
+
+One pod with a volume claim and a NetworkPolicy, under the `restricted` Pod Security level. The panel has no login, so the
+chart exposes nothing by itself.
+
+### Python
+
+```bash
+pipx install https://github.com/kanggu12/offerowl/releases/download/v0.1.0/offerowl-0.1.0-py3-none-any.whl
+offerowl doctor            # what this PC has, and how to fix what is missing
+offerowl panel --open
+```
+
+[docs/INSTALL.md](docs/INSTALL.md) has the details of each way, how to update and how to remove it.
+[docs/USAGE.md](docs/USAGE.md) has every command for scripts and automation.
+
+## What it makes
+
+<img alt="A resume page, two slides of a portfolio deck and a cover letter, made by Offerowl for the same fictional person" src="docs/assets/gallery.png">
+
+<sub>Typeset from the fictional person in `examples/`, with no edits to the pages.</sub>
+
+| Document | Formats | Checked by |
+|:---|:---|:---|
+| **Resume**, Korean and English | DOCX, PDF | fact check, claim strength, page fill, line ends, overflow |
+| **Portfolio deck**, 16:9, with figures drawn from data | PDF | overflow, overlap, arrow ends, small text, contrast |
+| **Cover letter**, the posting's duties in the posting's order | DOCX, PDF | fact check, no resume sentence repeated, one page |
+| **Interview kit**, a question map, scripts, search, practice, cue cards | a local page, PDF | scene form, grounded numbers and names, posting coverage, consistency with what you submitted |
+| **Application board**, dates, next steps and reminders | a local page, iCalendar | |
+
+JSON Resume files go in and come out, so you can bring your data with you and take it elsewhere.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-pieces-dark.svg">
+  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend only pieces of evidence and the posting, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="docs/assets/diagram-pieces-light.svg">
+</picture>
+
+Your files and the panel talk to one local server. It sends the evidence and the posting to the one AI backend you chose,
+and takes back drafts that cite that evidence. Every sentence then goes the same way:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-sentence-dark.svg">
+  <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported. A sentence you locked skips the draft and keeps your words" src="docs/assets/diagram-sentence-light.svg">
+</picture>
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the modules, the data and the reasons behind the design.
+
+## The interview kit
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-interview-dark.svg">
+  <img alt="The interview kit. The posting, the resume and the portfolio you sent, and your confirmed facts, give the question map: questions for each posting line, resume line, portfolio page and term, plus behavioral, company and opening questions. Each question gets a scene, a short dialogue in English with the Korean translation under each line and speech marks, drafted by the AI backend from your evidence and checked. Audits rate how well the scenes cover the posting and compare them with what you sent. The search view finds a scene by keyword on your PC, practice mode asks the questions and gives feedback, and cue cards print the scenes" src="docs/assets/diagram-interview-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-interview-dark.png">
+  <img alt="The kit's search view after typing a word from a question: the English script first with speech marks, stress and one key phrase, and the Korean translation in a note box under it" src="docs/assets/screenshot-interview-light.png">
+</picture>
+
+Type a word from the question and the scene comes up: the English first, the translation in a note under it, the
+interviewer dimmed. Breaths, sentence ends, stress and one key phrase are marked in each answer. The search runs in the
+page with no model.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/chart-interview-dark.svg">
+  <img alt="The example interview kit: search finds the right scene first 15 of 15 times and in the top three 15 of 15; cards with no defects 18 of 18 at 2560 by 1300, 18 of 18 at 1440 by 900, 18 of 18 at 390 by 844; the audit finds 2 of the answer key&#x27;s 3 findings by rules alone, with 25 lines flagged to read, and 3 of 3 with the AI consistency pass, with 26 flagged" src="docs/assets/chart-interview-light.svg">
+</picture>
+
+## How it compares
+
+Other tools find and triage jobs, or match one resume to one posting. Offerowl prepares the whole application for the jobs
+you pick. Tools listed are examples of each kind, as their own pages described them on 2026-11-04.
+
+| | Offerowl | Job search agents (career-ops) | Resume tailoring (Resume Matcher, Dossier) | Resume builders (Reactive Resume, RenderCV) | Interview practice apps (Yoodli, Final Round AI) |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| Resume and cover letter from one profile | yes | yes | yes | by hand | no |
+| A 16:9 portfolio deck from the same profile | yes | no | no | no | no |
+| Interview scripts with translation and speech marks | yes | prep notes | prep notes | no | no |
+| Search over your own scripts | yes | no | no | no | no |
+| Each sentence linked to its evidence | yes | no | no | no | no |
+| Fact candidates checked against their source on import | yes | no | no | no | no |
+| Numbers and names checked before a document comes out | yes | yes | stated as a rule | no | no |
+| An audit across resume, portfolio and interview answers | yes | partly | no | no | no |
+| Spoken practice | timer, transcript, your facts | text | no | no | yes, and more of it: video, many languages |
+| Finds and scores jobs for you | no, by design | yes | some | no | no |
+| Resume templates | 1 form, 3 colour sets | a few | 10 to 12 | 18 and more | no |
+| Your Claude Code or Codex sign-in | yes | yes | yes | no | no |
+| A local model | yes | yes | yes | yes | no |
+| Useful with no AI at all | yes | no | no | yes | no |
+| One-file app, no terminal | yes | no | no | no | closed apps |
+| Container and Helm chart | both | container | container | container | no |
+| License | MIT | MIT | Apache-2.0, AGPL-3.0 | MIT | closed |
+
+## Choosing the AI backend
+
+| `OFFEROWL_LLM` | Uses | Sign in |
+|:---|:---|:---|
+| `claude-code` (first choice when signed in) | the Claude Code CLI with this PC's login | `claude` once |
+| `codex` | the Codex CLI with this PC's login | `codex login` |
+| `openai-compat` | a server with an OpenAI-compatible address: Ollama, vLLM, LM Studio | `OFFEROWL_LLM_URL` and, when it asks for one, `OFFEROWL_LLM_KEY` |
+| `none` | no model: you fill in the facts, and building and checking still work | |
+
+The panel finds the agent by itself and has one switch to use it or not. One backend at a time writes everything a person
+reads. [docs/DECISIONS.md](docs/DECISIONS.md) measures whether a small local decision model could take over the steps that
+only decide, and none has passed yet.
+
+## Privacy
+
+Your files, your profile and your documents stay in a folder on your PC. With an agent on, the text of a file you add and
+the evidence of the sentence or part being written go to it (to Anthropic for Claude Code, to OpenAI for Codex, nowhere
+for a local server). The panel marks each action that sends something, and marks the rest as staying on this PC. Offerowl
+sends no telemetry, and the panel has no login, so it listens on 127.0.0.1 only.
+
+## Documentation
+
+- [User guide](docs/README.md): the panel from the first run to a finished application, with pictures.
+- [Installing](docs/INSTALL.md) and [the command line](docs/USAGE.md).
+- [Architecture](docs/ARCHITECTURE.md): the pieces, the modules, the data and the design decisions.
+- [The interview kit](docs/INTERVIEW.md), [the portfolio deck](docs/DECK.md), [cover letters](docs/COVER.md) and
+  [drafting from evidence](docs/WRITING.md).
+- [Resume and deck parts](docs/PARTS.md), [the profile format](docs/profile.schema.md), [the HTTP API](docs/API.md) and
+  [the renderer](docs/RENDER.md).
+- [Roadmap](docs/ROADMAP.md).
+
+The panel, the messages and the documents come in English and Korean. To add a language, see
+[Contributing](CONTRIBUTING.md#add-a-language).
+
+## Contributing
+
+You can work on most of Offerowl with no model and no account: the tests run with stand-in backends and fictional people.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md): how the pieces fit, the setup, the tests, and recipes for adding a theme, a
+figure, a check or an AI backend.
+
+```bash
+OFFEROWL_NET=1 ./run.sh npm ci     # the typesetting libraries, once
+./offerowl selftest                # build the fictional example end to end and check it
+python3 -m unittest discover -s tests/cli
+```
+
+## License
+
+MIT ([LICENSE](LICENSE)). The libraries, fonts and programs Offerowl uses are listed with their licenses in
+[THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md).

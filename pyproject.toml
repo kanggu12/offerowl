@@ -20,12 +20,14 @@ dynamic = ["version"]  # read from deploy/python/offerowl/__init__.py, so the ve
 description = "From one evidence-backed profile to a resume, a portfolio deck, a cover letter and an interview kit."
 readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "MIT" }
 dependencies = []  # the engine and the panel use only the standard library
 keywords = ["resume", "cover letter", "interview", "portfolio", "job application", "local-first"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Web Environment",
     "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",

@@ -1,6 +1,6 @@
 """The user's workspace on disk: where each file lives, safe writes, the undo history, the jobs and their board.
 
-The layout follows docs/DESIGN.md ("A user's workspace"):
+The layout is described in docs/ARCHITECTURE.md ("Your workspace"):
 
     profile/      profile.json (built from the confirmed facts), base.json (an imported profile), details.json
     sources/      the material added, materials.json, candidates.json, review.json, edits.json
@@ -83,7 +83,7 @@ class Workspace:
     def __init__(self, root: Path):
         self.root = Path(root)  # the workspace folder
         self.lock = threading.RLock()  # re-entrant: change() calls write helpers that also lock
-        for sub in ("profile", "sources", "jobs", "style", ".history"):  # the layout of docs/DESIGN.md
+        for sub in ("profile", "sources", "jobs", "style", ".history"):  # the layout of docs/ARCHITECTURE.md
             (self.root / sub).mkdir(parents=True, exist_ok=True)  # created on first use
 
     # ---------------------------------------------------------------- paths

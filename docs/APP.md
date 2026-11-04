@@ -1,9 +1,9 @@
 # The panel and the desktop app
 
 Offerowl's panel is the product: a local web page for people who never open a terminal. The desktop app starts it,
-opens it in the browser and keeps it running. Both follow docs/DESIGN.md (decisions 4 to 6, "Desktop app") and
-docs/OVERHAUL.md section 1. Everything the panel does goes through Offerowl's one HTTP API (docs/API.md); the page
-never runs a command.
+opens it in the browser and keeps it running. Everything the panel does goes through Offerowl's one HTTP API
+(docs/API.md); the page never runs a command. The [user guide](README.md) walks through the panel with pictures; this
+page is the reference.
 
 ## Start it
 
@@ -15,13 +15,14 @@ never runs a command.
 | The API alone, or one call | `python3 -m apps.api serve`, `python3 -m apps.api get /api/v1/state` | docs/API.md |
 | The fact review screen alone | `python3 src/ui/server.py`, or `docker compose up -d ui` | http://127.0.0.1:8798, on the profile |
 
-The panel needs Python 3.10 or newer and nothing else to run. Typeset PDFs ("Make PDFs") still render in the render
-container through `./run.sh`, so that step needs Docker for now; the live canvas does not (see "Open questions").
+The panel needs Python 3.10 or newer and nothing else to run. The built app carries its own Python. Typeset PDFs ("Make
+PDFs") print with the PC's Chrome or Edge in the built app; from a checkout they render in the render container through
+`./run.sh`, or with the PC's browser when `OFFEROWL_RENDERER=html` is set. The live canvas needs neither.
 
 Options of `apps/panel/server.py`:
 
 - `--port N`: another port on 127.0.0.1 (default 8797, also `OFFEROWL_PANEL_PORT`).
-- `--workspace DIR`: another workspace folder. This is the "path setting" of docs/DESIGN.md. Without it the workspace
+- `--workspace DIR`: another workspace folder. Without it the workspace
   is the data folder's `workspace/`.
 - `--open`: open the panel in the browser.
 
@@ -39,7 +40,7 @@ Options of `apps/panel/server.py`:
 `OFFEROWL_DATA_DIR` names another one. It holds:
 
 - `settings.json`: the language, the theme and the agent.
-- `workspace/`: the person's files, with the layout of docs/DESIGN.md ("A user's workspace"):
+- `workspace/`: the person's files, with the layout of docs/ARCHITECTURE.md ("Your workspace"):
   - `profile/profile.json` is built from the confirmed facts, and `profile/evidence.json` says which facts each part
     of it rests on. `profile/details.json` holds the person's own fields. `profile/base.json` holds an imported
     profile.
@@ -78,7 +79,7 @@ One workspace with three panes.
 
 - **Navigation** (left): Profile, Jobs, Documents, Interview and Tracker, each with its count (facts to confirm, jobs,
   reminders due). Under it, the agent card: the agent in use, its sign-in, the account and plan, the plan's usage
-  when that address is set (as in Sidenote's `server/agents.py`), and one switch to use it or not.
+  when that address is set , and one switch to use it or not.
 - **Canvas** (middle): the view itself. On Documents it shows the document as it will print.
 - **Inspector** (right): Evidence, Fit, Style, Theme and History.
 
@@ -241,9 +242,13 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
 
 ## The one-file build
 
-`apps/desktop/build.py` follows Sidenote's `desktop/build.py`. It builds with PyInstaller `--onefile` and has the panel,
-the API, the schemas, the engine (src/), the example, the fonts and the icon inside. Then it runs the result with
-`--check` and fails when the check fails. The modules are loaded from files at run time, so the build reads their
+`apps/desktop/build.py` builds with PyInstaller `--onefile` and has the panel, the API, the schemas, the engine (src/), the
+example, the fonts and the icon inside. It also carries Node.js, the release and checksums pinned in
+`apps/desktop/node/pins.json`, and the pruned typesetting libraries; the app unpacks Node.js once into the data folder. Then
+the build runs the result with `--check`, which also makes the example's resume, deck and cover letter, and fails when the
+check fails. `--no-runtime` leaves Node.js and the libraries out, for a quicker build that cannot make documents.
+`tests/desktop/e2e.py` runs the built file on a PATH with no Docker, Node.js or Python, through the panel's API, and its
+`compare` mode checks each PDF against the container's. The modules are loaded from files at run time, so the build reads their
 imports and bundles every standard-library module they use. A Windows build needs Windows. Build each system's file
 on that system, by hand or in CI:
 
@@ -254,18 +259,11 @@ python apps/desktop/build.py          # dist/Offerowl(.exe) and dist/Offerowl-<s
 
 In CI, `.github/workflows/desktop.yml` does the same on Windows, macOS (Apple silicon and Intel) and Linux, with no
 model (`OFFEROWL_LLM=none`): it installs the build tools, runs the panel's tests, builds the file and starts it with
-`--check`, and keeps the files with the run. A version tag attaches them to the GitHub release (`release.yml`).
+`--check`, runs the end-to-end test on Linux, and keeps the files with the run. A version tag attaches them to the GitHub release (`release.yml`).
 
-## Open questions
+## Known limits
 
-- Rendering without Docker (docs/DESIGN.md). The live canvas draws the resume in the browser without Docker, but the
-  typeset PDF still comes from the render container. On a PC without Docker, "Make PDFs" says "Making PDFs needs Docker
-  on this PC for now." with a link to Docker Desktop. The unified renderer (docs/OVERHAUL.md section 3) will let the
-  canvas and the PDF be one drawing; until its golden checks pass, the PDF is the authority and the canvas follows its
-  layout.
-- `./run.sh` is a bash script, so on Windows the typesetting path does not start even with Docker. The same change will
-  fix both.
+- The live canvas and the typeset PDF are two drawings. The PDF is the authority, and the canvas follows its layout.
 - The canvas edits Korean sentences of a Korean profile; an English edition of it is made by translating again.
 - On macOS Claude Code keeps its login in the keychain, so the card shows the account but not the plan's usage.
-- The panel's default language follows the browser until the first run's choice. docs/DESIGN.md leaves the default
-  open.
+- The panel's language follows the browser until the first run's choice.

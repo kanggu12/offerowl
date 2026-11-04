@@ -22,6 +22,7 @@ import argparse  # the command line
 import json  # the data files
 import math  # arrow geometry
 import pathlib  # paths
+import re  # the <img> tags of the docs
 import sys  # exit codes
 from html import escape  # text inside SVG
 
@@ -382,7 +383,7 @@ def diagram_modules() -> Fig:
               ("WRITE", 228, ["llm.py", "write_resume.py", "cover.py", "draft.py"],
                ["the one door to the AI", "resume parts", "cover letters", "fit, translation, figures"]),
               ("RENDER", 456, ["layout.js", "generic_form.js", "generic_deck.js", "render_html/"],
-               ["resume and letter DOCX", "the generic resume", "the 16:9 deck", "typeset with your browser"]),
+               ["resume and letter DOCX", "the resume's parts", "the 16:9 deck", "typeset with your browser"]),
               ("CHECK", 684, ["factcheck.py", "check_generic.py", "check_render.py", "style/"],
                ["numbers, names, claims", "resume and deck checks", "layout of the pages", "style packs"])]
     for name, x, files, notes in groups:  # four groups of the engine, side by side
@@ -591,6 +592,19 @@ PICTURES = {  # every picture this script draws, in the order of the README
 }
 
 
+def sync_alts(labels: dict) -> None:
+    """Write each picture's text into the alt of its <img> in the docs, so the words change with the numbers."""
+    pages = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *sorted((ROOT / "docs").glob("*.md"))]  # every page that shows a picture
+    for page in pages:
+        if not page.is_file():  # a page that was removed
+            continue
+        text = page.read_text(encoding="utf-8")  # as it is now
+        new = re.sub(r'<img alt="[^"]*" src="((?:\.\./)?(?:docs/)?assets/([a-z-]+)-light\.svg)"',
+                     lambda m: f'<img alt="{escape(labels[m.group(2)], quote=True)}" src="{m.group(1)}"' if m.group(2) in labels else m.group(0), text)
+        if new != text:  # only a page that changed is written
+            page.write_text(new, encoding="utf-8")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="build.py", description="Draw the docs' pictures from docs/assets/data, light and dark.")
     ap.add_argument("--check", metavar="DIR", help="render each SVG to DIR/<name>.png in Chrome and measure overflow and overlaps")
@@ -607,6 +621,7 @@ def main(argv=None) -> int:
             path = HERE / f"{name}-{theme}.svg"
             path.write_text(fig.render(theme), encoding="utf-8")
             written.append(path)
+    sync_alts({name: PICTURES[name]().label for name in names})  # the docs say in words what the pictures now show
     if a.check:  # render and measure in a real browser
         problems = check(written, pathlib.Path(a.check))
         if problems:

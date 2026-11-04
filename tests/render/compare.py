@@ -4,7 +4,7 @@
 renderer's. This is the parity gate of docs/RENDER.md.
 
 Per page it measures:
-  - pixels: the share of pixels whose grey value differs by more than 40 (of 255) at 60 dpi, the metric docs/PARITY.md
+  - pixels: the share of pixels whose grey value differs by more than 40 (of 255) at 60 dpi, the metric the parts test
     uses;
   - the text layer: the words in reading order, and the lines (where each line breaks);
   - word positions: how far each matched word moved (points), for finding what differs.
@@ -75,7 +75,7 @@ def _beyond(x, y, threshold: int):
 
 def pixel_share(a: pathlib.Path, b: pathlib.Path, threshold: int = 40, side: pathlib.Path | None = None) -> tuple[float, float]:
     """(strict, tolerant) shares of differing pixels. Strict: the grey values differ by more than `threshold` (the
-    metric of docs/PARITY.md). Tolerant: a pixel counts only when no pixel within one pixel of it in the other image
+    metric of the parts test). Tolerant: a pixel counts only when no pixel within one pixel of it in the other image
     is that close, in either direction, so a letter that moved by a fraction of a pixel does not count and a missing,
     extra or recoloured part still does. Writes old | new | strict difference when asked"""
     from PIL import Image, ImageChops  # only this part needs Pillow

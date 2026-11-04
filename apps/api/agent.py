@@ -9,7 +9,7 @@ It follows Sidenote's server/agents.py:
 - Codex: `codex login status`, and the account and plan from the claims of its login token.
 - A local OpenAI-compatible server, or none.
 
-One backend at a time (docs/DESIGN.md decision 3). The card's data is cached: the CLIs take a second or two to answer,
+One backend at a time (docs/ARCHITECTURE.md, decision 1). The card's data is cached: the CLIs take a second or two to answer,
 and the usage address is asked at most every two minutes.
 """
 from __future__ import annotations

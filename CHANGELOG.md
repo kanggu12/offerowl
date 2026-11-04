@@ -1,0 +1,17 @@
+# Changelog
+
+Notable changes, newest first. Versions follow [semantic versioning](https://semver.org).
+
+## Unreleased
+
+The first release. Offerowl reads your files, keeps the facts you confirm and, for each job, makes a resume, a 16:9 portfolio deck, a
+cover letter and an interview kit from them.
+
+- **Panel:** first run with no path, key or command; three panes; evidence on click; job fit; tailoring; interview studio; tracker.
+- **Documents:** resume in Korean and English (DOCX, PDF), deck with a library of figures drawn from data, cover letter, interview kit with
+  a question map, dialogue scripts, audits, search, spoken practice and cue cards.
+- **Checks:** quotes checked on import; numbers, names, tools and claim strength checked before a document comes out; page, overflow and
+  slide checks; a search eval and card checks for the kit.
+- **AI backends:** Claude Code and Codex through your own sign-in, a local OpenAI-compatible server, or none.
+- **Ways to run:** a one-file app for Windows, macOS and Linux that needs no Docker, a container image, a Helm chart and a Python package.
+- **Interop:** JSON Resume in and out.

@@ -30,7 +30,7 @@ image:
   tag: ""
   pullPolicy: IfNotPresent
 
-# The AI backend, one at a time (docs/DESIGN.md, decision 3). The image carries no agent CLI: Claude Code and Codex stay
+# The AI backend, one at a time (docs/ARCHITECTURE.md, decision 1). The image carries no agent CLI: Claude Code and Codex stay
 # on the PC where you are signed in. In a cluster the choices are:
 #   none           no model. The AI steps stop and you fill in the facts yourself. Documents are still made.
 #   openai-compat  a local OpenAI-compatible server (Ollama, vLLM, LM Studio) that the pod can reach.

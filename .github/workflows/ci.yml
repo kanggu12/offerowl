@@ -48,6 +48,14 @@ jobs:
         run: docker compose config --quiet
       - name: CLI tests (help, llm, init, settings, stand-in backends, run.sh, messages)
         run: python3 -m unittest discover -s tests/cli -v
+      - name: Drafting, cover letters, the interview kit, decision backends (stand-in models only)
+        run: |
+          python3 -m unittest discover -s tests/write -v
+          python3 -m unittest discover -s tests/cover -v
+          python3 -m unittest discover -s tests/interview -v
+          python3 -m unittest discover -s tests/decide -v
+      - name: The renderer's rules, and the panel's API on the fictional example
+        run: python3 -m unittest tests/render/test_render.py tests/app/test_panel.py -v
 
   selftest:
     # Slow: the first run builds the render image (LibreOffice, Chromium, Tesseract), then typesets the fictional example,
@@ -63,6 +71,10 @@ jobs:
         run: OFFEROWL_NET=1 ./run.sh npm ci
       - name: Self-test with backend none
         run: ./offerowl selftest
+      - name: Every part of the resume and the deck, on the full example
+        run: python3 tests/parts/run.py
+      - name: The deck's figure library
+        run: python3 tests/deck/run.py
 
   # ---- Packaging: the files that install Offerowl (deploy/, pyproject.toml, .github/workflows/, docs/INSTALL.md) ----
 

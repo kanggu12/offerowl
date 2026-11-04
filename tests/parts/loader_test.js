@@ -1,6 +1,6 @@
 // Unit checks of the generic profile loader (src/generic_profile.js) and the figure templates (src/generic_charts.js).
 // No rendering and no model calls: node only, so it runs in a second.
-//   node tests/parity/loader_test.js     -> one line per failed check, then "loader tests: N passed, M failed"
+//   node tests/parts/loader_test.js     -> one line per failed check, then "loader tests: N passed, M failed"
 const path = require("path");                                            // fixture paths
 const G = require("../../src/generic_profile");                          // the loader under test
 const CH = require("../../src/generic_charts");                          // the templates under test

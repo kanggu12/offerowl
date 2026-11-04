@@ -105,10 +105,10 @@ class PyprojectTest(unittest.TestCase):
             name, version = item.split("==")
             self.assertEqual(pins[name], version, name)
 
-    def test_the_license_is_not_chosen_here(self):
-        # DESIGN.md leaves the license open: the package must not state one before it is picked
-        self.assertNotIn("license", self.data["project"])
-        self.assertFalse([c for c in self.data["project"]["classifiers"] if c.startswith("License ::")])
+    def test_the_license_is_stated_and_shipped(self):
+        self.assertEqual(self.data["project"]["license"], {"text": "MIT"})
+        self.assertIn("License :: OSI Approved :: MIT License", self.data["project"]["classifiers"])
+        self.assertTrue((ROOT / "LICENSE").is_file())
 
     def test_no_author_or_address_is_written_into_the_metadata(self):
         for key in ("authors", "maintainers", "urls"):

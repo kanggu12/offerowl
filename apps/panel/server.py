@@ -2,7 +2,7 @@
 """Offerowl's panel: the page, served beside Offerowl's one HTTP API (apps/api), for people who never open a terminal.
 
     python3 apps/panel/server.py                      http://127.0.0.1:8797 with the workspace in the data folder
-    python3 apps/panel/server.py --workspace DIR      another workspace folder (the "path setting" of docs/DESIGN.md)
+    python3 apps/panel/server.py --workspace DIR      another workspace folder 
     ./offerowl panel                                  the same through the launcher
 
 The page (static/) draws the workspace: navigation on the left, the document on a canvas in the middle, the inspector

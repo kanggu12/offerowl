@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Parity parts test: builds the fictional full example (examples/sample_full_ko.json, sample_full_en.json with the chapter
-deck) and the exporter-shaped fixture, then checks that every part docs/PARITY.md lists is there and nothing leaks.
+"""Parts test: builds the fictional full example (examples/sample_full_ko.json, sample_full_en.json with the chapter
+deck) and the exporter-shaped fixture, then checks that every part docs/PARTS.md lists is there and nothing leaks.
 
-  python3 tests/parity/run.py            build (heavy: LibreOffice and Chromium in the render container) and check
-  python3 tests/parity/run.py --no-build check the outputs already in output/
+  python3 tests/parts/run.py            build (heavy: LibreOffice and Chromium in the render container) and check
+  python3 tests/parts/run.py --no-build check the outputs already in output/
 
 Checks per build:
-  - the loader unit tests (tests/parity/loader_test.js)
+  - the loader unit tests (tests/parts/loader_test.js)
   - the repository's generic check passes on the build (src/check_generic.py: missing roles and projects, page cap, footer, overflow)
   - no raw markup or empty values in the PDF text ('==', '**', 'undefined', 'NaN', '[object', 'null', '\\n')
   - resume parts: tenure and total, evidence after competencies, structured sections, logos and figures embedded in the DOCX
   - deck parts: slide count, contents, chapter dividers, side rail, project meta line, journey, one figure per template type,
     no probe defects (one-word last lines are warnings), nothing cut from a figure
-Prints one line per failed check and ends with 'parity tests: N passed, M failed'.
+Prints one line per failed check and ends with 'parts tests: N passed, M failed'.
 """
 import json  # probe and cut files
 import pathlib  # paths
@@ -94,11 +94,11 @@ def deck_checks(name, out, want_slides, words):
 
 
 def main():
-    r = subprocess.run(["node", str(ROOT / "tests" / "parity" / "loader_test.js")], capture_output=True, text=True)
+    r = subprocess.run(["node", str(ROOT / "tests" / "parts" / "loader_test.js")], capture_output=True, text=True)
     ok("loader unit tests", r.returncode == 0, r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-300:])
     builds = [("ko", "examples/sample_full_ko.json", "examples/job_full_ko.json", "sample_full_ko"),
               ("en", "examples/sample_full_en.json", "examples/job_full_en.json", "sample_full_en"),
-              ("export shape", "tests/parity/fixtures/export_shape.json", None, "export_shape")]
+              ("export shape", "tests/parts/fixtures/export_shape.json", None, "export_shape")]
     for name, prof, job, out in builds:
         if "--no-build" not in sys.argv:
             rc, last = build(prof, job)
@@ -124,7 +124,7 @@ def main():
         ok(f"{name}: logos and figures embedded", docx_media(docx) >= 6, f"{docx_media(docx)} images")
         deck_checks(name, out, 13, {"ko": ["분리 전", "검토와 병합", "자동", "도입 후", "공개 출시", "API 서버", "Kafka"],
                                     "en": ["Before the split", "Review, merge", "Automated", "After", "Public launch", "API servers", "Kafka"]}[name])
-    print(f"parity tests: {PASS[0]} passed, {FAIL[0]} failed")
+    print(f"parts tests: {PASS[0]} passed, {FAIL[0]} failed")
     return 1 if FAIL[0] else 0
 
 

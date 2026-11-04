@@ -1,9 +1,8 @@
 # Interview kit
 
-The interview kit turns a job's scene files into a search view you keep open during the interview, checks those
-scenes before you rely on them, and lets you practise them aloud beforehand. It is the "Interview kit" of
-[DESIGN.md](DESIGN.md) and closes phase 4 of [ROADMAP.md](ROADMAP.md). The code is the `src/interview/` package; the
-commands run through `src/interview/cli.py`.
+The interview kit turns a job's scene files into a search view of your own scripts, checks those scenes before you
+rely on them, and lets you practise them aloud. The code is the `src/interview/` package; the commands run through
+`src/interview/cli.py`.
 
 ```bash
 python3 src/interview/cli.py serve --job <workspace>/jobs/<job>          # the search view on http://127.0.0.1:8796
@@ -322,9 +321,9 @@ ask afresh).
 
 ### Measured against a person's audit
 
-The key comes from a real kit. Its owner audited the scenes of one job by hand (posting coverage, resume and
-portfolio consistency, portfolio claims without an answer) and then fixed them; the copy before the fixes and the 30
-findings of that audit make up the key. The kit holds 635 items, 588 of them scenes, 26 posting lines, a 6-page
+The key comes from a real kit, kept outside the repository. A person audited the scenes of one job by hand (posting
+coverage, resume and portfolio consistency, portfolio claims without an answer) and then fixed them; the copy before the
+fixes and the 30 findings of that audit make up the key. The kit holds 635 items, 588 of them scenes, 26 posting lines, a 6-page
 resume and a 32-page portfolio. The audit ran with `--judge --consistency --calls 9 --key`: 11 model calls (2 judges,
 9 consistency batches) of the signed-in Claude Code CLI, 244 seconds of model time in all.
 
@@ -350,7 +349,7 @@ resume and a 32-page portfolio. The audit ran with `--judge --consistency --call
   from the copy saved an hour earlier); the judge reads both as answered. With those scenes removed, the stricter rule
   alone rates all four key lines weak.
 - **Not found:** two resume contradictions whose document side never reached the model (one project is named only
-  in the interviewer's question, and paragraphs are matched on my lines; the other claim sits in the resume's project
+  in the interviewer's question, and paragraphs are matched on the person's lines; the other claim sits in the resume's project
   table, which splits apart in reading order), two scenes flagged for another problem, one portfolio contradiction
   about where a measurement was made, and five portfolio claims, among them two numbers that disagree across two
   badges and a table of requests.

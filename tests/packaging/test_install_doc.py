@@ -60,9 +60,8 @@ class StructureTest(unittest.TestCase):
         for anchor in re.findall(r"\]\(#([^)]+)\)", GUIDE):
             self.assertIn(anchor, headings, anchor)
 
-    def test_a_placeholder_for_the_publishing_account_is_explained_before_it_is_used(self):
-        first = GUIDE.index("OWNER")
-        self.assertIn("replace `OWNER`", GUIDE[:first + 120])
+    def test_no_placeholder_for_the_publishing_account_is_left(self):
+        self.assertNotIn("OWNER", GUIDE)
 
 
 class FilesTest(unittest.TestCase):

@@ -3,7 +3,7 @@
  "_comment": "가상의 사람으로 만든 예제 프로필. 일반 경로(src/generic_form.js)의 시험 입력이다. 실제 인물, 회사와 관계없다",
  "person": {
   "name": "한서윤",
-  "name_en": "Han, Seoyun",
+  "name_en": "Seoyun Han",
   "email": "seoyun@example.com",
   "phone": "010-0000-0000",
   "links": [
