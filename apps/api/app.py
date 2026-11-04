@@ -21,6 +21,7 @@ from .workspace import STAGES, Workspace, read_json, today, write_json, write_te
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person the first run can try
+EXAMPLE_EN = ROOT / "examples" / "sample_full_en.json"  # the same person, written in English, for someone using the panel in English
 API_VERSION = 1  # the /api/v1 paths
 GENERAL = "-general"  # the folder of the edition with no job; a company name never makes a leading dash
 
@@ -173,9 +174,11 @@ class Api:
 
     # ------------------------------------------------------------------ material and facts
 
-    def add_example(self) -> dict:
-        """The fictional example person as material, read at once: the first run's "Try it with an example"."""
-        rec = self.ws.add_material(EXAMPLE.name, EXAMPLE.read_bytes())  # kept in sources/ like a picked file
+    def add_example(self, lang: str | None = None) -> dict:
+        """The fictional example person as material, read at once: the first run's "Try it with an example". In English when
+        the panel is, so the first resume a person sees is one they can read."""
+        example = EXAMPLE_EN if lang == "en" else EXAMPLE  # by the page's language
+        rec = self.ws.add_material(example.name, example.read_bytes())  # kept in sources/ like a picked file
         self.tasks.ingest([rec["id"]])  # read as a profile file: no agent
         return rec  # its record
 

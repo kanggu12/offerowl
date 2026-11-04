@@ -65,7 +65,7 @@ function dropZone(reading) {                                                    
     h("span", { class: "hint", text: t("PDF, Word, PowerPoint, pictures of pages, text, or an Offerowl profile") }),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
       h("button", { class: "btn primary", disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
-      h("button", { class: "btn quiet", disabled: reading || null, onclick: () => act("/api/v1/example", {}), text: t("Try with an example person") })));
+      h("button", { class: "btn quiet", disabled: reading || null, onclick: () => act("/api/v1/example", { lang: LANG }), text: t("Try with an example person") })));
   z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("over"); });   // a file held over it
   z.addEventListener("dragleave", () => z.classList.remove("over"));                // moved away
   z.addEventListener("drop", (e) => { e.preventDefault(); z.classList.remove("over"); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]); });  // dropped

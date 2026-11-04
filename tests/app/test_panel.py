@@ -279,6 +279,12 @@ class TestJobs(PanelCase):
         self.assertEqual("bad_link", r["what"])  # refused by name
 
 
+class TestExampleLanguage(PanelCase):
+    def test_the_example_person_writes_in_the_pages_language(self):
+        name = self.post("/api/v1/example", {"lang": "en"})["material"]["name"]  # a person using the panel in English
+        self.assertEqual(name, "sample_full_en.json")
+
+
 class TestGeneralEdition(PanelCase):
     def test_pdfs_need_no_job(self):  # a person who has not picked a posting yet can still have a PDF of their resume
         self.post("/api/v1/example", {})  # the fictional person

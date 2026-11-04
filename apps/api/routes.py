@@ -162,7 +162,7 @@ class Router:
             a.remove_material(str(req.get("id") or ""))  # undoable
             return None  # the new state is the whole answer
         if path == "/api/v1/example":  # the fictional example person, for a first look
-            return {"material": a.add_example()}  # read at once
+            return {"material": a.add_example(req.get("lang"))}  # read at once, in the page's language
         if path == "/api/v1/facts/decide":  # keep, drop, edit or put back one fact
             a.fact(req)  # one undo step
             return None  # the new state is the whole answer
