@@ -1373,6 +1373,35 @@ function audit(svg) {
       if (ov > 2 && ov < area(t) - 2 && ov > 0.08 * area(t)) issues.push(`text across a box edge: '${t.s.slice(0, 30)}'`);   // partly inside and partly out, beyond tiny rounding overlaps
     });
   });
+  // Arrow over arrow: two arrows whose shafts cross away from their ends. The browser probe finds the same when the deck is printed;
+  // finding it here lets the figure step turn such a drawing down before anyone sees it. A branch that ends on another arrow meets
+  // it at its own end, which is a connection and not a crossing, and a line marked data-through crosses on purpose
+  const arrows = [];                                         // each arrow's points
+  for (const m of body.matchAll(/<(path|line)\b([^>]*)\/>/g)) {   // every path and line
+    const a = m[2], d = attr(a, "d");                        // its attributes and its path
+    if (!/marker-(end|start)=/.test(a) || /data-through="1"/.test(a)) continue;   // not an arrow, or a crossing on purpose
+    let pts = null;                                          // its corners
+    if (m[1] === "path" && d && /^M[-\d.]+,[-\d.]+( L[-\d.]+,[-\d.]+)+$/.test(d)) pts = d.slice(1).split(" L").map(q => q.split(",").map(Number));   // straight runs only
+    else if (m[1] === "line") pts = [[+attr(a, "x1"), +attr(a, "y1")], [+attr(a, "x2"), +attr(a, "y2")]];   // one run
+    if (pts) arrows.push({ pts, d: d || pts.join(" ") });    // kept with its path for the message
+  }
+  const segPt = (p, a, b) => {                               // the distance from point p to run a-b
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;   // the run's direction and squared length
+    const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0;   // the nearest place along it
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);   // to that place
+  };
+  const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));   // which side of a-b point c lies on
+  const meets = (p, q, r, s) =>                             // do runs p-q and r-s cross, touch or run along each other
+    (side(p, q, r) !== side(p, q, s) && side(r, s, p) !== side(r, s, q)) || Math.min(segPt(p, r, s), segPt(q, r, s), segPt(r, p, q), segPt(s, p, q)) <= 0.5;
+  const nearPoly = (pt, pts) => pts.slice(1).some((q, k) => segPt(pt, pts[k], q) <= 2.5);   // does a line pass at a point
+  for (let i = 0; i < arrows.length; i++) for (let j = i + 1; j < arrows.length; j++) {   // each pair
+    const A = arrows[i].pts, B = arrows[j].pts;              // their corners
+    // Arrows that meet at an end (a shared start, a branch that leaves or reaches another) are connected, as the probe reads them
+    if ([A[0], A[A.length - 1]].some(e => nearPoly(e, B)) || [B[0], B[B.length - 1]].some(e => nearPoly(e, A))) continue;
+    let hit = false;                                         // a crossing found
+    for (let k = 0; k + 1 < A.length && !hit; k++) for (let l = 0; l + 1 < B.length && !hit; l++) hit = meets(A[k], A[k + 1], B[l], B[l + 1]);   // run by run
+    if (hit) issues.push(`arrow over arrow: '${arrows[i].d.slice(0, 30)}' / '${arrows[j].d.slice(0, 30)}'`);   // both named by their path
+  }
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {   // text over text
     const a = texts[i], b = texts[j], ov = inter(a, b);      // a pair and their overlap
     if (ov > 3 && ov > 0.1 * Math.min(area(a), area(b))) issues.push(`text over text: '${a.s.slice(0, 24)}' / '${b.s.slice(0, 24)}'`);   // more than 10% of the smaller text covered
