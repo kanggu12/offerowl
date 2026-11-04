@@ -153,6 +153,8 @@ Everything goes through `src/llm.py`:
 
 1. Add its name to `BACKENDS`, its check to `available()` and its call to `run()`. It takes a prompt and a schema, and gives back text or JSON. It must not
    be able to act on anything: Claude Code runs with its tools off, and Codex in its read-only sandbox. It keeps no session.
+   An error that may pass, such as an overloaded service, raises `CallFailed`, and `run()` asks once more after a pause; a missing
+   sign-in raises `LLMUnavailable`, which is not asked again.
 2. Add the words for `--list` in both languages to the tables at the top.
 3. Add a stand-in test to `tests/cli/test_settings.py` that records the arguments and answers with fixed JSON.
 4. If the panel should find it by itself, add it to `apps/api/agent.py`.
