@@ -220,5 +220,33 @@ class KitDeckTests(Base):
         self.assertEqual([], [r for r in a.tasks.ensure_kit(jid, "ko") if r["kind"] == "portfolio"])  # the old name does not stay
 
 
+class LongFormTests(Base):
+    """A profile in the ledger form keeps its text sections through the panel."""
+
+    def test_a_text_section_stays_and_can_be_dropped(self):
+        from apps.api.client import Client  # the API, as the page calls it
+        a = self.make()  # the PC
+        c = Client.__new__(Client)  # the same object behind the client
+        c.api = a  # no second first look
+        from apps.api.routes import Router  # the table
+        c.router = Router(a)  # the routes
+        fixture = ROOT / "tests" / "parts" / "fixtures" / "export_shape.json"  # a fictional long-form profile
+        rec = c.post("/api/v1/materials/file", {"path": str(fixture)})["material"]  # a profile file
+        c.post("/api/v1/materials/read", {"ids": [rec["id"]]})  # read
+        c.wait("ingest")  # as a profile file: no agent
+        c.post("/api/v1/facts/keep-all", {})  # every fact kept
+        prof = a.facts.profile()  # what the generators read
+        self.assertEqual(1, len(prof["sections"]))  # the section is there
+        self.assertIn("가상 자격 1급", prof["sections"][0]["body_md"])  # with its text
+        m = c.get("/api/v1/documents/resume", lang="ko")  # the canvas
+        lines = [k for k in m["sentences"] if k.startswith("sections.0.body.")]  # its lines
+        self.assertTrue(lines)  # drawn
+        self.assertTrue(all(m["sentences"][k]["evidence"] for k in lines))  # each rests on the section's card
+        self.assertNotIn("옮기지 않는다", " ".join(m["sentences"][k]["text"] for k in lines))  # the comment in it stays out
+        card = next(r for r in c.get("/api/v1/state")["facts"]["rows"] if r.get("title") == "자격증")  # its one card
+        c.post("/api/v1/facts/decide", {"cid": card["cid"], "action": "drop"})  # dropped
+        self.assertEqual([], a.facts.profile()["sections"])  # the section goes with it
+
+
 if __name__ == "__main__":  # run as a script
     unittest.main()

@@ -106,6 +106,10 @@ def import_profile(doc: dict, material: str, name: str) -> tuple[dict, list[dict
         if not isinstance(s, dict):  # a broken section is left out
             continue  # next section
         kind = SECTION_KIND.get(str(s.get("title") or "").strip().lower(), "other")  # by the list's name
+        if isinstance(s.get("body_md"), str) and not s.get("items"):  # the ledger form: a text body, often a table, printed as it is
+            import cover as C  # its lines, as the resume's checks read them
+            lines = C.split_blocks(s["body_md"])  # without the notes in it
+            add(kind, ["sections", si], title=text_of(s.get("title")), statement=" / ".join(lines)[:1000], quote=" / ".join(lines)[:199])  # one card for the whole section
         for ii, it in enumerate(s.get("items") or []):  # each line of the list
             add(kind, ["sections", si, "items", ii], title=text_of(it), org=text_of(s.get("title")))  # one card per line of the list
     summ = base.get("summary") if isinstance(base.get("summary"), dict) else {}  # the summary block
@@ -190,6 +194,10 @@ def _apply_edit(draft: dict, c: dict, e: dict) -> None:
             item["rows"] = [[str(x) for x in r][:3] for r in e["rows"] if isinstance(r, (list, tuple)) and r]  # [[label, text], ...]
     elif kind == "motivation":  # why this role
         draft["motivation"] = statement if not isinstance(draft.get("motivation"), dict) else {**draft["motivation"], "ko": statement}  # the motivation in the shape the profile has
+    elif ref[:1] == ["sections"] and isinstance(item, dict):  # a section in the ledger form, one card for its whole text
+        item["title"] = title  # its heading
+        if "statement" in e:  # its lines were retyped
+            item["body_md"] = "\n".join("- " + x.strip() for x in statement.split(" / ") if x.strip())  # as a list, since a table's columns are gone from the card
     elif ref[:1] == ["sections"]:  # one line of a list section
         parent = _get(draft, ref[:-1])  # the items list
         if isinstance(parent, list) and ref[-1] < len(parent):  # a line that still exists
@@ -222,7 +230,7 @@ def _remove(draft: dict, refs: list) -> None:
             r.update(title="", dept="", place="", start="", end="")  # only the company name is left
         else:
             draft["roles"].pop(ri)  # nothing left of it
-    draft["sections"] = [s for s in draft.get("sections") or [] if not isinstance(s, dict) or s.get("items")]  # empty lists go
+    draft["sections"] = [s for s in draft.get("sections") or [] if not isinstance(s, dict) or s.get("items") or s.get("body_md")]  # empty lists go, text bodies stay
     draft["skills"] = [s for s in draft.get("skills") or [] if not isinstance(s, dict) or s.get("items")]  # empty groups go
 
 
@@ -307,6 +315,7 @@ def evidence_map(draft: dict, tags: dict, texts: dict, details: dict) -> dict:
             for c in owners:  # every fact that named one of its skills
                 add(f"skills.{si}", c)  # the group rests on it
     for si, sec in enumerate(draft.get("sections") or []):  # certificates, awards and other lists
+        add(f"sections.{si}", tags.get(id(sec)))  # a text body rests on the section's own card
         items = sec.get("items") or []  # its lines
         by_text = {t: c for c, t in (sec.get("cand_text") or {}).items()}  # lines read from files
         for ii, it in enumerate(items):  # each line

@@ -191,7 +191,7 @@ class Resume:
     def place_of(self, sid: str) -> str:
         """The item a sentence belongs to: the id without its field and sentence number."""
         place = re.sub(r"\.s\d+$", "", sid)  # "roles.0.projects.1.summary.s0" -> "roles.0.projects.1.summary"
-        place = re.sub(r"\.(summary|rows\.\d+|text|p\d+)$", "", place)  # the field names a fact covers whole
+        place = re.sub(r"\.(summary|rows\.\d+|text|p\d+|body\.\d+)$", "", place)  # the field names a fact covers whole
         return place  # "roles.0.projects.1", "summary.highlights.0", "summary.cards.2"
 
     def draft_units(self) -> dict:
@@ -455,6 +455,9 @@ class Resume:
             for gi, g in enumerate(sec.get("groups") or []):  # the richer shape: groups of lines
                 for li, ln in enumerate(g.get("lines") or [] if isinstance(g, dict) else []):  # each line of a group
                     lines.append((f"sections.{si}.groups.{gi}.lines.{li}", " ".join(text_of(x) for x in (ln if isinstance(ln, list) else [ln]) if text_of(x))))  # one line
+            if not lines and sec.get("body_md") and sec.get("resume") is not False:  # the ledger form: a text body, printed as a table or a list
+                import cover as C  # the same lines the checks read
+                lines = [(f"sections.{si}.body.{li}", b) for li, b in enumerate(C.split_blocks(sec["body_md"]))]  # one sentence per line, resting on the section's card
             lines = [(sid, t) for sid, t in lines if t]  # only lines with words
             if lines:  # a list worth printing
                 self.blocks.append({"type": "section", "title": text_of(sec.get("title")) if L == "ko" or not sec.get("title_en") else text_of(sec.get("title_en")),  # its heading
