@@ -1,22 +1,22 @@
 {
  "meta": {
   "schema": "offerowl-measure/0.1",
-  "date": "2026-11-04",
+  "date": "2026-11-05",
   "machine": "Linux x86_64, 32 CPUs, Python 3.10.12"
  },
  "resume": {
-  "fields": 94,
-  "sentences": 126,
+  "fields": 130,
+  "sentences": 162,
   "unlinked": 0,
   "fact_flags": 0,
   "claim_flags": 0,
   "ok": true
  },
  "cover": {
-  "sentences": 19,
-  "with_evidence": 16,
-  "framing": 3
+  "sentences": 17,
+  "with_evidence": 15,
+  "framing": 2
  },
- "printed": 145,
- "with_evidence": 142
+ "printed": 179,
+ "with_evidence": 177
 }

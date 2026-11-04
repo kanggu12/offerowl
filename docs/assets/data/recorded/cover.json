@@ -2,8 +2,8 @@
  "schema": "offerowl-measure/0.1",
  "task": "cover",
  "backend": "claude-code",
- "recorded": "2026-11-04",
- "seconds": 34.0,
+ "recorded": "2026-11-05",
+ "seconds": 41.2,
  "answers": [
   {
    "task": "cover-draft",
@@ -20,13 +20,11 @@
         "frame": true
        },
        {
-        "text": "I am a backend engineer on the payment platform team at AlphaPay in Seoul, where I work on payment approval and a shared deployment path, and before that I worked on order events on the order team at BetaCommerce in Seongnam.",
+        "text": "I am a backend engineer on the payment platform team at AlphaPay in Seoul, after working as a software engineer on the order team at BetaCommerce in Seongnam, and I aim for backend platform work on payment systems and internal developer platforms.",
         "ev": [
          "role:alpha",
-         "alpha-1",
-         "alpha-2",
          "role:beta",
-         "beta-1"
+         "summary#c1"
         ],
         "duties": [],
         "frame": false,
@@ -41,10 +39,9 @@
       "id": "p2",
       "sentences": [
        {
-        "text": "Your focus on the approval path and on how changes ship matches my work at AlphaPay, where every deploy used to halt approval.",
+        "text": "Orion Payments puts the stability of the approval path and the way changes ship first, and I have worked on both at AlphaPay.",
         "ev": [
-         "alpha-1",
-         "summary#h2"
+         "about#2"
         ],
         "duties": [],
         "frame": false,
@@ -53,17 +50,10 @@
         }
        },
        {
-        "text": "I want to build a platform that keeps payments and orders steady, because when they stop, money is lost at once.",
+        "text": "I moved into payments to cut off the paths that failures spread along, and I want to build platforms for services that lose money when they stop.",
         "ev": [
+         "about#1",
          "motivation#1"
-        ],
-        "duties": [],
-        "frame": false
-       },
-       {
-        "text": "I hold that deploys should not depend on anyone's memory.",
-        "ev": [
-         "about#2"
         ],
         "duties": [],
         "frame": false
@@ -74,7 +64,7 @@
       "id": "p3",
       "sentences": [
        {
-        "text": "At AlphaPay I pulled payment approval out of the larger application so it became its own deployable unit, which ended deploys halting approval when requests piled up.",
+        "text": "At AlphaPay, I split the approval function out of the single application so the approval path could ship as its own unit.",
         "ev": [
          "alpha-1"
         ],
@@ -87,7 +77,7 @@
         }
        },
        {
-        "text": "I gave each request an idempotency key and limited retries with exponential backoff and an upper cap.",
+        "text": "I set an idempotency key on every request and capped retries with exponentially growing intervals.",
         "ev": [
          "alpha-1"
         ],
@@ -97,7 +87,7 @@
         "frame": false
        },
        {
-        "text": "At BetaCommerce I replaced the direct calls from the order service to settlement and notification with events published to Kafka.",
+        "text": "At BetaCommerce, I replaced the order service's direct calls to settlement and notification with Kafka events.",
         "ev": [
          "beta-1"
         ],
@@ -110,7 +100,7 @@
         }
        },
        {
-        "text": "I used the order number as the partition key so the state changes of each order stay in sequence.",
+        "text": "Keying partitions by order number kept each order's status changes in sequence.",
         "ev": [
          "beta-1"
         ],
@@ -125,7 +115,7 @@
       "id": "p4",
       "sentences": [
        {
-        "text": "At AlphaPay I folded the deployment scripts that differed from team to team into a shared Argo CD application pattern.",
+        "text": "At AlphaPay, I brought deployment scripts that differed by team into a single Argo CD application pattern.",
         "ev": [
          "alpha-2"
         ],
@@ -138,7 +128,7 @@
         }
        },
        {
-        "text": "Settings for each environment live as Helm values in a single repository, change through reviewed pull requests, and reach staging before an approved version is synced to production.",
+        "text": "Environment values sit as Helm values in a single repository and change only after review, reaching staging before production.",
         "ev": [
          "alpha-2"
         ],
@@ -148,7 +138,7 @@
         "frame": false
        },
        {
-        "text": "Deployment history and rollback sit together on a single screen.",
+        "text": "I put deployment history and rollback on a single screen.",
         "ev": [
          "alpha-2"
         ],
@@ -158,7 +148,7 @@
         "frame": false
        },
        {
-        "text": "At BetaCommerce I tracked consumer lag as a metric and set the alert thresholds for it.",
+        "text": "At BetaCommerce, I watched consumer lag as a metric and set the alert thresholds.",
         "ev": [
          "beta-1"
         ],
@@ -176,7 +166,7 @@
       "id": "p5",
       "sentences": [
        {
-        "text": "At BetaCommerce I wrote response procedures for each type of order incident.",
+        "text": "At BetaCommerce, I wrote response procedures for each type of order incident.",
         "ev": [
          "beta-3"
         ],
@@ -189,7 +179,7 @@
         }
        },
        {
-        "text": "I used those documents to train the engineers taking on-call shifts.",
+        "text": "I used those documents to train engineers for on-call duty.",
         "ev": [
          "beta-3"
         ],
@@ -204,7 +194,7 @@
       "id": "p6",
       "sentences": [
        {
-        "text": "My payments work at AlphaPay sits on the approval path, which can now be deployed and rolled back on its own.",
+        "text": "In payments, I worked at AlphaPay on an approval path that deployments had been stopping whenever approval requests piled up.",
         "ev": [
          "alpha-1"
         ],
@@ -217,7 +207,7 @@
         }
        },
        {
-        "text": "At BetaCommerce, settlement and notification each consume the same order events separately.",
+        "text": "Before that, at BetaCommerce, I set up the event flow so settlement and notification each consumed the same order events.",
         "ev": [
          "beta-1"
         ],
@@ -235,13 +225,7 @@
       "id": "p7",
       "sentences": [
        {
-        "text": "Thank you for considering my application to Orion Payments.",
-        "ev": [],
-        "duties": [],
-        "frame": true
-       },
-       {
-        "text": "I would welcome a conversation about the Backend Platform Engineer role.",
+        "text": "Thank you for reading, and I would welcome a conversation about the Backend Platform Engineer role at Orion Payments.",
         "ev": [],
         "duties": [],
         "frame": true

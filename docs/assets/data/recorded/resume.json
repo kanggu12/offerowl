@@ -2,8 +2,8 @@
  "schema": "offerowl-measure/0.1",
  "task": "resume",
  "backend": "claude-code",
- "recorded": "2026-11-04",
- "seconds": 180.9,
+ "recorded": "2026-11-05",
+ "seconds": 203.8,
  "answers": [
   {
    "task": "write-items",
@@ -13,15 +13,14 @@
      {
       "key": "alpha",
       "desc": {
-       "ko": "서울 알파페이 결제플랫폼팀에서 백엔드 엔지니어로 근무함",
-       "en": "Worked as a backend engineer on the Payment Platform team at AlphaPay in Seoul.",
+       "ko": "알파페이 결제플랫폼팀에서 백엔드 엔지니어로 근무",
+       "en": "Worked as a backend engineer on the payment platform team at Alpha Pay.",
        "ev": [
         "role:alpha"
        ],
        "names": {
-        "AlphaPay": "알파페이",
-        "Payment Platform team": "결제플랫폼팀",
-        "Seoul": "서울"
+        "Alpha Pay": "알파페이",
+        "payment platform team": "결제플랫폼팀"
        }
       },
       "items": [
@@ -29,7 +28,7 @@
         "project": "alpha-1",
         "title": {
          "ko": "알파페이 결제 승인 서비스 재설계",
-         "en": "AlphaPay payment approval service redesign"
+         "en": "Alpha Pay payment approval service redesign"
         },
         "short": {
          "ko": "결제 승인 재설계",
@@ -38,20 +37,18 @@
         "sentences": [
          {
           "part": "scope",
-          "ko": "승인 요청이 몰릴 때 배포가 승인 경로를 멈추던 단일 애플리케이션에서 결제 승인 기능을 분리함",
-          "en": "Separated the payment approval function from a single application where deployments halted the approval path when approval requests surged.",
+          "ko": "단일 애플리케이션에 묶여 있던 결제 승인 기능을 독립 배포 단위로 분리해, 승인 요청이 몰릴 때 배포가 승인 경로를 멈추던 구조를 해소함",
+          "en": "Split payment approval out of a single application into its own deployable unit, removing a setup where deployments halted the approval path during request spikes.",
           "ev": [
            "alpha-1#1",
            "alpha-1#2"
           ],
-          "names": {
-           "AlphaPay": "알파페이"
-          }
+          "names": {}
          },
          {
           "part": "decision",
           "ko": "요청마다 멱등 키를 두고, 재시도는 지수 간격과 상한으로 제한하는 정책을 정함",
-          "en": "Set an idempotency key on every request and a retry policy limited by exponential backoff and an upper cap.",
+          "en": "Set an idempotency key on every request and limited retries with exponential backoff and an upper cap.",
           "ev": [
            "alpha-1#1",
            "alpha-1#3"
@@ -59,11 +56,10 @@
           "names": {}
          },
          {
-          "part": "decision",
-          "ko": "승인 경로를 독립 배포 단위로 나눠 ==승인 경로만 따로 배포하고 되돌리는 구조== 마련",
-          "en": "Split the approval path into its own deployment unit so ==it could be deployed and rolled back independently==.",
+          "part": "result",
+          "ko": "배포 단위를 나눠 ==승인 경로만 따로 배포하고 되돌릴 수 있게== 함",
+          "en": "Divided deployment units so ==the approval path could deploy and roll back independently==.",
           "ev": [
-           "alpha-1#1",
            "alpha-1#4"
           ],
           "names": {}
@@ -74,7 +70,7 @@
         "project": "alpha-2",
         "title": {
          "ko": "알파페이 사내 배포 플랫폼 구축",
-         "en": "AlphaPay internal deployment platform build"
+         "en": "Alpha Pay internal deployment platform build"
         },
         "short": {
          "ko": "사내 배포 플랫폼",
@@ -83,37 +79,33 @@
         "sentences": [
          {
           "part": "scope",
-          "ko": "팀마다 다르던 배포 스크립트를 대신할 팀 공용 Kubernetes 배포 경로를 Argo CD와 Helm으로 구축함",
-          "en": "Built a shared team Kubernetes deployment path with Argo CD and Helm to replace deployment scripts that differed by team.",
+          "ko": "Argo CD와 Helm으로 팀 공용 배포 경로를 만들고, 팀마다 다르던 배포 스크립트를 Argo CD 애플리케이션 하나의 형태로 통합",
+          "en": "Built a shared deployment path with Argo CD and Helm, consolidating each team's separate deployment scripts into a single Argo CD application format.",
           "ev": [
            "alpha-2#1",
-           "alpha-2#2",
-           "summary#l2"
-          ],
-          "names": {
-           "AlphaPay": "알파페이"
-          }
-         },
-         {
-          "part": "decision",
-          "ko": "배포를 Argo CD 애플리케이션 하나의 꼴로 모으고, 환경별 Helm values를 저장소 한 곳에 두어 Pull Request를 두 사람 승인 뒤 병합하게 함",
-          "en": "Unified deployments into a single Argo CD application form, kept per-environment Helm values in one repository, and required two approvals on each pull request before merging.",
-          "ev": [
-           "alpha-2#2",
-           "alpha-2#3",
-           "alpha-2#6",
-           "alpha-2#7"
+           "alpha-2#2"
           ],
           "names": {}
          },
          {
           "part": "decision",
-          "ko": "스테이징에 먼저 동기화해 상태를 확인한 뒤 승인한 버전만 운영에 반영하고, ==배포 이력과 되돌리기를 화면 하나에서== 처리하게 함",
-          "en": "Synced to staging first to check status, promoted only approved versions to production, and ==put deployment history and rollback on one screen==.",
+          "ko": "환경별 값은 Helm values로 저장소 한 곳에 모으고, Pull Request를 두 사람 승인 뒤 병합해 스테이징 동기화와 상태 확인을 거친 뒤 승인한 버전만 운영에 동기화하는 흐름으로 구성",
+          "en": "Kept per-environment Helm values in one repository, merged Pull Requests after two approvals, and synced to staging with a status check before syncing only approved versions to production.",
           "ev": [
-           "alpha-2#4",
+           "alpha-2#3",
+           "alpha-2#6",
+           "alpha-2#7",
            "alpha-2#8",
            "alpha-2#9"
+          ],
+          "names": {}
+         },
+         {
+          "part": "result",
+          "ko": "==배포 이력과 되돌리기를 화면 하나에서== 처리하게 함",
+          "en": "Enabled ==deployment history and rollback from a single screen==.",
+          "ev": [
+           "alpha-2#4"
           ],
           "names": {}
          }
@@ -124,15 +116,14 @@
      {
       "key": "beta",
       "desc": {
-       "ko": "성남 베타커머스 주문팀에서 소프트웨어 엔지니어로 근무함",
-       "en": "Worked as a software engineer on the Order team at BetaCommerce in Seongnam.",
+       "ko": "베타커머스 주문팀에서 소프트웨어 엔지니어로 근무",
+       "en": "Worked as a software engineer on the order team at Beta Commerce.",
        "ev": [
         "role:beta"
        ],
        "names": {
-        "BetaCommerce": "베타커머스",
-        "Order team": "주문팀",
-        "Seongnam": "성남"
+        "Beta Commerce": "베타커머스",
+        "order team": "주문팀"
        }
       },
       "items": [
@@ -140,7 +131,7 @@
         "project": "beta-1",
         "title": {
          "ko": "베타커머스 주문 이벤트 파이프라인 개발",
-         "en": "BetaCommerce order event pipeline development"
+         "en": "Beta Commerce order event pipeline development"
         },
         "short": {
          "ko": "주문 이벤트 파이프라인",
@@ -149,67 +140,33 @@
         "sentences": [
          {
           "part": "scope",
-          "ko": "주문 서비스가 정산, 알림 서비스를 직접 호출하던 구조를 Kafka 이벤트 발행으로 전환함",
-          "en": "Replaced direct calls from the order service to the settlement and notification services with Kafka event publishing.",
+          "ko": "주문 서비스가 정산, 알림 서비스를 직접 부르던 호출을 주문 상태 변경 Kafka 이벤트 발행으로 전환",
+          "en": "Replaced direct calls from the order service to settlement and notification services with Kafka events published on each order status change.",
           "ev": [
            "beta-1#1",
-           "beta-1#2"
+           "beta-1#2",
+           "beta-1#8"
           ],
-          "names": {
-           "BetaCommerce": "베타커머스"
-          }
+          "names": {}
          },
          {
           "part": "decision",
-          "ko": "주문 상태 변경 토픽의 파티션 키를 주문 번호로 두어 ==한 주문의 상태 순서를 지킴==, 정산과 알림이 같은 이벤트를 각자 소비하게 함",
-          "en": "Used the order number as the partition key on the order status topic to ==preserve status order within each order==, with settlement and notification each consuming the same events.",
+          "ko": "주문 번호를 파티션 키로 두어 한 주문의 상태 순서를 지키고, 소비 지연을 지표로 보고 경보 기준을 정함",
+          "en": "Used the order number as the partition key to keep each order's status sequence, and set alert thresholds on consumer lag metrics.",
           "ev": [
-           "beta-1#1",
            "beta-1#3",
-           "beta-1#6",
+           "beta-1#4",
            "beta-1#7"
           ],
           "names": {}
          },
          {
-          "part": "decision",
-          "ko": "소비 지연을 지표로 보고 경보 기준을 정함",
-          "en": "Tracked consumer lag as a metric and set alert thresholds.",
+          "part": "result",
+          "ko": "==정산과 알림이 같은 주문 이벤트 흐름을== 각자 소비하는 구조 마련",
+          "en": "Let ==settlement and notification consume the same order events== independently.",
           "ev": [
-           "beta-1#4"
-          ],
-          "names": {}
-         }
-        ]
-       },
-       {
-        "project": "beta-3",
-        "title": {
-         "ko": "베타커머스 주문 장애 대응 절차 문서화",
-         "en": "BetaCommerce order incident response procedure documentation"
-        },
-        "short": {
-         "ko": "장애 대응 절차",
-         "en": "Incident response procedures"
-        },
-        "sentences": [
-         {
-          "part": "scope",
-          "ko": "주문 장애 유형별 대응 절차를 문서로 작성함",
-          "en": "Documented response procedures for each type of order incident.",
-          "ev": [
-           "beta-3#1"
-          ],
-          "names": {
-           "BetaCommerce": "베타커머스"
-          }
-         },
-         {
-          "part": "decision",
-          "ko": "작성한 문서를 ==당번 교육 자료로 활용==",
-          "en": "Used the documents ==in training for on-call duty==.",
-          "ev": [
-           "beta-3#1"
+           "beta-1#1",
+           "beta-1#6"
           ],
           "names": {}
          }
@@ -218,8 +175,8 @@
        {
         "project": "beta-2",
         "title": {
-         "ko": "베타커머스 주문 조회 Redis 캐시 도입",
-         "en": "BetaCommerce order lookup cache adoption"
+         "ko": "베타커머스 주문 조회 캐시 도입",
+         "en": "Beta Commerce order lookup cache adoption"
         },
         "short": {
          "ko": "주문 조회 캐시",
@@ -233,18 +190,49 @@
           "ev": [
            "beta-2#1"
           ],
-          "names": {
-           "BetaCommerce": "베타커머스"
-          }
+          "names": {}
          },
          {
           "part": "decision",
           "ko": "==캐시 무효화 규칙== 수립",
-          "en": "Defined the ==cache invalidation rules==.",
+          "en": "Defined ==the cache invalidation rules==.",
           "ev": [
            "beta-2#1"
           ],
           "names": {}
+         }
+        ]
+       },
+       {
+        "project": "beta-3",
+        "title": {
+         "ko": "베타커머스 장애 대응 절차 문서화",
+         "en": "Beta Commerce incident response procedure documentation"
+        },
+        "short": {
+         "ko": "장애 대응 문서화",
+         "en": "Incident response docs"
+        },
+        "sentences": [
+         {
+          "part": "scope",
+          "ko": "주문 ==장애 유형별 대응 절차==를 문서로 작성",
+          "en": "Documented ==response procedures for each order incident type==.",
+          "ev": [
+           "beta-3#1"
+          ],
+          "names": {}
+         },
+         {
+          "part": "decision",
+          "ko": "작성한 절차를 당번 교육에 활용",
+          "en": "Used the procedures in on-call training.",
+          "ev": [
+           "beta-3#1"
+          ],
+          "names": {
+           "on-call": "당번"
+          }
          }
         ]
        }
@@ -255,22 +243,22 @@
   },
   {
    "task": "write-summary",
-   "prompt": "9c944830a9b66f8d",
+   "prompt": "9b5768724a55cd1a",
    "answer": {
     "headline": {
-     "ko": "결제 승인 백엔드와 Kubernetes 배포 플랫폼을 만드는 백엔드 엔지니어",
+     "ko": "결제 승인 서비스와 Kubernetes 배포 플랫폼을 만드는 백엔드 엔지니어",
      "en": "Backend engineer building payment approval services and a Kubernetes deployment platform",
      "ev": [
-      "role:alpha",
+      "summary#l1",
+      "summary#l2",
       "alpha-1#1",
-      "alpha-2#1",
-      "summary#l2"
+      "alpha-2#1"
      ],
      "names": {}
     },
     "intro": {
-     "ko": "서울 알파페이 결제플랫폼팀에서 백엔드 엔지니어로 결제 승인 서비스를 재설계하고 Argo CD와 Helm으로 ==사내 배포 플랫폼==을 구축했습니다. 그 전에는 성남 베타커머스 주문팀에서 소프트웨어 엔지니어로 Kafka 주문 이벤트 파이프라인을 개발했습니다.",
-     "en": "Backend engineer on AlphaPay's payment platform team in Seoul, redesigning the payment approval service and building an ==internal deployment platform with Argo CD and Helm==; earlier a software engineer on BetaCommerce's order team in Seongnam, building a Kafka order event pipeline.",
+     "ko": "서울 알파페이 결제플랫폼팀 백엔드 엔지니어로 ==결제 승인 서비스와 사내 배포 플랫폼==을 만들었고, 그 전에는 성남 베타커머스 주문팀 소프트웨어 엔지니어로 주문 이벤트 파이프라인을 개발했습니다.",
+     "en": "Backend engineer on the Payment Platform team at Alpha Pay in Seoul, building ==the payment approval service and an internal deployment platform==; previously a software engineer on the Order team at Beta Commerce in Seongnam, developing the order event pipeline.",
      "ev": [
       "role:alpha",
       "role:beta",
@@ -279,23 +267,22 @@
       "beta-1#1"
      ],
      "names": {
-      "AlphaPay": "알파페이",
-      "BetaCommerce": "베타커머스",
+      "Alpha Pay": "알파페이",
+      "Beta Commerce": "베타커머스",
       "Seoul": "서울",
-      "Seongnam": "성남"
+      "Seongnam": "성남",
+      "Payment Platform team": "결제플랫폼팀",
+      "Order team": "주문팀"
      }
     },
     "cards": [
      {
       "key": "target",
-      "ko": "결제 승인·정산 백엔드 서비스, Kubernetes 배포 플랫폼, 이벤트 기반 서비스 연동",
-      "en": "Payment approval and settlement backend services, Kubernetes deployment platform, event-driven service integration",
+      "ko": "결제 승인·정산 백엔드 서비스, 배포 플랫폼 엔지니어링",
+      "en": "Payment approval and settlement backend services, deployment platform engineering",
       "ev": [
        "summary#l1",
-       "summary#l2",
-       "alpha-1#1",
-       "alpha-2#1",
-       "beta-1#1"
+       "summary#l2"
       ],
       "names": {}
      },
@@ -306,39 +293,37 @@
       "ev": [
        "skills#Languages",
        "skills#Platform",
-       "skills#Data",
-       "summary#l2",
-       "summary#l3"
+       "skills#Data"
       ],
       "names": {}
      },
      {
       "key": "strengths",
-      "ko": "직접 결합된 기능과 호출의 분리, 배포·되돌리기 경로 정비, 멱등 키와 이벤트 순서 보장",
-      "en": "Decoupling tightly linked functions and calls, independent deploy and rollback paths, idempotency and event ordering",
+      "ko": "독립 배포·되돌리기 경로 분리, 서비스 간 직접 호출 분리, 검토를 거치는 배포 흐름",
+      "en": "Independent deploy and rollback paths, decoupling direct service calls, review-gated deployment flow",
       "ev": [
-       "alpha-1#2",
-       "alpha-1#3",
        "alpha-1#4",
        "alpha-2#4",
        "alpha-2#9",
+       "alpha-1#1",
        "beta-1#2",
-       "beta-1#3"
+       "alpha-2#3",
+       "alpha-2#7"
       ],
       "names": {}
      },
      {
       "key": "industries",
-      "ko": "결제 플랫폼(알파페이), 주문·정산 서비스(베타커머스)",
-      "en": "Payment platform (AlphaPay), order and settlement services (BetaCommerce)",
+      "ko": "결제 플랫폼(알파페이), 커머스 주문 서비스(베타커머스)",
+      "en": "Payment platform (Alpha Pay), commerce order services (Beta Commerce)",
       "ev": [
        "role:alpha",
        "role:beta",
        "summary#l1"
       ],
       "names": {
-       "AlphaPay": "알파페이",
-       "BetaCommerce": "베타커머스"
+       "Alpha Pay": "알파페이",
+       "Beta Commerce": "베타커머스"
       }
      }
     ],
@@ -347,22 +332,23 @@
       "project": "alpha-1",
       "title": {
        "ko": "알파페이 결제 승인 서비스 재설계",
-       "en": "AlphaPay payment approval service redesign"
+       "en": "Alpha Pay payment approval service redesign"
       },
       "rows": [
        {
         "key": "challenge",
         "ko": "승인 요청이 몰릴 때 배포가 승인 경로를 멈추던 단일 애플리케이션 구조",
-        "en": "Deployments halted the payment approval path in a single application when approval requests surged.",
+        "en": "In a single application, deployments halted the approval path during request spikes.",
         "ev": [
+         "alpha-1#1",
          "alpha-1#2"
         ],
         "names": {}
        },
        {
         "key": "action",
-        "ko": "승인 기능을 분리하고, 요청마다 멱등 키와 지수 간격·상한 재시도 정책을 정함",
-        "en": "Separated the approval function and set idempotency keys and retries limited by exponential backoff and a cap.",
+        "ko": "승인 기능을 독립 배포 단위로 분리, 멱등 키와 지수 간격·상한 재시도 정책 수립",
+        "en": "Split approval into its own deployable unit; set idempotency keys and capped exponential-backoff retries.",
         "ev": [
          "alpha-1#1",
          "alpha-1#3"
@@ -371,8 +357,8 @@
        },
        {
         "key": "result",
-        "ko": "승인 경로를 독립 배포 단위로 나눠 ==승인 경로만 따로 배포하고 되돌리는 구조== 마련",
-        "en": "Made the approval path its own deployment unit that ==could be deployed and rolled back independently==.",
+        "ko": "==승인 경로만 따로 배포하고 되돌릴 수 있는== 배포 단위 확보",
+        "en": "Made ==the approval path deployable and rollbackable on its own==.",
         "ev": [
          "alpha-1#4"
         ],
@@ -384,13 +370,13 @@
       "project": "alpha-2",
       "title": {
        "ko": "알파페이 사내 배포 플랫폼 구축",
-       "en": "AlphaPay internal deployment platform build"
+       "en": "Alpha Pay internal deployment platform build"
       },
       "rows": [
        {
         "key": "challenge",
-        "ko": "팀마다 배포 스크립트가 서로 다르던 상황",
-        "en": "Each team deployed with its own, differing deployment scripts.",
+        "ko": "팀마다 서로 다르던 배포 스크립트",
+        "en": "Each team deployed with its own separate deployment scripts.",
         "ev": [
          "alpha-2#2"
         ],
@@ -398,23 +384,24 @@
        },
        {
         "key": "action",
-        "ko": "Argo CD·Helm으로 팀 공용 배포 경로 구축, 환경별 Helm values는 두 사람 승인 뒤 병합",
-        "en": "Built a shared deployment path with Argo CD and Helm; per-environment Helm values merged after two approvals.",
+        "ko": "Argo CD·Helm 공용 배포 경로, Helm values 한곳 관리, 두 사람 승인 뒤 스테이징 우선 동기화",
+        "en": "Built a shared Argo CD and Helm path; two-approval Pull Requests, staging sync before production.",
         "ev": [
          "alpha-2#1",
          "alpha-2#3",
-         "alpha-2#7"
+         "alpha-2#6",
+         "alpha-2#7",
+         "alpha-2#8",
+         "alpha-2#9"
         ],
         "names": {}
        },
        {
         "key": "result",
-        "ko": "스테이징 확인 뒤 승인 버전만 운영 반영, ==배포 이력과 되돌리기를 화면 하나에서== 처리",
-        "en": "Staging-first sync, approved-only production releases, and ==deployment history and rollback on one screen==.",
+        "ko": "==배포 이력과 되돌리기를 화면 하나에서== 처리",
+        "en": "Brought ==deployment history and rollback onto a single screen==.",
         "ev": [
-         "alpha-2#4",
-         "alpha-2#8",
-         "alpha-2#9"
+         "alpha-2#4"
         ],
         "names": {}
        }
@@ -424,13 +411,13 @@
       "project": "beta-1",
       "title": {
        "ko": "베타커머스 주문 이벤트 파이프라인 개발",
-       "en": "BetaCommerce order event pipeline development"
+       "en": "Beta Commerce order event pipeline development"
       },
       "rows": [
        {
         "key": "challenge",
         "ko": "주문 서비스가 정산, 알림 서비스를 직접 호출하던 구조",
-        "en": "The order service called the settlement and notification services directly.",
+        "en": "The order service called settlement and notification services directly.",
         "ev": [
          "beta-1#2"
         ],
@@ -438,22 +425,22 @@
        },
        {
         "key": "action",
-        "ko": "주문 상태 변경을 Kafka 이벤트로 발행하고 주문 번호를 파티션 키로 두며 소비 지연 경보 기준을 정함",
-        "en": "Published order status changes as Kafka events keyed by order number and set consumer lag alert thresholds.",
+        "ko": "주문 상태 변경 Kafka 이벤트 발행, 주문 번호 파티션 키, 소비 지연 경보 기준 수립",
+        "en": "Published Kafka events on order status changes; order-number partition keys; consumer lag alert thresholds.",
         "ev": [
-         "beta-1#1",
+         "beta-1#8",
          "beta-1#3",
-         "beta-1#7",
-         "beta-1#4"
+         "beta-1#4",
+         "beta-1#7"
         ],
         "names": {}
        },
        {
         "key": "result",
-        "ko": "정산과 알림이 같은 이벤트를 각자 소비하고 ==한 주문의 상태 순서를 지킴==",
-        "en": "Settlement and notification consumed the same events independently, ==preserving status order within each order==.",
+        "ko": "==정산과 알림이 같은 주문 이벤트를 각자 소비==하는 구조",
+        "en": "==Settlement and notification consumed the same order events== independently.",
         "ev": [
-         "beta-1#3",
+         "beta-1#1",
          "beta-1#6"
         ],
         "names": {}
@@ -465,7 +452,7 @@
   },
   {
    "task": "write-competencies",
-   "prompt": "7e04ca5937f8294a",
+   "prompt": "b25f1a5aa9f62fdf",
    "answer": {
     "competencies": [
      {
@@ -473,32 +460,15 @@
        "ko": "결제 백엔드 설계",
        "en": "Payment Backend Design"
       },
-      "ko": "알파페이에서 승인 요청이 몰릴 때 배포가 승인 경로를 멈추던 단일 애플리케이션의 결제 승인 기능을 분리해 독립 배포 단위로 구성. 요청마다 멱등 키를 두고 재시도를 지수 간격과 상한으로 제한하는 정책 수립.",
-      "en": "Separated payment approval at AlphaPay from a single application whose deployments halted the approval path when approval requests surged, making it an independently deployable unit. Set an idempotency key on every request and a retry policy limited by exponential backoff and an upper cap.",
+      "ko": "알파페이 결제 승인 기능을 단일 애플리케이션에서 독립 배포 단위로 분리해, 승인 요청이 몰릴 때 배포가 승인 경로를 멈추던 구조를 해소함. 요청마다 멱등 키를 두고 재시도를 지수 간격과 상한으로 제한하는 정책 수립.",
+      "en": "Separated Alpha Pay payment approval from a single application into its own deployable unit, removing a setup where deployments halted the approval path during request spikes. Set an idempotency key per request and limited retries with exponential backoff and an upper cap.",
       "ev": [
+       "alpha-1#1",
        "alpha-1#2",
-       "alpha-1#3",
-       "alpha-1#4"
+       "alpha-1#3"
       ],
       "names": {
-       "AlphaPay": "알파페이"
-      }
-     },
-     {
-      "name": {
-       "ko": "이벤트 기반 아키텍처",
-       "en": "Event-Driven Architecture"
-      },
-      "ko": "베타커머스 주문 서비스가 정산, 알림 서비스를 직접 호출하던 구조를 Kafka 이벤트 발행으로 전환. 주문 상태 변경 토픽의 파티션 키를 주문 번호로 두어 한 주문의 상태 순서를 지키고, 정산과 알림이 같은 이벤트를 각자 소비하게 함.",
-      "en": "Replaced direct calls from the BetaCommerce order service to the settlement and notification services with Kafka event publishing. Used the order number as the partition key on the order status topic to preserve status order within each order, with settlement and notification each consuming the same events.",
-      "ev": [
-       "beta-1#2",
-       "beta-1#3",
-       "beta-1#6",
-       "beta-1#7"
-      ],
-      "names": {
-       "BetaCommerce": "베타커머스"
+       "Alpha Pay": "알파페이"
       }
      },
      {
@@ -506,90 +476,107 @@
        "ko": "Kubernetes 배포 플랫폼",
        "en": "Kubernetes Deployment Platform"
       },
-      "ko": "알파페이에서 팀마다 다르던 배포 스크립트를 Argo CD 애플리케이션 하나의 꼴로 모아 Helm 기반 Kubernetes 팀 공용 배포 경로 구축. 환경별 Helm values를 저장소 한 곳에 두고 Pull Request를 두 사람 승인 뒤 병합하며, 스테이징 확인 후 승인한 버전만 운영에 동기화함.",
-      "en": "Built a shared team Kubernetes deployment path at AlphaPay with Argo CD and Helm, consolidating deployment scripts that differed by team into a single Argo CD application form. Kept per-environment Helm values in one repository, merged pull requests after two approvals, and synced only approved versions to production after staging checks.",
+      "ko": "Argo CD와 Helm으로 팀 공용 배포 경로를 만들고, 팀마다 다르던 배포 스크립트를 Argo CD 애플리케이션 하나의 형태로 통합. 환경별 Helm values를 저장소 한 곳에 두고, Pull Request 두 사람 승인과 스테이징 동기화 및 상태 확인을 거쳐 승인한 버전만 운영에 동기화하는 흐름 구성.",
+      "en": "Built a shared deployment path with Argo CD and Helm, consolidating each team's deployment scripts into a single Argo CD application format. Kept per-environment Helm values in one repository, merging Pull Requests after two approvals and syncing to staging with a status check before syncing only approved versions to production.",
       "ev": [
        "alpha-2#1",
        "alpha-2#2",
        "alpha-2#3",
+       "alpha-2#6",
        "alpha-2#7",
        "alpha-2#8",
        "alpha-2#9",
        "summary#l2"
       ],
+      "names": {}
+     },
+     {
+      "name": {
+       "ko": "이벤트 기반 아키텍처",
+       "en": "Event-Driven Architecture"
+      },
+      "ko": "베타커머스 주문 서비스가 정산, 알림 서비스를 직접 부르던 호출을 주문 상태 변경 Kafka 이벤트 발행으로 전환해, 정산과 알림이 같은 이벤트를 각자 소비하는 구조 마련. 주문 번호를 파티션 키로 두어 한 주문의 상태 순서를 지킴.",
+      "en": "Replaced direct calls from the Beta Commerce order service to settlement and notification services with Kafka events published on each order status change, letting settlement and notification consume the same events independently. Used the order number as the partition key to preserve each order's status sequence.",
+      "ev": [
+       "beta-1#1",
+       "beta-1#2",
+       "beta-1#8",
+       "beta-1#6",
+       "beta-1#3",
+       "beta-1#7",
+       "summary#l3"
+      ],
       "names": {
-       "AlphaPay": "알파페이"
+       "Beta Commerce": "베타커머스"
       }
      },
      {
       "name": {
-       "ko": "지표 경보와 장애 대응",
+       "ko": "모니터링과 장애 대응",
        "en": "Alerting and Incident Response"
       },
-      "ko": "베타커머스 주문 이벤트 파이프라인에서 소비 지연을 지표로 보고 경보 기준 설정. 주문 장애 유형별 대응 절차를 문서로 작성해 당번 교육에 활용.",
-      "en": "Tracked consumer lag in the BetaCommerce order event pipeline as a metric and set alert thresholds. Documented response procedures for each type of order incident and used them in on-call training.",
+      "ko": "Kafka 소비 지연을 지표로 보고 경보 기준을 정함. 주문 장애 유형별 대응 절차를 문서로 작성해 당번 교육에 활용.",
+      "en": "Monitored Kafka consumer lag as a metric and set alert thresholds. Documented response procedures for each order incident type and used them in on-call training.",
       "ev": [
        "beta-1#4",
        "beta-3#1"
       ],
-      "names": {
-       "BetaCommerce": "베타커머스"
-      }
+      "names": {}
      },
      {
       "name": {
        "ko": "캐시 설계",
        "en": "Caching"
       },
-      "ko": "베타커머스에서 자주 읽는 주문 조회에 Redis 캐시를 두고 캐시 무효화 규칙 수립.",
-      "en": "Added a Redis cache for frequently read BetaCommerce order lookups and defined the cache invalidation rules.",
+      "ko": "자주 읽는 주문 조회에 Redis 캐시를 두고 캐시 무효화 규칙 수립.",
+      "en": "Added a Redis cache for frequently read order lookups and defined the cache invalidation rules.",
       "ev": [
        "beta-2#1"
       ],
-      "names": {
-       "BetaCommerce": "베타커머스"
-      }
+      "names": {}
      }
     ]
    }
   },
   {
    "task": "write-about",
-   "prompt": "1ecfc53ec8fbd485",
+   "prompt": "251d3d1937e6f662",
    "answer": {
     "about": [
      {
       "title": {
-       "ko": "주문 흐름을 이벤트로 나누기",
-       "en": "Splitting order flows into events"
+       "ko": "이벤트로 서비스 사이를 나누기",
+       "en": "Decoupling services with events"
       },
       "sentences": [
        {
-        "ko": "베타커머스 주문팀에서 주문 서비스가 정산, 알림 서비스를 직접 부르던 호출을 Kafka 이벤트 발행으로 바꿔, 정산과 알림이 같은 주문 이벤트를 각자 소비하게 했습니다.",
-        "en": "On the order team at BetaCommerce, I replaced the order service's direct calls to the settlement and notification services with Kafka event publishing, so settlement and notification each consumed the same order events.",
+        "ko": "베타커머스 주문팀에서 주문 서비스가 정산, 알림 서비스를 직접 부르던 호출을 주문 상태가 바뀔 때마다 Kafka 이벤트를 발행하는 방식으로 바꿨습니다.",
+        "en": "On the order team at Beta Commerce, I replaced the order service's direct calls to the settlement and notification services with Kafka events published on each order status change.",
         "ev": [
-         "beta-1#1",
          "beta-1#2",
-         "beta-1#6"
+         "beta-1#8"
         ],
         "names": {
-         "BetaCommerce": "베타커머스"
+         "Beta Commerce": "베타커머스"
         }
        },
        {
-        "ko": "주문 상태 변경 토픽의 파티션 키를 주문 번호로 두어 한 주문의 상태 순서를 지켰고, 소비 지연을 지표로 보고 경보 기준을 정했습니다.",
-        "en": "I used the order number as the partition key on the order status topic to keep the status order within each order, and I tracked consumer lag as a metric and set alert thresholds.",
+        "ko": "주문 번호를 파티션 키로 두어 한 주문의 상태 순서를 지켰고, 정산과 알림이 같은 주문 이벤트를 각자 소비하게 했으며, 소비 지연을 지표로 보고 경보 기준을 정했습니다.",
+        "en": "I used the order number as the partition key to keep each order's status sequence, let settlement and notification consume the same order events on their own, and set alert thresholds on consumer lag metrics.",
         "ev": [
          "beta-1#3",
          "beta-1#7",
+         "beta-1#1",
+         "beta-1#6",
          "beta-1#4"
         ],
         "names": {}
        },
        {
-        "ko": "이후 주문 장애 유형별 대응 절차를 문서로 만들어 당번 교육에 썼습니다.",
-        "en": "Later I documented response procedures for each type of order incident and used them in on-call training.",
+        "ko": "자주 읽는 주문 조회에 Redis 캐시를 두고 무효화 규칙을 정했으며, 주문 장애 유형별 대응 절차를 문서로 만들어 당번 교육에 썼습니다.",
+        "en": "I added a Redis cache for frequently read order lookups with its invalidation rules, and documented response procedures for each order incident type, which I used in on-call training.",
         "ev": [
+         "beta-2#1",
          "beta-3#1"
         ],
         "names": {}
@@ -598,34 +585,35 @@
      },
      {
       "title": {
-       "ko": "배포가 승인을 멈추지 않게",
-       "en": "Keeping deploys from stopping approvals"
+       "ko": "승인 경로를 따로 배포하기",
+       "en": "Keeping the approval path separate"
       },
       "sentences": [
        {
-        "ko": "알파페이 결제플랫폼팀에서는 승인 요청이 몰릴 때 배포가 승인 경로를 멈추던 단일 애플리케이션에서 승인 기능을 분리했습니다.",
-        "en": "On the payment platform team at AlphaPay, I separated the approval function from a single application where deployments halted the approval path when approval requests surged.",
+        "ko": "알파페이 결제플랫폼팀에서는 단일 애플리케이션에서 결제 승인 기능을 분리해, 승인 요청이 몰릴 때 배포가 승인 경로를 멈추던 구조를 나눴습니다.",
+        "en": "On the payment platform team at Alpha Pay, I split payment approval out of a single application, separating it from a setup where deployments halted the approval path during request spikes.",
         "ev": [
          "alpha-1#1",
          "alpha-1#2"
         ],
         "names": {
-         "AlphaPay": "알파페이"
+         "Alpha Pay": "알파페이"
         }
        },
        {
-        "ko": "요청마다 멱등 키를 두고, 재시도는 지수 간격과 상한으로 제한하는 정책을 정했습니다.",
-        "en": "I set an idempotency key on every request and a retry policy limited by exponential backoff and an upper cap.",
+        "ko": "배포 단위를 나눠 승인 경로만 따로 배포하고 되돌릴 수 있게 했습니다.",
+        "en": "I divided the deployment units so the approval path could be deployed and rolled back on its own.",
         "ev": [
-         "alpha-1#3"
+         "alpha-1#4"
         ],
         "names": {}
        },
        {
-        "ko": "승인 경로만 따로 배포하고 되돌릴 수 있도록 배포 단위를 나눴습니다.",
-        "en": "I split the deployment units so the approval path could be deployed and rolled back on its own.",
+        "ko": "요청마다 멱등 키를 두고, 재시도는 지수 간격과 상한으로 제한하는 정책을 정했습니다.",
+        "en": "I set an idempotency key on every request and limited retries with exponential backoff and an upper cap.",
         "ev": [
-         "alpha-1#4"
+         "alpha-1#1",
+         "alpha-1#3"
         ],
         "names": {}
        }
@@ -633,36 +621,35 @@
      },
      {
       "title": {
-       "ko": "팀마다 다르던 배포를 하나의 경로로",
-       "en": "From per-team scripts to one deployment path"
+       "ko": "배포를 한 경로로 모으기",
+       "en": "Bringing deployments onto one path"
       },
       "sentences": [
        {
-        "ko": "이어서 팀마다 다르던 배포 스크립트를 Argo CD 애플리케이션 하나의 꼴로 모으고, Argo CD와 Helm으로 팀 공용 Kubernetes 배포 경로를 만들었습니다.",
-        "en": "Next, I gathered deployment scripts that differed by team into a single Argo CD application form and built a shared Kubernetes deployment path with Argo CD and Helm.",
+        "ko": "Argo CD와 Helm으로 팀 공용 배포 경로를 만들고, 팀마다 다르던 배포 스크립트를 Argo CD 애플리케이션 하나의 형태로 모았습니다.",
+        "en": "I built a shared deployment path with Argo CD and Helm, and consolidated each team's separate deployment scripts into a single Argo CD application format.",
         "ev": [
          "alpha-2#1",
-         "alpha-2#2",
-         "summary#l2"
+         "alpha-2#2"
         ],
         "names": {}
        },
        {
-        "ko": "환경별 Helm values를 저장소 한 곳에 두고, 이를 고치는 Pull Request는 두 사람이 승인한 뒤 병합하게 했습니다.",
-        "en": "I kept per-environment Helm values in one repository and required two approvals on each Pull Request that changed them before merging.",
+        "ko": "환경별 값은 Helm values로 저장소 한 곳에 두고, Pull Request를 두 사람 승인 뒤 병합해 스테이징에 먼저 동기화하고 상태를 확인한 뒤 승인한 버전만 운영에 동기화하게 했습니다.",
+        "en": "I kept per-environment Helm values in one repository, merged Pull Requests after two approvals, and synced to staging with a status check before syncing only approved versions to production.",
         "ev": [
          "alpha-2#3",
          "alpha-2#6",
-         "alpha-2#7"
+         "alpha-2#7",
+         "alpha-2#8",
+         "alpha-2#9"
         ],
         "names": {}
        },
        {
-        "ko": "스테이징에 먼저 동기화해 상태를 확인한 뒤 승인한 버전만 운영에 반영하고, 배포 이력과 되돌리기를 화면 하나에서 하게 했습니다.",
-        "en": "Changes synced to staging first to check status, only approved versions went to production, and deployment history and rollback were handled on one screen.",
+        "ko": "배포 이력과 되돌리기를 화면 하나에서 하게 했습니다.",
+        "en": "I made deployment history and rollback available from a single screen.",
         "ev": [
-         "alpha-2#8",
-         "alpha-2#9",
          "alpha-2#4"
         ],
         "names": {}
@@ -672,29 +659,30 @@
     ],
     "motivation": [
      {
-      "ko": "Orion Payments는 가맹점과 구매자를 잇는 결제 서비스를 운영하며, 결제가 멈추면 곧바로 손실이 생기기에 승인 경로의 안정성과 변경을 반영하는 방식을 가장 중요하게 봅니다.",
-      "en": "Orion Payments runs a payment service that connects merchants and shoppers, and because stopped payments mean immediate losses, it cares most about the stability of the approval path and how changes ship.",
+      "ko": "Orion Payments는 가맹점과 구매자를 잇는 결제 서비스를 운영하며, 결제가 멈추면 곧바로 돈을 잃기 때문에 승인 경로의 안정성과 변경을 내보내는 방식을 가장 중요하게 여깁니다.",
+      "en": "Orion Payments runs a payment service connecting merchants and shoppers, and because stopped payments lose money at once, it cares most about approval-path stability and how changes ship.",
       "ev": [],
       "names": {},
       "frame": true
      },
      {
-      "ko": "저는 알파페이에서 승인 경로를 독립 배포 단위로 나눴고, Argo CD와 Helm으로 팀 공용 배포 경로를 만들었습니다.",
-      "en": "At AlphaPay I split the approval path into its own deployment unit and built a shared team deployment path with Argo CD and Helm.",
+      "ko": "저는 알파페이에서 승인 경로만 따로 배포하고 되돌릴 수 있게 배포 단위를 나눴고, Argo CD와 Helm으로 팀 공용 배포 경로를 만들었습니다.",
+      "en": "At Alpha Pay I divided deployment units so the approval path could deploy and roll back on its own, and built a shared deployment path with Argo CD and Helm.",
       "ev": [
-       "alpha-1#1",
+       "alpha-1#4",
        "alpha-2#1"
       ],
       "names": {
-       "AlphaPay": "알파페이"
+       "Alpha Pay": "알파페이"
       },
       "frame": false
      },
      {
-      "ko": "Orion Payments 플랫폼팀에서도 결제 개발자들이 함께 쓰는 배포 경로를 만들고 다듬는 일을 이어가고 싶습니다.",
-      "en": "On the Orion Payments platform team, I want to keep building and refining the deployment path that payment developers share.",
+      "ko": "Orion Payments 플랫폼 팀에서 결제 개발자들이 쓰는 배포와 장애 대응 도구를 만들고 운영하는 일을 이어가고 싶습니다.",
+      "en": "I want to keep building and running the deployment and incident tools that payment developers use, on the platform team at Orion Payments.",
       "ev": [
-       "alpha-2#1"
+       "alpha-2#1",
+       "beta-3#1"
       ],
       "names": {},
       "frame": false
@@ -703,183 +691,350 @@
    }
   },
   {
-   "task": "write-repair",
-   "prompt": "28b0284280167938",
+   "task": "write-deck",
+   "prompt": "c4fc0c1be423bfae",
    "answer": {
-    "parts": [
+    "stats": [
      {
-      "id": "r0f7f93a9",
-      "text": "AlphaPay payment approval service redesign",
+      "value": {
+       "ko": "승인 경로 독립 배포",
+       "en": "Independent approval deploys"
+      },
+      "ko": "알파페이 단일 애플리케이션에서 승인 기능을 분리해 승인 경로만 따로 배포하고 되돌리게 함",
+      "en": "Alpha Pay approval path split from a single application so it deploys and rolls back on its own.",
       "ev": [
-       "alpha-1"
-      ],
-      "names": {
-       "AlphaPay": "알파페이"
-      }
-     },
-     {
-      "id": "rb86e1c0b",
-      "text": "AlphaPay internal deployment platform build",
-      "ev": [
-       "alpha-2"
-      ],
-      "names": {
-       "AlphaPay": "알파페이"
-      }
-     },
-     {
-      "id": "rdd1d0aac",
-      "text": "Unified deployment scripts that differed by team into a single Argo CD application form, kept per-environment Helm values in one repository, and merged each pull request only after review and approval.",
-      "ev": [
-       "alpha-2#2",
-       "alpha-2#3",
-       "alpha-2#6",
-       "alpha-2#7"
-      ],
-      "names": {}
-     },
-     {
-      "id": "r53d0ce2e",
-      "text": "BetaCommerce order event pipeline development",
-      "ev": [
-       "beta-1"
-      ],
-      "names": {
-       "BetaCommerce": "베타커머스"
-      }
-     },
-     {
-      "id": "rc4261740",
-      "text": "BetaCommerce order incident response procedure documentation",
-      "ev": [
-       "beta-3"
-      ],
-      "names": {
-       "BetaCommerce": "베타커머스"
-      }
-     },
-     {
-      "id": "r7e10fe63",
-      "text": "BetaCommerce order lookup cache adoption",
-      "ev": [
-       "beta-2"
-      ],
-      "names": {
-       "BetaCommerce": "베타커머스"
-      }
-     },
-     {
-      "id": "ra9d69a03",
-      "text": "AlphaPay payment approval service redesign",
-      "ev": [
-       "alpha-1"
-      ],
-      "names": {
-       "AlphaPay": "알파페이"
-      }
-     },
-     {
-      "id": "r3b3bc327",
-      "text": "AlphaPay internal deployment platform build",
-      "ev": [
-       "alpha-2"
-      ],
-      "names": {
-       "AlphaPay": "알파페이"
-      }
-     },
-     {
-      "id": "r0587389a",
-      "text": "Built a shared deployment path with Argo CD and Helm; per-environment Helm values merged after review and approval.",
-      "ev": [
-       "alpha-2#1",
-       "alpha-2#3",
-       "alpha-2#7"
-      ],
-      "names": {}
-     },
-     {
-      "id": "r84bf5043",
-      "text": "BetaCommerce order event pipeline development",
-      "ev": [
-       "beta-1"
-      ],
-      "names": {
-       "BetaCommerce": "베타커머스"
-      }
-     },
-     {
-      "id": "r71b1d9c0",
-      "text": "Payment approval path separation and retries",
-      "ev": [
-       "alpha-1#2",
-       "alpha-1#3",
+       "alpha-1#1",
        "alpha-1#4"
       ],
+      "names": {
+       "Alpha Pay": "알파페이"
+      }
+     },
+     {
+      "value": {
+       "ko": "배포 이력·되돌리기 한 화면",
+       "en": "One-screen deploy history"
+      },
+      "ko": "알파페이 팀마다 다르던 배포 스크립트를 Argo CD 애플리케이션 하나의 형태로 모아 이력과 되돌리기를 한 화면에서 처리",
+      "en": "Alpha Pay team deploy scripts consolidated into one Argo CD application format, with history and rollback on one screen.",
+      "ev": [
+       "alpha-2#2",
+       "alpha-2#4"
+      ],
+      "names": {
+       "Alpha Pay": "알파페이"
+      }
+     },
+     {
+      "value": {
+       "ko": "주문 이벤트 공동 소비",
+       "en": "Shared order event stream"
+      },
+      "ko": "베타커머스 주문 상태 변경을 Kafka 이벤트로 발행해 정산과 알림이 같은 흐름을 각자 소비하게 함",
+      "en": "Beta Commerce order status changes published as Kafka events, consumed separately by settlement and notification.",
+      "ev": [
+       "beta-1#1",
+       "beta-1#6"
+      ],
+      "names": {
+       "Beta Commerce": "베타커머스"
+      }
+     },
+     {
+      "value": {
+       "ko": "장애 대응 절차 문서화",
+       "en": "Incident procedures documented"
+      },
+      "ko": "베타커머스 주문 장애 유형별 대응 절차를 문서로 작성하고 당번 교육에 활용",
+      "en": "Beta Commerce response procedures written per order incident type and used in on-call training.",
+      "ev": [
+       "beta-3#1"
+      ],
+      "names": {
+       "Beta Commerce": "베타커머스"
+      }
+     }
+    ],
+    "focus": [
+     {
+      "title": {
+       "ko": "결제 백엔드",
+       "en": "Payment backend"
+      },
+      "ko": "결제 승인 서비스에 요청별 멱등 키를 두고 재시도를 지수 간격과 상한으로 제한하는 정책 수립",
+      "en": "Payment approval service with an idempotency key per request and retries capped by exponential backoff.",
+      "ev": [
+       "alpha-1#1",
+       "alpha-1#3"
+      ],
       "names": {}
      },
      {
-      "id": "r1e0e88ae",
-      "text": "Kafka order event publishing",
+      "title": {
+       "ko": "배포 플랫폼",
+       "en": "Deployment platform"
+      },
+      "ko": "Kubernetes, Helm, Argo CD 기반 배포 흐름 구성, 환경별 Helm values를 한 저장소에 두고 스테이징 확인 뒤 운영 동기화",
+      "en": "Kubernetes, Helm and Argo CD deployment flow: per-environment Helm values in one repository, staging checks before production sync.",
       "ev": [
-       "beta-1#2",
+       "summary#l2",
+       "alpha-2#3",
+       "alpha-2#8",
+       "alpha-2#9"
+      ],
+      "names": {}
+     },
+     {
+      "title": {
+       "ko": "이벤트 기반 연계",
+       "en": "Event-driven integration"
+      },
+      "ko": "Kafka 주문 상태 변경 토픽에서 주문 번호를 파티션 키로 두어 한 주문의 상태 순서를 지킴",
+      "en": "Kafka order status topic partitioned by order number to keep each order's status sequence.",
+      "ev": [
        "beta-1#3",
-       "beta-1#6",
        "beta-1#7"
       ],
       "names": {}
      },
      {
-      "id": "r7d08a0d5",
-      "text": "Kubernetes deployment with Argo CD and Helm",
+      "title": {
+       "ko": "지표와 경보",
+       "en": "Metrics and alerting"
+      },
+      "ko": "소비 지연을 지표로 보고 경보 기준을 정함, 보유 도구는 Prometheus, Grafana, OpenTelemetry",
+      "en": "Alert thresholds set on consumer lag metrics; tools listed: Prometheus, Grafana, OpenTelemetry.",
       "ev": [
-       "alpha-2#1",
-       "alpha-2#2",
-       "alpha-2#3",
-       "alpha-2#7",
-       "alpha-2#8",
-       "alpha-2#9",
-       "summary#l2"
+       "beta-1#4",
+       "skills#Observability"
       ],
       "names": {}
-     },
+     }
+    ],
+    "contents": {
+     "ko": "최근 경력부터 알파페이, 베타커머스 순으로 구성",
+     "en": "Chapters run from the most recent: Alpha Pay, then Beta Commerce.",
+     "ev": [
+      "role:alpha",
+      "role:beta"
+     ],
+     "names": {
+      "Alpha Pay": "알파페이",
+      "Beta Commerce": "베타커머스"
+     }
+    },
+    "glance": {
+     "ko": "베타커머스 주문팀 소프트웨어 엔지니어에서 알파페이 결제플랫폼팀 백엔드 엔지니어로 이동",
+     "en": "Moved from software engineer on the Beta Commerce Order team to backend engineer on the Alpha Pay Payment Platform team.",
+     "ev": [
+      "role:beta",
+      "role:alpha"
+     ],
+     "names": {
+      "Alpha Pay": "알파페이",
+      "Beta Commerce": "베타커머스",
+      "Order team": "주문팀",
+      "Payment Platform team": "결제플랫폼팀"
+     }
+    }
+   }
+  },
+  {
+   "task": "write-repair",
+   "prompt": "694ec0d8544cab8d",
+   "answer": {
+    "parts": [
      {
-      "id": "r1a1f64c9",
-      "text": "알파페이에서 팀마다 다르던 배포 스크립트를 Argo CD 애플리케이션 하나의 꼴로 모아 Argo CD와 Helm으로 Kubernetes 팀 공용 배포 경로를 만듦. 환경별 Helm values를 저장소 한 곳에 두고 변경은 두 사람 승인 뒤 병합하며, 스테이징에 먼저 반영해 상태를 확인한 뒤 승인한 버전만 운영에 동기화함.",
+      "id": "rbb76f6b8",
+      "text": "Alpha Pay payment approval service redesign",
       "ev": [
-       "alpha-2#1",
-       "alpha-2#2",
-       "alpha-2#3",
-       "alpha-2#7",
-       "alpha-2#8",
-       "alpha-2#9",
-       "summary#l2"
-      ],
-      "names": {}
-     },
-     {
-      "id": "r5a0e6875",
-      "text": "Built a shared team Kubernetes deployment path at AlphaPay with Argo CD and Helm, consolidating deployment scripts that differed by team into a single Argo CD application form. Kept per-environment Helm values in one repository, merged changes after review and approval, and synced only approved versions to production after staging checks.",
-      "ev": [
-       "alpha-2#1",
-       "alpha-2#2",
-       "alpha-2#3",
-       "alpha-2#7",
-       "alpha-2#8",
-       "alpha-2#9",
-       "summary#l2"
+       "alpha-1",
+       "summary#l1"
       ],
       "names": {
-       "AlphaPay": "알파페이"
+       "Alpha Pay": "알파페이"
       }
      },
      {
-      "id": "r1fa5691d",
-      "text": "I kept per-environment Helm values in one repository and merged each Pull Request that changed them only after review and approval.",
+      "id": "r11dc0c07",
+      "text": "Alpha Pay internal deployment platform build",
+      "ev": [
+       "alpha-2",
+       "summary#l2"
+      ],
+      "names": {
+       "Alpha Pay": "알파페이"
+      }
+     },
+     {
+      "id": "r7f87cd9e",
+      "text": "Kept per-environment Helm values in a single repository, merged Pull Requests after reviewer approval, and synced to staging with a status check before syncing only approved versions to production.",
       "ev": [
        "alpha-2#3",
        "alpha-2#6",
-       "alpha-2#7"
+       "alpha-2#7",
+       "alpha-2#8",
+       "alpha-2#9"
+      ],
+      "names": {}
+     },
+     {
+      "id": "r84b10f3d",
+      "text": "Beta Commerce order event pipeline development",
+      "ev": [
+       "beta-1",
+       "summary#l1",
+       "summary#l3"
+      ],
+      "names": {
+       "Beta Commerce": "베타커머스"
+      }
+     },
+     {
+      "id": "r3e3bb9e1",
+      "text": "Beta Commerce order lookup cache adoption",
+      "ev": [
+       "beta-2",
+       "summary#l3"
+      ],
+      "names": {
+       "Beta Commerce": "베타커머스"
+      }
+     },
+     {
+      "id": "rab864545",
+      "text": "Beta Commerce incident response procedure documentation",
+      "ev": [
+       "beta-3"
+      ],
+      "names": {
+       "Beta Commerce": "베타커머스"
+      }
+     },
+     {
+      "id": "r1d52af45",
+      "text": "Alpha Pay payment approval service redesign",
+      "ev": [
+       "alpha-1",
+       "summary#l1"
+      ],
+      "names": {
+       "Alpha Pay": "알파페이"
+      }
+     },
+     {
+      "id": "r7508f237",
+      "text": "Alpha Pay internal deployment platform build",
+      "ev": [
+       "alpha-2",
+       "summary#l2"
+      ],
+      "names": {
+       "Alpha Pay": "알파페이"
+      }
+     },
+     {
+      "id": "r5f212ef3",
+      "text": "Built a shared Argo CD and Helm deployment path; reviewed Pull Requests, staging sync before production.",
+      "ev": [
+       "alpha-2#1",
+       "alpha-2#6",
+       "alpha-2#7",
+       "alpha-2#8",
+       "alpha-2#9"
+      ],
+      "names": {}
+     },
+     {
+      "id": "r71b1d9c0",
+      "text": "Payment approval path separation",
+      "ev": [
+       "alpha-1#1",
+       "alpha-1#2"
+      ],
+      "names": {}
+     },
+     {
+      "id": "rc9ef21e3",
+      "text": "Kubernetes deployment platform",
+      "ev": [
+       "alpha-2#1",
+       "summary#l2"
+      ],
+      "names": {}
+     },
+     {
+      "id": "rfcbb9b58",
+      "text": "Built a shared deployment path with Argo CD and Helm, consolidating each team's deployment scripts into a single Argo CD application format. Kept per-environment Helm values in a single repository, merging Pull Requests after reviewer approval and syncing to staging with a status check before syncing only approved versions to production.",
+      "ev": [
+       "alpha-2#1",
+       "alpha-2#2",
+       "alpha-2#3",
+       "alpha-2#6",
+       "alpha-2#7",
+       "alpha-2#8",
+       "alpha-2#9"
+      ],
+      "names": {}
+     },
+     {
+      "id": "r96feaa2b",
+      "text": "Order event pipeline",
+      "ev": [
+       "beta-1#1",
+       "beta-1#2",
+       "beta-1#8",
+       "beta-1#6"
+      ],
+      "names": {}
+     },
+     {
+      "id": "rda259092",
+      "text": "소비 지연을 지표로 보고 경보 기준을 정함. 주문 장애 유형별 대응 절차를 문서로 작성해 당번 교육에 활용.",
+      "ev": [
+       "beta-1#4",
+       "beta-3#1"
+      ],
+      "names": {}
+     },
+     {
+      "id": "r40f90036",
+      "text": "Monitored consumer lag as a metric and set alert thresholds. Documented response procedures for each order incident type and used them in on-call training.",
+      "ev": [
+       "beta-1#4",
+       "beta-3#1"
+      ],
+      "names": {}
+     },
+     {
+      "id": "r52f89a61",
+      "text": "베타커머스 주문팀에서 주문 서비스가 정산, 알림 서비스를 직접 부르던 호출을 주문 상태가 바뀔 때마다 이벤트를 발행하는 방식으로 바꿨습니다.",
+      "ev": [
+       "beta-1#2",
+       "beta-1#8"
+      ],
+      "names": {}
+     },
+     {
+      "id": "r5dba923b",
+      "text": "On the order team at Beta Commerce, I replaced the order service's direct calls to the settlement and notification services with events published on each order status change.",
+      "ev": [
+       "beta-1#2",
+       "beta-1#8"
+      ],
+      "names": {
+       "Beta Commerce": "베타커머스"
+      }
+     },
+     {
+      "id": "r9066b5e9",
+      "text": "I kept per-environment Helm values in a single repository, merged Pull Requests after reviewer approval, and synced to staging with a status check before syncing only approved versions to production.",
+      "ev": [
+       "alpha-2#3",
+       "alpha-2#6",
+       "alpha-2#7",
+       "alpha-2#8",
+       "alpha-2#9"
       ],
       "names": {}
      }

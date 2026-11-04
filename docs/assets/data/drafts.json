@@ -1,35 +1,35 @@
 {
  "meta": {
   "schema": "offerowl-measure/0.1",
-  "date": "2026-11-04",
+  "date": "2026-11-05",
   "machine": "Linux x86_64, 32 CPUs, Python 3.10.12"
  },
  "tasks": [
   {
    "task": "resume",
    "unit": "sentences",
-   "drafted": 136,
-   "kept": 120,
-   "rewritten": 16,
+   "drafted": 172,
+   "kept": 154,
+   "rewritten": 18,
    "dropped": 0,
-   "stopped": 16,
-   "unsupported": 16,
+   "stopped": 18,
+   "unsupported": 18,
    "reasons": {
     "number": 4,
-    "name": 12,
-    "tool": 0,
+    "name": 10,
+    "tool": 4,
     "claim": 0,
     "evidence": 0,
     "style": 0,
     "form": 0
    },
-   "checked": 152,
-   "calls": 5
+   "checked": 190,
+   "calls": 6
   },
   {
    "task": "cover",
    "unit": "sentences",
-   "drafted": 19,
+   "drafted": 17,
    "rewritten_drafted": 0,
    "reasons": {
     "number": 0,
@@ -43,8 +43,8 @@
    "trimmed": 0,
    "stopped": 0,
    "unsupported": 0,
-   "kept": 19,
-   "checked": 19,
+   "kept": 17,
+   "checked": 17,
    "unresolved": 0,
    "calls": 1
   },
@@ -71,39 +71,39 @@
    "calls": 6
   }
  ],
- "checked": 177,
- "stopped": 16,
- "unsupported": 16,
+ "checked": 213,
+ "stopped": 18,
+ "unsupported": 18,
  "tapes": {
   "resume": {
    "backend": "claude-code",
-   "recorded": "2026-11-04",
-   "calls": 5,
-   "model_seconds": 180.9,
-   "served": 5,
-   "same_prompt": 5
+   "recorded": "2026-11-05",
+   "calls": 6,
+   "model_seconds": 203.8,
+   "served": 6,
+   "same_prompt": 6
   },
   "cover": {
    "backend": "claude-code",
-   "recorded": "2026-11-04",
+   "recorded": "2026-11-05",
    "calls": 1,
-   "model_seconds": 34.0,
+   "model_seconds": 41.2,
    "served": 1,
    "same_prompt": 1
   },
   "interview": {
    "backend": "claude-code",
-   "recorded": "2026-11-04",
+   "recorded": "2026-11-05",
    "calls": 6,
-   "model_seconds": 146.1,
+   "model_seconds": 183.2,
    "served": 6,
    "same_prompt": 6
   },
   "audit": {
    "backend": "claude-code",
-   "recorded": "2026-11-04",
+   "recorded": "2026-11-05",
    "calls": 2,
-   "model_seconds": 9.7,
+   "model_seconds": 12.7,
    "served": 2,
    "same_prompt": 2
   }

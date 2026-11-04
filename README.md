@@ -53,7 +53,7 @@ sentence means, so read what it writes: the panel shows each sentence with its e
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.svg">
-  <img alt="4 documents from one profile; 98% sentences with evidence; 16 texts the check stopped; 1.8 s to the first resume" src="docs/assets/stats-light.svg">
+  <img alt="4 documents from one profile; 99% sentences with evidence; 18 texts the check stopped; 1.8 s to the first resume" src="docs/assets/stats-light.svg">
 </picture>
 
 <sub>Measured on the fictional example by `tools/measure.py`, on one PC, typesetting in the container. Drafts replay one
@@ -64,7 +64,7 @@ ones whose evidence does not hold.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/chart-factcheck-dark.svg">
-  <img alt="Texts drafted for the fictional example, by task. Resume: 136 texts, 120 passed as written, 16 stopped and rewritten from the same evidence, 0 dropped. Cover letter: 19 sentences, 0 stopped. Interview scenes: 6, 0 stopped. Why: 12 for a name the cited evidence lacks, 4 for a number the cited evidence lacks, 0 for a tool the profile does not show, 0 for a claim stronger than the evidence, 0 for wording the style pack bans" src="docs/assets/chart-factcheck-light.svg">
+  <img alt="Texts drafted for the fictional example, by task. Resume: 172 texts, 154 passed as written, 18 stopped and rewritten from the same evidence, 0 dropped. Cover letter: 17 sentences, 0 stopped. Interview scenes: 6, 0 stopped. Why: 10 for a name the cited evidence lacks, 4 for a number the cited evidence lacks, 4 for a tool the profile does not show, 0 for a claim stronger than the evidence, 0 for wording the style pack bans" src="docs/assets/chart-factcheck-light.svg">
 </picture>
 
 - **Every sentence has a source.** Click a sentence of the resume or the letter on the canvas to see the source's own

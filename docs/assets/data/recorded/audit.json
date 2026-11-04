@@ -2,8 +2,8 @@
  "schema": "offerowl-measure/0.1",
  "task": "audit",
  "backend": "claude-code",
- "recorded": "2026-11-04",
- "seconds": 9.7,
+ "recorded": "2026-11-05",
+ "seconds": 12.7,
  "answers": [
   {
    "task": "interview-consistency",
@@ -16,7 +16,7 @@
       "doc": "portfolio",
       "doc_quote": "rollback from 30 to 4 minutes",
       "kind": "number",
-      "why": "롤백 시간이 포트폴리오에는 4분, 답변에는 약 5분으로 되어 있습니다."
+      "why": "The answer gives about 5 minutes for the rollback, but the portfolio gives 4 minutes."
      }
     ]
    }
