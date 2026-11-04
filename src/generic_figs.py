@@ -2,8 +2,7 @@
 # -*- coding: utf-8 -*-
 """Figures and logo tiles for the generic resume and deck (phase 2, quality parity).
 
-It draws, from the profile, what the author's editions draw by hand-tuned code (src/infographic.py and src/logo_tiles.py in the
-private toolchain), with the same size, font, colors and bar shapes, but every value comes from the profile:
+It draws, from the profile, what the hand-tuned editions draw by hand-tuned code (by code tuned for one person), with the same size, font, colors and bar shapes, but every value comes from the profile:
   timeline   career, education and service on one time axis. Labels go inside a bar when they fit (bold name, regular note after
              two spaces, a sub line under it), above the bar for short career bars, else beside it. A long education-only lead-in
              before the first role is squeezed behind a double wave (summary.timeline.break, or found by itself).
@@ -29,11 +28,11 @@ import sys  # arguments
 from PIL import Image, ImageDraw, ImageFont  # drawing
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
-OUT = ROOT / "output" / "_fig_generic"  # generic figures (kept apart from the private toolchain's output/_fig)
+OUT = ROOT / "output" / "_fig_generic"  # generic figures (kept apart from the other output/_fig)
 FD = str(ROOT / "fonts") + "/"  # Pretendard, the resume font
 S = 4  # drawing scale; the document places the image at 1/S
 W = 694 * S  # body width 10406 twips = 694 px at 96 dpi
-NAVY, INK, GREY, FAINT, TINT = (31, 58, 95), (31, 31, 31), (107, 107, 107), (200, 205, 212), (232, 238, 245)  # the author's figure colors
+NAVY, INK, GREY, FAINT, TINT = (31, 58, 95), (31, 31, 31), (107, 107, 107), (200, 205, 212), (232, 238, 245)  # the reference figure colors
 LABELS = {"ko": ("경력", "학력", "병역"), "en": ("Career", "Study", "Service")}  # row names
 WARN = []  # notes raised while drawing (dropped bars, shortened labels)
 TILE = 512  # logo tile side in pixels (about 6 mm in the document)
@@ -52,7 +51,7 @@ def theme_navy():
     themes = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # built-in themes
     if os.environ.get("RESUME_THEME_FILE"):  # a user's theme file adds to or overrides the built-in ones
         themes.update(json.loads(pathlib.Path(os.environ["RESUME_THEME_FILE"]).read_text(encoding="utf-8")))
-    elif name == "navy":  # the built-in navy keeps the author's figure color exactly
+    elif name == "navy":  # the built-in navy keeps the reference figure color exactly
         return NAVY
     t = themes.get(name)
     if not t:
@@ -91,7 +90,7 @@ def now_y():
 
 def span(x):
     """(start, end) of an item in years. end null is today, empty or missing ends early in the start year. None when unreadable.
-    A bar runs to the end of its last month, like the author's figure"""
+    A bar runs to the end of its last month, like the reference figure"""
     a = ym(x.get("start"))
     if a is None:
         return None
@@ -115,7 +114,7 @@ def load_profile(path, lang):
 
 def lanes(items):
     """Split items whose periods overlap into lanes (an item joins the first lane that ended before it starts).
-    A shared boundary month (one role ends the month the next begins) is not an overlap: the author's figure keeps such roles
+    A shared boundary month (one role ends the month the next begins) is not an overlap: the reference figure keeps such roles
     on one row and the later bar covers the shared month"""
     ends, out = [], []
     for it, (a, b) in sorted(items, key=lambda x: x[1][0]):
@@ -131,7 +130,7 @@ def lanes(items):
 
 
 def parts(t):
-    """'Name  note' (two spaces) splits into a bold head and regular rest, as on the author's figures"""
+    """'Name  note' (two spaces) splits into a bold head and regular rest, as on the reference figure"""
     return [p for p in re.split(r" {2,}", str(t or "")) if p]
 
 
@@ -157,11 +156,16 @@ def put_label(d, x, y_top, t, sub, ink, sub_ink, z=12, zs=9.5, anchor="left"):
         d.text((sx, (y_top + z + 1.5) * S), sub, fill=sub_ink, font=fs)
 
 
-def timeline(prof, lang, path, navy, active=None, width=694):
-    """Career, education and service on one axis. Values come from the profile; the look follows the author's figure.
+def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
+    """Career, education and service on one axis. Values come from the profile; the look follows the reference figure.
     active (a role key) draws a chapter variant for the deck: that role's bar dark, the other roles light, no service row.
+    active_edu (an education key) draws the variant for a chapter that is not a company (research done during a degree): that study
+    bar dark and every role light.
     width is the figure width in document pixels: 694 for the resume body, wider for the 16:9 deck (a flatter figure)"""
+    if active_edu is not None and active is None:
+        active = "\0none"  # a chapter variant with no role dark
     W = width * S  # the canvas width (shadows the module's resume width)
+
     def collect(xs, what, name):
         got = []
         for x in xs or []:
@@ -182,7 +186,7 @@ def timeline(prof, lang, path, navy, active=None, width=694):
     allsp = [sp for _, sp in roles + edus + svc]
     t0, t1 = math.floor(min(a for a, _ in allsp)), max(b for _, b in allsp) + 0.25  # whole first year, a little room at the end
 
-    # Axis break: squeeze an education-only lead-in before the first role behind a double wave (the author's figure squeezes
+    # Axis break: squeeze an education-only lead-in before the first role behind a double wave (the reference figure squeezes
     # the study years so they do not dwarf the career). summary.timeline.break sets the year; otherwise it is found when the
     # lead-in is longer than three years
     tl = (prof.get("summary") or {}).get("timeline") or {}
@@ -195,7 +199,7 @@ def timeline(prof, lang, path, navy, active=None, width=694):
     if tb is not None and not (t0 < tb < t1):
         tb = None  # a break outside the axis means nothing
     L, R = 54 * S, 8 * S
-    BRK = 36 * S  # the squeezed span's width (the author's value: the wave sits 4 px clear of both year labels)
+    BRK = 36 * S  # the squeezed span's width (the reference value: the wave sits 4 px clear of both year labels)
     XB = L + BRK / 2  # the wave's x
 
     def X(t):
@@ -226,8 +230,8 @@ def timeline(prof, lang, path, navy, active=None, width=694):
         name, sub = career_label(it)
         if not fits(X(a), X(b), name, sub):
             above.add(id(it))
-    # Row geometry of the author's figure: the career row at 32 when labels sit above it (14 otherwise), 8 between row blocks,
-    # the axis 12 below the last row and 18 for the year labels (career 32, study 72, service 112, height 162 on the author's)
+    # Row geometry of the reference figure: the career row at 32 when labels sit above it (14 otherwise), 8 between row blocks,
+    # the axis 12 below the last row and 18 for the year labels (career 32, study 72, service 112, height 162 on the reference)
     top = 32 if above else 14
     blocks, y = [], top
     for key, lay, n, h in (("career", role_l, nr, LH_C), ("edu", edu_l, ne, LH_E), ("svc", svc_l, ns, LH_S)):
@@ -241,7 +245,7 @@ def timeline(prof, lang, path, navy, active=None, width=694):
 
     def wave(ya, yb):
         """A double wave at XB from ya to yb, blank between the lines (marks the squeezed span on the axis and bars)"""
-        WA, WP, WG = 1.5 * S, 7 * S, 3.5 * S  # amplitude, period, gap between the two lines (the author's values)
+        WA, WP, WG = 1.5 * S, 7 * S, 3.5 * S  # amplitude, period, gap between the two lines (the reference value)
         n = int((yb - ya) / S * 2) + 1
         ys = [ya + (yb - ya) * i / max(1, n - 1) for i in range(n)]
         off = [WA * math.sin(2 * math.pi * (yy - ya) / WP) for yy in ys]
@@ -286,10 +290,14 @@ def timeline(prof, lang, path, navy, active=None, width=694):
                 if key == "career" and active is not None:  # chapter variant: this chapter dark, the others light grey
                     color = navy if it.get("key") == active else mix(GREY, .78)
                     label, sub = career_label(it)
-                elif key == "career":  # newest darkest, older lighter (the author's shades run 0 to .70)
+                elif key == "career":  # newest darkest, older lighter (the reference shades run 0 to .70)
                     color = mix(navy, min(.70, recency[id(it)] * .16))
                     label, sub = career_label(it)
-                elif key == "edu":  # newest study darkest; the oldest of three or more lighter, as on the author's figure
+                elif key == "edu" and active_edu is not None and it.get("key") == active_edu:  # the study this chapter belongs to, dark
+                    color = navy
+                    label = it.get("chartTitle") or "  ".join(v for v in (it.get("degree"), it.get("school")) if v)
+                    sub = it.get("chartSub") if it.get("chartTitle") else (it.get("major") or "")
+                elif key == "edu":  # newest study darkest; the oldest of three or more lighter, as on the reference figure
                     color = mix(GREY, .75 if edu_rank[id(it)] >= 2 else .62)
                     # The figure's own short labels when the profile has them ('Degree  School' and the major), else the table's words
                     label = it.get("chartTitle") or "  ".join(v for v in (it.get("degree"), it.get("school")) if v)
@@ -307,7 +315,7 @@ def timeline(prof, lang, path, navy, active=None, width=694):
                     tx = XB + 1.75 * S + 1.5 * S + 4 * S
                 dark = sum(color) < 450
                 ink = "white" if dark and not fade else navy
-                sub_ink = ink  # the sub line takes the label's color, as on the author's figure
+                sub_ink = ink  # the sub line takes the label's color, as on the reference figure
                 z, zs = (12, 9.5) if key != "svc" else (11, 9)
                 if key == "svc":
                     sub = ""
@@ -353,7 +361,7 @@ def timeline(prof, lang, path, navy, active=None, width=694):
 
 
 def stack(prof, lang, path, navy):
-    """Hierarchy figure (the author's stack figure): layer name on the left, skills and where on the right, darker toward the bottom"""
+    """Hierarchy figure (the reference stack figure): layer name on the left, skills and where on the right, darker toward the bottom"""
     layers = (prof.get("summary") or {}).get("layers") or []
     layers = [r for r in layers if isinstance(r, (list, tuple)) and r]
     if not layers:
@@ -370,7 +378,7 @@ def stack(prof, lang, path, navy):
         y1 = y0 + row * S
         c = mix(navy, max(0, .30 - i * .075))  # darker toward the bottom, never past the base color
         d.rounded_rectangle([0, y0, lw, y1], radius=3 * S, fill=c)
-        pad = 12  # left inset of both columns
+        pad = 12  # left inset of both columns (the reference figure)
         f, ft, fw = font(12.5, True), font(11.5, True), font(10.5)
         b = d.textbbox((0, 0), name, font=f)  # center the name by its ink height (fonts differ in top room)
         d.text((pad * S, y0 + (row * S - (b[3] - b[1])) / 2 - b[1]), name, fill="white", font=f)
@@ -388,7 +396,7 @@ def stack(prof, lang, path, navy):
 
 def logo_tile(spec, path, navy):
     """One square logo tile. An image is trimmed of near-white edges and fitted in 70% of a white rounded tile with a light
-    outline (the author's tile style); a monogram draws its initials on a filled rounded tile"""
+    outline (the reference tile style); a monogram draws its initials on a filled rounded tile"""
     t = Image.new("RGBA", (TILE, TILE), (0, 0, 0, 0))
     d = ImageDraw.Draw(t)
     if spec.get("monogram"):
@@ -444,7 +452,7 @@ def main() -> int:
     for old in OUT.glob(f"{out}_timeline_ch_*{suffix}.png"):  # stale chapter variants
         if suffix or not old.stem.endswith("_en"):
             old.unlink()
-    try:  # the deck's career slide reads a flatter figure as wide as its body (1184 px), like the author's deck
+    try:  # the deck's career slide reads a flatter figure as wide as its body (1184 px), like the reference deck
         timeline(prof, lang, OUT / f"{out}_timeline_deck{suffix}.png", navy, width=1184)
     except Exception as e:
         WARN.append(f"deck timeline failed: {type(e).__name__}: {e}")
@@ -454,8 +462,35 @@ def main() -> int:
                 timeline(prof, lang, OUT / f"{out}_timeline_ch_{r['logoId']}{suffix}.png", navy, active=r.get("key"), width=736)
             except Exception as e:  # the deck falls back to no timeline on that divider
                 WARN.append(f"chapter timeline for '{r.get('org')}' failed: {type(e).__name__}: {e}")
+    # Chapters that are not companies (profile chapters[], read raw: the shared loader does not carry them): a timeline variant with
+    # the study or role they belong to dark (chapters[].timeline names its key), and a logo tile
+    raw = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+    extra = [c for c in (raw.get("chapters") or []) if isinstance(c, dict)]
+    edu_keys = {e.get("key") for e in prof.get("education") or []}
+    role_keys = {r.get("key") for r in prof.get("roles") or []}
+    for i, c in enumerate(extra):
+        key = re.sub(r"[^\w-]", "_", str(c.get("key") or f"ch{i + 1}"))  # the same key rule as generic_deck.js
+        tk = c.get("timeline")
+        if tk:
+            try:
+                timeline(prof, lang, OUT / f"{out}_timeline_ch_ch_{key}{suffix}.png", navy, width=736,
+                         active=tk if tk in role_keys else None, active_edu=tk if tk in edu_keys else None)
+            except Exception as e:  # the divider goes without a timeline
+                WARN.append(f"chapter timeline for '{key}' failed: {type(e).__name__}: {e}")
     for old in OUT.glob(f"{out}_logo_*.png"):  # stale tiles from an earlier profile
         old.unlink()
+    for i, c in enumerate(extra):  # the chapters' own tiles: an image next to the profile, or a monogram { text, color }
+        key = re.sub(r"[^\w-]", "_", str(c.get("key") or f"ch{i + 1}"))
+        lg = c.get("logo")
+        spec = {"monogram": lg["text"], "color": lg.get("color")} if isinstance(lg, dict) and lg.get("text") else None
+        if isinstance(lg, str):
+            f = next((x for x in (pathlib.Path(lg), pathlib.Path(sys.argv[1]).resolve().parent / lg, ROOT / lg) if x.is_absolute() and x.exists()), None)
+            spec = {"file": str(f)} if f else None
+        if spec:
+            try:
+                logo_tile(spec, OUT / f"{out}_logo_ch_{key}.png", navy)
+            except Exception as e:  # an unreadable logo leaves the chapter without one
+                WARN.append(f"logo for chapter '{key}' failed: {type(e).__name__}: {e}")
     tiles = 0
     for x in (prof.get("roles") or []) + (prof.get("education") or []):
         if x.get("logo") and x.get("logoId"):
