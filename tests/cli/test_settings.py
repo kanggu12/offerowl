@@ -242,6 +242,21 @@ class ClaudeStandInTest(unittest.TestCase):
         self.assertEqual(record["in_chars"], len("a secret sentence"))
         self.assertNotIn("secret", text)  # the prompt text is never logged
 
+    def test_a_failed_call_is_asked_once_more(self):
+        # the CLI fails once with its reason on stdout, as an overloaded service does, then answers
+        make_cli(self.dir, "claude", 'if [ ! -f "$STANDIN_ARGS.failed" ]; then : > "$STANDIN_ARGS.failed"; echo "API Error: 529 overloaded"; exit 1; fi\n' + CLAUDE.replace("@AUTH@", "{}").replace("@AUTH_RC@", "0"))
+        with env(PATH=str(self.dir), OFFEROWL_LLM="claude-code", STANDIN_ARGS=str(self.dir / "args"), STANDIN_STDIN=str(self.dir / "stdin")), \
+                mock.patch.object(llm, "RETRY_PAUSE", 0):  # no wait in a test
+            answer = llm.run("probe", "q", want_json=True, required=("ok",))
+        self.assertEqual(answer, {"ok": True})  # the second ask answered
+
+    def test_a_call_that_keeps_failing_says_why(self):
+        make_cli(self.dir, "claude", 'echo "API Error: 529 overloaded"\nexit 1\n')  # fails every time, its reason on stdout
+        with env(PATH=str(self.dir), OFFEROWL_LLM="claude-code"), mock.patch.object(llm, "RETRY_PAUSE", 0):
+            with self.assertRaises(llm.LLMUnavailable) as cm:
+                llm.run("probe", "q", want_json=True, required=("ok",))
+        self.assertIn("529 overloaded", str(cm.exception))  # the reason reaches the person, not an empty message
+
     def test_a_missing_key_is_asked_again_once_and_then_given_up(self):
         with env(PATH=str(self.dir), OFFEROWL_LLM="claude-code", STANDIN_ARGS=str(self.dir / "args"), STANDIN_STDIN=str(self.dir / "stdin")):
             with self.assertRaises(ValueError):

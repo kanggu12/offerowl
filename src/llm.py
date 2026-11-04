@@ -177,6 +177,14 @@ class LLMUnavailable(RuntimeError):
     """The backend is missing or switched off. The caller moves on to the path where a person fills in the facts"""
 
 
+class CallFailed(LLMUnavailable):
+    """The backend was there and answered with an error: an overloaded service, a dropped connection on its side, a refusal.
+    run() asks once more after a pause, since such an error often passes; a second failure is reported like any other"""
+
+
+RETRY_PAUSE = 10.0  # seconds before a failed call is asked again
+
+
 def claude_signed_in():
     """True or False from `claude auth status --json`; None when the CLI cannot tell (older CLI, timeout, odd output).
     Only the loggedIn flag is read: the same JSON carries an e-mail address, which must never be printed or logged"""
@@ -317,7 +325,7 @@ def _claude(prompt: str, system: str | None, timeout: int) -> str:
             cmd += ["--system-prompt", system]
         r = _run(cmd, prompt, timeout)  # the prompt goes through stdin, so its length is not limited by the command line
     if r.returncode != 0:  # for example a sign-in that expired
-        raise LLMUnavailable(t("claude_failed", code=r.returncode, err=r.stderr.strip()[:200]))
+        raise CallFailed(t("claude_failed", code=r.returncode, err=(r.stderr.strip() or r.stdout.strip())[:200]))  # the CLI prints some refusals on stdout
     return r.stdout.strip()
 
 
@@ -354,7 +362,7 @@ def _codex(prompt: str, system: str | None, timeout: int, schema: dict | None = 
             err = (r.stderr or r.stdout).strip()
             if re.search(r"\b401\b|Unauthorized|not logged in", err, re.I):  # asking again will not fix a login ("401" must be a whole word, so "14012 tokens" does not match)
                 raise LLMUnavailable(t("codex_login_needed", code=r.returncode, err=err[-200:]))
-        raise LLMUnavailable(t("codex_failed", code=r.returncode, err=err[-200:]))
+        raise CallFailed(t("codex_failed", code=r.returncode, err=err[-200:]))  # a login problem was raised above, and is not asked again
 
 
 def _openai_compat(prompt: str, system: str | None, timeout: int, json_mode: bool = False) -> str:
@@ -385,7 +393,8 @@ def _openai_compat(prompt: str, system: str | None, timeout: int, json_mode: boo
         except urllib.error.HTTPError as e:
             if e.code in (400, 422) and with_effort:  # the server does not know reasoning_effort: ask again without it
                 continue
-            raise LLMUnavailable(t("openai_failed", code=e.code, err=repr(e.read()[:200])))
+            fail = CallFailed if e.code == 429 or e.code >= 500 else LLMUnavailable  # busy or broken for a moment, or a request it will refuse again
+            raise fail(t("openai_failed", code=e.code, err=repr(e.read()[:200])))
     raise LLMUnavailable(t("openai_no_answer"))
 
 
@@ -419,15 +428,22 @@ def run(task: str, prompt: str, *, system: str | None = None, want_json: bool = 
     call = {"claude-code": _claude, "codex": _codex, "openai-compat": _openai_compat}[name]  # the function for this backend
     for attempt in range(retries + 1):  # the first ask, then the retries
         t0 = time.time()
-        try:
-            if name == "openai-compat":  # takes the JSON-mode switch
-                out = call(prompt, system, timeout, want_json)
-            elif name == "codex":  # takes the output schema
-                out = call(prompt, system, timeout, schema if want_json else None)
-            else:
-                out = call(prompt, system, timeout)
-        except (OSError, http.client.HTTPException, json.JSONDecodeError, KeyError, IndexError) as e:  # refused connection, dropped connection, timeout, damaged answer
-            raise LLMUnavailable(f"{name}: {type(e).__name__}: {e}")
+        for again in (False, True):  # a failed call is asked once more
+            try:
+                if name == "openai-compat":  # takes the JSON-mode switch
+                    out = call(prompt, system, timeout, want_json)
+                elif name == "codex":  # takes the output schema
+                    out = call(prompt, system, timeout, schema if want_json else None)
+                else:
+                    out = call(prompt, system, timeout)
+                break  # answered
+            except CallFailed:  # the backend answered with an error, which often passes
+                if again:  # the second failure stands
+                    raise
+                time.sleep(RETRY_PAUSE)  # a moment for an overloaded service
+                t0 = time.time()  # the call's time starts again
+            except (OSError, http.client.HTTPException, json.JSONDecodeError, KeyError, IndexError) as e:  # refused connection, dropped connection, timeout, damaged answer
+                raise LLMUnavailable(f"{name}: {type(e).__name__}: {e}")
         _log({"t": int(t0), "backend": name, "task": task, "sec": round(time.time() - t0, 1),
               "in_chars": len(prompt), "out_chars": len(out), "attempt": attempt})  # no text, only sizes
         if not want_json:  # plain text: done

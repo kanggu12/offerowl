@@ -164,7 +164,8 @@ function jobDetail(j) {                                                         
         h("button", { class: "btn primary", disabled: busy || j.locked || null, onclick: () => tailorJob(j.id), text: busy ? t("Tailoring…") : t("Tailor all three") }),
         tk.state === "done" ? [h("button", { class: "btn", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("Open the resume") }),
           h("button", { class: "btn", onclick: () => go("interview"), text: t("Open the interview") })] : null),
-      tk.state === "error" ? band(tk.error.code, { retry: () => tailorJob(j.id) }) : null),
+      tk.state === "error" ? band(tk.error.code, { retry: () => tailorJob(j.id) }) : null,
+      tk.state === "done" && tk.result && (tk.result.stopped || []).length ? band("agent_stopped", { retry: () => tailorJob(j.id) }) : null),  // part of it did not come back: the same band, with a retry
     f && f.lines.length ? h("div", {}, h("h3", { style: "margin-bottom:6px", text: t("The posting, line by line") }),
       h("div", { class: "lines rows" }, f.lines.map((ln) => h("div", { class: "line" },
         h("div", { style: "display:grid;gap:4px" }, pill(RATING_CLS[ln.rating], t(RATING[ln.rating])), ln.section ? h("span", { class: "sec", text: ln.section }) : null),

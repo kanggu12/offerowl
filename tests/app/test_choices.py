@@ -96,15 +96,19 @@ class CoverStepTests(Base):
         write_json(out / "job.json", {"theme": "navy"})  # the edition's theme
         (a.ws.job_dir("job")).mkdir(parents=True, exist_ok=True)  # the job
         if written:  # a letter the person reviewed
-            write_json(out / "cover" / "cover.json", {"reviewed": True})
-        self.steps = []  # what ran
+            write_json(out / "cover" / "cover.json", {"reviewed": True, "paragraphs": [{"sentences": [{"text": "Old words."}]}]})
+        self.steps, self.stop = [], False  # what ran; whether the agent stops in the draft
 
-        def main(argv):  # cover.py's entry: writes what each step writes
+        def main(argv):  # cover.py's entry: writes what each step writes, where its arguments say
             self.steps.append(argv[0])  # in order
-            d = out / "cover"  # its files
-            if argv[0] == "draft":  # a new letter
-                write_json(d / "cover.json", {"reviewed": False})
-            if argv[0] == "build":  # typeset
+            target = pathlib.Path(argv[argv.index("-o") + 1]) if "-o" in argv else None  # the file a plan or a draft writes
+            if argv[0] == "plan":  # the posting's duties
+                write_json(target, {"plan": True})
+            if argv[0] == "draft":  # a new letter, or the empty skeleton an agent that stopped leaves
+                write_json(target, {"reviewed": False, "paragraphs": [] if self.stop else [{"sentences": [{"text": "New words."}]}]})
+                return 2 if self.stop else 0  # the model stopped, or answered
+            if argv[0] == "build":  # typeset beside the letter it was given
+                d = pathlib.Path(argv[2]).parent  # the letter's folder
                 (d / "cover.pdf").write_bytes(b"%PDF")
                 (d / "cover.docx").write_bytes(b"PK")
             return 0  # passed
@@ -130,6 +134,16 @@ class CoverStepTests(Base):
         a.tasks._cover("job", "ko", out)  # as tailoring calls it
         self.assertEqual(["plan", "draft", "build", "check"], self.steps)  # all four steps
         self.assertFalse(read_json(out / "cover" / "cover.json", {})["reviewed"])  # a new letter
+
+    def test_an_agent_that_stops_leaves_the_old_letter(self):
+        a = self.make()  # the agent is on
+        out = self.letter(a)  # a reviewed letter
+        self.stop = True  # the model stops in the draft, as an overloaded service may
+        got = a.tasks._cover("job", "ko", out)  # as tailoring calls it
+        self.assertEqual({"state": "failed", "error": "agent_stopped"}, got)  # the page offers to try again
+        self.assertTrue(read_json(out / "cover" / "cover.json", {})["reviewed"])  # the old letter is untouched
+        self.assertFalse((out / "cover.new").exists())  # the empty skeleton is gone
+        self.assertEqual(["plan", "draft"], self.steps)  # nothing was typeset from an empty letter
 
     def test_with_no_agent_the_written_letter_is_still_typeset(self):
         a = self.make()  # the PC

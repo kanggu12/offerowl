@@ -42,6 +42,13 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.is_file() else ""  # a missing file hashes as empty, never raises
 
 
+def letter_sentences(path: Path) -> int:
+    """How many sentences with words a drafted cover letter holds (0 for a missing file or an empty skeleton)."""
+    doc = read_json(path, None)  # the draft
+    paras = doc.get("paragraphs") if isinstance(doc, dict) else None  # its paragraphs
+    return sum(1 for p in paras or [] if isinstance(p, dict) for s in p.get("sentences") or [] if isinstance(s, dict) and str(s.get("text") or "").strip())  # with words
+
+
 def desktop_dir() -> Path:
     """The person's Desktop folder (OFFEROWL_DESKTOP overrides it): Windows' known folder, which OneDrive may move,
     else ~/Desktop, or on Linux the folder xdg-user-dir names."""
@@ -599,7 +606,9 @@ class Tasks:
         """The cover letter of this edition through src/cover.py's own steps (plan and draft when write, then build and
         check when the typesetting can run), called in this process. Drafting needs the agent. write=False, and a PC
         with no agent, typeset the letter that is already there, so a letter the person reviewed is never replaced by
-        making its PDF. Returns {state, pages, issues}, or None when src/cover.py is missing."""
+        making its PDF. A new letter is written beside the old one and takes its place only when it has sentences, so an
+        agent that stops part way never costs the person the letter they had. Returns {state, pages, issues}, or None
+        when src/cover.py is missing."""
         if not self.cover_available():  # no module: nothing to show
             return None  # no cover letter step without the module
         import cover  # src/cover.py
@@ -610,30 +619,31 @@ class Tasks:
             written = (cdir / "cover.json").is_file()  # a letter from an earlier tailoring
             if backend == "none" and not written:  # nothing to typeset and nobody to write it
                 return {"state": "needs_agent" if self.card.chosen() == "none" else "not_written"}  # the page offers the agent, or tailoring
-            if backend != "none":  # a new letter
-                shutil.rmtree(cdir, ignore_errors=True)  # the last letter goes, now that a new one will be written
-            cdir.mkdir(parents=True, exist_ok=True)  # the letter's folder
             job = {"out": "owl_cover_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang, "lang": lang,  # its own output name, apart from the resume's
                    "theme": read_json(out_dir / "job.json", {}).get("theme", "navy")}  # the letter's render settings, this edition's theme
+            if backend != "none":  # a new letter, written beside the old one
+                work = out_dir / "cover.new"  # where the new letter is written
+                shutil.rmtree(work, ignore_errors=True)  # a try that stopped before leaves nothing to mix in
+                work.mkdir(parents=True)  # a fresh folder
+                for st in (["plan", profile, posting, "-o", str(work / "plan.json"), "--backend", backend, "--lang", lang],  # the posting's duties to evidence
+                           ["draft", profile, str(work / "plan.json"), "-o", str(work / "cover.json"), "--backend", backend]):  # paragraphs with evidence ids
+                    if self._cover_step(cover, job_id, st) not in (0, 1):  # it stopped: the draft did not come out whole
+                        break  # the draft cannot go on
+                if not letter_sentences(work / "cover.json"):  # no sentence came back: the agent stopped, or answered nothing usable
+                    shutil.rmtree(work, ignore_errors=True)  # the empty skeleton goes; the old letter stays as it was
+                    return {"state": "failed", "error": "agent_stopped"}  # the page offers to try again
+                shutil.rmtree(cdir, ignore_errors=True)  # the old letter goes now that a new one stands
+                work.rename(cdir)  # the new one takes its place
+            cdir.mkdir(parents=True, exist_ok=True)  # the letter's folder
             write_json(cdir / "job.json", job)  # cover.py's build reads it
-            steps = []  # the steps of this run
-            if backend != "none":  # only a new letter asks the model
-                steps += [["plan", profile, posting, "-o", str(cdir / "plan.json"), "--backend", backend, "--lang", lang],  # the posting's duties to evidence
-                          ["draft", profile, str(cdir / "plan.json"), "-o", str(cdir / "cover.json"), "--backend", backend]]  # paragraphs with evidence ids
+            steps = []  # the typesetting steps of this run
             for f in ("cover.pdf", "cover.docx", "check.json"):  # what an earlier typesetting left
                 (cdir / f).unlink(missing_ok=True)  # a failed run must not show the old pages as new
             if render and not self.engine_ready():  # the typesetting can run here
                 steps += [["build", profile, str(cdir / "cover.json"), "--job", str(cdir / "job.json")],  # DOCX and PDF
                           ["check", profile, str(cdir / "cover.json"), "--pdf", str(cdir / "cover.pdf"), "--json", str(cdir / "check.json")]]  # its checks
             for st in steps:  # in order, as cover.py's own run command does
-                try:
-                    rc = cover.main(st)  # the command line's entry, in this process
-                except SystemExit as exc:  # a step that stops with a message
-                    log.info("cover %s %s stopped: %s", job_id, st[0], exc)  # for the log only
-                    rc = 2  # treated as a stop
-                except Exception:  # a bug in a step: logged, the letter is not made
-                    log.exception("cover %s %s failed", job_id, st[0])  # the trace for the log
-                    rc = 2  # treated as a stop
+                rc = self._cover_step(cover, job_id, st)  # one step
                 if rc not in (0, 1) or (st[0] != "check" and rc == 2):  # the same rule as cover.py run
                     break  # later steps cannot go on
         if not (cdir / "cover.json").is_file():  # no draft came out
@@ -648,6 +658,18 @@ class Tasks:
         chk = read_json(cdir / "check.json", {})  # {ok, checks: [{key, status, detail}]}
         issues = [f"{c.get('key')}: {c.get('detail') or ''}".strip(": ") for c in chk.get("checks") or [] if c.get("status") == "fail"]  # the checks that failed, as short lines
         return {"state": "done", "pages": n, "issues": issues}  # shown under the resume's result
+
+    @staticmethod
+    def _cover_step(cover, job_id: str, argv: list) -> int:
+        """One of src/cover.py's steps, in this process: its exit code, 2 when it stopped or broke."""
+        try:
+            return cover.main(argv)  # the command line's entry
+        except SystemExit as exc:  # a step that stops with a message
+            log.info("cover %s %s stopped: %s", job_id, argv[0], exc)  # for the log only
+            return 2  # treated as a stop
+        except Exception:  # a bug in a step: logged, the letter is not made
+            log.exception("cover %s %s failed", job_id, argv[0])  # the trace for the log
+            return 2  # treated as a stop
 
     @staticmethod
     def interview_available() -> bool:
@@ -747,14 +769,15 @@ class Tasks:
         try:
             rows = self.ensure_kit(job_id, lang)  # the question map, without a model
             parts["interview"] = "done"  # the studio can open
-            drafted = 0  # scenes the agent wrote
+            drafted, stopped = 0, False  # scenes the agent wrote, and whether it stopped
             if self.card.chosen() != "none" and rows:  # an agent is on: a few scripts for what no scene covers
-                drafted = self._draft_scenes(job_id)  # at most five, checked before anyone reads them
-            result_iv = {"questions": len(rows), "drafted": drafted}  # for the page
+                drafted, stopped = self._draft_scenes(job_id)  # at most five, checked before anyone reads them
+            result_iv = {"questions": len(rows), "drafted": drafted, "stopped": stopped}  # for the page
         except Exception:  # the kit could not be made: the rest still stands
             log.exception("interview kit for %s failed", job_id)  # the trace for the log
             parts["interview"], result_iv = "failed", {}  # the page says so
-        self._set(key, state="done", step="", parts=parts, result={"interview": result_iv})  # all three answered
+        stops = [k for k, v in parts.items() if v == "failed"] + (["scripts"] if result_iv.get("stopped") else [])  # what the agent did not finish
+        self._set(key, state="done", step="", parts=parts, result={"interview": result_iv, "stopped": stops})  # all three answered, and what to try again
 
     def ensure_kit(self, job_id: str, lang: str = "ko") -> list[dict]:
         """Make or refresh the job's interview kit folder: kit.json (company, language, the resume it reads) and the
@@ -796,21 +819,23 @@ class Tasks:
             log.exception("reading the deck failed")  # the reason for the log
             return ""  # the question map goes without it
 
-    def _draft_scenes(self, job_id: str, limit: int = 5) -> int:
+    def _draft_scenes(self, job_id: str, limit: int = 5) -> tuple[int, bool]:
         """A few new scripts for questions no scene covers, through src/interview/draft.py (checked in strict mode).
-        Returns how many passed."""
+        Returns (how many passed, whether the agent stopped)."""
         from interview import draft as ivdraft  # the scene writer
         from interview.job import Job  # the kit's job folder
         job = Job(self.ws.job_dir(job_id))  # the kit
         before = len(list(job.out_dir().glob("drafts/*.md")))  # draft files before
+        stopped = False  # did the agent stop part way
         with self.model_lock:  # one model task at a time
             backend = self.backend()  # which agent
             try:
-                ivdraft.main(job, limit=limit, backend=backend)  # writes drafts/drafts-<n>.md and .rejected.md
-            except (SystemExit, Exception) as exc:  # the agent stopped, or a scene did not parse
+                stopped = ivdraft.main(job, limit=limit, backend=backend) == 1  # writes drafts/drafts-<n>.md and .rejected.md; 1 when the model stopped
+            except (SystemExit, Exception) as exc:  # a scene did not parse, or a bug
                 log.info("drafting scenes for %s stopped: %s", job_id, exc)  # for the log
+                stopped = True  # said on the page
         files = [f for f in job.out_dir().glob("drafts/*.md") if not f.name.endswith(".rejected.md")]  # passing scenes
-        return max(0, len(files) - before)  # new passing draft files
+        return max(0, len(files) - before), stopped  # new passing draft files, and whether it stopped
 
     def regen(self, sid: str, lang: str = "ko", job: str | None = None) -> bool:
         """New words for one sentence from its evidence alone (task "regen:<sentence>")."""
