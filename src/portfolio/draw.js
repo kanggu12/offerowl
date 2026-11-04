@@ -176,7 +176,7 @@ function splitSub(t, size, o) {
 function curvedArrowGuard(d, o) {
   if (!o.arrow || !/[CcSsQqTtAa]/.test(d)) return;
   const segs = d.match(/[A-Za-z][^A-Za-z]*/g).map(t => [t[0], (t.slice(1).match(/-?\d*\.?\d+(?:e-?\d+)?/g) || []).map(Number)]);
-  if (segs.some(([c]) => c !== c.toUpperCase())) throw new Error("곡선 화살표는 절대 좌표로 쓴다: " + d);
+  if (segs.some(([c]) => c !== c.toUpperCase())) throw new Error("a curved arrow must use absolute coordinates: " + d);
   let x = 0, y = 0, px = 0, py = 0;
   for (const [c, a] of segs) {
     px = x; py = y;
@@ -184,7 +184,7 @@ function curvedArrowGuard(d, o) {
     else { x = a[a.length - 2]; y = a[a.length - 1]; }
   }
   const last = segs[segs.length - 1][0], need = 1.2 * HEAD * (o.sw ?? 1), len = Math.hypot(x - px, y - py);
-  if (!"LHV".includes(last) || len < need) throw new Error(`곡선 화살표의 마지막 마디는 직선 ${need.toFixed(1)} 이상이어야 한다(지금 ${last} ${len.toFixed(1)}): ${d}`);
+  if (!"LHV".includes(last) || len < need) throw new Error(`a curved arrow must end in a straight segment of at least ${need.toFixed(1)} (now ${last} ${len.toFixed(1)}): ${d}`);
 }
 // The line ends inside the head (refX 7.5) with a butt cap. At refX 9 the head is narrower than the stroke, so the round line end
 // stuck out past the pointed tip as a dot. The heads (HEAD, HEAD_S) are kept small because larger ones looked big against the
@@ -381,7 +381,7 @@ const iconCache = {};
 function lucide(name) {
   if (!iconCache[name]) {
     const f = path.join(LUCIDE, name + ".svg");
-    if (!fs.existsSync(f)) throw new Error("lucide 아이콘이 없다: " + name);
+    if (!fs.existsSync(f)) throw new Error("lucide icon not found: " + name);
     iconCache[name] = fs.readFileSync(f, "utf8").replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "").replace(/\s*\n\s*/g, "");
   }
   return iconCache[name];

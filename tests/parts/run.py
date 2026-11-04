@@ -86,7 +86,7 @@ def deck_checks(name, out, want_slides, words):
     for w in words:  # one word from each figure template proves it was drawn
         ok(f"{name}: deck shows '{w}'", w in t)
     no_raw(f"{name} deck", t)
-    defects = [f"{s['n']}: {i}" for s in probe for i in s["issues"] if "외톨이" not in i] + \
+    defects = [f"{s['n']}: {i}" for s in probe for i in s["issues"] if "one-word last line" not in i] + \
               [f"{s['n']}: {i['kind']} {i['msg']}" for s in probe for i in s.get("svg", [])]
     ok(f"{name}: no deck defects", not defects, "; ".join(defects[:5]))
     cut = json.loads((OUT / f"{out}_deck.cut.json").read_text(encoding="utf-8"))

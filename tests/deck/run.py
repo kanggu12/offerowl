@@ -129,7 +129,7 @@ def deck_checks(name: str, out: str, want: int):
     slides = json.loads(probe.read_text(encoding="utf-8"))["slides"]  # one record per slide
     ok(f"{name}: {want} slides", len(slides) == want, f"{len(slides)} slides")  # the expected count
     # Every issue except one-word last lines (warnings), then the figure findings
-    defects = [f"{s['n']}: {i}" for s in slides for i in s["issues"] if "외톨이" not in i] + \
+    defects = [f"{s['n']}: {i}" for s in slides for i in s["issues"] if "one-word last line" not in i] + \
               [f"{s['n']}: {i['kind']} {i['msg']}" for s in slides for i in s.get("svg", [])]  # the probe's findings inside figures
     ok(f"{name}: no deck defects", not defects, f"{len(defects)}: " + "; ".join(defects[:6]))  # the first six shown
     # A missing cut file counts as a failure
