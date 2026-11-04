@@ -28,7 +28,7 @@ desktop app it opens by itself, and an icon by the clock opens it again or quits
 
 Five steps on one card. None of them asks for a path, a key or a command.
 
-<img alt="The first step of the first run: what Offerowl makes, and that it runs on this PC" src="assets/guide-first-welcome.png" width="720">
+<img alt="The first step of the first run: what Offerowl makes, and that it runs on this PC" src="assets/guide-first-welcome.png" width="560">
 
 1. **Welcome.** What Offerowl makes.
 2. **Language.** Korean or English, for the app and the documents at once.
@@ -37,13 +37,13 @@ Five steps on one card. None of them asks for a path, a key or a command.
    - Installed but signed out: **Sign in** opens the CLI's own sign-in page.
    - Missing or off: **Continue without AI**, and the page says what still works.
 
-   <img alt="The agent step with no agent on: a button to continue without AI, and a list of what still works" src="assets/guide-first-agent.png" width="720">
+   <img alt="The agent step with no agent on: a button to continue without AI, and a list of what still works" src="assets/guide-first-agent.png" width="560">
 
 4. **Your files.** Drop old resumes, portfolios, reports and notes (PDF, DOCX, PPTX, text), or choose **Try with an example
    person**. A scanned PDF or a picture needs OCR, which comes with the container, or with Tesseract on your PC. The card says how many facts it found. A profile file is read without any AI. Other files need the agent. A JSON Resume file comes
    in through `offerowl import`.
 
-   <img alt="The files step after reading the example: 31 facts found, with a button to keep them all and show the resume" src="assets/guide-first-files.png" width="720">
+   <img alt="The files step after reading the example: 31 facts found, with a button to keep them all and show the resume" src="assets/guide-first-files.png" width="560">
 
 5. **Your resume.** **Keep all and show my resume** keeps the facts (one undo takes them back) and opens your resume. **Review them
    first** opens the facts one by one.
