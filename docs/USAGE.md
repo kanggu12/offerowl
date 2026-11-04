@@ -120,7 +120,7 @@ Settings are environment variables.
 | `OFFEROWL_NET` | `1` opens the container's network (only `npm ci` needs it) | closed |
 | `OFFEROWL_CPUS` | CPU cap of the container | 6 |
 | `OFFEROWL_MEM` | Memory cap of the container | 4g |
-| `OFFEROWL_ASSETS` | A folder of private assets (logos, screenshots) mounted read-only at `/resume-assets` | no mount |
+| `OFFEROWL_ASSETS` | A folder of private assets (logos, screenshots) mounted read-only at `/offerowl-assets` | no mount |
 | `OFFEROWL_THEME` | Colour set for the scripts in the container | the script's own |
 | `OFFEROWL_THEME_FILE` | A JSON file with your own colour sets | none |
 | `OFFEROWL_UID`, `OFFEROWL_GID` | User the review screen runs as; on another PC set them to `$(id -u)` and `$(id -g)` | 0 and 0 |

@@ -39,7 +39,7 @@ services:
       driver: json-file
       options: { max-size: "1m", max-file: "2" }
 
-  # The same screen with a folder of private assets (logos, screenshots) mounted read-only at /resume-assets.
+  # The same screen with a folder of private assets (logos, screenshots) mounted read-only at /offerowl-assets.
   # Compose cannot skip a mount when a variable is unset, so the variant is its own service behind a profile:
   # `ui` never mounts anything, and this one is only created when you ask for it with --profile assets.
   # Set OFFEROWL_ASSETS to the folder first. Without it the profile mounts the repository, which is harmless but useless.
@@ -47,4 +47,4 @@ services:
     extends: ui
     profiles: ["assets"]
     volumes:
-      - ${OFFEROWL_ASSETS:-.}:/resume-assets:ro
+      - ${OFFEROWL_ASSETS:-.}:/offerowl-assets:ro

@@ -89,8 +89,8 @@ const BLIND_CSS = lang => `
 `;
 
 const ROOT = path.join(__dirname, "..", "..");
-// A person's screen captures and logos stay outside the repository. run.sh mounts them at /resume-assets.
-const ASSETS = fs.existsSync("/resume-assets") ? "/resume-assets" : (process.env.OFFEROWL_ASSETS || path.join(ROOT, "assets"));
+// A person's screen captures and logos stay outside the repository. run.sh mounts them at /offerowl-assets.
+const ASSETS = fs.existsSync("/offerowl-assets") ? "/offerowl-assets" : (process.env.OFFEROWL_ASSETS || path.join(ROOT, "assets"));
 
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 // rich() below turns ==phrase== into a yellow highlight (the same notation as the resume) and **text** into bold.

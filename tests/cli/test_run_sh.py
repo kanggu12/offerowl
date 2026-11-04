@@ -57,12 +57,12 @@ class RunShTest(unittest.TestCase):
         self.assertIn(f"{ROOT}:/work", cmd)  # the repository is the working folder
 
     def test_no_assets_mount_unless_offerowl_assets_is_set(self):
-        self.assertFalse([w for w in words(dry_run()) if "/resume-assets" in w])
+        self.assertFalse([w for w in words(dry_run()) if "/offerowl-assets" in w])
 
     def test_offerowl_assets_is_mounted_read_only(self):
         with tempfile.TemporaryDirectory() as assets:
             cmd = words(dry_run(OFFEROWL_ASSETS=assets))
-            self.assertIn(f"{pathlib.Path(assets).resolve()}:/resume-assets:ro", cmd)
+            self.assertIn(f"{pathlib.Path(assets).resolve()}:/offerowl-assets:ro", cmd)
 
     def test_an_assets_path_that_is_not_a_folder_is_an_error(self):
         # Docker would quietly create it as an empty folder; better to stop.
@@ -133,9 +133,9 @@ class ComposeTest(unittest.TestCase):
             cfg = self.config("--profile", "assets", OFFEROWL_ASSETS=assets)
         self.assertEqual(sorted(cfg["services"]), ["ui", "ui-assets"])
         mounts = {v["target"]: v for v in cfg["services"]["ui-assets"]["volumes"]}
-        self.assertEqual(sorted(mounts), ["/resume-assets", "/work"])
-        self.assertTrue(mounts["/resume-assets"]["read_only"])
-        self.assertEqual(mounts["/resume-assets"]["source"], str(pathlib.Path(assets).resolve()))
+        self.assertEqual(sorted(mounts), ["/offerowl-assets", "/work"])
+        self.assertTrue(mounts["/offerowl-assets"]["read_only"])
+        self.assertEqual(mounts["/offerowl-assets"]["source"], str(pathlib.Path(assets).resolve()))
 
     def test_the_user_id(self):
         self.assertEqual(self.config()["services"]["ui"]["user"], "0:0")

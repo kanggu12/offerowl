@@ -9,7 +9,7 @@
 #   OFFEROWL_NET=1       open the network (only `npm ci` needs it; everything else runs with the network closed)
 #   OFFEROWL_CPUS=6      CPU cap of the container
 #   OFFEROWL_MEM=4g      memory cap of the container
-#   OFFEROWL_ASSETS=DIR  mount DIR read-only at /resume-assets (private logos and screenshots); no mount when unset
+#   OFFEROWL_ASSETS=DIR  mount DIR read-only at /offerowl-assets (your own logos and screenshots); no mount when unset
 #   OFFEROWL_THEME, OFFEROWL_THEME_FILE, OFFEROWL_FRESH, OFFEROWL_NOLOGOS, OFFEROWL_PROFILE, OFFEROWL_LANG,
 #   OFFEROWL_RENDERER    handed on to the scripts inside the container (see docs/USAGE.md and docs/RENDER.md)
 # The container is the `container` renderer. The `html` renderer (OFFEROWL_RENDERER=html) typesets on the host with the
@@ -48,8 +48,8 @@ fi
 NET=none
 [ "$(setting NET)" = "1" ] && NET=bridge
 
-# Private assets (logos, screenshots) are trademarks or screenshots that do not belong in git. They come in read-only,
-# from the folder named by OFFEROWL_ASSETS, at /resume-assets (the path the deck script looks at). Without the setting
+# Your assets (logos, screenshots) are trademarks or screenshots that do not belong in git. They come in read-only,
+# from the folder named by OFFEROWL_ASSETS, at /offerowl-assets (the path the deck script looks at). Without the setting
 # nothing is mounted. A path that is not a folder is an error: Docker would quietly create it as an empty folder.
 ASSETS=()
 if [ -n "${OFFEROWL_ASSETS:-}" ]; then
@@ -57,7 +57,7 @@ if [ -n "${OFFEROWL_ASSETS:-}" ]; then
         echo "OFFEROWL_ASSETS=$OFFEROWL_ASSETS is not a folder" >&2
         exit 2
     fi
-    ASSETS=(-v "$(cd "$OFFEROWL_ASSETS" && pwd):/resume-assets:ro")
+    ASSETS=(-v "$(cd "$OFFEROWL_ASSETS" && pwd):/offerowl-assets:ro")
 fi
 
 # Resource caps, so that the container never takes the whole PC. Printing a deck starts six Chromium runs, so two CPUs
@@ -76,7 +76,6 @@ for v in THEME THEME_FILE FRESH NOLOGOS PROFILE LANG RENDERER; do
         PASS+=(-e "$name=${!name}")
     fi
 done
-# The deck's own switch for building without its private assets.
 
 # The command. PYTHONDONTWRITEBYTECODE keeps .pyc files out of the repository: a file restored by git within the same
 # second and byte size would make Python load the stale .pyc. The container name carries the PID, so concurrent runs
