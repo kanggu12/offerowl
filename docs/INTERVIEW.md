@@ -89,6 +89,7 @@ Every key is optional.
 | `resume`, `portfolio` | first `submitted/*resume*` and `*portfolio*` file | relative to the job folder; `.txt`, `.md` or `.pdf` |
 | `materials` | `posting.md`, `research/*.md`, `submitted/*.txt`, `submitted/*.md` | job-relative patterns that ground facts, besides the profile, the stories, the submitted resume and portfolio (PDFs too) and every markdown file of the interview folder |
 | `research` | `research/*.md` | company research for the question map |
+| `names` | none | a job-relative file of `Korean = English` lines: the spellings a scene's English lines use for names. They join the evidence of every drafted scene and ground the checks. The panel writes it from the resume draft and the profile's English names |
 | `grow_skip` | none | ids or section letters left out of the length-growth rule |
 | `draft_sections` | `posting P, resume R, portfolio F, term Q, behavioral D, company C, opening O` | the section letter a drafted scene of each kind joins |
 | `coverage` | `{"strong": 0.6, "weak": 0.3, "spoken": true, "strong_roles": ["scenes", "deep"]}` | coverage thresholds; whether a scene is measured on what it says only, and the roles that can rate a line strong |

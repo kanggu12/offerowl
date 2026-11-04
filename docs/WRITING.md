@@ -26,13 +26,14 @@ writing rules, the claim-strength check, how the cover letter uses them, and JSO
 | Work-history items | `roles[].projects[].title`, `short`, `summary` | one item is one project; sentences in the order scope, decision, result; exactly one highlight per item |
 | About me | `about` | the pack's number of sections (three by default), an optional quote box |
 | Motivation | `motivation` | two or three sentences; a sentence about the company may only use the posting's own text |
+| Deck cover and overview | `summary.stats`, `summary.focus`, `summary.contents`, `summary.glance` | four proof tiles `[value, note]` and four focus columns `[title, line]` for the deck's cover, one line over the contents and one over the career at a glance; no highlight |
 
 Every text is written in Korean and in English (`--langs ko,en`), as a language pair (`{"ko": ..., "en": ...}`), which the
 profile loader (`src/profile_loader.js`) reads for each edition. Projects the draft does not choose stay in the profile with
 `resume: false`; a drafted project keeps what it replaced under `ledger`.
 
 With `--job`, every part is written for that posting. Without it, only the parts the profile lacks are written, and
-what the person wrote stays. `--parts items,summary,competencies,about` picks parts by hand.
+what the person wrote stays. `--parts items,summary,competencies,about,deck` picks parts by hand.
 
 ### Stages and calls
 
@@ -42,9 +43,10 @@ what the person wrote stays. `--parts items,summary,competencies,about` picks pa
 | summary | one | the drafted items with the blocks they cite, every role's head, skills, sections, education, hierarchy rows |
 | competencies | one | the same |
 | about | one | the same, and the posting's text about the company |
+| deck | one | the same; a form of its own, asked apart so the other prompts stay as they are |
 | repair | one, only when something failed | each failing text with the reasons, and its evidence |
 
-A profile with five roles and 58 projects took six calls. Space follows tenure: each role gets an item range and a word
+A profile with five roles and 58 projects took seven calls. Space follows tenure: each role gets an item range and a word
 budget in proportion to its months (`work_words`, 1,200 English words over the whole resume by default), the posting
 decides which projects, and after the checks each role is trimmed to its budget in the model's order of importance (at
 least the role's minimum stays; the record lists what gave way under `trimmed`). Counting words rather than items matters:

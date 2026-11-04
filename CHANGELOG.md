@@ -16,3 +16,5 @@ cover letter and an interview kit from them.
 - **AI backends:** Claude Code and Codex through your own sign-in, a local OpenAI-compatible server, or none.
 - **Ways to run:** a one-file app for Windows, macOS and Linux that needs no Docker, a container image, a Helm chart and a Python package.
 - **Interop:** JSON Resume in and out.
+- **English editions:** with a resume draft, the English edition needs only what the draft does not hold translated; a ledger's tables
+  are translated cell by cell.
