@@ -235,6 +235,29 @@ class KitDeckTests(Base):
         self.assertEqual([], [r for r in a.tasks.ensure_kit(jid, "ko") if r["kind"] == "portfolio"])  # the old name does not stay
 
 
+class DraftedScenesTests(Base):
+    """A question a draft answers says so on the board, and the drafts are counted as scenes, not files."""
+
+    def test_the_board_marks_what_a_draft_answers(self):
+        from apps.api import studio  # the board
+        from interview.job import Job  # the kit's folders
+        a = self.make()  # the PC
+        a.add_example("ko")  # the fictional person
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job
+        rows = a.tasks.ensure_kit(jid, "ko")  # the map, no model
+        before = studio.board(a.tasks, jid)["counts"]  # before any draft
+        open_q = [r["id"] for r in rows if r.get("coverage") == "none"][:2]  # two questions no scene answers
+        drafts = Job(a.ws.job_dir(jid)).out_dir() / "drafts"  # where the agent's drafts go
+        drafts.mkdir(parents=True, exist_ok=True)  # made
+        scene = "### N{n}. A question / 질문\n\n**면접관** A question?\n**나** An answer.\n- **근거**: {q} (posting.md:1)\n\n"  # the shape src/interview/draft.py writes
+        (drafts / "drafts-1.md").write_text("# drafts\n\n## N. 초안\n\n" + "".join(scene.format(n=i + 1, q=q) for i, q in enumerate(open_q)), encoding="utf-8")  # two scenes in one file
+        b = studio.board(a.tasks, jid)  # the board now
+        marked = {q["id"]: q["coverage"] for c in b["categories"] for q in c["questions"]}  # each question's lamp
+        self.assertEqual(["draft", "draft"], [marked[q] for q in open_q])  # both say a draft answers them
+        self.assertEqual(2, b["counts"]["drafted"])  # counted
+        self.assertEqual(before["uncovered"] - 2, b["counts"]["uncovered"])  # and no longer counted as without a script
+
+
 class LongFormTests(Base):
     """A profile in the ledger form keeps its text sections through the panel."""
 

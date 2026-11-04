@@ -825,7 +825,7 @@ class Tasks:
         from interview import draft as ivdraft  # the scene writer
         from interview.job import Job  # the kit's job folder
         job = Job(self.ws.job_dir(job_id))  # the kit
-        before = len(list(job.out_dir().glob("drafts/*.md")))  # draft files before
+        before = {f.name for f in job.out_dir().glob("drafts/*.md")}  # draft files before
         stopped = False  # did the agent stop part way
         with self.model_lock:  # one model task at a time
             backend = self.backend()  # which agent
@@ -834,8 +834,8 @@ class Tasks:
             except (SystemExit, Exception) as exc:  # a scene did not parse, or a bug
                 log.info("drafting scenes for %s stopped: %s", job_id, exc)  # for the log
                 stopped = True  # said on the page
-        files = [f for f in job.out_dir().glob("drafts/*.md") if not f.name.endswith(".rejected.md")]  # passing scenes
-        return max(0, len(files) - before), stopped  # new passing draft files, and whether it stopped
+        new = [f for f in job.out_dir().glob("drafts/*.md") if not f.name.endswith(".rejected.md") and f.name not in before]  # the files this run wrote
+        return sum(f.read_text(encoding="utf-8").count("\n### ") for f in new), stopped  # the scenes in them, and whether it stopped
 
     def regen(self, sid: str, lang: str = "ko", job: str | None = None) -> bool:
         """New words for one sentence from its evidence alone (task "regen:<sentence>")."""

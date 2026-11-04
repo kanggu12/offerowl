@@ -38,6 +38,18 @@ def turns(md: str) -> list[dict]:
     return out  # interviewer and me, in turn
 
 
+def drafted_for(text: str) -> dict:
+    """The questions a drafts file answers: {question id: scene id}. src/interview/draft.py ends each scene with a hidden
+    "- **근거**: <question id> (<source>)" line, which names the question it was written for."""
+    out = {}  # question id -> scene id
+    for chunk in re.split(r"(?m)^### ", text)[1:]:  # one chunk per scene
+        sid = chunk.split(".", 1)[0].strip()  # the scene's id, "P3"
+        m = re.search(r"(?m)^- \*\*근거\*\*: (\S+)", chunk)  # its question
+        if m and sid:  # both found
+            out[m.group(1)] = sid  # the question has a draft now
+    return out
+
+
 def health(url: str) -> dict | None:
     """The kit's /api/health answer, or None when nothing answers."""
     try:
@@ -75,8 +87,15 @@ def board(tasks, job_id: str, lang: str = "ko") -> dict:
             cats.append({"kind": kind, "questions": qs})  # one column of the board
     items, _ = corpus.load(job)  # the scenes
     drafts = sorted(p for p in (job.out_dir() / "drafts").glob("*.md") if not p.name.endswith(".rejected.md")) if (job.out_dir() / "drafts").is_dir() else []  # the agent's drafts
+    answered = {}  # question id -> the draft scene that answers it
     for f in drafts:  # each draft file
-        items += [dict(it, draft=True) for it in corpus.parse_text(f.read_text(encoding="utf-8"), "drafts", "N", "scenes", f.name)]  # marked as drafts
+        text = f.read_text(encoding="utf-8")  # its scenes
+        items += [dict(it, draft=True) for it in corpus.parse_text(text, "drafts", "N", "scenes", f.name)]  # marked as drafts
+        answered.update(drafted_for(text))  # the questions they were written for
+    for c in cats:  # the map was made before the drafts: a question a draft answers says so
+        for q in c["questions"]:  # each question
+            if q["coverage"] == "none" and q["id"] in answered:  # no scene yet, a draft now
+                q["coverage"], q["covered_by"] = "draft", [answered[q["id"]]]  # its lamp says a draft waits for review
     scripts = []  # the cards
     for it in items:  # each scene
         if it.get("role") not in ("scenes", "deep"):  # notes and term lists are not scripts
@@ -87,5 +106,6 @@ def board(tasks, job_id: str, lang: str = "ko") -> dict:
         scripts.append({"id": it["id"], "title_en": it.get("ten") or "", "title_ko": it.get("tko") or "",  # the card's head
                         "category": it.get("cat") or "", "key": it.get("key") or "", "note": it.get("note") or "",  # its core and caution
                         "turns": tt, "draft": bool(it.get("draft"))})  # the dialogue
-    counts = {"questions": len(rows), "scripts": len(scripts), "uncovered": sum(1 for r in rows if r.get("coverage") == "none")}  # the board's totals
+    drafted = sum(1 for c in cats for q in c["questions"] if q["coverage"] == "draft")  # questions a draft answers
+    counts = {"questions": len(rows), "scripts": len(scripts), "uncovered": sum(1 for r in rows if r.get("coverage") == "none") - drafted, "drafted": drafted}  # the board's totals
     return {"ready": True, "categories": cats, "scripts": scripts, "counts": counts, **base}  # the board

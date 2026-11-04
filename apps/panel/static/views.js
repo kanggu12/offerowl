@@ -208,7 +208,7 @@ function speech(text) {                                                         
   const parts = String(text || "").split(/\s+\/\/\s*/).filter((p) => p.trim());     // ' // ' ends a thought
   return parts.length > 1 ? parts.map((p) => h("span", { class: "th" }, thought(p))) : thought(parts[0] || "");  // a line per thought
 }
-const COVERAGE = { strong: "A script answers it", weak: "A script answers part of it", none: "No script yet" };  // a question's lamp, in words
+const COVERAGE = { strong: "A script answers it", weak: "A script answers part of it", none: "No script yet", draft: "A draft by the agent answers it" };  // a question's lamp, in words
 function viewInterview(host) {                                                      // the question board and the script cards
   const j = job();                                                                  // the job in view
   if (!j) return fill(host, h("div", { class: "viewhead" }, h("h1", { text: t("Interview") })),
@@ -226,7 +226,8 @@ function viewInterview(host) {                                                  
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }),
       h("button", { class: "btn", onclick: () => tailorJob(j.id), text: t("Tailor all three") }))));
   fill(host, head,
-    h("p", { class: "hint", text: t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts }) }),
+    h("p", { class: "hint", text: t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts }) +
+      (b.counts.drafted ? " " + t("{n} of them are drafts by the agent: read them before you use them.", { n: b.counts.drafted }) : "") }),
     h("div", { class: "qboard" }, b.categories.map((c) => h("section", { class: "qcol glass", "aria-label": t(CATEGORY[c.kind] || c.kind) },
       h("div", { class: "card-h" }, h("h3", { text: t(CATEGORY[c.kind] || c.kind) }), h("span", { class: "chip count", text: String(c.questions.length) })),
       h("ol", {}, c.questions.slice(0, 8).map((q) => h("li", {}, h("span", { class: "pill " + (RATING_CLS[q.coverage] || "off") }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
