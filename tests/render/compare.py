@@ -5,7 +5,7 @@ renderer's. This is the parity gate of docs/RENDER.md.
 
 Per page it measures:
   - pixels: the share of pixels whose grey value differs by more than 40 (of 255) at 60 dpi, the metric docs/PARITY.md
-    used for the first wave;
+    uses;
   - the text layer: the words in reading order, and the lines (where each line breaks);
   - word positions: how far each matched word moved (points), for finding what differs.
 
@@ -74,15 +74,15 @@ def _beyond(x, y, threshold: int):
 
 
 def pixel_share(a: pathlib.Path, b: pathlib.Path, threshold: int = 40, side: pathlib.Path | None = None) -> tuple[float, float]:
-    """(strict, tolerant) shares of differing pixels. Strict: the grey values differ by more than `threshold`, the
-    first wave's metric. Tolerant: a pixel counts only when no pixel within one pixel of it in the other image is that
-    close, in either direction, so a letter that moved by a fraction of a pixel does not count and a missing, extra or
-    recoloured part still does. Writes old | new | strict difference when asked"""
+    """(strict, tolerant) shares of differing pixels. Strict: the grey values differ by more than `threshold` (the
+    metric of docs/PARITY.md). Tolerant: a pixel counts only when no pixel within one pixel of it in the other image
+    is that close, in either direction, so a letter that moved by a fraction of a pixel does not count and a missing,
+    extra or recoloured part still does. Writes old | new | strict difference when asked"""
     from PIL import Image, ImageChops  # only this part needs Pillow
     x, y = Image.open(a).convert("L"), Image.open(b).convert("L")
     if x.size != y.size:  # page sizes a fraction of a point apart give images a pixel apart
         # Both rasters start at the page's top-left corner, where both producers start their content; cropping to the
-        # common area keeps them aligned. Stretching one onto the other (the first wave's way) shifted the right edge of
+        # common area keeps them aligned. Stretching one onto the other instead shifts the right edge of
         # the page by a whole pixel: the browser prints A4 as 594.96pt wide, LibreOffice as 595.30pt.
         w, h = min(x.size[0], y.size[0]), min(x.size[1], y.size[1])
         x, y = x.crop((0, 0, w, h)), y.crop((0, 0, w, h))

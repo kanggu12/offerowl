@@ -1,4 +1,4 @@
-# Checks that run on every push to main and on every pull request. They start working once the repository has a remote.
+# Checks that run on every push to main and on every pull request.
 #
 # No step calls a model: OFFEROWL_LLM is none for the whole run, and the CLI tests use stand-ins.
 # Everything here can be run by hand with the same commands (see docs/USAGE.md).
@@ -73,7 +73,7 @@ jobs:
     timeout-minutes: 20
     env:
       OFFEROWL_REQUIRE_TOOLS: "1"  # a tool that is missing on the runner fails a test instead of skipping it
-      OFFEROWL_REQUIRE_HOOKS: "1"  # so does a change that packaging asks of the panel or the launcher and that has not been made (tests/packaging/test_hooks.py)
+      OFFEROWL_REQUIRE_HOOKS: "1"  # so does a hook the image, the chart or the install guide needs in the panel or the launcher (tests/packaging/test_hooks.py)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

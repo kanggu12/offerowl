@@ -1,5 +1,6 @@
 // Layout engine of a page made by src/render_html/docx2html.py. It runs in the browser before printing and does what
-// LibreOffice did with the same DOCX: line heights, tab stops, floating pictures, page breaks and the footer.
+// the container's LibreOffice does with the same DOCX: line heights, tab stops, floating pictures, page breaks and the
+// footer.
 // When it is done it sets data-owl-ready on <html>, and window.OWL_RESULT says how many pages it made.
 (function () {
   "use strict";

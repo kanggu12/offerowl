@@ -69,7 +69,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/<job>` | One job with its posting |
 | `/api/v1/jobs/<job>/fit` | The fit (`job.schema.json#/$defs/fit`): a score from 0 to 100, each posting line rated strong, weak or none with the evidence that covers it, and the gaps. Worked out by words, with no model |
 | `/api/v1/jobs/<job>/interview?lang=ko` | The interview board (`documents/interview.schema.json`): the question map by category, the script cards with English first and the translation below, and the links to the kit's search view, practice mode and cue cards |
-| `/api/v1/jobs/<job>/files/<lang>/<name>` | A typeset edition's file: `resume.pdf`, `deck.pdf`, `cover.pdf`, `preview/r-1.png` (resume), `preview/d-1.png` (deck), `preview/c-1.png` (cover letter). The first panel's `/doc/<job>/<lang>/<name>` still answers |
+| `/api/v1/jobs/<job>/files/<lang>/<name>` | A typeset edition's file: `resume.pdf`, `deck.pdf`, `cover.pdf`, `preview/r-1.png` (resume), `preview/d-1.png` (deck), `preview/c-1.png` (cover letter). The earlier `/doc/<job>/<lang>/<name>` still answers |
 | `/api/v1/tracker` | `{stages, jobs, timeline, due}`: the board's columns, every card, every dated step in order, and the reminders due now |
 | `/api/v1/reminders/due` | The reminders that are due and not done (the desktop app can ask this to show them) |
 | `/api/v1/reminders.ics` | Every open reminder as an iCalendar file |
@@ -110,12 +110,12 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/engine/setup` | `{}` | Installs the typesetting libraries (task `setup`, the one step that uses the network) |
 | `/api/v1/settings` | `{lang, theme, backend, llm_url, llm_model}` | The settings. `backend` is `auto`, `claude-code`, `codex`, `openai-compat` or `none` |
 | `/api/v1/onboarding` | `{step, done}` | Where the first run stands: `welcome`, `language`, `agent`, `files`, `preview`. `done: false` shows the tour again |
-| `/api/v1/guide` | `{hidden}` | The first panel's guide band, kept for older pages |
+| `/api/v1/guide` | `{hidden}` | The guide band of earlier pages, kept for them |
 | `/api/v1/agent/login` | `{}` | Starts the agent CLI's own sign-in, which opens the browser |
 | `/api/v1/agent/refresh` | `{}` | Reads the agent card again now |
 | `/api/v1/open` | `{what: workspace\|desktop}` | Shows a folder in the file manager. The folder's path never reaches the page |
 
-The first panel's paths still answer, mapped to these: `/api/state`, `/api/material`, `/api/ingest`, `/api/fact`,
+The earlier paths still answer, mapped to these: `/api/state`, `/api/material`, `/api/ingest`, `/api/fact`,
 `/api/facts/keep_all`, `/api/fact/add`, `/api/details`, `/api/undo`, `/api/job`, `/api/job/select`,
 `/api/job/analyze`, `/api/build`, `/api/translate`, `/api/engine/setup`, `/api/export`, `/api/lock`, `/api/board`,
 `/api/board/next`, `/api/settings`, `/api/guide`, `/api/agent/login`, `/api/agent/refresh`,

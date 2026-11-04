@@ -9,9 +9,9 @@ the line when one of the terms is in its title, key line, first interviewer line
   - none:   no item does.
 A scene's words are those it says: the titles, the key line and the dialogue in both languages. The writer's notes
 under a scene often quote the posting line they answer, so they are left out (kit "coverage": {"spoken": false}
-counts every word of the item, as the first version did). The covering items are the best three at or above the
-weak share. The rule is plain on purpose: it says which posting lines still need a scene, and its numbers can be read
-in the audit file.
+counts every word of the item, the looser rule of earlier versions). The covering items are the best three at or
+above the weak share. The rule is plain on purpose: it says which posting lines still need a scene, and its numbers
+can be read in the audit file.
 """
 import re  # Hangul test
 

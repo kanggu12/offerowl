@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]  # repository root
 sys.path.insert(0, str(ROOT / "src"))  # the modules under test
 import factcheck as F  # noqa: E402  (the path is set above)
 
-# (sentence, evidence, flagged?) — each row plants one case the check must get right
+# (sentence, evidence, flagged?): each row plants one case the check must get right
 CASES = [
     ("I designed the recovery scheme.", "학습 작업이 끊기면 사용자가 다시 돌려야 했다. 설계안을 만들어 제안했다", True),  # designed over "proposed"
     ("I designed and proposed a recovery scheme.", "설계안을 만들어 제안했다", False),  # the sentence keeps the qualifier

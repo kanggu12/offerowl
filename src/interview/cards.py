@@ -14,7 +14,7 @@ import json  # the record
 
 from interview import browser, evalset, i18n  # the page under test, the eval questions, messages
 
-SIZES = ("2560x1300", "1440x900")  # the author's screen (3840x2160 at 150%) and a laptop
+SIZES = ("2560x1300", "1440x900")  # a 4K screen at 150% scaling (3840x2160) and a laptop
 FOUR = ((2560, 1300), (1920, 1080), (1440, 900), (1280, 720))  # window sizes for --sizes
 WAIT_MS = 120  # an id search draws at once; this covers the layout
 

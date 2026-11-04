@@ -57,7 +57,7 @@ COPY package.json package-lock.json /work/
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 # The code and its data. Dockerfile.dockerignore decides what is in the build context (an allow-list), so nothing
-# else of the working folder (output, node_modules, tests, a private workspace) can end up in the image.
+# else of the working folder (output, node_modules, tests, a workspace with your own files) can end up in the image.
 COPY . /work/
 
 # Everything below is set up as root and then handed to the app user:

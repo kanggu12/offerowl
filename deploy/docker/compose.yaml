@@ -5,7 +5,7 @@
 #   docker compose -f deploy/docker/compose.yaml down                stop it (your files stay in the volumes)
 #
 # The project is called offerowl-app, so it never collides with the compose.yaml in the repository's root (project
-# offerowl: the old fact review screen, container offerowl-ui-1). Both can run side by side.
+# offerowl: the fact review screen, container offerowl-ui-1). Both can run side by side.
 #
 # Both ports are opened on this PC's loopback only (127.0.0.1): the panel has no login and holds your documents, so
 # nobody else on the network can reach it. Nothing restarts by itself, like the other Offerowl containers.

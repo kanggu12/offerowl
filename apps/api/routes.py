@@ -1,13 +1,13 @@
 """Every endpoint of Offerowl's API in one table, with no HTTP in it: handle(method, path, query, body) returns
 (status, answer, content type). The panel's server and `python3 -m apps.api` put it behind HTTP with the safety rules
-of http.py; the command line can call it in this process (client.py). docs/API.md lists the same table in words.
+of web.py; the command line can call it in this process (client.py). docs/API.md lists the same table in words.
 
 Writes answer {"ok": true, ...} with the whole new state under "state" (the panel redraws from it), unless the query
 has state=0. Errors answer {"error": code, "what": detail}: 400 for a refused request, 404 for an unknown path or
 file, 500 for a bug (logged, never shown).
 
-The paths the first panel used (/api/state, /api/material, /api/ingest, ...) still answer, so the desktop app's check
-and src/ui keep working.
+The earlier paths (/api/state, /api/material, /api/ingest, ...) still answer, so the desktop app's check and src/ui
+keep working.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from .tasks import LANGS, THEMES, desktop_dir, open_in_files  # options and the 
 
 log = logging.getLogger("offerowl.api")  # the API's log
 JSON = "application/json; charset=utf-8"  # most answers
-ALIASES = {  # the first panel's paths -> the v1 paths
+ALIASES = {  # the earlier paths -> the v1 paths
     "/api/state": "/api/v1/state", "/api/agent": "/api/v1/agent", "/api/material": "/api/v1/materials",
     "/api/ingest": "/api/v1/materials/read", "/api/material/remove": "/api/v1/materials/remove", "/api/fact": "/api/v1/facts/decide",
     "/api/facts/keep_all": "/api/v1/facts/keep-all", "/api/fact/add": "/api/v1/facts/add", "/api/details": "/api/v1/details",
@@ -64,7 +64,7 @@ class Router:
 
     def handle(self, method: str, path: str, query: dict | None = None, body: dict | None = None) -> tuple[int, object, str]:
         """One request. `query` maps names to values (the first of each), `body` is a write's JSON object."""
-        path = ALIASES.get(path, path)  # the first panel's paths
+        path = ALIASES.get(path, path)  # the earlier paths
         query = query or {}  # no query
         try:
             if method == "GET":  # reads
@@ -259,7 +259,7 @@ class Router:
         if path == "/api/v1/onboarding":  # where the first run stands
             a.set_onboarding(req)  # kept with the workspace
             return None  # the new state is the whole answer
-        if path == "/api/v1/guide":  # the first panel's guide band (kept for older pages)
+        if path == "/api/v1/guide":  # the guide band of earlier pages (kept for them)
             a.ws.set_prefs(guide_hidden=bool(req.get("hidden")))  # kept with the workspace
             return None  # the new state is the whole answer
         if path == "/api/v1/agent/login":  # the agent card's sign-in button

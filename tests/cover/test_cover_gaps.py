@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The cover-letter gaps closed in wave 2 (docs/WRITING.md, "Cover letters"): weak posting lines with evidence get a
+"""The cover-letter gaps (docs/WRITING.md, "Cover letters"): weak posting lines with evidence get a
 paragraph, the duty paragraphs also see the projects that word matching finds, names cross languages through the profile's
 glossary, a stated direction reaches the opening, the plan's themes reach the prompt, and claim strength is checked.
 No model: llm.run is replaced by the stand-in of test_cover.py."""

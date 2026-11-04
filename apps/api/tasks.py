@@ -446,15 +446,15 @@ class Tasks:
 
     @staticmethod
     def cover_available() -> bool:
-        """The cover letter module (src/cover.py) is in this copy."""
-        return (ROOT / "src" / "cover.py").is_file()  # present only once that module is in this copy
+        """The cover letter module (src/cover.py) is there."""
+        return (ROOT / "src" / "cover.py").is_file()  # the module is optional: without it there is no cover letter step
 
     def _cover(self, job_id: str, lang: str, out_dir: Path, render: bool = True) -> dict | None:
         """The cover letter of this edition through src/cover.py's own steps (plan, draft, then build and check when
         the typesetting can run), called in this process. Drafting needs the agent: without one the letter is not
-        made and the panel says so. Returns {state, pages, issues} or None when the module is not in this copy."""
+        made and the panel says so. Returns {state, pages, issues}, or None when src/cover.py is missing."""
         if not self.cover_available():  # no module: nothing to show
-            return None  # not in this version
+            return None  # no cover letter step without the module
         import cover  # src/cover.py
         cdir = out_dir / "cover"  # the letter's own files
         profile, posting = str(out_dir / "profile.json"), str(self.ws.job_dir(job_id) / "posting.md")  # its inputs
@@ -496,8 +496,8 @@ class Tasks:
 
     @staticmethod
     def interview_available() -> bool:
-        """The interview kit (src/interview/) is in this copy."""
-        return (ROOT / "src" / "interview").is_dir()  # present only once that module is in this copy
+        """The interview kit (src/interview/) is there."""
+        return (ROOT / "src" / "interview").is_dir()  # the kit is optional: without it there are no interview steps
 
     def interview_url(self) -> str:
         """The interview kit's own address: the port this API bound it to, else the usual one."""
@@ -517,8 +517,8 @@ class Tasks:
 
     def start_interview(self, job_id: str) -> bool:
         """Serve the interview kit's search view for this job on its own port, in this process (a thread), when
-        nothing answers there. One this API started for another job is stopped first. False when this copy has no
-        interview kit, or the job has none yet."""
+        nothing answers there. One this API started for another job is stopped first. False when src/interview/ is
+        missing, or the job has no kit yet."""
         if not self.interview_available() or not (self.ws.job_dir(job_id) / "interview").is_dir():  # nothing to serve
             return False  # the studio offers to make the kit first
         if self.interview_srv is not None and self.interview_job != job_id:  # it serves another job

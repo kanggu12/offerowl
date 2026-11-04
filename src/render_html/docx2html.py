@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 """DOCX to HTML for the browser renderer.
 
-src/layout.js writes every resume and cover letter as DOCX, and the DOCX stays the export format. Until now LibreOffice
-turned that DOCX into the PDF. This module turns the same DOCX into one HTML page instead, and src/render_html/page.js
-lays it out in the browser the way LibreOffice does: lines, tab stops, borders, tables, page breaks and the footer. So the
-design has one source (layout.js) and two outputs that cannot drift apart.
+src/layout.js writes every resume and cover letter as DOCX, and the DOCX stays the export format. In the container
+LibreOffice turns that DOCX into the PDF. This module turns the same DOCX into one HTML page instead, and
+src/render_html/page.js lays it out in the browser the way LibreOffice does: lines, tab stops, borders, tables, page
+breaks and the footer. So the design has one source (layout.js) and two outputs that cannot drift apart.
 
 It reads only the part of OOXML that layout.js writes: paragraphs, runs, tab stops, borders, shading, tables, inline and
 floating pictures, hyperlinks, the page size and margins, and one footer with page fields.
@@ -379,7 +379,7 @@ class Converter:
         runs, maxsize, _ = self.runs(p, rels, mark)  # the inline HTML and the largest font size
         # LibreOffice 7.4 reads a w:line without a w:lineRule as an exact height in twips, not as 240ths of a line: in a
         # test document line="264" gave lines 13.2pt apart at 8, 9 and 12pt, with the baseline at 80% of the line. The
-        # docx package never writes the rule, so every w:line of layout.js is an exact height, and the author's PDFs
+        # docx package never writes the rule, so every w:line of layout.js is an exact height, and the layouts
         # were tuned on that reading. It is kept here so the two renderers agree.
         if line and rule in (None, "exact"):  # a fixed line height
             data["lh"], data["lr"] = num(pt(line)), "exact"

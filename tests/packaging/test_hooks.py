@@ -1,7 +1,7 @@
-"""The changes that packaging asks of code it does not own. The container, the chart and the guide promise things that
-only work once the panel and the launcher do their part; each test below is one such change, with the reason. A test is
-skipped while its change has not been made, and fails with OFFEROWL_REQUIRE_HOOKS=1 (CI sets it), so the promise cannot
-be shipped without the change.
+"""The hooks the packaging needs in the panel and the launcher. The container, the chart and the install guide promise
+things that only work when the panel and the launcher do their part; each test below is one such hook, with the reason.
+A test is skipped while its hook is missing, and fails with OFFEROWL_REQUIRE_HOOKS=1 (CI sets it), so the promise
+cannot ship without the hook.
 
 Run: python3 -m unittest discover -s tests/packaging -v
 """

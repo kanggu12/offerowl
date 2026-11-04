@@ -6,7 +6,7 @@ A scene is an item with dialogue lines: **면접관** (the interviewer) and **�
     the speech marks pair up (** and ==); ' // ' never starts or ends a line;
   - grounding: numbers and names in the English lines appear in the job's materials and the profile (the posting,
     research and submitted text, every markdown file of the kit, the stories, profile.json). By default the files as
-    they are now are the reference, so a hand-written scene grounds itself, as in the kit's earlier checkers; with
+    they are now are the reference, so a hand-written scene grounds itself; with
     --base the earlier copy of the folder is the reference, so a rewrite may not bring in new numbers or names;
     --strict uses only the materials outside the checked files (for model drafts, whose notes are drafted too);
   - wording: banned words, padding phrases, forbidden wording, banned characters and particles spaced after Latin
@@ -207,9 +207,8 @@ def strict_names(s):  # used by Pool in strict mode
 class Pool:  # one per run
     """Text that grounds the scenes.
 
-    default: the reference state of the materials, which is the current files (a hand-written scene grounds itself,
-    as in the kit's earlier checkers, which checked rewrites against the files before the rewrite) or, with --base,
-    the earlier copy of the interview folder together with the other materials;
+    default: the reference state of the materials, which is the current files (a hand-written scene grounds itself)
+    or, with --base, the earlier copy of the interview folder together with the other materials;
     strict: the materials outside the checked files only, with whole-word name matching."""
 
     def __init__(self, job, strict, checked_paths, base_dir=None):  # built once per run, before any scene is checked
@@ -362,6 +361,6 @@ def main(job, grow=0, base=None, strict=False, style=None, files=None, ids=None,
             why = "; ".join(i18n.reason(code, **slots) for code, slots in probs)  # all its problems on one line
             # file, heading line and id point at the scene
             print(i18n.t("check_bad", file=it["file"], line=it["line"], id=it["id"], why=why))
-    n = len(bad)  # scenes with any problem, as the kit's earlier checkers counted
+    n = len(bad)  # scenes with any problem: a scene counts once, however many problems it has
     print(i18n.t("check_scene_summary", scenes=len(scenes), items=len(items), problems=n))  # the verdict line
     return 1 if n else 0  # the exit status for scripts and hooks

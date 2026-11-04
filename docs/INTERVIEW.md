@@ -121,14 +121,13 @@ uses, with an `interview` object; lists add to the built-in ones:
 
 ## The search view (`serve`)
 
-`serve` reads the scene files and serves one page on 127.0.0.1 (port 8796 by default). The page is the private kit's
-page with its personal parts turned into data: Sidenote Classic, the English scene first with the Korean 해석 note box
-under it (its badge on the first line), the interviewer's lines dimmed, the contents screen that folds the largest
-groups until it fits, the tabs, the board of equal columns that places short answers in stacks and long ones across
-several columns, and the type size and column width settings. It ranks by keywords (BM25 over the title, key line,
-phrasings and text, with Korean particles stripped and synonym groups) in the browser, so it needs no model. Term
-entries come first for a "What is X?" question and step back for a scenario question. Edits to the scene files show on
-the next page load.
+`serve` reads the scene files and serves one page on 127.0.0.1 (port 8796 by default). The page is drawn in Sidenote
+Classic: the English scene first with the Korean 해석 note box under it (its badge on the first line), the interviewer's
+lines dimmed, the contents screen that folds the largest groups until it fits, the tabs, the board of equal columns
+that places short answers in stacks and long ones across several columns, and the type size and column width settings.
+It ranks by keywords (BM25 over the title, key line, phrasings and text, with Korean particles stripped and synonym
+groups) in the browser, so it needs no model. Term entries come first for a "What is X?" question and step back for a
+scenario question. Edits to the scene files show on the next page load.
 
 The similarity model is optional and off by default: `serve --model <bge-m3 folder>` (`tokenizer.json`,
 `onnx/model_int8.onnx`; needs numpy, onnxruntime and tokenizers) shows a switch on the page that loads the model and
@@ -205,7 +204,7 @@ breaks only when it is longer than a page; on a phone the page is one column. `c
 - form: the scene starts with 면접관; every 면접관 and 나 line has its 해석 right under it; every 해석 has Korean; the
   stress and key-phrase marks pair up; ` // ` never starts or ends a line;
 - grounding: numbers and names in the English lines appear in the job's materials and the profile. By default the
-  files as they are now are the reference, so a hand-written scene grounds itself, as in the kit's earlier checkers;
+  files as they are now are the reference, so a hand-written scene grounds itself;
   `--base <earlier copy of the interview folder>` makes the earlier files the reference, so a rewrite may not bring in
   a number or a name the earlier files did not hold; `--strict` grounds in the materials outside the checked files
   only, with whole-word name matching (the mode `draft` uses);
@@ -258,22 +257,22 @@ a scene file.
 
 `audit` writes `audit.json` and `audit.md` (and `recall.json` with `--key`) to the output folder.
 
-**Posting coverage** (no model) rates every posting line strong, weak or none (`src/interview/cover.py`). A term counts
-when an item uses the word, a synonym, or (for a Korean word) all its syllable pairs. Strong: a scene or a resume deep
-dive uses at least 60 percent of the line's terms and is about it (a term in its title, key line, first interviewer
-line or phrasings); weak: some item uses at least 30 percent; none: no item does. A scene is measured on what it says
-(titles, key line, dialogue in both languages), not on the writer's notes, which often quote the posting line they
-answer; and a "what is X" term entry can make a line weak but never strong, since a definition does not show you did
-the thing. `kit.json` `"coverage": {"spoken": false, "strong_roles": [...]}` restores the first version's rule.
-`--judge` adds one model call that reads each line with its closest scenes (the rule's covering scenes, then the
-closest by rare words) and says yes, partly or no: a strong line that no scene answers drops to weak, a weak line that
-a candidate answers rises to strong, and the judge's reasons go into the report.
+**Posting coverage** (no model) rates every posting line strong, weak or none (`src/interview/cover.py`). A term
+counts when an item uses the word, a synonym, or (for a Korean word) all its syllable pairs. Strong: a scene or a
+resume deep dive uses at least 60 percent of the line's terms and is about it (a term in its title, key line, first
+interviewer line or phrasings); weak: some item uses at least 30 percent; none: no item does. A scene is measured on
+what it says (titles, key line, dialogue in both languages), not on the writer's notes, which often quote the posting
+line they answer; and a "what is X" term entry can make a line weak but never strong, since a definition does not show
+you did the thing. `kit.json` `"coverage": {"spoken": false, "strong_roles": [...]}` restores the looser rule of
+earlier versions. `--judge` adds one model call that reads each line with its closest scenes (the rule's covering
+scenes, then the closest by rare words) and says yes, partly or no: a strong line that no scene answers drops to weak,
+a weak line that a candidate answers rises to strong, and the judge's reasons go into the report.
 
 **Portfolio claims** (no model) list the lines of the portfolio an interviewer may ask about that no scene speaks to.
 The portfolio is read in reading order and cut into claims (a sentence, a badge or a label of two words or more). A
 claim is unanswered when it holds a phrase no scene or deep dive says: a number with its unit, where quantity words
 count as numbers and "1,000+" and "a thousand" are the same amount; a name; or two content words in a row. When the
-scenes give the same unit another amount ("Hundreds of researchers" against "dozens of researchers"), the claim says
+scenes give the same unit another amount ("Hundreds of teams" against "dozens of teams"), the claim says
 so and ranks higher. The rule ranks the claims by the rarity of what is missing and by their shape (badges and
 sentences before lists of tools) and lists the first 30. A portfolio holds many such claims (about a thousand on a
 32-page deck), and rarity alone does not tell a notable claim from an unusual pair of words, so `--judge` adds one
@@ -323,9 +322,9 @@ ask afresh).
 
 ### Measured against a person's audit
 
-The scenes of one job were audited by hand (posting coverage, resume and
-portfolio consistency, portfolio claims without an answer) and fixed them; the copy before the fixes and the 30
-findings of that audit are the answer key. The kit holds 635 items, 588 of them scenes, 26 posting lines, a 6-page
+The key comes from a real kit. Its owner audited the scenes of one job by hand (posting coverage, resume and
+portfolio consistency, portfolio claims without an answer) and then fixed them; the copy before the fixes and the 30
+findings of that audit make up the key. The kit holds 635 items, 588 of them scenes, 26 posting lines, a 6-page
 resume and a 32-page portfolio. The audit ran with `--judge --consistency --calls 9 --key`: 11 model calls (2 judges,
 9 consistency batches) of the signed-in Claude Code CLI, 244 seconds of model time in all.
 
@@ -383,11 +382,10 @@ python3 src/interview/cli.py cue   --job examples/interview/jobs/gamma-platform 
 python3 -m pytest tests/interview          # no model, no browser, no speech model
 ```
 
-## Relation to the private kit
+## Compatibility
 
-The kit was generalized from the author's private interview kit, which held one job's names and sections in code.
-What moved into data: the source files, their labels and roles, the section names, the synonym pair for the company,
-the cross-reference patterns, the hidden labels, the fallback item and its advice, the search examples and the
-wording rules. The private kit attached short English answers from a separate file to their items; its page no longer
-showed them, so that path is gone. On the author's most recent job (636 items) the generalized kit loads the same
-items, draws the same pixels under the bar, ranks the eval set the same way and reports the same checker result.
+Nothing about one job lives in code. The source files, their labels and roles, the section names, the synonym pair for
+the company, the cross-reference patterns, the hidden labels, the fallback item and its advice, the search examples and
+the wording rules are all data (kit.json and the style pack). Job folders written for earlier versions of the kit load
+unchanged: on a real job of 636 items the kit loads the same items, draws the same pixels under the bar, ranks the eval
+set the same way and reports the same checker result as before.

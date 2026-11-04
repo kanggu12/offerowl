@@ -2,8 +2,6 @@
 # and Linux. apps/desktop/build.py builds on the system it runs on, then starts the result with --check, which runs its
 # server with a stand-in agent, reads one file through the engine and fails the build when something was left out.
 # The files are kept with the run; a version tag attaches them to the GitHub release (release.yml).
-#
-# This replaces the app.yml job that docs/APP.md sketches.
 name: desktop
 
 on:

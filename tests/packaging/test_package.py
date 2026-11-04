@@ -106,7 +106,7 @@ class PyprojectTest(unittest.TestCase):
             self.assertEqual(pins[name], version, name)
 
     def test_the_license_is_not_chosen_here(self):
-        # DESIGN.md leaves the license open: the package must not state one that the author has not picked
+        # DESIGN.md leaves the license open: the package must not state one before it is picked
         self.assertNotIn("license", self.data["project"])
         self.assertFalse([c for c in self.data["project"]["classifiers"] if c.startswith("License ::")])
 

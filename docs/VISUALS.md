@@ -1,7 +1,7 @@
 # Visuals
 
-Offerowl's pictures follow Sidenote's. Its README and docs/assets are the reference, read-only, at
-a local checkout of Sidenote during development.
+Offerowl's pictures follow those of Sidenote, the sibling project whose design Offerowl uses: its README and its
+docs/assets are the reference.
 
 ## The house style
 

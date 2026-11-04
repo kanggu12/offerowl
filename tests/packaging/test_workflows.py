@@ -1,8 +1,8 @@
 """Tests of the GitHub workflows (.github/workflows): they parse, they are consistent with each other and with the files they
-call, every action is pinned, nothing interpolates untrusted text into a script, and what the brief asks of them is there:
+call, every action is pinned, nothing interpolates untrusted text into a script, and what a release needs of them is there:
 desktop builds on the three systems, a release that attaches the binaries with checksums, pushes the image to GHCR and
-packages the chart, and a chart end-to-end job. They cannot run until the repository has a remote, so these tests are the
-check until then; actionlint, when installed, is the second one.
+packages the chart, and a chart end-to-end job. The workflows themselves run only on GitHub, so these tests check them
+locally; actionlint, when installed, is a second check.
 
 Run: python3 -m unittest discover -s tests/packaging -v
 """

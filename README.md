@@ -9,8 +9,8 @@ Every sentence points to the evidence it came from, and checks reject numbers an
 
 It runs on your own PC, and it uses the AI agent you are already signed in to (Claude Code or Codex) or a local model.
 
-> Status: early. The code here was exported from a private toolchain that has produced real applications;
-> the plan to turn it into an app anyone can use is in [docs/DESIGN.md](docs/DESIGN.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+> Status: early. The engine has been used for real job applications; the plan to turn it into an app anyone can use
+> is in [docs/DESIGN.md](docs/DESIGN.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 > Today it builds a resume and a deck from a profile file on the command line ([docs/USAGE.md](docs/USAGE.md)).
 
 ## Usage

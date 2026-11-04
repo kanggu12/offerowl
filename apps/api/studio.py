@@ -3,8 +3,8 @@ category (src/interview/plan.py, kept by the tailor step in the kit's output fol
 (src/interview/corpus.py), each turn English first with its translation below.
 
 The search view, the practice mode and the printable cue cards are the interview kit's own pages on its own port;
-the board links to them. Practice opens at "#practice" on the kit's page, and the cue cards at "/cue", when this copy
-of the kit has them (src/interview/practice.py, src/interview/cue.py).
+the board links to them. Practice opens at "#practice" on the kit's page, and the cue cards at "/cue"; each link is
+offered only when its module is there (src/interview/practice.py, src/interview/cue.py).
 """
 from __future__ import annotations
 

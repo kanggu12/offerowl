@@ -85,7 +85,7 @@ One backend is used at a time, and every task uses it. There is no mixing of a l
 
 Without `OFFEROWL_LLM` the default order is: Claude Code if it is installed and signed in, else Codex if it is
 installed, else `none`. A Claude Code that is installed but signed out is skipped. If the sign-in state cannot be read,
-as with an older CLI, Claude Code is used as before. A backend that you chose by name is never replaced by another when
+as with an older CLI, Claude Code is still used. A backend that you chose by name is never replaced by another when
 it fails: you see the reason.
 
 `./offerowl llm` shows the four backends, which one is in use and what chose it:
@@ -105,9 +105,9 @@ backend, the task, the seconds and the character counts; the text itself is neve
 
 ## Settings
 
-Settings are environment variables. Each has an `OFFEROWL_` name and an older `RESUME_` name, which the code had before
-it was exported from a private toolchain. Both work. When both are set the `OFFEROWL_` name wins, and a set but empty
-`OFFEROWL_` value switches an old value off.
+Settings are environment variables. Each has an `OFFEROWL_` name and an older `RESUME_` name from earlier versions of
+the code. Both work. When both are set the `OFFEROWL_` name wins, and a set but empty `OFFEROWL_` value switches an old
+value off.
 
 | Setting | Older name | Meaning | Default |
 |---|---|---|---|

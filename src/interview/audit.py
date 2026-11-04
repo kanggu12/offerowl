@@ -6,8 +6,8 @@ a strong line that no scene answers drops to weak, and a weak line that a scene 
 
 Portfolio claims (no model): the lines of the portfolio an interviewer may ask about that no scene speaks to. The
 portfolio is read in reading order, one paragraph or label at a time. A line is unanswered when it holds a phrase no
-scene says: a number with its unit ("500+ managed nodes"), a name ("Codex"), or two content words in a row ("export
-controls"). Lines are ranked by how rare their missing phrases are and by how short they are (headlines and badges
+scene says: a number with its unit ("42 minutes"), a name ("Argo CD"), or two content words in a row ("idempotency
+key"). Lines are ranked by how rare their missing phrases are and by how short they are (headlines and badges
 first), and the first CLAIMS are listed.
 
 Consistency (--consistency, model-assisted): each scene's English is compared with the submitted resume, the
@@ -38,7 +38,7 @@ PROMPT = (HERE / "prompts" / "consistency.md").read_text(encoding="utf-8")  # th
 JUDGE = (HERE / "prompts" / "coverage_judge.md").read_text(encoding="utf-8")  # the coverage judge's rules
 CLAIMS_JUDGE = (HERE / "prompts" / "claims_judge.md").read_text(encoding="utf-8")  # the portfolio claims judge's rules
 SYSTEM = "You check interview scripts against submitted documents. Quote exactly. Return only JSON."  # exact quotes can be verified
-BATCH = 4  # scenes per model call when no budget is given (small calls, as the first version made)
+BATCH = 4  # scenes per model call when no budget is given: small calls
 BATCH_BUDGET = 12  # scenes per model call when a budget is given: fewer, fuller calls reach more scenes
 MAX_SCENE_CHARS = 2400  # a scene's answer is cut to this many characters in the prompt
 CLAIMS = 30  # portfolio lines listed as unanswered
@@ -246,7 +246,7 @@ def claim_phrases(par):
     """The phrases of a portfolio paragraph that a scene could say: numbers with units, names, pairs of content words."""
     out = []  # (kind, phrase, words)
     num = r"(\d[\d,.]*\s*(?:\+|%|[kKmM]\b\+?)?|(?i:" + QUANTITY + r"))"  # a number, or a quantity word
-    for m in re.finditer(num + r"\s*(?:of\s+)?([A-Za-z][A-Za-z-]+)(?:\s+([A-Za-z][A-Za-z-]+))?", par):  # "500+ managed nodes", "Hundreds of researchers"
+    for m in re.finditer(num + r"\s*(?:of\s+)?([A-Za-z][A-Za-z-]+)(?:\s+([A-Za-z][A-Za-z-]+))?", par):  # "40+ services", "Dozens of teams"
         unit = [w for w in (m.group(2), m.group(3)) if w and w.lower() not in T.STOP_EN]  # the words after the number
         n = re.sub(r"[^\d.]", "", m.group(1)).rstrip(".") or m.group(1).lower()  # digits, or the quantity word itself
         if unit and plain_number(n, par, m.start()):  # an amount with a unit (not a year or a label)
@@ -299,7 +299,7 @@ def plain_number(n, text, start):
 def number_units(text):
     """{(number, unit stem)} of a text: digits or quantity words with the content word after them."""
     out = set()  # pairs
-    for m in re.finditer(r"(\d[\d,.]*|(?i:" + QUANTITY + r"))\s*\+?\s*(?:of\s+)?([A-Za-z][A-Za-z-]+)", text or ""):  # "about 600 compute nodes", "dozens of researchers"
+    for m in re.finditer(r"(\d[\d,.]*|(?i:" + QUANTITY + r"))\s*\+?\s*(?:of\s+)?([A-Za-z][A-Za-z-]+)", text or ""):  # "about 40 services", "dozens of teams"
         n = re.sub(r"[^\d.]", "", m.group(1)).rstrip(".") or m.group(1).lower()  # digits, or the quantity word
         if plain_number(n, text, m.start()):  # years and labels are not amounts
             out.add((n, T.stem_en(m.group(2).lower())))  # the number with its unit
@@ -331,7 +331,7 @@ def portfolio_claims(job, answers, limit=CLAIMS):
     low = said.lower()  # for names inside longer tokens
     titles = page_titles(text)  # the page each claim stands on
     df = {}  # how many paragraphs of the portfolio hold each word, for rarity
-    pars = [(k, u) for k, pg in enumerate(text.split("\f"), 1) for b in paragraphs(pg, min_words=2)  # (page, one claim); a two-word label ("Codex cross-check") is a claim too
+    pars = [(k, u) for k, pg in enumerate(text.split("\f"), 1) for b in paragraphs(pg, min_words=2)  # (page, one claim); a two-word label ("Helm values") is a claim too
             for u in re.split(r"(?<=[.!?])\s+", b) if u.strip()]  # a sentence is one claim; a badge or a label is one too
     for _, b in pars:  # count words once per claim
         for w in set(T.words(b)):
@@ -345,7 +345,7 @@ def portfolio_claims(job, answers, limit=CLAIMS):
             if kind == "number":  # a number with its unit: said when a scene says the same amount with the same unit
                 said_same = [x for x, u in units if u == ws[1]]  # the scenes' amounts for this unit
                 ok = any(same_number(x, ws[0]) for x in said_same)  # the same amount, in digits or in words
-                if not ok:  # the scenes may give the same unit another amount ("dozens of researchers" against "Hundreds")
+                if not ok:  # the scenes may give the same unit another amount ("dozens of teams" against "Hundreds")
                     other += [f"{x} {ws[1]}" for x in sorted(said_same)][:2]
             elif kind == "name":  # a name: said anywhere
                 ok = ws[0] in low
@@ -446,7 +446,7 @@ def plan_consistency(job, answers, documents, ids=None):
 def consistency_flags(job, scenes, documents, ask, batch=BATCH, answers=None, calls=0, ids=None):
     """(kept flags, dropped flags, scenes sent, why it stopped or '', scenes that touch the documents).
 
-    scenes is the list check.load_scenes gives (kept for the first version's callers); the work list comes from
+    scenes is the list check.load_scenes gives (kept for older callers); the work list comes from
     plan_consistency, the riskiest scenes first, and with calls > 0 only that many batches are sent."""
     import llm  # LLMUnavailable
     answers = answers or scene_answers(job)  # my lines of every scene
@@ -572,8 +572,8 @@ def score_key(key, rows, claims, kept):
     for ph in phrases:  # each phrase
         want = set(_words(ph))  # its words
         names = set(_words(" ".join(re.findall(r"\b(?:[A-Z][A-Za-z0-9]*|\d[\d,.]*)\b", ph))))  # its names and numbers ("Codex", "MIG", "500")
-        # claims that hold half of the words or more, and one of the names when the phrase has any ("Codex cross-check" is not "Layout cross-check")
-        need = min(2, len(want))  # a phrase of two words or more needs two of them ("export controls" is not "Controlled hits")
+        # claims that hold half of the words or more, and one of the names when the phrase has any ("Kafka events" is not "billing events")
+        need = min(2, len(want))  # a phrase of two words or more needs two of them ("deploy platform" is not "Platform team")
         m = [k for k, c in enumerate(claims) if want and len(want & set(_words(c["text"]))) >= need
              and len(want & set(_words(c["text"]))) / len(want) >= 0.5 and (not names or names & set(_words(c["text"])))]
         (out["found"] if m else out["missed"]).append({"part": "portfolio_claims", "item": ph, "audit": [claims[k]["text"][:100] for k in m[:2]]})

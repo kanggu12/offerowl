@@ -131,8 +131,8 @@ class EvidenceTests(unittest.TestCase):  # units_of, split_blocks and evidence_h
         self.assertIn("대상 : 슈퍼컴퓨터 두 기", blocks)  # a table data row becomes "cell : cell"
         self.assertNotIn("항목 : 내용", blocks)  # a table header names columns and says nothing itself
 
-    def test_a_heading_joins_the_block_under_it_and_ledger_comments_vanish(self):  # a heading prefixes the block under it, and notes to the author are dropped
-        blocks = C.split_blocks("<!-- 2026-10-23 note to the author: ABC-123 -->\n본문 한 줄이다.\n\n### 소제목\n\n소제목 아래 문단이다.")  # the HTML comment is a note to the author, not a fact the letter may use
+    def test_a_heading_joins_the_block_under_it_and_ledger_comments_vanish(self):  # a heading prefixes the block under it, and notes to the ledger's owner are dropped
+        blocks = C.split_blocks("<!-- 2026-10-23 note to the author: ABC-123 -->\n본문 한 줄이다.\n\n### 소제목\n\n소제목 아래 문단이다.")  # the HTML comment is a note to the ledger's owner, not a fact the letter may use
         self.assertEqual(blocks, ["본문 한 줄이다.", "소제목: 소제목 아래 문단이다."])  # the note is gone and the heading text leads the paragraph under it
 
     def test_the_tool_vocabulary_holds_tools_and_not_ordinary_words(self):  # tool names enter the vocabulary, ordinary words and labels do not
@@ -386,7 +386,7 @@ class ResumeRepeatTests(unittest.TestCase):  # repeat_hits: a sentence copied fr
 
     def test_reusing_a_phrase_is_allowed(self):  # sharing a long phrase is allowed when the sentence adds plenty of its own
         style = C.load_style(None)  # default run limits
-        par = [{"sentences": [{"text": "On the clusters I turned server setup and releases into code with Ansible, Terraform, then wrote the runbooks for the night shift myself."}]}]  # a phrase of the resume sits inside a longer sentence of the author's own
+        par = [{"sentences": [{"text": "On the clusters I turned server setup and releases into code with Ansible, Terraform, then wrote the runbooks for the night shift myself."}]}]  # a phrase of the resume sits inside a longer sentence of the letter's own
         n, _ = C.shared_run(par[0]["sentences"][0]["text"], "\n".join(self.RESUME), "en")  # measure the shared run directly
         self.assertGreaterEqual(n, 9)  # a long shared phrase ...
         self.assertEqual(C.repeat_hits(par, self.RESUME, "en", style), {})  # ... in a sentence that says more is not a copy

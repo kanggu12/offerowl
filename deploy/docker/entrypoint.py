@@ -131,7 +131,7 @@ def command_for(args: list[str]) -> list[str]:  # decides what the container bec
         port = os.environ.get("OFFEROWL_PANEL_PORT") or "8797"  # must equal the published port
         return [sys.executable, str(ROOT / "apps" / "panel" / "server.py"), "--host", "0.0.0.0", "--port", port, *rest]  # noqa: S104
     if head == "doctor":  # the checks, as `offerowl doctor` runs them
-        return [sys.executable, str(ROOT / "src" / "doctor.py"), *rest]  # a program of its own, so it works before the launcher lists it
+        return [sys.executable, str(ROOT / "src" / "doctor.py"), *rest]  # src/doctor.py itself, the program `offerowl doctor` runs
     if head in LAUNCHER_COMMANDS or shutil.which(head) is None:  # an offerowl command, or something unknown the launcher can name
         return [sys.executable, str(ROOT / "offerowl"), *args]  # the command line
     return args  # an ordinary program, started as it is

@@ -353,7 +353,7 @@ class TestStandin(PanelCase):
 
 
 class TestSafety(PanelCase):
-    """What the old review screen guarded, the API guards too."""
+    """The API refuses a foreign Host or Origin, a form post, a bad upload, unknown paths and an id that leaves."""
 
     def raw(self, method, path, headers, body=b""):  # a request with exactly these headers
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)  # urllib would set Host itself

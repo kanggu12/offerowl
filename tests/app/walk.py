@@ -35,7 +35,7 @@ SAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional example
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
 NOTES = ROOT / "tests" / "app" / "fixtures" / "notes_ko.txt"  # fictional notes
 KIT = ROOT / "examples" / "interview" / "jobs" / "gamma-platform" / "interview"  # a fictional interview kit with scripts
-VIEWS = [(2560, 1440), (1440, 900), (390, 844)]  # the window sizes of the brief: a wide screen, a laptop, a phone
+VIEWS = [(2560, 1440), (1440, 900), (390, 844)]  # the window sizes measured: a wide screen, a laptop, a phone
 THEMES = ("light", "dark")  # both looks are measured
 LANGS = ("ko", "en")  # both languages are measured
 NAMES = [SAMPLE.name, NOTES.name]  # the person's own file names, allowed on screen
@@ -43,7 +43,7 @@ KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast")  # w
 
 
 def free_port() -> int:
-    """A port nothing listens on, for the interview kit (never 8795 or 8796, which other programs use)."""
+    """A free port for the interview kit, picked by the system, so it never clashes with a server already running."""
     with socket.socket() as s:  # bound once to learn a free port
         s.bind(("127.0.0.1", 0))  # the system picks
         return s.getsockname()[1]  # its number
@@ -327,7 +327,7 @@ def main() -> int:  # 0 only when nothing was found
         print("page errors:", errors[:5])  # the first few, for a look
     states = len({r["state"] for r in report})  # each state once
     if first_run is not None:  # the timed path ran
-        print(f"first run: {first_run:.1f} s from the welcome to the first resume preview (backend none)")  # the brief's timing
+        print(f"first run: {first_run:.1f} s from the welcome to the first resume preview (backend none)")  # the timed first run
     # the verdict line the docstring promises
     print(f"walk: {states} states x {len(LANGS) * len(THEMES) * len(VIEWS)} views, " + ", ".join(f"{k} {v}" for k, v in totals.items()) +
           (f", page errors {len(errors)}" if errors else ""))  # named only when there were any

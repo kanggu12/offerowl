@@ -22,7 +22,7 @@ HERE = pathlib.Path(__file__).resolve().parent  # src/render_html
 ROOT = HERE.parent.parent  # the repository root
 
 # Names a document may ask for, and the families that stand in for them. The container's fontconfig maps the same way
-# (TeX Gyre Pagella is metric compatible with Palatino), so a stand-in here gives the same line breaks as the old PDF.
+# (TeX Gyre Pagella is metric compatible with Palatino), so a stand-in here breaks lines as the container's PDF does.
 ALIASES = {
     "palatino linotype": ["Palatino Linotype", "TeX Gyre Pagella", "P052", "URW Palladio L"],
     "palatino": ["Palatino", "TeX Gyre Pagella", "P052", "URW Palladio L"],

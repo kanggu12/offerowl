@@ -6,7 +6,8 @@ the system it is for, from the repository's root:
     python apps/desktop/build.py
 
 It writes dist/Offerowl(.exe), then runs it with --check, which starts its server with a stand-in agent and reads one
-file through the engine, and fails the build when something it needs was left out. docs/APP.md has the CI job.
+file through the engine, and fails the build when something it needs was left out. In CI,
+.github/workflows/desktop.yml does this on each system.
 
 What is inside: apps/panel (the server and its page), src/ (the engine: ingest, review, drafts, the typesetting
 scripts and their themes), examples/, fonts/ and docs/assets (the icon and the wordmark). Typesetting itself still

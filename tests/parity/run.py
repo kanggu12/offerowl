@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Parity parts test: builds the fictional full example (examples/sample_full_ko.json, sample_full_en.json with the chapter
-deck) and the exporter-shaped fixture, then checks that every phase-2 part is there and nothing leaks.
+deck) and the exporter-shaped fixture, then checks that every part docs/PARITY.md lists is there and nothing leaks.
 
   python3 tests/parity/run.py            build (heavy: LibreOffice and Chromium in the render container) and check
   python3 tests/parity/run.py --no-build check the outputs already in output/

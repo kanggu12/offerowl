@@ -3,7 +3,7 @@ from the kept ones.
 
 Three kinds of candidate share one list (sources/candidates.json):
 - "ingest": found by src/ingest.py in a file, with the quote it rests on. Kept ones go into the profile through
-  src/review.py's accept(), the same rule the old review screen used.
+  src/review.py's accept().
 - "profile": an item of an imported Offerowl profile (examples/sample_ko.json is one). The imported profile is
   kept as base.json; each of its items becomes a candidate that points at it (`ref`), so the profile keeps every
   field the generators read (points, figures, highlights) while only the items the person kept go in.

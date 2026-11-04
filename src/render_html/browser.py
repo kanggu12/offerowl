@@ -127,7 +127,7 @@ def version(path: str, platform: str | None = None) -> str:
 
 # Flags for a quiet headless browser that prints the page as its CSS asks (@page size, no header or footer line).
 # --font-render-hinting=none keeps glyph widths unhinted, so lines break where they break in other renderers.
-# --generate-pdf-document-outline turns the <h1> section titles into PDF bookmarks, as LibreOffice did.
+# --generate-pdf-document-outline turns the <h1> section titles into PDF bookmarks, as the container's LibreOffice does.
 FLAGS = ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
          "--disable-dev-shm-usage", "--hide-scrollbars", "--mute-audio", "--font-render-hinting=none",
          "--allow-file-access-from-files", "--no-pdf-header-footer", "--generate-pdf-document-outline",

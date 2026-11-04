@@ -1,4 +1,4 @@
-"""The API behind HTTP, with the safety rules of the old review screen. apps/panel/server.py adds the page's files to
+"""The API behind HTTP, with the safety rules listed below. apps/panel/server.py adds the page's files to
 the same handler; `python3 -m apps.api serve` runs the API alone. (Named web.py, not http.py, so it can never shadow the standard library.)
 
   - It listens on 127.0.0.1 only (the caller binds it).

@@ -1,4 +1,4 @@
-"""The audit's second version without a model: the stricter coverage rule, the portfolio claims, the risk order and
+"""The audit without a model: the stricter coverage rule, the portfolio claims, the risk order and
 the call budget of the consistency pass, the judges with stand-ins, the answer key score and the answer cache."""
 import json  # records
 import pathlib  # paths
@@ -17,7 +17,7 @@ def item(iid, role, title, en="", text=""):
             "md": f"**면접관** {title}\n**나** {en}"}
 
 
-class CoverageRuleTest(unittest.TestCase):  # cover.py's second version
+class CoverageRuleTest(unittest.TestCase):  # cover.py's rule: a scene is measured on what it says
     def test_terms_and_notes_do_not_make_a_line_strong(self):
         """A "what is X" entry, or a scene whose notes quote the line, rates weak; a scene that says it rates strong."""
         line = "Participate in weekly on-call rotation"  # a posting line

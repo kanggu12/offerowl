@@ -148,8 +148,8 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
 
 ### Tracker
 
-- A board of four columns (preparing, submitted, interview, result). Drag a card, or "Move to …". Each card has its
-  next step, saved as you type.
+- A board of four columns (preparing, submitted, interview, result). Drag a card, or use its "Move to" key, which names
+  the next column. Each card has its next step, saved as you type.
 - A timeline of every dated step and reminder, oldest first.
 - Reminders: a day (and a time) and a few words on a job. Due ones show in a band and in the navigation's count; with
   the person's permission the browser shows them as notifications on this PC; "Add them to your calendar" saves an
@@ -252,43 +252,9 @@ python -m pip install -r apps/desktop/requirements-build.txt
 python apps/desktop/build.py          # dist/Offerowl(.exe) and dist/Offerowl-<system>-<machine>(.exe)
 ```
 
-The CI job, for `.github/workflows/app.yml`:
-
-```yaml
-name: app
-on:
-  workflow_dispatch:
-  push:
-    tags: ["v*"]
-permissions:
-  contents: read
-jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      OFFEROWL_LLM: none            # no model anywhere in the build; --check uses the stand-in
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Build tools
-        run: python -m pip install -r apps/desktop/requirements-build.txt
-      - name: Panel tests
-        run: python -m unittest tests/app/test_panel.py -v
-      - name: Build and check the one-file app
-        run: python apps/desktop/build.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: offerowl-${{ matrix.os }}
-          path: dist/Offerowl-*
-          if-no-files-found: error
-```
+In CI, `.github/workflows/desktop.yml` does the same on Windows, macOS (Apple silicon and Intel) and Linux, with no
+model (`OFFEROWL_LLM=none`): it installs the build tools, runs the panel's tests, builds the file and starts it with
+`--check`, and keeps the files with the run. A version tag attaches them to the GitHub release (`release.yml`).
 
 ## Open questions
 

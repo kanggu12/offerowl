@@ -10,7 +10,7 @@ A workspace holds one person's material (see docs/DESIGN.md, "A user's workspace
     jobs/<job>/interview/     the scene files (*.md), alts.json, eval_questions.json and kit.json
 
 kit.json is optional. It names the scene files and their roles, the short tab names of the sections, extra
-synonyms and the other per-job settings that the private toolchain kept in code. docs/INTERVIEW.md lists every key.
+synonyms and the other per-job settings, so no job's names live in code. docs/INTERVIEW.md lists every key.
 """
 import glob  # material patterns such as research/*.md
 import json  # kit.json and the other JSON files
@@ -124,7 +124,7 @@ class Job:
         out = []  # resolved sources
         for s in spec:  # one source per entry
             path = self.stories_path if s["file"] == "@stories" else self.in_interview(s["file"])  # @stories names the workspace file
-            if not path or not path.is_file():  # a missing file is skipped, not fatal (the original kit did the same)
+            if not path or not path.is_file():  # a missing file is skipped, not fatal: a kit may name files a job lacks
                 continue
             label = s.get("label") or path.stem  # the label the page shows and groups by
             prefix = s.get("prefix") or path.stem[:1].upper()  # ids for items that have none of their own

@@ -6,12 +6,12 @@
   ./offerowl <command> --help    one command
 
 init, ingest, draft, build, selftest and llm live in src/resume.py and are called as functions from here.
-cover, interview and panel are separate programs that arrive in later phases (docs/ROADMAP.md): this launcher runs
-them when their files exist and says "not installed yet" when they do not. On Windows start it with `python offerowl`.
+cover, interview, panel, api and doctor are separate programs, each from a phase of docs/ROADMAP.md: this launcher
+runs one when its file exists and says "not installed yet" when it does not. On Windows start it with `python offerowl`.
 """
 import difflib  # "did you mean" for a mistyped command
 import pathlib  # paths
-import runpy  # run a later-phase program inside this process, as if it had been started directly
+import runpy  # run a separate program inside this process, as if it had been started directly
 import sys  # arguments and the module search path
 
 ROOT = pathlib.Path(__file__).resolve().parent  # repository root; resolve() follows a symlink, so a link on PATH works
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "src"))  # the modules below live in src/
 import llm  # noqa: E402  settings and message lookup (needs the line above)
 import resume  # noqa: E402  the commands that already exist
 
-# Programs that are built in later phases: command -> (file relative to the repository root, roadmap phase).
+# Commands that are separate programs: command -> (file relative to the repository root, roadmap phase).
 COMPONENTS = {
     "cover": ("src/cover.py", 3),
     "interview": ("src/interview/cli.py", 4),
@@ -102,7 +102,7 @@ def help_text() -> str:
 
 
 def run_component(name: str, rest: list) -> int:
-    """Run the program behind a later-phase command, or say it is not installed yet. It runs inside this process, with
+    """Run the program behind a COMPONENTS command, or say it is not installed yet. It runs inside this process, with
     sys.argv and the module path set as if it had been started directly: a separate process started with -m would put the
     user's current folder first on the module path, and a folder of theirs named src or apps would shadow ours.
     The program's own exit code (sys.exit) passes straight through"""

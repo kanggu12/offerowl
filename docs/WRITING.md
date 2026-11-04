@@ -2,7 +2,7 @@
 
 A profile exported from a ledger holds facts, not resume sentences. This page describes the step that writes every part
 the resume prints from those facts, the checks every drafted sentence passes, the style packs that carry a person's
-writing rules, the claim-strength check, the cover-letter changes of wave 2, and JSON Resume import and export.
+writing rules, the claim-strength check, how the cover letter uses them, and JSON Resume import and export.
 
 ## The drafting step
 
@@ -111,9 +111,9 @@ makes the same claim without a qualifier, or when the sentence keeps the qualifi
   someone".
 - For a cited project, the claim is held against the three blocks that share the most words with the sentence.
 
-It runs in the resume draft (repaired, then dropped), in the cover-letter draft (the same) and in `cover.py check` (a
-`claims` check that fails the letter). The interview drafts need one hook in `src/interview/draft.py` (see the handover
-notes). `claim_text(issue, lang)` gives the message in Korean or English.
+It runs in the resume draft (repaired, then dropped), in the cover-letter draft (the same), in `cover.py check` (a
+`claims` check that fails the letter) and in the interview scene drafts (`src/interview/draft.py`: an overclaim in my
+lines sends the scene to the rejected file). `claim_text(issue, lang)` gives the message in Korean or English.
 
 ## Style packs
 
@@ -158,7 +158,7 @@ from the folders above the profile or the plan) or anywhere by path, and overrid
 The rules every pack shares are in the prompts (`src/prompts/write_rules.md`): only facts of the cited evidence, the
 person's part as the evidence states it (scope words kept), no dressed-up routine work, names kept, the industry's terms.
 
-## Cover letters (changes of wave 2)
+## Cover letters
 
 - **Weak lines get a paragraph** when the model judged them partly shown (a compiler requirement shown by porting work,
   an English line shown by work with partners abroad). A line lowered only because a tool it names is missing, or rated by
@@ -173,7 +173,7 @@ person's part as the evidence states it (scope words kept), no dressed-up routin
   accepts a glossary spelling without a declaration. The prompt asks to keep the names the evidence holds.
 - **Direction.** `summary.direction` (the person's own statement of the direction or position they work from) is a unit
   the opening and the motivation may cite; a `direction` written into `plan.json` is shown to the model as the person's
-  words for a framing sentence. Paragraph themes in `plan.json` are now printed in the prompt, so an edited theme steers its
+  words for a framing sentence. Paragraph themes in `plan.json` are printed in the prompt, so an edited theme steers its
   paragraph.
 - **Matching** sees more of each project: the index row adds the two blocks that share the most words with the posting.
 - **Claim strength** is checked while drafting and by `check` (see above).
@@ -199,20 +199,21 @@ On export a role's resume items become its highlights ("Title (period): summary"
 only project came from imported highlights gives them back as they were. Dates go out as `YYYY-MM`; a day is not kept,
 because the resume prints months.
 
-## Measured on a private profile
+## Measured on a real profile
 
-A private ledger of 58 projects in five roles, written for one posting with a private style pack (2026-11-04):
+A long ledger of 58 projects in five roles, written for one posting with a style pack
+(2026-11-04):
 
 - every part above in Korean and English: headline, introduction, 4 cards, 3 selected projects, 6 competencies, 5 company
   lines, 18 items, 3 about sections, the motivation; 254 sentences, each linked to its evidence;
 - `draft check`: 0 fact flags and 0 claim flags; in the first round 27 texts failed (mostly names not in the cited
   evidence, 2 claims stronger than their evidence) and the one repair call fixed all but one;
 - space per role within a few points of each role's tenure share, as in the person's own editions;
-- the cover letter on the drafted profile: 12 posting lines answered in order (including a compiler requirement the
-  earlier plan dropped), 491 words, one page, every check passed; 2 calls.
+- the cover letter on the drafted profile: 12 posting lines answered in order (including a compiler requirement that
+  a plan without the weak-line rule drops), 491 words, one page, every check passed; 2 calls.
 
 What it did not reach: the person's own choice of flagship projects, the density of the hand-tuned first page, and the
-narrative of the opening and the motivation (see the private comparison for details).
+narrative of the opening and the motivation.
 
 ## What the checks cannot see
 
@@ -228,7 +229,7 @@ narrative of the opening and the motivation (see the private comparison for deta
 
 ```bash
 python3 -m unittest discover -s tests/write    # drafting with a stand-in model, claim strength, style packs, JSON Resume
-python3 -m unittest discover -s tests/cover    # the cover letter, with the wave-2 gap tests in test_cover_gaps.py
+python3 -m unittest discover -s tests/cover    # the cover letter, with the gap tests in test_cover_gaps.py
 ```
 
 The stand-in (`tests/write/standin.py`) answers for a fictional ledger (`tests/write/fixtures/ledger_ko.json`) and plants

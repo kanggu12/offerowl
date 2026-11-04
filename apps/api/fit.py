@@ -57,7 +57,7 @@ def compute(prof: dict, posting: str, *, lang: str | None = None, evmap: dict | 
             if uid in U["proj"]:  # a whole project: its first block (the resume line) speaks for it
                 first = U["index"][U["proj"][uid][0]]  # the project's summary block
                 meta = (U.get("meta") or {}).get(uid) or {}  # its company and title
-                where = " · ".join(x for x in (meta.get("org"), meta.get("title")) if x) or U["heads"].get(uid, "")  # "알파페이 · 결제 승인 서비스 재설계"
+                where = " · ".join(x for x in (meta.get("org"), meta.get("title")) if x) or U["heads"].get(uid, "")  # company and title, else the head line
                 ev.append({"unit": uid, "quote": first["text"].replace("==", ""), "where": where,  # the project's words and where they belong
                            "file": files.get(uid, "")})  # where it was read from
             elif uid in U["index"]:  # one unit: a skills row, a summary card

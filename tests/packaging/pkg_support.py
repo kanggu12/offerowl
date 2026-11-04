@@ -3,7 +3,8 @@ the repository to build from.
 
 No test here calls a model. Tests that need a tool (helm, docker, PyYAML, actionlint, kubeconform) skip when it is missing;
 with OFFEROWL_REQUIRE_TOOLS=1 (CI sets it) a missing tool is a failure, so a check cannot disappear unnoticed.
-The same holds for the changes packaging asks of code it does not own: skipped, or failed with OFFEROWL_REQUIRE_HOOKS=1.
+The same holds for the hooks the packaging needs in the panel and the launcher (test_hooks.py): skipped while one is
+missing, or failed with OFFEROWL_REQUIRE_HOOKS=1.
 """
 import importlib.util  # load a module from a file path
 import os  # environment
@@ -21,7 +22,7 @@ CHART = DEPLOY / "helm" / "offerowl"  # the Helm chart
 DOCKER_DIR = DEPLOY / "docker"  # the app image's recipe, compose file and entrypoint
 WORKFLOWS = ROOT / ".github" / "workflows"  # the CI and release workflows
 REQUIRE_TOOLS = os.environ.get("OFFEROWL_REQUIRE_TOOLS") == "1"  # a missing tool is a failure, not a skip
-REQUIRE_HOOKS = os.environ.get("OFFEROWL_REQUIRE_HOOKS") == "1"  # a change in a file this suite does not own, still to be made, is a failure, not a skip
+REQUIRE_HOOKS = os.environ.get("OFFEROWL_REQUIRE_HOOKS") == "1"  # a missing hook in the panel or the launcher (test_hooks.py) is a failure, not a skip
 
 try:  # PyYAML parses the workflows, the chart's output and the compose file
     import yaml
@@ -48,7 +49,7 @@ def missing(test: unittest.TestCase, what: str) -> None:
 
 
 def hook(test: unittest.TestCase, what: str) -> None:
-    """Skip the test because a change that packaging asks of another part of the code has not been made yet
+    """Skip the test because a hook the packaging needs in the panel or the launcher is missing
     (tests/packaging/test_hooks.py lists them); fail instead when OFFEROWL_REQUIRE_HOOKS=1, which CI sets"""
     message = f"hook not applied: {what}"
     if REQUIRE_HOOKS:

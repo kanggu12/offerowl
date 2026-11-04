@@ -139,8 +139,8 @@ class InitTest(unittest.TestCase):
 
 
 class LaterPhaseProgramsTest(unittest.TestCase):
-    """cover, interview and panel are other workers' programs. These tests use a small copy of the repository, so the
-    result does not depend on which of those programs exist in the real one."""
+    """cover, interview and panel are separate programs that the launcher starts. These tests use a small copy of the
+    repository, so the result does not depend on which of those programs exist in the real one."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

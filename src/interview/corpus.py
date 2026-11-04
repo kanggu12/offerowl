@@ -5,7 +5,7 @@ item; a "## A. title" heading names a category (a section). A category with no i
 one item per bold-labelled bullet when it has several, and kept whole otherwise. Labelled lines (**핵심**, **면접관**,
 **나**, **해석**, **주의**, ...) become fields that the page shows as separate blocks and the index weighs separately.
 
-The rules are those of the private kit this was generalized from, so a job folder written for it loads to the same
+The rules match earlier versions of the kit, so a job folder written for one of them loads to the same
 items. Which files are read, their labels and their roles come from the job's kit.json (see job.py).
 """
 import json  # alternate phrasings are stored as JSON

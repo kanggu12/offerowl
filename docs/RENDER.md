@@ -3,8 +3,8 @@
 Offerowl can typeset every document with the browser that is already on the PC: Edge on Windows, Chrome or Chromium
 anywhere, or the Chromium that Playwright downloads. It needs no Docker and no LibreOffice, so the desktop app can make
 documents on a PC that has neither. This page says how it works, what it needs, how it was checked against the container,
-and what still differs. It is the work behind section 3 of [OVERHAUL.md](OVERHAUL.md) ("One renderer") and the open
-question of [DESIGN.md](DESIGN.md) ("Desktop app").
+and what still differs. It answers section 3 of [OVERHAUL.md](OVERHAUL.md) ("One renderer") and the open question of
+[DESIGN.md](DESIGN.md) ("Desktop app").
 
 ## Two renderers, one switch
 
@@ -140,10 +140,10 @@ Chromium.
   to the nearest line with the same text, because pdftotext's reading order across table columns depends on tiny
   position differences. Spaces are not compared: pdftotext splits letter-spaced text into words differently per
   producer.
-- **Pixels, strict:** the share of pixels whose grey value differs by more than 40 of 255 at 60 dpi, the metric of the
-  first wave ([PARITY.md](PARITY.md)). The rasters are aligned at the page's top-left corner and cropped to the common
-  area: Chrome prints A4 as 594.96pt wide and LibreOffice as 595.30pt, and stretching one onto the other (the first
-  wave's way) shifted the right edge by a whole pixel.
+- **Pixels, strict:** the share of pixels whose grey value differs by more than 40 of 255 at 60 dpi, the metric of
+  [PARITY.md](PARITY.md). The rasters are aligned at the page's top-left corner and cropped to the common area: Chrome
+  prints A4 as 594.96pt wide and LibreOffice as 595.30pt, and stretching one onto the other instead shifts the right
+  edge by a whole pixel.
 - **Pixels within one pixel:** a pixel counts only when no pixel within one pixel of it in the other image is that close,
   in either direction. A letter that moved by a fraction of a pixel does not count; a missing, extra or recoloured part
   still does.
@@ -184,19 +184,20 @@ is under 1% on 6 of 13 resume and letter pages.
 - **Justified Latin lines.** On every justified English line LibreOffice adds about 0.045pt less per space than the line
   needs, so its lines end 0.5 to 1.4pt short of the margin; the browser fills the line. Korean justified lines fill the
   margin in both. This is most of the strict share of the English resume and letter. The same measuring difference makes
-  LibreOffice break an English line one word earlier now and then (seen once, in a private document of the author); no
-  fictional example shows it. Emulating it needs a justification step of our own in page.js.
+  LibreOffice break an English line one word earlier now and then (seen once, in a real resume that is not in the
+  repository); no fictional example shows it. Emulating it needs a justification step of our own in page.js.
 - **The label form.** layout.js still has the older label form (Palatino with NanumGothic), which the generic path does
-  not build. A private document in that form keeps its page count but breaks a sixth of its lines differently.
-- **Keep-with-next before a picture.** In one private build LibreOffice left a section title alone at the bottom of a
-  page and moved only its picture to the next one; in a test document it moved both, as the browser does. The rule
-  behind the exception is not known yet.
+  not build. A real document in that form (not in the repository) keeps its page count but breaks a sixth of its lines
+  differently.
+- **Keep-with-next before a picture.** In one real document's build LibreOffice left a section title alone at the
+  bottom of a page and moved only its picture to the next one; in a test document it moved both, as the browser does.
+  The rule behind the exception is not known yet.
 
 ### Can html be the default
 
 Not yet. The text layers and page counts match on every example, the decks are identical, and within one pixel every
 page is under 0.2%, but the strict share, the metric the gate names, is above 1% on most text pages, and one English
-line in the author's documents breaks differently. Switching needs one of: a justification step that reproduces
+line of a real resume breaks differently. Switching needs one of: a justification step that reproduces
 LibreOffice's for Latin text (then the line breaks match and the strict share drops), or a decision to judge parity
 within one pixel. Until then the container stays the default, and the desktop app can offer `html` where Docker is
 missing.

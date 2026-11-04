@@ -1,17 +1,21 @@
-// 16:9 포트폴리오 조립기. 슬라이드를 HTML로 만들고 pipeline.py가 chromium으로 PDF를 찍는다.
-// 모양(색, 글꼴, 띠, 카드, 태그, 노란 강조)은 theme.css에 있고 경력기술서형 이력서(layout.js)에서 그대로 옮겼다.
+// Assembler for the 16:9 portfolio deck. It builds the slides as HTML; a separate step prints that HTML to PDF with chromium
+// (resume.py does it for the generic path).
+// The look (colors, font, bands, cards, tags, yellow highlight) lives in theme.css and is carried over unchanged from the
+// career-history resume layout (layout.js).
 //
-// 슬라이드마다 측정 스크립트가 돈다(맨 아래 PROBE). 슬라이드 밖으로 나간 요소, 칸을 넘친 글, 바닥글 침범, 그림 해상도,
-// 칸 아래 빈 공간을 재서 #probe-out에 JSON으로 남기고, src/check_deck.py가 그것으로 판정한다. 9월 판에서
-// "…", "…", "…" 를 사람이 눈으로 찾아야 했다.
+// A measurement script (PROBE, at the bottom) runs on every slide. It measures elements that leave the slide, text that overflows
+// its box, footer intrusion, picture resolution and the empty space below a box, and leaves the result as JSON in #probe-out.
+// The checks (check_generic.py) judge the deck from that JSON, so none of this has to be found by eye.
 const fs = require("fs");
 const path = require("path");
-// 첨부용 블라인드판. src/blind.json mask에 걸린 글은 원래 폭의 막대(mask_fill 색)로 가린다. 그림은 통째로 가리지 않고
-// 그 안의 해당 글자만 가린다. 표지 맨 위 쪽 폭 띠와 모든 장 바닥글 라벨로 블라인드판임을 바로 알게 한다(BLIND_CSS)
+// Blind edition, made for attaching to a public profile. Text matched by "mask" in src/blind.json is hidden behind a bar of its
+// original width (color mask_fill). Pictures are not hidden as a whole; only the matching text inside them is. A band across the
+// top of the cover and a label in every slide footer make the blind edition obvious at a glance (BLIND_CSS).
 const BL = require("../blind");
-// 막대에 바로 붙은 라틴 글자, 숫자, 한글('■■■Gbps', '■■■■카드')과의 사이에는 줄바꿈 금지 문자를 둔다. 원래 낱말('400Gbps', '카드사')은
-// 거기서 끊기지 않는데(keep-all) 막대 옆은 줄바꿈 자리가 된다. 2026-10-18 표지 카드에서 '카드사' 를 통째로 넘기던 원본과 달리 블라인드판이
-// 막대와 '카드' 사이에서 줄을 바꿨다. 막대 안은 .bm의 white-space: nowrap이 막는다
+// A word joiner (U+2060, no line break allowed) goes between a bar and a Latin letter, digit or Hangul letter right next to it
+// (for example a bar followed by "Gbps"). The original word is never split (keep-all) and moves to the next line as a whole, but
+// the edge of a bar is a break opportunity, so the blind edition would wrap between the bar and the rest of the word. Inside the
+// bar, white-space: nowrap on .bm prevents wrapping.
 const WORD = /[A-Za-z0-9\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/;
 function maskHtmlText(t) {
   if (!BL.hit(t)) return t;
@@ -22,7 +26,7 @@ function maskHtmlText(t) {
     return (WORD.test(prev) ? "\u2060" : "") + BL.htmlBar(s) + (WORD.test(next) ? "\u2060" : "");
   }).join("");
 }
-// SVG는 <text> 마다 글자 크기와 굵기를 읽어 막대 폭을 맞춘다
+// In SVG the bar width is fitted per <text> element, from its font size and weight
 function maskSvg(svg) {
   return svg.replace(/<text\b([^>]*)>([\s\S]*?)<\/text>/g, (all, attrs, inner) => {
     const fs = Number((attrs.match(/font-size="([\d.]+)"/) || [0, 12])[1]);
@@ -41,8 +45,10 @@ function blindHtml(html) {
   }
   return out + repl(html.slice(start));
 }
-// 인쇄 전 막대 폭 맞춤: 원래 글(data-t)을 그 자리의 실제 글꼴, 굵기, 크기, 글자 간격으로 캔버스에서 재고, 막대(네모 글자)의 글자 간격을
-// 그 폭에 맞춘 뒤 data-t를 지운다. 측정 스크립트(PROBE)보다 먼저 돈다. chromium은 --virtual-time-budget 안에서 이것까지 끝낸 뒤 PDF를 찍는다
+// Bar width fitting before printing: measure the original text (data-t) on a canvas with the real font, weight, size and letter
+// spacing of its place, set the letter spacing of the bar (a run of square glyphs) so that it matches that width, then delete
+// data-t. It runs before the measurement script (PROBE). Chromium finishes it inside --virtual-time-budget, before it prints
+// the PDF.
 const BLIND_JS = `(async () => {
   await document.fonts.ready;
   const cv = document.createElement("canvas").getContext("2d");
@@ -67,8 +73,8 @@ const BLIND_JS = `(async () => {
     if (w > 0) ts.setAttribute("textLength", w.toFixed(2));
   }
 })();`;
-// 블라인드판 표시: 표지 맨 위 쪽 폭 띠(.blindbar, build_portfolio.js)와 모든 장 바닥글의 라벨(.bv). 짙은 빨강(mark_fill). 가림 막대도 같은 빨강이다
-// (처음엔 검정 막대와 색으로 갈랐다)
+// Blind edition markers: a band across the top of the cover (.blindbar) and a label in every slide footer (.bv), both in dark red
+// (mark_fill). The masking bars use the same red, so markers and bars read as one set.
 const BLIND_CSS = lang => `
 /* 막대는 바탕색만 보인다. 네모 글자는 투명(음수 간격으로 줄인 폭 밖으로 글자가 삐져나와 뒤 글자에 붙어 보였다). 표지 글자색 규칙(.cover .contact span 등)에
    덮이지 않게 !important */
@@ -83,26 +89,29 @@ const BLIND_CSS = lang => `
 `;
 
 const ROOT = path.join(__dirname, "..", "..");
-// 사내 화면 캡처와 설계 문서 그림은 저장소 밖에 둔다(로고와 같은 이유). run.sh가 /resume-assets로 붙인다
+// Screen captures and design-document pictures from work stay outside the repository, like the logos. run.sh mounts them at
+// /resume-assets.
 const ASSETS = fs.existsSync("/resume-assets") ? "/resume-assets" : path.join(ROOT, "..", "resume-assets");
 
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-// ==구절== 은 노란 강조(이력서와 같은 표기). **굵게** 도 받는다
-// 영문판에서는 문장째 대응표로 바꾼 뒤 표기를 푼다(i18n.js)
+// rich() below turns ==phrase== into a yellow highlight (the same notation as the resume) and **text** into bold. In the English
+// edition the whole sentence goes through the table first and the notation is expanded afterwards (i18n.js).
 const { tr, LANG, HANGUL, fragment } = require("./i18n");
-// 하이픈이 든 낱말(SD-WAN, Fat-tree, Scale-out)은 하이픈 뒤에서 줄이 갈리지 않게 한 덩어리로 묶는다. 2026-10-15 국문 카드의
-// 'SD-WAN' 이 줄 끝 'SD-' 와 다음 줄 'WAN' 으로 갈렸다
-// 명령줄 옵션(--user)도 같다. 2026-10-26 20쪽 카드의 'systemctl --user' 가 줄 끝 '--' 와 다음 줄 'user' 로 갈렸다
+// A hyphenated word (SD-WAN, Scale-out) is wrapped into one nowrap unit so that a line never breaks after its hyphen. In a Korean
+// card, 'SD-WAN' used to split into 'SD-' at the end of a line and 'WAN' on the next.
+// A command-line option (--user) gets the same treatment: 'systemctl --user' used to split into '--' and 'user'.
 const nobreak = t => t.replace(/(^|[^\w&#;-])([A-Za-z0-9]+(?:-[A-Za-z0-9]+)+)(?=$|[^\w-])/g, '$1<span class="nw">$2</span>')
   .replace(/(^|[\s(])(--?[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)(?=$|[^\w-])/g, '$1<span class="nw">$2</span>');
-// 집안 표기는 영문 낱말과 조사 사이를 띄운다("…"). 그 공백에서 줄이 바뀌면 다음 줄이 조사로 시작해(check_deck가 잡는다) 걸릴 때마다
-// 문장을 고쳐 피했는데, 고치면 줄바꿈 자리가 또 옮겨 같은 일이 되풀이됐다(2026-10-22 '가 이를 받아', '을 맡는 방화벽'). 그 공백 하나만
-// 줄바꿈 없는 공백으로 둔다. 원문 문자열은 그대로라 영문 대응표 키에는 영향이 없다
+// The house style puts a space between a Latin word and the Korean particle (josa) that follows it. If the line broke at that
+// space, the next line would start with the particle (the deck check flags this), and rewording the sentence only moved the break
+// somewhere else. So that one space becomes a no-break space. The source string is untouched, so the keys of the English table
+// are not affected.
 const JOSA = "을|를|이|가|은|는|의|으로|로|와|과|에서|에|까지|부터|도|만|에는|에서는|으로는|이나|이라|이며|이고|이라는|라는|보다|처럼|마다|와는|과는|로는|에게";
 const keepJosa = t => t.replace(new RegExp(`([A-Za-z0-9)\\]%+]) (${JOSA})(?=[\\s.,)/]|$)`, "g"), "$1\u00a0$2");
 const rich = s => nobreak(keepJosa(esc(tr(s)))).replace(/==(.+?)==/g, "<mark>$1</mark>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 
-// 그림 경로. "pf:sep2026/s-013-000.png"…"fig:timeline.png"…"logo:<회사>" 는 로고 타일
+// Picture path. Forms: "pf:<folder>/<file>.png" (a picture under portfolio/ in the assets folder), "fig:<file>.png" (a generated
+// figure under output/_fig) and "logo:<name>" (a logo tile under output/_logos).
 function src(ref) {
   const [kind, rest] = ref.split(/:(.+)/);
   let p;
@@ -114,8 +123,9 @@ function src(ref) {
   return "file://" + p;
 }
 
-// 카드 제목 앞 번호 원. HTML 글자는 기준선이 정수 픽셀로 맞춰져, 카드가 놓인 소수 자리에 따라 숫자가 원 가운데에서 1.1px까지
-// 오르내렸다(2026-10-15 렌더 계측, 31개 중 6개). 원과 숫자를 한 SVG에 그려 같은 좌표계에 둔다. 숫자 잉크 가운데가 원 가운데(9)에 온다
+// Number circle on a card title. The baseline of HTML text snaps to whole pixels, so depending on the fractional position of the
+// card the digit moved up and down inside the circle by as much as 1.1px. The circle and the digit are drawn in one SVG so they
+// share a coordinate system, and the vertical center of the digit's ink lands on the center of the circle (9).
 const mkSvg = n => {
   const { inkV } = require("./draw"), [t, b] = inkV(String(n), 10.5, true), y = Math.round((9 - (t + b) / 2) * 100) / 100;
   return `<svg class="mkc" viewBox="0 0 18 18" width="18" height="18"><circle cx="9" cy="9" r="9" fill="#1B2E4B"/>` +
@@ -123,10 +133,11 @@ const mkSvg = n => {
 };
 const h = {
   esc, rich, src,
-  // 머리: 제목의 두 칸 띄움 앞은 큰 제목, 뒤는 회색 부제. 머리줄(챕터, 프로젝트, 오른쪽 이름표)과 칩은 structure.js가 채운다
+  // Header: the part of the title before a double space is the large title, the part after it the grey subtitle. The header line
+  // (chapter, project, label on the right) and the chips are filled in by generic_structure.js.
   sec: (title, en, note) => {
     const t = String(tr(title)), [main, ...rest] = t.split(/\s{2,}/);
-    // 대응 없는 제목을 나눈 조각은 누락 목록에 올리지 않는다(제목 전체가 올라 있다)
+    // Pieces of a title that has no table entry are not added to the missing list (the whole title is already on it)
     if (HANGUL.test(t)) fragment([main, rest.join(" ")].filter(x => x && x !== t));
     return `<div class="sec" data-en="${esc(en || "")}"><!--EYEBROW--><div class="ttl"><h1>${rich(main)}` +
       (rest.length ? `<span class="t2">${rich(rest.join(" "))}</span>` : "") + `</h1>${note ? `<span class="note">${rich(note)}</span>` : ""}</div></div>`;
@@ -135,23 +146,24 @@ const h = {
   cap: t => `<div class="cap">${rich(t)}</div>`,
   sub: t => `<div class="sub">${rich(t)}</div>`,
   tags: ts => ts && ts.length ? `<div class="tags">${ts.map(t => `<span>${esc(tr(t))}</span>`).join("")}</div>` : "",
-  // 카드. body가 배열이면 불릿 목록. 그림 판과 짝인 번호는 제목 줄 오른쪽 끝(그림 판의 번호 자리와 같은 쪽)에 두어 번호 있는 카드와 없는 카드의
-  // 제목이 같은 열에서 시작한다(아이콘을 걷자 두 제목이 18pt 어긋났다). 카드마다 붙이던 선 아이콘은 뜻이 정해지지 않은 장식이라
-  // 걷었다(조사에서 여러 출처가 겹쳐 꼽은 패턴)
+  // Card. A body that is an array becomes a bullet list. The number that pairs a card with a figure sits at the right end of the
+  // title line (the same side where the figure panel carries its number), so the titles of cards with and without a number start
+  // in the same column. Cards carry no line icon: it would be decoration with no fixed meaning.
   card: (title, body, o = {}) => `<div class="card${o.white ? " white" : ""}"${o.style ? ` style="${o.style}"` : ""}>` +
     (title ? `<h3><span>${rich(title)}</span>${o.no ? `<span class="mk">${mkSvg(o.no)}</span>` : ""}</h3>` : "") +
-    // 카드 아래 기술 태그 줄은 2026-10-16 걷었다. 태그 이름은 머리줄 '환경'과
-    // 그림, 카드 본문에 이미 있었다. 기술 이름은 그림과 본문에 녹인다(project_portfolio 메모리 '스택은 나열 금지')
+    // No technology tag row under a card. The names already appear in the stack entry of the header line, in the figure and in the
+    // card text, so they are woven into those instead of being listed again.
     (Array.isArray(body) ? `<ul>${body.map(b => `<li>${rich(b)}</li>`).join("")}</ul>` : `<p>${rich(body)}</p>`) + `</div>`,
-  // 대표 프로젝트 카드(이력서 fhighlights): 문제/한 일/결과
+  // Flagship project card (the resume's fhighlights): problem / what was done / result
   hcard: c => `<div class="hcard"><div class="hd"><b>${rich(c.title)}</b><span>${rich(c.where || "")}</span></div>` +
-    // 행의 셋째 값(덧붙임)은 넓은 포트폴리오 카드에서만 핵심 뒤에 잇는다. 좁은 이력서 카드는 핵심만(src/overview.json _comment)
+    // A row's third value (extra detail) follows the main value only on the wide portfolio card; the narrow resume card shows the
+    // main value alone.
     `<div class="bd">${c.rows.map(([k, v, more]) => `<span class="k">${esc(tr(k))}</span><span class="v">${rich(v)}${more ? ". " + rich(more) : ""}</span>`).join("")}` + `</div></div>`,
-  // "…" 불릿(이력서 fbul)
+  // Bullet list (the resume's fbul). An item may be a [bold lead, text] pair.
   bul: items => `<ul class="bul">${items.map(it => Array.isArray(it)
     ? `<li><b>${rich(it[0])}</b> ${rich(it[1])}</li>` : `<li>${rich(it)}</li>`).join("")}</ul>`,
   quote: (head, text) => `<div class="quote"><b>${rich(head)}</b><p>${rich(text)}</p></div>`,
-  // 그림. ref는 src()의 경로이거나 svg 문자열. o.cap은 아래 설명, o.style은 칸 크기
+  // Figure. ref is either a path for src() or an SVG string. o.cap is the caption below the figure and o.style sets the cell size.
   fig: (ref, o = {}) => `<figure class="fig${o.natural ? " natural" : ""}${o.cls ? " " + o.cls : ""}"${o.style ? ` style="${o.style}"` : ""}><div class="frame${o.bare ? " bare" : ""}">` +
     (ref.trim().startsWith("<svg") ? ref : `<img src="${src(ref)}" alt="">`) + `</div>` +
     (o.cap ? `<figcaption>${rich(o.cap)}</figcaption>` : "") + `</figure>`,
@@ -161,27 +173,31 @@ const h = {
   grid: (cls, style, ...kids) => `<div class="body ${cls}"${style ? ` style="${style}"` : ""}>${kids.join("")}</div>`,
 };
 
-// 그림 글자(svg text)에 쓰인 글자의 윤곽 경계 표. PROBE의 상자 속 글자 맞춤 검사가 잉크 자리를 계산하는 데 쓴다
+// Table of glyph outline bounds for the characters used in figure text (SVG text). The probe's check of text inside boxes uses it
+// to work out where the ink falls.
 const glyphsOf = body => {
   const chars = new Set(" -0123456789");
-  // 글 안의 tspan(draw.js splitSub)은 걷고 글자만 모은다
+  // Strip the tspan elements inside the text (draw.js splitSub) and collect only the characters
   for (const m of body.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g))
     for (const ch of m[1].replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&")) chars.add(ch);
   return require("./draw").glyphTable([...chars]);
 };
 
-// 다른 사람의 색 묶음(RESUME_THEME_FILE, 이력서 layout.js와 같은 파일). 묶음의 색을 theme.css 변수에 덮는다.
-// 칸 대응은 check_form_parity.py가 지키는 짝과 같다(nameFill=--navy, acc2=--blue, band=--band, rule=--rule, key=--key). --deep은 이름 칸 색을
-// 조금 어둡게. 파일이 없으면 빈 글이라 기본 덱은 바이트까지 같다
+// A color set from a theme file (RESUME_THEME_FILE, the same file the resume's layout.js reads). Its colors override the theme.css
+// variables. The mapping is the same pair list that the resume and the deck keep in step (nameFill is --navy, acc2 is --blue, band
+// is --band, rule is --rule, key is --key). --deep is the name-cell color made a little darker. Without a theme file this
+// returns an empty string, so the default output stays byte-identical.
 function themeFileCss(name) {
-  // 묶음 이름을 주면(일반 경로 덱의 설정 theme) 그 묶음, 아니면 색 묶음 파일이 있을 때만 RESUME_THEME 또는 navy. 둘 다 아니면 빈 글
+  // With a set name (the theme setting of the generic deck) use that set. Without a name, use RESUME_THEME or navy, but only when a
+  // theme file exists. With neither a name nor a file, return an empty string.
   if (!name && !process.env.RESUME_THEME_FILE) return "";
-  if (name === "navy" && !process.env.RESUME_THEME_FILE) return "";   // 내장 navy는 theme.css의 색 그대로(옅은 단계까지 손으로 고른 값)
+  if (name === "navy" && !process.env.RESUME_THEME_FILE) return "";   // the built-in navy is theme.css as it is, with hand-picked pale steps
   const t = require("../theme_load").theme(name || process.env.RESUME_THEME || "navy");
   const dark = hex => "#" + [0, 2, 4].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.75).toString(16).padStart(2, "0")).join("");
-  // 흰색 쪽으로 섞은 옅은 단계(기본 덱의 --b2, --b3, --b4는 강조색의 옅은 단계, --paper는 그림 틀 바탕)
+  // Pale steps mixed toward white (--b2, --b3 and --b4 are pale steps of the accent color, --paper is the figure frame background)
   const tint = (hex, k) => "#" + [0, 2, 4].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, "0")).join("");
-  // 짙은 색: 이름 칸 색이 밝은 묶음(mono의 E4E4E4)은 절 제목, 강조 색 가운데 짙은 것(밝은 바탕에 흰 글자가 찍혀 대비 검사 18건, 2026-10-30)
+  // Dark color: the name-cell color, but when that is light (the mono set's E4E4E4) the section-title color, then the accent color,
+  // whichever is dark enough first, else near black. Otherwise white text lands on a light fill and fails the contrast check.
   const lum = hex => [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)).reduce((a, c, i) => a + c * [0.299, 0.587, 0.114][i], 0);
   const deepC = [t.nameFill, t.sec, t.acc].find(x => x && lum(x) < 140) || "1F1F1F";
   const acc0 = t.acc2 || t.acc, acc = lum(acc0) < 170 ? acc0 : deepC;
@@ -191,13 +207,13 @@ function themeFileCss(name) {
 }
 
 class Deck {
-  // theme: 색 묶음 이름(일반 경로 덱), lang: 'ko' | 'en'(일반 경로 덱. 기본 덱은 DECK_LANG 환경 변수 그대로)
-  // css: 덧붙일 CSS(일반 경로 덱만. 기본 덱은 주지 않아 바이트까지 같다)
+  // theme: name of a color set (generic deck). lang: 'ko' or 'en' (generic deck; without it the language comes from the DECK_LANG
+  // environment variable as before). css: CSS to append (generic deck only; a caller that omits it keeps the output byte-identical).
   constructor({ title, footer, theme, lang, css }) { this.title = title; this.footer = footer; this.slides = []; this.theme = theme; this.lang = lang || LANG; this.css = css || ""; }
-  // meta.company: 그 회사 절의 슬라이드(분량 검사가 센다). meta.part: 목차 묶음
+  // meta.company: the company section a slide belongs to (the length check counts by it). meta.part: the contents group.
   add(meta, ...parts) { this.slides.push({ meta, html: parts.join("") }); return this.slides.length; }
   render(outPath) {
-    // 영문판은 theme_en.css를 덧붙인다(본문 글자 크기와 자간). 국문판 HTML은 바뀌지 않는다
+    // The English edition appends theme_en.css (body text size and letter spacing). The Korean HTML is not affected.
     const css = fs.readFileSync(path.join(__dirname, "theme.css"), "utf8") +
       (this.lang === "en" ? fs.readFileSync(path.join(__dirname, "theme_en.css"), "utf8") : "") +
       (BL.on ? BLIND_CSS(LANG) : "") + themeFileCss(this.theme) + this.css;
@@ -208,30 +224,34 @@ class Deck {
       s.html + (s.meta.rail || "") + (s.meta.nofoot ? "" : `<div class="foot"><span>${esc(tr(this.footer))}${BL.on ? `<b class="bv">${BL.T.footer[LANG === "en" ? "en" : "ko"]}</b>` : ""}${s.meta.footnote ? "   " + esc(tr(s.meta.footnote)) : ""}</span>` +
         `<span class="n">${i + 1} / ${n}</span></div>`) +
       `</section>`).join("\n");
-    // 블라인드판(RESUME_BLIND=1)은 글 마디마다 고객사명을 바꾼다(src/blind.json). 태그 속 속성(그림 경로, 링크)은 건드리지 않는다
+    // The blind edition (RESUME_BLIND=1) masks matching text run by run (src/blind.json: customer names and the like). Attributes
+    // inside tags (picture paths, links) are left alone.
     if (BL.on) body = blindHtml(body);
     const html = `<!doctype html><html lang="${this.lang}"><head><meta charset="utf-8"><title>${esc(tr(this.title))}</title>` +
       `<style>${css}</style><script>if (location.search.indexOf("prose") >= 0) document.documentElement.classList.add("prose-only")</script>` +
       `</head><body>${body}<pre id="probe-out"></pre><script>window.GLYPHS = ${JSON.stringify(glyphsOf(body))};</script>${BL.on ? `<script>${BLIND_JS}</script>` : ""}<script>${PROBE}</script></body></html>`;
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, html);
-    // check_render.py는 조판이 그린 라벨 목록을 요구한다. 슬라이드에는 탭 라벨이 없으므로 빈 목록이다
+    // check_render.py expects a list of the labels the layout drew. Slides have no tab labels, so both lists are empty.
     const stem = outPath.replace(/\.html$/, "");
     fs.writeFileSync(stem + ".labels.json", "[]");
     fs.writeFileSync(stem + ".labels-tab.json", "[]");
-    // 한 프로젝트가 여러 장이면 장마다 같은 제목(프로젝트 이름)을 단다(structure.js, 2026-10-22). 그 반복은 의도된 것이라
-    // verify.py의 6어절 재사용 검사에서 뺀다. 제목에서 (1/2) 같은 부분 표시는 떼고, 두 번 이상 나온 것만 적는다
-    // 역할, 맥락, 환경 줄(pmeta)도 이어지는 장에 같은 글로 반복되므로 같이 적는다
+    // A project that spans several slides carries the same title (the project name) on each of them (generic_structure.js). The
+    // repetition is intended, so the texts listed in <name>.repeat.json are exempt from the text-reuse check (a run of six words used
+    // twice). A part marker such as (1/2) is cut from the title, and only texts that occur at least twice are listed.
+    // The role, context and stack line (pmeta) repeats word for word on the following slides too, so it is listed as well.
     const plain = s => s.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
       .replace(/\s+/g, " ").trim();
-    // 2026-10-25부터 (1/2)는 큰 제목에 붙고 회색 한 줄 소개(t2)는 장마다 같다. 제목은 (1/2)를 뗀 글로, 소개와 바로 뒤의 pmeta는 이어 붙인
-    // 한 덩어리로 적는다(소개 끝과 pmeta 첫머리에 걸친 6어절도 의도된 반복이다)
+    // The part marker (1/2) is attached to the large title, and the grey one-line introduction (t2) is the same on every slide. The
+    // title is listed without (1/2). The introduction and the pmeta right after it are listed as one joined piece, since a six-word
+    // run across the end of the introduction and the start of pmeta is an intended repeat too.
     const titleCount = {};
     for (const s of this.slides) {
       const m = s.html.match(/<h1>([\s\S]*?)<\/h1>/);
       const pm = s.html.match(/<div class="pmeta">([\s\S]*?)<\/div>/);
       const t2 = m && (m[1].match(/<span class="t2">([\s\S]*?)<\/span>/) || [])[1];
-      // 문체 검사용 판(.prose-only)은 pmeta의 라벨(<b>역할</b> 등)을 숨기므로 라벨을 뺀 글로 적는다
+      // The prose-check view (.prose-only) hides the labels in pmeta (for example the bold role label), so the text is listed without
+      // the labels.
       const parts = [m && plain(m[1].replace(/<span class="t2">[\s\S]*?<\/span>/g, "")).replace(/\s*\(\d+\/\d+\)$/, ""),
         [t2 && plain(t2), pm && plain(pm[1].replace(/<b>[\s\S]*?<\/b>/g, " "))].filter(Boolean).join(" ")];
       for (const x of parts) if (x) titleCount[x] = (titleCount[x] || 0) + 1;
@@ -241,7 +261,7 @@ class Deck {
   }
 }
 
-// 브라우저 안에서 슬라이드마다 잰다. 글꼴과 그림이 다 읽힌 뒤에 돈다
+// Measured in the browser, slide by slide, once the fonts and pictures have loaded.
 const PROBE = String.raw`
 (async () => {
   await document.fonts.ready;

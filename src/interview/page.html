@@ -10,7 +10,7 @@
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono.woff2") format("woff2-variations"), url("/fonts/JetBrainsMono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 
 /* Sidenote Classic, the design language of every Offerowl screen (docs/DESIGN.md, decision 6).
-   Every value below was read off the rendered Sidenote Classic panel (getComputedStyle, both themes), not guessed.
+   Every value below is a computed style of the Sidenote Classic panel, in both themes.
    Classic is a notebook on a desk: grey paper with grain and a printed dot grid for what is read, frosted colourless glass for
    what floats beside it, and a frame (buttons, switches, tabs) of graphite and white with nearly square corners. Colour is rationed
    to what is written: a yellow highlighter stroke under what is stressed, the red pen for labels and the red ribbon that marks
@@ -233,7 +233,7 @@ main.browse .rank { display: none; }
 .slot > .card:last-child { flex: 1 1 auto; }  /* the last card reaches the foot of the column */
 .block { flex: none; display: flex; scroll-snap-align: start; }
 .block > .card { flex: 1; height: 100%; overflow: hidden; column-count: var(--n, 2);
-  column-gap: calc(14px + 2em + 2px); column-rule: 1px solid var(--rule); column-fill: balance; }  /* inner columns land on the board's columns, filled evenly (a full left column beside an empty right one looked lopsided) */
+  column-gap: calc(14px + 2em + 2px); column-rule: 1px solid var(--rule); column-fill: balance; }  /* inner columns land on the board's columns, filled evenly (a full left column beside an empty right one looks lopsided) */
 .block.whole > .card .ch, .block.whole > .card .weak { column-span: all; }  /* the title runs across a card that fits one screen */
 .block .body p, .block .fld, .block .body li { break-inside: auto; orphans: 2; widows: 2; }
 .block .fld.key, .block .fld.short, .block .body pre, .block .body table, .block .ch { break-inside: avoid; }
@@ -249,7 +249,7 @@ main.browse .rank { display: none; }
 /* An answer is a page of Classic's paper: white at 66% over the desk, a sheen from the top left, grain and the printed dot grid,
    nearly square corners. Narrow like Sidenote's own pages under 820px, so no punched holes or margin rule. */
 .card { position: relative; min-height: 0; padding: .9em 1.05em .95em; border-radius: 2px; border: 1px solid var(--glass-line);
-  background-color: var(--card-fill);   /* solid: what is read stays opaque (the user's taste), no printed dots under small text */
+  background-color: var(--card-fill);   /* solid: what is read stays opaque (glass is for status), no printed dots under small text */
   background-image: var(--page-sheen), var(--grain); background-size: auto, 220px 220px;
   box-shadow: var(--page-shadow); }
 /* The best answer carries Classic's red ribbon, the bookmark of the page you are on */
@@ -335,7 +335,7 @@ b code { font-weight: 650; }
 mark.hl { color: var(--ink); font-weight: 650; padding: 0 .14em; margin: 0 -.04em; border-radius: 0;
   background: linear-gradient(180deg, transparent var(--hl-top), var(--hl-yellow) var(--hl-top), var(--hl-yellow) var(--hl-bot), transparent var(--hl-bot));
   -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-/* Stressed and key words: one warm colour, bold, no stroke (strokes under every bold word made the text hard to read) */
+/* Stressed and key words: one warm colour, bold, no stroke (strokes under every bold word make the text hard to read) */
 .body b, .body strong { color: var(--c-bold); font-weight: 700; }
 mark.hl b, mark.hl strong { color: inherit; }
 /* The query's own words: the blue pen underlines them, so they never look like the yellow strokes */
@@ -345,14 +345,14 @@ mark.qm { color: inherit; background: none; text-decoration: underline; text-dec
 .toc { column-gap: 14px; column-fill: balance; font-size: var(--fs-base, 13px); }
 .tg { break-inside: auto; margin: 0 0 .9em; padding: .7em .5em .7em; border-radius: 2px; background: var(--pane-fill), var(--paper);
   border: 1px solid var(--pane-line); border-top-color: var(--glass-edge-top); border-left-color: var(--glass-edge-left);
-  box-shadow: var(--glass-shadow); }  /* opaque glass, no backdrop-filter: a contents box split across two columns drew a stray tinted rectangle over its rows in Chrome */
+  box-shadow: var(--glass-shadow); }  /* opaque glass, no backdrop-filter: a contents box split across two columns draws a stray tinted rectangle over its rows in Chrome */
 .tg h3 { break-inside: avoid; break-after: avoid; margin: 0 0 .4em; padding: 0 .55em; font-size: 1.02em; font-weight: 750; letter-spacing: -0.005em; color: var(--h, var(--ink)); }  /* a pane's name in its section's hue */
 .tg button { break-inside: avoid; display: flex; gap: .6em; width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; padding: var(--row-pad, .16em) .55em; border-radius: 2px; font-size: 1em; line-height: 1.42; color: var(--ink-2); transition: background-color .12s ease; }
 .tg button:hover { background: var(--pane-hover); color: var(--ink); }
 .tg button.has-short .id::after { content: "•"; color: var(--mark-blue); margin-left: 2px; }  /* an item with a short answer: the blue pen's dot */
 .tg .id { flex: none; width: 3.1em; white-space: nowrap; font: 600 .85em/1.65 var(--mono); }  /* 'D18' and its dot on one line */
 
-/* Narrow windows (a Teams call beside the page): no side list; the board keeps its type size. */
+/* Narrow windows (a video call beside the page): no side list; the board keeps its type size. */
 @media (max-width: 1300px) { main { grid-template-columns: minmax(0, 1fr); } .rank { display: none; } .menu { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
 @media (max-width: 1000px) {
   .engine .lab { display: none; }  /* the switch alone on a narrow window */
@@ -660,15 +660,15 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
   const kw = bm25(m);  // keyword scores
   let kmax = 0; for (const v of kw) kmax = Math.max(kmax, v);
   const d = dense && dense.q === q ? dense : null;  // similarity only if it answers this exact query
-  // Similarity leads; keywords break ties and matter most for one-word queries. Weights from a 61-question check
-  // (fused top-1 60/61 against 59/61 for similarity alone and 52/61 for keywords alone, before the phrasing file).
+  // Similarity leads; keywords break ties and matter most for one-word queries. The weights were tuned on a 61-question
+  // eval set (top-1 60/61 blended, 59/61 for similarity alone and 52/61 for keywords alone, without phrasings).
   let wk = words.length <= 1 ? 0.3 : words.length === 2 ? 0.2 : 0.15;
   if (!d) wk = 1;  // keyword-only when the server cannot answer
   if (d && kmax === 0) wk = 0;  // nothing matched literally: similarity decides alone
   const span = d ? Math.max(1e-6, d.max - d.med) : 1;  // items at or below the median score get no similarity credit
   const out = [];
   // Term entries (role "terms") come first for a "What is X?" question or a single word, and step back for a scenario question,
-  // so a long list of terms does not push the scenes down (in the kit this was measured on, top-1 fell from 29/30 to 25/30 without it)
+  // so a long list of terms does not push the scenes down (on a 30-question eval set, top-1 fell from 29/30 to 25/30 without it)
   const defQ = words.length <= 1 || /\bwhat\s*(is|are|'s)\b|\bwhat\s+does\b.*\b(mean|stand)|\bstands?\s+for\b|\bdefin|\bexplain\s+\S+\s*\??$|뭐야|뭔가요|뭐예요|무엇인가|무슨\s*뜻|이란\b|란\s*\??$/i.test(q);
   ITEMS.forEach((it, i) => {
     const kn = kmax > 0 ? kw[i] / kmax : 0;  // keyword, 0..1
@@ -678,7 +678,7 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
     if (score > 0.04) out.push({ i, score, kn, dn, sim: ds ? ds[0] : null, why: ds && dn > 0.55 ? ds : null });
   });
   out.sort((a, b) => b.score - a.score);  // best first
-  const weak = d ? d.max < 0.6 : kmax === 0;  // off-topic questions peaked near 0.5 to 0.6 in a probe; on-topic ones above 0.62
+  const weak = d ? d.max < 0.6 : kmax === 0;  // with bge-m3, off-topic questions top out near 0.5 to 0.6, on-topic ones above 0.62
   return { list: out.slice(0, 40), words, weak };
 }
 

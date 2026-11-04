@@ -79,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     root = checked_root()
     if root is None:
         return 3
-    if args[:1] == ["doctor"]:  # started here: no change to the launcher is needed for it
+    if args[:1] == ["doctor"]:  # run directly, so it works with every version of the launcher
         return run_file(root / "src" / "doctor.py", args[1:])
     return run_file(root / "offerowl", args)  # everything else is the launcher's
 

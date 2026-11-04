@@ -38,7 +38,7 @@ from apps.api.web import ApiHandler  # noqa: E402  the table behind HTTP
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 STATIC = Path(__file__).resolve().parent / "static"  # the page
 PORT = 8797  # the panel's port (docs/APP.md)
-Panel = Api  # the first panel's name for the API object (src/ui/server.py and older tests)
+Panel = Api  # an older name of the API object, kept for callers that still use it
 log = logging.getLogger("offerowl.panel")  # the panel's log
 
 
@@ -70,7 +70,7 @@ class Handler(ApiHandler):
         if m and (ROOT / "docs" / "assets" / f"{m.group(1)}.svg").is_file():  # a copy without docs answers 404
             self.send(200, (ROOT / "docs" / "assets" / f"{m.group(1)}.svg").read_bytes(), "image/svg+xml", cache=True)  # cached: they never change
             return True  # answered
-        m = re.fullmatch(r"/doc/([0-9A-Za-z가-힣%-]+)/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|deck\.pdf|cover\.pdf)", path)  # the first panel's file paths
+        m = re.fullmatch(r"/doc/([0-9A-Za-z가-힣%-]+)/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|deck\.pdf|cover\.pdf)", path)  # the earlier file paths
         if m:  # the same files the API serves under /api/v1/jobs/<job>/files/
             code, body, ctype = self.router.handle("GET", f"/api/v1/jobs/{m.group(1)}/files/{m.group(2)}/{m.group(3)}")  # through the API's checks
             self.send(code, body, ctype)  # sent

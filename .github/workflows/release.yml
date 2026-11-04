@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   # The cheap checks again, on the commit the tag points at. (ci.yml has no workflow_call trigger, so its jobs cannot be
-  # called from here; docs/INSTALL.md notes the one line that would allow it.)
+  # called from here; a `workflow_call:` line under its `on:` would allow it.)
   verify:
     name: the checks of the tagged commit
     runs-on: ubuntu-24.04

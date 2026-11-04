@@ -1,10 +1,10 @@
 # The overhaul (before any public release)
 
-The first wave of work builds the parts: the command, the interview kit, the panel and app, the cover letter, and
-parity for the resume and the deck. Before the project goes public it needs a second wave that changes it in kind,
-not in degree. This page sets the targets for that wave.
+The roadmap's phases build the parts: the command, the interview kit, the panel and app, the cover letter, and
+parity for the resume and the deck. Before the project goes public it needs an overhaul that changes it in kind, not
+in degree. This page sets the targets for it.
 
-## 0. Where Offerowl stands (research, 2026-11-04)
+## 0. Where Offerowl stands (a survey of similar projects, 2026-11-04)
 
 Other open-source projects already have some of what Offerowl was planned around:
 - running inside the user's signed-in coding agent;
@@ -159,7 +159,7 @@ The plan:
   - A short screen recording of the panel.
   - Measured charts: time to the first resume, the share of sentences with evidence, unsupported claims stopped by
     the fact check, documents from one profile, and build time.
-  - A comparison with similar tools (from the research), a quick start for each install path, and links.
+  - A comparison with similar tools (from the survey in section 0), a quick start for each install path, and links.
 - **A docs site in Korean and English:**
   - A user guide with screenshots.
   - The architecture with diagrams.
@@ -171,7 +171,7 @@ The plan:
 
 ## Order
 
-1. Land and review the first wave.
+1. Review the parts the roadmap's phases built.
 2. Data model and API.
 3. Unified renderer, gated on golden checks.
 4. Panel redesign on the API.

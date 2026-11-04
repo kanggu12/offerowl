@@ -11,10 +11,10 @@ order of work and the checks that close each step.
 
 1. **Name.** Lowercase `offerowl` for the wordmark, the command, the package and the repository. "Offerowl" in
    running text. The owl stays up all night preparing and brings back the offer.
-2. **Quality floor.** Offerowl's output may not be worse than the author's current hand-tuned documents: the resume,
-   the 32-page portfolio, the cover letters and the most recent interview kit (636 scenes). The author's own
-   documents keep coming from the private toolchain, byte for byte, until Offerowl reproduces them or does better.
-   Golden baselines guard both sides. Nothing moves over on trust.
+2. **Quality floor.** Offerowl's output may not be worse than a set of hand-tuned reference documents: a resume, a
+   32-page portfolio, cover letters and a recent interview kit (636 scenes). Those documents keep coming from the
+   scripts that built them, byte for byte, until Offerowl reproduces them or does better. Golden baselines guard both
+   sides. Nothing moves over on trust.
 3. **One AI backend at a time.** The user picks one backend and every task uses it. The options are the Claude Code
    CLI the user is signed in to (the default), the Codex CLI, or a local OpenAI-compatible server (Ollama, vLLM,
    LM Studio). Unlike Sidenote, there is no hybrid routing between a local model and a cloud agent. Applications are
@@ -40,7 +40,7 @@ order of work and the checks that close each step.
 
 ### Interview kit
 
-The kit follows what worked for the author's most recent interview:
+The kit follows what worked in a recent real interview:
 - **Question map.** It collects the likely questions:
   - one or more per line of the posting;
   - "tell me about this line" for each resume line;
@@ -68,8 +68,7 @@ The kit follows what worked for the author's most recent interview:
 - It maps the posting's duties, in the posting's order, to your evidence, and does not repeat resume sentences.
 - It has no numbers unless the style pack allows them, and it fits one page.
 
-The private toolchain already builds cover letters this way (one script per job). Offerowl turns that into a document
-type with a draft step.
+The cover letter is a document type of its own, with a draft step, rather than one script per job.
 
 ## Modules
 
@@ -83,8 +82,8 @@ check/     fact check, layout and deck checks, golden baselines, scene checks, s
 apps/      cli (offerowl ...), panel (web UI), desktop (one-file app)
 ```
 
-The exported code still has the private toolchain's flat `src/` layout. It moves into these modules in phase 1, with
-the self-test passing at every step:
+The code still has a flat `src/` layout. It moves into these modules in phase 1, with the self-test passing at every
+step:
 
 | Module | Code today |
 |---|---|
@@ -119,14 +118,14 @@ The desktop app follows Sidenote's `desktop/app.py`:
   needs a path without Docker: Chromium printing for PDF, and the DOCX writer kept for the DOCX copy. That path must
   pass the same golden checks before it replaces the container.
 
-## Relation to the private toolchain
+## Personal data
 
-- A private project holds the author's facts and sentences. It keeps building them.
-- It exports the generic engine to this repository with `src/export_tool.py`. That script copies only allow-listed
-  files, blanks the personal data files, neutralizes names in comments, and fails if any personal word is left. This
-  repository started as that export: 44 files and 0 personal words on 2026-11-04.
-- Later the direction flips. The private repository becomes one workspace that uses the Offerowl engine, with its
-  golden baselines unchanged.
+- The repository holds no personal data: no real person, company, school, job posting or contact in code, docs,
+  tests or examples, which use fictional people only (`examples/sample_ko.json`). A scan for personal words must find
+  none; it found 0 when the repository started on 2026-11-04.
+- The reference documents of decision 2 and the facts behind them stay outside the repository.
+- Later the direction flips. Those documents become one workspace that uses the Offerowl engine, with their golden
+  baselines unchanged (phase 6 of [ROADMAP.md](ROADMAP.md)).
 
 ## Open decisions
 

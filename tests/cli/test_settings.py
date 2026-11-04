@@ -141,7 +141,7 @@ class DefaultOrderTest(unittest.TestCase):
             self.assertEqual(llm.default_backend(), "none")
 
     def test_an_unreadable_sign_in_state_still_counts_as_usable(self):
-        # An older CLI without `auth status`: do what the code always did and use it.
+        # An older CLI without `auth status`: the sign-in state cannot be read, so the CLI counts as usable.
         claude_cli(self.bin, signed_in=None)
         with env(PATH=str(self.bin)):
             self.assertIsNone(llm.claude_signed_in())

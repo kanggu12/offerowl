@@ -212,7 +212,7 @@ class InputsHashTest(unittest.TestCase):
         self.assertNotEqual(resume.selftest_inputs_hash(), before)
 
     def test_a_new_file_under_src_changes_the_hash(self):
-        # The old list of file names missed files that were added later; a folder does not.
+        # A folder, unlike a list of file names, also covers files added later.
         before = resume.selftest_inputs_hash()
         (self.root / "src" / "generic_new_module.js").write_text("x", encoding="utf-8")
         self.assertNotEqual(resume.selftest_inputs_hash(), before)
