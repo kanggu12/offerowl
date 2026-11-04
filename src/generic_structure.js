@@ -1,6 +1,6 @@
-// Deck structure for the generic portfolio (phase 2, quality parity): chapter dividers, the contents slide, the side rail
-// and the project slide header. The author's deck builds the same parts in its private structure code; here every value comes
-// from the normalized profile (src/generic_profile.js), so any profile gets the author's deck structure:
+// Deck structure for the generic portfolio: chapter dividers, the contents slide, the side rail
+// and the project slide header. Every value comes
+// from the normalized profile (src/generic_profile.js), so any profile gets the same structure:
 //   chapter divider  logo, chapter number, company, role, period, location, clients, a lead paragraph, the chapter's projects with
 //                    their page numbers, the core stack and the career timeline with this chapter's bar dark
 //   contents         chapter bars sized by slide count, then each chapter with its projects, taglines and pages
@@ -42,7 +42,7 @@ function logoPlates(files) {
   if (!shown.length) return "";
   return `<span class="logos">` + shown.map(f => {
     const [w, ht] = pngSize(f), asp = w / ht;               // aspect of the tile
-    const hpx = Math.round(Math.max(14, Math.min(asp < 1.3 ? 28 : asp < 2.5 ? 30 : 26, Math.sqrt(1920 / asp))));   // the author's plate rule
+    const hpx = Math.round(Math.max(14, Math.min(asp < 1.3 ? 28 : asp < 2.5 ? 30 : 26, Math.sqrt(1920 / asp))));   // the logo plate's height
     return `<span class="lg"><img src="file://${f}" alt="" style="height:${hpx}px"></span>`;
   }).join("") + `</span>`;
 }
@@ -63,7 +63,7 @@ function projectHeader(html, o) {
 // One chapter divider: left navy panel (logo, number, name, meta, lead), right panel (projects with pages, core stack, timeline)
 function chapterSlide(ch, lang) {
   const W = WORDS[lang], rows = ch.projects;                 // the edition's words and the chapter's projects
-  const mode = rows.length > 10 ? "two" : rows.length > 5 ? "dense" : rows.length === 1 ? "solo" : "rich";   // the author's list modes
+  const mode = rows.length > 10 ? "two" : rows.length > 5 ? "dense" : rows.length === 1 ? "solo" : "rich";   // the list modes
   const half = Math.ceil(rows.length / 2);                   // rows per column when the list takes two columns
   // One project line: number, title (with tagline and role and context unless the list is dense), period and page
   const row = (p, i) => mode === "two"

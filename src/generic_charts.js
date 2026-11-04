@@ -1,11 +1,10 @@
 // Figure library for the generic deck.
-// the reference portfolio draws every figure by hand in code (about five thousand lines). These templates draw the shapes those
-// figures are made of from data, with the same drawing parts (portfolio/draw.js: measured text, rectangles, connectors whose
+// These templates draw common figure shapes from data, with the deck's drawing parts (portfolio/draw.js: measured text, rectangles, connectors whose
 // arrowheads snap to the box they point at), so the deck checks (overflow, overlap, arrows, small text, contrast) read them like
-// the reference figure.
+// any other drawing.
 //
 // Every template draws into a box of one shared coordinate system and returns its parts. That is what lets `panels` hold several
-// sub-figures in one frame (multi-panel reference figures) while arrow snapping still sees every box in one place.
+// sub-figures in one frame (multi-panel figures) while arrow snapping still sees every box in one place.
 //
 // Templates and their data (text fields may carry two spaces 'Name  note' for a bold head and a regular rest):
 //   pipeline     steps left to right, a second row runs back (snake)      { steps: [[title, sub, kind]], groups: [[label, from, to]] }
@@ -877,7 +876,7 @@ function architectureAt(fig, B, ctx, extra) {                // one attempt, wit
     const ok = tries.find(([, , , rc]) => rc[0] >= B.x + 2 && rc[2] <= B.x + B.w - 2 && !hit(rc, boxes) && !hit(rc, taken) && !segHit(rc, others) && !segHit(rc, own) && !across(rc));
     if (!ok) { ctx.cut.push(`${ctx.where}: no room for the label '${t}' on ${r.l.from}->${r.l.to}`); return; }   // no place: reported, never drawn over something
     taken.push(ok[3]);                                       // later labels keep clear of this one
-    parts.push(T(ctx, ok[0], ok[1], t, { size: 10, fill: ctx.pal.muted, anchor: ok[2] }));   // short grey words, as in the reference figure
+    parts.push(T(ctx, ok[0], ok[1], t, { size: 10, fill: ctx.pal.muted, anchor: ok[2] }));   // short grey words
   });
   ctx.legend = fig.legend || ctx.legend;                     // the figure may rename the kind words
   const lg = legend(ctx, B.x + 6, zy + zh + 13, B.w - 12);   // the legend right under the zones

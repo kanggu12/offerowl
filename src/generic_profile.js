@@ -1,4 +1,4 @@
-// Profile loader for the generic path (phase 2, quality parity).
+// Profile loader for the generic path.
 // The resume (generic_form.js), the deck (generic_deck.js) and the figures (generic_figs.py) all read the profile through this
 // one module, so the three documents cannot drift apart on names, periods, tenure or logos.
 //
@@ -43,7 +43,7 @@ function ym(s) {
   return +m[1] + (mon - 1) / 12;                                         // fractional year
 }
 
-// Months between two year-months, counting both the first and the last month (the last month counts).
+// Months between two year-months, counting both the first and the last month.
 // end null means the role is ongoing, so it counts up to the current month.
 function monthsBetween(start, end) {
   const a = ym(start);                                                   // start as a fractional year
@@ -57,7 +57,7 @@ function monthsBetween(start, end) {
 function tenureText(months, lang) {
   if (!months) return "";                                                // no tenure for unknown periods
   const y = Math.floor(months / 12), m = months % 12;                    // whole years and leftover months
-  if (lang === "en") {                                                   // English abbreviations as on the author's English edition
+  if (lang === "en") {                                                   // English abbreviations
     const ys = y ? `${y} ${y === 1 ? "yr" : "yrs"}` : "", ms = m ? `${m} ${m === 1 ? "mo" : "mos"}` : "";
     return [ys, ms].filter(Boolean).join(" ");
   }
@@ -79,7 +79,7 @@ function normSide(s, prevYear, firstHadDay) {
 }
 
 // Normalize a period string like '26.04 ~ 26.06' or '2023.08' and join with the language's range mark
-// (Korean '~', English '-', in both editions)
+// (Korean '~', English '-')
 function normPeriod(p, lang) {
   if (!p) return "";                                                     // no period
   if (/,/.test(String(p))) return String(p);                             // several ranges are already written out; keep them as given
@@ -221,7 +221,7 @@ function load(profilePath, lang = "ko", cfg = {}) {
       projects,
     };
   });
-  // Newest first (by start), the order the author's editions use; equal starts keep the written order
+  // Newest first (by start); equal starts keep the written order
   roles.sort((a, b) => (ym(b.start) || 0) - (ym(a.start) || 0));
 
   // Project index for evidence lookups (ids and titles)

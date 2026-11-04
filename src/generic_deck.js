@@ -1,10 +1,9 @@
-// Generic portfolio (16:9 deck) from one profile file. the reference deck draws every slide by hand; this path draws slides from
-// data with the same theme (portfolio/theme.css), slide frame (Deck, h) and drawing parts (portfolio/draw.js).
+// Generic portfolio (16:9 deck) from one profile file. It draws slides from data with one theme (portfolio/theme.css), slide frame (Deck, h) and drawing parts (portfolio/draw.js).
 // The name does not start with build_ on purpose (build_*.js files are document scripts that a pipeline may smoke-run).
 //   node src/generic_deck.js <profile.json> [job.json]   -> output/<out>_deck.html (resume.py prints it to PDF with chromium)
 // Two layouts:
 //   default            cover, career overview, one slide per project with a figure, end (the layout the self-test pins)
-//   job deck "chapters" the reference structure (phase 2): cover with stat tiles and focus columns, contents, career at a glance,
+//   job deck "chapters" the chapter structure: cover with stat tiles and focus columns, contents, career at a glance,
 //                      a chapter divider per company, project slides with breadcrumb, tagline, client logo, role, context and
 //                      stack line, scale chips, figures and numbered cards, the side rail on every inner slide, end
 // Profile fields the deck reads besides the resume's (all optional): summary.stats [[value, note]], summary.focus [[title, text]],
@@ -212,8 +211,8 @@ function cardH(c, lang) {
   const body = Array.isArray(c.b) ? c.b.reduce((a, x) => a + lines(x, bz, false, 456) + 0.1, 0) : lines(c.b, bz, false, 468);
   return 9 + lines(c.t, hz, true, c.no ? 443 : 468) * hl + 4 + body * bl;   // rule and padding, head lines (narrower beside a badge), gap, body lines
 }
-// The lede of a slide. the reference deck keeps ledes to one line (a deck check on p.lede); other people's text, English most of all,
-// often runs to two, so the generic deck draws the same look as a div that check does not hold to one line
+// The lede of a slide. A deck check holds p.lede to one line, but a person's text, English most of all, often runs to two, so the
+// generic deck draws the same look as a div that check does not hold to one line
 const lede = t => `<div class="lede">${h.rich(t)}</div>`;
 
 // Figure data checks: empty lists, non-numbers, negatives and blanks broke figures (-Infinity coordinates, 'undefined' text)
@@ -253,7 +252,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
   const deck = new Deck({ title: P.name + " Portfolio", footer: N1 + "  " + (lang === "en" ? "Portfolio" : "포트폴리오"),   // the browser tab title and the footer line
     theme: cfg.theme, lang,                          // a theme file can recolor the deck
-    // Other people's text cannot be tuned by hand, so the browser balances line ends (no one-word last lines). the reference deck is unchanged.
+    // A person's text cannot be tuned by hand here, so the browser balances line ends (no one-word last lines).
     // A card head that wraps keeps its number badge on the first line (centered on the whole head it sat 9 px low, the probe's badge check)
     css: "p, li, .lede, .card p { text-wrap: pretty; } .card h3 { align-items: flex-start; } .card h3 .mk { margin-top: 1px; }" });
   const eyebrow = (html, label) => html.replace("<!--EYEBROW-->", `<div class="eyebrow"><span>${esc(label)}</span></div>`);   // fills the eyebrow slot h.sec leaves in a title
@@ -388,7 +387,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     const rail = (n, dark) => (R ? ST.railHtml(R, n, dark, lang) : "");   // the rail of one slide
 
     // Contents. With more than twenty entries (chapters and projects) the three columns run to the footer, so their rows tighten
-    // a little (a sixth chapter, research, pushed the reference deck's Korean contents 1 px over)
+    // a little (a sixth chapter can push the Korean contents 1 px over)
     const entries = groups.reduce((a, g) => a + 1 + g.items.length, 0);
     // Tighter rows, tighter still past 26 entries
     if (entries > 20) deck.css += `.toc2 .it { padding-top: ${entries > 26 ? 7 : 8}px; padding-bottom: ${entries > 26 ? 7 : 8}px; } .toc2 .g { margin-bottom: 14px; }`;
@@ -483,12 +482,12 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
       const chTile = r ? tile(r.logoId) : (() => { const f = path.join(figDir, `${out}_logo_ch_${x.key}.png`); return fs.existsSync(f) ? f : null; })();
       const meta = { company: r ? r.org : x.name, part: c.no + " " + c.name, footnote: `${c.no}  ${c.name}` };   // the slide meta: the company counted, the contents part, the footnote
       let divider;                                   // the chapter's divider slide
-      if (r) divider = ST.chapterSlide({ no: c.no, name: r.chapterName || (lang === "ko" ? r.org : r.short || r.org), enName: lang === "ko" ? (r.enName || "") : "", logo: tile(r.logoId), title: lang === "en" ? r.titleLong || r.title : r.title || r.titleLong,   // Korean dividers show the Korean role (the author's)
+      if (r) divider = ST.chapterSlide({ no: c.no, name: r.chapterName || (lang === "ko" ? r.org : r.short || r.org), enName: lang === "ko" ? (r.enName || "") : "", logo: tile(r.logoId), title: lang === "en" ? r.titleLong || r.title : r.title || r.titleLong,   // Korean dividers show the Korean role
         period: r.period, place: r.place, clients: r.clients || "", lead: r.lead || "", stack: r.stack || [], timeline: tl,   // period, place, clients, lead, stack and the timeline image
         // The chapter's project list with pages
         projects: c.projects.map(p => ({ title: p.title, tagline: p.tagline || "", role: p.role || "", context: p.context || "", period: p.period || "", page: p.pageText })) }, lang);
       else {
-        // The Korean divider titles the chapter in Korean with its English name under it (the reference deck's research chapter); the meta line
+        // The Korean divider titles the chapter in Korean with its English name under it; the meta line
         // names the funder (or what the kind calls it) where a company chapter names its clients
         divider = ST.chapterSlide({ no: c.no, name: x.chapterName || x.name, enName: lang === "ko" ? (x.enName || "") : "", logo: chTile, title: x.title || "",
           // Period, place, the funder (else clients), lead, stack and timeline

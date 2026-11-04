@@ -370,7 +370,7 @@ def clean_text(s) -> str:
 
 def split_blocks(md: str) -> list[str]:
     """Markdown body text as blocks: each bullet, table row and paragraph. A heading is not a block of its own: it prefixes the block under it."""
-    md = re.sub(r"<!--.*?-->", "", str(md or ""), flags=re.S)  # HTML comments are notes to the author, not facts
+    md = re.sub(r"<!--.*?-->", "", str(md or ""), flags=re.S)  # HTML comments are notes to the person, not facts
     blocks, cur, head = [], [], ""  # finished blocks, the one in progress, and a heading waiting for its text
     in_table = False  # the first row of a table is its header
 
@@ -816,7 +816,7 @@ KO_COUNT = re.compile(r"(?<![가-힣])(?:두|세|네|다섯|여섯|일곱|여덟
 
 def number_issues(text: str, evidence: str, policy: str) -> list[dict]:
     """Numbers in a sentence. Policy forbid: none at all. Policy evidence: only numbers the evidence also states."""
-    bad = []  # issues in the order the author reads them: digits, then counted words
+    bad = []  # issues in the order a person reads them: digits, then counted words
     nums = {(v, k) for v, k in F.number_tokens(text)}  # standalone numbers with their kind (%, x)
     words = F.number_words(text) | {w.lower() for w in EN_COUNT.findall(text)} | {re.sub(r"\s+", "", w) for w in KO_COUNT.findall(text)}  # amounts written in words are numbers too, in both languages
     if policy == "forbid":  # strict style: any number at all is a problem
@@ -857,7 +857,7 @@ def name_issues(text: str, evidence: str, allow: set, vocab: dict, where: dict, 
                 continue  # already reported, or an ordinary word: nothing to check
             if not allowed_token(low, pool, allow, ev_flat):  # a name that no cited text holds is what this check exists for
                 seen.add(low)  # report each word once even when it is used twice
-                hint = where.get(low) or vocab.get(low)  # point to the units that do hold the word, so the author can cite them
+                hint = where.get(low) or vocab.get(low)  # point to the units that do hold the word, so the person can cite them
                 bad.append(issue("name", detail=part + (f" (see {', '.join(hint)})" if hint else "")))  # detail is the word as written plus, when known, where it lives
     else:  # Korean letter: any Latin word must come from the evidence
         new = sorted(w for w in F.latin_tokens(text) if not F.plural_ok(w, pool) and w not in allow)  # plural tolerant against the evidence pool; allowed names are exempt

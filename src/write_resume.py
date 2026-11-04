@@ -132,7 +132,7 @@ POLISH_CODES = {"ending", "routine", "title_end"}  # worth a look, never a reaso
 RESUME_DEFAULTS = {  # every option has a default, so a style pack may leave the resume object out
     "numbers": "evidence",  # evidence: a number only when the cited evidence states it; forbid: no numbers in the prose at all
     "items": 20,  # work-history items over the whole resume, shared out by tenure
-    "work_words": {"en": 1200},  # the space of all work-history items in English words, shared out by tenure (the author's editions run to about 1,150)
+    "work_words": {"en": 1200},  # the space of all work-history items in English words, shared out by tenure
     "title_chars": {"ko": 34}, "title_words": {"en": 12},  # item titles
     "item_chars": {"ko": 300}, "item_words": {"en": 75},  # one item's sentences together
     "highlight": {"ko": [6, 24], "en": [2, 9]},  # the length of one highlighted phrase
@@ -369,7 +369,7 @@ def text_issues(text: str, lang: str, ids: list, names: dict, ctx: Ctx, *, kind:
         bad.append(issue("highlight", detail=f"{len(found)} (allowed {marks[0]} to {marks[1]})"))  # the part decides how many highlights it takes
     lo, hi = per_lang(ctx.style["resume"]["highlight"], lang, [2, 30])  # the size of one phrase
     for m in found:  # each phrase on its own
-        size = len(m.split()) if lang == "en" else len(m.strip())  # words in English, characters with their spaces in Korean (how the author counts)
+        size = len(m.split()) if lang == "en" else len(m.strip())  # words in English, characters with their spaces in Korean
         if not lo <= size <= hi:  # a phrase too short or too long
             bad.append(issue("highlight", detail=f"'{m}' is {size} (allowed {lo} to {hi})"))  # the phrase and its size
         for w in per_lang(ctx.style["resume"]["routine"], lang, []):  # a highlighted routine duty

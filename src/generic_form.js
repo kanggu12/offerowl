@@ -1,7 +1,7 @@
 // The name does not start with build_ on purpose: build_*.js files are document scripts that a pipeline may smoke-run without arguments.
 // Generic path: a career-description resume from one profile file (docs/profile.schema.md, "generic path fields").
-// It uses the same layout functions (layout.js), themes and JD two-layer options as the author's editions, and since phase 2 the
-// same parts: overview timeline and hierarchy figures, overview cards, selected project cards, a career summary with logos,
+// It uses the layout functions of layout.js, the themes and the job's two-layer options, and it draws these
+// parts: overview timeline and hierarchy figures, overview cards, selected project cards, a career summary with logos,
 // place, department and tenure, an education table with logos, core competencies with their evidence projects, the skills
 // table, company bands with logo, badge and description, structured sections (dated lines, tables, groups), about-me bands,
 // motivation and a name footer.
@@ -9,14 +9,14 @@
 //   job fields: out, lang ("ko"|"en"), theme, skillsFocus, skillsStrong, skillsHighlight, skillsEdit, competencyWeak,
 //   competencyDrop, projectOrder, motivation, photo, sections (titles to include, in order), tenure (false hides it),
 //   titleView ("full" reads a role's long title)
-// Section order follows the author's editions: header, headline and intro, overview, career summary, education,
+// Section order: header, headline and intro, overview, career summary, education,
 // core competencies, skills, professional experience, other sections, about me, motivation.
 const fs = require("fs");               // file checks
 const path = require("path");           // paths
-const L = require("./layout");          // the layout engine (shared with the author's editions)
+const L = require("./layout");          // the layout engine
 const G = require("./generic_profile"); // one profile loader for the resume, deck and figures
 
-// Section names per language. The faint right-hand label is English in both editions, as on the author's editions
+// Section names per language. The faint right-hand label is English in both editions
 const LABEL = {
   ko: { career: "경력요약", skills: "보유기술", detail: "상세경력사항", edu: "학력사항", cat: "분류", tech: "기술",
         org: "회사(소재)", period: "기간", dept: "부서 / 직급", role: "직무(포지션)", tenure: "재직", school: "학교", major: "전공",
@@ -55,10 +55,10 @@ function build(profilePath, cfg = {}) {
   const prof = G.load(profilePath, lang, cfg);                           // normalized profile for this language
   const P = prof.person, S = prof.summary || {};
   const W = L.CONTENT_W, ch = [];                                        // body width, the document's paragraphs
-  L.setFont("Pretendard");                                               // the author's career-description font
+  L.setFont("Pretendard");                                               // the resume's body font
   L.setTheme(cfg.theme || "navy");                                       // theme (RESUME_THEME, RESUME_THEME_FILE win)
   L.setLangKo(lang === "ko");
-  // Names: the English edition puts the English name first (the author's English editions), the Korean edition the Korean name
+  // Names: the English edition puts the English name first, the Korean edition the Korean name
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
   // Footer: name and page number only (a document-kind word is not repeated on every page).
   // The Korean edition adds the English name after the Korean one; the English edition shows the English name alone.
@@ -72,7 +72,7 @@ function build(profilePath, cfg = {}) {
   // Section heading. The faint English label on the right is for the Korean edition only; an English title needs no echo
   const sec = (title, note, en) => L.fsec(title, note, lang === "ko" ? en : null);
 
-  // Header: name, English name, tagline, contact rows (personal info and location first, as on the author's editions)
+  // Header: name, English name, tagline, contact rows (personal info and location first)
   const contacts = [];
   if (P.info) contacts.push([T.info, P.info]);
   if (P.location) contacts.push([T.location, P.location]);
@@ -80,7 +80,7 @@ function build(profilePath, cfg = {}) {
   contacts.push([T.email, P.email, "mailto:" + P.email]);
   for (const l of P.links || []) contacts.push(l);                       // [label, shown text, address]
   ch.push(...[].concat(L.fheader(N1, N2, P.tagline || "", contacts, cfg.photo || null)));
-  // Headline: a line break in the text is kept (the author breaks a long English headline after its colon so no word is left alone)
+  // Headline: a line break in the text is kept (a long English headline can break after its colon so no word is left alone)
   if (S.headline) {
     const ho = { size: 24, bold: true, color: L.INK };
     const runs = String(S.headline).split("\n").map((t, i) => L.run(t, { ...ho, br: i ? 1 : 0 }));
@@ -127,7 +127,7 @@ function build(profilePath, cfg = {}) {
     ch.push(sec(T.career, prof.total && showTenure ? `  (${T.total} ${prof.total})` : null, "CAREER SUMMARY"));
     const anyDept = roles.some(r => r.dept);
     const cols = [T.period, T.org, ...(anyDept ? [T.dept] : []), T.role, ...(showTenure ? [T.tenure] : [])];
-    // Column widths measured on the author's editions (Korean with logos: period 1850, company 2850, department 2600, role 2100;
+    // Column widths that hold common content (Korean with logos: period 1850, company 2850, department 2600, role 2100;
     // English: 1700, 3300, 2550, 1650, so a long university name stays on one line). cfg.widths.career overrides
     const full = lang === "en" ? [1700, 3300, 2550, 1650] : anyRoleLogo ? [1850, 2850, 2600, 2100] : [1850, 2400, 3000, 2100];
     const preset = anyDept
@@ -147,7 +147,7 @@ function build(profilePath, cfg = {}) {
   if (prof.education.length) {
     ch.push(sec(T.edu, null, "EDUCATION"));
     const anyEduLogo = prof.education.some(e => tile(e.logoId));
-    // Measured on the author's editions: Korean 1650, 3200, 3000 with logos; English 1630, 3530, 2715 so the long graduate school
+    // Korean 1650, 3200, 3000 with logos; English 1630, 3530, 2715 so a long graduate school
     // name fits one line. cfg.widths.education overrides
     const preset = lang === "en" ? [1630, 3530, 2715] : anyEduLogo ? [1650, 3200, 3000] : [1650, 2850, 3300];
     const widths = (cfg.widths && cfg.widths.education) || [...preset, W - preset.reduce((a, b) => a + b, 0)];
@@ -229,7 +229,7 @@ function build(profilePath, cfg = {}) {
   }
 
   // About me: stage bands joined by a thin rail (about: [[title, paragraph or paragraphs], ...]); an entry { quote, text } is a
-  // boxed statement with a small heading (the author's 'how I work' box) placed where it is listed
+  // boxed statement with a small heading (a 'how I work' box) placed where it is listed
   const about = prof.about || [];
   if (about.length) {
     ch.push(sec(T.about, null, "ABOUT ME"));

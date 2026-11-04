@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Figures and logo tiles for the generic resume and deck (phase 2, quality parity).
+"""Figures and logo tiles for the generic resume and deck.
 
-It draws, from the profile, what the hand-tuned editions draw by hand-tuned code (by code tuned for one person), with the same size, font, colors and bar shapes, but every value comes from the profile:
+It draws the overview figures at a fixed size, in fixed fonts, colors and bar shapes; every value comes from the profile:
   timeline   career, education and service on one time axis. Labels go inside a bar when they fit (bold name, regular note after
              two spaces, a sub line under it), above the bar for short career bars, else beside it. A long education-only lead-in
              before the first role is squeezed behind a double wave (summary.timeline.break, or found by itself).
@@ -32,7 +32,7 @@ OUT = ROOT / "output" / "_fig_generic"  # generic figures (kept apart from the o
 FD = str(ROOT / "fonts") + "/"  # Pretendard, the resume font
 S = 4  # drawing scale; the document places the image at 1/S
 W = 694 * S  # body width 10406 twips = 694 px at 96 dpi
-NAVY, INK, GREY, FAINT, TINT = (31, 58, 95), (31, 31, 31), (107, 107, 107), (200, 205, 212), (232, 238, 245)  # the reference figure colors
+NAVY, INK, GREY, FAINT, TINT = (31, 58, 95), (31, 31, 31), (107, 107, 107), (200, 205, 212), (232, 238, 245)  # the figure colors
 LABELS = {"ko": ("경력", "학력", "병역"), "en": ("Career", "Study", "Service")}  # row names
 WARN = []  # notes raised while drawing (dropped bars, shortened labels)
 TILE = 512  # logo tile side in pixels (about 6 mm in the document)
@@ -51,7 +51,7 @@ def theme_navy():
     themes = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # built-in themes
     if os.environ.get("RESUME_THEME_FILE"):  # a user's theme file adds to or overrides the built-in ones
         themes.update(json.loads(pathlib.Path(os.environ["RESUME_THEME_FILE"]).read_text(encoding="utf-8")))
-    elif name == "navy":  # the built-in navy keeps the reference figure color exactly
+    elif name == "navy":  # the built-in navy keeps the colors above exactly
         return NAVY
     t = themes.get(name)
     if not t:
@@ -90,7 +90,7 @@ def now_y():
 
 def span(x):
     """(start, end) of an item in years. end null is today, empty or missing ends early in the start year. None when unreadable.
-    A bar runs to the end of its last month, like the reference figure"""
+    A bar runs to the end of its last month"""
     a = ym(x.get("start"))
     if a is None:
         return None
@@ -114,7 +114,7 @@ def load_profile(path, lang):
 
 def lanes(items):
     """Split items whose periods overlap into lanes (an item joins the first lane that ended before it starts).
-    A shared boundary month (one role ends the month the next begins) is not an overlap: the reference figure keeps such roles
+    A shared boundary month (one role ends the month the next begins) is not an overlap: such roles stay
     on one row and the later bar covers the shared month"""
     ends, out = [], []
     for it, (a, b) in sorted(items, key=lambda x: x[1][0]):
@@ -130,7 +130,7 @@ def lanes(items):
 
 
 def parts(t):
-    """'Name  note' (two spaces) splits into a bold head and regular rest, as on the reference figure"""
+    """'Name  note' (two spaces) splits into a bold head and regular rest"""
     return [p for p in re.split(r" {2,}", str(t or "")) if p]
 
 
@@ -157,7 +157,7 @@ def put_label(d, x, y_top, t, sub, ink, sub_ink, z=12, zs=9.5, anchor="left"):
 
 
 def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
-    """Career, education and service on one axis. Values come from the profile; the look follows the reference figure.
+    """Career, education and service on one axis. Values come from the profile.
     active (a role key) draws a chapter variant for the deck: that role's bar dark, the other roles light, no service row.
     active_edu (an education key) draws the variant for a chapter that is not a company (research done during a degree): that study
     bar dark and every role light.
@@ -186,8 +186,8 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
     allsp = [sp for _, sp in roles + edus + svc]
     t0, t1 = math.floor(min(a for a, _ in allsp)), max(b for _, b in allsp) + 0.25  # whole first year, a little room at the end
 
-    # Axis break: squeeze an education-only lead-in before the first role behind a double wave (the reference figure squeezes
-    # the study years so they do not dwarf the career). summary.timeline.break sets the year; otherwise it is found when the
+    # Axis break: squeeze an education-only lead-in before the first role behind a double wave (the study
+    # years are squeezed so they do not dwarf the career). summary.timeline.break sets the year; otherwise it is found when the
     # lead-in is longer than three years
     tl = (prof.get("summary") or {}).get("timeline") or {}
     first_role = min((a for _, (a, _) in roles), default=None)
@@ -199,7 +199,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
     if tb is not None and not (t0 < tb < t1):
         tb = None  # a break outside the axis means nothing
     L, R = 54 * S, 8 * S
-    BRK = 36 * S  # the squeezed span's width (the reference value: the wave sits 4 px clear of both year labels)
+    BRK = 36 * S  # the squeezed span's width (the wave sits 4 px clear of both year labels)
     XB = L + BRK / 2  # the wave's x
 
     def X(t):
@@ -230,7 +230,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
         name, sub = career_label(it)
         if not fits(X(a), X(b), name, sub):
             above.add(id(it))
-    # Row geometry of the reference figure: the career row at 32 when labels sit above it (14 otherwise), 8 between row blocks,
+    # Row geometry: the career row at 32 when labels sit above it (14 otherwise), 8 between row blocks,
     # the axis 12 below the last row and 18 for the year labels (career 32, study 72, service 112, height 162 on the reference)
     top = 32 if above else 14
     blocks, y = [], top
@@ -245,7 +245,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
 
     def wave(ya, yb):
         """A double wave at XB from ya to yb, blank between the lines (marks the squeezed span on the axis and bars)"""
-        WA, WP, WG = 1.5 * S, 7 * S, 3.5 * S  # amplitude, period, gap between the two lines (the reference value)
+        WA, WP, WG = 1.5 * S, 7 * S, 3.5 * S  # amplitude, period, gap between the two lines
         n = int((yb - ya) / S * 2) + 1
         ys = [ya + (yb - ya) * i / max(1, n - 1) for i in range(n)]
         off = [WA * math.sin(2 * math.pi * (yy - ya) / WP) for yy in ys]
@@ -297,7 +297,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
                     color = navy
                     label = it.get("chartTitle") or "  ".join(v for v in (it.get("degree"), it.get("school")) if v)
                     sub = it.get("chartSub") if it.get("chartTitle") else (it.get("major") or "")
-                elif key == "edu":  # newest study darkest; the oldest of three or more lighter, as on the reference figure
+                elif key == "edu":  # newest study darkest; the oldest of three or more lighter
                     color = mix(GREY, .75 if edu_rank[id(it)] >= 2 else .62)
                     # The figure's own short labels when the profile has them ('Degree  School' and the major), else the table's words
                     label = it.get("chartTitle") or "  ".join(v for v in (it.get("degree"), it.get("school")) if v)
@@ -315,7 +315,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
                     tx = XB + 1.75 * S + 1.5 * S + 4 * S
                 dark = sum(color) < 450
                 ink = "white" if dark and not fade else navy
-                sub_ink = ink  # the sub line takes the label's color, as on the reference figure
+                sub_ink = ink  # the sub line takes the label's color
                 z, zs = (12, 9.5) if key != "svc" else (11, 9)
                 if key == "svc":
                     sub = ""
@@ -378,7 +378,7 @@ def stack(prof, lang, path, navy):
         y1 = y0 + row * S
         c = mix(navy, max(0, .30 - i * .075))  # darker toward the bottom, never past the base color
         d.rounded_rectangle([0, y0, lw, y1], radius=3 * S, fill=c)
-        pad = 12  # left inset of both columns (the reference figure)
+        pad = 12  # left inset of both columns
         f, ft, fw = font(12.5, True), font(11.5, True), font(10.5)
         b = d.textbbox((0, 0), name, font=f)  # center the name by its ink height (fonts differ in top room)
         d.text((pad * S, y0 + (row * S - (b[3] - b[1])) / 2 - b[1]), name, fill="white", font=f)
@@ -452,7 +452,7 @@ def main() -> int:
     for old in OUT.glob(f"{out}_timeline_ch_*{suffix}.png"):  # stale chapter variants
         if suffix or not old.stem.endswith("_en"):
             old.unlink()
-    try:  # the deck's career slide reads a flatter figure as wide as its body (1184 px), like the reference deck
+    try:  # the deck's career slide reads a flatter figure as wide as its body (1184 px)
         timeline(prof, lang, OUT / f"{out}_timeline_deck{suffix}.png", navy, width=1184)
     except Exception as e:
         WARN.append(f"deck timeline failed: {type(e).__name__}: {e}")
