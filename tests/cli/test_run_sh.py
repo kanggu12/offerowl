@@ -77,26 +77,18 @@ class RunShTest(unittest.TestCase):
         self.assertIn("OFFEROWL_ASSETS", r.stderr)
         self.assertEqual(r.stdout, "")
 
-    def test_network_setting_under_both_names_and_the_new_one_wins(self):
+    def test_the_network_setting(self):
         self.assertEqual(after(words(dry_run(OFFEROWL_NET="1")), "--network"), "bridge")
-        self.assertEqual(after(words(dry_run(RESUME_NET="1")), "--network"), "bridge")  # the old name still works
-        self.assertEqual(after(words(dry_run(OFFEROWL_NET="0", RESUME_NET="1")), "--network"), "none")
+        self.assertEqual(after(words(dry_run(OFFEROWL_NET="0")), "--network"), "none")
 
-    def test_caps_under_both_names(self):
-        cmd = words(dry_run(RESUME_CPUS="3", RESUME_MEM="1g"))
-        self.assertEqual((after(cmd, "--cpus"), after(cmd, "--memory")), ("3", "1g"))
-        cmd = words(dry_run(OFFEROWL_CPUS="8", RESUME_CPUS="3", OFFEROWL_MEM="2g"))
+    def test_the_caps(self):
+        cmd = words(dry_run(OFFEROWL_CPUS="8", OFFEROWL_MEM="2g"))
         self.assertEqual((after(cmd, "--cpus"), after(cmd, "--memory")), ("8", "2g"))
 
-    def test_scripts_in_the_container_see_a_setting_under_both_names(self):
-        cmd = words(dry_run(OFFEROWL_THEME="mono", RESUME_THEME_FILE="/work/themes.json"))
-        for pair in ("OFFEROWL_THEME=mono", "RESUME_THEME=mono", "OFFEROWL_THEME_FILE=/work/themes.json", "RESUME_THEME_FILE=/work/themes.json"):
+    def test_scripts_in_the_container_see_a_setting(self):
+        cmd = words(dry_run(OFFEROWL_THEME="mono", OFFEROWL_THEME_FILE="/work/themes.json"))
+        for pair in ("OFFEROWL_THEME=mono", "OFFEROWL_THEME_FILE=/work/themes.json"):
             self.assertIn(pair, cmd)
-
-    def test_the_new_name_wins_inside_the_container_too(self):
-        cmd = words(dry_run(OFFEROWL_THEME="mono", RESUME_THEME="navy"))
-        self.assertIn("RESUME_THEME=mono", cmd)
-        self.assertNotIn("RESUME_THEME=navy", cmd)
 
     def test_language_reaches_the_container(self):
         self.assertIn("OFFEROWL_LANG=ko", words(dry_run(OFFEROWL_LANG="ko")))
@@ -151,10 +143,9 @@ class ComposeTest(unittest.TestCase):
         self.assertTrue(mounts["/resume-assets"]["read_only"])
         self.assertEqual(mounts["/resume-assets"]["source"], str(pathlib.Path(assets).resolve()))
 
-    def test_user_id_under_both_names(self):
+    def test_the_user_id(self):
         self.assertEqual(self.config()["services"]["ui"]["user"], "0:0")
-        self.assertEqual(self.config(RESUME_UID="1001", RESUME_GID="1002")["services"]["ui"]["user"], "1001:1002")  # the old names
-        self.assertEqual(self.config(OFFEROWL_UID="5", RESUME_UID="1001", OFFEROWL_GID="6")["services"]["ui"]["user"], "5:6")
+        self.assertEqual(self.config(OFFEROWL_UID="5", OFFEROWL_GID="6")["services"]["ui"]["user"], "5:6")
 
     def test_the_file_names_nothing_of_the_private_toolchain(self):
         text = COMPOSE.read_text(encoding="utf-8")

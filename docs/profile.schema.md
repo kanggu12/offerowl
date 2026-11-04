@@ -47,5 +47,5 @@ A profile in the exporter's shape holds the ledger text (`body_md`) instead of s
 Year and month are read as `2022.03`, `2022-03`, `2022/3`, `2022년 3월` or `2022`. An entry that cannot be read for a figure is left out of it and reported (the build continues).
 When a per-language field (`{ko, en}`) has no text in the language being built, the build stops (so nothing is dropped silently). For the English edition, `draft translate` fills in `en`.
 
-LLM: when `OFFEROWL_LLM` (or its older name `RESUME_LLM`) is not set, a commercial AI is the default (the signed-in Claude Code, else Codex). A local model (`openai-compat`) is optional.
+LLM: when `OFFEROWL_LLM` (or its older name `OFFEROWL_LLM`) is not set, a commercial AI is the default (the signed-in Claude Code, else Codex). A local model (`openai-compat`) is optional.
 The LLM is used only for fact extraction (`ingest`) and proposals (`draft`), and every result must pass the rules of `src/factcheck.py` (numbers and units, number words, English words and company or institution names that the evidence lacks) before it enters the profile.

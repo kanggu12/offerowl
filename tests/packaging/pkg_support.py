@@ -31,9 +31,9 @@ except ImportError:  # CI installs it; a developer may not have it
 
 
 def clean_env(**extra: str) -> dict:
-    """The current environment without any OFFEROWL_ or RESUME_ setting, plus `extra`.
+    """The current environment without any OFFEROWL_ setting, plus `extra`.
     A developer's own shell settings must not change what a test sees"""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("OFFEROWL_", "RESUME_"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("OFFEROWL_")}
     env["PYTHONDONTWRITEBYTECODE"] = "1"  # tests leave no .pyc files in the repository
     env["OFFEROWL_LANG"] = "en"  # messages in English unless a test asks for Korean
     env.update(extra)

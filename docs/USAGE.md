@@ -62,10 +62,9 @@ docker compose up -d ui                   # (optional) review screen at http://1
 | `selftest [--if-changed]` | Builds the fictional example end to end and checks it | Docker |
 | `llm [--list \| --probe <backend>]` | Shows which AI backend is in use and why; `--probe` makes one tiny test call | nothing |
 
-`cover`, `interview` and `panel` are separate programs that arrive in the phases of the [roadmap](ROADMAP.md). The
-launcher runs one when its file exists (`src/cover.py`, `src/interview/cli.py`, `apps/panel/server.py`) and passes your
-arguments and its exit code through. When the file is missing it prints "not installed yet", names the file and the
-roadmap phase, and exits with code 3.
+`cover`, `interview` and `panel` are separate programs (`src/cover.py`, `src/interview/cli.py`, `apps/panel/server.py`).
+The launcher passes your arguments and the exit code through. When a file is missing it prints "not installed", names
+the file, and exits with code 3.
 
 Exit codes: 0 means done. The launcher itself uses 2 for a wrong command line and 3 for a command that is not installed
 yet. Every other code comes from the command (for example `init` returns 1 when it refuses to overwrite files).
@@ -105,34 +104,30 @@ backend, the task, the seconds and the character counts; the text itself is neve
 
 ## Settings
 
-Settings are environment variables. Each has an `OFFEROWL_` name and an older `RESUME_` name from earlier versions of
-the code. Both work. When both are set the `OFFEROWL_` name wins, and a set but empty `OFFEROWL_` value switches an old
-value off.
+Settings are environment variables.
 
-| Setting | Older name | Meaning | Default |
-|---|---|---|---|
-| `OFFEROWL_LLM` | `RESUME_LLM` | Backend: `claude-code`, `codex`, `openai-compat`, `none` | default order above |
-| `OFFEROWL_LLM_MODEL` | `RESUME_LLM_MODEL` | Model name for `codex` (`-m`) and `openai-compat` | the backend's own |
-| `OFFEROWL_LLM_URL` | `RESUME_LLM_URL` | Address of the `openai-compat` server; the scheme and a trailing `/v1` are optional | none |
-| `OFFEROWL_LLM_KEY` | `RESUME_LLM_KEY` | Bearer key, only for servers that ask for one | none |
-| `OFFEROWL_LLM_REASONING` | `RESUME_LLM_REASONING` | `reasoning_effort` sent to `openai-compat`; an empty value sends nothing | `none` |
-| `OFFEROWL_CODEX_CMD` | `RESUME_CODEX_CMD` | How to start Codex, for example `npx -y @openai/codex` | `codex` on PATH |
-| `OFFEROWL_CODEX_PROFILE` | `RESUME_CODEX_PROFILE` | A profile from the Codex config file | none |
-| `OFFEROWL_CODEX_OSS` | `RESUME_CODEX_OSS` | `ollama` or `lmstudio`: Codex talks to a local model | none |
-| `OFFEROWL_LANG` | none | Language of messages, `ko` or `en` | from the locale, else English |
-| `OFFEROWL_NET` | `RESUME_NET` | `1` opens the container's network (only `npm ci` needs it) | closed |
-| `OFFEROWL_CPUS` | `RESUME_CPUS` | CPU cap of the container | 6 |
-| `OFFEROWL_MEM` | `RESUME_MEM` | Memory cap of the container | 4g |
-| `OFFEROWL_ASSETS` | none | A folder of private assets (logos, screenshots) mounted read-only at `/resume-assets` | no mount |
-| `OFFEROWL_THEME` | `RESUME_THEME` | Colour set for the scripts in the container | the script's own |
-| `OFFEROWL_THEME_FILE` | `RESUME_THEME_FILE` | A JSON file with your own colour sets | none |
-| `OFFEROWL_UID`, `OFFEROWL_GID` | `RESUME_UID`, `RESUME_GID` | User the review screen runs as; on another PC set them to `$(id -u)` and `$(id -g)` | 0 and 0 |
-| `OFFEROWL_UI_PORT` | none | Port of the review screen, on the host and in the container | 8798 |
-| `OFFEROWL_DRY_RUN` | none | `1` makes `run.sh` print the docker command instead of running it | unset |
+| Setting | Meaning | Default |
+|:---|:---|:---|
+| `OFFEROWL_LLM` | Backend: `claude-code`, `codex`, `openai-compat`, `none` | default order above |
+| `OFFEROWL_LLM_MODEL` | Model name for `codex` (`-m`) and `openai-compat` | the backend's own |
+| `OFFEROWL_LLM_URL` | Address of the `openai-compat` server; the scheme and a trailing `/v1` are optional | none |
+| `OFFEROWL_LLM_KEY` | Bearer key, only for servers that ask for one | none |
+| `OFFEROWL_LLM_REASONING` | `reasoning_effort` sent to `openai-compat`; an empty value sends nothing | `none` |
+| `OFFEROWL_CODEX_CMD` | How to start Codex, for example `npx -y @openai/codex` | `codex` on PATH |
+| `OFFEROWL_CODEX_PROFILE` | A profile from the Codex config file | none |
+| `OFFEROWL_CODEX_OSS` | `ollama` or `lmstudio`: Codex talks to a local model | none |
+| `OFFEROWL_LANG` | Language of messages, `ko` or `en` | from the locale, else English |
+| `OFFEROWL_NET` | `1` opens the container's network (only `npm ci` needs it) | closed |
+| `OFFEROWL_CPUS` | CPU cap of the container | 6 |
+| `OFFEROWL_MEM` | Memory cap of the container | 4g |
+| `OFFEROWL_ASSETS` | A folder of private assets (logos, screenshots) mounted read-only at `/resume-assets` | no mount |
+| `OFFEROWL_THEME` | Colour set for the scripts in the container | the script's own |
+| `OFFEROWL_THEME_FILE` | A JSON file with your own colour sets | none |
+| `OFFEROWL_UID`, `OFFEROWL_GID` | User the review screen runs as; on another PC set them to `$(id -u)` and `$(id -g)` | 0 and 0 |
+| `OFFEROWL_UI_PORT` | Port of the review screen, on the host and in the container | 8798 |
+| `OFFEROWL_DRY_RUN` | `1` makes `run.sh` print the docker command instead of running it | unset |
 
-`./run.sh` hands the scripts in the container each of these settings under both names, so code that still reads a
-`RESUME_` name and code that reads an `OFFEROWL_` name see the same value. It does the same for `FRESH`, `NOLOGOS`,
-`PROFILE` and `LANG` (the engine does not read the first three yet).
+`./run.sh` hands these settings to the scripts in the container, along with `FRESH`, `NOLOGOS`, `PROFILE` and `LANG`.
 
 Language: `OFFEROWL_LANG=ko ./offerowl --help` prints Korean. With no setting the locale decides (`ko_KR` gives Korean,
 anything else English). Put the setting in your shell profile to keep it.

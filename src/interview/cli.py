@@ -11,7 +11,7 @@
     python3 src/interview/cli.py cue   --job <dir> [--ids A1,A2] [--sec A] [--pdf]   printable cue cards
 
 <dir> is a job folder (<workspace>/jobs/<job>) or its interview folder. --kit names a kit.json kept elsewhere.
-Model calls go through src/llm.py (OFFEROWL_LLM or RESUME_LLM picks the backend; backend none never calls a model).
+Model calls go through src/llm.py (OFFEROWL_LLM or OFFEROWL_LLM picks the backend; backend none never calls a model).
 """
 import argparse  # the command line
 import pathlib  # paths

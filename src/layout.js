@@ -11,7 +11,7 @@ const {
   ShadingType, VerticalAlign, ExternalHyperlink, ImageRun, HeightRule,
   HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, TextWrappingType,
 } = require("docx");
-// Blind edition for LinkedIn attachments (RESUME_BLIND=1). The masking bars are painted by save.js when it writes the
+// Blind edition for LinkedIn attachments (OFFEROWL_BLIND=1). The masking bars are painted by save.js when it writes the
 // docx; this file only cuts the contact links and puts a banner strip on page 1.
 const BL = require("./blind");
 const TextRun = DocxTextRun;
@@ -336,16 +336,16 @@ function mix_rail() { return T.rule; }
 // each company, an underlined department line, bullets, and a grey band for the about-me section. Fonts and colors are
 // this file's own values.
 // Color sets: each set uses a single accent color, and the body text stays grey whichever set is chosen. The sets are
-// in src/themes.json (its header explains the choices). RESUME_THEME picks one, and a JSON file named by
-// RESUME_THEME_FILE adds sets or overrides sets of the same name (for example someone else's colors).
+// in src/themes.json (its header explains the choices). OFFEROWL_THEME picks one, and a JSON file named by
+// OFFEROWL_THEME_FILE adds sets or overrides sets of the same name (for example someone else's colors).
 const { THEMES, theme } = require("./theme_load"); // color set loader (validates values; an unknown name stops with a clear message)
-let T = theme(process.env.RESUME_THEME || "mono");
+let T = theme(process.env.OFFEROWL_THEME || "mono");
 // Changes the font; only the career-description layout uses it. That layout is set in Pretendard alone, following the
 // convention that a Korean resume builds its hierarchy from the weights of one sans-serif family and does not mix a
 // serif Latin face with a sans-serif Hangul face. The label-style resumes keep the original fonts (Palatino and
 // NanumGothic).
 function setFont(name) { F.ascii = F.hAnsi = F.cs = F.eastAsia = name; }
-function setTheme(name) { if (!process.env.RESUME_THEME) T = theme(name); }
+function setTheme(name) { if (!process.env.OFFEROWL_THEME) T = theme(name); }
 function accent2() { return T.acc2 || T.acc; }
 const shade = fill => ({ type: ShadingType.CLEAR, fill, color: "auto" });
 // en is the faint English section name at the right edge (OVERVIEW and the like).
@@ -890,12 +890,12 @@ function setFooterLabel(t) { FOOTER_LABEL = t; }
 let FOOTER_NAME = null;
 function setFooterName(name, sub) { FOOTER_NAME = name ? { name, sub } : null; }
 function render(ch, outPath) {
-  // When RESUME_OUT is set, the output goes to that directory. A check script uses it to build the otherwise unused
+  // When OFFEROWL_OUT is set, the output goes to that directory. A check script uses it to build the otherwise unused
   // build scripts into a throwaway folder, so drift in the layout API shows up. Scripts that nobody runs rot silently
   // (for example, when grid2's return type changed from an array to a Table, the retired scripts that called it broke
   // unnoticed).
-  if (process.env.RESUME_OUT) {
-    outPath = require("path").join(process.env.RESUME_OUT,
+  if (process.env.OFFEROWL_OUT) {
+    outPath = require("path").join(process.env.OFFEROWL_OUT,
                                    require("path").basename(outPath));
   }
   const doc = new Document({

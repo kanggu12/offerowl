@@ -32,17 +32,14 @@ const AUTOSPACE = '<w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/>';
 const WJ = "\u2060";
 // Particles after Latin words are written attached to them, so the joiner is also put between a Latin letter or a
 // closing bracket and the Hangul that follows. Without it the PDF showed a gap between a Latin word and its particle
-// even though the source text had none. Editions that were already submitted are built with RESUME_FROZEN_FIGS=1 and
-// keep the typesetting they had.
-const FROZEN = process.env.RESUME_FROZEN_FIGS === "1";
+// even though the source text had none.
 // The same automatic gap also appears between Hangul and a Latin letter that follows it, so a Hangul word directly
-// followed by an acronym looked as if a space separated them (1.8pt at 9pt). New editions place the joiner there too;
-// frozen editions leave it out so that their line breaks do not change.
+// followed by an acronym looked as if a space separated them (1.8pt at 9pt), so the joiner goes there too.
 const joinDigitHangul = (t) => {
   // Hangul after a digit, a Latin letter or a closing bracket
   t = t.replace(/([0-9A-Za-z\)\]%])(?=[\uAC00-\uD7A3])/g, "$1" + WJ);
-  // A Latin letter after Hangul (new editions only)
-  return FROZEN ? t : t.replace(/([\uAC00-\uD7A3])(?=[A-Za-z])/g, "$1" + WJ);
+  // A Latin letter after Hangul
+  return t.replace(/([\uAC00-\uD7A3])(?=[A-Za-z])/g, "$1" + WJ);
 };
 // first element of the group that must follow autoSpaceDN
 const AFTER = /<w:(bidi|adjustRightInd|snapToGrid|spacing|ind|contextualSpacing|jc|textAlignment|outlineLvl|rPr|sectPr)[ />]/;
@@ -54,7 +51,7 @@ function withAutoSpace(pPrInner) {
     : pPrInner.slice(0, m.index) + AUTOSPACE + pPrInner.slice(m.index);
 }
 
-// Blind edition for LinkedIn attachments (RESUME_BLIND=1). Text that matches the mask patterns of src/blind.json is
+// Blind edition for LinkedIn attachments (OFFEROWL_BLIND=1). Text that matches the mask patterns of src/blind.json is
 // replaced by square glyphs, and that run gets a background (w:shd) in the mask_fill color, so it reads as a solid bar.
 // The original characters remain neither in the docx nor in the PDF text layer. When a run is split, the original run
 // properties (w:rPr) carry over to each piece.
@@ -84,17 +81,6 @@ function maskRPr(rPr, scale) {
 // gap vanished and the text after a bar moved closer. The bar width therefore gets one such gap for each boundary
 // inside the masked text and between it and the characters next to it in the same run. A digit next to Hangul is not
 // counted, because joinDigitHangul removes that gap.
-const LATIN_HANGUL_GAP_EM = 0.2;
-const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/;
-function scriptGaps(s, prev, next) {
-  const cs = [prev, ...s, next].filter(Boolean);
-  let g = 0;
-  for (let i = 1; i < cs.length; i++)
-    // A Hangul character after a Latin one has no gap, because joinDigitHangul removes it. A Latin letter after Hangul
-    // keeps the gap only in frozen editions, so it is counted only there.
-    if (FROZEN && HANGUL.test(cs[i - 1]) && /[A-Za-z]/.test(cs[i])) g++;
-  return g;
-}
 function maskRuns(xml) {
   return xml.replace(/<w:r>(<w:rPr>[\s\S]*?<\/w:rPr>)?<w:t( xml:space="preserve")?>([^<]*)<\/w:t><\/w:r>/g, (all, rPr, sp, txt) => {
     const t = unesc(txt);
@@ -112,7 +98,7 @@ function maskRuns(xml) {
       // spacing only between characters (n-1 places), and a negative spacing stops at about 1/6 of the font size, so
       // the bars came out too wide (measured: two bars were 2.9pt and 3.7pt too wide and pushed a department line onto
       // a second line).
-      const w = BL.widthEm(s, bold) + LATIN_HANGUL_GAP_EM * scriptGaps(s, prev, next) + (sp0 / 20) * [...s].length / pt;
+      const w = BL.widthEm(s, bold) + (sp0 / 20) * [...s].length / pt;
       const box = BL.M[bold ? "bold" : "regular"].box;
       // A bar is one square glyph stretched horizontally (w:w goes up to 600%, and only a longer bar is split into
       // several squares). In a Korean document LibreOffice groups a square that follows Hangul with the Hangul

@@ -6,8 +6,7 @@ Extraction, posting analysis, drafting and translation all ask their questions t
 the checks never call a model, and every suggestion still goes through the rule-based fact check. One backend is used
 at a time, and the settings choose which.
 
-Settings are environment variables. Each has an OFFEROWL_ name and an older RESUME_ name that is still read, so
-existing setups keep working. The OFFEROWL_ name wins when both are set.
+Settings are environment variables.
 
   OFFEROWL_LLM=claude-code    the Claude Code CLI you are signed in to (`claude -p`); no API key
   OFFEROWL_LLM=codex          the Codex CLI (`codex exec`, after `codex login`)
@@ -51,27 +50,19 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 LOG = ROOT / "output" / "_llm" / "calls.jsonl"  # one line per call
 LOG_MAX = 1_000_000  # bytes; past this the log is rotated to calls.jsonl.1 and a new one starts
 BACKENDS = ("claude-code", "codex", "openai-compat", "none")  # the names a user can choose
-PREFIXES = ("OFFEROWL_", "RESUME_")  # new name first, then the older name that is still read
 LANGS = ("en", "ko")  # languages of the messages below; English is the fallback
 
 
 # ---------------------------------------------------------------- settings and language
 
 def setting(name: str, default: str = "") -> str:
-    """Value of setting NAME: OFFEROWL_<NAME> if it is set, else RESUME_<NAME>, else the default.
-    "Set" counts even when the value is empty, so OFFEROWL_LLM= can switch an old RESUME_LLM off"""
-    for prefix in PREFIXES:  # new name first so that it wins
-        if prefix + name in os.environ:  # present, even if empty
-            return os.environ[prefix + name]
-    return default  # neither name is set
+    """Value of setting NAME: OFFEROWL_<NAME> if it is set, else the default. "Set" counts even when the value is empty."""
+    return os.environ.get("OFFEROWL_" + name, default)  # present, even if empty, beats the default
 
 
 def setting_source(name: str) -> str:
     """The environment variable that supplies setting NAME, or an empty string when it comes from the default"""
-    for prefix in PREFIXES:  # same order as setting()
-        if prefix + name in os.environ:
-            return prefix + name
-    return ""
+    return "OFFEROWL_" + name if "OFFEROWL_" + name in os.environ else ""  # the same test as setting()
 
 
 def lang() -> str:
@@ -116,7 +107,6 @@ MSG = {
         "missing": "missing",
         "in_use": "In use: {name} ({how})",
         "how_env": "set by {var}",
-        "how_env_old": "set by the old name {var}",
         "how_arg": "chosen by the caller",
         "how_default": "default order: signed-in Claude Code, else Codex, else none",
         "probe_usage": "Usage: offerowl llm --probe <backend>  ({choices})",
@@ -154,7 +144,6 @@ MSG = {
         "missing": "없음",
         "in_use": "쓰는 것: {name} ({how})",
         "how_env": "{var} 설정",
-        "how_env_old": "옛 이름 {var} 설정",
         "how_arg": "부른 쪽이 정함",
         "how_default": "기본 순서: 로그인한 Claude Code, 없으면 Codex, 둘 다 없으면 none",
         "probe_usage": "쓰는 법: offerowl llm --probe <백엔드>  ({choices})",
@@ -451,8 +440,8 @@ def list_backends() -> None:
         how = t("how_default")
     elif source == "argument":
         how = t("how_arg")
-    else:  # an environment variable chose it; say which, and whether it is the old name
-        how = t("how_env" if source.startswith("OFFEROWL_") else "how_env_old", var=source)
+    else:  # an environment variable chose it; say which
+        how = t("how_env", var=source)
     print()
     print(t("in_use", name=name, how=how))
 

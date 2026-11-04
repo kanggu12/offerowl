@@ -214,7 +214,7 @@ class SwitchTest(unittest.TestCase):
     def test_the_default_is_the_container(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("OFFEROWL_RENDERER", None)
-            os.environ.pop("RESUME_RENDERER", None)
+            os.environ.pop("OFFEROWL_RENDERER", None)
             self.assertEqual(self.resume.renderer(), "container")
 
     def test_html_is_chosen_by_the_setting(self):

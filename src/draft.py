@@ -485,7 +485,7 @@ def main() -> int:
     except Stopped as e:  # the LLM stopped midway: the results so far are kept
         stopped, result, log = str(e), e.result, e.log
         if not log:
-            print(f"LLM 을 부르지 못했다({stopped}). RESUME_LLM 을 확인한다(python3 src/llm.py --list)")
+            print(f"LLM 을 부르지 못했다({stopped}). OFFEROWL_LLM 을 확인한다(python3 src/llm.py --list)")
             return 2
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"{src.stem}.{task}.json").write_text(json.dumps(log, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

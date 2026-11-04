@@ -18,8 +18,7 @@ services:
     working_dir: /work
     # Run as the owner of the repository files so that output/ stays writable for the host user.
     # This PC is root; on another PC use OFFEROWL_UID=$(id -u) OFFEROWL_GID=$(id -g) docker compose up -d ui.
-    # The old RESUME_UID and RESUME_GID names still work when the OFFEROWL_ names are not set.
-    user: "${OFFEROWL_UID:-${RESUME_UID:-0}}:${OFFEROWL_GID:-${RESUME_GID:-0}}"
+    user: "${OFFEROWL_UID:-0}:${OFFEROWL_GID:-0}"
     environment:
       # LibreOffice and Chromium need a writable home; the repository is mounted read-write but must not collect .pyc files.
       HOME: /tmp

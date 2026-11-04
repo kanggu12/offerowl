@@ -161,7 +161,7 @@
   // Unix and Windows paths, commands, code files and setting names
   for (const [re, what] of [[/(?:^|[\s(])(?:\/(?:root|home|tmp|usr|mnt|var|Users|opt)\/|[A-Za-z]:\\|~\/)/m, "a path"],
                             [/\b(?:python3? [\w./-]+|docker (?:compose|run|build|ps)|npm (?:ci|install|run)|npx [\w@/-]+|pip3? install|bash [\w./-]+)|(?:^|\s)\.\/[\w-]+|\bofferowl (?:panel|build|ingest|init|selftest)\b/m, "a command"],
-                            [/\b[\w-]+\.(?:py|js|sh|jsonl)\b/, "a code file"], [/\bOFFEROWL_[A-Z_]+|\bRESUME_[A-Z_]+/, "a setting name"]]) {
+                            [/\b[\w-]+\.(?:py|js|sh|jsonl)\b/, "a code file"], [/\bOFFEROWL_[A-Z_]+/, "a setting name"]]) {
     // the first match of each kind, with the words around it
     const m = scrubbed.match(re); if (m) out.paths.push({ what, at: scrubbed.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, " ") });
   }

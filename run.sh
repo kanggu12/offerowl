@@ -5,8 +5,7 @@
 #   ./run.sh python3 src/check_generic.py output/resume.pdf
 #   ./run.sh soffice --headless --convert-to pdf --outdir output output/resume.docx
 #
-# Settings are environment variables. Each has an OFFEROWL_ name and an older RESUME_ name, which the code had before
-# it was exported from the private toolchain. The OFFEROWL_ name wins when both are set.
+# Settings are environment variables.
 #   OFFEROWL_NET=1       open the network (only `npm ci` needs it; everything else runs with the network closed)
 #   OFFEROWL_CPUS=6      CPU cap of the container
 #   OFFEROWL_MEM=4g      memory cap of the container
@@ -22,15 +21,10 @@ set -euo pipefail
 # The repository root, wherever this script is called from.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# setting NAME prints OFFEROWL_<NAME> if that variable is set, else RESUME_<NAME>, else nothing.
-# `${!var+x}` tells "set, even if empty" from "unset", so OFFEROWL_X= (empty) can switch an old RESUME_X off.
+# setting NAME prints OFFEROWL_<NAME>, or nothing when it is unset.
 setting() {
-    local new="OFFEROWL_$1" old="RESUME_$1"
-    if [ -n "${!new+x}" ]; then
-        printf '%s' "${!new}"
-    else
-        printf '%s' "${!old-}"
-    fi
+    local name="OFFEROWL_$1"
+    printf '%s' "${!name-}"
 }
 
 # Tag the image by the content of the Dockerfile, so an edited Dockerfile builds a new image instead of silently
@@ -74,23 +68,15 @@ MEM="$(setting MEM)"
 MEM="${MEM:-4g}"
 
 # Settings the scripts inside the container read. `docker run` only hands over the names it is given, so they are listed
-# here. Each is handed over under both names with the same value, so code that still reads the old RESUME_ name and
-# code that reads the new OFFEROWL_ name see the same thing. LANG has no old name.
+# here. `${!name+x}` tells "set, even if empty" from "unset".
 PASS=()
 for v in THEME THEME_FILE FRESH NOLOGOS PROFILE LANG RENDERER; do
-    new="OFFEROWL_$v"
-    old="RESUME_$v"
-    if [ -n "${!new+x}" ]; then
-        value="${!new}"
-    elif [ -n "${!old+x}" ]; then
-        value="${!old}"
-    else
-        continue
+    name="OFFEROWL_$v"
+    if [ -n "${!name+x}" ]; then
+        PASS+=(-e "$name=${!name}")
     fi
-    PASS+=(-e "OFFEROWL_$v=$value")
-    [ "$v" = LANG ] || PASS+=(-e "RESUME_$v=$value")
 done
-# This one never had a RESUME_ prefix.
+# The deck's own switch for building without its private assets.
 [ -z "${DECK_ALLOW_MISSING+x}" ] || PASS+=(-e "DECK_ALLOW_MISSING=$DECK_ALLOW_MISSING")
 
 # The command. PYTHONDONTWRITEBYTECODE keeps .pyc files out of the repository: a file restored by git within the same
@@ -107,7 +93,7 @@ CMD=(docker run --rm
     -u "$(id -u):$(id -g)"
     -e HOME=/tmp
     -e PYTHONDONTWRITEBYTECODE=1
-    -e "OFFEROWL_IMAGE_ID=$IMAGE_ID" -e "RESUME_IMAGE_ID=$IMAGE_ID"
+    -e "OFFEROWL_IMAGE_ID=$IMAGE_ID"
     ${PASS[@]+"${PASS[@]}"}
     "$IMAGE" "$@")
 

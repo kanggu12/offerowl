@@ -6,8 +6,8 @@
   ./offerowl <command> --help    one command
 
 init, ingest, draft, build, selftest and llm live in src/resume.py and are called as functions from here.
-cover, interview, panel, api and doctor are separate programs, each from a phase of docs/ROADMAP.md: this launcher
-runs one when its file exists and says "not installed yet" when it does not. On Windows start it with `python offerowl`.
+cover, interview, panel, api and doctor are separate programs: this launcher runs one when its file exists and says
+"not installed" when it does not. On Windows start it with `python offerowl`.
 """
 import difflib  # "did you mean" for a mistyped command
 import pathlib  # paths
@@ -19,17 +19,17 @@ sys.path.insert(0, str(ROOT / "src"))  # the modules below live in src/
 import llm  # noqa: E402  settings and message lookup (needs the line above)
 import resume  # noqa: E402  the commands that already exist
 
-# Commands that are separate programs: command -> (file relative to the repository root, roadmap phase).
+# Commands that are separate programs: command -> file relative to the repository root.
 COMPONENTS = {
-    "cover": ("src/cover.py", 3),
-    "interview": ("src/interview/cli.py", 4),
-    "panel": ("apps/panel/server.py", 5),
-    "api": ("apps/api/__main__.py", 5),  # the HTTP API alone, or one call from the shell (docs/API.md)
-    "doctor": ("src/doctor.py", 6),  # checks what Offerowl needs on this PC (docs/INSTALL.md)
+    "cover": "src/cover.py",
+    "interview": "src/interview/cli.py",
+    "panel": "apps/panel/server.py",
+    "api": "apps/api/__main__.py",  # the HTTP API alone, or one call from the shell (docs/API.md)
+    "doctor": "src/doctor.py",  # checks what Offerowl needs on this PC (docs/INSTALL.md)
 }
 DATA_COMMANDS = ("import", "export")  # JSON Resume in and out, served by src/write_jsonresume.py
 ORDER = ["init", "ingest", "draft", "build", "cover", "interview", "panel", "api", "import", "export", "selftest", "llm", "doctor"]  # the order of a first application
-NOT_INSTALLED_EXIT = 3  # a distinct exit code, so that scripts can tell "not there yet" from "failed"
+NOT_INSTALLED_EXIT = 3  # a distinct exit code, so that scripts can tell "not there" from "failed"
 
 # Messages of the launcher itself, in both languages (tests/cli checks that the keys and placeholders match).
 MSG = {
@@ -44,12 +44,12 @@ MSG = {
         "cmd_doctor": "Check what Offerowl needs on this PC and what to do about what is missing",
         "cmd_import": "Read a JSON Resume file into a new profile",
         "cmd_export": "Write a profile as a JSON Resume file",
-        "not_installed_tag": "(not installed yet)",
-        "not_installed": "offerowl {name}: not installed yet. {path} is missing; this part is planned for phase {phase} of docs/ROADMAP.md.",
+        "not_installed_tag": "(not installed)",
+        "not_installed": "offerowl {name}: not installed. {path} is missing from this copy of Offerowl.",
         "unknown": "offerowl: unknown command `{name}`.",
         "did_you_mean": "Did you mean `{guess}`?",
         "see_help": "Run `offerowl --help` for the list.",
-        "settings_head": "Settings are environment variables (the older RESUME_ names still work):",
+        "settings_head": "Settings are environment variables:",
         "setting_llm": "OFFEROWL_LLM   AI backend: claude-code, codex, openai-compat or none",
         "setting_llm_default": "               not set: signed-in Claude Code, else Codex, else none",
         "setting_lang": "OFFEROWL_LANG  language of messages, ko or en (default: from the locale)",
@@ -67,11 +67,11 @@ MSG = {
         "cmd_import": "JSON Resume 파일을 새 프로필로 읽는다",
         "cmd_export": "프로필을 JSON Resume 파일로 쓴다",
         "not_installed_tag": "(아직 설치되지 않음)",
-        "not_installed": "offerowl {name}: 아직 설치되지 않았다. {path}가 없다. 이 부분은 docs/ROADMAP.md의 {phase}단계에서 만든다.",
+        "not_installed": "offerowl {name}: 설치되지 않았다. 이 Offerowl에 {path}가 없다.",
         "unknown": "offerowl: 모르는 명령 `{name}`.",
         "did_you_mean": "혹시 `{guess}`?",
         "see_help": "`offerowl --help`로 목록을 본다.",
-        "settings_head": "설정은 환경 변수다(옛 RESUME_ 이름도 그대로 읽는다):",
+        "settings_head": "설정은 환경 변수다:",
         "setting_llm": "OFFEROWL_LLM   AI 백엔드: claude-code, codex, openai-compat, none",
         "setting_llm_default": "               정하지 않으면: 로그인한 Claude Code, 없으면 Codex, 둘 다 없으면 none",
         "setting_lang": "OFFEROWL_LANG  메시지 언어 ko 또는 en(정하지 않으면 로케일을 따른다)",
@@ -86,8 +86,8 @@ def t(key: str, **kw) -> str:
 
 
 def installed(name: str) -> bool:
-    """True when the file of a later-phase command is there"""
-    return (ROOT / COMPONENTS[name][0]).is_file()
+    """True when the file of a separate program is there"""
+    return (ROOT / COMPONENTS[name]).is_file()
 
 
 def help_text() -> str:
@@ -102,14 +102,14 @@ def help_text() -> str:
 
 
 def run_component(name: str, rest: list) -> int:
-    """Run the program behind a COMPONENTS command, or say it is not installed yet. It runs inside this process, with
+    """Run the program behind a COMPONENTS command, or say it is not installed. It runs inside this process, with
     sys.argv and the module path set as if it had been started directly: a separate process started with -m would put the
     user's current folder first on the module path, and a folder of theirs named src or apps would shadow ours.
     The program's own exit code (sys.exit) passes straight through"""
-    rel_path, phase = COMPONENTS[name]
+    rel_path = COMPONENTS[name]
     path = ROOT / rel_path
     if not path.is_file():
-        print(t("not_installed", name=name, path=rel_path, phase=phase), file=sys.stderr)  # stderr: stdout stays clean for scripts
+        print(t("not_installed", name=name, path=rel_path), file=sys.stderr)  # stderr: stdout stays clean for scripts
         return NOT_INSTALLED_EXIT
     sys.argv = [str(path)] + rest  # what the program sees, exactly as typed
     try:

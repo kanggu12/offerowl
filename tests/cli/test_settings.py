@@ -1,4 +1,4 @@
-"""Tests of the settings in src/llm.py: OFFEROWL_ names first, the old RESUME_ names as fallback, one backend at a time,
+"""Tests of the settings in src/llm.py: OFFEROWL_ names, one backend at a time,
 the default order, and each backend through a stand-in. No real model is called and nothing leaves this machine.
 
 Run: python3 -m unittest discover -s tests/cli -v
@@ -7,7 +7,6 @@ import http.server  # a local stand-in for an OpenAI-compatible server
 import json  # requests and answers
 import os  # environment and file modes
 import pathlib  # paths
-import re  # find direct reads of the old names in the source
 import sys  # module search path
 import tempfile  # throwaway folders
 import threading  # the stand-in server runs beside the test
@@ -68,34 +67,20 @@ def claude_cli(folder: pathlib.Path, signed_in: bool | None = True) -> None:
 
 
 class SettingNamesTest(unittest.TestCase):
-    def test_the_new_name_wins_over_the_old_one(self):
+    def test_a_setting_is_read_and_its_source_named(self):
         for name in SETTINGS:
-            with env(**{"OFFEROWL_" + name: "new", "RESUME_" + name: "old"}):
-                self.assertEqual(llm.setting(name), "new", name)
+            with env(**{"OFFEROWL_" + name: "value"}):
+                self.assertEqual(llm.setting(name), "value", name)
                 self.assertEqual(llm.setting_source(name), "OFFEROWL_" + name)
-
-    def test_the_old_name_is_still_read(self):
-        for name in SETTINGS:
-            with env(**{"RESUME_" + name: "old"}):
-                self.assertEqual(llm.setting(name), "old", name)
-                self.assertEqual(llm.setting_source(name), "RESUME_" + name)
 
     def test_unset_gives_the_default(self):
         with env():
             self.assertEqual(llm.setting("LLM_MODEL", "fallback"), "fallback")
             self.assertEqual(llm.setting_source("LLM_MODEL"), "")
 
-    def test_an_empty_new_name_switches_the_old_one_off(self):
-        # "Set" counts even when empty, so a user can clear an old value left in a shell profile.
-        with env(OFFEROWL_LLM="", RESUME_LLM="codex"):
-            self.assertEqual(llm.setting("LLM"), "")
-            self.assertNotEqual(llm.chosen()[0], "codex")
-
-    def test_no_code_reads_an_old_name_directly(self):
-        # Every read goes through setting(), which is the only place that knows both names.
-        source = (SRC / "llm.py").read_text(encoding="utf-8")
-        direct = re.findall(r"environ(?:\.get)?[\[(]\s*[\"']RESUME_", source)
-        self.assertEqual(direct, [])
+    def test_an_empty_setting_counts_as_set(self):
+        with env(OFFEROWL_LLM=""):
+            self.assertEqual(llm.setting("LLM", "fallback"), "")
 
     def test_language_setting(self):
         with env(OFFEROWL_LANG="ko"):
@@ -158,16 +143,10 @@ class DefaultOrderTest(unittest.TestCase):
         with env(PATH=str(self.bin), OFFEROWL_CODEX_CMD="npx -y @openai/codex"):
             self.assertEqual(llm.codex_cmd(), ["npx", "-y", "@openai/codex"])
             self.assertEqual(llm.default_backend(), "codex")
-        with env(PATH=str(self.bin), RESUME_CODEX_CMD="npx -y @openai/codex"):  # the old name too
-            self.assertEqual(llm.default_backend(), "codex")
 
     def test_the_setting_beats_the_default_order(self):
         claude_cli(self.bin, signed_in=True)
         with env(PATH=str(self.bin), OFFEROWL_LLM="none"):
-            self.assertEqual(llm.chosen(), ("none", "OFFEROWL_LLM"))
-        with env(PATH=str(self.bin), RESUME_LLM="none"):
-            self.assertEqual(llm.chosen(), ("none", "RESUME_LLM"))
-        with env(PATH=str(self.bin), OFFEROWL_LLM="none", RESUME_LLM="codex"):
             self.assertEqual(llm.chosen(), ("none", "OFFEROWL_LLM"))
         with env(PATH=str(self.bin), OFFEROWL_LLM="none"):  # the caller's argument beats the setting
             self.assertEqual(llm.chosen("codex"), ("codex", "argument"))
@@ -254,13 +233,12 @@ class CodexStandInTest(unittest.TestCase):
             self.assertEqual(llm.run("t", "q", want_json=True, required=("ok",), backend="codex"), {"ok": True})
         return (self.dir / "args").read_text(encoding="utf-8")
 
-    def test_the_model_setting_reaches_codex_under_either_name(self):
-        self.assertIn("-m new-model", self.ask(OFFEROWL_LLM_MODEL="new-model", RESUME_LLM_MODEL="old-model"))
-        self.assertIn("-m old-model", self.ask(RESUME_LLM_MODEL="old-model"))
+    def test_the_model_setting_reaches_codex(self):
+        self.assertIn("-m new-model", self.ask(OFFEROWL_LLM_MODEL="new-model"))
         self.assertNotIn("-m ", self.ask())  # no setting, no flag
 
     def test_profile_and_local_provider_settings(self):
-        args = self.ask(OFFEROWL_CODEX_PROFILE="work", RESUME_CODEX_OSS="ollama")
+        args = self.ask(OFFEROWL_CODEX_PROFILE="work", OFFEROWL_CODEX_OSS="ollama")
         self.assertIn("-p work", args)
         self.assertIn("--oss --local-provider ollama", args)
 
@@ -319,17 +297,13 @@ class OpenAiCompatibleTest(unittest.TestCase):
             self.assertEqual(llm.run("t", "q", system="s", want_json=True, required=("ok",), backend="openai-compat"), {"ok": True})
         return self.requests[-1]["body"]
 
-    def test_url_and_model_settings_under_the_new_names(self):
-        body = self.ask(OFFEROWL_LLM_URL=self.url, OFFEROWL_LLM_MODEL="new-model", RESUME_LLM_MODEL="old-model")
+    def test_url_and_model_settings(self):
+        body = self.ask(OFFEROWL_LLM_URL=self.url, OFFEROWL_LLM_MODEL="new-model")
         self.assertEqual(self.requests[-1]["path"], "/v1/chat/completions")
         self.assertEqual(body["model"], "new-model")
         self.assertEqual(body["messages"][0], {"role": "system", "content": "s"})
         self.assertEqual(body["response_format"], {"type": "json_object"})  # JSON mode is on for JSON questions
         self.assertEqual(body["temperature"], 0)
-
-    def test_url_and_model_settings_under_the_old_names(self):
-        body = self.ask(RESUME_LLM_URL=self.url, RESUME_LLM_MODEL="old-model")
-        self.assertEqual(body["model"], "old-model")
 
     def test_the_address_may_omit_the_scheme_or_end_in_v1(self):
         host = self.url.split("//")[1]
@@ -339,7 +313,7 @@ class OpenAiCompatibleTest(unittest.TestCase):
 
     def test_reasoning_effort_defaults_to_none_and_can_be_changed_or_dropped(self):
         self.assertEqual(self.ask(OFFEROWL_LLM_URL=self.url)["reasoning_effort"], "none")
-        self.assertEqual(self.ask(RESUME_LLM_URL=self.url, RESUME_LLM_REASONING="low")["reasoning_effort"], "low")
+        self.assertEqual(self.ask(OFFEROWL_LLM_URL=self.url, OFFEROWL_LLM_REASONING="low")["reasoning_effort"], "low")
         self.assertNotIn("reasoning_effort", self.ask(OFFEROWL_LLM_URL=self.url, OFFEROWL_LLM_REASONING=""))
 
     def test_a_server_that_rejects_reasoning_effort_is_asked_again_without_it(self):
@@ -352,7 +326,7 @@ class OpenAiCompatibleTest(unittest.TestCase):
     def test_the_key_is_sent_only_when_set(self):
         self.ask(OFFEROWL_LLM_URL=self.url)
         self.assertIsNone(self.requests[-1]["auth"])
-        self.ask(OFFEROWL_LLM_URL=self.url, RESUME_LLM_KEY="test-key-not-real")
+        self.ask(OFFEROWL_LLM_URL=self.url, OFFEROWL_LLM_KEY="test-key-not-real")
         self.assertEqual(self.requests[-1]["auth"], "Bearer test-key-not-real")
 
     def test_no_url_means_unavailable(self):

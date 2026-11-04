@@ -174,7 +174,7 @@ class EntrypointTest(unittest.TestCase):
         self.ep = load_module("offerowl_entrypoint", DOCKER_DIR / "entrypoint.py")
         self.data = tmpdir(self) / "data"
         self.data.mkdir()
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("OFFEROWL_", "RESUME_"))}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("OFFEROWL_")}
         patcher = mock.patch.dict(os.environ, {**env, "OFFEROWL_DATA_DIR": str(self.data), "OFFEROWL_LANG": "en"}, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)

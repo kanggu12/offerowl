@@ -1,5 +1,5 @@
 // One loader for the color sets, so that the docx and the deck load and validate them in the same way (separate loaders
-// once failed in three different ways on the same file). It adds the sets of RESUME_THEME_FILE to the built-in sets of
+// once failed in three different ways on the same file). It adds the sets of OFFEROWL_THEME_FILE to the built-in sets of
 // src/themes.json, or overrides sets of the same name, and strips a leading '#' from values. A missing required field
 // or an unknown set name stops with a message that says what is wrong. layout.js (the resume) and portfolio/deck.js
 // (the deck) use it; the figure script (generic_figs.py) reads the same files in Python.
@@ -24,7 +24,7 @@ function clean(name, t) {
 
 function load() {
   const base = require("./themes.json");
-  const user = process.env.RESUME_THEME_FILE ? JSON.parse(fs.readFileSync(process.env.RESUME_THEME_FILE, "utf-8")) : {};
+  const user = process.env.OFFEROWL_THEME_FILE ? JSON.parse(fs.readFileSync(process.env.OFFEROWL_THEME_FILE, "utf-8")) : {};
   const all = {};
   for (const [k, v] of Object.entries({ ...base, ...user })) if (!k.startsWith("_")) all[k] = clean(k, v);
   return all;
@@ -37,4 +37,4 @@ function theme(name) {
   return THEMES[name];
 }
 
-module.exports = { THEMES, theme, fromFile: !!process.env.RESUME_THEME_FILE };
+module.exports = { THEMES, theme, fromFile: !!process.env.OFFEROWL_THEME_FILE };

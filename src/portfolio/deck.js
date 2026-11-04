@@ -183,16 +183,16 @@ const glyphsOf = body => {
   return require("./draw").glyphTable([...chars]);
 };
 
-// A color set from a theme file (RESUME_THEME_FILE, the same file the resume's layout.js reads). Its colors override the theme.css
+// A color set from a theme file (OFFEROWL_THEME_FILE, the same file the resume's layout.js reads). Its colors override the theme.css
 // variables. The mapping is the same pair list that the resume and the deck keep in step (nameFill is --navy, acc2 is --blue, band
 // is --band, rule is --rule, key is --key). --deep is the name-cell color made a little darker. Without a theme file this
 // returns an empty string, so the default output stays byte-identical.
 function themeFileCss(name) {
-  // With a set name (the theme setting of the generic deck) use that set. Without a name, use RESUME_THEME or navy, but only when a
+  // With a set name (the theme setting of the generic deck) use that set. Without a name, use OFFEROWL_THEME or navy, but only when a
   // theme file exists. With neither a name nor a file, return an empty string.
-  if (!name && !process.env.RESUME_THEME_FILE) return "";
-  if (name === "navy" && !process.env.RESUME_THEME_FILE) return "";   // the built-in navy is theme.css as it is, with hand-picked pale steps
-  const t = require("../theme_load").theme(name || process.env.RESUME_THEME || "navy");
+  if (!name && !process.env.OFFEROWL_THEME_FILE) return "";
+  if (name === "navy" && !process.env.OFFEROWL_THEME_FILE) return "";   // the built-in navy is theme.css as it is, with hand-picked pale steps
+  const t = require("../theme_load").theme(name || process.env.OFFEROWL_THEME || "navy");
   const dark = hex => "#" + [0, 2, 4].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.75).toString(16).padStart(2, "0")).join("");
   // Pale steps mixed toward white (--b2, --b3 and --b4 are pale steps of the accent color, --paper is the figure frame background)
   const tint = (hex, k) => "#" + [0, 2, 4].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, "0")).join("");
@@ -224,7 +224,7 @@ class Deck {
       s.html + (s.meta.rail || "") + (s.meta.nofoot ? "" : `<div class="foot"><span>${esc(tr(this.footer))}${BL.on ? `<b class="bv">${BL.T.footer[LANG === "en" ? "en" : "ko"]}</b>` : ""}${s.meta.footnote ? "   " + esc(tr(s.meta.footnote)) : ""}</span>` +
         `<span class="n">${i + 1} / ${n}</span></div>`) +
       `</section>`).join("\n");
-    // The blind edition (RESUME_BLIND=1) masks matching text run by run (src/blind.json: customer names and the like). Attributes
+    // The blind edition (OFFEROWL_BLIND=1) masks matching text run by run (src/blind.json: customer names and the like). Attributes
     // inside tags (picture paths, links) are left alone.
     if (BL.on) body = blindHtml(body);
     const html = `<!doctype html><html lang="${this.lang}"><head><meta charset="utf-8"><title>${esc(tr(this.title))}</title>` +

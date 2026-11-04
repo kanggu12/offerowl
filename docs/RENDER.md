@@ -121,7 +121,7 @@ version is read from the folder named after it next to the program.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `OFFEROWL_RENDERER` (older `RESUME_RENDERER`) | `html` or `container` | `container` |
+| `OFFEROWL_RENDERER` (older `OFFEROWL_RENDERER`) | `html` or `container` | `container` |
 | `OFFEROWL_BROWSER` | the browser to use | the search order above |
 | `OFFEROWL_FONT_DIRS` | more font folders, separated like PATH | none |
 | `OFFEROWL_KEEP_HTML` | `1` keeps the HTML page next to the PDF (`render.py docx`) for a look in a browser | off |

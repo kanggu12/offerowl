@@ -56,7 +56,7 @@ function build(profilePath, cfg = {}) {
   const P = prof.person, S = prof.summary || {};
   const W = L.CONTENT_W, ch = [];                                        // body width, the document's paragraphs
   L.setFont("Pretendard");                                               // the resume's body font
-  L.setTheme(cfg.theme || "navy");                                       // theme (RESUME_THEME, RESUME_THEME_FILE win)
+  L.setTheme(cfg.theme || "navy");                                       // theme (OFFEROWL_THEME, OFFEROWL_THEME_FILE win)
   L.setLangKo(lang === "ko");
   // Names: the English edition puts the English name first, the Korean edition the Korean name
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];

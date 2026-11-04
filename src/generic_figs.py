@@ -47,10 +47,10 @@ def hex_rgb(h):
 
 def theme_navy():
     """The bar color: the theme's name-cell color, or a darker theme color when that one is light (light bars got light text)"""
-    name = os.environ.get("RESUME_THEME") or os.environ.get("GENERIC_THEME") or "navy"  # the theme the build uses
+    name = os.environ.get("OFFEROWL_THEME") or os.environ.get("GENERIC_THEME") or "navy"  # the theme the build uses
     themes = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # built-in themes
-    if os.environ.get("RESUME_THEME_FILE"):  # a user's theme file adds to or overrides the built-in ones
-        themes.update(json.loads(pathlib.Path(os.environ["RESUME_THEME_FILE"]).read_text(encoding="utf-8")))
+    if os.environ.get("OFFEROWL_THEME_FILE"):  # a user's theme file adds to or overrides the built-in ones
+        themes.update(json.loads(pathlib.Path(os.environ["OFFEROWL_THEME_FILE"]).read_text(encoding="utf-8")))
     elif name == "navy":  # the built-in navy keeps the colors above exactly
         return NAVY
     t = themes.get(name)

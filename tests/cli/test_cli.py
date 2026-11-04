@@ -1,4 +1,4 @@
-"""Smoke tests of the `offerowl` command: help, the llm listing, init (dry and real), and the programs that arrive in later phases.
+"""Smoke tests of the `offerowl` command: help, the llm listing, init (dry and real), and the separate programs.
 
 Run: python3 -m unittest discover -s tests/cli -v
 """
@@ -79,10 +79,6 @@ class LlmCommandTest(unittest.TestCase):
         self.assertEqual([name for mark, name in rows if mark == "*"], ["none"])  # exactly one mark, on none
         self.assertIn("In use: none (set by OFFEROWL_LLM)", r.stdout)
 
-    def test_llm_says_when_the_old_name_chose_the_backend(self):
-        r = run_launcher("llm", env=clean_env(RESUME_LLM="none", OFFEROWL_LANG="en"))
-        self.assertIn("In use: none (set by the old name RESUME_LLM)", r.stdout)
-
     def test_llm_without_any_setting_still_names_a_backend(self):
         # Whatever this machine has, one row is marked and the reason is the default order.
         r = run_launcher("llm", env=clean_env(OFFEROWL_LANG="en"))
@@ -158,9 +154,9 @@ class LaterPhaseProgramsTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
-    def test_missing_programs_say_not_installed_yet(self):
+    def test_missing_programs_say_not_installed(self):
         for name, path in (("cover", "src/cover.py"), ("interview", "src/interview/cli.py"), ("panel", "apps/panel/server.py")):
-            for lang, words in (("en", "not installed yet"), ("ko", "아직 설치되지 않았다")):
+            for lang, words in (("en", "not installed"), ("ko", "설치되지 않았다")):
                 r = run_launcher(name, env=clean_env(OFFEROWL_LANG=lang), root=self.root)
                 self.assertEqual(r.returncode, 3, (name, r.stderr))  # the code for "not there yet"
                 self.assertIn(words, r.stderr)
@@ -168,7 +164,7 @@ class LaterPhaseProgramsTest(unittest.TestCase):
 
     def test_help_marks_the_missing_programs(self):
         r = run_launcher("--help", env=clean_env(OFFEROWL_LANG="en"), root=self.root)
-        marked = [line.split()[0] for line in r.stdout.splitlines() if "(not installed yet)" in line]
+        marked = [line.split()[0] for line in r.stdout.splitlines() if "(not installed)" in line]
         self.assertEqual(marked, ["cover", "interview", "panel", "api", "doctor"])  # the copy holds none of the component programs
 
     def test_installed_programs_get_their_arguments_cwd_and_exit_code(self):

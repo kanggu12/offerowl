@@ -150,7 +150,7 @@ RENDERERS = ("container", "html")  # the two ways to typeset: the render contain
 
 
 def renderer() -> str:
-    """The renderer in use: OFFEROWL_RENDERER (or the older RESUME_RENDERER), `container` when unset. An unknown value
+    """The renderer in use: OFFEROWL_RENDERER (or the older OFFEROWL_RENDERER), `container` when unset. An unknown value
     stops with a message instead of falling back, so a typo never silently picks the other renderer"""
     value = llm.setting("RENDERER", "container").strip().lower() or "container"  # an empty value means the default
     if value not in RENDERERS:

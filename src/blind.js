@@ -1,13 +1,13 @@
-// Blind edition for LinkedIn attachments. With RESUME_BLIND=1, text that matches the mask patterns of src/blind.json is
+// Blind edition for LinkedIn attachments. With OFFEROWL_BLIND=1, text that matches the mask patterns of src/blind.json is
 // covered by a bar of the original width (mask_fill color, dark red). The text is never replaced by other words, only
 // covered. save.js calls this for each text run of the docx, and deck.js for each text node of the HTML and SVG. The
 // table and the principles are in the header comment of blind.json.
 const T = require("./blind.json");
 const M = require("./blind_metrics.json");
-const on = process.env.RESUME_BLIND === "1";
+const on = process.env.OFFEROWL_BLIND === "1";
 // The resume layout (layout.js) does not know the document language (the Korean and the English base editions both call
-// setLangKo(true)), so the English entry script passes RESUME_BLIND_LANG=en.
-const lang = process.env.RESUME_BLIND_LANG === "en" ? "en" : "ko";
+// setLangKo(true)), so the English entry script passes OFFEROWL_BLIND_LANG=en.
+const lang = process.env.OFFEROWL_BLIND_LANG === "en" ? "en" : "ko";
 const RE = new RegExp(T.mask.map(p => "(?:" + p + ")").join("|"), "g");
 const WHOLE = (T.mask_whole || []).map(p => new RegExp("^(?:" + p + ")$"));
 

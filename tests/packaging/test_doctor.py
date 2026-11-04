@@ -38,7 +38,7 @@ def fake_bin(folder: pathlib.Path, **programs: str) -> pathlib.Path:
 
 def env_with(path: pathlib.Path, **extra: str):
     """Patch the environment: no OFFEROWL_ settings, PATH is only `path`, the data folder is a throwaway one"""
-    base = {k: v for k, v in os.environ.items() if not k.startswith(("OFFEROWL_", "RESUME_"))}
+    base = {k: v for k, v in os.environ.items() if not k.startswith("OFFEROWL_")}
     base.update(PATH=str(path), OFFEROWL_LANG="en", **extra)
     return mock.patch.dict(os.environ, base, clear=True)
 
