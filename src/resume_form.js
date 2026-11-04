@@ -1,4 +1,3 @@
-// The name does not start with build_ on purpose: build_*.js files are document scripts that a pipeline may smoke-run without arguments.
 // A career-description resume from one profile file (docs/profile.schema.md, "Profile fields").
 // It uses the layout functions of layout.js, the themes and the job's two-layer options, and it draws these
 // parts: overview timeline and hierarchy figures, overview cards, selected project cards, a career summary with logos,
@@ -62,9 +61,7 @@ function build(profilePath, cfg = {}) {
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
   // Footer: name and page number only (a document-kind word is not repeated on every page).
   // The Korean edition adds the English name after the Korean one; the English edition shows the English name alone.
-  // cfg.footerLabel keeps the older footer (a label left, the page right) for editions already submitted with it
-  if (cfg.footerLabel) L.setFooterLabel(cfg.footerLabel);
-  else L.setFooterName(N1, lang === "ko" ? N2 || null : null);
+  L.setFooterName(N1, lang === "ko" ? N2 || null : null);
   const out = cfg.out || path.basename(profilePath, ".json");            // output name (figure and tile names too)
   const figDir = path.join(__dirname, "..", "output", "_figures");   // overview_figures.py writes here before the build
   const fig = kind => path.join(figDir, `${out}_${kind}${lang === "en" ? "_en" : ""}.png`);

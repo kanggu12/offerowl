@@ -25,9 +25,8 @@ const AUTOSPACE = '<w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/>';
 // suppresses the automatic spacing in both renderers. Measured at 300dpi, the gap
 // falls from 14px to 6px, which is the glyph's own sidebearing.
 // U+2060 is used rather than U+200B because it carries no break opportunity.
-// Wording was reworked wherever it could be; what is left is certification names
-// and phrases that a checker requires verbatim. A checker that matches text has to
-// strip U+2060 first, so the invisible character cannot hide a banned term.
+// A checker that matches text in a DOCX has to strip U+2060 first, so the invisible
+// character cannot hide a banned term.
 const WJ = "\u2060";
 // Particles after Latin words are written attached to them, so the joiner is also put between a Latin letter or a
 // closing bracket and the Hangul that follows. Without it the PDF showed a gap between a Latin word and its particle
@@ -50,7 +49,7 @@ function withAutoSpace(pPrInner) {
     : pPrInner.slice(0, m.index) + AUTOSPACE + pPrInner.slice(m.index);
 }
 
-// Blind edition for LinkedIn attachments (OFFEROWL_BLIND=1). Text that matches the mask patterns of src/blind.json is
+// Blind edition, for a copy to show in public (OFFEROWL_BLIND=1). Text that matches the mask patterns of src/blind.json is
 // replaced by square glyphs, and that run gets a background (w:shd) in the mask_fill color, so it reads as a solid bar.
 // The original characters remain neither in the docx nor in the PDF text layer. When a run is split, the original run
 // properties (w:rPr) carry over to each piece.
@@ -114,8 +113,8 @@ function maskRuns(xml) {
 // Page number fields. The docx package writes PAGE and NUMPAGES as one run holding begin, instruction, separate and end
 // with no result text, and LibreOffice then draws the number in the document default (9pt, near black) instead of the
 // run's 7pt grey. Writing the field the way Word does, one run per part with a result run between separate and end,
-// keeps the formatting (in LibreOffice only this form worked). Applied only to plain editions and editions with the
-// name footer (the fieldResults option), so earlier editions keep their footers.
+// keeps the formatting (in LibreOffice only this form worked). Applied to documents with the name footer (the
+// fieldResults option).
 function splitFieldRuns(xml) {
   // One run at a time: a pattern spanning runs picked up the previous run's formatting.
   return xml.replace(/<w:r>((?:(?!<\/w:r>)[\s\S])*)<\/w:r>/g, (whole, inner) => {
@@ -145,5 +144,4 @@ async function save(doc, outPath, o = {}) {
   fs.writeFileSync(outPath, await zip.generateAsync({ type: "nodebuffer" }));
   console.log("written");
 }
-// joinDigitHangul is exported for tests that check the difference between frozen and new editions
-module.exports = { save, joinDigitHangul };
+module.exports = { save };

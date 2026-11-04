@@ -90,15 +90,14 @@ const BLIND_CSS = lang => `
 
 const ROOT = path.join(__dirname, "..", "..");
 // A person's screen captures and logos stay outside the repository. run.sh mounts them at /resume-assets.
-const ASSETS = fs.existsSync("/resume-assets") ? "/resume-assets" : path.join(ROOT, "..", "resume-assets");
+const ASSETS = fs.existsSync("/resume-assets") ? "/resume-assets" : (process.env.OFFEROWL_ASSETS || path.join(ROOT, "assets"));
 
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 // rich() below turns ==phrase== into a yellow highlight (the same notation as the resume) and **text** into bold. In the English
 // edition the whole sentence goes through the table first and the notation is expanded afterwards (i18n.js).
 const { tr, LANG, HANGUL, fragment } = require("./i18n");
-// A hyphenated word (SD-WAN, Scale-out) is wrapped into one nowrap unit so that a line never breaks after its hyphen. In a Korean
-// card, 'SD-WAN' used to split into 'SD-' at the end of a line and 'WAN' on the next.
-// A command-line option (--user) gets the same treatment: 'systemctl --user' used to split into '--' and 'user'.
+// A hyphenated word (CI-CD, Scale-out) is wrapped into one nowrap unit so that a line never breaks after its hyphen.
+// A command-line option (--user) gets the same treatment, so it never splits into '--' and 'user'.
 const nobreak = t => t.replace(/(^|[^\w&#;-])([A-Za-z0-9]+(?:-[A-Za-z0-9]+)+)(?=$|[^\w-])/g, '$1<span class="nw">$2</span>')
   .replace(/(^|[\s(])(--?[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)(?=$|[^\w-])/g, '$1<span class="nw">$2</span>');
 // The house style puts a space between a Latin word and the Korean particle (josa) that follows it. If the line broke at that
@@ -231,31 +230,6 @@ class Deck {
       `</head><body>${body}<pre id="probe-out"></pre><script>window.GLYPHS = ${JSON.stringify(glyphsOf(body))};</script>${BL.on ? `<script>${BLIND_JS}</script>` : ""}<script>${PROBE}</script></body></html>`;
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, html);
-    // check_render.py expects a list of the labels the layout drew. Slides have no tab labels, so both lists are empty.
-    const stem = outPath.replace(/\.html$/, "");
-    fs.writeFileSync(stem + ".labels.json", "[]");
-    fs.writeFileSync(stem + ".labels-tab.json", "[]");
-    // A project that spans several slides carries the same title (the project name) on each of them (deck_structure.js). The
-    // repetition is intended, so the texts listed in <name>.repeat.json are exempt from the text-reuse check (a run of six words used
-    // twice). A part marker such as (1/2) is cut from the title, and only texts that occur at least twice are listed.
-    // The role, context and stack line (pmeta) repeats word for word on the following slides too, so it is listed as well.
-    const plain = s => s.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
-      .replace(/\s+/g, " ").trim();
-    // The part marker (1/2) is attached to the large title, and the grey one-line introduction (t2) is the same on every slide. The
-    // title is listed without (1/2). The introduction and the pmeta right after it are listed as one joined piece, since a six-word
-    // run across the end of the introduction and the start of pmeta is an intended repeat too.
-    const titleCount = {};
-    for (const s of this.slides) {
-      const m = s.html.match(/<h1>([\s\S]*?)<\/h1>/);
-      const pm = s.html.match(/<div class="pmeta">([\s\S]*?)<\/div>/);
-      const t2 = m && (m[1].match(/<span class="t2">([\s\S]*?)<\/span>/) || [])[1];
-      // The prose-check view (.prose-only) hides the labels in pmeta (for example the bold role label), so the text is listed without
-      // the labels.
-      const parts = [m && plain(m[1].replace(/<span class="t2">[\s\S]*?<\/span>/g, "")).replace(/\s*\(\d+\/\d+\)$/, ""),
-        [t2 && plain(t2), pm && plain(pm[1].replace(/<b>[\s\S]*?<\/b>/g, " "))].filter(Boolean).join(" ")];
-      for (const x of parts) if (x) titleCount[x] = (titleCount[x] || 0) + 1;
-    }
-    fs.writeFileSync(stem + ".repeat.json", JSON.stringify(Object.keys(titleCount).filter(t => titleCount[t] > 1)));
     return n;
   }
 }
@@ -319,9 +293,9 @@ const PROBE = String.raw`
       if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)
         rec.issues.push("overflows its box: " + name(e) + " '" + txt(e) + "' (" + (e.scrollHeight - e.clientHeight) + "px)");
     });
-    // Overlapping and covered HTML text. A list that ran out of its box and under a picture used to pass: the overflow check did not
-    // measure that list and the figure checks do not see HTML text. Adding box names would only move the problem to the next new box,
-    // so collect a rectangle for each text line, then check whether they overlap and whether another element sits on top of them
+    // Overlapping and covered HTML text. The overflow check measures named boxes and the figure checks do not see HTML text, so a
+    // list that runs out of its box and under a picture would pass both. Adding box names would only move the problem to the next
+    // new box, so collect a rectangle for each text line, then check whether they overlap and whether another element sits on top of them
     const lines = [];
     const tw2 = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
     for (let t = tw2.nextNode(); t; t = tw2.nextNode()) {
@@ -962,7 +936,7 @@ const PROBE = String.raw`
           if (!kids && !icons.length && home.tag !== "polygon") lines.forEach(L => {
             if (!L.every(u => u.anchor === "middle")) return;
             // A line made only of blind edition masking bars (■) is not text. The bar font's ink bottom differs from the text baseline, so it reads as a separate line.
-            // The centering of the same text is measured in the original edition
+            // The centering of the same text is measured in the edition without the bars
             if (L.every(u => /^■+$/.test(u.s))) return;
             const dx = (Math.min(...L.map(u => u.ink[0])) + Math.max(...L.map(u => u.ink[2]))) / 2 - (ix0 + ix1) / 2;
             if (Math.abs(dx) > OFF_H) add("text off center horizontally", "'" + L.map(u => u.s).join(" ").slice(0, 30) + "' ink center is " + Math.abs(dx).toFixed(2) + "px " + (dx > 0 ? "right of" : "left of") + " the box center");

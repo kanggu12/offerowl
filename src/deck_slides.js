@@ -1,5 +1,4 @@
 // The portfolio (16:9 deck) from one profile file. It draws slides from data with one theme (portfolio/theme.css), slide frame (Deck, h) and drawing parts (portfolio/draw.js).
-// The name does not start with build_ on purpose (build_*.js files are document scripts that a pipeline may smoke-run).
 //   node src/deck_slides.js <profile.json> [job.json]   -> output/<out>_deck.html (resume.py prints it to PDF with chromium)
 // Two layouts:
 //   default            cover, career overview, one slide per project with a figure, end (the layout the self-test pins)
@@ -58,7 +57,7 @@ function timeline(roles, edu, W = 1200) {
   if (!items.length) return "";                      // no dated roles or schools: no timeline
   const y0 = Math.floor(Math.min(...items.map(i => i.a))), y1 = Math.ceil(Math.max(...items.map(i => i.b)));   // whole years around every bar
   const L = 20, R = W - 20, X = t => L + (R - L) * (t - y0) / Math.max(1, y1 - y0);   // year to x, with 20 px margins
-  // Height stays under MAXH (four roles and a school once pushed the cover into the footer); text never goes under 10px
+  // Height stays under MAXH, so the path cannot push the cover into the footer; text never goes under 10px
   const MAXH = 170, top = 26, rowH = Math.max(18, Math.min(34, (MAXH - top - 6) / items.length - 6)), Ht = top + items.length * (rowH + 6) + 6;
   if (Ht > MAXH && items.some(i => i.on === "var(--navy)")) return timeline(roles, [], W);   // too many rows for the cover: roles only
   const fs_ = Math.max(10, Math.min(13, rowH * 0.55));   // label size follows the row, 10 to 13 px
@@ -252,7 +251,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
   const deck = new Deck({ title: P.name + " Portfolio", footer: N1 + "  " + (lang === "en" ? "Portfolio" : "포트폴리오"),   // the browser tab title and the footer line
     theme: cfg.theme, lang,                          // a theme file can recolor the deck
-    // A person's text cannot be tuned by hand here, so the browser balances line ends (no one-word last lines).
+    // The browser balances line ends, so a person's text leaves no one-word last lines.
     // A card head that wraps keeps its number badge on the first line (centered on the whole head it sat 9 px low, the probe's badge check)
     css: "p, li, .lede, .card p { text-wrap: pretty; } .card h3 { align-items: flex-start; } .card h3 .mk { margin-top: 1px; }" });
   const eyebrow = (html, label) => html.replace("<!--EYEBROW-->", `<div class="eyebrow"><span>${esc(label)}</span></div>`);   // fills the eyebrow slot h.sec leaves in a title
@@ -314,7 +313,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     // The job's focus categories first, then the rest in profile order
     const skillRows = [...focusS.map(f => sk.find(x => x.category === f)).filter(Boolean), ...sk.filter(x => !focusS.includes(x.category))];
     // A line budget for the company cards: at most six projects per company, fewer until heads, projects and 'more' lines fit
-    // eighteen lines (five companies with many projects overflowed the slide)
+    // eighteen lines (more would overflow the slide)
     const listed = r => ordered(r.projects).filter(p => p.deck !== false);
     let cap = 6;                                     // projects shown per company
     const lines = c => roles.reduce((a, r) => a + 1 + Math.min(c, listed(r).length) + (listed(r).length > c ? 1 : 0), 0);   // lines the cards take at a cap: a head, the projects, a 'more' line
@@ -401,7 +400,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
       const { C, D, Svg } = require("./portfolio/draw");   // the deck's colors, parts and canvas
       const w = 620, rh = 50, gap = 8, ht = layerRows.length * (rh + gap) - gap, sv = new Svg(w, ht);   // canvas for the left column
       layerRows.forEach(([name, tech, where], i) => {   // one row per layer
-        // Lighter at the top, navy at the bottom, as on the reference career slide
+        // Lighter at the top, navy at the bottom
         const y = i * (rh + gap), shade = [C.n3, C.n2, C.n2, C.navy, C.navy, C.navy][Math.min(5, Math.round(i * 5 / Math.max(1, layerRows.length - 1)))];
         // The name cell, its text fitted to the cell
         sv.add(D.box(0, y, 200, rh, { fill: shade, stroke: shade, title: CH.fit(name, 13, true, 180, CUT, "layer name"), color: C.white, align: "left", size: 13 }));
@@ -435,7 +434,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
         let main = figs[0], side = null;             // the first figure is the main one
         let rest = figs.slice(1);                    // the figures left to place
         // A short main figure (under about 60% of its frame) and the next figure share the main frame as panels when both fit there:
-        // a lone strip in a tall frame reads as empty (the reference main figures are full multi-panel frames)
+        // a lone strip in a tall frame reads as empty
         if (rest.length && main.type !== "panels" && CH.DRAW[toLib(main).type] && CH.DRAW[toLib(rest[0]).type] && naturalH(toLib(main), MAIN[0]) < MAIN[1] * 0.6) {
           const pack = autoPanels([main, rest[0]]), trial = [];   // the two as panels
           CH.render(pack, MAIN[0], MAIN[1], trial, { lang });   // drawn once to see that nothing is cut

@@ -231,7 +231,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
         if not fits(X(a), X(b), name, sub):
             above.add(id(it))
     # Row geometry: the career row at 32 when labels sit above it (14 otherwise), 8 between row blocks,
-    # the axis 12 below the last row and 18 for the year labels (career 32, study 72, service 112, height 162 on the reference)
+    # the axis 12 below the last row and 18 for the year labels (career 32, study 72, service 112, height 162 with all three)
     top = 32 if above else 14
     blocks, y = [], top
     for key, lay, n, h in (("career", role_l, nr, LH_C), ("edu", edu_l, ne, LH_E), ("svc", svc_l, ns, LH_S)):
