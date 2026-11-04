@@ -959,12 +959,12 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
         if value and (overwrite or not obj.get(key)):  # a value, and a field that is empty or may be replaced
             obj[key] = value  # write it
 
-    def link(at, es, form=False):  # record the evidence of a text that survives in every language
+    def link(at, es, form=False, part=None):  # record the evidence of a text that survives in every language
         if dr.ok(es):  # only texts that survive in every language are linked
             for l in L:  # one link per language
                 txt = es[l]["text"].replace("==", "")  # the text without marks, as the check finds it again
                 links.append({"at": at, "lang": l, "text": sentence_form(txt, l, st) if form else txt, "ev": es[l]["ev"],  # where, language, text, ids and names
-                              "names": es[l]["names"], **({"frame": True} if es[l]["frame"] else {})})
+                              "names": es[l]["names"], **({"frame": True} if es[l]["frame"] else {}), **({"part": part} if part else {})})  # an item's sentence says what it is: the deck's cards read it
 
     if "items" in res:  # work-history items and company lines
         items, descs = res["items"]  # the items and the company lines
@@ -984,8 +984,9 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
             chosen[it["project"]] = {"role": it["role"], "title": dr.pair(it["title"]), "short": dr.pair(it["short"]),  # the new fields of the project
                                      "summary": {l: one_mark(joined([s[l]["text"] for s in sents], l, st)) for l in L}}
             link(f"project.{it['project']}.title", it["title"])  # the title's evidence
-            for s in sents:  # each surviving sentence
-                link(f"project.{it['project']}.summary", s, form=True)  # linked as printed
+            for s in it["sentences"]:  # each sentence
+                if dr.ok(s["entries"]):  # that survives
+                    link(f"project.{it['project']}.summary", s["entries"], form=True, part=s["part"])  # linked as printed
         res["_trimmed"] = trimmed  # the record says which items gave way
         for ri, r in enumerate(C.as_list(new.get("roles")), 1):  # write into the roles and projects
             rk = role_key(r, ri)  # the role's key

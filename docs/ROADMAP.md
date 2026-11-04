@@ -12,7 +12,7 @@ What is there, and what comes next. Plans change, and this page follows them. To
 | Portfolio deck, 16:9, with a library of figures drawn from data | Works |
 | Cover letter from the posting's duties | Works |
 | Interview kit: question map, scripts, audits, search, practice, cue cards | Works |
-| Panel: first run, three panes, evidence on click, job fit, tracker | Works; measured in 30 states at 3 window sizes, light and dark, Korean and English |
+| Panel: first run, three panes, the resume written from your facts, evidence on click, editing on the canvas, job fit, tracker | Works; measured in 32 states at 3 window sizes, light and dark, Korean and English |
 | Drafting with a fact check, claim strength and style packs | Works |
 | JSON Resume in and out | Works |
 | Ways to run: the app, a container, a Helm chart, a Python package | Works; the app needs no Docker |
@@ -28,6 +28,7 @@ What is there, and what comes next. Plans change, and this page follows them. To
 - More resume forms and deck themes.
 - Denser figures: the drafting step leans on pipelines and before-and-after, where a person also draws clusters, zoned
   architectures and measured charts.
+- Slide text of its own: stat tiles, focus columns and a career path on the cover, which a person writes by hand today.
 - A one-page brief, a plain version for applicant tracking systems, a LinkedIn "About" text and a static personal site.
 - PPTX export of the deck.
 

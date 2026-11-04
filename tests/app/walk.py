@@ -329,6 +329,14 @@ def main() -> int:  # 0 only when nothing was found
             w.wait("((sentenceOf(UI.sel) || {}).text || '').startsWith('Moved the service and cut 97%') && sentenceOf(UI.sel).state === 'unsupported'", 20)  # checked: the evidence has no such number
             w.api("/api/v1/undo", {})  # back
             w.wait("(sentenceOf(UI.sel) || {}).state === 'ok'", 20)  # one undo step
+
+            # ---- the deck: the offer to draw its figures, then the drawing
+            page.evaluate("UI.sel = null; UI.doc = 'deck'; UI.mode = 'live'; render()"); w.settle()  # the deck's tab
+            w.shoot("documents_deck_offer")  # the band that offers the figures, and says what it sends
+            page.evaluate("drawFigures(edition().id)"); w.settle()  # started
+            w.wait("task('figures:' + edition().id).state && task('figures:' + edition().id).state !== 'running'", 90)  # the stand-in answers at once
+            w.settle(800)  # the band goes
+            w.shoot("documents_deck_drawn")  # the deck's tab once its figures are in the draft
             browser.close()  # the browser ends before the panel
     finally:  # always, even after a failure
         srv.terminate()  # the panel stops

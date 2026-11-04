@@ -100,6 +100,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/build` | `{job, lang, theme, maxPages, cover}` | The typeset PDFs and their page pictures (task `build:<job>`; renders in the container for now) |
 | `/api/v1/jobs/export` | `{job, lang}` | Copies the PDFs to the Desktop. Refused with `unsupported:<n>` while a sentence has no evidence |
 | `/api/v1/jobs/write` | `{job, lang}` | Starts task `write:<job>`: the agent writes the resume's sentences from the evidence, for the job's posting, or for no job with `-general`. Every sentence cites its evidence, and locked sentences keep their words |
+| `/api/v1/jobs/figures` | `{job, lang}` | Starts task `figures:<job>`: the agent draws figures for each printed project from its evidence. Every number and name is checked, and a figure that fails twice is left out. Refused with `needs_draft` before the resume is written |
 | `/api/v1/jobs/lock` | `{job, lang}` | Freezes what was submitted: exact copies and their hashes. Refused like the export |
 | `/api/v1/jobs/remove` | `{job}` | Takes the job off the board (undoable) |
 | `/api/v1/tracker/edit` | `{job, stage, date, next, result, company, role}` | A card moved or edited |

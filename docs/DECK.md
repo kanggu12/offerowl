@@ -1,13 +1,16 @@
 # The portfolio deck
 
-The deck is a 16:9 portfolio built from the same profile as the resume. With the job setting `"deck": "chapters"` it takes
-the chapter structure:
+The deck is a 16:9 portfolio built from the same profile as the resume. With the job setting `"deck": "chapters"`, which the panel sets once a
+resume draft exists, it takes the chapter structure:
 
 - a cover with stat tiles, a career path and focus columns;
 - contents, and a career-at-a-glance slide;
 - a divider per chapter, and one slide per project (or several, see [Spreads](#spreads)) with a breadcrumb, the client's
   logo, a role, context and stack line, scale chips, a lede, figures and numbered cards;
 - a side rail on every inner slide, and an end slide.
+
+In the panel a project's slide comes from its drafted sentences: what the person was responsible for on top, what they did and what came of it
+as cards. **Draw the figures** then runs the figure drafting step on the projects the resume prints.
 
 A chapter is a company, or a chapter of another kind, such as research (see [Chapters that are not companies](#chapters-that-are-not-companies)).
 The resume's layout, theme and drawing parts are shared (`src/portfolio/`). This page covers:
@@ -34,7 +37,7 @@ A project's figures are `figure` plus `figures` (or, on a spread, each page's ow
 - **The side figure.** The second figure goes to the right column when it is a side type (`pipeline`, `bars`, `metric`,
   `columns`, `trend`, `phases`, `cluster`) and draws there without losing any text. Otherwise it joins the main figure as a panel.
 - **Three or four figures** become one main composite (`1+2` or `2x2`).
-- **Older types.** The template types `flow`, `compare` and `layers` are older. `compare` and `flow` join a composite as
+- **Simple types.** The template types `flow`, `compare` and `layers` are the simple ones. `compare` and `flow` join a composite as
   `metric` and `pipeline`. A `layers` figure that cannot be placed is reported, never dropped without a word.
 - **Card numbers.** A card may carry a number, `[head, text, 1]` or `{ head, text, mark: 1 }`. A panel, a zone, a node or a
   before/after side with the same `mark` shows the same badge, so a reader can match a card to the part of the figure it explains.

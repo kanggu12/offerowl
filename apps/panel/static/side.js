@@ -138,7 +138,7 @@ function inspHistory() {                                                        
 function undoLabel(l) {                                                             // an undo step in words
   const L = { undo_keep: "Kept {title}", undo_drop: "Dropped {title}", undo_edit: "Edited {title}", undo_reset: "Put back {title}", undo_keep_all: "Kept {n} facts",
     undo_typed: "Added {title}", undo_details: "Typed in your details", undo_remove_material: "Removed a file", undo_add_material: "Added files",
-    undo_add_job: "Added the job {company}", undo_analysis: "Ordered the resume for a job", undo_draft: "Wrote the resume", undo_board: "Changed the card of {company}", undo_lock: "Locked the submitted copies",
+    undo_add_job: "Added the job {company}", undo_analysis: "Ordered the resume for a job", undo_draft: "Wrote the resume", undo_figures: "Drew the deck's figures", undo_board: "Changed the card of {company}", undo_lock: "Locked the submitted copies",
     undo_sentence: "Changed a sentence", undo_lock_sentence: "Locked a sentence", undo_unlock_sentence: "Unlocked a sentence", undo_reminder: "Changed a reminder of {company}" };
   return t(L[(l || {}).code] || "A change", { title: (l || {}).title || "", n: (l || {}).n || 0, company: (l || {}).company || "" });  // with its names
 }

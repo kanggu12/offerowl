@@ -180,7 +180,7 @@ function jobDetail(j) {                                                         
     h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
       h("button", { class: "btn quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));
 }
-const STEP_WORDS = { queued: "Starting", writing_resume: "Writing the resume from your evidence", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
+const STEP_WORDS = { queued: "Starting", writing_resume: "Writing the resume from your evidence", drawing_figures: "Drawing the figures from your evidence", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
   typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", typesetting_cover: "Typesetting the cover letter", interview_kit: "Making the interview questions" };
 function tailorJob(jid) {                                                           // one action for all three documents
   return act("/api/v1/jobs/tailor", { job: jid, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover, typeset: UI.typeset && !S.engine });

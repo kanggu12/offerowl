@@ -314,13 +314,20 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     const skillRows = [...focusS.map(f => sk.find(x => x.category === f)).filter(Boolean), ...sk.filter(x => !focusS.includes(x.category))];
     // A line budget for the company cards: at most six projects per company, fewer until heads, projects and 'more' lines fit
     // eighteen lines (more would overflow the slide)
-    const listed = r => ordered(r.projects).filter(p => p.deck !== false);
+    const listed = r => ordered(r.projects).filter(p => p.deck !== false && p.resume !== false);   // what the slide says is on the resume
     let cap = 6;                                     // projects shown per company
-    const lines = c => roles.reduce((a, r) => a + 1 + Math.min(c, listed(r).length) + (listed(r).length > c ? 1 : 0), 0);   // lines the cards take at a cap: a head, the projects, a 'more' line
+    // How a project is said on the card: its whole summary, its first sentence, or its title alone. Long summaries overflowed the cards
+    let said = p => String(p.summary || "").replace(/==/g, "");
+    const firstOf = p => (String(p.summary || "").replace(/==/g, "").match(/^.*?[.!?](?=\s|$)/) || [String(p.summary || "").replace(/==/g, "")])[0];
+    const cols = lang === "en" ? 96 : 62;            // characters a line of the left column holds, by the edition's script
+    const height = (p, c) => Math.max(1, Math.ceil((String(p.title).length + c(p).length + 2) / cols));   // lines one project takes
+    const lines = c => roles.reduce((a, r) => a + 1 + listed(r).slice(0, c).reduce((b, p) => b + height(p, said), 0) + (listed(r).length > c ? 1 : 0), 0);   // lines the cards take at a cap: a head, the projects, a 'more' line
     while (cap > 1 && lines(cap) > 18) cap--;        // lower the cap until eighteen lines fit
+    if (lines(cap) > 18) said = firstOf;             // still too long: the first sentence of each
+    if (lines(cap) > 18) said = () => "";            // still too long: the titles alone
     const items = r => {                             // the lines of one company's card
       const ps = listed(r);                          // its deck projects in the job's order
-      const shown = ps.slice(0, cap).map(p => `**${p.title}** ${String(p.summary || "").replace(/==/g, "")}`);   // each a bold title and its summary, highlight marks removed
+      const shown = ps.slice(0, cap).map(p => `**${p.title}** ${said(p)}`.trim());   // each a bold title and what fits of its summary, highlight marks removed
       return ps.length > cap ? [...shown, lang === "en" ? `+${ps.length - cap} ${L.more}` : `그 밖의 ${ps.length - cap}${L.more}`] : shown;   // a count of the rest in the edition's words
     };
     // The skills table keeps its first nine categories (the JD's focus first) with at most eight names each; the resume has them all

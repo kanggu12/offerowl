@@ -83,6 +83,24 @@ def sentences(text: str) -> list[str]:
     return [s for s in out if s]  # no empty ones
 
 
+def role_fields(r: dict, lang: str) -> dict:
+    """A role's shown fields: its plain ones, with a ledger's career block filling what is missing, as src/profile_loader.js does."""
+    c = r.get("career") if isinstance(r.get("career"), dict) else {}  # a ledger's career block
+    half = c.get(lang) if isinstance(c.get(lang), dict) else {}  # its language half
+    return {"org": text_of(r.get("org")) or text_of(half.get("name")) or text_of(r.get("heading")),  # the shown name
+            "title": text_of(r.get("title")) or text_of(half.get("role")) or text_of(c.get("title")),  # the role in tables and bands
+            "dept": text_of(r.get("dept")) or text_of(half.get("dept")), "place": text_of(r.get("place")) or text_of(half.get("place")),  # department and place
+            "start": r.get("start") or c.get("start") or "", "end": r.get("end") if r.get("end") not in ("", None) else c.get("end", r.get("end"))}  # None means still there
+
+
+def school_fields(e: dict, lang: str) -> dict:
+    """A school's shown fields: its plain ones, or a ledger's language half, whose title is 'Degree  School' and whose sub is the major."""
+    half = e.get(lang) if isinstance(e.get(lang), dict) else {}  # the ledger's language half
+    parts = re.split(r"\s{2,}", text_of(half.get("title")), maxsplit=1)  # 'Degree  School'
+    return {"school": text_of(pick_lang(e.get("school"), lang)) or (parts[1] if len(parts) > 1 else ""), "major": text_of(pick_lang(e.get("major"), lang)) or text_of(half.get("sub")),  # school and major
+            "degree": text_of(pick_lang(e.get("degree"), lang)) or parts[0]}  # the degree
+
+
 def pick_lang(v, lang: str):
     """A field that may be written per language: this language's text, else Korean, else English, else as it is."""
     if isinstance(v, dict) and ("ko" in v or "en" in v):  # per language
@@ -373,8 +391,8 @@ class Resume:
         if L == "en" and head["name_en"]:  # the English edition leads with the English name, as the printed one does
             head["name"], head["name_en"] = head["name_en"], ""  # one name
         S = P.get("summary") if isinstance(P.get("summary"), dict) else {}  # the summary block
-        if text_of(pick(S.get("headline"))):  # the headline
-            self.blocks.append({"type": "headline", "sid": self.add("summary.headline", text_of(pick(S.get("headline"))))})  # one line
+        if text_of(pick_lang(S.get("headline"), L)):  # the headline
+            self.blocks.append({"type": "headline", "sid": self.add("summary.headline", text_of(pick_lang(S.get("headline"), L)))})  # one line
         intro = S.get("intro")  # plain or per language
         intro = (intro.get(L) or intro.get("ko") or intro.get("en")) if isinstance(intro, dict) else intro  # this language's text
         if text_of(intro):  # an introduction
@@ -399,10 +417,11 @@ class Resume:
             self.section("career")  # its heading
             rows = []  # one per role
             for ri, r in enumerate(roles):  # each employer
-                org = text_of(r.get("org")) + (f" ({text_of(r.get('place'))})" if text_of(r.get("place")) else "")  # company (place)
-                dept = " / ".join(x for x in (text_of(r.get("dept")), text_of(r.get("title"))) if x)  # department / title
-                rows.append({"period": period_text(r.get("start"), r.get("end"), L), "org": org, "dept": dept,  # the row's cells
-                             "tenure": tenure_text(months_between(r.get("start"), r.get("end")), L),  # how long
+                f = role_fields(r, L)  # its shown fields
+                org = f["org"] + (f" ({f['place']})" if f["place"] else "")  # company (place)
+                dept = " / ".join(x for x in (f["dept"], f["title"]) if x)  # department / title
+                rows.append({"period": period_text(f["start"], f["end"], L), "org": org, "dept": dept,  # the row's cells
+                             "tenure": tenure_text(months_between(f["start"], f["end"]), L),  # how long
                              "sid": self.add(f"roles.{ri}", org)})  # the company is the row's sentence; its department and title sit beside it
             self.blocks.append({"type": "career", "rows": rows})  # the table
         edu = [e for e in P.get("education") or [] if isinstance(e, dict)]  # schools
@@ -410,8 +429,8 @@ class Resume:
             self.section("edu")  # its heading
             self.blocks.append({"type": "education", "rows": [{  # one row per school
                 "period": period_text(e.get("start"), e.get("end") if e.get("end") is not None else "", L),  # its dates
-                "school": text_of(pick(e.get("school"))), "major": text_of(pick(e.get("major"))), "degree": text_of(pick(e.get("degree"))),  # its cells
-                "sid": self.add(f"education.{ei}", text_of(pick(e.get("school"))))}
+                **school_fields(e, L),  # its cells
+                "sid": self.add(f"education.{ei}", school_fields(e, L)["school"])}
                 for ei, e in enumerate(edu)]})  # each school once
         comps = self.lang_list(P.get("competencies"))  # strengths
         if comps:  # core competencies
@@ -437,14 +456,15 @@ class Resume:
             self.section("detail")  # its heading
             want = [x for x in self.plan.get("projectOrder") or []]  # the job's project order
             for ri, r in enumerate(roles):  # each employer
-                projs = [(pi, p) for pi, p in enumerate(r.get("projects") or []) if isinstance(p, dict)]  # its projects
+                projs = [(pi, p) for pi, p in enumerate(r.get("projects") or []) if isinstance(p, dict) and p.get("resume") is not False]  # its projects on the resume: a draft leaves some off
                 projs.sort(key=lambda x: (want.index(x[1].get("id")) if x[1].get("id") in want else len(want), x[0]))  # the job's order first
-                self.blocks.append({"type": "role", "org": text_of(r.get("org")), "title": text_of(r.get("title")),  # the band
-                                    "dept": text_of(r.get("dept")), "period": period_text(r.get("start"), r.get("end"), L),  # its dates
+                f = role_fields(r, L)  # its shown fields
+                self.blocks.append({"type": "role", "org": f["org"], "title": f["title"],  # the band
+                                    "dept": f["dept"], "period": period_text(f["start"], f["end"], L),  # its dates
                                     "sid": f"roles.{ri}",  # the band's evidence is the role's
-                                    "projects": [{"pid": text_of(p.get("id")), "title": text_of(pick(p.get("title"))),  # each project
+                                    "projects": [{"pid": text_of(p.get("id")), "title": text_of(pick_lang(p.get("title"), L)),  # each project
                                                   "period": text_of(p.get("period")),  # its dates
-                                                  "sids": self.paragraph(f"roles.{ri}.projects.{pi}.summary", pick(p.get("summary")))}  # its sentences
+                                                  "sids": self.paragraph(f"roles.{ri}.projects.{pi}.summary", pick_lang(p.get("summary"), L))}  # its sentences
                                                  for pi, p in projs]})  # in order
         for si, sec in enumerate(P.get("sections") or []):  # certificates, awards and other lists
             if not isinstance(sec, dict):  # a broken entry
@@ -476,7 +496,7 @@ class Resume:
                         sids += self.paragraph(f"about.{i}" + (f".p{k}" if len(paras) > 1 else ""), para)  # numbered per paragraph
                     items.append({"title": text_of(a[0]), "sids": sids})  # one band
             self.blocks.append({"type": "about", "items": items})  # the bands
-        mot = pick(P.get("motivation"))  # why this role
+        mot = pick_lang(P.get("motivation"), L)  # why this role
         mot = " ".join(map(text_of, mot)) if isinstance(mot, list) else text_of(mot)  # one paragraph
         if mot:  # a motivation
             self.section("motivation")  # its heading

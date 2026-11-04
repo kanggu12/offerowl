@@ -238,8 +238,11 @@ function docBody(m, j) {                                                        
   if (!(m.blocks || []).length) return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("Your resume starts with your files") }),  // nothing kept yet
     h("p", { text: t("Add an old resume, a portfolio or notes, and keep the facts you want. The resume appears here as it will print.") }),
     h("button", { class: "btn primary", onclick: () => go("profile"), text: t("Add material") })));
+  const top = UI.doc === "deck" ? figureBand(m) : null;                             // what the agent can do for the deck
+  const area = top ? h("div", {}) : body;                                           // the slides go under it
+  if (top) body.append(top, area);                                                  // both in place
   if (UI.mode === "typeset") {                                                      // the PDF's own pages
-    if (!drawShots(UI.doc, body)) fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("No PDF yet") }),
+    if (!drawShots(UI.doc, area)) fill(area, h("div", { class: "empty glass" }, h("h3", { text: t("No PDF yet") }),
       h("p", { text: t("Make the PDFs to see the typeset pages. The live canvas shows the same document now.") }),
       S.engine ? band(S.engine) : null));
     return body;                                                                    // drawn
@@ -262,11 +265,25 @@ function docBody(m, j) {                                                        
       S.agent.state !== "ready" ? band("agent_unavailable") : h("button", { class: "btn primary", onclick: () => tailorJob(j.id), text: t("Tailor this job") })));
     drawCover(c, m, body); return body;                                             // the letter
   }
-  if (drawShots("deck", body)) return body;                                         // the deck has no live canvas: its slides as printed, once there are any
-  return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("The deck is made with the PDFs") }),  // none yet
+  if (drawShots("deck", area)) return body;                                         // the deck has no live canvas: its slides as printed, once there are any
+  fill(area, h("div", { class: "empty glass" }, h("h3", { text: t("The deck is made with the PDFs") }),  // none yet
     h("p", { text: t("Its slides come from the same profile. Make the PDFs to see them, then switch to Typeset PDF.") }),
     h("button", { class: "btn", onclick: () => { UI.mode = "typeset"; makePdfs(); }, text: t("Make PDFs") })));
+  return body;                                                                      // drawn
 }
+function figureBand(m) {                                                            // the deck's figures: the state of drawing them, and the button
+  const ed = edition(), d = m && m.draft, tk = ed ? task("figures:" + ed.id) : {};  // the edition, its draft, the drawing now
+  if (!ed || (job() && job().locked)) return null;                                  // nothing to draw for
+  if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Drawing the figures from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs
+  const error = tk.state === "error" ? band(tk.error.code, { retry: () => drawFigures(ed.id) }) : null;  // why the last try stopped
+  if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: t("{n} figures drawn, {m} left out by the checks. Make the PDFs to see them.", { n: d.drawn.added, m: d.drawn.left_out || 0 }) }), error);  // what the last run did
+  if ((d && d.figures) || !agentOn()) return error;                                 // drawn, or no agent to draw them
+  if (!d) return h("div", { class: "band ai" }, h("p", { text: t("The slides use the resume's sentences. Write the resume first.") }),  // the words come first
+    h("button", { class: "btn primary small", onclick: () => { UI.doc = "resume"; writeResume(ed.id); }, text: t("Write the resume") }), error);
+  return h("div", { class: "band ai" }, h("p", { text: t("The agent can draw figures for each project from its evidence. A figure that says what the evidence does not is left out.") }),  // what it does
+    sendNote(t("Drawing sends each project's evidence to the agent.")), h("button", { class: "btn primary small", onclick: () => drawFigures(ed.id), text: t("Draw the figures") }), error);  // what it sends, and the button
+}
+function drawFigures(jid) { return act("/api/v1/jobs/figures", { job: jid, lang: docLang() }); }  // the task starts; the band follows it
 function select(sid) {                                                              // a sentence opens its evidence
   UI.sel = sid; UI.editing = false; UI.tab = "evidence"; forget("sentence-edit");    // the inspector shows it
   if (window.matchMedia("(max-width: 1279px)").matches) UI.drawer = true;           // the drawer opens on narrow windows
@@ -286,14 +303,14 @@ async function makePdfs() {                                                     
 function writeBand(m) {                                                             // the resume's state of writing, and the button that writes it
   const ed = edition(), d = m.draft, tk = ed ? task("write:" + ed.id) : {};         // the edition, its draft, the writing now
   if (!ed || (job() && job().locked)) return null;                                  // nothing to write for: no edition, or it was submitted
-  if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Writing the resume from your evidence")));  // shown while it runs
+  if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Writing the resume from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs
   const error = tk.state === "error" ? band(tk.error.code, { retry: () => writeResume(ed.id) }) : null;  // why the last try stopped
   const own = d && d.own;                                                           // this edition's own draft
   if (d && d.stale) return h("div", { class: "band" }, h("p", { text: t("Your facts changed after this was written. Write it again to use them.") }),  // the facts moved on
     agentOn() ? h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write it again") }) : null);
   if (own || !agentOn()) return error;                                              // written for this edition, or no agent to write it
   const words = d ? t("This is your general resume. Write it for this job, from the same facts.") : t("These are the sentences of your facts. The agent can write a full resume from them: a headline, an introduction, your projects and your strengths.");
-  return h("div", { class: "band ai" }, h("p", { text: words }), sendNote(t("Writing sends your facts and the posting to the agent.")),  // what it does and what it sends
+  return h("div", { class: "band ai" }, h("p", { text: words }), sendNote(job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent.")),  // what it does and what it sends
     h("button", { class: "btn primary small", onclick: () => writeResume(ed.id), text: t("Write the resume") }), error);
 }
 function writeResume(jid) { return act("/api/v1/jobs/write", { job: jid, lang: docLang() }); }  // the task starts; the band follows it

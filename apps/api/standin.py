@@ -16,6 +16,7 @@ The answers:
   so the new words rest on the evidence by construction.
 - the resume draft (src/write_resume.py): each text is an evidence unit's own words, and the English says only that the
   work was done as recorded, so it claims nothing the evidence must back.
+- the deck's figures (src/figure_draft.py): one pipeline per project, its steps the evidence's own words.
 - the probe of llm.py: {"ok": true}.
 """
 from __future__ import annotations
@@ -117,8 +118,27 @@ def write_parts(prompt: str) -> dict:
     return {"parts": []}  # a repair: what failed stays failed, and the draft drops it
 
 
+def figures(prompt: str) -> dict:
+    """The deck's figures (src/figure_draft.py): one pipeline per project whose steps are its evidence's own first words, with no number."""
+    pair = "Write every shown text as a pair" in prompt  # two languages
+    out = []  # one per project
+    for pid, body in re.findall(r"^### Project (\S+?): .*?\nEvidence:\n<<<\n(.*?)\n>>>", prompt, re.M | re.S):  # each project asked about
+        words = []  # the steps
+        for line in body.splitlines():  # the evidence's lines
+            picked = [w for w in re.findall(r"[가-힣]{2,}", line)][:2]  # plain Korean words: no number, no name of a tool
+            if len(picked) == 2 and " ".join(picked) not in words:  # a step
+                words.append(" ".join(picked))  # kept
+        steps = [[{"ko": w, "en": ("First", "Next", "Last")[k]} if pair else w] for k, w in enumerate(words[:3])]  # at most three
+        if len(steps) >= 3:  # a real sequence
+            cap = {"ko": "**단계** 근거의 낱말", "en": "**Steps** from the record"} if pair else "**Steps** from the record"  # the caption
+            out.append({"id": pid, "why": "its evidence", "pages": [{"page": 0, "main": {"type": "pipeline", "caption": cap, "steps": steps}, "side": None}]})  # one figure
+    return {"projects": out}  # the shape the step asks for
+
+
 def answer(prompt: str) -> str:
     """The stand-in's reply to one of Offerowl's prompts, as the text a model would write."""
+    if "Propose figure data for portfolio slides" in prompt:  # src/figure_draft.py
+        return json.dumps(figures(prompt), ensure_ascii=False)  # one figure per project
     if "Evidence (id, then text):" in prompt:  # src/write_resume.py
         return json.dumps(write_parts(prompt), ensure_ascii=False)  # every part from the evidence's own words
     if "List every career fact in this text" in prompt:  # src/ingest.py

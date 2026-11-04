@@ -33,7 +33,10 @@ const WJ = "\u2060";
 // even though the source text had none.
 // The same automatic gap also appears between Hangul and a Latin letter that follows it, so a Hangul word directly
 // followed by an acronym looked as if a space separated them (1.8pt at 9pt), so the joiner goes there too.
+// A number and the counter after it stay on one line ("100여 개"): src/check_render.py reads a split there as a defect.
+const COUNTER = /([0-9][0-9,]*\s*[만억천백십]*여?) (?=(?:시간|회|건|대|장|개|명|쪽|종|배|초|분|주|월|년|행|번|권|편)(?:[^\uAC00-\uD7A3]|$|을|를|이|가|은|는|과|와|씩|째|당|짜리|밖에|만큼|뿐))/g;
 const joinDigitHangul = (t) => {
+  t = t.replace(COUNTER, "$1\u00A0");
   // Hangul after a digit, a Latin letter or a closing bracket
   t = t.replace(/([0-9A-Za-z\)\]%])(?=[\uAC00-\uD7A3])/g, "$1" + WJ);
   // A Latin letter after Hangul

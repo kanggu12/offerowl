@@ -169,6 +169,12 @@ CATALOGS.ko = {
   "Undo {n} change?": "바꾼 것 {n}개를 되돌릴까요?", "{n} sentence has no evidence. Fix it before exporting.": "근거 없는 문장 {n}개. 내보내기 전에 고치세요.",
   // what an action sends, and the lock of a submitted application
   "Double-click a sentence of the resume to change it where it stands.": "이력서 문장을 두 번 누르면 그 자리에서 고칠 수 있습니다.",
+  "Drew the deck's figures": "덱 그림을 그림", "Draw the figures": "그림 그리기", "Drawing the figures from your evidence": "근거로 그림을 그리는 중",
+  "The slides use the resume's sentences. Write the resume first.": "슬라이드는 이력서 문장을 씁니다. 이력서를 먼저 쓰세요.",
+  "The agent can draw figures for each project from its evidence. A figure that says what the evidence does not is left out.": "에이전트가 프로젝트마다 근거로 그림을 그릴 수 있습니다. 근거에 없는 내용이 담긴 그림은 뺍니다.",
+  "Drawing sends each project's evidence to the agent.": "그리기는 프로젝트마다 근거를 에이전트에 보냅니다.",
+  "This can take several minutes.": "몇 분 걸릴 수 있습니다.", "Writing sends your facts to the agent.": "쓰기는 사실을 에이전트에 보냅니다.",
+  "{n} figures drawn, {m} left out by the checks. Make the PDFs to see them.": "그림 {n}개를 그렸고 검사에서 {m}개를 뺐습니다. PDF를 만들면 보입니다.",
   "Written by the agent": "에이전트가 씀", "Wrote the resume": "이력서를 씀", "Write the resume": "이력서 쓰기", "Write it again": "다시 쓰기",
   "Writing the resume from your evidence": "근거로 이력서를 쓰는 중",
   "Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.": "에이전트가 {at}에 씀: 글 {n}개, 검사에 걸려 고쳐 쓴 글 {r}개, 뺀 글 {d}개.",

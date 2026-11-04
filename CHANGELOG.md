@@ -7,7 +7,8 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
 The first release. Offerowl reads your files, keeps the facts you confirm and, for each job, makes a resume, a 16:9 portfolio deck, a
 cover letter and an interview kit from them.
 
-- **Panel:** first run with no path, key or command; three panes; evidence on click; job fit; tailoring; interview studio; tracker.
+- **Panel:** first run with no path, key or command; three panes; the resume written from your facts, per job or in general; evidence on click;
+  typing over a sentence on the canvas; job fit; tailoring; interview studio; tracker.
 - **Documents:** resume in Korean and English (DOCX, PDF), deck with a library of figures drawn from data, cover letter, interview kit with
   a question map, dialogue scripts, audits, search, spoken practice and cue cards.
 - **Checks:** quotes checked on import; numbers, names, tools and claim strength checked before a document comes out; page, overflow and

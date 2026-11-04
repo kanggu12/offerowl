@@ -194,6 +194,9 @@ class Router:
         if path == "/api/v1/jobs/write":  # the resume's sentences from the evidence (the agent)
             jid = a.need_job(req)  # which job, or the general edition
             return {"started": t.write_resume(jid, lang_of(req.get("lang"))), "task": f"write:{jid}"}  # the task's key
+        if path == "/api/v1/jobs/figures":  # the deck's figures from the evidence (the agent)
+            jid = a.need_job(req)  # which job, or the general edition
+            return {"started": t.draw_figures(jid, lang_of(req.get("lang"))), "task": f"figures:{jid}"}  # the task's key
         if path == "/api/v1/jobs/analyze":  # analyze the posting again
             return {"started": t.analyze(a.need_job(req))}  # False when one already runs
         if path == "/api/v1/jobs/tailor":  # resume, cover letter and interview kit together

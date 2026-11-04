@@ -106,7 +106,11 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
   side by side.
 - The notebook's red margin runs beside each page. It names each section in the app's language and marks a part with a
   sentence without evidence ("No evidence", with a red dot) or a locked sentence.
-- Tabs: Resume, Cover letter (drawn from the letter's draft, every sentence with its evidence units), Portfolio deck.
+- With an agent on and no draft yet, a band above the resume offers "Write the resume" and says what it sends. The draft is kept with the
+  job (`apps/api/drafts.py`), or as the general edition with no job in view, and a job with no draft of its own uses the general one. If a
+  fact changes afterwards, a band offers to write it again, and sentences that rested on that fact are marked.
+- Tabs: Resume, Cover letter (drawn from the letter's draft, every sentence with its evidence units), Portfolio deck. With an agent on, the deck's
+  tab offers "Draw the figures" once the resume is written, and says what it sends.
   "Typeset PDF" shows the PDF's own pages once "Make PDFs" made them.
 - With no job in view, "Make PDFs" makes a general edition: the same build, kept in the folder `jobs/-general/`, which is no job on
   the board.
@@ -221,7 +225,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   regenerating a sentence through src/llm.py; the safety rules; the in-process client; the schemas against the
   examples and against planted problems; the Korean table.
 - `walk.py` drives Chromium. It times the first run (welcome, language, the agent off, the example's file, the first
-  resume), then measures 30 states (every step of the first run, the resume, a selected sentence, an edit and an
+  resume), then measures 32 states (every step of the first run, the resume, a selected sentence, an edit and an
   unsupported sentence, the profile, a fact being edited and one being typed in, the job form, the fit, the tailored job, the resume for
   the job, the cover letter without an agent, the typeset view without a PDF, the interview board and its scripts,
   the tracker's board and timeline, each inspector tab, the menu, and the agent on through the stand-in) at 2560x1440,
@@ -237,7 +241,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
 
   The audit first runs on a page with one planted defect of each kind and stops when it misses one. The last lines
   read `first run: N s from the welcome to the first resume preview (backend none)` and
-  `walk: 30 states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0`. It keeps
+  `walk: 32 states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0`. It keeps
   `report.json` and one screenshot per view in the output folder.
 - `--check` starts the server with the stand-in agent (`OFFEROWL_PANEL_AGENT=standin`) on a free port. It fetches
   `/health` and the page, adds a small text file, lets the stand-in read it through src/ingest.py, and stops. It prints

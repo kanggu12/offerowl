@@ -88,6 +88,10 @@ about-me and the motivation. Every sentence cites its evidence, a check stops wh
 fix it before the sentence is dropped. With no job in view it writes your general resume, and a job with no draft of its own uses that one.
 If you change a fact afterwards, the canvas says so and marks the sentences that rested on it.
 
+The deck uses the same sentences: a slide for each printed project, with what you were responsible for on top and what you did and what came of
+it as cards. On the **Portfolio deck** tab, **Draw the figures** has the agent draw figures for those slides from each project's evidence, and a
+figure that says what the evidence does not is left out.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">
   <img alt="A resume on the canvas with one sentence selected, and the inspector on the right showing the source's own words" src="assets/screenshot-light.png">
@@ -208,7 +212,7 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 
 - **What stays on your PC:** your files, profile, documents, tracker and practice sessions.
 - **What goes to the agent:** with the agent on, the text of a file you add; your facts and the posting when you write the resume or tailor a
-  job; the evidence of the part being written; your whole profile when you ask for the English edition; and, in practice, your answers. It goes
+  job; each project's evidence when you draw the deck's figures; the evidence of the part being written; your whole profile when you ask for the English edition; and, in practice, your answers. It goes
   to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a local model. Adding a job and making PDFs send nothing,
   and nothing is sent with the agent off.
 - **A posting's link** is fetched once from your PC, only from the public internet (each redirect is checked too), and only its text is kept.

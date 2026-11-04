@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The resume drafted in the panel: written from the evidence, shown with what each sentence cites, edited, locked, written
 again, used for one job or for all, and typeset. The agent is the stand-in of apps/api/standin.py."""
+import hashlib  # the stamp of a translated profile
 import json  # the stored files
 import os  # the stand-in's switch
 import pathlib  # paths
@@ -163,6 +164,60 @@ class Draft(unittest.TestCase):
         self.assertEqual("둘째 문장을 고쳐 적었습니다.", got["text"])  # changed
         self.assertTrue(self.resume()["sentences"]["summary.intro.s0"].get("drafted"))  # the first still has its link
         self.assertIn("첫 문장은 사실 그대로 적었습니다.", self.stored()["summary"]["intro"]["ko"])  # and its words
+
+    def test_the_slides_come_from_the_sentences_and_the_figures_from_the_evidence(self):
+        self.write()  # written
+        got = self.c.wait(self.c.post("/api/v1/jobs/figures", {"job": GENERAL, "lang": "ko"})["task"])  # the figure step
+        self.assertEqual("done", got["state"], got)  # answered
+        self.assertGreater(got["result"]["added"], 0)  # some passed every check
+        m = self.resume()  # the canvas
+        self.assertTrue(m["draft"]["figures"])  # the band stops offering them
+        out = self.c.api.tasks.edition_inputs(GENERAL, "ko")  # what the deck reads
+        prof = json.loads((out / "profile.json").read_text(encoding="utf-8"))  # the edition's profile
+        self.assertEqual("chapters", json.loads((out / "job.json").read_text(encoding="utf-8")).get("deck"))  # a project slide per printed project
+        drafted = [p for r in prof["roles"] for p in r["projects"] if p.get("cards")]  # projects with cards
+        self.assertTrue(drafted)  # there are some
+        first = drafted[0]  # one of them
+        self.assertTrue(first["lede"]["ko"])  # its scope on top
+        self.assertEqual("한 일", first["cards"]["ko"][0][0])  # what was done
+        self.assertTrue(any(p.get("figure") for p in drafted))  # and a figure
+        self.assertEqual("done", self.write()["state"])  # written again
+        self.assertTrue(self.resume()["draft"]["figures"])  # the figures stay
+
+    def test_figures_need_the_resume_first(self):
+        got = self.c.wait(self.c.post("/api/v1/jobs/figures", {"job": GENERAL, "lang": "ko"})["task"])  # no draft yet
+        self.assertEqual("error", got["state"])  # refused
+        self.assertEqual("needs_draft", got["error"]["code"])  # the band offers to write the resume
+
+    def test_the_english_edition_takes_the_draft_and_the_translated_names(self):
+        self.write()  # written in both languages, for a profile in Korean
+        self.assertEqual(["needs_translation"], self.resume(lang="en")["missing"])  # names and schools still need English
+        api = self.c.api  # the object behind the client
+        src = api.tasks.ws.path("profile", "profile.json")  # the Korean profile
+        en = json.loads((ROOT / "examples" / "sample_full_en.json").read_text(encoding="utf-8"))  # stands for its translation
+        en["_from"] = hashlib.sha256(src.read_bytes()).hexdigest()[:16]  # made from this profile
+        (src.parent / "profile.en.json").write_text(json.dumps(en, ensure_ascii=False), encoding="utf-8")  # beside the Korean one
+        m = self.resume(lang="en")  # the English canvas
+        self.assertFalse(m.get("missing"))  # drawn
+        self.assertTrue(any(s.get("drafted") and s["text"].startswith("Worked on this") for s in m["sentences"].values()))  # the draft's English sentences
+        org = next(b for b in m["blocks"] if b["type"] == "role")["org"]  # a company's name
+        self.assertRegex(org, r"[A-Za-z]")  # from the translation
+        sid, rec = self.first(m)  # a sentence the draft wrote
+        got = self.c.post("/api/v1/sentences/edit", {"sid": sid, "text": "Worked on this as the record says", "lang": "en", "job": GENERAL})["sentence"]  # an English sentence of the draft can be edited
+        self.assertEqual("edited", got["state"], got)  # checked again
+
+    def test_a_profile_in_english_is_written_in_english_only(self):
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-draft-en-"))  # its own workspace
+        self.addCleanup(shutil.rmtree, tmp, True)  # gone afterwards
+        c = Client(tmp)  # the API
+        c.post("/api/v1/example", {"lang": "en"})  # the fictional person in English
+        c.wait("ingest")  # read
+        c.post("/api/v1/facts/keep-all", {})  # kept
+        got = c.wait(c.post("/api/v1/jobs/write", {"job": GENERAL, "lang": "en"})["task"])  # written
+        self.assertEqual("done", got["state"], got)  # answered
+        d = json.loads((tmp / "workspace" / "jobs" / GENERAL / "draft.json").read_text(encoding="utf-8"))  # as saved
+        self.assertEqual(["en"], d["_draft"]["langs"])  # one language, so no tokens go to a Korean version nobody asked for
+        self.assertTrue(c.get("/api/v1/documents/resume", lang="en")["draft"]["own"])  # on the canvas
 
     def test_no_agent_writes_nothing(self):
         os.environ.pop("OFFEROWL_PANEL_AGENT", None)  # the stand-in off

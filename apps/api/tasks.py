@@ -34,6 +34,7 @@ INTERVIEW_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the i
 INTERVIEW_URL = f"http://127.0.0.1:{INTERVIEW_PORT}/"  # the interview kit's own server
 THEMES = ("navy", "teal", "mono")  # src/themes.json's packs
 LANGS = ("ko", "en")  # the editions
+FIGURE_CALLS = 6  # model calls one round of figures may take; projects share a call when there are many
 
 
 def file_hash(path: Path) -> str:
@@ -105,6 +106,7 @@ class Tasks:
         self.standin = None  # the stand-in server, started when the stand-in backend is used
         self.interview_srv = None  # the interview kit's server, when this API started it
         self.write_ask = None  # a test's stand-in for the model in the resume draft
+        self.figure_ask = None  # and in the figure step
         self.interview_job = ""  # the job it serves
 
     # ------------------------------------------------------------------ bookkeeping
@@ -243,6 +245,57 @@ class Tasks:
         else:  # no agent, or it never answered
             self._set(key, state="error", error={"code": "agent_unavailable" if got["state"] == "needs_agent" else "agent_stopped"})  # the band says which
 
+    def draw_figures(self, job_id: str, lang: str = "ko") -> bool:
+        """The deck's figures, drawn from each printed project's evidence (task "figures:<job>")."""
+        return self.start(f"figures:{job_id}", self._figures_task, job_id, lang)  # one per job at a time
+
+    def _figures_task(self, job_id: str, lang: str) -> None:
+        key = f"figures:{job_id}"  # this task
+        self._set(key, step="drawing_figures")  # the step the page shows
+        got = self._figures(job_id, lang)  # the figures
+        if got["state"] == "done":  # drawn
+            self._set(key, state="done", step="", result=got)  # the page shows the counts
+        else:  # no agent, no draft, or it never answered
+            self._set(key, state="error", error={"code": "agent_unavailable" if got["state"] == "needs_agent" else "needs_draft" if got["state"] == "needs_draft" else "agent_stopped"})  # the band says which
+
+    def _figures(self, job_id: str, lang: str) -> dict:
+        """Figures for the deck through src/figure_draft.py, kept in the draft in force. Every number and name in a figure must be in
+        that project's evidence, and a proposal that fails a check goes back once and is left out if it fails again."""
+        from . import drafts as D  # where a draft is kept
+        import figure_draft as FD  # src/figure_draft.py
+        d, owner = D.load(self, job_id)  # the draft in force
+        if not d:  # the slides read the draft's sentences, so it comes first
+            return {"state": "needs_draft"}  # the page offers to write the resume
+        src = self.ws.path("profile", "profile.json")  # the facts' profile
+        now = D.merged(read_json(src, {}), d)  # what the deck prints
+        langs = list((d.get("_draft") or {}).get("langs") or [lang])  # the languages the draft has
+        printed = {p.get("id") for r in now.get("roles") or [] for p in r.get("projects") or [] if isinstance(p, dict) and p.get("resume") is not False and p.get("deck") is not False}  # the projects on the resume
+        with self.model_lock:  # one model task at a time
+            if self.backend() == "none":  # no agent: the slides keep their cards
+                return {"state": "needs_agent"}  # the page offers to turn it on
+            doc = FD.propose(now, only=printed, langs=langs, max_calls=FIGURE_CALLS, ask=self.figure_ask)  # the proposals, each checked
+            if any(f["status"] != "ok" for e in doc["projects"] for f in e["figures"]):  # one came back with a finding
+                doc = FD.repair(doc, now, ask=self.figure_ask)  # one more call with the findings
+        if doc.get("errors") and not doc["projects"]:  # the model never answered
+            log.info("figures %s stopped: %s", job_id, doc["errors"][:2])  # for the log only
+            return {"state": "failed"}  # the page offers to try again
+        FD.review(doc, accept=["all"])  # what passed every check is taken; the rest stays out
+        new, added, notes = FD.apply(doc, now)  # the figures on the projects
+        by_id = {p.get("id"): p for r in new.get("roles") or [] for p in r.get("projects") or [] if isinstance(p, dict)}  # the projects with their figures
+        for r in d.get("roles") or []:  # the stored draft's roles
+            for p in r.get("projects") or [] if isinstance(r, dict) else []:  # and projects
+                got = by_id.get(p.get("id")) if isinstance(p, dict) else None  # the same project
+                for k in D.FIGURE_KEYS:  # what the step adds
+                    if got and got.get(k):  # drawn
+                        p[k] = got[k]  # kept with the draft
+        total = sum(len(e["figures"]) for e in doc["projects"])  # every proposal
+        record = read_json(self.ws.job_dir(owner) / "draft.record.json", {}) or {}  # what the draft's run did
+        record["figures"] = {"added": added, "left_out": total - added, "calls": doc.get("calls", 0)}  # and this one
+        with self.ws.change({"code": "undo_figures"}, D.files(owner)):  # one undo step
+            write_json(self.ws.job_dir(owner) / "draft.json", d)  # the draft with its figures
+            write_json(self.ws.job_dir(owner) / "draft.record.json", record)  # what the page shows
+        return {"state": "done", **record["figures"]}  # the task's result
+
     def _write(self, job_id: str, lang: str) -> dict:
         """Write the resume from the evidence through src/write_resume.py, and keep it with the job (apps/api/drafts.py).
         Locked sentences keep their words. A job writes for its posting, the general edition for no job in particular.
@@ -266,6 +319,7 @@ class Tasks:
                 log.info("draft %s stopped: %s", job_id, exc)  # for the log only
                 return {"state": "failed"}  # the page offers to try again
         old = read_json(job_path / "draft.json", None)  # the last draft of this job
+        D.carry_figures(new, old, read_json(self.ws.job_dir(D.GENERAL) / "draft.json", None))  # figures drawn already stay
         new["_locks"] = {}  # this draft's own
         for code in langs:  # each language it wrote
             before = D.merged(prof, old) if old else prof  # the ids of the locks in force
@@ -471,11 +525,14 @@ class Tasks:
         return file_hash(self.ws.job_dir(owner) / "draft.json") if owner else ""  # the file as it is now
 
     def _edition_profile(self, job_id: str, src: Path, lang: str, out_dir: Path) -> None:
-        """The profile an edition is typeset from: the facts' profile, with the job's draft in it when there is one."""
+        """The profile an edition is typeset from: the facts' profile, with the job's draft in it when there is one. A draft's
+        slides are the chapter layout: dividers, and each printed project with its lede, cards and figures."""
         from . import drafts as D  # where a draft is kept
         d, _ = D.load(self, job_id)  # the job's own, else the general edition's
         if d and lang in ((d.get("_draft") or {}).get("langs") or []):  # written in this language
             write_json(out_dir / "profile.json", D.merged(read_json(src, {}), d))  # the draft's sentences, the facts' names and dates
+            cfg = read_json(out_dir / "job.json", {}) or {}  # the edition's settings
+            write_json(out_dir / "job.json", {**cfg, "deck": "chapters"})  # the job.json the deck reads
         else:  # no draft
             shutil.copyfile(src, out_dir / "profile.json")  # as it is
 

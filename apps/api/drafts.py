@@ -28,6 +28,8 @@ sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 from .workspace import read_json  # noqa: E402  the job's files
 
 GENERAL = "-general"  # the folder of the edition with no job (app.py has the same name)
+FIGURE_KEYS = ("figure", "figures", "pages")  # what the figure step adds to a project
+CARD_HEADS = {"ko": {"decision": "한 일", "result": "결과"}, "en": {"decision": "What I did", "result": "Result"}}  # the deck's card heads, by the part of a sentence
 PROJECT = re.compile(r"^roles\.(\d+)\.projects\.(\d+)\.summary(?:\.s(\d+))?$")  # one sentence of a project's summary
 
 
@@ -48,7 +50,9 @@ def load(tasks, job: str | None) -> tuple[dict | None, str | None]:
 def summary(tasks, owner: str, stale: bool, job: str | None) -> dict:
     """What the page says about a draft: when it was written, for which job, its counts, and whether the facts moved on."""
     rec = read_json(tasks.ws.job_dir(owner) / "draft.record.json", {}) or {}  # what the run did
-    return {"at": rec.get("at") or "", "general": owner == GENERAL, "own": owner == (job or GENERAL), "stale": stale, "counts": rec.get("counts") or {}}  # for the band and the inspector
+    d = read_json(tasks.ws.job_dir(owner) / "draft.json", {}) or {}  # the draft itself
+    return {"at": rec.get("at") or "", "general": owner == GENERAL, "own": owner == (job or GENERAL), "stale": stale, "counts": rec.get("counts") or {},  # for the band and the inspector
+            "figures": has_figures(d), "drawn": rec.get("figures") or {}}  # whether the deck has its figures yet, and what that run did
 
 
 def base_hash(profile: dict) -> str:
@@ -113,13 +117,45 @@ def merged(base: dict, draft: dict) -> dict:
                     if q.get(key):  # written
                         p[key] = q[key]  # both languages
                 p.pop("resume", None)  # on the resume
+                p.update(slide_parts(draft, ids[id(p)], q))  # its slide: the scope on top, the rest as cards
             elif q.get("resume") is False:  # the draft left it off the resume
                 p["resume"] = False  # kept in the profile, for the deck
+            for key in FIGURE_KEYS:  # figures the figure step drew, drafted project or not
+                if q.get(key):  # drawn
+                    p[key] = q[key]  # both languages
+        if r.get("desc") and not r.get("lead"):  # the company line
+            r["lead"] = r["desc"]  # the chapter divider says it too
         ps.sort(key=lambda p: rank.get(ids[id(p)], len(rank)))  # the draft's order, new projects after
         r["projects"] = ps  # the new order
     out["evidence"] = draft.get("evidence") or []  # every drafted sentence with its ids
     out["_draft"] = draft.get("_draft")  # how it was made
     return out  # what is drawn and printed
+
+
+def slide_parts(draft: dict, pid: str, project: dict) -> dict:
+    """A drafted project's slide, from the sentences that passed the checks: the scope as its lede, and what was done and what came of it
+    as its cards. No model is asked, so a slide says only what the resume says."""
+    from .evidence import sentences  # the same cut the canvas makes
+    lede, cards = {}, {}  # per language
+    summary = project.get("summary")  # one paragraph per language
+    for lang, text in (summary.items() if isinstance(summary, dict) else []):  # each language written
+        said = {plain(x.get("text")): x.get("part") for x in draft.get("evidence") or []  # each sentence's part
+                if isinstance(x, dict) and x.get("lang") == lang and x.get("at") == f"project.{pid}.summary"}  # of this project, in this language
+        cut = sentences(text)  # as printed, with their highlights
+        known = any(said.get(plain(x)) for x in cut)  # a draft from before links named their parts has none
+        groups: dict[str, list] = {}  # the sentences by part, in order
+        for k, x in enumerate(cut):  # each sentence
+            kind = said.get(plain(x)) or "decision"  # a sentence edited since keeps to "decision"
+            if not known:  # sentences come in the order scope, decision, result
+                kind = "scope" if k == 0 else "result" if k == len(cut) - 1 and k >= 2 else "decision"  # by its place
+            groups.setdefault(kind, []).append(x)  # kept in order
+        heads = CARD_HEADS.get(lang, CARD_HEADS["en"])  # the card heads
+        rows = [[heads[k], " ".join(groups[k])] for k in ("decision", "result") if groups.get(k)]  # what was done, what came of it
+        if groups.get("scope") and rows:  # the scope on top, the cards under it
+            lede[lang], cards[lang] = " ".join(groups["scope"]), rows  # a slide with a lede and cards
+        elif len(rows) > 1:  # no scope: the first card leads
+            lede[lang], cards[lang] = rows[0][1], rows[1:]  # the rest stay cards
+    return {"lede": lede, "cards": cards} if cards else {}  # a project of one sentence keeps its summary as the lede
 
 
 def moved(evmap: dict, base: dict, merged_profile: dict) -> dict:
@@ -270,6 +306,25 @@ def same_place(sid: str, before: dict, after: dict) -> str | None:
     except (KeyError, IndexError, TypeError, AttributeError):  # the role or the project is gone
         return None  # nowhere to put it
     return None  # the new draft left the project off
+
+
+def carry_figures(new: dict, *others) -> None:
+    """Figures already drawn stay through a new draft: from the same job's last draft, else from the general edition's, by project."""
+    drawn = {}  # project id -> its figure fields
+    for d in others:  # the last draft first
+        for r in (d or {}).get("roles") or []:  # each role
+            for p in r.get("projects") or [] if isinstance(r, dict) else []:  # each project
+                if isinstance(p, dict) and any(p.get(k) for k in FIGURE_KEYS):  # with figures
+                    drawn.setdefault(p.get("id"), {k: p[k] for k in FIGURE_KEYS if p.get(k)})  # the first one found wins
+    for r in new.get("roles") or []:  # the new draft's roles
+        for p in r.get("projects") or [] if isinstance(r, dict) else []:  # and projects
+            if isinstance(p, dict) and p.get("id") in drawn:  # drawn before
+                p.update(drawn[p["id"]])  # kept
+
+
+def has_figures(draft: dict | None) -> bool:
+    """Has the figure step drawn anything for this draft?"""
+    return any(isinstance(p, dict) and any(p.get(k) for k in FIGURE_KEYS) for r in (draft or {}).get("roles") or [] for p in (r.get("projects") or [] if isinstance(r, dict) else []))  # any project
 
 
 def carry_locks(locks: dict, before: dict, old_links: dict, new: dict, base: dict, lang: str, replaced) -> dict:
