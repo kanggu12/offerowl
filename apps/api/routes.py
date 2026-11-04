@@ -159,15 +159,15 @@ class Router:
             a.details(req)  # one undo step per field and pause
             return None  # the new state is the whole answer
         if path == "/api/v1/sentences/edit":  # new words for one sentence of the canvas
-            return {"sentence": documents.edit_sentence(t, str(req.get("sid") or ""), req.get("text"), lang_of(req.get("lang")))}  # its new state
+            return {"sentence": documents.edit_sentence(t, str(req.get("sid") or ""), req.get("text"), lang_of(req.get("lang")), a.job_in(req))}  # its new state
         if path == "/api/v1/sentences/lock":  # keep a sentence through later drafts
-            documents.lock_sentence(t, str(req.get("sid") or ""), req.get("locked") is not False, lang_of(req.get("lang")))  # one undo step
+            documents.lock_sentence(t, str(req.get("sid") or ""), req.get("locked") is not False, lang_of(req.get("lang")), a.job_in(req))  # one undo step
             return None  # the new state is the whole answer
         if path == "/api/v1/sentences/regenerate":  # new words from the evidence (the agent)
             sid = str(req.get("sid") or "")  # which sentence
             if not documents.SID.match(sid):  # a made-up id
                 raise ValueError("sentence")  # refused
-            return {"started": t.regen(sid, lang_of(req.get("lang"))), "task": f"regen:{sid}"}  # the task's key
+            return {"started": t.regen(sid, lang_of(req.get("lang")), a.job_in(req)), "task": f"regen:{sid}"}  # the task's key
         if path == "/api/v1/undo":  # the undo button
             label = a.ws.undo()  # the files back
             if label is not None:  # something was undone
@@ -191,6 +191,9 @@ class Router:
         if path == "/api/v1/jobs/select":  # another job in view
             a.ws.set_prefs(job=a.need_job(req))  # remembered with the workspace
             return None  # the new state is the whole answer
+        if path == "/api/v1/jobs/write":  # the resume's sentences from the evidence (the agent)
+            jid = a.need_job(req)  # which job, or the general edition
+            return {"started": t.write_resume(jid, lang_of(req.get("lang"))), "task": f"write:{jid}"}  # the task's key
         if path == "/api/v1/jobs/analyze":  # analyze the posting again
             return {"started": t.analyze(a.need_job(req))}  # False when one already runs
         if path == "/api/v1/jobs/tailor":  # resume, cover letter and interview kit together

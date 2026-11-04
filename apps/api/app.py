@@ -122,7 +122,7 @@ class Api:
         from . import documents  # editions
         builds = documents.editions(self.tasks, GENERAL)  # per language
         for b in builds.values():  # each edition
-            b["stale"] = b.get("profile") != self.profile_hash()  # facts changed since
+            b["stale"] = b.get("profile") != self.profile_hash() or b.get("draft", "") != self.tasks.draft_stamp(GENERAL)  # facts or the draft changed since
         return {"id": GENERAL, "builds": builds}  # the shape of a job, as far as the Documents view reads one
 
     def jobs_view(self) -> list[dict]:
@@ -134,7 +134,7 @@ class Api:
             plan = read_json(jd / "plan.json", {})  # the posting analysis
             builds = documents.editions(self.tasks, st["id"])  # per language
             for b in builds.values():  # each edition
-                b["stale"] = b.get("profile") != self.profile_hash()  # facts changed since
+                b["stale"] = b.get("profile") != self.profile_hash() or b.get("draft", "") != self.tasks.draft_stamp(st["id"])  # facts or the draft changed since
             posting = (jd / "posting.md").read_text(encoding="utf-8") if (jd / "posting.md").is_file() else ""  # empty when it is gone
             f = self.fit(st["id"])  # the fit (cached)
             out.append({**st, "plan": {k: plan.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder", "at", "by")},  # only what the page shows
@@ -279,6 +279,10 @@ class Api:
                               **({"url": url[:2000]} if url else {})})  # where it was read from
         self.ws.set_prefs(job=jid)  # in view
         return jid  # the route starts its analysis
+
+    def job_in(self, req: dict) -> str | None:
+        """The job a request names, or None when it names none (the general edition)."""
+        return self.need_job(req) if req.get("job") else None  # checked like any job
 
     def need_job(self, req: dict) -> str:
         """The job a request names, checked."""

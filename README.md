@@ -57,8 +57,7 @@ sentence means, so read what it writes: the panel shows each sentence with its e
 </picture>
 
 <sub>Measured on the fictional example by `tools/measure.py`, on one PC, typesetting in the container. Drafts replay one
-recorded run of the AI backend, so anyone can get the same counts. The resume's drafts come from `offerowl draft write`. Timings
-change a little from run to run.</sub>
+recorded run of the AI backend, so anyone can get the same counts. Timings change a little from run to run.</sub>
 
 Most AI writing tools ask you to trust the result. Offerowl makes each sentence show where it came from, and it stops the
 ones whose evidence does not hold.
@@ -172,9 +171,8 @@ drafted sentence then goes this way:
   <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported" src="docs/assets/diagram-sentence-light.svg">
 </picture>
 
-In the panel, this is the way of the cover letter, the interview scripts and **Regenerate**. The panel's resume starts from the
-sentences of the facts you kept, so they are your own words. A whole new resume draft goes this way too, and for now it runs from
-the command line (`offerowl draft write`).
+In the panel this is the way of **Write the resume**, **Tailor all three**, **Regenerate**, the cover letter and the interview scripts.
+With no agent, the resume keeps the sentences of the facts you confirmed, in your own words.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the modules, the data and the reasons behind the design.
 
@@ -239,9 +237,9 @@ only decide, and none has passed yet.
 
 ## Privacy
 
-Your files, your profile and your documents stay in a folder on your PC. With an agent on, these go to it: the text of a file you add; the posting, your skill groups and project titles when you
-tailor a job; the evidence of the sentence or part being written; your whole profile when you ask for the English edition;
-and, in practice, your answers. They go to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a
+Your files, your profile and your documents stay in a folder on your PC. With an agent on, these go to it: the text of a file you add; your facts and the posting when you write the resume or tailor
+a job; the evidence of the sentence or part being written; your whole profile when you ask for the English edition; and, in
+practice, your answers. They go to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a
 local model. Adding a job and making PDFs send
 nothing. With an agent on, the panel marks each action that sends something, and practice says so beside its agent switch.
 Offerowl sends no telemetry.

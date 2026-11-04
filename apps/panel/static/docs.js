@@ -224,7 +224,7 @@ function viewDocuments(host) {                                                  
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : t("Your general edition: add a job to tailor it") }),
       h("span", { class: "spacer" }), h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))),
-    h("div", { class: "doctools" }, docTabs, modes, h("span", { class: "grow" }), evsum, makeBtn, exportBtn, lockBtn),
+    h("div", { class: "doctools" }, docTabs, modes, evsum, h("span", { class: "grow" }), h("div", { class: "docacts" }, makeBtn, exportBtn, lockBtn)),  // the buttons wrap together
     counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     docBody(m, j));
@@ -244,7 +244,14 @@ function docBody(m, j) {                                                        
       S.engine ? band(S.engine) : null));
     return body;                                                                    // drawn
   }
-  if (UI.doc === "resume") { requestAnimationFrame(() => { if (body.isConnected && !body.childElementCount) drawResume(m, body); }); return body; }  // laid out once in the page
+  if (UI.doc === "resume") {                                                        // the live resume
+    const top = writeBand(m);                                                       // what the agent can do for it
+    const pages = h("div", {});                                                     // the pages go here
+    if (top) body.append(top);                                                      // above the pages
+    body.append(pages);                                                             // the pages' place
+    requestAnimationFrame(() => { if (pages.isConnected && !pages.childElementCount) drawResume(m, pages); });  // laid out once in the page
+    return body;                                                                    // drawn
+  }
   if (UI.doc === "cover") {                                                         // the cover letter
     const c = coverModel();                                                         // its model
     if (!j) return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("A cover letter is written for one job") }), h("button", { class: "btn primary", onclick: () => go("jobs"), text: t("Add a job") })));
@@ -276,6 +283,20 @@ async function makePdfs() {                                                     
   if (S.engine) { toast(errorInfo(S.engine).msg); return; }                         // the typesetting cannot run here
   await act("/api/v1/jobs/build", { job: ed.id, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover && !!job() });  // started; a letter needs a job
 }
+function writeBand(m) {                                                             // the resume's state of writing, and the button that writes it
+  const ed = edition(), d = m.draft, tk = ed ? task("write:" + ed.id) : {};         // the edition, its draft, the writing now
+  if (!ed || (job() && job().locked)) return null;                                  // nothing to write for: no edition, or it was submitted
+  if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Writing the resume from your evidence")));  // shown while it runs
+  const error = tk.state === "error" ? band(tk.error.code, { retry: () => writeResume(ed.id) }) : null;  // why the last try stopped
+  const own = d && d.own;                                                           // this edition's own draft
+  if (d && d.stale) return h("div", { class: "band" }, h("p", { text: t("Your facts changed after this was written. Write it again to use them.") }),  // the facts moved on
+    agentOn() ? h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write it again") }) : null);
+  if (own || !agentOn()) return error;                                              // written for this edition, or no agent to write it
+  const words = d ? t("This is your general resume. Write it for this job, from the same facts.") : t("These are the sentences of your facts. The agent can write a full resume from them: a headline, an introduction, your projects and your strengths.");
+  return h("div", { class: "band ai" }, h("p", { text: words }), sendNote(t("Writing sends your facts and the posting to the agent.")),  // what it does and what it sends
+    h("button", { class: "btn primary small", onclick: () => writeResume(ed.id), text: t("Write the resume") }), error);
+}
+function writeResume(jid) { return act("/api/v1/jobs/write", { job: jid, lang: docLang() }); }  // the task starts; the band follows it
 async function lockJob(jid) {                                                       // keep exact copies of what was sent
   const r = await act("/api/v1/jobs/lock", { job: jid, lang: docLang() });          // refused when a sentence lacks evidence
   if (r && r.locked) toast(t("Locked. Exact copies of what you submitted are kept with this job."));

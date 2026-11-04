@@ -36,8 +36,8 @@ files.
    the rest, and only kept facts reach the profile.
 2. **Draft.** `src/write_resume.py`, `src/cover.py`, `src/interview/draft.py` and `src/figure_draft.py` ask for typed JSON
    whose sentences cite evidence ids. A model never sees more than a step needs, and every call goes through `src/llm.py`.
-   The panel calls the cover letter's, the scripts' and one sentence's drafting. Its resume starts from the kept facts; a whole
-   resume draft runs from `offerowl draft write` for now.
+   The panel keeps a resume draft with its job (`apps/api/drafts.py`): the draft owns the sentences it wrote, and names, dates and skills
+   stay with the facts. With no agent the resume is the kept facts' own sentences.
 3. **Fact check.** `src/factcheck.py` compares each sentence with the evidence it cites: numbers and counted words, names,
    tools, and how strongly it states the person's part. A sentence that fails gets one repair call from the same evidence,
    and is dropped if it still fails.
@@ -49,7 +49,7 @@ files.
 7. **Export.** The PDF and the DOCX. A sentence with no evidence blocks the export. "Lock when submitted" keeps exact copies
    with their hashes.
 
-A locked sentence keeps its words in the panel: Edit and Regenerate are refused until it is unlocked.
+A locked sentence keeps its words: Edit and Regenerate are refused until it is unlocked, and a new draft puts it back in its place.
 
 ## The modules
 
@@ -98,7 +98,7 @@ wherever `OFFEROWL_DATA_DIR` points):
 |:---|:---|
 | `workspace/profile/` | `profile.json` built from the confirmed facts, `evidence.json` (which facts each part rests on), your own details |
 | `workspace/sources/` | The files you added, the fact candidates, what you kept or dropped, your edits and locked sentences |
-| `workspace/jobs/<job>/` | `posting.md`, the plan, the card and its reminders, each edition's PDFs and checks, the interview kit, and frozen copies with hashes when you submit |
+| `workspace/jobs/<job>/` | `posting.md`, the plan, the resume draft, the card and its reminders, each edition's PDFs and checks, the interview kit, and frozen copies with hashes when you submit |
 | `workspace/out/interview/<job>/` | The question map, the drafted scripts and the practice sessions |
 | `workspace/.history/` | The last 50 undo steps |
 | `logs/` | Each log capped in size, with one older file kept |

@@ -10,6 +10,8 @@
     "lang": {"enum": ["ko", "en"]},
     "theme": {"enum": ["navy", "teal", "mono"]},
     "job": {"type": ["string", "null"]},
+    "draft": {"type": ["object", "null"], "description": "The draft on the canvas: when it was written, whether it is this edition's own or the general edition's, whether the facts changed since, and its counts.",
+      "properties": {"at": {"type": "string"}, "general": {"type": "boolean"}, "own": {"type": "boolean"}, "stale": {"type": "boolean"}, "counts": {"type": "object", "additionalProperties": {"type": "integer"}}}},
     "colors": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^[0-9A-Fa-f]{6}$"}},
     "labels": {"type": "object", "additionalProperties": {"type": "string"}},
     "person": {
@@ -58,8 +60,9 @@
       "properties": {
         "text": {"type": "string", "description": "As printed; ==phrase== marks the highlighter."},
         "state": {"enum": ["ok", "edited", "unsupported", "typed"], "description": "ok: as the evidence says; edited: changed by the person and still within the evidence; unsupported: holds a number, tool or name the evidence does not; typed: the person's own words."},
-        "locked": {"type": "boolean", "description": "Later drafts keep it as it is."},
-        "issues": {"type": "array", "items": {"type": "string"}},
+        "locked": {"type": "boolean", "description": "Edit and Regenerate leave it alone, and a new draft keeps its words."},
+        "drafted": {"type": "boolean", "description": "The agent wrote it from the evidence it cites (apps/api/drafts.py)."},
+        "issues": {"type": "array", "items": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string"}, "words": {"type": "string"}, "said": {"type": "string"}}}},
         "kind": {"type": "string", "description": "The fact kind it rests on (project, role, card, ...)."},
         "evidence": {"type": "array", "items": {"$ref": "../job.schema.json#/$defs/evidence"}}
       }

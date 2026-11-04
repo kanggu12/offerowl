@@ -89,7 +89,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/facts/add` | `{kind, org, period, title, statement}` | A fact typed by the person |
 | `/api/v1/details` | `{fields: {name, email, ...}}` | The person's own fields. Typing in one field is one undo step per pause |
 | `/api/v1/sentences/edit` | `{sid, text, lang}` | A sentence's new words, written into the fact it rests on. The answer's `sentence.state` says whether the evidence still covers it |
-| `/api/v1/sentences/lock` | `{sid, locked, lang}` | Locks a sentence against Edit and Regenerate, or unlocks it |
+| `/api/v1/sentences/lock` | `{sid, locked, lang, job}` | Locks a sentence against Edit and Regenerate, or unlocks it. A new draft keeps a locked sentence's words |
 | `/api/v1/sentences/regenerate` | `{sid, lang}` | New words from the sentence's evidence alone, from the agent and checked like every draft (task `regen:<sid>`) |
 | `/api/v1/undo` | `{}` | Takes back the last change |
 | `/api/v1/history/undo` | `{steps: n}` | Takes back the last n changes |
@@ -99,6 +99,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/tailor` | `{job, lang, theme, maxPages, cover, typeset}` | One action for all three documents (task `tailor:<job>`, with `parts`): the resume ordered for the job, the cover letter drafted from the same plan, the interview kit's question map, and with an agent a few scripts. `typeset` also makes the PDFs |
 | `/api/v1/jobs/build` | `{job, lang, theme, maxPages, cover}` | The typeset PDFs and their page pictures (task `build:<job>`; renders in the container for now) |
 | `/api/v1/jobs/export` | `{job, lang}` | Copies the PDFs to the Desktop. Refused with `unsupported:<n>` while a sentence has no evidence |
+| `/api/v1/jobs/write` | `{job, lang}` | Starts task `write:<job>`: the agent writes the resume's sentences from the evidence, for the job's posting, or for no job with `-general`. Every sentence cites its evidence, and locked sentences keep their words |
 | `/api/v1/jobs/lock` | `{job, lang}` | Freezes what was submitted: exact copies and their hashes. Refused like the export |
 | `/api/v1/jobs/remove` | `{job}` | Takes the job off the board (undoable) |
 | `/api/v1/tracker/edit` | `{job, stage, date, next, result, company, role}` | A card moved or edited |

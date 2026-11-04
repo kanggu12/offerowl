@@ -14,6 +14,8 @@ The answers:
   words appear in it first.
 - a sentence rewritten from its evidence (the canvas's "Regenerate from the evidence"): the evidence's first sentence,
   so the new words rest on the evidence by construction.
+- the resume draft (src/write_resume.py): each text is an evidence unit's own words, and the English says only that the
+  work was done as recorded, so it claims nothing the evidence must back.
 - the probe of llm.py: {"ok": true}.
 """
 from __future__ import annotations
@@ -63,8 +65,62 @@ def posting(text: str) -> dict:
     return {"skillsFocus": focus, "competencyWeak": [], "projectOrder": order, "_comps": len(comps)}
 
 
+def units(prompt: str) -> list[tuple[str, str]]:
+    """The evidence a resume draft's prompt lists: (id, text), in order. Rows of numbers and labels are left out: they say little alone."""
+    part = prompt.partition("Evidence (id, then text):")[2].partition("Return JSON only")[0]  # the listing
+    rows = re.findall(r"^\s*\[([^\]\n]+)\] (.+)$", part, re.M)  # [id] text
+    return [(i, t.strip()) for i, t in rows if " : " not in t and not i.startswith("role:") and len(t) >= 12]  # sentences only
+
+
+def said(unit: str, n: int = 90) -> str:
+    """A sentence from a unit's own words: its first clause, so it rests on the evidence by construction."""
+    return re.split(r"(?<=[.。])\s", unit)[0].rstrip(".").strip()[:n].strip()  # the first sentence, bounded
+
+
+def part(unit_id: str, unit: str, mark: bool = False) -> dict:
+    """One text in both languages. The English says nothing the evidence must back: it claims no number, name or tool."""
+    ko = said(unit)  # the unit's own words
+    if mark:  # the part asks for one highlighted phrase
+        words = ko.split()  # the phrase is its last words
+        ko = " ".join(words[:-2] + ["==" + " ".join(words[-2:]) + "=="]) if len(words) > 2 else "==" + ko + "=="  # marked
+    return {"ko": ko, "en": ("Worked on this as ==the record describes==" if mark else "Worked on this as the record describes"), "ev": [unit_id], "names": {}}  # with its id
+
+
+def write_parts(prompt: str) -> dict:
+    """The resume draft (src/write_resume.py): every text is an evidence unit's own words, so it passes the checks by construction."""
+    shape = prompt.partition("Return JSON only")[2]  # the answer's shape names the stage
+    rows = units(prompt)  # the evidence
+    if '{"roles"' in shape:  # the work-history items
+        out = []  # one per role
+        for head, body in re.findall(r"^## (\S+)\n(.*?)(?=^## |\Z)", prompt.partition("Evidence (id, then text):")[2], re.M | re.S):  # each role's listing
+            items = []  # one per project
+            for pid in re.findall(r"^([\w-]+): ", body, re.M):  # each project
+                own = [(i, t) for i, t in rows if i.startswith(pid + "#")][:3]  # its blocks
+                if own:  # something to say
+                    title = said(own[0][1], 28)  # its own words
+                    items.append({"project": pid, "title": {"ko": title, "en": "Project work"}, "short": {"ko": title[:14].strip(), "en": "Project"},  # both names
+                                  "sentences": [{"part": k, **part(i, t, k == "result")} for k, (i, t) in zip(("scope", "decision", "result"), own)]})  # the sentences
+            out.append({"key": head, "items": items})  # the role
+        return {"roles": out}
+    if '{"headline"' in shape:  # the top of the resume
+        first = rows[:6] or [("", "")]  # the first blocks
+        pids = list(dict.fromkeys(i.split("#")[0] for i, _ in rows if "#" in i))[:3]  # the projects it names
+        cards = [{"key": k, **part(*first[n % len(first)])} for n, k in enumerate(("target", "strength", "scale", "domain"))]  # four cards
+        lights = [{"project": pid, "title": {"ko": said(next(t for i, t in rows if i.startswith(pid + "#")), 28), "en": "Project work"},  # a card per project
+                   "rows": [{"key": k, **part(*next((i, t) for i, t in rows if i.startswith(pid + "#")), k == "result")} for k in ("challenge", "action", "result")]} for pid in pids]
+        return {"headline": part(*first[0]), "intro": part(*first[1 % len(first)], True), "cards": cards, "highlights": lights}
+    if '{"competencies"' in shape:  # the strengths
+        return {"competencies": [{"name": {"ko": said(t, 16), "en": "Strength"}, **part(i, t)} for i, t in rows[:4]]}
+    if '{"about"' in shape:  # the about-me and the motivation
+        first = rows[:4] or [("", "")]  # the first blocks
+        return {"about": [{"title": {"ko": said(first[0][1], 16), "en": "How I work"}, "sentences": [part(i, t) for i, t in first[:2]]}], "motivation": [part(*first[-1])]}
+    return {"parts": []}  # a repair: what failed stays failed, and the draft drops it
+
+
 def answer(prompt: str) -> str:
     """The stand-in's reply to one of Offerowl's prompts, as the text a model would write."""
+    if "Evidence (id, then text):" in prompt:  # src/write_resume.py
+        return json.dumps(write_parts(prompt), ensure_ascii=False)  # every part from the evidence's own words
     if "List every career fact in this text" in prompt:  # src/ingest.py
         return json.dumps(facts(prompt), ensure_ascii=False)
     if "Pick what this job needs" in prompt:  # src/draft.py task_jd

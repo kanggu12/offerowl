@@ -99,7 +99,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 CI runs these on pushes to main and on pull requests, with no model anywhere (`OFFEROWL_LLM=none`). `walk.py` is yours to run, and the one-file app's
 run starts only when its files change. Tests that need a model use stand-ins, so no test costs anything or needs an account.
 
-`walk.py` drives the panel through 27 states at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
+`walk.py` drives the panel through 29 states at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
 overlaps, stray markup, file paths on screen and contrast, and keeps a screenshot of each view. Look at the screenshots too: the measure finds
 defects, not bad design.
 

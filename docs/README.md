@@ -77,12 +77,16 @@ Open **Jobs**, paste the posting or give its link, and add it. You see at once h
   the tools it names that your profile never shows. It goes by shared words on your PC, with no agent, so in English it can read lower than a
   person would: on the [measured sets](DECISIONS.md), words alone matched a reviewed cover plan on 53% of English lines, and the agent that
   plans the cover letter on 87%. In Korean both reached 79%.
-- **Tailor all three** orders the resume for the job, drafts the cover letter (this one needs the agent) and makes the interview
-  kit's question map. Each part shows its own state.
+- **Tailor all three** orders the resume for the job, writes its sentences and the cover letter for that posting (these need the agent) and
+  makes the interview kit's question map. Each part shows its own state.
 
 ## 5. Your documents
 
-Open **Documents**. The canvas shows the document as it will print.
+Open **Documents**. The canvas shows the document as it will print. At first the resume is the sentences of the facts you kept, in your own
+words. With an agent on, **Write the resume** writes all of it from those facts: a headline, an introduction, your projects, your strengths, the
+about-me and the motivation. Every sentence cites its evidence, a check stops what the evidence does not back, and the agent gets one try to
+fix it before the sentence is dropped. With no job in view it writes your general resume, and a job with no draft of its own uses that one.
+If you change a fact afterwards, the canvas says so and marks the sentences that rested on it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">
@@ -96,7 +100,7 @@ A resume sentence also has three buttons:
   does not hold, or "led" where it says "helped", marks the sentence.
 - **Regenerate from the evidence**: the agent writes new words from that evidence alone, and they are kept only if they pass the same
   checks.
-- **Lock**: Edit and Regenerate leave the sentence alone until you unlock it.
+- **Lock**: Edit and Regenerate leave the sentence alone until you unlock it, and a new draft keeps its words.
 
 A sentence with no evidence has a red wave under it. **Show the first one** takes you there, and the export waits until it is fixed.
 
@@ -203,7 +207,7 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 ## 12. Security and privacy
 
 - **What stays on your PC:** your files, profile, documents, tracker and practice sessions.
-- **What goes to the agent:** with the agent on, the text of a file you add; the posting, your skill groups and project titles when you tailor a
+- **What goes to the agent:** with the agent on, the text of a file you add; your facts and the posting when you write the resume or tailor a
   job; the evidence of the part being written; your whole profile when you ask for the English edition; and, in practice, your answers. It goes
   to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a local model. Adding a job and making PDFs send nothing,
   and nothing is sent with the agent off.

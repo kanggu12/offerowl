@@ -311,6 +311,15 @@ def main() -> int:  # 0 only when nothing was found
             w.wait("S.tasks.ingest && S.tasks.ingest.state === 'done' && S.materials.length === 2", 60)  # both materials read
             page.evaluate("UI.filter = 'todo'; render()"); w.settle()  # the new facts to confirm
             w.shoot("agent_on_notes_read")  # facts the agent found, the card ready
+
+            # ---- the resume written by the agent: the offer, then the draft with a sentence selected
+            page.evaluate("UI.filter = 'all'; go('documents'); UI.doc = 'resume'; UI.mode = 'live'; UI.sel = null; render()"); w.settle()  # the facts' own sentences
+            w.shoot("documents_write_offer")  # the band that offers to write it, and says what it sends
+            page.evaluate("writeResume(edition().id)"); w.settle()  # started
+            w.wait("task('write:' + edition().id).state && task('write:' + edition().id).state !== 'running'", 60)  # the stand-in answers at once
+            w.settle(800)  # the new sentences are laid out
+            page.evaluate("const m = resumeModel(); select(Object.keys(m.sentences).find((k) => m.sentences[k].drafted && k.includes('.projects.')))"); w.settle()  # a sentence it wrote
+            w.shoot("documents_drafted")  # the draft, with who wrote the sentence and what it cites
             browser.close()  # the browser ends before the panel
     finally:  # always, even after a failure
         srv.terminate()  # the panel stops

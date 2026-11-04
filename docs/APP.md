@@ -123,7 +123,7 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
   than the evidence ("led" where it says "helped"), marks the sentence.
 - **Regenerate from the evidence**: the agent writes new words from that evidence alone, and they are used only when
   they pass the same checks. The inspector says that the evidence is sent.
-- **Lock**: a locked sentence cannot be edited or regenerated until it is unlocked.
+- **Lock**: a locked sentence cannot be edited or regenerated until it is unlocked, and a new draft keeps its words.
 - A sentence without evidence has a red wave under it, the toolbar counts it, a band offers "Show the first one", and
   the export and the lock are refused until it is fixed.
 
@@ -220,7 +220,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   regenerating a sentence through src/llm.py; the safety rules; the in-process client; the schemas against the
   examples and against planted problems; the Korean table.
 - `walk.py` drives Chromium. It times the first run (welcome, language, the agent off, the example's file, the first
-  resume), then measures 27 states (every step of the first run, the resume, a selected sentence, an edit and an
+  resume), then measures 29 states (every step of the first run, the resume, a selected sentence, an edit and an
   unsupported sentence, the profile, a fact being edited and one being typed in, the job form, the fit, the tailored job, the resume for
   the job, the cover letter without an agent, the typeset view without a PDF, the interview board and its scripts,
   the tracker's board and timeline, each inspector tab, the menu, and the agent on through the stand-in) at 2560x1440,
@@ -236,7 +236,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
 
   The audit first runs on a page with one planted defect of each kind and stops when it misses one. The last lines
   read `first run: N s from the welcome to the first resume preview (backend none)` and
-  `walk: 27 states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0`. It keeps
+  `walk: 29 states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0`. It keeps
   `report.json` and one screenshot per view in the output folder.
 - `--check` starts the server with the stand-in agent (`OFFEROWL_PANEL_AGENT=standin`) on a free port. It fetches
   `/health` and the page, adds a small text file, lets the stand-in read it through src/ingest.py, and stops. It prints

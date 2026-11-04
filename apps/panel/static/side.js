@@ -33,6 +33,8 @@ function inspEvidence() {                                                       
   const rec = UI.sel ? sentenceOf(UI.sel) : null;                                   // the selected sentence
   if (!rec) return [h("div", { class: "ins-sec" }, h("h3", { text: t("Click a sentence to see its evidence") }),
     h("p", { class: "hint", text: t("Every sentence on the canvas rests on a fact from your files. The evidence shows the source's own words and the file they came from.") })),
+    m && m.draft && m.draft.counts && m.draft.at ? h("div", { class: "ins-sec" }, h("p", { class: "hint", text: t("Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.", { at: m.draft.at, n: m.draft.counts.written || 0, r: m.draft.counts.rewritten || 0, d: m.draft.counts.dropped || 0 }) }),
+      agentOn() && edition() ? h("div", {}, h("button", { class: "btn small", onclick: () => writeResume(edition().id), text: t("Write it again") })) : null) : null,
     m && m.counts ? h("dl", { class: "kv" }, h("dt", { text: t("Sentences") }), h("dd", { text: String(counts.sentences) }),
       h("dt", { text: t("Edited by you") }), h("dd", { text: String(counts.edited) }), h("dt", { text: t("Locked") }), h("dd", { text: String(counts.locked) }),
       h("dt", { text: t("Without evidence") }), h("dd", {}, counts.unsupported ? h("button", { class: "btn small", onclick: selectNextBad, text: t("{n}: show the first", { n: counts.unsupported }) }) : "0")) : null];
@@ -46,13 +48,13 @@ function inspEvidence() {                                                       
     h("div", { class: "ev-actions" }, h("button", { class: "btn primary small", type: "submit", text: t("Save") }), h("button", { class: "btn small", type: "button", onclick: () => { UI.editing = false; forget("sentence-edit"); render(); }, text: t("Cancel") }))) : null;
   return [
     h("div", { class: "ins-sec" }, h("div", { class: "ev-state" }, pill(st[0], t(st[1])), rec.locked ? h("span", { class: "chip" }, icon("lock", 12), t("Locked")) : null,
-      rec.kind ? h("span", { class: "chip", text: t(KIND[rec.kind] || "Other") }) : null),
+      rec.drafted ? h("span", { class: "chip ai", text: t("Written by the agent") }) : rec.kind ? h("span", { class: "chip", text: t(KIND[rec.kind] || "Other") }) : null),
       UI.editing ? editor : h("p", { class: "ev-sentence" }, marks(rec.text, "hl")),
       (rec.issues || []).length ? h("ul", { class: "band", style: "display:grid;margin:0;padding:10px 12px 10px 28px" }, rec.issues.map((i) => h("li", { text: t(ISSUE[i.code] || ISSUE.other, { w: i.words, said: i.said || "" }) }))) : null),
     cover || UI.editing ? null : h("div", { class: "ev-actions" },
       h("button", { class: "btn small", disabled: rec.locked || null, onclick: () => { UI.editing = true; render(); const f = document.querySelector('[data-key="sentence-edit"]'); if (f) f.focus(); }, text: t("Edit") }),
       h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel), text: busy ? t("Writing…") : t("Regenerate from the evidence") }),
-      h("button", { class: "btn small", "aria-pressed": rec.locked ? "true" : "false", onclick: () => act("/api/v1/sentences/lock", { sid: UI.sel, locked: !rec.locked, lang: docLang() }, rec.locked ? t("Unlocked.") : t("Locked: Edit and Regenerate leave it alone.")) },
+      h("button", { class: "btn small", "aria-pressed": rec.locked ? "true" : "false", onclick: () => act("/api/v1/sentences/lock", { sid: UI.sel, locked: !rec.locked, lang: docLang(), job: S.job || undefined }, rec.locked ? t("Unlocked.") : t("Locked: Edit and Regenerate leave it alone.")) },
         icon("lock", 13), rec.locked ? t("Unlock") : t("Lock"))),
     cover ? null : sendNote(t("Regenerating sends this sentence's evidence to the agent.")),
     regen.state === "error" ? band(regen.error.code, { retry: () => regenerate(UI.sel) }) : null,
@@ -71,7 +73,7 @@ function evidenceQuote(quote, sentence) {                                       
   });
 }
 async function saveSentence(text) {                                                 // the edit form to the server
-  const r = await act("/api/v1/sentences/edit", { sid: UI.sel, text, lang: docLang() });  // checked against the evidence there
+  const r = await act("/api/v1/sentences/edit", { sid: UI.sel, text, lang: docLang(), job: S.job || undefined });  // checked against the evidence there
   if (!r) return;                                                                   // refused: the toast says why
   UI.editing = false; forget("sentence-edit");                                      // the form closes
   const st = (r.sentence || {}).state;                                              // what the check found
@@ -80,7 +82,7 @@ async function saveSentence(text) {                                             
 }
 async function regenerate(sid) {                                                    // new words from the evidence
   if (S.agent.state !== "ready") { toast(errorInfo("agent_unavailable").msg); return; }  // no agent, said plainly
-  await act("/api/v1/sentences/regenerate", { sid, lang: docLang() });              // the task starts
+  await act("/api/v1/sentences/regenerate", { sid, lang: docLang(), job: S.job || undefined });              // the task starts
 }
 
 // ---------------------------------------------------------------- fit, style, theme, history
@@ -135,7 +137,7 @@ function inspHistory() {                                                        
 function undoLabel(l) {                                                             // an undo step in words
   const L = { undo_keep: "Kept {title}", undo_drop: "Dropped {title}", undo_edit: "Edited {title}", undo_reset: "Put back {title}", undo_keep_all: "Kept {n} facts",
     undo_typed: "Added {title}", undo_details: "Typed in your details", undo_remove_material: "Removed a file", undo_add_material: "Added files",
-    undo_add_job: "Added the job {company}", undo_analysis: "Ordered the resume for a job", undo_board: "Changed the card of {company}", undo_lock: "Locked the submitted copies",
+    undo_add_job: "Added the job {company}", undo_analysis: "Ordered the resume for a job", undo_draft: "Wrote the resume", undo_board: "Changed the card of {company}", undo_lock: "Locked the submitted copies",
     undo_sentence: "Changed a sentence", undo_lock_sentence: "Locked a sentence", undo_unlock_sentence: "Unlocked a sentence", undo_reminder: "Changed a reminder of {company}" };
   return t(L[(l || {}).code] || "A change", { title: (l || {}).title || "", n: (l || {}).n || 0, company: (l || {}).company || "" });  // with its names
 }

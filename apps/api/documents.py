@@ -9,9 +9,10 @@ from __future__ import annotations
 import re  # sentence ids
 from pathlib import Path  # paths
 
+from . import drafts as D  # a job's drafted resume
 from . import evidence as E  # the resume model and the sentence rules
 from .facts import FACT_FILES, text_of  # the files a fact change touches, plain text
-from .workspace import read_json  # files
+from .workspace import read_json, write_json  # files
 
 DOC_LANGS = ("ko", "en")  # the editions
 SID = re.compile(r"^[a-z][a-z0-9_.]{0,80}$")  # a sentence id as the model writes them
@@ -26,6 +27,19 @@ def profile_for(tasks, lang: str) -> tuple[dict | None, bool]:
     return tasks.facts.profile(), False  # the profile itself
 
 
+def drawn(tasks, prof: dict, lang: str, job: str | None) -> dict:
+    """What the resume model draws from for this job: the profile, the evidence map, the locks and the draft in force."""
+    facts = tasks.facts  # the fact files
+    d, owner = D.load(tasks, job)  # the job's draft, else the general edition's
+    if not d or lang not in ((d.get("_draft") or {}).get("langs") or []):  # no draft in this language
+        return {"prof": prof, "evmap": facts.evidence(), "locks": facts.locks(), "draft": None, "owner": None, "live": None}  # the facts as they are
+    now = D.merged(prof, d)  # the draft's sentences in the facts' profile
+    current = D.with_ids(facts.profile())  # the facts as they are now
+    stale = D.base_hash(current) != (d.get("_draft") or {}).get("from")  # changed since the draft
+    return {"prof": now, "evmap": D.moved(facts.evidence(), prof, now), "locks": (d.get("_locks") or {}).get(lang) or {}, "draft": d, "owner": owner,  # its own locks
+            "live": current if stale else None}  # compared sentence by sentence only when it changed
+
+
 def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None) -> dict:
     """The resume model for the canvas (resume.schema.json), or {"kind": "resume", "missing": [...]} when it cannot be
     drawn yet: no facts kept, or the English profile missing."""
@@ -35,40 +49,50 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
     if prof is None:  # the English edition without its translation
         return {"kind": "resume", "lang": lang, "theme": theme, "missing": ["needs_translation"], "blocks": [], "sentences": {}}  # the page offers the fix
     plan = read_json(tasks.ws.job_dir(job) / "plan.json", {}) if job else {}  # the job's analysis, when a job is in view
-    R = E.Resume(prof, lang, theme, evmap=facts.evidence(), cands=facts.candidates(), base=facts.base(),  # the model's inputs
-                 edits=facts.edits(), locks=facts.locks(), details=facts.details(), plan=plan, job=job, translated=translated)
+    w = drawn(tasks, prof, lang, job)  # the facts, or a draft of them
+    R = E.Resume(w["prof"], lang, theme, evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the model's inputs
+                 edits=facts.edits(), locks=w["locks"], details=facts.details(), plan=plan, job=job, translated=translated, draft=w["draft"], live=w["live"])
     out = R.build()  # blocks, sentences, counts
+    out["draft"] = D.summary(tasks, w["owner"], bool(w["live"]), job) if w["draft"] else None  # who wrote it, when, and whether the facts moved on
     out["missing"] = problems(facts.profile())  # a name, an email, one role
     out["profile_lang"] = tasks.profile_lang()  # the language the profile itself is written in
     return out  # what the canvas draws
 
 
-def model(tasks, lang: str = "ko") -> E.Resume:
+def model(tasks, lang: str = "ko", job: str | None = None) -> E.Resume:
     """The resume model object itself (for edits and regeneration, which need its evidence lookups)."""
     facts = tasks.facts  # the fact files
     prof, translated = profile_for(tasks, lang)  # the profile in that language
     if prof is None:  # nothing to edit in that language yet
         raise ValueError("needs_translation")  # the page offers to translate
-    R = E.Resume(prof, lang, "navy", evmap=facts.evidence(), cands=facts.candidates(), base=facts.base(),  # the same inputs as resume()
-                 edits=facts.edits(), locks=facts.locks(), details=facts.details(), translated=translated)
+    w = drawn(tasks, prof, lang, job)  # the facts, or a draft of them
+    R = E.Resume(w["prof"], lang, "navy", evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the same inputs as resume()
+                 edits=facts.edits(), locks=w["locks"], details=facts.details(), translated=translated, draft=w["draft"], live=w["live"])
     R.build()  # registers every sentence
     return R  # with .sent and the evidence lookups
 
 
-def edit_sentence(tasks, sid: str, text: str, lang: str = "ko") -> dict:
+def edit_sentence(tasks, sid: str, text: str, lang: str = "ko", job: str | None = None) -> dict:
     """Write a sentence's new words into the fact it rests on (or into "Your details"), as one undo step. Returns the
     sentence's new record. Raises ValueError for an unknown or locked sentence, or an English sentence (the English
     edition is made from the Korean one)."""
     if not SID.match(sid or "") or not isinstance(text, str) or not text.strip():  # a made-up id or no words
         raise ValueError("sentence")  # refused
-    if lang == "en" and tasks.profile_lang() == "ko":  # an English sentence of a Korean profile
-        raise ValueError("edit_in_korean")  # the page says to edit the Korean sentence and translate again
     facts, ws = tasks.facts, tasks.ws  # the fact files and the workspace
-    R = model(tasks, lang)  # the sentences as they are now
+    R = model(tasks, lang, job)  # the sentences as they are now
     if sid not in R.sent:  # not a sentence of this resume (a stale page)
         raise ValueError("sentence")  # refused
     if sid in R.locks:  # a locked sentence keeps its words
         raise ValueError("locked")  # the page says to unlock it first
+    if sid in R.link_of:  # a sentence of the draft: its words live there, in this language
+        d, owner = D.load(tasks, job)  # the stored draft
+        with ws.change({"code": "undo_sentence", "title": R.sent[sid]["text"][:60]}, D.files(owner)):  # one undo step
+            if not D.put_sentence(d, R.prof, sid, lang, text.strip()[:1000], E.replaced):  # found by its id
+                raise ValueError("sentence")  # a stale page
+            write_json(ws.job_dir(owner) / "draft.json", d)  # saved with the job
+        return model(tasks, lang, job).sent.get(sid) or {}  # its new record: the same checks looked at it again
+    if lang == "en" and tasks.profile_lang() == "ko":  # an English sentence of a Korean profile
+        raise ValueError("edit_in_korean")  # the page says to edit the Korean sentence and translate again
     place, field, n = E.field_for(sid)  # where its words live
     text = text.strip()[:1000]  # bounded
     label = {"code": "undo_sentence", "title": R.sent[sid]["text"][:60]}  # the undo button's words
@@ -102,11 +126,21 @@ def edit_sentence(tasks, sid: str, text: str, lang: str = "ko") -> dict:
     return R2.sent.get(sid) or {}  # the new record (its state says whether the evidence still covers it)
 
 
-def lock_sentence(tasks, sid: str, locked: bool, lang: str = "ko") -> None:
+def lock_sentence(tasks, sid: str, locked: bool, lang: str = "ko", job: str | None = None) -> None:
     """Lock a sentence with its words (later drafts keep it), or unlock it. One undo step."""
-    R = model(tasks, lang)  # the sentences as they are now
+    R = model(tasks, lang, job)  # the sentences as they are now
     if sid not in R.sent:  # a stale page
         raise ValueError("sentence")  # refused
+    if R.draft:  # the draft in force keeps its own locks, since its sentences are its own
+        d, owner = D.load(tasks, job)  # the stored draft
+        with tasks.ws.change({"code": "undo_lock_sentence" if locked else "undo_unlock_sentence", "title": R.sent[sid]["text"][:60]}, D.files(owner)):  # one undo step
+            mine = d.setdefault("_locks", {}).setdefault(lang, {})  # this language's
+            if locked:  # kept with its words
+                mine[sid] = R.sent[sid]["text"]  # as printed
+            else:  # forgotten
+                mine.pop(sid, None)  # gone
+            write_json(tasks.ws.job_dir(owner) / "draft.json", d)  # saved with the job
+        return  # the facts' locks are another list
     with tasks.ws.change({"code": "undo_lock_sentence" if locked else "undo_unlock_sentence", "title": R.sent[sid]["text"][:60]}, FACT_FILES):  # one undo step
         tasks.facts.set_lock(sid, R.sent[sid]["text"] if locked else None)  # kept with its words, or forgotten
 

@@ -104,6 +104,7 @@ class Tasks:
         self.render_lock = threading.Lock()  # one rendering at a time: it is the heavy part
         self.standin = None  # the stand-in server, started when the stand-in backend is used
         self.interview_srv = None  # the interview kit's server, when this API started it
+        self.write_ask = None  # a test's stand-in for the model in the resume draft
         self.interview_job = ""  # the job it serves
 
     # ------------------------------------------------------------------ bookkeeping
@@ -228,6 +229,56 @@ class Tasks:
                   error={"code": errors[0]} if errors else None)  # the error band's code
 
     # ------------------------------------------------------------------ 3. the posting analysis
+
+    def write_resume(self, job_id: str, lang: str = "ko") -> bool:
+        """The resume's sentences written from the evidence (task "write:<job>")."""
+        return self.start(f"write:{job_id}", self._write_task, job_id, lang)  # one per job at a time
+
+    def _write_task(self, job_id: str, lang: str) -> None:
+        key = f"write:{job_id}"  # this task
+        self._set(key, step="writing_resume")  # the step the page shows
+        got = self._write(job_id, lang)  # the draft
+        if got["state"] == "done":  # written
+            self._set(key, state="done", step="", result=got)  # the page shows the counts
+        else:  # no agent, or it never answered
+            self._set(key, state="error", error={"code": "agent_unavailable" if got["state"] == "needs_agent" else "agent_stopped"})  # the band says which
+
+    def _write(self, job_id: str, lang: str) -> dict:
+        """Write the resume from the evidence through src/write_resume.py, and keep it with the job (apps/api/drafts.py).
+        Locked sentences keep their words. A job writes for its posting, the general edition for no job in particular.
+        Returns {state, ...}: done with the counts, needs_agent, or failed."""
+        from . import documents as DOC  # the sentences as they are drawn now
+        from . import drafts as D  # where a draft is kept
+        from .evidence import replaced  # one sentence of a paragraph
+        import write_resume as W  # src/write_resume.py
+        job_path = self.ws.job_dir(job_id)  # the job's folder
+        posting = job_path / "posting.md"  # the general edition has none
+        text = posting.read_text(encoding="utf-8") if posting.is_file() else None  # what it writes for
+        prof = D.with_ids(self.facts.profile())  # every project with an id
+        langs = ("en",) if self.profile_lang() == "en" else ("ko", "en")  # a profile in Korean gets both, written side by side
+        with self.model_lock:  # one model task at a time
+            backend = self.backend()  # which agent
+            if backend == "none":  # no agent: the facts stay on the canvas
+                return {"state": "needs_agent"}  # the page offers to turn it on
+            try:
+                new, rec = W.draft(prof, posting_text=text, style=W.load_style("default"), langs=langs, parts=list(W.PARTS), backend=backend, ask=self.write_ask)  # every part
+            except W.Stopped as exc:  # the model never answered
+                log.info("draft %s stopped: %s", job_id, exc)  # for the log only
+                return {"state": "failed"}  # the page offers to try again
+        old = read_json(job_path / "draft.json", None)  # the last draft of this job
+        new["_locks"] = {}  # this draft's own
+        for code in langs:  # each language it wrote
+            before = D.merged(prof, old) if old else prof  # the ids of the locks in force
+            locks = ((old or {}).get("_locks") or {}).get(code) if old else (self.facts.locks() if code == "ko" else {})  # a draft's own, else the facts'
+            new["_locks"][code] = D.carry_locks(locks, before, D.links_of(old, code), new, prof, code, replaced)  # moved with their projects
+        record = {"at": today(), "calls": rec.get("calls"), "stopped": rec.get("stopped") or "", "trimmed": rec.get("trimmed") or [],  # what the run did
+                  "counts": {"written": len(rec.get("texts") or []), "rewritten": sum(1 for x in rec.get("texts") or [] if x.get("round") == "repair"),  # the page's counts
+                             "dropped": len(rec.get("dropped") or [])}}  # texts that never passed
+        with self.ws.change({"code": "undo_draft"}, D.files(job_id)):  # one undo step takes the whole draft back
+            write_json(job_path / "draft.json", new)  # the drafted profile
+            write_json(job_path / "draft.record.json", record)  # what the page shows
+        DOC.resume(self, lang, "navy", job_id)  # a draft the canvas cannot read must fail here, inside the task
+        return {"state": "done", **record["counts"]}  # the task's result
 
     def analyze(self, job_id: str, agent: bool = True) -> bool:
         """Match the posting to the profile (task "analyze:<job>"). agent=False keeps it on this PC, by words."""
@@ -372,7 +423,7 @@ class Tasks:
         cfg = {"out": name, "lang": lang, "theme": theme, "maxPages": max_pages, "style": "default",  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
         write_json(out_dir / "job.json", cfg)  # kept with the edition
-        shutil.copyfile(src, out_dir / "profile.json")  # the profile it was made from (the lock freezes it too)
+        self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)
         with self.render_lock:  # one rendering at a time
             try:
                 self._set(key, step="typesetting_resume")  # the step the page shows
@@ -404,7 +455,7 @@ class Tasks:
         cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
         info = {"lang": lang, "theme": theme, "pages": pages, "slides": slides, "issues": issues, "notes": notes,  # what the inspector and the canvas show
                 "at": time.strftime("%Y-%m-%d %H:%M"), "profile": file_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile (stale editions are marked)
-                "maxPages": max_pages, "cover": cover}  # what the panel shows
+                "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id)}  # what the panel shows; the draft it was made from
         write_json(out_dir / "build.json", info)  # kept with the edition
         if (self.ws.job_dir(job_id) / "interview" / "kit.json").is_file():  # a kit made before these PDFs
             try:
@@ -412,6 +463,21 @@ class Tasks:
             except Exception:  # noqa: BLE001  the PDFs still stand
                 log.exception("interview kit for %s not refreshed", job_id)  # the trace for the log
         self._set(key, state="done", step="", result={"pages": pages, "slides": slides, "issues": len(issues)})  # the task's result
+
+    def draft_stamp(self, job_id: str) -> str:
+        """A short hash of the draft a job draws from ("" with none): PDFs made before a new draft are stale."""
+        from . import drafts as D  # where a draft is kept
+        _, owner = D.load(self, job_id)  # the job's own, else the general edition's
+        return file_hash(self.ws.job_dir(owner) / "draft.json") if owner else ""  # the file as it is now
+
+    def _edition_profile(self, job_id: str, src: Path, lang: str, out_dir: Path) -> None:
+        """The profile an edition is typeset from: the facts' profile, with the job's draft in it when there is one."""
+        from . import drafts as D  # where a draft is kept
+        d, _ = D.load(self, job_id)  # the job's own, else the general edition's
+        if d and lang in ((d.get("_draft") or {}).get("langs") or []):  # written in this language
+            write_json(out_dir / "profile.json", D.merged(read_json(src, {}), d))  # the draft's sentences, the facts' names and dates
+        else:  # no draft
+            shutil.copyfile(src, out_dir / "profile.json")  # as it is
 
     def _check(self, profile: str, pdf: Path, deck: Path, max_pages: int) -> tuple[list, list]:
         """src/check_documents.py on the edition, in the engine's container: (defects, notes to polish)."""
@@ -574,7 +640,7 @@ class Tasks:
         cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": "default",  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
         write_json(out_dir / "job.json", cfg)  # kept with the edition
-        shutil.copyfile(src, out_dir / "profile.json")  # the profile it was made from (the lock freezes it too)
+        self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)
         return out_dir  # ready for the cover letter and the typesetting
 
     def tailor(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, typeset: bool = False) -> bool:
@@ -587,7 +653,9 @@ class Tasks:
         parts = {"resume": "running", "cover": "waiting" if with_cover else "skipped", "interview": "waiting"}  # each document's state
         self._set(key, step="analysis", parts=dict(parts))  # the page shows the three parts
         self._analyze(job_id)  # the resume's order for this job (the agent, else the words); its own task record says how
-        parts["resume"] = "done"  # the canvas follows the plan at once
+        self._set(key, step="writing_resume", parts=dict(parts))  # the step the page shows
+        wrote = self._write(job_id, lang)  # its sentences for this job, when an agent is on
+        parts["resume"] = "failed" if wrote["state"] == "failed" else "done"  # with no agent the canvas still follows the plan
         out = self.edition_inputs(job_id, lang, theme, max_pages)  # the edition's inputs
         if isinstance(out, str):  # a name, an email or the translation is missing
             parts.update(cover="blocked" if with_cover else "skipped", interview="blocked")  # the other two need a resume
@@ -671,16 +739,16 @@ class Tasks:
         files = [f for f in job.out_dir().glob("drafts/*.md") if not f.name.endswith(".rejected.md")]  # passing scenes
         return max(0, len(files) - before)  # new passing draft files
 
-    def regen(self, sid: str, lang: str = "ko") -> bool:
+    def regen(self, sid: str, lang: str = "ko", job: str | None = None) -> bool:
         """New words for one sentence from its evidence alone (task "regen:<sentence>")."""
-        return self.start(f"regen:{sid}", self._regen, sid, lang)  # one per sentence at a time
+        return self.start(f"regen:{sid}", self._regen, sid, lang, job)  # one per sentence at a time
 
-    def _regen(self, sid: str, lang: str) -> None:
+    def _regen(self, sid: str, lang: str, job: str | None = None) -> None:
         import draft  # src/draft.py: the checks every suggestion passes
         import llm  # src/llm.py: the one door to a model
         from . import documents  # the resume model and the edit path
         key = f"regen:{sid}"  # this task
-        R = documents.model(self, lang)  # the sentences now
+        R = documents.model(self, lang, job)  # the sentences now
         rec = R.sent.get(sid)  # this sentence
         if not rec:  # a stale page
             self._set(key, state="error", error={"code": "bad_request"})  # refused
@@ -719,7 +787,7 @@ class Tasks:
             from .evidence import issue_codes  # the page's codes
             self._set(key, state="error", error={"code": "regen_rejected", "issues": issue_codes([w for w in why if ":" in w])})  # what stopped it
             return  # the sentence stays as it was
-        documents.edit_sentence(self, sid, new, lang)  # saved as an edit: one undo step, and the evidence check runs again
+        documents.edit_sentence(self, sid, new, lang, job)  # saved as an edit: one undo step, and the evidence check runs again
         self._set(key, state="done", step="", result={"text": new})  # the page shows the new words
 
     # ------------------------------------------------------------------ export and lock

@@ -168,6 +168,13 @@ CATALOGS.ko = {
   "{n} application": "지원 {n}건", "{n} fact": "사실 {n}개", "{n} fact found": "사실 {n}개를 찾음", "{n} sentence": "문장 {n}개",
   "Undo {n} change?": "바꾼 것 {n}개를 되돌릴까요?", "{n} sentence has no evidence. Fix it before exporting.": "근거 없는 문장 {n}개. 내보내기 전에 고치세요.",
   // what an action sends, and the lock of a submitted application
+  "Written by the agent": "에이전트가 씀", "Wrote the resume": "이력서를 씀", "Write the resume": "이력서 쓰기", "Write it again": "다시 쓰기",
+  "Writing the resume from your evidence": "근거로 이력서를 쓰는 중",
+  "Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.": "에이전트가 {at}에 씀: 글 {n}개, 검사에 걸려 고쳐 쓴 글 {r}개, 뺀 글 {d}개.",
+  "Your facts changed after this was written. Write it again to use them.": "이 글을 쓴 뒤 사실이 바뀌었습니다. 바뀐 사실을 쓰려면 다시 쓰세요.",
+  "This is your general resume. Write it for this job, from the same facts.": "지금은 일반 이력서입니다. 같은 사실로 이 지원에 맞춰 쓸 수 있습니다.",
+  "These are the sentences of your facts. The agent can write a full resume from them: a headline, an introduction, your projects and your strengths.": "지금은 사실 문장 그대로입니다. 에이전트가 이 사실로 헤드라인, 소개, 프로젝트, 강점까지 이력서를 쓸 수 있습니다.",
+  "Writing sends your facts and the posting to the agent.": "쓰기는 사실과 공고를 에이전트에 보냅니다.",
   "Tailoring sends the posting and your evidence to the agent.": "맞춤 작성은 공고와 근거를 에이전트에 보냅니다.",
   "Translating sends your whole profile to the agent.": "번역은 프로필 전체를 에이전트에 보냅니다.",
   "With no agent on, only an Offerowl profile file is read.": "에이전트가 꺼져 있으면 Offerowl 프로필 파일만 읽습니다.",

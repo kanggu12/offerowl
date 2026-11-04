@@ -6,7 +6,7 @@ motivation. Each piece of text is a sentence with an id that is its place in the
 
 A sentence's evidence comes from the evidence map (profile/evidence.json, written by facts.build_with_evidence): the
 facts that made its item, each with the quote it rests on and the name of the file it was read from. Its state:
-  ok           the text is the fact's own text;
+  ok           the text is the fact's own text, or a drafted sentence as the checks passed it;
   typed        the person's own words ("Your details");
   edited       changed by the person and still inside its evidence (src/factcheck.py finds nothing new);
   unsupported  it holds a number, a tool, a number word or a company the evidence does not, or it has no evidence.
@@ -14,6 +14,9 @@ An unsupported sentence is marked on the canvas and stops the export and the loc
 
 Editing a sentence writes the fact's field through the same edit files as the fact cards (one undo step), locking
 keeps its words through later drafts, and regenerating asks the agent for new words from the evidence alone.
+
+With a draft (apps/api/drafts.py), a sentence the draft wrote has its evidence from the ids the draft cited, and an edit to
+it goes back into the draft.
 """
 from __future__ import annotations
 
@@ -28,6 +31,7 @@ sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
 import factcheck  # noqa: E402  the rules that stop unsupported numbers, tools and names
 
+from . import drafts  # noqa: E402  a job's drafted resume
 from .facts import pick, text_of  # noqa: E402  per-language fields and plain text
 
 THEMES = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # the resume's colour packs (layout.js reads the same file)
@@ -148,7 +152,8 @@ class Resume:
     """The canvas model of one profile, built once per request: blocks, sentences and their evidence."""
 
     def __init__(self, prof: dict, lang: str, theme: str, *, evmap: dict, cands: list, base: dict | None, edits: dict,
-                 locks: dict, details: dict, plan: dict | None = None, job: str | None = None, translated: bool = False):
+                 locks: dict, details: dict, plan: dict | None = None, job: str | None = None, translated: bool = False,
+                 draft: dict | None = None, live: dict | None = None):
         self.prof, self.lang, self.theme = prof, lang, theme if theme in THEMES else "navy"  # what to draw, in which colours
         self.evmap, self.base, self.edits, self.locks, self.details = evmap, base or {}, edits, locks, details  # the evidence and the edits
         self.by_cid = {c["cid"]: c for c in cands}  # facts by id
@@ -156,6 +161,10 @@ class Resume:
         self.sent: dict[str, dict] = {}  # sentence id -> its record
         self.blocks: list[dict] = []  # the blocks in print order
         self.base_name = next((text_of((c.get("source") or {}).get("name")) for c in cands if c.get("origin") == "profile"), "")  # the imported file's name
+        self.draft, self.live = draft, live  # the draft in force; the facts' profile as it is now, when the draft is older than the facts
+        self.links = drafts.links_of(draft, lang)  # the draft's sentences by their words
+        self.link_of: dict[str, dict] = {}  # sentence id -> its link in the draft
+        self._units = self._live_units = self._ctx = self._files = None  # worked out when first needed
 
     def at(self, place: str):
         """The object at a place of the profile being drawn ("summary.highlights.0"), or None."""
@@ -185,6 +194,83 @@ class Resume:
         place = re.sub(r"\.(summary|rows\.\d+|text|p\d+)$", "", place)  # the field names a fact covers whole
         return place  # "roles.0.projects.1", "summary.highlights.0", "summary.cards.2"
 
+    def draft_units(self) -> dict:
+        """The evidence units the draft cites: the ledger's own text, so the ids keep their meaning."""
+        if self._units is None:  # first use
+            import cover as C  # the units
+            import write_resume as W  # the ledger's text under a draft
+            self._units = C.units_of(W.ledger_view(self.draft), self.lang)  # by id
+        return self._units  # the same for every sentence
+
+    def file_of(self, uid: str) -> str:
+        """The file a draft's evidence unit came from: its project's first fact with a file."""
+        if self._files is None:  # first use
+            self._files = {}  # project id -> file name
+            for ri, r in enumerate(self.prof.get("roles") or []):  # each role
+                for pi, p in enumerate(r.get("projects") or [] if isinstance(r, dict) else []):  # each project
+                    for c in self.evmap.get(f"roles.{ri}.projects.{pi}") or []:  # its facts
+                        f = self.by_cid.get(c) or {}  # the fact
+                        name = text_of((f.get("source") or {}).get("name")) if f.get("origin") != "typed" else ""  # a file name, never a path
+                        if name and isinstance(p, dict):  # the first one speaks for the project
+                            self._files.setdefault(p.get("id"), name)  # kept
+        pid = (self.draft_units()["index"].get(uid) or {}).get("pid") or uid  # a whole project's id names itself
+        return self._files.get(pid, "")  # "" for a company line's own unit
+
+    def draft_evidence(self, link: dict) -> list[dict]:
+        """The evidence of a drafted sentence: one entry per cited unit, quote and file name."""
+        import cover as C  # the units' text
+        U, out = self.draft_units(), []  # the units; the entries
+        for uid in link.get("ev") or []:  # each id it cites
+            if C.known_id(U, uid):  # one the ledger has
+                out.append({"unit": uid, "quote": C.unit_text(U, uid).split("\n", 1)[-1][:400], "where": (U["index"].get(uid) or {}).get("head", "") or U["heads"].get(uid, ""),
+                            "file": self.file_of(uid)})  # as the inspector shows a fact
+        return out  # [] for a sentence with nothing behind it
+
+    def gone(self, link: dict) -> bool:
+        """Has the evidence of a drafted sentence changed since the draft? Only asked when the facts are newer than the draft."""
+        if self.live is None or link.get("frame"):  # the draft is current, or the sentence claims nothing
+            return False  # nothing to compare
+        import cover as C  # the units
+        import write_resume as W  # the ledger's text
+        if self._live_units is None:  # first use
+            self._live_units = C.units_of(W.ledger_view(self.live), self.lang)  # the facts as they are now
+        ids = [i for i in link.get("ev") or [] if C.known_id(self.draft_units(), i)]  # what it cited
+        return bool(ids) and not all(C.known_id(self._live_units, i) and C.unit_text(self._live_units, i) == C.unit_text(self.draft_units(), i) for i in ids)  # one of them changed or went
+
+    def recheck(self, text: str, link: dict) -> list[dict]:
+        """An edited drafted sentence against what it cites: the fact and claim rules of the draft, in the page's codes."""
+        import write_resume as W  # the same rules that passed the draft
+        if self._ctx is None:  # first use: it reads the whole profile
+            self._ctx = W.Ctx(self.draft, W.load_style("default"), (self.draft.get("_draft") or {}).get("posting"))  # what every text is checked against
+        found = W.text_issues(text, self.lang, link.get("ev") or [], link.get("names") or {}, self._ctx, kind=W.kind_of(str(link.get("at") or "")),  # the part's own rules
+                              frame=bool(link.get("frame")), marks=(0, 9))  # marks are the person's choice here
+        words = {"number": "number", "number_word": "number_word", "name": "latin", "name_src": "latin", "org": "org", "no_ev": "no_evidence",  # the page's codes
+                 "unknown_id": "no_evidence", "empty": "no_evidence", "frame_where": "no_evidence"}  # what the inspector words
+        out = []  # for the sentence's issues
+        for i in found:  # each problem
+            if i["code"] == "claim":  # stronger than the evidence
+                out.append({"code": "claim", "words": str(i.get("claim", "")), "said": str(i.get("hedge", ""))})  # both words
+            elif i["code"] in words:  # a fact the evidence lacks; wording is the person's to choose
+                out.append({"code": words[i["code"]], "words": str(i.get("detail") or i.get("id") or "")})  # as found
+        return out  # [] when the evidence still covers it
+
+    def add_drafted(self, sid: str, text: str, link: dict) -> str:
+        """Register a sentence the draft wrote: its evidence from the ids it cited, and the checks again if it was edited."""
+        self.link_of[sid] = link  # for the evidence text and for edits
+        issues: list[dict] = []  # what the checks found
+        if link.get("typed"):  # the person's own words, locked before the draft
+            state = "typed"  # they vouch for them
+        elif self.gone(link):  # the fact behind it changed after the draft
+            state, issues = "unsupported", [{"code": "no_evidence", "words": ""}]  # marked until it is written again
+        elif link.get("edited"):  # changed by the person
+            issues = self.recheck(text, link)  # the same rules
+            state = "unsupported" if issues else "edited"  # inside the evidence, or not
+        else:  # as the draft wrote it, after the checks
+            state = "ok"  # as the evidence says
+        self.sent[sid] = {"text": text, "state": state, "evidence": self.draft_evidence(link), "issues": issues, "kind": "draft",  # the record the page reads
+                          "locked": sid in self.locks, "drafted": True}  # the inspector says who wrote it
+        return sid  # for the block
+
     def evidence_of(self, sid: str) -> tuple[list[dict], str]:
         """(the evidence of a sentence, the kind of its fact): one entry per fact, quote and file name."""
         place = self.place_of(sid)  # its item
@@ -210,6 +296,9 @@ class Resume:
     def evidence_text(self, sid: str) -> str:
         """Everything the evidence of a sentence says, as one text for src/factcheck.py: each fact's quote, its title,
         company and period, and for an imported project its original points and figure (from base.json)."""
+        if sid in self.link_of:  # a drafted sentence: what it cites
+            import cover as C  # the units' text
+            return "\n".join(C.unit_text(self.draft_units(), i) for i in self.link_of[sid].get("ev") or [] if C.known_id(self.draft_units(), i))  # one text
         parts = []  # pieces of evidence
         for c in self.evmap.get(self.place_of(sid)) or []:  # each fact behind the sentence
             f = self.by_cid.get(c)  # the fact
@@ -238,6 +327,9 @@ class Resume:
     def add(self, sid: str, text: str) -> str:
         """Register one sentence with its evidence and state. Returns its id."""
         text = str(text or "").strip()  # as printed
+        link = self.links.get(drafts.plain(text))  # a sentence the draft wrote
+        if link is not None:  # its evidence is what it cited
+            return self.add_drafted(sid, text, link)  # registered
         ev, kind = self.evidence_of(sid)  # its facts
         place = self.place_of(sid)  # its item
         cids = [c for c in self.evmap.get(place) or [] if not c.startswith("details:")]  # its real facts
