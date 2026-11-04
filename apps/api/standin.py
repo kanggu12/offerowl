@@ -17,6 +17,7 @@ The answers:
 - the resume draft (src/write_resume.py): each text is an evidence unit's own words, and the English says only that the
   work was done as recorded, so it claims nothing the evidence must back.
 - the deck's figures (src/figure_draft.py): one pipeline per project, its steps the evidence's own words.
+- the profile's translation (src/draft.py task_translate): each Korean word becomes "word".
 - the probe of llm.py: {"ok": true}.
 """
 from __future__ import annotations
@@ -110,12 +111,24 @@ def write_parts(prompt: str) -> dict:
         lights = [{"project": pid, "title": {"ko": said(next(t for i, t in rows if i.startswith(pid + "#")), 28), "en": "Project work"},  # a card per project
                    "rows": [{"key": k, **part(*next((i, t) for i, t in rows if i.startswith(pid + "#")), k == "result")} for k in ("challenge", "action", "result")]} for pid in pids]
         return {"headline": part(*first[0]), "intro": part(*first[1 % len(first)], True), "cards": cards, "highlights": lights}
+    if '{"stats"' in shape:  # the deck's opening slides
+        tiles = [{"value": {"ko": said(t, 12), "en": "Result"}, **part(i, t)} for i, t in rows[:4]]  # four tiles from the first blocks
+        cols = [{"title": {"ko": said(t, 10), "en": "Focus"}, **part(i, t)} for i, t in rows[4:8]]  # four columns from the next ones
+        return {"stats": tiles, "focus": cols}  # no contents or glance line: they are optional
     if '{"competencies"' in shape:  # the strengths
         return {"competencies": [{"name": {"ko": said(t, 16), "en": "Strength"}, **part(i, t)} for i, t in rows[:4]]}
     if '{"about"' in shape:  # the about-me and the motivation
         first = rows[:4] or [("", "")]  # the first blocks
         return {"about": [{"title": {"ko": said(first[0][1], 16), "en": "How I work"}, "sentences": [part(i, t) for i, t in first[:2]]}], "motivation": [part(*first[-1])]}
     return {"parts": []}  # a repair: what failed stays failed, and the draft drops it
+
+
+def translate(prompt: str) -> dict:
+    """The profile's translation (src/draft.py task_translate): each Korean word becomes "word", so numbers, Latin names and
+    the shape of a table survive, and nothing new is claimed."""
+    m = re.search(r"Fields \(JSON object id -> Korean\):\n(\{.*?\})\n", prompt, re.S)  # the fields asked for
+    fields = json.loads(m.group(1)) if m else {}  # id -> Korean
+    return {"t": {k: re.sub(r"[가-힣]+", "word", v) for k, v in fields.items()}}  # every id answered
 
 
 def figures(prompt: str) -> dict:
@@ -137,6 +150,8 @@ def figures(prompt: str) -> dict:
 
 def answer(prompt: str) -> str:
     """The stand-in's reply to one of Offerowl's prompts, as the text a model would write."""
+    if "Translate each Korean resume field" in prompt:  # src/draft.py task_translate
+        return json.dumps(translate(prompt), ensure_ascii=False)  # every field, word for word
     if "Propose figure data for portfolio slides" in prompt:  # src/figure_draft.py
         return json.dumps(figures(prompt), ensure_ascii=False)  # one figure per project
     if "Evidence (id, then text):" in prompt:  # src/write_resume.py

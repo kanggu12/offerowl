@@ -181,6 +181,7 @@ class Draft(unittest.TestCase):
         self.assertTrue(first["lede"]["ko"])  # its scope on top
         self.assertEqual("한 일", first["cards"]["ko"][0][0])  # what was done
         self.assertTrue(any(p.get("figure") for p in drafted))  # and a figure
+        self.assertTrue(prof["summary"]["stats"]["ko"] and prof["summary"]["focus"]["ko"])  # the cover's tiles and columns, from the draft
         self.assertEqual("done", self.write()["state"])  # written again
         self.assertTrue(self.resume()["draft"]["figures"])  # the figures stay
 
@@ -205,6 +206,19 @@ class Draft(unittest.TestCase):
         sid, rec = self.first(m)  # a sentence the draft wrote
         got = self.c.post("/api/v1/sentences/edit", {"sid": sid, "text": "Worked on this as the record says", "lang": "en", "job": GENERAL})["sentence"]  # an English sentence of the draft can be edited
         self.assertEqual("edited", got["state"], got)  # checked again
+
+    def test_with_a_draft_the_translation_asks_only_for_the_rest(self):
+        self.write()  # the general edition, in both languages
+        self.c.post("/api/v1/translate", {"job": GENERAL})  # the band's button
+        got = self.c.wait("translate")  # its task
+        self.assertEqual("done", got["state"], got)  # answered
+        en = json.loads((self.tmp / "workspace" / "profile" / "profile.en.json").read_text(encoding="utf-8"))  # as saved
+        self.assertTrue(en.get("_partial"))  # the draft's parts were not asked for
+        m = self.resume(lang="en")  # the English canvas
+        self.assertFalse(m.get("missing"))  # drawn
+        self.assertTrue(any(s.get("drafted") for s in m["sentences"].values()))  # with the draft's English
+        os.remove(self.tmp / "workspace" / "jobs" / GENERAL / "draft.json")  # the draft goes
+        self.assertEqual(["needs_translation"], self.resume(lang="en")["missing"])  # so the partial translation is not enough any more
 
     def test_a_profile_in_english_is_written_in_english_only(self):
         tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-draft-en-"))  # its own workspace
@@ -233,6 +247,24 @@ class Draft(unittest.TestCase):
             f.write_text("x", encoding="utf-8")  # a working copy
         tasks._clean_engine(GENERAL, "ko", out_dir)  # as the build ends
         self.assertEqual([], [f.name for f in made if f.exists()])  # nothing of it stays
+
+    def test_the_interview_kit_gets_the_resume_s_english_names(self):
+        self.write()  # a draft, whose English sentences declare their spellings of names
+        d = self.stored()  # as saved
+        d["evidence"].append({"at": "summary.intro", "lang": "en", "text": "At Alpha Pay.", "ev": [], "names": {"Alpha Pay": "알파페이"}})  # a declared spelling
+        (self.tmp / "workspace" / "jobs" / GENERAL / "draft.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")  # saved
+        jid = self.c.post("/api/v1/jobs", {"company": "감마", "posting": POSTING})["job"]  # a job, which uses the general draft
+        self.c.wait(f"analyze:{jid}")  # ordered by words
+        self.c.api.tasks.ensure_kit(jid, "ko")  # the question map and the kit's files
+        iv = self.tmp / "workspace" / "jobs" / jid / "interview"  # the kit's folder
+        self.assertIn("알파페이 = Alpha Pay", (iv / "names.txt").read_text(encoding="utf-8"))  # the spelling the scenes may use
+        self.assertEqual("interview/names.txt", json.loads((iv / "kit.json").read_text(encoding="utf-8"))["names"])  # named in the kit
+        from interview.job import Job  # the kit as the scene writer reads it
+        from interview import draft as ivdraft  # its evidence
+        job = Job(self.tmp / "workspace" / "jobs" / jid)  # the job
+        self.assertIn((iv / "names.txt").resolve(), job.material_files())  # the checks ground names in it
+        entry = {"text": "a question", "ask": {"en": ["a question"]}, "source": "posting.md:1", "kind": "posting"}  # any entry
+        self.assertIn("알파페이 = Alpha Pay", ivdraft.evidence(job, entry, [], [], [], []))  # and the prompt carries it
 
     def test_no_agent_writes_nothing(self):
         os.environ.pop("OFFEROWL_PANEL_AGENT", None)  # the stand-in off

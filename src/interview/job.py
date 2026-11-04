@@ -39,6 +39,7 @@ DEFAULTS = {
     "resume": None,  # job folder: the submitted resume (None: the first submitted/*resume*.txt, .md, then .pdf)
     "portfolio": None,  # job folder: the submitted portfolio (None: the first submitted/*portfolio*.txt, .md, then .pdf)
     "materials": ["posting.md", "research/*.md", "submitted/*.txt", "submitted/*.md"],  # job folder: facts that ground the scenes
+    "names": None,  # job folder: a file of "Korean = English" lines, the spellings an English line may use for a name (the panel writes it from the resume)
     "grow_skip": [],  # ids or section letters left out of the length-growth rule (openings and closings)
 }
 
@@ -160,7 +161,7 @@ class Job:
     def material_files(self):
         """Every file that grounds facts in the scenes: the kit's materials, the posting, profile and stories."""
         files = []  # in a stable order, without duplicates
-        for pat in self.kit["materials"] + [self.kit["posting"]]:  # job-relative patterns
+        for pat in self.kit["materials"] + [self.kit["posting"]] + ([self.kit["names"]] if self.kit.get("names") else []):  # job-relative patterns, and the names file
             for f in sorted(glob.glob(str(self.dir / pat))):  # glob keeps plain names working too
                 files.append(pathlib.Path(f).resolve())  # absolute, so repeats compare equal
         for f in sorted(self.interview.glob("*.md")):  # every markdown file in the interview folder (notes, research, scenes)

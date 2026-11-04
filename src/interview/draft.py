@@ -76,6 +76,11 @@ def evidence(job, entry, posting_lines, resume_lines, pages, stories):
     if entry["kind"] in ("behavioral", "company", "opening") and intro:  # general questions, not line-by-line ones
         # the English intro, else the Korean one, else the intro as plain text
         blocks.append("[profile summary] " + (intro.get("en") or intro.get("ko") if isinstance(intro, dict) else str(intro)))
+    names = job.in_job(job.kit["names"]) if job.kit.get("names") else None  # the English spellings of names, when the kit has them
+    if names and names.is_file():  # the spellings the resume uses
+        pairs = [ln.strip("- ").strip() for ln in names.read_text(encoding="utf-8").splitlines() if " = " in ln]  # "Korean = English"
+        if pairs:  # at least one
+            blocks.append("[English names] " + "; ".join(pairs[:40]))  # a short line, the same for every scene
     text = "\n".join(blocks)  # one block per line
     return text[:6000]  # small prompts: the evidence is a few blocks, not the whole profile
 

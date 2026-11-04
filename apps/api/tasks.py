@@ -372,27 +372,45 @@ class Tasks:
 
     # ------------------------------------------------------------------ the English profile
 
-    def translate(self) -> bool:
-        """Write the English profile for English editions (task "translate")."""
-        return self.start("translate", self._translate)  # one translation at a time
+    def translate(self, job_id: str | None = None) -> bool:
+        """Write the English profile for English editions (task "translate"). When the job's resume draft holds English, only
+        what the draft does not hold is translated."""
+        return self.start("translate", self._translate, job_id)  # one translation at a time
 
-    def _translate(self) -> None:
+    def drafted_english(self, job_id: str | None) -> bool:
+        """Does the draft in force for this job (or the general one) hold English sentences?"""
+        from . import drafts as D  # where a draft is kept
+        d, _ = D.load(self, job_id)  # the job's own, else the general edition's
+        return bool(d) and "en" in ((d.get("_draft") or {}).get("langs") or [])  # written in English too
+
+    def english_for(self, job_id: str | None) -> Path | None:
+        """The English profile an English edition of this job can use: a full translation, or a partial one when the job's draft
+        holds the English the partial one leaves out. None when the edition must ask for a translation first."""
+        p = self.english_profile()  # the translation of this very profile
+        if p is None or self.profile_lang() == "en":  # none, or the profile is English itself
+            return p  # as it is
+        return p if not read_json(p, {}).get("_partial") or self.drafted_english(job_id) else None  # a partial one needs the draft's English
+
+    def _translate(self, job_id: str | None = None) -> None:
         import draft  # src/draft.py
         src = self.ws.path("profile", "profile.json")  # the Korean profile
         prof = self.facts.profile()  # as it is now
+        partial = self.drafted_english(job_id)  # the draft writes most of the words already
         self._set("translate", step="asking_agent")  # the step the page shows
         with self.model_lock:  # one model task at a time
             if self.backend() == "none":  # no agent: say so without calling
                 self._set("translate", state="error", error={"code": "agent_unavailable"})  # the band offers to turn the agent on
                 return  # nothing else to do
             try:
-                new, steps = draft.task_translate(prof, draft.style_pack("default"))  # every field that passes the checks
+                new, steps = draft.task_translate(prof, draft.style_pack("default"), skip_drafted=partial)  # every field that passes the checks
             except draft.Stopped as exc:  # stopped part way: what was done is kept
                 new, steps = exc.result, exc.log  # what was translated before it stopped
                 if not steps:  # nothing at all came back
                     self._set("translate", state="error", error={"code": "agent_unavailable"})  # the same band as with no agent
                     return  # nothing else to do
         new["_from"] = file_hash(src)  # which Korean profile it was made from
+        if partial:  # the draft's parts were not asked for
+            new["_partial"] = True  # an edition without such a draft asks for the rest
         write_json(self.ws.path("profile", "profile.en.json"), new)  # beside the Korean one
         kept = sum(1 for s in steps if s.get("kept"))  # fields translated
         self._set("translate", state="done", step="", result={"fields": kept, "skipped": len(steps) - kept})  # how many fields made it through the checks
@@ -473,7 +491,7 @@ class Tasks:
             return  # nothing else to do
         src = self.ws.path("profile", "profile.json")  # the Korean profile
         if lang == "en":  # the English edition needs the English profile
-            src = self.english_profile()  # made from this profile
+            src = self.english_for(job_id)  # made from this profile, in full or with this job's draft
             if src is None:  # no English profile of this profile yet
                 self._set(key, state="error", error={"code": "needs_translation"})  # the band offers to translate
                 return  # nothing else to do
@@ -725,7 +743,7 @@ class Tasks:
         bad = problems(self.facts.profile())  # what stops a resume
         if bad:  # a name, an email or a job is missing
             return bad[0]  # the band names the first one
-        src = self.ws.path("profile", "profile.json") if lang == "ko" or self.profile_lang() == "en" else self.english_profile()  # the profile of this language
+        src = self.ws.path("profile", "profile.json") if lang == "ko" or self.profile_lang() == "en" else self.english_for(job_id)  # the profile of this language
         if src is None:  # no English profile of this profile yet
             return "needs_translation"  # the band offers to translate
         out_dir = self.build_dir(job_id, lang)  # where this edition goes
@@ -792,6 +810,12 @@ class Tasks:
         company = str(st.get("company") or st.get("role") or job_id)  # how the questions name the company
         kit = read_json(iv / "kit.json", {}) or {}  # earlier settings, kept
         kit.update(ui=lang, company={"ko": company, "en": company}, resume="interview/resume.txt")  # what this kit needs
+        names = self.english_names(job_id)  # how the resume spells names in English
+        if names:  # the scenes' English lines take these spellings, and the checks accept them
+            (iv / "names.txt").write_text("".join(f"- {ko} = {en}\n" for ko, en in names.items()), encoding="utf-8")  # one pair a line; .txt, so it is not read as scenes
+            kit["names"] = "interview/names.txt"  # named in the kit
+        else:  # no English names known
+            kit.pop("names", None)  # a name of an older run must not stay
         pages = self._deck_text(self.build_dir(job_id, lang) / "deck.pdf")  # the deck's pages, once its PDF is made
         if pages:  # the map asks about each page, as the interviewer would
             (iv / "portfolio.txt").write_text(pages, encoding="utf-8")  # pages split by form feeds, as the map reads them
@@ -806,6 +830,29 @@ class Tasks:
         out = job.out_dir()  # <workspace>/out/interview/<job>
         write_json(out / "plan.json", {"job": job.name, "questions": rows})  # beside the drafts, as the kit's own plan command writes it
         return rows  # for the studio
+
+    def english_names(self, job_id: str) -> dict:
+        """{Korean name: English name} the person's English documents use: what the resume draft declared, the English names of a
+        ledger's roles, and the English profile's company names."""
+        from . import drafts as D  # the draft in force
+        out = {}  # Korean -> English, the first spelling found wins
+        d, _ = D.load(self, job_id)  # the job's own draft, else the general edition's
+        for x in (d or {}).get("evidence") or []:  # every drafted sentence
+            for en, ko in (x.get("names") or {}).items() if isinstance(x, dict) else []:  # the spellings it declared
+                if re.search(r"[가-힣]", str(ko)) and not re.search(r"[가-힣]", str(en)):  # a Korean name written in English
+                    out.setdefault(str(ko).strip(), str(en).strip())  # kept
+        prof = self.facts.profile()  # the facts' profile
+        for r in prof.get("roles") or []:  # each role of the ledger form
+            c = r.get("career") if isinstance(r, dict) and isinstance(r.get("career"), dict) else {}  # its career block
+            ko, en = c.get("ko") or {}, c.get("en") or {}  # both halves
+            for k in ("name", "short"):  # the full and the short name
+                if ko.get(k) and en.get(k):  # both written
+                    out.setdefault(str(ko[k]).strip(), str(en[k]).strip())  # kept
+        en_prof = read_json(self.english_profile(), {}) if self.english_profile() else {}  # the English profile, when one was made
+        for r, r_en in zip(prof.get("roles") or [], en_prof.get("roles") or []):  # the same roles in both
+            if isinstance(r, dict) and isinstance(r_en, dict) and re.search(r"[가-힣]", str(r.get("org") or "")) and r_en.get("org"):  # a translated company name
+                out.setdefault(str(r["org"]).strip(), str(r_en["org"]).strip())  # kept
+        return {k: v for k, v in list(out.items())[:40] if k and v and k != v}  # a short list
 
     @staticmethod
     def _deck_text(pdf: Path) -> str:

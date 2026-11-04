@@ -37,7 +37,9 @@ It comes from: {source}
 
 ## Words
 - Plain spoken English: common verbs, no idioms, no rare words that are hard to pronounce.
-- Technical terms and proper nouns exactly as the evidence writes them.
+- Technical terms and proper nouns exactly as the evidence writes them. In an English line, a company, school or team name takes
+  its spelling from the [English names] block when it is there; otherwise keep the evidence's own spelling. Never make up a
+  romanization of a name.
 - Never use these words: {banned}.
 - Never use these forms: {forbidden}.
 - No padding ("Great question", "Let me explain"), no closing summary that repeats the answer.
