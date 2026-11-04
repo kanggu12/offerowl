@@ -99,7 +99,7 @@ FIXES = {  # what the repair answer writes for each text the checks reject, keye
 
 
 DECK = {  # the deck's opening slides, every text from the ledger's own words
-    "stats": [{"value": {"ko": "Kubernetes 이관", "en": "Kubernetes move"}, "ko": "한 서버에 몰린 분석 플랫폼을 팀과 함께 이관", "en": "Moved a single-server analytics platform with the team",
+    "stats": [{"value": {"ko": "플랫폼 이관", "en": "Platform move"}, "ko": "한 서버에 몰린 분석 플랫폼을 팀과 함께 이관", "en": "Moved a single-server analytics platform with the team",
                "ev": ["nara-1#1", "nara-1#2", "nara-1#3"]},
               {"value": {"ko": "온콜 절차", "en": "On-call steps"}, "ko": "온콜 로테이션과 장애 등급별 대응 절차를 문서로 고정", "en": "Wrote down the on-call rotation and severity steps",
                "ev": ["nara-2#1"]},
@@ -107,7 +107,8 @@ DECK = {  # the deck's opening slides, every text from the ledger's own words
                "ev": ["dasom-1#2"]}],
     "focus": [{"title": {"ko": "플랫폼 이관", "en": "Platform moves"}, "ko": "Kubernetes 이관 설계안 제안과 팀 이관", "en": "Kubernetes design proposals and moves with the team",
                "ev": ["nara-1#2", "nara-1#3"]},
-              {"title": {"ko": "배포 경로", "en": "Deployment"}, "ko": "GitLab과 Jenkins 배포 파이프라인", "en": "Deployment pipelines on GitLab and Jenkins", "ev": ["dasom-1#1"]}],
+              {"title": {"ko": "배포 경로", "en": "Deployment"}, "ko": "GitLab과 Jenkins 배포 파이프라인", "en": "Deployment pipelines on GitLab and Jenkins", "ev": ["dasom-1#1"]},
+              {"title": {"ko": "온콜 운영", "en": "On-call"}, "ko": "온콜 로테이션과 장애 등급별 대응 절차 문서화", "en": "On-call rotation and severity steps in writing", "ev": ["nara-2#1"]}],
     "contents": {"ko": "최근 경력부터: 나라클라우드, 다솜소프트", "en": "Most recent first: Nara Cloud, then Dasom Soft", "ev": ["role:nara", "role:dasom"]},
 }
 

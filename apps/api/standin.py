@@ -112,8 +112,9 @@ def write_parts(prompt: str) -> dict:
                    "rows": [{"key": k, **part(*next((i, t) for i, t in rows if i.startswith(pid + "#")), k == "result")} for k in ("challenge", "action", "result")]} for pid in pids]
         return {"headline": part(*first[0]), "intro": part(*first[1 % len(first)], True), "cards": cards, "highlights": lights}
     if '{"stats"' in shape:  # the deck's opening slides
-        tiles = [{"value": {"ko": said(t, 12), "en": "Result"}, **part(i, t)} for i, t in rows[:4]]  # four tiles from the first blocks
-        cols = [{"title": {"ko": said(t, 10), "en": "Focus"}, **part(i, t)} for i, t in rows[4:8]]  # four columns from the next ones
+        short = lambda i, t, n: {"ko": said(t, n), "en": "Worked on this as recorded", "ev": [i], "names": {}}  # noqa: E731  a line short enough for the cover
+        tiles = [{"value": {"ko": said(t, 8), "en": "Result"}, **short(i, t, 28)} for i, t in rows[:4]]  # four tiles from the first blocks
+        cols = [{"title": {"ko": said(t, 10), "en": "Focus"}, **short(i, t, 40)} for i, t in rows[4:8]]  # four columns from the next ones
         return {"stats": tiles, "focus": cols}  # no contents or glance line: they are optional
     if '{"competencies"' in shape:  # the strengths
         return {"competencies": [{"name": {"ko": said(t, 16), "en": "Strength"}, **part(i, t)} for i, t in rows[:4]]}

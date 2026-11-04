@@ -137,12 +137,16 @@ class DraftTests(unittest.TestCase):  # draft() with the stand-in
         S = new["summary"]  # where the deck's words go
         self.assertEqual(3, len(S["stats"]["ko"]))  # three tiles: the one with the made-up number did not pass
         self.assertNotIn("70", json.dumps(S["stats"], ensure_ascii=False))  # and nothing of it was printed
-        self.assertEqual(["Platform moves", "Deployment"], [f[0] for f in S["focus"]["en"]])  # the columns, in both languages
+        self.assertEqual(["Platform moves", "Deployment", "On-call"], [f[0] for f in S["focus"]["en"]])  # the columns, in both languages
         self.assertTrue(S["contents"]["en"].startswith("Most recent first"))  # the line over the contents
         linked = {x["at"] for x in new["evidence"]}  # every drafted text with its ids
         self.assertIn("summary.stats.0.value", linked)  # a tile's head
         self.assertIn("summary.focus.1.text", linked)  # a column's line
         self.assertEqual([], [x for x in rec["check"]["facts"] if x["at"].startswith("summary.stats") or x["at"].startswith("summary.focus")])  # the independent check finds nothing in them
+        long = copy.deepcopy(standin.DECK)  # a tile whose value would not fit its line on the cover
+        long["stats"][0]["value"] = {"ko": "한 서버의 분석 플랫폼을 이관", "en": "Moved the whole analytics platform"}  # too long for a tile
+        new2, _, _ = run_draft(style=W.load_style(None), **{"write-deck": long})  # drafted again
+        self.assertNotIn("한 서버의 분석 플랫폼을 이관", json.dumps(new2["summary"].get("stats"), ensure_ascii=False))  # the stand-in cannot shorten it, so it is left out
 
     def test_without_a_posting_only_missing_parts_are_drafted(self):  # a run that fills gaps keeps what the person wrote
         prof = copy.deepcopy(LEDGER)  # a ledger with a written summary

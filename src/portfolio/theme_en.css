@@ -19,7 +19,7 @@ html[lang="en"] .chapter .plist .p .tg { font-size: 11.5px; }
 html[lang="en"] .cover .headline { font-size: 23px; }
 /* Cover proof row: the English values are wider than their cells, so the value is 17px and the context 11.5px, and the four
    columns are weighted differently */
-html[lang="en"] .cover .name .proof { grid-template-columns: 0.92fr 0.92fr 1.08fr 1.08fr; }
+html[lang="en"] .cover .name .proof { grid-template-columns: minmax(0, 0.92fr) minmax(0, 0.92fr) minmax(0, 1.08fr) minmax(0, 1.08fr); }
 html[lang="en"] .cover .name .proof > span > b { font-size: 17px; }
 html[lang="en"] .cover .name .proof > span > i { font-size: 11.5px; }
 

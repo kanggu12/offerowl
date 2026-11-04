@@ -139,6 +139,9 @@ RESUME_DEFAULTS = {  # every option has a default, so a style pack may leave the
     "headline_chars": {"ko": 48}, "headline_words": {"en": 16},  # the headline
     "intro_chars": {"ko": 170}, "intro_words": {"en": 48},  # the introduction
     "card_chars": {"ko": 70}, "card_words": {"en": 20},  # one overview card
+    "stat_chars": {"ko": 9}, "stat_words": {"en": 3},  # a proof tile's value on the deck's cover: one line of a quarter of the name panel
+    "stat_note_chars": {"ko": 30}, "stat_note_words": {"en": 9},  # the note under it: three short lines
+    "focus_chars": {"ko": 42}, "focus_words": {"en": 12},  # a focus column's line on the cover
     "row_chars": {"ko": 60}, "row_words": {"en": 18},  # one row of a selected-project card
     "competencies": [4, 6],  # how many competencies (four to six, each with evidence)
     "competency_chars": {"ko": 190}, "competency_words": {"en": 52},  # one competency
@@ -942,15 +945,19 @@ def stage_deck(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     roles = [u["id"] for u in ctx.U["ko"]["units"] if u["kind"] == "role"]  # every role's head, for the contents and the glance
     prompt = prompt_text("write_deck", target=target_text(posting), rules=rules_text(ctx.style), items=items_listing(view),  # the deck template
                          evidence=cited_listing(ctx, view, roles) + "\n" + loose_listing(ctx), ko_style=ko_style(ctx.style),  # the items' blocks, the role heads and the loose rows
-                         card_ko=per_lang(R["card_chars"], "ko", 70), card_en=per_lang(R["card_words"], "en", 20))  # one tile or column is as long as a card
+                         stat_ko=per_lang(R["stat_chars"], "ko", 9), stat_en=per_lang(R["stat_words"], "en", 3),  # a tile's value
+                         note_ko=per_lang(R["stat_note_chars"], "ko", 30), note_en=per_lang(R["stat_note_words"], "en", 9),  # the note under it
+                         focus_ko=per_lang(R["focus_chars"], "ko", 42), focus_en=per_lang(R["focus_words"], "en", 12),  # a column's line
+                         card_ko=per_lang(R["card_chars"], "ko", 70), card_en=per_lang(R["card_words"], "en", 20))  # the lines over the overview slides
     dr.calls += 1  # one call
     got = ask("write-deck", prompt, ("stats", "focus")) or {}  # {"stats": [...], "focus": [...], "contents": {...}, "glance": {...}}
     out = {"stats": [], "focus": [], "contents": None, "glance": None}  # what survives
     for key, head in (("stats", "value"), ("focus", "title")):  # the tiles and the columns
         for c in [c for c in C.as_list(got.get(key)) if isinstance(c, dict)][:4]:  # four at most
             i = len(out[key])  # its position, which keys its texts
-            out[key].append({"head": dr.add(f"summary.{key}.{i}.{head}", "short", {**bilingual(c.get(head), dr.langs), "names": names_of(c.get(head))}, limit_key="title", ev=ids_of(c)),  # its head rests on its line's ids
-                             "text": dr.add(f"summary.{key}.{i}.text", "deck", c, limit_key="card")})  # its line
+            out[key].append({"head": dr.add(f"summary.{key}.{i}.{head}", "short", {**bilingual(c.get(head), dr.langs), "names": names_of(c.get(head))},  # its head rests on its line's ids
+                                            limit_key="stat" if key == "stats" else "title", ev=ids_of(c)),  # a tile's value is short, a column's title as a title
+                             "text": dr.add(f"summary.{key}.{i}.text", "deck", c, limit_key="stat_note" if key == "stats" else "focus")})  # its line
     for key in ("contents", "glance"):  # the two lines over the overview slides
         if isinstance(got.get(key), dict):  # written
             out[key] = dr.add(f"summary.{key}", "deck", got[key], limit_key="card")  # as long as a card
@@ -1108,7 +1115,7 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
         dk = res["deck"]  # the stage's texts
         for key in ("stats", "focus"):  # tiles and columns: [head, line] per language
             rows = [c for c in dk[key] if dr.ok(c["head"]) and dr.ok(c["text"])]  # both parts survived
-            if len(rows) >= 2:  # one alone reads as a mistake
+            if len(rows) >= 3:  # the cover lays out three or four; fewer read as a gap
                 put(S, key, {l: [[c["head"][l]["text"], c["text"][l]["text"]] for c in rows] for l in L})  # both languages
                 for i, c in enumerate(rows):  # each one's evidence
                     link(f"summary.{key}.{i}.{'value' if key == 'stats' else 'title'}", c["head"])  # its head

@@ -198,7 +198,7 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
 /* The proof row has two levels (a value, then two lines of context), which made the content of the name panel taller. The upper
    section was raised by 18 and the lower one reduced by the same amount so that the name label clears the blind-edition band
    (26px). A change of 12 left the label only 2.6pt below the band, which looked attached to it. */
-.cover .top { display: grid; grid-template-columns: 7fr 5fr; height: 268px; }
+.cover .top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); height: 268px; }   /* minmax: long text overflows its own column, never pushes the other */
 .cover .name { background: var(--deep); color: #fff; padding: 0 48px; display: flex; flex-direction: column; justify-content: center; }
 .cover .name .kind { font-size: 11px; font-weight: 700; letter-spacing: 2.4px; color: var(--b3); }
 .cover .name h1 { margin: 8px 0 0 0; font-size: 54px; font-weight: 700; letter-spacing: 2px; line-height: 1.1; }
