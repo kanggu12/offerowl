@@ -75,8 +75,8 @@ def server_env(base: dict, data: Path, port: int, runtime=None) -> dict:  # one 
     """The server's environment: `base` with the app's defaults where it has none. `runtime` is the Node.js to hand to
     the engine (runtime.Runtime), when there is one."""
     env = dict(base)  # a copy
+    env["OFFEROWL_DATA_DIR"] = str(data)  # the folder as this process resolved it: the server starts in another working folder, and a relative path would land in the bundle and go with it
     defaults = {  # what the app sets unless the caller already did
-        "OFFEROWL_DATA_DIR": str(data),  # the panel keeps its settings and workspace here
         "OFFEROWL_PANEL_PORT": str(port),  # the port it listens on
         "PYTHONUTF8": "1",  # the children print Korean and English; a Windows console code page fails on either
         "PYTHONIOENCODING": "utf-8",  # stdio stays UTF-8 even if UTF-8 mode is switched off

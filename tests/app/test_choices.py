@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """What the panel may send and overwrite: the backend named when starting, adding a job, making PDFs, a redirect and the deck in the question map."""
 import http.server  # a page that redirects
+import importlib.util  # the desktop app's module, by its file
 import os  # the environment Tasks.backend writes
 import pathlib  # paths
 import shutil  # temporary folders
@@ -246,6 +247,20 @@ class LongFormTests(Base):
         card = next(r for r in c.get("/api/v1/state")["facts"]["rows"] if r.get("title") == "자격증")  # its one card
         c.post("/api/v1/facts/decide", {"cid": card["cid"], "action": "drop"})  # dropped
         self.assertEqual([], a.facts.profile()["sections"])  # the section goes with it
+
+
+class DesktopDataFolderTests(unittest.TestCase):
+    """The server starts in the app's own folder, so a relative data folder must reach it as a full path."""
+
+    def test_a_relative_folder_reaches_the_server_in_full(self):
+        spec = importlib.util.spec_from_file_location("offerowl_desktop_app", ROOT / "apps" / "desktop" / "app.py")  # the app's module, not started
+        app = importlib.util.module_from_spec(spec)  # its namespace
+        spec.loader.exec_module(app)  # loaded
+        with mock.patch.dict(os.environ, {"OFFEROWL_DATA_DIR": "some/relative/folder"}):  # as a person might set it
+            data = app.data_dir()  # the app's own reading
+            env = app.server_env(os.environ, data, 8797)  # what the server is given
+        self.assertTrue(pathlib.Path(env["OFFEROWL_DATA_DIR"]).is_absolute())  # never relative to the server's working folder
+        self.assertEqual(str(data), env["OFFEROWL_DATA_DIR"])  # the same folder the app's logs use
 
 
 if __name__ == "__main__":  # run as a script
