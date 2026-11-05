@@ -196,7 +196,8 @@ function load(profilePath, lang = "ko", cfg = {}) {
     const full = c.full ? (c.full[lang] || {}) : {};                     // a longer job title some roles carry
     const r = pickDeep({ ...r0, career: undefined, projects: undefined, context: undefined }, lang, `roles[${ri}]`);   // the role's own text fields
     const key = r.key || c.key || `role${ri + 1}`;                       // a stable key for logos and chapters
-    const start = r.start || c.start || "", end = "end" in r ? r.end : ("end" in c ? c.end : "");   // null end means ongoing
+    // null end means ongoing, and an empty one says nothing: the panel's facts write "" beside a ledger's career block, whose end must still count
+    const start = r.start || c.start || "", end = r.end === null ? null : (r.end || ("end" in c ? c.end : ""));
     const months = monthsBetween(start, end);                            // inclusive tenure in months
     const projects = (r0.projects || []).map((p0, pi) => {
       const p = pickDeep(p0, lang, `roles[${ri}].projects[${pi}]`);      // the project's text fields

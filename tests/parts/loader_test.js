@@ -77,5 +77,24 @@ for (const [t, f] of Object.entries({
   eq(`${t} cuts nothing`, cut, []);
 }
 
+// A role the panel's facts wrote: empty dates beside a ledger's career block. The block's end must count, or a finished job prints as still running
+{
+  const fs = require("fs"), os = require("os");                          // a file for the loader to read
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "offerowl-loader-")), "profile.json");   // removed below
+  const career = (key, end) => ({ key, start: "2021.08", end, ko: { name: "에이크미", role: "엔지니어" }, en: { name: "Acme", role: "Engineer" } });   // the ledger's block
+  fs.writeFileSync(f, JSON.stringify({ schema: "resume-profile/0.1", person: { name: "가상", name_en: "Ka", email: "ka@example.com" }, roles: [
+    { org: "", title: "", start: "", end: "", career: career("done", "2024.02"), projects: [] },   // as the facts write it
+    { org: "", title: "", start: "", end: "", career: career("open", null), projects: [] },   // still running, by the block
+    { key: "now", org: "Now", title: "T", start: "2025.01", end: null, projects: [] },   // still running, by the role itself
+    { key: "own", org: "Then", title: "T", start: "2020.01", end: "2021.01", career: career("own", "1999.01"), projects: [] }] }));   // the role's own date wins over the block
+  const rs = Object.fromEntries(G.load(f, "ko", {}).roles.map(r => [r.key, r]));   // through the same reader as the documents, by key
+  eq("an empty end leaves the career block's", rs.done.end, "2024.02");
+  eq("and the period says it", /2024\.02/.test(String(rs.done.period)), true);
+  eq("a career block's null end means ongoing", rs.open.end, null);
+  eq("a role's null end means ongoing", rs.now.end, null);
+  eq("a role's own end comes first", rs.own.end, "2021.01");
+  fs.rmSync(path.dirname(f), { recursive: true, force: true });          // nothing left
+}
+
 console.log(`loader tests: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
