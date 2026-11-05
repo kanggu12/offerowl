@@ -3,11 +3,11 @@
  "task": "cover",
  "backend": "claude-code",
  "recorded": "2026-11-05",
- "seconds": 43.9,
+ "seconds": 54.1,
  "answers": [
   {
    "task": "cover-draft",
-   "prompt": "fea8e2565d8c1e7f",
+   "prompt": "dcc0e3049b5bdc8b",
    "answer": {
     "paragraphs": [
      {
@@ -20,30 +20,21 @@
         "frame": true
        },
        {
-        "text": "I am a backend engineer on the payment platform team at AlphaPay in Seoul, where I made payment approval its own deployable service and then moved every team onto one shared deployment path on Kubernetes.",
+        "text": "My work moved from the order event pipeline on the Order team at BetaCommerce in Seongnam to the payment approval service and Kubernetes deployment platform on the Payment Platform team at AlphaPay in Seoul, and I want to keep building platforms for services where a stoppage costs money at once.",
         "ev": [
-         "role:alpha",
+         "beta-1",
          "alpha-1",
          "alpha-2",
-         "summary#intro"
-        ],
-        "duties": [],
-        "frame": false,
-        "names": {
-         "AlphaPay": "알파페이"
-        }
-       },
-       {
-        "text": "Before that, I worked on the order team at BetaCommerce in Seongnam, and I want to keep working on platforms for payments.",
-        "ev": [
-         "role:beta",
-         "summary#c1",
+         "summary#intro",
          "motivation#1"
         ],
         "duties": [],
         "frame": false,
         "names": {
-         "BetaCommerce": "베타커머스"
+         "Order team": "주문팀",
+         "BetaCommerce": "베타커머스",
+         "Payment Platform team": "결제플랫폼팀",
+         "AlphaPay": "알파페이"
         }
        }
       ]
@@ -52,10 +43,9 @@
       "id": "p2",
       "sentences": [
        {
-        "text": "Your attention to the stability of the approval path and to how changes ship matches the problem I faced at AlphaPay, where each release used to halt approvals.",
+        "text": "I am drawn to your attention to how changes ship, because releases at AlphaPay used to halt the approval path.",
         "ev": [
-         "alpha-1",
-         "summary#h2"
+         "alpha-1"
         ],
         "duties": [],
         "frame": false,
@@ -64,17 +54,17 @@
         }
        },
        {
-        "text": "Services like payments and orders cost money the moment they stop, and I want to build the platform that keeps them running.",
+        "text": "I split approval out of the single application there so that it deploys separately.",
         "ev": [
-         "motivation#1"
+         "alpha-1"
         ],
         "duties": [],
         "frame": false
        },
        {
-        "text": "I believe a platform should make deploying independent of what any one person remembers.",
+        "text": "My move into payments came from an interest in closing off, through structure, the routes failures spread along.",
         "ev": [
-         "about#2"
+         "about#1"
         ],
         "duties": [],
         "frame": false
@@ -85,7 +75,7 @@
       "id": "p3",
       "sentences": [
        {
-        "text": "At AlphaPay I separated approval from the shared application, so heavy approval traffic no longer collided with releases, and the approval path now ships and rolls back on its own.",
+        "text": "On payment approval, my main work was the AlphaPay service redesign, where every request carries an idempotency key and retries run at exponential intervals up to a cap.",
         "ev": [
          "alpha-1"
         ],
@@ -94,11 +84,11 @@
         ],
         "frame": false,
         "names": {
-         "AlphaPay": "알パペイ"
+         "AlphaPay": "알파페이"
         }
        },
        {
-        "text": "I gave each request an idempotency key and bounded retries with exponential backoff and a ceiling.",
+        "text": "I also divided the release units so the approval path can be rolled back by itself.",
         "ev": [
          "alpha-1"
         ],
@@ -108,7 +98,7 @@
         "frame": false
        },
        {
-        "text": "At BetaCommerce I replaced the order service's direct calls to settlement and notification with events published to Kafka.",
+        "text": "For event-driven links, I replaced the direct calls from the BetaCommerce order service to its settlement and notification services with events published on Kafka.",
         "ev": [
          "beta-1"
         ],
@@ -136,7 +126,7 @@
       "id": "p4",
       "sentences": [
        {
-        "text": "For the internal deployment platform at AlphaPay, I brought the separate deployment scripts of each team into a single Argo CD application shape.",
+        "text": "On the deployment pipeline and internal platform, I brought the differing team scripts at AlphaPay into a common Argo CD application form.",
         "ev": [
          "alpha-2"
         ],
@@ -149,7 +139,7 @@
         }
        },
        {
-        "text": "Environment settings sit as Helm values in one repository, a change reaches production only after review and approval, and staging syncs first so its state can be checked.",
+        "text": "Settings for each environment sit as Helm values in a single repository, and a Pull Request merges only after reviewers approve it.",
         "ev": [
          "alpha-2"
         ],
@@ -159,7 +149,7 @@
         "frame": false
        },
        {
-        "text": "Deployment history and rollback are handled from one screen.",
+        "text": "Argo CD syncs to staging ahead of production for a status check, and only approved versions go live.",
         "ev": [
          "alpha-2"
         ],
@@ -169,7 +159,7 @@
         "frame": false
        },
        {
-        "text": "At BetaCommerce I watched consumer lag as a metric and set the thresholds that trigger alerts.",
+        "text": "For metrics and alerting, I watched consumer lag on the order events at BetaCommerce and set the alert thresholds.",
         "ev": [
          "beta-1"
         ],
@@ -187,7 +177,7 @@
       "id": "p5",
       "sentences": [
        {
-        "text": "At BetaCommerce I wrote down how to respond to each kind of order incident.",
+        "text": "On incident response, my experience comes from the Order team at BetaCommerce, where I documented how to handle each type of order failure.",
         "ev": [
          "beta-3"
         ],
@@ -196,11 +186,12 @@
         ],
         "frame": false,
         "names": {
+         "Order team": "주문팀",
          "BetaCommerce": "베타커머스"
         }
        },
        {
-        "text": "Those procedures were then used to train the people on call.",
+        "text": "Those documents then served as training material for the people on call.",
         "ev": [
          "beta-3"
         ],
@@ -215,7 +206,7 @@
       "id": "p6",
       "sentences": [
        {
-        "text": "My payments experience comes from working on the approval path itself at AlphaPay.",
+        "text": "My payments domain experience comes from working as a backend engineer on the Payment Platform team at AlphaPay, where the approval service was my focus.",
         "ev": [
          "alpha-1"
         ],
@@ -224,11 +215,12 @@
         ],
         "frame": false,
         "names": {
+         "Payment Platform team": "결제플랫폼팀",
          "AlphaPay": "알파페이"
         }
        },
        {
-        "text": "Earlier, at BetaCommerce, I set things up so that settlement consumed order events by itself instead of depending on the order service.",
+        "text": "Before that, my order event work at BetaCommerce let the settlement service consume the same order events as notifications, each on its own.",
         "ev": [
          "beta-1"
         ],
@@ -246,93 +238,10 @@
       "id": "p7",
       "sentences": [
        {
-        "text": "Thank you for reading, and I would welcome a conversation about the Backend Platform Engineer role at Orion Payments.",
+        "text": "Thank you for reading, and I would welcome a chance to talk.",
         "ev": [],
         "duties": [],
         "frame": true
-       }
-      ]
-     }
-    ]
-   }
-  },
-  {
-   "task": "cover-repair",
-   "prompt": "a54bd1a6a3e41182",
-   "answer": {
-    "paragraphs": [
-     {
-      "id": "p3",
-      "sentences": [
-       {
-        "text": "At AlphaPay I split approval out of the shared application, since a release used to stall the approval path whenever approval requests piled up.",
-        "ev": [
-         "alpha-1"
-        ],
-        "duties": [
-         "d1"
-        ],
-        "frame": false,
-        "names": {
-         "AlphaPay": "알파페이"
-        }
-       },
-       {
-        "text": "I divided the deployment units so the approval path could be released and rolled back by itself.",
-        "ev": [
-         "alpha-1"
-        ],
-        "duties": [
-         "d1"
-        ],
-        "frame": false,
-        "names": {}
-       },
-       {
-        "text": "I gave each request an idempotency key and bounded retries with exponential backoff and a ceiling.",
-        "ev": [
-         "alpha-1"
-        ],
-        "duties": [
-         "d1"
-        ],
-        "frame": false,
-        "names": {}
-       },
-       {
-        "text": "At BetaCommerce I replaced the order service's direct calls to settlement and notification with events published to Kafka.",
-        "ev": [
-         "beta-1"
-        ],
-        "duties": [
-         "d2"
-        ],
-        "frame": false,
-        "names": {
-         "BetaCommerce": "베타커머스"
-        }
-       },
-       {
-        "text": "Using the order number as the partition key kept the status changes of each order in sequence.",
-        "ev": [
-         "beta-1"
-        ],
-        "duties": [
-         "d2"
-        ],
-        "frame": false,
-        "names": {}
-       },
-       {
-        "text": "I watched consumer lag as a metric and set the thresholds for its alerts.",
-        "ev": [
-         "beta-1"
-        ],
-        "duties": [
-         "d2"
-        ],
-        "frame": false,
-        "names": {}
        }
       ]
      }

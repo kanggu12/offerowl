@@ -8,32 +8,32 @@
   {
    "task": "resume",
    "unit": "sentences",
-   "drafted": 174,
-   "kept": 165,
-   "rewritten": 8,
-   "dropped": 1,
-   "stopped": 9,
-   "unsupported": 9,
+   "drafted": 184,
+   "kept": 164,
+   "rewritten": 20,
+   "dropped": 0,
+   "stopped": 20,
+   "unsupported": 18,
    "reasons": {
-    "number": 4,
-    "name": 5,
+    "number": 3,
+    "name": 15,
     "tool": 0,
     "claim": 0,
     "evidence": 0,
-    "style": 0,
+    "style": 2,
     "form": 0
    },
-   "checked": 183,
+   "checked": 204,
    "calls": 6
   },
   {
    "task": "cover",
    "unit": "sentences",
-   "drafted": 19,
-   "rewritten_drafted": 6,
+   "drafted": 18,
+   "rewritten_drafted": 0,
    "reasons": {
     "number": 0,
-    "name": 1,
+    "name": 0,
     "tool": 0,
     "claim": 0,
     "evidence": 0,
@@ -41,13 +41,13 @@
     "form": 0
    },
    "trimmed": 0,
-   "stopped": 1,
-   "unsupported": 1,
-   "printed": 21,
+   "stopped": 0,
+   "unsupported": 0,
+   "printed": 18,
    "kept": 18,
-   "checked": 25,
+   "checked": 18,
    "unresolved": 0,
-   "calls": 2
+   "calls": 1
   },
   {
    "task": "interview",
@@ -72,31 +72,31 @@
    "calls": 6
   }
  ],
- "checked": 214,
- "stopped": 10,
- "unsupported": 10,
+ "checked": 228,
+ "stopped": 20,
+ "unsupported": 18,
  "tapes": {
   "resume": {
    "backend": "claude-code",
    "recorded": "2026-11-05",
    "calls": 6,
-   "model_seconds": 227.3,
+   "model_seconds": 286.4,
    "served": 6,
    "same_prompt": 6
   },
   "cover": {
    "backend": "claude-code",
    "recorded": "2026-11-05",
-   "calls": 2,
-   "model_seconds": 43.9,
-   "served": 2,
-   "same_prompt": 2
+   "calls": 1,
+   "model_seconds": 54.1,
+   "served": 1,
+   "same_prompt": 1
   },
   "interview": {
    "backend": "claude-code",
    "recorded": "2026-11-05",
    "calls": 6,
-   "model_seconds": 157.3,
+   "model_seconds": 198.1,
    "served": 6,
    "same_prompt": 6
   },
@@ -104,7 +104,7 @@
    "backend": "claude-code",
    "recorded": "2026-11-05",
    "calls": 2,
-   "model_seconds": 13.2,
+   "model_seconds": 11.3,
    "served": 2,
    "same_prompt": 2
   }

@@ -3,66 +3,50 @@
  "task": "interview",
  "backend": "claude-code",
  "recorded": "2026-11-05",
- "seconds": 157.3,
+ "seconds": 198.1,
  "answers": [
   {
    "task": "interview-draft",
    "prompt": "af6de2039401ebe6",
    "answer": {
-    "title_ko": "수동 운영을 자동화로 옮긴 경험",
-    "title_en": "Tell me about your experience working with product teams to move manual operations into automation.",
-    "key": "장애 대응을 문서화된 절차와 자동화로 바꿔, 새 엔지니어도 같은 규칙으로 서비스를 운영하게 만듭니다.",
+    "title_ko": "수동 운영 업무의 자동화 경험",
+    "title_en": "Tell me about your experience with this: Work with product teams to move manual operations into automation",
+    "key": "제품 팀과 함께한 프로젝트 경험은 없다고 솔직히 밝히고, 가장 가까운 경험으로 장애 대응을 문서화된 절차와 자동화로 바꾼 일을 말한다.",
     "lines": [
      [
       "면접관",
-      "Tell me about your experience moving manual operations into automation with product teams."
+      "Tell me about your experience working with product teams to move manual operations into automation."
      ],
      [
       "해석",
-      "제품 팀과 함께 수동 운영을 자동화로 옮긴 경험을 말씀해 주세요."
+      "제품 팀과 함께 수동 운영 업무를 자동화로 옮긴 경험에 대해 말씀해 주세요."
      ],
      [
       "나",
-      "I turn **incident response** / into **written procedures** and **automation**, / so new engineers run the service / by the **same rules**. // With my team, / I also build the **deploy platform** / that teams **share** on **Kubernetes**. // To be **clear**, / I don't have a project / I can describe / as a **joint effort** with **product teams** / on this exact goal."
+      "To be **honest**, I have **not** run / a project with **product teams** / to move **manual operations** into automation. // The **closest** work I have done / is turning **incident response** / into ==written procedures and automation==, / so new engineers run the service / by the **same rules**."
      ],
      [
       "해석",
-      "저는 장애 대응을 문서화된 절차와 자동화로 바꿔서, 새 엔지니어도 같은 규칙으로 서비스를 운영하게 합니다. 또 팀과 함께 여러 팀이 Kubernetes 위에서 공유하는 배포 플랫폼을 만들고 있습니다. 분명히 말씀드리면, 바로 이 목표를 두고 제품 팀과 함께 진행했다고 말씀드릴 수 있는 프로젝트는 없습니다."
+      "솔직히 말씀드리면, 제품 팀과 함께 수동 운영 업무를 자동화로 옮기는 프로젝트를 진행한 적은 없습니다. 가장 가까운 경험은 장애 대응을 문서화된 절차와 자동화로 바꾼 일이고, 덕분에 새로 온 엔지니어들도 같은 규칙으로 서비스를 운영합니다."
      ],
      [
       "면접관",
-      "Can you give an example of something you changed?"
+      "Can you give me a related example from your payment work?"
      ],
      [
       "해석",
-      "직접 바꾼 사례를 하나 들어 주시겠어요?"
+      "결제 업무에서 관련된 사례를 하나 들어 주시겠어요?"
      ],
      [
       "나",
-      "From **January** to **September 2023**, / I worked on a **redesign** / of the **payment approval** service. // When **approval requests** piled up, / a **deploy** could **stop** the approval path, / so I split approval out / of the **single application**. // I moved ==the approval path into its own deploy unit==, / so we could **deploy** it / and **roll it back** / on its own."
+      "From **January** to **September 2023**, / I **redesigned** our payment approval service / and **split** approval out / of a single application. // In the old structure, a **deploy** / **stopped** the approval path / when **many requests** came at once, / so I **split** the deploy units / to deploy and **roll back** / that path on its own."
      ],
      [
       "해석",
-      "2023년 1월부터 9월까지 결제 승인 서비스 재설계를 맡았습니다. 승인 요청이 몰릴 때 배포가 승인 경로를 멈출 수 있는 구조였기 때문에, 단일 애플리케이션에서 승인 기능을 분리했습니다. 승인 경로를 독립 배포 단위로 옮겨서, 그 부분만 따로 배포하고 되돌릴 수 있게 했습니다."
-     ],
-     [
-      "면접관",
-      "How did you handle retries?"
-     ],
-     [
-      "해석",
-      "재시도는 어떻게 처리하셨나요?"
-     ],
-     [
-      "나",
-      "I gave **each request** / its own **idempotency key**. // Then I **limited** retries / with **exponential** intervals / and an **upper limit**, / so retries would not / pile up **without end**."
-     ],
-     [
-      "해석",
-      "요청마다 멱등 키를 두었습니다. 그리고 재시도는 지수 간격과 상한으로 제한해서, 재시도가 끝없이 쌓이지 않게 했습니다."
+      "2023년 1월부터 9월까지 결제 승인 서비스를 재설계하면서 단일 애플리케이션에서 승인 기능을 분리했습니다. 기존 구조에서는 요청이 한꺼번에 몰릴 때 배포가 승인 경로를 멈췄기 때문에, 배포 단위를 나눠서 승인 경로만 따로 배포하고 되돌릴 수 있게 했습니다."
      ]
     ],
-    "caution": "제품 팀과의 협업 사례는 근거에 없습니다. 질문이 이어지면 구체적인 팀 이름이나 협업 과정을 지어내지 말고, 장애 대응 절차화와 승인 서비스 재설계 경험으로 답하세요. 배포 플랫폼은 팀 작업이니 '제가 혼자 만들었다'고 하지 마세요."
+    "caution": "근거 자료에는 제품 팀과 협업한 내용이 없어 경험이 없다고 답하도록 작성했습니다. 실제로 협업한 경험이 있다면 이 부분은 사실에 맞게 고쳐 말하세요. 결제 승인 서비스 재설계는 수동 운영을 자동화한 사례가 아니므로 자동화 성과처럼 말하지 마세요."
    }
   },
   {
@@ -71,7 +55,7 @@
    "answer": {
     "title_ko": "PostgreSQL, Redis, Kafka 운영 경험",
     "title_en": "Tell me about your experience running PostgreSQL, Redis and Kafka in production.",
-    "key": "주문 상태 변경을 Kafka 이벤트로 내보내 정산과 알림이 같은 흐름을 각자 읽게 했습니다.",
+    "key": "Kafka와 Redis로 한 일을 구체적으로 말하고, PostgreSQL은 말할 프로젝트가 없다고 솔직하게 밝힌다.",
     "lines": [
      [
       "면접관",
@@ -83,55 +67,55 @@
      ],
      [
       "나",
-      "Sure. // From **March 2020** to April 2021, / I worked on an **order event** pipeline / where the order service stopped calling / settlement and notifications **directly** / and published **Kafka** events instead. // That way, / both services could read ==the same stream== / of order status changes / on their **own**."
+      "I worked with **Kafka** and **Redis** / on **order** systems, but I don't have / a **PostgreSQL** project to talk about today. // For **Kafka**, I **published** order status changes / as events, so settlement and notifications / read the **same stream** on their own. // For **Redis**, I added a **cache** / for frequent order lookups, with **rules** / for when an entry is **invalidated**."
      ],
      [
       "해석",
-      "네. 2020년 3월부터 2021년 4월까지 주문 이벤트 파이프라인 작업을 했는데, 주문 서비스가 정산과 알림 서비스를 직접 부르던 방식을 멈추고 대신 Kafka 이벤트를 발행하게 했습니다. 그렇게 해서 두 서비스가 주문 상태 변경이라는 같은 흐름을 각자 읽을 수 있게 됐습니다."
+      "저는 주문 시스템에서 Kafka와 Redis를 다뤘지만, 오늘 말씀드릴 PostgreSQL 프로젝트는 없습니다. Kafka의 경우 주문 상태 변경을 이벤트로 발행해서, 정산과 알림이 같은 스트림을 각자 읽게 했습니다. Redis의 경우 자주 읽는 주문 조회에 캐시를 추가하고, 항목을 언제 무효화할지 규칙을 정했습니다."
      ],
      [
       "면접관",
-      "How did you keep the events in order, and how did you watch them?"
+      "How did you keep the events for one order in sequence?"
      ],
      [
       "해석",
-      "이벤트 순서는 어떻게 지켰고, 어떻게 지켜보셨나요?"
+      "한 주문의 이벤트 순서는 어떻게 지켰나요?"
      ],
      [
       "나",
-      "I used the **order number** / as the **partition key**, / so the status changes for one order / always stayed **in order**. // I also tracked **consumer lag** / as a metric / and **set** the alert thresholds / based on it."
+      "On that pipeline, I used the / ==order number as the partition key==, / so the **status changes** of **one order** / stayed in the **right sequence**. // Before this change, the **order service** / called settlement and notification services **directly**, / so I **replaced** those calls with event publishing."
      ],
      [
       "해석",
-      "주문 번호를 파티션 키로 두어서 한 주문의 상태 변경이 항상 순서대로 처리되게 했습니다. 또 소비 지연을 지표로 보고, 그것을 바탕으로 경보 기준을 정했습니다."
+      "그 파이프라인에서는 주문 번호를 파티션 키로 사용해서, 한 주문의 상태 변경이 올바른 순서를 유지하게 했습니다. 이 변경 전에는 주문 서비스가 정산 서비스와 알림 서비스를 직접 호출했기 때문에, 그 호출을 이벤트 발행으로 바꿨습니다."
      ],
      [
       "면접관",
-      "And what about Redis and PostgreSQL?"
+      "How did you monitor the pipeline, and when was this work?"
      ],
      [
       "해석",
-      "Redis와 PostgreSQL은요?"
+      "파이프라인은 어떻게 모니터링했고, 이 작업은 언제 하셨나요?"
      ],
      [
       "나",
-      "Right after that, / from **May 2021** to September 2021, / I added a **Redis** cache / for frequent **order lookups** / and defined the rules / for when an entry is **invalidated**. // (잠깐 쉬고) For **PostgreSQL**, / I don't have a **specific** project / to talk about today, / so I want to be **honest** about that."
+      "On the Kafka side, I watched **consumer lag** / as a **metric** and decided / the **alert thresholds** for it. // The pipeline work ran from **March 2020** / to **April 2021**, and the **Redis** cache / work ran from May to **September 2021**."
      ],
      [
       "해석",
-      "그 직후인 2021년 5월부터 2021년 9월까지, 자주 읽는 주문 조회에 Redis 캐시를 두고 항목을 언제 무효화할지 규칙을 정했습니다. PostgreSQL은 오늘 말씀드릴 구체적인 프로젝트가 없어서, 그 점은 솔직하게 말씀드리고 싶습니다."
+      "Kafka 쪽에서는 소비 지연을 지표로 보고 그에 대한 경보 기준을 정했습니다. 파이프라인 작업은 2020년 3월부터 2021년 4월까지 진행했고, Redis 캐시 작업은 5월부터 2021년 9월까지 진행했습니다."
      ]
     ],
-    "caution": "근거 자료에 PostgreSQL 경험이 없으니 지어내지 마세요. Kafka와 Redis도 자료에 있는 범위(이벤트 발행, 파티션 키, 소비 지연 경보, 캐시와 무효화 규칙)만 말하고, 클러스터 규모나 장애 대응 같은 운영 세부는 덧붙이지 마세요. 회사 영어 표기가 없어 회사명은 생략했습니다."
+    "caution": "자료에는 PostgreSQL 경험이 없어 없다고 답하게 했습니다. 실제 경험이 있다면 이 답변을 쓰기 전에 자료에 추가하세요. 자료에 프로덕션 운영 기간, 장애 대응, 트래픽 수치는 나오지 않으므로 질문을 받아도 지어내지 마세요."
    }
   },
   {
    "task": "interview-draft",
    "prompt": "038d18f7edbb2a9d",
    "answer": {
-    "title_ko": "영어와 한국어로 명확하게 글쓰기",
+    "title_ko": "영어와 한국어 문서 작성 경험",
     "title_en": "Tell me about your experience with clear written communication in English and Korean.",
-    "key": "장애 대응을 문서화된 절차와 자동화로 바꿔서, 새로 온 엔지니어도 같은 규칙으로 서비스를 운영하게 합니다.",
+    "key": "두 언어로 쓴 사례를 꾸며 내지 않고, 장애 대응을 절차 문서로 만들어 새 엔지니어도 같은 규칙으로 운영하게 한 경험을 전한다.",
     "lines": [
      [
       "면접관",
@@ -139,43 +123,43 @@
      ],
      [
       "해석",
-      "영어와 한국어로 명확하게 글을 쓴 경험에 대해 말씀해 주세요."
+      "영어와 한국어로 글을 명확하게 쓴 경험을 말씀해 주세요."
      ],
      [
       "나",
-      "Sure. // I build **payment backends** / and the **deploy platform** / that teams share on **Kubernetes**. // A big part of my **writing** / is turning **incident response** / into ==written procedures and automation==, / so **new engineers** run the service / by the **same rules**."
+      "I can't point to / a **specific** project written / in both **English** and **Korean**, / so I'll share the **closest** thing I have. // I turn **incident response** / into ==written procedures and automation==, / so **new engineers** run the service / by the **same rules**."
      ],
      [
       "해석",
-      "네. 저는 결제 백엔드와, 여러 팀이 Kubernetes에서 함께 쓰는 배포 플랫폼을 만듭니다. 제 글쓰기의 큰 부분은 장애 대응을 문서화된 절차와 자동화로 바꾸는 일이고, 그래서 새로 온 엔지니어도 같은 규칙으로 서비스를 운영합니다."
+      "영어와 한국어 두 언어로 작성한 구체적인 프로젝트를 말씀드리기는 어려워서, 가장 가까운 경험을 말씀드리겠습니다. 저는 장애 대응을 문서화된 절차와 자동화로 만들어, 새로 온 엔지니어도 같은 규칙으로 서비스를 운영하게 합니다."
      ],
      [
       "면접관",
-      "What kind of system have you worked on in your current role?"
+      "Can you give me a technical example you would explain in writing?"
      ],
      [
       "해석",
-      "지금 직무에서는 어떤 시스템을 다뤄 오셨나요?"
+      "글로 설명할 만한 기술적인 예를 하나 들어 주시겠어요?"
      ],
      [
       "나",
-      "From **January to September 2023**, / I worked on a **payment approval** redesign. // When approval requests **piled up**, / a deploy could **stop** the approval path, / so we split **approval** / out of a **single application**. // Now the approval path / can be **deployed** and **rolled back** / on its own. // I set the **idempotency keys** / and a **retry policy** / with **exponential intervals** and a **cap**."
+      "One example is the **payment approval service** redesign, / from January to September 2023, / where approval was separated / from a **single application**. // I would explain the **rules** plainly: / each request has an **idempotency key**, / and **retries** use exponential intervals / with an upper limit."
      ],
      [
       "해석",
-      "2023년 1월부터 9월까지 결제 승인 서비스 재설계를 맡았습니다. 승인 요청이 몰릴 때 배포가 승인 경로를 멈출 수 있어서, 단일 애플리케이션에서 승인 기능을 분리했습니다. 이제 승인 경로만 따로 배포하고 되돌릴 수 있습니다. 저는 요청마다 둘 멱등 키와, 지수 간격과 상한으로 제한한 재시도 정책을 정했습니다."
+      "한 가지 예는 2023년 1월부터 9월까지 진행한 결제 승인 서비스 재설계로, 단일 애플리케이션에서 승인 기능을 분리한 작업입니다. 저라면 규칙을 쉽게 설명하겠습니다. 요청마다 멱등 키를 두고, 재시도는 지수 간격과 상한으로 제한한다고요."
      ]
     ],
-    "caution": "근거 자료에는 절차 문서를 영어로 썼는지 한국어로 썼는지, 두 언어로 함께 썼는지가 나와 있지 않습니다. 실제로 영어나 한국어로 쓴 문서가 있다면 사실인 내용만 직접 덧붙이고, 근거 없는 언어 경험은 말하지 마세요. 회사 이름은 영어 표기가 확인되지 않아 'my current role'로만 표현했습니다."
+    "caution": "근거 자료에는 절차 문서를 어떤 언어로 썼는지, 결제 승인 서비스 재설계 내용을 글로 정리했는지가 나와 있지 않습니다. 두 언어로 쓴 실제 사례가 있다면 첫 문장을 사실에 맞게 고치고, 없다면 그대로 말하세요."
    }
   },
   {
    "task": "interview-draft",
    "prompt": "415846ed5d64f8c1",
    "answer": {
-    "title_ko": "Terraform과 인프라 코드화 경험",
-    "title_en": "Tell me about your experience with Terraform and infrastructure as code.",
-    "key": "Terraform 실무 경험은 없다고 솔직히 말하고, 가장 가까운 경험인 승인 경로의 독립 배포 단위 분리로 연결한다.",
+    "title_ko": "Terraform과 infrastructure as code 경험",
+    "title_en": "Tell me about your experience with this: Terraform and infrastructure as code",
+    "key": "Terraform 경험은 없다고 솔직히 말하고, 가장 가까운 경험으로 승인 경로를 독립 배포 단위로 분리한 일을 말한다.",
     "lines": [
      [
       "면접관",
@@ -183,154 +167,138 @@
      ],
      [
       "해석",
-      "Terraform과 인프라 코드화 경험에 대해 말씀해 주세요."
+      "Terraform과 infrastructure as code 경험에 대해 말씀해 주세요."
      ],
      [
       "나",
-      "To be **honest**, / I don't have **Terraform** experience / that I can **share** from my work. // (잠깐 쉬고) The **closest** thing I did / was a **payment approval** service **redesign**, / from January to September 2023. // I worked on **splitting** the approval feature / out of a **single application** / and making the approval path ==an independent deploy unit==."
+      "To be honest, I **don't have** / **hands-on experience** with **Terraform** / or **infrastructure as code**. // The **closest** work I have done / is on the **deployment** side, / when I redesigned the **payment approval service** / from January to September 2023."
      ],
      [
       "해석",
-      "솔직히 말씀드리면, 업무에서 말씀드릴 만한 Terraform 경험은 없습니다. 가장 가까운 경험은 2023년 1월부터 9월까지 진행한 결제 승인 서비스 재설계입니다. 단일 애플리케이션에서 승인 기능을 분리해서 승인 경로를 독립 배포 단위로 만드는 작업을 했습니다."
+      "솔직히 말씀드리면, Terraform이나 infrastructure as code를 직접 다뤄 본 경험은 없습니다. 제가 해 본 일 중 가장 가까운 것은 배포 쪽 작업으로, 2023년 1월부터 9월까지 결제 승인 서비스를 재설계한 일입니다."
      ],
      [
       "면접관",
-      "What problem did that solve?"
+      "What did you change on the deployment side?"
      ],
      [
       "해석",
-      "그게 어떤 문제를 해결했나요?"
+      "배포 쪽에서는 무엇을 바꾸셨나요?"
      ],
      [
       "나",
-      "Before, / when **approval requests** came in **all at once**, / a **deploy** could **stop** the approval path. // After the **split**, / we could **deploy** the approval path / **on its own** / and **roll it back** on its own too."
+      "We had a **single application**, / and deployments **stopped the approval path** / when approval requests came in large numbers. // So I **separated** the approval feature / from that application and made / the **approval path** ==an independent deployment unit==. // With that split, we could **deploy** / and **roll back** only the **approval path**, / separate from the rest of the application."
      ],
      [
       "해석",
-      "이전에는 승인 요청이 한꺼번에 몰릴 때 배포가 승인 경로를 멈출 수 있었습니다. 분리한 뒤에는 승인 경로만 따로 배포하고, 되돌리는 것도 따로 할 수 있게 됐습니다."
-     ],
-     [
-      "면접관",
-      "How did you handle retries?"
-     ],
-     [
-      "해석",
-      "재시도는 어떻게 처리했나요?"
-     ],
-     [
-      "나",
-      "I set an **idempotency key** / for **every request**. // Retries were **limited**, / using **exponential** intervals / with an **upper limit**, / so they would not **pile up** on the approval path."
-     ],
-     [
-      "해석",
-      "요청마다 멱등 키를 두었습니다. 재시도는 지수 간격과 상한을 두어서 제한했고, 그래서 승인 경로에 재시도가 쌓이지 않도록 했습니다."
+      "단일 애플리케이션을 쓰고 있었는데, 승인 요청이 몰릴 때 배포를 하면 승인 경로가 멈췄습니다. 그래서 승인 기능을 그 애플리케이션에서 분리해 승인 경로를 독립 배포 단위로 만들었습니다. 이렇게 나눈 뒤에는 애플리케이션의 나머지 부분과 별개로 승인 경로만 배포하고 되돌릴 수 있게 되었습니다."
      ]
     ],
-    "caution": "Terraform이나 다른 IaC 도구를 써 본 것처럼 말하지 마세요. 재시도 상한 값처럼 근거에 없는 숫자를 물으면 기억나는 범위에서만 답하고, 지어내지 마세요."
+    "caution": "자료에는 Terraform이나 infrastructure as code 경험이 나오지 않아 경험이 없다고 썼습니다. 실제 경험이 있다면 첫 문장을 사실에 맞게 고치세요. 서비스 분리와 배포 단위 분리를 IaC 경험처럼 말하지 마세요."
    }
   },
   {
    "task": "interview-draft",
    "prompt": "67216aaf640b8ed3",
    "answer": {
-    "title_ko": "Prometheus, Grafana, OpenTelemetry 관측성 경험",
-    "title_en": "Tell me about your experience with observability using Prometheus, Grafana or OpenTelemetry.",
-    "key": "관측성 도구는 아직 직접 써 보지 않았다고 솔직히 말하고, 가장 가까운 경험인 승인 경로 분리로 넘어간다.",
+    "title_ko": "Prometheus, Grafana, OpenTelemetry 경험",
+    "title_en": "Tell me about your experience with this: Observability with Prometheus, Grafana or OpenTelemetry",
+    "key": "이 도구들을 써 본 적은 없다고 솔직히 말하고, 가장 가까운 경험인 결제 승인 서비스 재설계로 연결한다.",
     "lines": [
      [
       "면접관",
-      "Tell me about your experience with observability, like Prometheus, Grafana or OpenTelemetry."
+      "Tell me about your experience with observability using Prometheus, Grafana or OpenTelemetry."
      ],
      [
       "해석",
-      "Prometheus, Grafana, OpenTelemetry 같은 관측성 도구를 다룬 경험을 말씀해 주세요."
+      "Prometheus, Grafana 또는 OpenTelemetry를 활용한 observability 경험을 말씀해 주세요."
      ],
      [
       "나",
-      "To be **honest**, / I have **not used** Prometheus, Grafana, / or OpenTelemetry in my own work, / so I cannot claim **hands-on** experience there. // The **closest** thing I did / was the **payment approval** redesign / at my current company, / from **January** to **September 2023**."
+      "To be honest, I have **not used** / Prometheus, Grafana or OpenTelemetry / in my work so far, / so I can't claim / **real experience** with these tools. // The **closest work** I have done / is the **payment approval service** redesign, / where I split approval / out of a single application / and turned the approval path / into ==an independent deployment unit==."
      ],
      [
       "해석",
-      "솔직히 말씀드리면 Prometheus, Grafana, OpenTelemetry를 제 업무에서 써 본 적은 없어서, 그 부분은 직접 해 본 경험이라고 말씀드리기 어렵습니다. 가장 가까운 경험은 지금 회사에서 2023년 1월부터 9월까지 진행한 결제 승인 서비스 재설계입니다."
+      "솔직히 말씀드리면 지금까지 업무에서 Prometheus, Grafana, OpenTelemetry를 사용해 본 적이 없어서 이 도구들을 실제로 다뤄 봤다고 말씀드리기는 어렵습니다. 가장 가까운 경험은 결제 승인 서비스 재설계로, 단일 애플리케이션에서 승인 기능을 분리해 승인 경로를 독립 배포 단위로 만들었습니다."
      ],
      [
       "면접관",
-      "Okay. What did you change in that project?"
+      "How did you handle retries and deployments there?"
      ],
      [
       "해석",
-      "네. 그 프로젝트에서 무엇을 바꾸셨나요?"
+      "그 프로젝트에서 재시도와 배포는 어떻게 처리하셨나요?"
      ],
      [
       "나",
-      "I **split** the approval feature / out of a **single application**, / so the approval path became / ==an independent deploy unit== / that I could **deploy** and **roll back** on its own. // Before that, / a **deploy** could **stop** the approval path / when many **approval requests** came in. // I also set an **idempotency key** / for **every request**, / and I limited **retries** / with **exponential intervals** and a **cap**."
+      "For this service, each request got / an **idempotency key**, and I limited / **retries** with **exponential intervals** / and an **upper limit**. // I also split the deployment units / so we could **deploy** and **roll back** / only the **approval path**, / because deployments used to stop it / when approval requests piled up."
      ],
      [
       "해석",
-      "단일 애플리케이션에서 승인 기능을 분리해서, 승인 경로를 따로 배포하고 되돌릴 수 있는 독립 배포 단위로 만들었습니다. 그 전에는 승인 요청이 몰릴 때 배포가 승인 경로를 멈출 수 있는 구조였습니다. 또 요청마다 멱등 키를 두고, 재시도는 지수 간격과 상한으로 제한했습니다."
+      "이 서비스에서는 요청마다 멱등 키를 두었고, 재시도는 지수 간격과 상한으로 제한했습니다. 또한 배포 단위를 나눠 승인 경로만 따로 배포하고 되돌릴 수 있게 했는데, 승인 요청이 몰릴 때 배포가 승인 경로를 멈추곤 했기 때문입니다."
      ]
     ],
-    "caution": "근거 자료에는 Prometheus, Grafana, OpenTelemetry 사용 경험이나 모니터링 지표, 대시보드, 알림 설정에 대한 내용이 없습니다. 꼬리 질문이 와도 지표를 봤다거나 장애를 감지했다는 식으로 덧붙이지 말고, 써 보지 않았다고 분명히 말한 뒤 승인 경로 분리 경험으로 답하세요."
+    "caution": "제공된 근거에는 Prometheus, Grafana, OpenTelemetry 사용 경험이 없어 사용해 본 적이 없는 것으로 작성했습니다. 실제 경험이 있다면 이 답변을 그대로 읽지 말고 프로필에 먼저 추가해 주세요. 지표나 대시보드를 운영했다는 말은 근거에 없으니 덧붙이지 마세요."
    }
   },
   {
    "task": "interview-draft",
    "prompt": "ed7aa2a6a8b6175f",
    "answer": {
-    "title_ko": "가나대학교 컴퓨터공학 학사",
+    "title_ko": "가나대학교 학력과 이후 경력",
     "title_en": "Your resume says: \"Gana University, B.S. Computer Science (2013.03 - 2019.02)\" Can you tell me more?",
-    "key": "2019년 2월에 컴퓨터공학 학사로 졸업하고, 같은 해 7월에 베타커머스 주문팀에서 첫 실무를 시작했다.",
+    "key": "컴퓨터공학 학사를 마친 뒤 베타커머스 주문팀에서 주문 이벤트 파이프라인을 만들며 서비스 간 장애 전파 문제를 다뤘습니다.",
     "lines": [
      [
       "면접관",
-      "I see you studied at Gana University. Can you tell me more?"
+      "Your resume says you studied at Gana University. Can you tell me more?"
      ],
      [
       "해석",
-      "가나대학교에서 공부하셨네요. 좀 더 말씀해 주시겠어요?"
+      "이력서에 가나대학교에서 공부하셨다고 나와 있네요. 좀 더 말씀해 주시겠어요?"
      ],
      [
       "나",
-      "Sure. // I studied **Computer Science** / at **Gana University** and got my B.S. / from **March 2013** to **February 2019**. // After I graduated, / I joined the **Order team** / at **Beta Commerce** in Seongnam / as a Software Engineer / in **July 2019**."
+      "Sure, I studied **Computer Science** / at **Gana University** from March 2013 / to February 2019, and I earned / my **B.S.** degree there. // After that, I joined / **Beta Commerce** in **July 2019** / as a **Software Engineer** / on the Order team in Seongnam."
      ],
      [
       "해석",
-      "네. 저는 가나대학교에서 컴퓨터공학을 공부했고, 2013년 3월부터 2019년 2월까지 다니며 학사 학위를 받았습니다. 졸업 후 2019년 7월에 성남에 있는 베타커머스 주문팀에 소프트웨어 엔지니어로 입사했습니다."
+      "네, 저는 2013년 3월부터 2019년 2월까지 가나대학교에서 컴퓨터공학을 공부했고, 학사 학위를 받았습니다. 그 후 2019년 7월에 베타커머스에 소프트웨어 엔지니어로 입사해 성남에 있는 주문팀에서 일했습니다."
      ],
      [
       "면접관",
-      "What did you work on there?"
+      "What did you work on at Beta Commerce?"
      ],
      [
       "해석",
-      "거기서는 어떤 일을 하셨나요?"
+      "베타커머스에서는 어떤 일을 하셨나요?"
      ],
      [
       "나",
-      "From **March 2020** to **April 2021**, / I worked on an ==order event pipeline== / for the Order team / at **Beta Commerce**. // Before that, / the order service was tied to / settlement and notifications / through **direct calls**, / so **one failure** / spread to the others. // I changed those calls / so every **order status change** / was published as a **Kafka** event, / and both services read / **the same stream** on their own."
+      "One project I worked on / at **Beta Commerce** was the ==order event pipeline==, / which ran from **March 2020** to **April 2021**. // **Settlement**, notifications and the order service / were tied together by **direct calls**, / so **one failure** spread to the others. // I published every **order status change** / as a **Kafka event**, / so settlement and notifications consumed / the **same events** on their own, / and the order service / **no longer waited** for them."
      ],
      [
       "해석",
-      "2020년 3월부터 2021년 4월까지 베타커머스 주문팀에서 주문 이벤트 파이프라인을 개발했습니다. 그 전에는 주문 서비스가 정산, 알림과 직접 호출로 묶여 있어서 한 곳의 장애가 다른 곳으로 번졌습니다. 저는 그 호출을 바꿔 모든 주문 상태 변경을 Kafka 이벤트로 발행하게 했고, 두 서비스가 같은 흐름을 각자 읽게 했습니다."
+      "베타커머스에서 진행한 프로젝트 중 하나는 주문 이벤트 파이프라인으로, 2020년 3월부터 2021년 4월까지 진행했습니다. 정산, 알림, 주문 서비스가 직접 호출로 묶여 있어서 한 곳의 장애가 다른 곳으로 번졌습니다. 저는 모든 주문 상태 변경을 Kafka 이벤트로 발행했고, 그래서 정산과 알림은 같은 이벤트를 각자 소비하게 되었으며 주문 서비스는 더 이상 이들을 기다리지 않게 되었습니다."
      ],
      [
       "면접관",
-      "How did you keep the events in the right order?"
+      "How did you keep the status changes in order?"
      ],
      [
       "해석",
-      "이벤트 순서는 어떻게 지키셨나요?"
+      "상태 변경의 순서는 어떻게 지켰나요?"
      ],
      [
       "나",
-      "I used the **order number** / as the **partition key**, / so the status changes of one order / always kept the **right sequence**. // I also tracked **consumer lag** / as a metric, / and I set the **alert rules** / based on that number."
+      "The **order number** was the **partition key**, / so the status changes for one order / stayed in the right **sequence**. // We also tracked **consumer lag** as a metric, / and we decided the **alert criteria** / based on that metric."
      ],
      [
       "해석",
-      "주문 번호를 파티션 키로 써서 한 주문의 상태 변경이 항상 올바른 순서를 지키게 했습니다. 또 소비 지연을 지표로 보고, 그 수치를 기준으로 경보 기준을 정했습니다."
+      "주문 번호를 파티션 키로 두어서 한 주문의 상태 변경이 올바른 순서를 유지하도록 했습니다. 또한 소비 지연을 지표로 추적했고, 그 지표를 바탕으로 경보 기준을 정했습니다."
      ]
     ],
-    "caution": "재학 기간이 약 6년이라 이유를 물을 수 있습니다. 근거 자료에 이유가 없으니 장면에는 넣지 않았습니다. 질문을 받으면 실제 사유만 짧게 답하세요. 수강 과목이나 학점, 프로젝트도 자료에 없으니 지어내지 마세요."
+    "caution": "자료에는 전공 수업, 졸업 프로젝트, 재학 기간이 6년인 이유가 없으니 이 부분을 물으면 실제 사실대로 직접 답하세요. 또한 프로필은 주문 서비스가 정산과 알림을 호출했다고, 포트폴리오는 정산과 알림이 주문 서비스를 호출했다고 적어 방향이 서로 다릅니다. 그래서 답변에서는 방향을 밝히지 않았으니 면접 전에 실제 방향을 확인하세요."
    }
   }
  ]

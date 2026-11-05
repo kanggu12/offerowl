@@ -3,7 +3,7 @@
  "task": "audit",
  "backend": "claude-code",
  "recorded": "2026-11-05",
- "seconds": 13.2,
+ "seconds": 11.3,
  "answers": [
   {
    "task": "interview-consistency",
@@ -16,7 +16,7 @@
       "doc": "portfolio",
       "doc_quote": "rollback from 30 to 4 minutes",
       "kind": "number",
-      "why": "The answer gives about 5 minutes for rollback, but the portfolio says 4 minutes."
+      "why": "롤백 시간 개선 수치가 답변은 약 5분, 포트폴리오는 4분으로 서로 다릅니다."
      }
     ]
    }

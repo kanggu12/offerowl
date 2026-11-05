@@ -235,6 +235,9 @@ def run(args) -> int:
         check("the resume is 2 pages", res.get("pages") == 2, str(res.get("pages")))
         check("the deck is 6 slides", res.get("slides") == 6, str(res.get("slides")))
         check("the checks found no defect", res.get("issues") == 0, str(res.get("issues")))
+        # the deck's tab: its slides as they will print, drawn by the Node.js this app carries
+        live = api.get(f"/api/v1/jobs/{jq}/deck/ko", timeout=120)  # the page the canvas's frame shows
+        check("the live deck has its slides", live.get("slides") == 6 and "file://" not in live.get("html", ""), str({k: v for k, v in live.items() if k != "html"})[:200])
         for name in ("resume.pdf", "deck.pdf"):
             try:
                 data_bytes = api.get(f"/api/v1/jobs/{jq}/files/ko/{name}", raw=True)

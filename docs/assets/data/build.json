@@ -8,7 +8,7 @@
  "documents": [
   {
    "kind": "resume",
-   "seconds": 3.9,
+   "seconds": 4.6,
    "files": [
     "measure_resume_ko.docx",
     "measure_resume_ko.pdf"
@@ -17,7 +17,7 @@
   },
   {
    "kind": "deck",
-   "seconds": 3.7,
+   "seconds": 3.9,
    "files": [
     "measure_resume_ko_deck.pdf"
    ],
@@ -25,7 +25,7 @@
   },
   {
    "kind": "cover",
-   "seconds": 3.4,
+   "seconds": 3.5,
    "files": [
     "cover_en.docx",
     "cover_en.pdf"
@@ -34,7 +34,7 @@
   },
   {
    "kind": "interview",
-   "seconds": 0.5,
+   "seconds": 0.6,
    "files": [
     "cue_cards.html",
     "cue_cards.pdf"
@@ -45,7 +45,7 @@
  ],
  "kinds": 4,
  "files": 7,
- "seconds": 11.5,
+ "seconds": 12.6,
  "check": "Document check: resume and deck passed (style pack default)",
  "check_exit": 0
 }
