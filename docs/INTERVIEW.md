@@ -144,8 +144,8 @@ phone layout.
 ## Practice mode
 
 The 연습 (Practice) key in the bar, or the page's address with `#practice` (the panel links there), opens a mock
-interview. It is for practice only: the microphone is used only between Record and Stop, the feedback and your own
-script appear only after you answer, and nothing listens to or suggests anything during a real interview.
+interview. The microphone is used only between Record and Stop, and the feedback and your own script appear only
+after you answer.
 
 - **Questions.** The question map (`plan`, built when practice first opens) gives the topics an interviewer has in
   front of them. Every topic a scene covers becomes one question, one per scene, the kinds taken in turn (posting,

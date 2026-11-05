@@ -1,6 +1,6 @@
 // Practice mode of the search view (docs/INTERVIEW.md, "Practice mode"). The server inlines this file into page.html.
-// It is for practice only: the microphone is used only between Record and Stop, and the feedback and the script appear
-// only after an answer is given. It talks to /api/practice/* on the server that served the page (practice.py).
+// The microphone is used only between Record and Stop, and the feedback and the script appear only after an answer is
+// given. It talks to /api/practice/* on the server that served the page (practice.py).
 "use strict";
 
 const PR = {  // the practice state, kept while the page is open, so a detour to the search view resumes where it was
@@ -59,7 +59,7 @@ function drawPractice() {  // the practice pane for the current view
   const head = `<div class="pr-head"><h2>${esc(fmt("practice_title"))}</h2>` +
     `<span class="pr-clock" title="${esc(fmt("pr_session_t"))}"><span class="lb">${esc(fmt("pr_session_t"))}</span> <b id="prSession">${PR.t0 ? clock(Date.now() - PR.t0) : "0:00"}</b></span>` +
     `<span class="pr-clock" title="${esc(fmt("pr_answer_t"))}"><span class="lb">${esc(fmt("pr_answer_t"))}</span> <b id="prAnswer">${PR.tq && PR.view === "ask" ? clock(Date.now() - PR.tq) : "0:00"}</b></span></div>` +
-    `<p class="pr-only">${esc(fmt("pr_only"))}</p>`;  // the title, the two clocks and the practice-only note
+    `<p class="pr-note">${esc(fmt("pr_note"))}</p>`;  // the title, the two clocks and what the microphone does
   let body = "";  // the part that changes with the view
   if (PR.error && !PR.setup) body = `<div class="pr-card"><p>${esc(PR.error)}</p></div>`;  // no server: say why
   else if (!PR.setup) body = `<div class="pr-card"><p class="pr-dim">${esc(fmt("pr_loading"))}</p></div>`;  // still asking

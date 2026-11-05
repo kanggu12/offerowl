@@ -1,8 +1,7 @@
 """Mock interview practice: questions from the question map, feedback on each answer, and sessions kept on this PC.
 
-For practice only. The page asks a question; you answer aloud or type; only after you finish does it show the feedback
-and your own scene. Nothing listens unless you press record, and nothing suggests what to say while you answer. It is
-not meant to be open during a real interview.
+The page asks a question; you answer aloud or type; only after you finish does it show the feedback and your own
+scene. Nothing listens unless you press record, and nothing suggests what to say while you answer.
 
 Questions. The question map (plan.py) holds what an interviewer has in front of them: posting lines, resume lines,
 portfolio pages, behavioral and company questions. Every topic that a scene covers becomes one question. The fixed list
