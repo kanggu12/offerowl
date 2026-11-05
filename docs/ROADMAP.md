@@ -22,6 +22,10 @@ What is there, and what comes next. Plans change, and this page follows them. To
 ## Next
 
 **Documents**
+- Figures from numbers. `figure_draft.py` asks about a project's measured numbers on their own (the measured step), and
+  the panel keeps it off. On a real profile of 22 printed projects, whose numbers were sizes, settings and the ends of
+  ranges, it rightly proposed no chart. On a fictional project with a before and an after, it drew the chart, and the
+  facts check turned it down for a paraphrased word in a label. It needs a repair pass of its own before it is on.
 - A one-page brief, a LinkedIn "About" text and a static personal site.
 - PPTX export of the deck.
 

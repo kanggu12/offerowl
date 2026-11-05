@@ -197,6 +197,19 @@ def numbers_in(v) -> list:
     return []
 
 
+KOREAN_UNITS = {"s": "초", "sec": "초", "secs": "초", "seconds": "초", "min": "분", "mins": "분", "minutes": "분", "h": "시간", "hr": "시간",
+                "hours": "시간", "x": "배", "×": "배", "times": "배"}  # a unit a model writes in Latin letters inside the Korean half
+
+
+def korean_units(fig):
+    """A chart whose Korean unit is a Latin abbreviation ("s") gets the Korean word for it, which the facts check reads as a unit."""
+    if isinstance(fig, dict) and isinstance(fig.get("unit"), dict) and isinstance(fig["unit"].get("ko"), str):  # a language pair
+        word = fig["unit"]["ko"].strip()  # the Korean half
+        if word.lower() in KOREAN_UNITS:  # an abbreviation the check would read as a name
+            fig = {**fig, "unit": {**fig["unit"], "ko": KOREAN_UNITS[word.lower()]}}  # the Korean word
+    return fig
+
+
 def measure_lines(text: str) -> list:
     """The lines of a text that hold a number with a unit of measure."""
     return [ln.strip() for ln in re.split(r"\n+|(?<=[.!?다])\s+", text) if MEASURE.search(ln)]  # line by line, then sentence by sentence
@@ -216,6 +229,7 @@ def measured_prompt(batch: list, langs: list, cat: dict) -> str:
               "Settings, specifications, sizes, intervals that were tried, and the two ends of a range are not results, and a chart of them says nothing.",
               "- Give figure: null when the numbers do not compare results, or when the page's figure already shows them. Most projects have no chart.",
               "- The figure is 470 wide and as high as the page's side room: at most 5 bars, rows or periods. Labels are short, and captions are '**Title** one short line'.",
+              "- A unit in Korean text is written in Korean (초, 분, 시간, 배), never as a Latin letter alone.",
               '- Write every shown text as a pair {"ko": "...", "en": "..."} (Korean and English), the same facts in both.' if len(langs) > 1 else f"- Write the text in {'Korean' if langs[0] == 'ko' else 'English'}.",  # as in the main request
               "", 'Return JSON: {"projects": [{"id": "...", "page": 0, "figure": {...} or null, "why": "which lines it rests on"}]}', ""]  # the answer's shape
     for b in batch:  # one block per project
@@ -270,7 +284,7 @@ def ask_measured(prof: dict, doc: dict, only, langs: list, cat: dict, rooms: dic
                 doc["projects"].append(entry)  # in the file
                 entries[t["id"]] = entry  # found next time
             entry["_evidence"] = entry.get("_evidence") or evidence_of(prof, t["chapter"], t["project"])  # what the checks hold it to
-            entry["figures"].append({"n": f"{t['id']}#{k}.measured", "page": k, "slot": "side", "figure": a["figure"], "measured": True})  # the chart
+            entry["figures"].append({"n": f"{t['id']}#{k}.measured", "page": k, "slot": "side", "figure": korean_units(a["figure"]), "measured": True})  # the chart
 
 
 def settle_measured(doc: dict, prof: dict) -> None:

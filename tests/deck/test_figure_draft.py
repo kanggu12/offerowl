@@ -144,6 +144,7 @@ def measured_step():
     ok("a project with too few numbers is not asked about", "Project m2:" not in asked[0])  # one number is nothing to compare
     ok("the question holds only the lines with numbers", "144" in asked[0] and "팀 3곳" not in asked[0])  # nothing else competes
     ok("the question says what the page's figure already shows", "its figure already shows" not in asked[0].split("Project m1:")[1].split("Lines:")[0])  # the main figure here shows no number
+    ok("a Latin unit in the Korean half becomes the Korean word", FD.korean_units({"type": "metric", "unit": {"ko": "s", "en": " s"}})["unit"] == {"ko": "초", "en": " s"})
     ok("the numbers of a figure are found in its values and labels", sorted(FD.numbers_in({"rows": [["HDR 200G", 200], ["a", 1.5]], "on": True})) == [1.5, 200, 200], str(FD.numbers_in({"rows": [["HDR 200G", 200], ["a", 1.5]]})))
     ok("a chart that passes takes the side from a drawn sequence", side_types(doc, "m1") == ["metric"], str(side_types(doc, "m1")))  # the pipeline gave way
     ok("the other project keeps its side figure", side_types(doc, "m2") == ["pipeline"], str(side_types(doc, "m2")))  # not asked about
