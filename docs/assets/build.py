@@ -507,10 +507,11 @@ def chart_factcheck() -> Fig:
     """Per task: texts drafted, passed as written, and stopped (rewritten or dropped); and why the stopped ones were stopped."""
     D = load("drafts")
     T = {t["task"]: t for t in D["tasks"]}  # the tasks by name
-    tape = D["tapes"]["resume"]  # who wrote the drafts, and when
     f = Fig(860, 392, "", pad=0, bg=True)
     f.text(24, 38, "The fact check stops what the evidence does not hold", size=20, weight=700, fill="ink", box=(24, 836))
-    sub = (f"Drafts for the fictional example, written once by the AI backend on {tape['recorded']} and replayed by tools/measure.py. "
+    dates = sorted({t.get('recorded') for t in D['tapes'].values() if t.get('recorded')})  # the tapes may have been recorded on different days
+    when = dates[0] if len(dates) == 1 else ', '.join(dates[:-1]) + ' and ' + dates[-1]  # each day once
+    sub = (f"Drafts for the fictional example, written by the AI backend on {when} and replayed by tools/measure.py. "
            f"A text is a sentence, a title or a card line; a scene counts once.")
     for i, ln in enumerate(wrap(sub, 13.5, 812)):
         f.text(24, 62 + i * 19, ln, size=13.5, fill="muted", box=(24, 836))

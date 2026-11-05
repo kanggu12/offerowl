@@ -1,7 +1,7 @@
 {
  "meta": {
   "schema": "offerowl-measure/0.1",
-  "date": "2026-11-05",
+  "date": "2026-11-06",
   "machine": "Linux x86_64, 32 CPUs, Python 3.10.12"
  },
  "tasks": [
@@ -53,15 +53,15 @@
    "task": "interview",
    "unit": "scenes",
    "drafted": 6,
-   "kept": 6,
-   "rewritten": 0,
+   "kept": 4,
+   "rewritten": 2,
    "dropped": 0,
-   "stopped": 0,
-   "unsupported": 0,
+   "stopped": 2,
+   "unsupported": 2,
    "reasons": {
     "number": 0,
-    "name": 0,
-    "tool": 0,
+    "name": 1,
+    "tool": 1,
     "claim": 0,
     "evidence": 0,
     "style": 0,
@@ -69,12 +69,12 @@
    },
    "checked": 6,
    "verdict": "new scenes 6, skipped 0, check problems 0. Written to <out>/drafts/drafts-1.md",
-   "calls": 6
+   "calls": 15
   }
  ],
  "checked": 228,
- "stopped": 20,
- "unsupported": 18,
+ "stopped": 22,
+ "unsupported": 20,
  "tapes": {
   "resume": {
    "backend": "claude-code",
@@ -94,17 +94,17 @@
   },
   "interview": {
    "backend": "claude-code",
-   "recorded": "2026-11-05",
-   "calls": 6,
-   "model_seconds": 198.1,
-   "served": 6,
-   "same_prompt": 6
+   "recorded": "2026-11-06",
+   "calls": 15,
+   "model_seconds": 419.3,
+   "served": 15,
+   "same_prompt": 15
   },
   "audit": {
    "backend": "claude-code",
-   "recorded": "2026-11-05",
+   "recorded": "2026-11-06",
    "calls": 2,
-   "model_seconds": 11.3,
+   "model_seconds": 10.6,
    "served": 2,
    "same_prompt": 2
   }

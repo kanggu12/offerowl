@@ -2,12 +2,12 @@
  "schema": "offerowl-measure/0.1",
  "task": "audit",
  "backend": "claude-code",
- "recorded": "2026-11-05",
- "seconds": 11.3,
+ "recorded": "2026-11-06",
+ "seconds": 10.6,
  "answers": [
   {
    "task": "interview-consistency",
-   "prompt": "e8cfa8ca75005248",
+   "prompt": "6b392a9faf2c5b3c",
    "answer": {
     "flags": [
      {
@@ -16,14 +16,14 @@
       "doc": "portfolio",
       "doc_quote": "rollback from 30 to 4 minutes",
       "kind": "number",
-      "why": "롤백 시간 개선 수치가 답변은 약 5분, 포트폴리오는 4분으로 서로 다릅니다."
+      "why": "The answer gives about 5 minutes for rollback, but the portfolio gives 4 minutes."
      }
     ]
    }
   },
   {
    "task": "interview-consistency",
-   "prompt": "c147e2fd0fa69721",
+   "prompt": "d5a84d8aa33b115d",
    "answer": {
     "flags": []
    }

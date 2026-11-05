@@ -17,6 +17,7 @@ on the example, so a rerun calls no model and gives the same counts:
   python3 tools/measure.py                       every part, from the recorded answers
   python3 tools/measure.py --only drafts,interview
   python3 tools/measure.py --record              ask the AI backend again and keep its answers (about 15 calls)
+  python3 tools/measure.py --record --tapes interview,audit   record only the tasks whose prompts changed; the others play back
 
 Timings (firstrun, build) are measured afresh on each run and move a little from run to run; the counts do not.
 docs/assets/build.py draws the pictures from these files.
@@ -284,26 +285,32 @@ def draft_cover(tape: Tape) -> tuple[dict, dict]:
 def draft_scenes(tape: Tape, out_dir: pathlib.Path) -> dict:
     """Interview scenes for the example kit's uncovered questions, through src/interview/draft.py. Returns the counts.
     The reasons are read from the checks themselves: check.check_path and factcheck.claim_issues are watched while
-    each drafted scene is checked, and their results are kept as they are."""
+    each drafted scene is checked, and their results are kept as they are. A scene can be checked more than once (written
+    again after a failed check, or after the second reading), so the checks are grouped by the scene's id, and whether it
+    was kept or dropped is read from the files the command wrote."""
     from interview import check as K, draft as D, i18n as I  # the checker, the writer, the messages
     from interview.job import Job  # the job folder
     import factcheck as F  # the claim-strength check the scene drafts use
     job = Job(str(JOB))  # the fictional kit
     I.use("en")  # English messages, whatever the kit's own language
-    seen = []  # per scene: [(code, detail)] from the checks
+    seen = {}  # scene id -> [[(code, detail)] per check, in order]
+    last = []  # the id of the scene checked last, for the claim check that follows it
     real_check, real_claims = K.check_path, F.claim_issues  # the checks as they are
 
     def check_path(j, f, *a, **kw):  # the same function, watched
         scenes, bad = real_check(j, f, *a, **kw)  # the real result
         if pathlib.Path(f).name == "scene.md":  # one drafted scene checked on its own (the combined file comes later)
+            m = re.search(r"^### (\S+?)\.", pathlib.Path(f).read_text(encoding="utf-8"), re.M)  # its id
+            sid = m.group(1) if m else f"?{len(seen)}"  # a scene with no heading still counts once
             codes = [(c, str(s.get("list") or s.get("word") or "")) for _, probs in bad for c, s in probs]  # its codes and the words they name
-            seen.append(codes if scenes else [("start", "no dialogue")])  # a scene with no dialogue fails on its form
+            seen.setdefault(sid, []).append(codes if scenes else [("start", "no dialogue")])  # a scene with no dialogue fails on its form
+            last[:] = [sid]  # the claim check that follows belongs to it
         return scenes, bad
 
     def claim_issues(text, blocks):  # the same function, watched
         res = real_claims(text, blocks)  # the real result
-        if seen:  # the claim check follows the scene's own check
-            seen[-1] += [("claim", c.get("claim", "")) for c in res]  # one claim issue per overclaim
+        if last:  # the claim check follows the scene's own check
+            seen[last[0]][-1] += [("claim", c.get("claim", "")) for c in res]  # one claim issue per overclaim
         return res
 
     K.check_path, F.claim_issues = check_path, claim_issues  # watched for this task only
@@ -312,22 +319,30 @@ def draft_scenes(tape: Tape, out_dir: pathlib.Path) -> dict:
             _, text = quiet(D.main, job, out=str(out_dir), limit=SCENES_TO_DRAFT)  # the uncovered questions, a few
     finally:
         K.check_path, F.claim_issues = real_check, real_claims  # the checks as they were
-    answered = sum(1 for a in tape.answers if a["task"] == "interview-draft")  # one answer per drafted scene
-    seen += [[("start", "no scene")]] * max(0, answered - len(seen))  # an answer that never had a scene's shape is rejected unchecked
-    out = {"task": "interview", "unit": "scenes", "drafted": len(seen), "kept": 0, "rewritten": 0, "dropped": 0, "stopped": 0,  # scenes, not sentences:
-           "unsupported": 0, "reasons": {k: 0 for k in ORDER}, "checked": len(seen),  # a scene is kept or rejected whole
+    files = sorted((out_dir / "drafts").glob("drafts-*.md"))  # what the command wrote
+    ids_in = lambda rejected: {m for f in files if f.name.endswith(".rejected.md") == rejected  # noqa: E731
+                               for m in re.findall(r"^### (\S+?)\.", f.read_text(encoding="utf-8"), re.M)}  # the scenes of each kind of file
+    kept_ids, dropped_ids = ids_in(False), ids_in(True)  # passed, and rejected
+    for sid in dropped_ids - set(seen):  # an answer that never had a scene's shape is rejected unchecked
+        seen[sid] = [[("start", "no scene")]]
+    out = {"task": "interview", "unit": "scenes", "drafted": len(kept_ids | dropped_ids), "kept": 0, "rewritten": 0, "dropped": 0, "stopped": 0,  # scenes, not sentences:
+           "unsupported": 0, "reasons": {k: 0 for k in ORDER}, "checked": len(kept_ids | dropped_ids),  # a scene is kept or rejected whole
            "verdict": last_line(text).replace(str(out_dir), "<out>")}  # the command's own summary, without the scratch path
-    for codes in seen:  # each drafted scene
-        kinds = {reason(c, d) for c, d in codes}  # each reason once per scene
-        if codes:  # rejected, with its reasons
-            out["stopped"] += 1
-            out["dropped"] += 1  # a rejected scene goes to the rejected file, not the kit
-            out["unsupported"] += bool(kinds & set(FACT_REASONS))  # rejected for a fact the evidence lacks
+    for sid in sorted(kept_ids | dropped_ids):  # each drafted scene
+        checks = seen.get(sid, [[]])  # its checks in order
+        kinds = {reason(c, d) for codes in checks for c, d in codes}  # each reason once per scene
+        if any(checks):  # some check stopped it
+            out["stopped"] += 1  # stopped at least once
+            out["unsupported"] += bool(kinds & set(FACT_REASONS))  # stopped for a fact the evidence lacks
             for k in kinds:
                 out["reasons"][k] += 1
+        if sid in dropped_ids:  # rejected: it goes to the rejected file, not the kit
+            out["dropped"] += 1
+        elif any(checks):  # stopped, then written again and kept
+            out["rewritten"] += 1
         else:
-            out["kept"] += 1  # passed every check
-    out["calls"] = tape.served if not tape.record else len(tape.answers)  # one call per scene
+            out["kept"] += 1  # passed every check as first written
+    out["calls"] = tape.served if not tape.record else len(tape.answers)  # the writing calls and the second readings
     return out
 
 
@@ -345,12 +360,13 @@ def audit_scenes(tape: Tape, out_dir: pathlib.Path) -> dict:
             "parts": {k: {"key": v.get("key"), "found": v.get("found")} for k, v in rec["parts"].items() if "key" in v}}
 
 
-def part_drafts(record: bool) -> None:
-    """The fact check on drafted text, the evidence of printed sentences, and the audit with the model's pass."""
+def part_drafts(record: bool, tapes_to_record=None) -> None:
+    """The fact check on drafted text, the evidence of printed sentences, and the audit with the model's pass.
+    tapes_to_record: with record, only these tasks ask the backend again; the others play back."""
     TOOLS.update(tool_words())  # the tool names, now that the engine is importable
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-measure-"))  # interview outputs stay out of the repository
     try:
-        tapes = {n: Tape(n, record) for n in ("resume", "cover", "interview", "audit")}  # one tape per task
+        tapes = {n: Tape(n, record and (not tapes_to_record or n in tapes_to_record)) for n in ("resume", "cover", "interview", "audit")}  # one tape per task
         say("drafts: resume")
         resume, rec, new = draft_resume(tapes["resume"])  # the resume draft
         say("drafts: cover letter")
@@ -564,6 +580,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="measure.py", description="Measure Offerowl on the fictional example and write docs/assets/data/*.json.")
     ap.add_argument("--only", default="", help="parts to run, comma separated: " + ", ".join(PARTS))  # a part at a time
     ap.add_argument("--record", action="store_true", help="ask the AI backend again for the drafts and keep its answers")  # the only mode that calls a model
+    ap.add_argument("--tapes", default="", help="with --record, only these tasks ask again: resume, cover, interview, audit")  # a prompt change touches one task, not all four
     a = ap.parse_args(argv)
     names = [x.strip() for x in a.only.split(",") if x.strip()] or list(PARTS)  # every part by default
     bad = [x for x in names if x not in PARTS]  # a typo stops here
@@ -571,10 +588,13 @@ def main(argv=None) -> int:
         ap.error("unknown part: " + ", ".join(bad))
     if a.record and "drafts" not in names:  # recording only makes sense for the drafts
         ap.error("--record goes with the drafts part")
+    tapes = [x.strip() for x in a.tapes.split(",") if x.strip()]  # the tasks to record again
+    if [x for x in tapes if x not in ("resume", "cover", "interview", "audit")] or (tapes and not a.record):  # a typo, or a choice that records nothing
+        ap.error("--tapes takes resume, cover, interview or audit, together with --record")
     t0 = time.time()
     for name in names:  # each part writes its own file
         if name == "drafts":
-            part_drafts(a.record)
+            part_drafts(a.record, tapes)
         else:
             PARTS[name]()
     print(f"measure: {', '.join(names)} written to {DATA.relative_to(ROOT)} in {time.time() - t0:.0f} s")  # the verdict line

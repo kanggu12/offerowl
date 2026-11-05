@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 392" width="860" height="392" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="Texts drafted for the fictional example, by task. Resume: 184 texts, 164 passed as written, 20 stopped and rewritten from the same evidence, 0 dropped. Cover letter: 18 sentences, 0 stopped. Interview scenes: 6, 0 stopped. Why: 15 for a name the cited evidence lacks, 3 for a number the cited evidence lacks, 0 for a tool the profile does not show, 0 for a claim stronger than the evidence, 2 for wording the style pack bans">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 392" width="860" height="392" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="Texts drafted for the fictional example, by task. Resume: 184 texts, 164 passed as written, 20 stopped and rewritten from the same evidence, 0 dropped. Cover letter: 18 sentences, 0 stopped. Interview scenes: 6, 2 stopped. Why: 16 for a name the cited evidence lacks, 3 for a number the cited evidence lacks, 1 for a tool the profile does not show, 0 for a claim stronger than the evidence, 2 for wording the style pack bans">
 <rect x="0" y="0" width="860" height="392" rx="12" fill="#ffffff"/>
 <text x="24.0" y="38.0" font-size="20" font-weight="700" fill="#1f2328" data-box="24.0,836.0">The fact check stops what the evidence does not hold</text>
-<text x="24.0" y="62.0" font-size="13.5" fill="#59636e" data-box="24.0,836.0">Drafts for the fictional example, written once by the AI backend on 2026-11-05 and replayed by tools/measure.py. A text is a</text>
-<text x="24.0" y="81.0" font-size="13.5" fill="#59636e" data-box="24.0,836.0">sentence, a title or a card line; a scene counts once.</text>
+<text x="24.0" y="62.0" font-size="13.5" fill="#59636e" data-box="24.0,836.0">Drafts for the fictional example, written by the AI backend on 2026-11-05 and 2026-11-06 and replayed by</text>
+<text x="24.0" y="81.0" font-size="13.5" fill="#59636e" data-box="24.0,836.0">tools/measure.py. A text is a sentence, a title or a card line; a scene counts once.</text>
 <text x="24.0" y="120.0" font-size="13" font-weight="600" fill="#1f2328" data-box="24.0,424.0">What happened to each drafted text</text>
 <text x="24.0" y="152.0" font-size="12.5" font-weight="600" fill="#1f2328" data-box="24.0,424.0">Resume, 184 texts</text>
 <path d="M28.0,161.0 H374.5 Q378.5,161.0 378.5,165.0 V173.0 Q378.5,177.0 374.5,177.0 H28.0 Q24.0,177.0 24.0,173.0 V165.0 Q24.0,161.0 28.0,161.0 Z" fill="#8c959f"/>
@@ -12,22 +12,24 @@
 <path d="M28.0,233.0 H420.0 Q424.0,233.0 424.0,237.0 V245.0 Q424.0,249.0 420.0,249.0 H28.0 Q24.0,249.0 24.0,245.0 V237.0 Q24.0,233.0 28.0,233.0 Z" fill="#8c959f"/>
 <text x="24.0" y="266.0" font-size="12" fill="#59636e" data-box="24.0,424.0">18 passed as written, none stopped</text>
 <text x="24.0" y="296.0" font-size="12.5" font-weight="600" fill="#1f2328" data-box="24.0,424.0">Interview, 6 scenes</text>
-<path d="M28.0,305.0 H420.0 Q424.0,305.0 424.0,309.0 V317.0 Q424.0,321.0 420.0,321.0 H28.0 Q24.0,321.0 24.0,317.0 V309.0 Q24.0,305.0 28.0,305.0 Z" fill="#8c959f"/>
-<text x="24.0" y="338.0" font-size="12" fill="#59636e" data-box="24.0,424.0">6 passed as written, none stopped</text>
-<text x="488.0" y="120.0" font-size="13" font-weight="600" fill="#1f2328" data-box="488.0,836.0">Why the 20 were stopped</text>
+<path d="M28.0,305.0 H284.7 Q288.7,305.0 288.7,309.0 V317.0 Q288.7,321.0 284.7,321.0 H28.0 Q24.0,321.0 24.0,317.0 V309.0 Q24.0,305.0 28.0,305.0 Z" fill="#8c959f"/>
+<path d="M294.7,305.0 H420.0 Q424.0,305.0 424.0,309.0 V317.0 Q424.0,321.0 420.0,321.0 H294.7 Q290.7,321.0 290.7,317.0 V309.0 Q290.7,305.0 294.7,305.0 Z" fill="#c8102e"/>
+<text x="24.0" y="338.0" font-size="12" fill="#59636e" data-box="24.0,424.0">4 passed as written, 2 stopped and rewritten, 0 dropped</text>
+<text x="488.0" y="120.0" font-size="13" font-weight="600" fill="#1f2328" data-box="488.0,836.0">Why the 22 were stopped</text>
 <text x="488.0" y="152.0" font-size="12.5" fill="#1f2328" data-box="488.0,796.0">a name the cited evidence lacks</text>
-<text x="836.0" y="152.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="796.0,836.0">15</text>
+<text x="836.0" y="152.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="796.0,836.0">16</text>
 <path d="M492.0,160.0 H832.0 Q836.0,160.0 836.0,164.0 V166.0 Q836.0,170.0 832.0,170.0 H492.0 Q488.0,170.0 488.0,166.0 V164.0 Q488.0,160.0 492.0,160.0 Z" fill="#c8102e"/>
 <text x="488.0" y="196.0" font-size="12.5" fill="#1f2328" data-box="488.0,796.0">a number the cited evidence lacks</text>
 <text x="836.0" y="196.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="796.0,836.0">3</text>
-<path d="M492.0,204.0 H553.6 Q557.6,204.0 557.6,208.0 V210.0 Q557.6,214.0 553.6,214.0 H492.0 Q488.0,214.0 488.0,210.0 V208.0 Q488.0,204.0 492.0,204.0 Z" fill="#c8102e"/>
+<path d="M492.0,204.0 H549.2 Q553.2,204.0 553.2,208.0 V210.0 Q553.2,214.0 549.2,214.0 H492.0 Q488.0,214.0 488.0,210.0 V208.0 Q488.0,204.0 492.0,204.0 Z" fill="#c8102e"/>
 <text x="488.0" y="240.0" font-size="12.5" fill="#1f2328" data-box="488.0,796.0">a tool the profile does not show</text>
-<text x="836.0" y="240.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="796.0,836.0">0</text>
+<text x="836.0" y="240.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="796.0,836.0">1</text>
+<path d="M492.0,248.0 H505.8 Q509.8,248.0 509.8,252.0 V254.0 Q509.8,258.0 505.8,258.0 H492.0 Q488.0,258.0 488.0,254.0 V252.0 Q488.0,248.0 492.0,248.0 Z" fill="#c8102e"/>
 <text x="488.0" y="284.0" font-size="12.5" fill="#1f2328" data-box="488.0,796.0">a claim stronger than the evidence</text>
 <text x="836.0" y="284.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="796.0,836.0">0</text>
 <text x="488.0" y="328.0" font-size="12.5" fill="#1f2328" data-box="488.0,796.0">wording the style pack bans</text>
 <text x="836.0" y="328.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="796.0,836.0">2</text>
-<path d="M492.0,336.0 H530.4 Q534.4,336.0 534.4,340.0 V342.0 Q534.4,346.0 530.4,346.0 H492.0 Q488.0,346.0 488.0,342.0 V340.0 Q488.0,336.0 492.0,336.0 Z" fill="#c8102e"/>
+<path d="M492.0,336.0 H527.5 Q531.5,336.0 531.5,340.0 V342.0 Q531.5,346.0 527.5,346.0 H492.0 Q488.0,346.0 488.0,342.0 V340.0 Q488.0,336.0 492.0,336.0 Z" fill="#c8102e"/>
 <rect x="24.0" y="365.0" width="12.0" height="12.0" rx="3" fill="#8c959f"/>
 <text x="42.0" y="375.0" font-size="12" fill="#59636e" data-box="42.0,836.0">passed as written</text>
 <rect x="164.5" y="365.0" width="12.0" height="12.0" rx="3" fill="#c8102e"/>
