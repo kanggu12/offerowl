@@ -22,7 +22,7 @@ import urllib.request  # the local server
 
 STATUS_EVERY = 60  # seconds between two reads of the sign-in state
 BACKENDS = ("auto", "claude-code", "codex", "openai-compat", "none")  # what the menu offers
-INSTALL_URL = {"claude-code": "https://docs.claude.com/en/docs/claude-code/setup", "codex": "https://github.com/openai/codex"}  # install pages
+INSTALL_URL = {"claude-code": "https://code.claude.com/docs/en/setup", "codex": "https://github.com/openai/codex"}  # install pages
 
 
 def cli(name: str) -> str | None:

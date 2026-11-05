@@ -83,8 +83,8 @@ ones whose evidence does not hold.
   everything, and with none you still get typesetting, checks, search and the tracker.
 - **Local first.** The panel is open to your own PC only. Your files stay on it, and with an agent on, every action that
   sends something says so.
-- **No terminal needed, and ready for a server.** One file for Windows, macOS and Linux, plus a container and a Helm chart
-  from the same code.
+- **No terminal needed, and ready for a server.** An app for Windows, macOS and Linux that starts with a double-click, plus a
+  container and a Helm chart from the same code.
 - **Open source.** MIT licensed, and CI runs the test suite on pushes to main and on pull requests.
 
 ## Quick start
@@ -106,7 +106,7 @@ No Docker, Python or Node.js needed. PDFs print with the Chrome or Edge you alre
    [what to choose on each system](docs/INSTALL.md#1-the-desktop-app). On Windows it is **More info**, then **Run anyway**.
 3. The panel opens in your browser and walks you through five short steps. Drop your files, or choose **Try with an example
    person**, and your first resume is on the screen.
-4. For the writing steps, sign in to [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or
+4. For the writing steps, sign in to [Claude Code](https://code.claude.com/docs/en/overview) or
    [Codex](https://github.com/openai/codex) once. Offerowl finds it by itself and asks you to confirm with one click. Then
    **Write the resume** and **Draw the figures** write and draw from your facts, and **Tailor all three** does it for a job.
 

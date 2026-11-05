@@ -49,7 +49,7 @@ function obAgent() {                                                            
     h("div", {}, h("button", { class: "btn", onclick: () => act("/api/v1/settings", { agent: "on" }), text: t("Turn on the agent") }))];
   else body = [h("div", { class: "card-h" }, h("h3", { text: t("No AI agent found") }), pill("off", t("Off"))),
     h("p", { class: "hint", text: t("Offerowl still makes your documents from a profile file. Reading other files and writing cover letters need an agent such as Claude Code.") }),
-    h("a", { href: "https://docs.claude.com/en/docs/claude-code/setup", target: "_blank", rel: "noopener", text: t("How to get Claude Code") })];
+    h("a", { href: "https://code.claude.com/docs/en/setup", target: "_blank", rel: "noopener", text: t("How to get Claude Code") })];
   const ready = a.state === "ready";                                                // one click uses it
   return [h("h1", { id: "ob-title", text: t("Your AI agent") }),
     h("p", { class: "lead", text: t("Offerowl uses the AI you are already signed in to. No key to paste.") }),
