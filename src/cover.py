@@ -1479,12 +1479,16 @@ SYSTEM = ("You write a cover letter from facts the person gave. Use only the fac
 EV_CAP = 2400  # characters of one project shown to the model; the blocks that fit the posting lines best are kept
 LANGNAME = {"ko": "Korean", "en": "English"}  # how the prompts name the letter's language
 KIND_PURPOSE = {  # what each paragraph kind is asked to do; the plan listing and the repair request print these lines
-    "opening": ("Opening. Say which role you apply for and give a short picture of who you are for it, using the evidence listed: the "
-                "clients, places and systems it names, and the side of the work you took. When the evidence or the plan states your "
-                "direction, carry it."),
-    "motivation": ("Why this team. Connect what the posting says about the company and the team with your own experience, using the "
-                   "evidence listed. Claim nothing about the company that the posting does not say."),
-    "duties": "Answer the posting lines below, in the order given, with what you did.",
+    "opening": ("Opening. Say which role you apply for. Then give the thread of your career in one sentence that names three or four of "
+                "the clients, places and systems the evidence names, and the side of the work you were on (for example the supplier who runs a "
+                "customer's systems), so a reader sees at once why you fit. When the evidence or the plan states your direction, carry it."),
+    "motivation": ("Why this team. Say what draws you to one thing the posting says about the company or the team's work, and show where your "
+                   "own work already meets it with one or two named facts from the evidence listed. Do not describe your own writing or "
+                   "restate the posting. Claim nothing about the company that the posting does not say."),
+    "duties": ("Answer the posting lines below, in the order given, with what you did. Open with the paragraph's subject in the posting's "
+               "terms, then connect the facts into one account of that subject, the most telling first: a named client or system and what "
+               "came of it before routine steps. Say where each thing happened inside its sentence; a paragraph whose sentences all begin "
+               "with a company's name reads as a list."),
     "closing": "Closing. One or two framing sentences: thanks, and an offer to talk. No facts about you.",
 }
 

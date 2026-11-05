@@ -563,7 +563,7 @@ class DraftTests(unittest.TestCase):  # draft(): one call for the body, an optio
         limits = C.allocation(C.paragraph_plan(self.plan, C.units_of(PROFILE, "en")), 470)  # the same allocation draft() used, for the 470 word budget
         self.assertAlmostEqual(sum(limits.values()), 470, delta=12)  # the limits add up to the budget, give or take the rounding of each share
         self.assertGreater(limits["p3"], limits["p5"])  # two lines get more room than one
-        self.assertIn(f"p3 (duties): Answer the posting lines below, in the order given, with what you did. At most {limits['p3']} words.", prompt)  # the prompt shows the limit right after the paragraph's purpose line
+        self.assertIn(f"p3 (duties): {C.KIND_PURPOSE['duties']} At most {limits['p3']} words.", prompt)  # the prompt shows the limit right after the paragraph's purpose line
 
     def test_trimming_takes_the_least_relevant_sentence_of_the_paragraph_furthest_over_its_limit(self):  # the first cut is the sentence that speaks least to its posting lines, in the paragraph furthest over its limit
         filler = "A filler sentence that repeats nothing in particular and only adds words to the paragraph."  # shares no content word with any posting line
