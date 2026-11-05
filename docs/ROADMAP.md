@@ -23,8 +23,9 @@ What is there, and what comes next. Plans change, and this page follows them. To
 
 **Documents**
 - More resume forms and deck themes.
-- Figures from numbers: on a real profile of 21 printed projects the drafting step drew zoned architectures, before-and-after and
-  pipelines, and no racks or measured charts (metric, columns, trend), which a person draws where the evidence has the numbers.
+- Figures from numbers: on a real profile of 21 printed projects the drafting step drew zoned architectures, before-and-after, pipelines
+  and four bars, and no racks or other measured charts (metric, columns, trend), even when the prompt asks for measured views first. A person
+  draws those where the evidence has the numbers.
 - A one-page brief, a plain version for applicant tracking systems, a LinkedIn "About" text and a static personal site.
 - PPTX export of the deck.
 

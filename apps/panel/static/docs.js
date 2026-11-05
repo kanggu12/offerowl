@@ -306,7 +306,7 @@ function figureBand(m) {                                                        
   if (!ed || (job() && job().locked)) return null;                                  // nothing to draw for
   if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Drawing the figures from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs
   const error = tk.state === "error" ? band(tk.error.code, { retry: () => drawFigures(ed.id) }) : null;  // why the last try stopped
-  if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: t("{n} figures drawn, {m} left out by the checks.", { n: d.drawn.added, m: d.drawn.left_out || 0 }) }), error);  // what the last run did
+  if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: t(d.drawn.added === 1 ? "{n} figure drawn, {m} left out by the checks." : "{n} figures drawn, {m} left out by the checks.", { n: d.drawn.added, m: d.drawn.left_out || 0 }) }), error);  // what the last run did
   if ((d && d.figures) || !agentOn()) return error;                                 // drawn, or no agent to draw them
   if (!d) return h("div", { class: "band ai" }, h("p", { text: t("The slides use the resume's sentences. Write the resume first.") }),  // the words come first
     h("button", { class: "btn primary small", onclick: () => { UI.doc = "resume"; writeResume(ed.id); }, text: t("Write the resume") }), error);
