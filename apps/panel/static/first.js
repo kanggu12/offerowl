@@ -57,7 +57,7 @@ function obAgent() {                                                            
     h("p", { class: "hint" }, sentLine(true), " ", t("Only the text of the files you add and the postings you paste go to it, and the panel marks each one.")),
     h("div", { class: "ob-actions" }, h("button", { class: "btn quiet", onclick: () => obGo("language"), text: t("Back") }),
       h("div", { class: "left" },
-        ready || !found ? null : h("button", { class: "btn", onclick: () => { act("/api/v1/settings", { agent: "off" }); obGo("files"); }, text: t("Continue without AI") }),
+        !found ? null : h("button", { class: "btn", onclick: () => { act("/api/v1/settings", { agent: "off" }); obGo("files"); }, text: t("Continue without AI") }),  // signed in or not, nobody has to send anything
         ready ? h("button", { class: "btn primary big", "data-ob": "use-agent", onclick: () => { act("/api/v1/settings", { backend: a.backend === "standin" ? "auto" : a.backend }); obGo("files"); }, text: t("Use {agent}", { agent: name }) })
           : h("button", { class: "btn primary big", "data-ob": "no-agent", onclick: () => obGo("files"), text: found ? t("Continue") : t("Continue without AI") })))];
 }

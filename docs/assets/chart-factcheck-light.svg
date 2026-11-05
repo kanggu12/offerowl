@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 392" width="860" height="392" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="Texts drafted for the fictional example, by task. Resume: 174 texts, 165 passed as written, 9 stopped and rewritten from the same evidence, 1 dropped. Cover letter: 19 sentences, 1 stopped. Interview scenes: 6, 0 stopped. Why: 6 for a name the cited evidence lacks, 4 for a number the cited evidence lacks, 0 for a tool the profile does not show, 0 for a claim stronger than the evidence, 0 for wording the style pack bans">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 392" width="860" height="392" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="Texts drafted for the fictional example, by task. Resume: 174 texts, 165 passed as written, 8 stopped and rewritten from the same evidence, 1 dropped. Cover letter: 19 sentences, 1 stopped. Interview scenes: 6, 0 stopped. Why: 6 for a name the cited evidence lacks, 4 for a number the cited evidence lacks, 0 for a tool the profile does not show, 0 for a claim stronger than the evidence, 0 for wording the style pack bans">
 <rect x="0" y="0" width="860" height="392" rx="12" fill="#ffffff"/>
 <text x="24.0" y="38.0" font-size="20" font-weight="700" fill="#1f2328" data-box="24.0,836.0">The fact check stops what the evidence does not hold</text>
 <text x="24.0" y="62.0" font-size="13.5" fill="#59636e" data-box="24.0,836.0">Drafts for the fictional example, written once by the AI backend on 2026-11-05 and replayed by tools/measure.py. A text is a</text>
@@ -10,9 +10,9 @@
 <path d="M422.9,161.0 H422.9 Q424.0,161.0 424.0,162.1 V175.9 Q424.0,177.0 422.9,177.0 H422.9 Q421.7,177.0 421.7,175.9 V162.1 Q421.7,161.0 422.9,161.0 Z" fill="#f0a7b3"/>
 <text x="24.0" y="194.0" font-size="12" fill="#59636e" data-box="24.0,424.0">165 passed as written, 8 stopped and rewritten, 1 dropped</text>
 <text x="24.0" y="224.0" font-size="12.5" font-weight="600" fill="#1f2328" data-box="24.0,424.0">Cover letter, 19 sentences</text>
-<path d="M28.0,233.0 H460.1 Q464.1,233.0 464.1,237.0 V245.0 Q464.1,249.0 460.1,249.0 H28.0 Q24.0,249.0 24.0,245.0 V237.0 Q24.0,233.0 28.0,233.0 Z" fill="#8c959f"/>
-<path d="M470.1,233.0 H483.2 Q487.2,233.0 487.2,237.0 V245.0 Q487.2,249.0 483.2,249.0 H470.1 Q466.1,249.0 466.1,245.0 V237.0 Q466.1,233.0 470.1,233.0 Z" fill="#c8102e"/>
-<text x="24.0" y="266.0" font-size="12" fill="#59636e" data-box="24.0,424.0">21 passed as written, 1 stopped and rewritten, 0 dropped</text>
+<path d="M28.0,233.0 H396.9 Q400.9,233.0 400.9,237.0 V245.0 Q400.9,249.0 396.9,249.0 H28.0 Q24.0,249.0 24.0,245.0 V237.0 Q24.0,233.0 28.0,233.0 Z" fill="#8c959f"/>
+<path d="M406.9,233.0 H420.0 Q424.0,233.0 424.0,237.0 V245.0 Q424.0,249.0 420.0,249.0 H406.9 Q402.9,249.0 402.9,245.0 V237.0 Q402.9,233.0 406.9,233.0 Z" fill="#c8102e"/>
+<text x="24.0" y="266.0" font-size="12" fill="#59636e" data-box="24.0,424.0">18 passed as written, 1 stopped and rewritten, 0 dropped</text>
 <text x="24.0" y="296.0" font-size="12.5" font-weight="600" fill="#1f2328" data-box="24.0,424.0">Interview, 6 scenes</text>
 <path d="M28.0,305.0 H420.0 Q424.0,305.0 424.0,309.0 V317.0 Q424.0,321.0 420.0,321.0 H28.0 Q24.0,321.0 24.0,317.0 V309.0 Q24.0,305.0 28.0,305.0 Z" fill="#8c959f"/>
 <text x="24.0" y="338.0" font-size="12" fill="#59636e" data-box="24.0,424.0">6 passed as written, none stopped</text>

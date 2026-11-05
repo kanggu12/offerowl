@@ -64,7 +64,7 @@ ones whose evidence does not hold.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/chart-factcheck-dark.svg">
-  <img alt="Texts drafted for the fictional example, by task. Resume: 174 texts, 165 passed as written, 9 stopped and rewritten from the same evidence, 1 dropped. Cover letter: 19 sentences, 1 stopped. Interview scenes: 6, 0 stopped. Why: 6 for a name the cited evidence lacks, 4 for a number the cited evidence lacks, 0 for a tool the profile does not show, 0 for a claim stronger than the evidence, 0 for wording the style pack bans" src="docs/assets/chart-factcheck-light.svg">
+  <img alt="Texts drafted for the fictional example, by task. Resume: 174 texts, 165 passed as written, 8 stopped and rewritten from the same evidence, 1 dropped. Cover letter: 19 sentences, 1 stopped. Interview scenes: 6, 0 stopped. Why: 6 for a name the cited evidence lacks, 4 for a number the cited evidence lacks, 0 for a tool the profile does not show, 0 for a claim stronger than the evidence, 0 for wording the style pack bans" src="docs/assets/chart-factcheck-light.svg">
 </picture>
 
 - **Every sentence has a source.** Click a sentence of the resume or the letter on the canvas to see the source's own

@@ -273,7 +273,8 @@ def draft_cover(tape: Tape) -> tuple[dict, dict]:
         out["unsupported"] += bool(kinds & set(FACT_REASONS))  # stopped for a fact the evidence lacks
         for k in kinds:
             out["reasons"][k] += 1
-    out["kept"] = sum(len(p["sentences"]) for p in cov["paragraphs"])  # sentences printed
+    out["printed"] = sum(len(p["sentences"]) for p in cov["paragraphs"])  # sentences printed: a repair round may write more than it replaces
+    out["kept"] = out["drafted"] - out["stopped"]  # of the first draft, what passed as written (the chart's bar adds up to what was drafted)
     out["checked"] = out["drafted"] + out["rewritten_drafted"]  # every sentence of both rounds was checked
     out["unresolved"] = len(cov.get("unresolved") or [])  # what the letter still lacks (check fails on these)
     out["calls"] = cov.get("stats", {}).get("calls")  # model calls the letter made

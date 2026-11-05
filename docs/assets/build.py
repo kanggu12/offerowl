@@ -524,6 +524,8 @@ def chart_factcheck() -> Fig:
         f.text(x0, y + 12, f"{name}, {t['drafted']} {unit}", size=12.5, weight=600, fill="ink", box=(x0, x0 + bw))
         gone = t.get("dropped", 0)  # still failing after the rewrite
         fixed = t["stopped"] - gone  # rewritten from the same evidence and passed
+        if t["kept"] + t["stopped"] != t["drafted"]:  # a bar longer than its row is a wrong number, not a wrong drawing
+            raise SystemExit(f"chart-factcheck: {key}: {t['kept']} kept + {t['stopped']} stopped is not {t['drafted']} drafted")
         parts = [p for p in [(t["kept"], "gray"), (fixed, "red"), (gone, "redsoft")] if p[0] > 0]  # parts at zero draw nothing
         x = x0
         for j, (n, color) in enumerate(parts):
@@ -546,7 +548,7 @@ def chart_factcheck() -> Fig:
     f.legend(24, 366, [("gray", "passed as written", "bar"), ("red", "stopped, then rewritten from the same evidence", "bar"),
                        ("redsoft", "stopped and dropped", "bar")], right=836)
     f.label = (f"Texts drafted for the fictional example, by task. Resume: {T['resume']['drafted']} texts, {T['resume']['kept']} passed as written, "
-               f"{T['resume']['stopped']} stopped and rewritten from the same evidence, {T['resume'].get('dropped', 0)} dropped. Cover letter: "
+               f"{T['resume']['stopped'] - T['resume'].get('dropped', 0)} stopped and rewritten from the same evidence, {T['resume'].get('dropped', 0)} dropped. Cover letter: "
                f"{T['cover']['drafted']} sentences, {T['cover']['stopped']} stopped. Interview scenes: {T['interview']['drafted']}, "
                f"{T['interview']['stopped']} stopped. Why: " + ", ".join(f"{counts[k]} for {w}" for k, w in reasons))
     return f

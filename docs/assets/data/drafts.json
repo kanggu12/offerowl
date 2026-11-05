@@ -43,7 +43,8 @@
    "trimmed": 0,
    "stopped": 1,
    "unsupported": 1,
-   "kept": 21,
+   "printed": 21,
+   "kept": 18,
    "checked": 25,
    "unresolved": 0,
    "calls": 2
