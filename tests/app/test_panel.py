@@ -47,7 +47,6 @@ class PanelCase(unittest.TestCase):
     @classmethod  # once per class, so the tests share one workspace
     def setUpClass(cls):  # a fresh data folder and server for the class
         cls.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-test-"))  # data folder
-        os.environ["OFFEROWL_USAGE"] = "0"  # no network for the card
         os.environ["OFFEROWL_DESKTOP"] = str(cls.tmp / "Desktop")  # exports land here
         if cls.agent == "standin":  # the class wants the stand-in agent
             os.environ["OFFEROWL_PANEL_AGENT"] = "standin"  # the card and the tasks use the stand-in

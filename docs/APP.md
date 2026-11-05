@@ -78,8 +78,8 @@ seconds (tests/app/walk.py prints the time). The menu's "Show the first-run tour
 One workspace with three panes.
 
 - **Navigation** (left): Profile, Jobs, Documents, Interview and Tracker, each with its count (facts to confirm, jobs,
-  reminders due). Under it, the agent card: the agent in use, its sign-in, the account and plan, the plan's usage
-  when that address is set , and one switch to use it or not.
+  reminders due). Under it, the agent card: the agent in use, its sign-in, the account and plan as the CLI reports them, and one switch to use it
+  or not. Offerowl never opens a CLI's login files.
 - **Canvas** (middle): the view itself. On Documents it shows the document as it will print.
 - **Inspector** (right, on Documents only; the other views use the width themselves): Evidence, Fit, Style, Theme and History.
 
@@ -273,5 +273,4 @@ model (`OFFEROWL_LLM=none`): it installs the build tools, runs the panel's tests
 
 - The live canvas and the typeset PDF are two drawings. The PDF is the authority, and the canvas follows its layout.
 - The canvas edits Korean sentences of a Korean profile; an English edition of it is made by translating again.
-- On macOS Claude Code keeps its login in the keychain, so the card shows the account but not the plan's usage.
 - The panel's language follows the browser until the first run's choice.

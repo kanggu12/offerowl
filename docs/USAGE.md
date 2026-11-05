@@ -98,6 +98,10 @@ it fails: you see the reason.
 In use: claude-code (default order: signed-in Claude Code, else Codex, else none)
 ```
 
+Offerowl starts the CLI as you installed it and never opens its login files. To use an API key with Claude Code, set
+`ANTHROPIC_API_KEY`, which the CLI reads by itself. The terms of your plan apply to what you send through it
+([Anthropic's page](https://code.claude.com/docs/en/legal-and-compliance)).
+
 What goes to the agent: the text of the files you give `ingest`, and for `draft` the profile text, the fact candidates and
 the posting, in small pieces. With `none` nothing leaves the PC. Every call appends one line to `output/_llm/calls.jsonl` with the
 backend, the task, the seconds and the character counts; the text itself is never written.

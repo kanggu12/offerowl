@@ -78,7 +78,7 @@ def clean_env(home: pathlib.Path, tools: pathlib.Path, tmp: pathlib.Path) -> dic
     """The app's whole environment: a temporary home, a PATH of one folder, a private temporary folder, no model."""
     (tmp / "tmp").mkdir(exist_ok=True)
     return {"HOME": str(home), "PATH": str(tools), "LANG": "C.UTF-8", "TMPDIR": str(tmp / "tmp"), "USER": "tester",
-            "OFFEROWL_USAGE": "0", "OFFEROWL_PANEL_BACKEND": "none", "OFFEROWL_LANG": "en"}
+            "OFFEROWL_PANEL_BACKEND": "none", "OFFEROWL_LANG": "en"}
 
 
 # ---------------------------------------------------------------- the API, as the panel calls it

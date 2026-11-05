@@ -115,7 +115,8 @@ def write_parts(prompt: str) -> dict:
         short = lambda i, t, n: {"ko": said(t, n), "en": "Worked on this as recorded", "ev": [i], "names": {}}  # noqa: E731  a line short enough for the cover
         tiles = [{"value": {"ko": said(t, 8), "en": "Result"}, **short(i, t, 28)} for i, t in rows[:4]]  # four tiles from the first blocks
         cols = [{"title": {"ko": said(t, 10), "en": "Focus"}, **short(i, t, 40)} for i, t in rows[4:8]]  # four columns from the next ones
-        return {"stats": tiles, "focus": cols}  # no contents or glance line: they are optional
+        path = [{"role": i.split(":", 1)[1], "phase": {"ko": "경력", "en": "Work"}, "key": {"ko": said(t, 20), "en": "As recorded"}, **short(i, t, 20)} for i, t in re.findall(r"^\s*\[?(role:[\w-]+)\]?:? (.+)$", prompt, re.M)]  # a station per role, from its head
+        return {"stats": tiles, "focus": cols, "journey": path}  # no contents or glance line: they are optional
     if '{"competencies"' in shape:  # the strengths
         return {"competencies": [{"name": {"ko": said(t, 16), "en": "Strength"}, **part(i, t)} for i, t in rows[:4]]}
     if '{"about"' in shape:  # the about-me and the motivation
@@ -173,17 +174,8 @@ def answer(prompt: str) -> str:
     return json.dumps({"error": "the stand-in does not know this task"})  # anything else fails its key check
 
 
-def usage() -> dict:
-    """Fictional plan usage, its windows starting again 2 h 13 min and 4 days from now (the shape the usage address sends)."""
-    import datetime  # ISO times
-    now = datetime.datetime.now(datetime.timezone.utc)  # in UTC, as the address writes them
-    iso = lambda d: (now + d).isoformat().replace("+00:00", "Z")  # "2026-11-04T03:00:00Z"
-    return {"five_hour": {"utilization": 24.0, "resets_at": iso(datetime.timedelta(hours=2, minutes=13, seconds=30))},
-            "seven_day": {"utilization": 9.0, "resets_at": iso(datetime.timedelta(days=4, minutes=1))}}  # the shape the real address sends
-
-
 class Handler(http.server.BaseHTTPRequestHandler):
-    """/v1/chat/completions and /v1/models as an OpenAI-compatible server answers them, and /api/oauth/usage."""
+    """/v1/chat/completions and /v1/models as an OpenAI-compatible server answers them."""
 
     def _send(self, code: int, body: dict) -> None:
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")  # JSON reply
@@ -196,8 +188,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802  (http.server's names)
         if self.path.startswith("/v1/models"):  # llm.py's local server check
             return self._send(200, {"data": [{"id": "standin"}]})  # one model
-        if self.path.startswith("/api/oauth/usage"):  # the agent card's usage in the tests
-            return self._send(200, usage())  # the agent card's usage in the tests
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):  # noqa: N802

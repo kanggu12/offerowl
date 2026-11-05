@@ -28,7 +28,6 @@ from playwright.sync_api import sync_playwright  # the browser
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
-from apps.api import standin  # noqa: E402  the stand-in agent (usage address)
 
 AUDIT = (ROOT / "tests" / "app" / "audit.js").read_text(encoding="utf-8")  # the in-page measure
 SAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional example
@@ -52,11 +51,8 @@ def free_port() -> int:
 def fake_home(tmp: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
     """A home with a fictional Claude Code login and a `claude` that is the stand-in. Returns (home, bin folder)."""
     home, bin_ = tmp / "home", tmp / "bin"  # a HOME and a PATH folder of the walk's own
-    (home / ".claude").mkdir(parents=True)  # where Claude Code keeps its login
+    home.mkdir()  # the person's folder
     bin_.mkdir()  # the fake CLI goes here
-    cred = {"claudeAiOauth": {"accessToken": "stand-in-token", "expiresAt": int((time.time() + 86400) * 1000),  # a day ahead, so usage is read
-                              "subscriptionType": "pro", "rateLimitTier": "default_claude_pro"}}  # fictional
-    (home / ".claude" / ".credentials.json").write_text(json.dumps(cred), encoding="utf-8")  # the card reads plan and token here
     script = bin_ / "claude"  # the stand-in CLI
     # a shell script that hands every call to standin.py
     script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{ROOT / "apps" / "api" / "standin.py"}" claude "$@"\n', encoding="utf-8")
@@ -154,10 +150,8 @@ def main() -> int:  # 0 only when nothing was found
         old.unlink()  # the last walk's pictures
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-walk-"))  # data, home, desktop
     home, bin_ = fake_home(tmp)  # the fictional login and the stand-in CLI
-    usage = standin.serve(0)  # the plan's usage address for the fictional account
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}",  # the fake claude is found first
            "OFFEROWL_DESKTOP": str(tmp / "Desktop"), "OFFEROWL_INTERVIEW_PORT": str(free_port()),  # exports and the kit's own port
-           "OFFEROWL_USAGE_URL": f"http://127.0.0.1:{usage.server_address[1]}/api/oauth/usage",
            "OFFEROWL_CPUS": os.environ.get("OFFEROWL_CPUS", "4"), "PYTHONDONTWRITEBYTECODE": "1"}  # the panel's world
     env.pop("OFFEROWL_PANEL_AGENT", None)  # the agent goes through the fake claude, not the shortcut
     env.pop("OFFEROWL_PANEL_BACKEND", None)  # the walk chooses the backend through the settings, as a person does
@@ -302,10 +296,10 @@ def main() -> int:  # 0 only when nothing was found
                 page.evaluate("UI.mode = 'typeset'; render()"); w.settle(1200)  # the typeset pages
                 w.shoot("documents_typeset")  # the PDF's own pages
 
-            # ---- the agent on: the stand-in reads notes; the card shows the fictional account and its usage
+            # ---- the agent on: the stand-in reads notes; the card shows the fictional account
             w.api("/api/v1/settings", {"agent": "on"})  # on, as the switch does
             w.api("/api/v1/agent/refresh", {})  # looked up now
-            w.wait("S.agent.state === 'ready' && S.agent.usage", 30)  # signed in, with the plan's usage
+            w.wait("S.agent.state === 'ready'", 30)  # signed in
             page.evaluate("go('profile')"); w.settle()  # the profile
             page.set_input_files("#filepick", str(NOTES))  # notes for the agent to read
             w.wait("S.tasks.ingest && S.tasks.ingest.state === 'done' && S.materials.length === 2", 60)  # both materials read
@@ -343,7 +337,6 @@ def main() -> int:  # 0 only when nothing was found
     finally:  # always, even after a failure
         srv.terminate()  # the panel stops
         srv.wait(10)  # and is gone before its folder goes
-        usage.shutdown()  # the usage stand-in stops
         if not a.keep:  # --keep leaves it for a look
             shutil.rmtree(tmp, ignore_errors=True)  # the temporary workspace goes
     report = w.report if w else []  # what was measured

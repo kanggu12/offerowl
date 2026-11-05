@@ -44,6 +44,7 @@ docs/assets are the reference.
 | `diagram-interview` | From the posting, resume and portfolio to the question map, the scenes, the audits (coverage, consistency), the search view and practice | none |
 | `diagram-ways` | Ways to run: the app, Docker, Kubernetes (Helm) and the Python package, each with what runs where | none |
 | `diagram-modules` | The code as it is laid out: the programs a person starts, the engine by the part of the pipeline it serves, the interview kit | none |
+| `chart-compare` | What each kind of tool covers, read from the comparison table in the README, so the two cannot differ | `README.md` |
 | `chart-interview` | Search hit rate (first, top three) and card defects at two screen sizes for the example's interview kit | measure.py |
 | `screenshot-light.png`, `screenshot-dark.png` | The panel with a resume on the canvas and the job inspector open, example person only | the panel, scripted |
 | `screenshot-interview-*.png` | The interview studio: question board, a scene card, practice mode | the panel, scripted |

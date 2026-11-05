@@ -677,7 +677,7 @@ def check() -> int:  # run by build.py on the built file
             runtime = None  # no documents without it
             problems.append(f"Node.js could not be unpacked: {exc}")  # the check fails: this app could not make documents
         env = server_env(os.environ, Path(d), port, runtime)  # the same environment the real start uses
-        env.update(OFFEROWL_PANEL_AGENT="standin", OFFEROWL_USAGE="0")  # the stand-in agent, no network
+        env.update(OFFEROWL_PANEL_AGENT="standin")  # the stand-in agent
         log = CappedLog(Path(d) / "server.log")  # inside the temp folder, removed along with it
         server = Child("server", role_cmd("--serve", "--port", str(port)), env, log)  # the same --serve role the app uses
         server.start()  # the real server code, not a mock

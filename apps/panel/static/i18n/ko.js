@@ -11,7 +11,7 @@ CATALOGS.ko = {
   "Show the first-run tour": "처음 안내 다시 보기", "Skip to the document": "문서로 건너뛰기", "Use the agent": "에이전트 쓰기",
   "Ready": "준비됨", "Not signed in": "로그인 필요", "Not installed": "설치 안 됨", "Off": "꺼 둠", "Checking": "확인 중",
   "Sign in": "로그인", "Signing in…": "로그인 중…", "Signed in": "로그인됨", "Sign in to {agent}": "{agent}에 로그인",
-  "{n}% of the session used": "세션 {n}% 사용", "{n} to confirm": "확인할 것 {n}", "{n} kept": "남긴 것 {n}", "{n} due": "알림 {n}",
+  "{n} to confirm": "확인할 것 {n}", "{n} kept": "남긴 것 {n}", "{n} due": "알림 {n}",
   "Sent to the agent": "에이전트로 보냄", "Stays on this PC": "이 PC에만 둠",
   // the first run
   "Welcome": "시작", "AI": "AI", "Your files": "내 파일", "Your resume": "내 이력서", "Steps": "단계",

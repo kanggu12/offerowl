@@ -554,6 +554,79 @@ def chart_factcheck() -> Fig:
     return f
 
 
+COMPARE = [  # the README table's rows this chart shows, with the words it has room for: first what Offerowl was made for, then what others do better
+    ("Resume and cover letter from one profile", "Resume and cover letter from one profile"),
+    ("A 16:9 portfolio deck from the same profile", "A portfolio deck from the same profile"),
+    ("Interview scripts with translation and speech marks", "Interview scripts from your documents"),
+    ("Each sentence linked to its evidence", "Each sentence linked to its evidence"),
+    ("Fact candidates checked against their source on import", "Facts checked against their source"),
+    ("Numbers and names checked before a document comes out", "Numbers and names checked first"),
+    ("An audit across resume, portfolio and interview answers", "An audit across resume, deck and answers"),
+    ("Useful with no AI at all", "Useful with no AI at all"),
+    ("No terminal needed", "No terminal needed"),
+    ("Container and Helm chart", "Container and Helm chart"),
+    ("Spoken practice", "Deep spoken practice"),
+    ("Help during a live interview", "Help during a live interview"),
+    ("Resume templates", "Many resume templates"),
+    ("Finds and scores jobs for you", "Finds and scores jobs for you"),
+]
+
+
+def compare_mark(cell: str) -> int:
+    """2 for a full mark, 1 for a partial one, 0 for none, from the words of the README table's cell."""
+    w = cell.strip().lower()  # the cell
+    if re.match(r"(\d+ to\b|both\b)", w) or w == "yes" or w.startswith("yes,"):  # a plain yes, every option, or a count of many
+        return 2
+    return 0 if w == "no" or w.startswith("no,") else 1  # no, or something between
+
+
+def chart_compare() -> Fig:
+    """The README's comparison table as a chart, read from the table itself, so the two cannot differ."""
+    text = (ROOT / "README.md").read_text(encoding="utf-8").partition("## How it compares")[2]  # the section
+    table = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in text.splitlines() if ln.startswith("|")]  # its rows and cells
+    heads, rows = table[0], {r[0]: r[1:] for r in table[2:]}  # the column names, and the rows by their first cell
+    kinds = [re.sub(r"\s*\(.*\)", "", h) for h in heads[1:]]  # the kinds of tool, without the examples
+    x0, cw, top, rh = 330, 102, 104, 27  # where the first column starts, a column's width, the first row, a row's height
+    f = Fig(860, top + rh * len(COMPARE) + 46, "", pad=0, bg=True)
+    f.text(24, 38, "What each kind of tool covers", size=20, weight=700, fill="ink", box=(24, 836))
+    f.rect(x0, 54, cw, top - 54 + rh * len(COMPARE) - 4, fill="hlsoft", rx=8)  # the band over Offerowl's column
+    for c, name in enumerate(kinds):  # the column heads
+        for i, ln in enumerate(wrap(name, 12, cw - 8)):  # at most two lines
+            f.text(x0 + cw * c + cw / 2, 72 + i * 15, ln, size=12, weight=700 if c == 0 else 600, fill="ink", anchor="middle", box=(x0 + cw * c, x0 + cw * (c + 1)))
+    words = []  # the picture's text, for its alt
+    for r, (title, short) in enumerate(COMPARE):  # each row
+        cells = rows[title]  # the table's cells
+        y = top + rh * r  # its top
+        if r:  # a rule between rows
+            f.path(f"M24,{y - 4} H836", stroke="grid", sw=1)
+        f.text(24, y + 14, short, size=13, weight=600 if r < len(COMPARE) - 4 else 400, fill="ink", box=(24, x0 - 6))
+        marks = [compare_mark(c) for c in cells]  # one mark per kind
+        for c, m in enumerate(marks):  # each kind's mark
+            cx, cy = x0 + cw * c + cw / 2, y + 10  # its center
+            circle = f"M{cx - 7:.1f},{cy} a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"  # the whole circle
+            if m == 2:  # a full mark
+                f.path(circle, stroke="ink", sw=1.5, fill="ink")
+            elif m == 1:  # the left half filled
+                f.path(circle, stroke="muted", sw=1.5)
+                f.path(f"M{cx},{cy - 7} a7,7 0 0,0 0,14 Z", stroke="muted", sw=0.5, fill="muted")
+            else:  # an empty ring
+                f.path(circle, stroke="line", sw=1.5)
+        words.append(f"{short}: " + ", ".join(f"{k} {'yes' if m == 2 else 'partly' if m == 1 else 'no'}" for k, m in zip(kinds, marks)))
+    y = top + rh * len(COMPARE) + 12  # the key's line
+    for x, m, word in ((24, 2, "yes"), (84, 1, "partly, or less of it"), (232, 0, "no")):  # one mark of each kind
+        circle = f"M{x},{y + 2} a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0"  # its circle
+        if m == 2:
+            f.path(circle, stroke="ink", sw=1.5, fill="ink")
+        elif m == 1:
+            f.path(circle, stroke="muted", sw=1.5)
+            f.path(f"M{x + 6},{y - 4} a6,6 0 0,0 0,12 Z", stroke="muted", sw=0.5, fill="muted")
+        else:
+            f.path(circle, stroke="line", sw=1.5)
+        f.text(x + 18, y + 6, word, size=12, fill="muted", box=(x + 18, x + 200))
+    f.label = "What each kind of tool covers. " + "; ".join(words)
+    return f
+
+
 def chart_interview() -> Fig:
     """The example interview kit: search hit rate, cards without defects at three window sizes, the audit against the key."""
     I, D = load("interview"), load("drafts")
@@ -586,7 +659,7 @@ def chart_interview() -> Fig:
 
 
 PICTURES = {  # every picture this script draws, in the order of the README
-    "stats": stats, "chart-factcheck": chart_factcheck, "chart-interview": chart_interview,
+    "stats": stats, "chart-factcheck": chart_factcheck, "chart-interview": chart_interview, "chart-compare": chart_compare,
     "diagram-pieces": diagram_pieces, "diagram-sentence": diagram_sentence, "diagram-interview": diagram_interview,
     "diagram-ways": diagram_ways, "diagram-modules": diagram_modules,
 }

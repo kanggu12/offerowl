@@ -79,8 +79,8 @@ ones whose evidence does not hold.
   term you used. Dialogue scripts with a translation and speech marks, a search view over them, and spoken practice that
   points out departures from your facts.
 - **Uses the agent you already have.** Claude Code and Codex run through their own CLI and your sign-in, so no API key is
-  needed. A local OpenAI-compatible server works too. One backend writes everything, and with none you still get
-  typesetting, checks, search and the tracker.
+  needed, and Offerowl never opens their login files. A local OpenAI-compatible server works too. One backend writes
+  everything, and with none you still get typesetting, checks, search and the tracker.
 - **Local first.** The panel is open to your own PC only. Your files stay on it, and with an agent on, every action that
   sends something says so.
 - **No terminal needed, and ready for a server.** One file for Windows, macOS and Linux, plus a container and a Helm chart
@@ -200,28 +200,38 @@ page with no model.
 
 ## How it compares
 
-Other tools find and triage jobs, or match one resume to one posting. Offerowl prepares the whole application for the jobs
-you pick. Tools listed are examples of each kind, as their own pages described them on 2026-11-04.
+Good open source tools cover parts of this, and each kind does something better: job search agents find the jobs, Reactive
+Resume has 18 templates and a hosted site, practice apps go deeper on speech. Offerowl's part is one profile with its sources
+behind four documents, a portfolio deck among them, on your own PC with no terminal.
 
-| | Offerowl | Job search agents (career-ops) | Resume tailoring (Resume Matcher, Dossier) | Resume builders (Reactive Resume, RenderCV) | Interview practice apps (Yoodli, Final Round AI) |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/chart-compare-dark.svg">
+  <img alt="What each kind of tool covers. Resume and cover letter from one profile: Offerowl yes, Job search agents yes, Resume tailoring yes, Resume suites yes, Interview practice apps no; A portfolio deck from the same profile: Offerowl yes, Job search agents no, Resume tailoring no, Resume suites no, Interview practice apps no; Interview scripts from your documents: Offerowl yes, Job search agents partly, Resume tailoring partly, Resume suites partly, Interview practice apps no; Each sentence linked to its evidence: Offerowl yes, Job search agents partly, Resume tailoring yes, Resume suites partly, Interview practice apps no; Facts checked against their source: Offerowl yes, Job search agents partly, Resume tailoring yes, Resume suites partly, Interview practice apps no; Numbers and names checked first: Offerowl yes, Job search agents yes, Resume tailoring yes, Resume suites partly, Interview practice apps no; An audit across resume, deck and answers: Offerowl yes, Job search agents partly, Resume tailoring no, Resume suites no, Interview practice apps no; Useful with no AI at all: Offerowl yes, Job search agents partly, Resume tailoring partly, Resume suites yes, Interview practice apps no; No terminal needed: Offerowl yes, Job search agents no, Resume tailoring no, Resume suites partly, Interview practice apps partly; Container and Helm chart: Offerowl yes, Job search agents partly, Resume tailoring partly, Resume suites partly, Interview practice apps no; Deep spoken practice: Offerowl partly, Job search agents partly, Resume tailoring no, Resume suites partly, Interview practice apps yes; Help during a live interview: Offerowl no, Job search agents no, Resume tailoring no, Resume suites no, Interview practice apps yes; Many resume templates: Offerowl partly, Job search agents partly, Resume tailoring yes, Resume suites yes, Interview practice apps no; Finds and scores jobs for you: Offerowl no, Job search agents yes, Resume tailoring partly, Resume suites partly, Interview practice apps no" src="docs/assets/chart-compare-light.svg">
+</picture>
+
+<sub>Drawn from the table below. Tools listed are examples of each kind, as their own pages described them on 2026-11-05. A mark
+in a column means at least one of its tools does it; the words say which.</sub>
+
+| | Offerowl | Job search agents (career-ops, ai-job-search, JobOps) | Resume tailoring (Resume Matcher, Dossier, JobCtrl) | Resume suites (Reactive Resume, RenderCV) | Interview practice apps (Yoodli, Final Round AI) |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| Resume and cover letter from one profile | yes | yes | yes | by hand | no |
+| Resume and cover letter from one profile | yes | yes | yes | yes, with AI | no |
 | A 16:9 portfolio deck from the same profile | yes | no | no | no | no |
-| Interview scripts with translation and speech marks | yes | prep notes | prep notes | no | no |
+| Interview scripts with translation and speech marks | yes | prep notes, role play | prep notes | a briefing, in Reactive Resume | no |
 | Search over your own scripts | yes | no | no | no | no |
-| Each sentence linked to its evidence | yes | no | no | no | no |
-| Fact candidates checked against their source on import | yes | no | no | no | no |
-| Numbers and names checked before a document comes out | yes | yes | stated as a rule | no | no |
+| Each sentence linked to its evidence | yes | opt-in, in career-ops | yes, in JobCtrl | a pointer to check, in Reactive Resume | no |
+| Fact candidates checked against their source on import | yes | opt-in, in career-ops | yes, in Dossier | keeps the quote, no check | no |
+| Numbers and names checked before a document comes out | yes | yes | yes | flagged for you to check | no |
 | An audit across resume, portfolio and interview answers | yes | partly | no | no | no |
-| Spoken practice | timer, transcript, your facts | text | no | no | yes, and more of it: video, many languages |
-| Finds and scores jobs for you | no, by design | yes | some | no | no |
-| Resume templates | 1 form, 3 colour sets | a few | 10 to 12 | 18 and more | no |
-| Your Claude Code or Codex sign-in | yes | yes | yes | no | no |
-| A local model | yes | yes | yes | yes | no |
-| Useful with no AI at all | yes | no | no | yes | no |
-| One-file app, no terminal | yes | no | no | no | closed apps |
+| Spoken practice | timer, transcript, your facts | text, role play | no | record and feedback, in Reactive Resume | yes, and more of it |
+| Help during a live interview | no | no | no | no | yes, in Final Round AI |
+| Finds and scores jobs for you | no, by design | yes | some | search, in Reactive Resume | no |
+| Resume templates | 1 form, 3 colour sets | a few | 10 to 12 | 9 to 18 | no |
+| Your Claude Code or Codex sign-in | yes | yes | yes | as a plugin or skill | no |
+| A local model | yes | yes | yes | yes, in Reactive Resume | no |
+| Useful with no AI at all | yes | the job scan | some parts | yes | no |
+| No terminal needed | yes, one-file app | no | no | a hosted site | hosted, closed |
 | Container and Helm chart | both | container | container | container | no |
-| License | MIT | MIT | Apache-2.0, AGPL-3.0 | MIT | closed |
+| License | MIT | MIT, AGPL with a clause | Apache-2.0, AGPL-3.0 | MIT | closed |
 
 ## Choosing the AI backend
 
@@ -244,6 +254,12 @@ practice, your answers. They go to Anthropic for Claude Code, to OpenAI for Code
 local model. Adding a job and making PDFs send
 nothing. With an agent on, the panel marks each action that sends something, and practice says so beside its agent switch.
 Offerowl sends no telemetry.
+
+Offerowl starts the CLI you installed and signed in to, unchanged, for your own use on your own PC, and the terms of your plan
+apply to what you send through it. Anthropic describes what its plans allow on its
+[legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance). To use an API key instead, set
+`ANTHROPIC_API_KEY`, which Claude Code reads by itself. Claude Code and Codex are products of Anthropic and OpenAI. Offerowl is an
+independent project, not made or endorsed by either.
 
 The panel has no login, so it is open to your own PC only: the app and the Python package listen on 127.0.0.1, the compose file
 publishes its ports on 127.0.0.1, and the Helm chart's Service stays inside the cluster until you forward it.

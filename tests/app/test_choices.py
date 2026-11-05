@@ -34,7 +34,7 @@ class Base(unittest.TestCase):
             write_json(self.tmp / "settings.json", saved)
         for p in (mock.patch.object(appmod, "START", start or {}), mock.patch.object(agentmod, "claude_status", return_value=INSTALLED),  # the patches the whole test needs
                   mock.patch.object(agentmod, "codex_status", return_value={"installed": False}), mock.patch.object(agentmod, "local_status", return_value={"installed": False}),
-                  mock.patch.dict(os.environ, {"OFFEROWL_USAGE": "0"})):  # Tasks.backend writes the environment, which goes back afterwards
+                  mock.patch.dict(os.environ, {})):  # Tasks.backend writes the environment, which goes back afterwards
             p.start()
             self.addCleanup(p.stop)
         for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND"):  # a class run earlier must not count
