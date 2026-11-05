@@ -26,6 +26,7 @@ import argparse  # --no-runtime
 import ast  # the imports of the bundled sources
 import os  # the separator of --add-data
 import platform  # the machine name
+import re  # the package's version
 import shutil  # clean build folders
 import subprocess  # PyInstaller and the check
 import sys  # the running Python
@@ -85,6 +86,44 @@ def icon(path: Path) -> Path:  # Windows wants an .ico for the exe
     return path  # main() passes it to --icon
 
 
+def mac_bundle(exe: Path, machine: str, version: str, out: Path, work: Path) -> Path:
+    """The checked file as Offerowl.app in a zip, for macOS: a browser takes the execute bit off a bare file, so it could only
+    start from Terminal, while a zip keeps it and Finder opens both with a double-click. Written with the standard library, so
+    a test can read the result on any system. Returns the zip."""
+    import plistlib  # the bundle's description
+    import zipfile  # keeps the execute bit, in each entry's Unix mode
+    root = work / "Offerowl.app"  # the bundle's folder
+    shutil.rmtree(root, ignore_errors=True)  # a clean bundle
+    (root / "Contents" / "MacOS").mkdir(parents=True)  # the program's place
+    (root / "Contents" / "Resources").mkdir()  # the icon's place
+    shutil.copy2(exe, root / "Contents" / "MacOS" / "Offerowl")  # the checked file itself
+    (root / "Contents" / "Info.plist").write_bytes(plistlib.dumps({
+        "CFBundleName": "Offerowl", "CFBundleDisplayName": "Offerowl", "CFBundleIdentifier": "io.github.kanggu12.offerowl",  # what Finder shows, and the system's key for it
+        "CFBundleExecutable": "Offerowl", "CFBundlePackageType": "APPL", "CFBundleIconFile": "offerowl",  # what to start, and its picture
+        "CFBundleShortVersionString": version, "CFBundleVersion": version, "NSHighResolutionCapable": True,  # the version Finder shows
+        "LSUIElement": True,  # no Dock icon: like the other systems, the app lives in its icon by the clock
+    }))
+    try:  # the picture is a nicety: a bundle without it still starts
+        sys.path.insert(0, str(ROOT / "apps"))  # makes desktop.app importable from the checkout
+        from desktop.app import tray_image  # the same drawing as the Windows icon
+        from PIL import Image  # Pillow writes .icns on every system
+        tray_image().convert("RGBA").resize((512, 512), Image.LANCZOS).save(root / "Contents" / "Resources" / "offerowl.icns")  # large enough for Finder
+    except (ImportError, OSError, ValueError) as exc:  # no Pillow
+        print(f"no icon in the bundle: {exc}")  # said in the build's log
+    if sys.platform == "darwin":  # the signature macOS on Apple silicon needs before it starts anything, with no developer account
+        subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(root)], check=True)  # ad hoc, over the whole bundle
+    named = out / f"Offerowl-macos-{machine}.zip"  # the file to hand out
+    named.unlink(missing_ok=True)  # an old one must not pass for a new one
+    with zipfile.ZipFile(named, "w", zipfile.ZIP_DEFLATED) as z:  # Finder's Archive Utility reads the modes back
+        for f in sorted(p for p in root.rglob("*") if p.is_file()):  # every file, in a fixed order
+            info = zipfile.ZipInfo(str(f.relative_to(work)), (1980, 1, 1, 0, 0, 0))  # a fixed date: the same bundle gives the same zip
+            info.create_system = 3  # Unix: the mode below counts
+            info.external_attr = (f.stat().st_mode & 0o777 | 0o100000) << 16  # with the execute bit of the program
+            info.compress_type = zipfile.ZIP_DEFLATED  # small
+            z.writestr(info, f.read_bytes())  # one entry
+    return named  # the file to hand out
+
+
 def main(argv: list[str] | None = None) -> int:  # one command builds the app and checks it
     ap = argparse.ArgumentParser(description="Build the one-file app and check it.")  # what --help says
     ap.add_argument("--no-runtime", action="store_true", help="leave Node.js and the libraries out: the app runs the panel but cannot make documents")  # quicker to build
@@ -127,7 +166,11 @@ def main(argv: list[str] | None = None) -> int:  # one command builds the app an
     # one name per architecture, whatever the OS calls it
     machine = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
     named = DIST / f"Offerowl-{system}-{machine}{'.exe' if WINDOWS else ''}"  # the file to hand out
-    shutil.copy2(exe, named)  # the checked file itself, under its release name; copy2 keeps its execute bit
+    if system == "macos":  # a bundle a person can open from Finder
+        version = re.search(r'^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)  # the package's version
+        named = mac_bundle(exe, machine, version, DIST, WORK)  # the zip
+    else:  # the file itself
+        shutil.copy2(exe, named)  # the checked file itself, under its release name; copy2 keeps its execute bit
     print(f"wrote {named} ({named.stat().st_size / 1e6:.1f} MB)")  # CI and the log show what was made, and how large
     return 0  # exit 0 tells CI the build passed
 

@@ -101,9 +101,9 @@ Pick one. They all open the same panel at <http://127.0.0.1:8797>.
 No Docker, Python or Node.js needed. PDFs print with the Chrome or Edge you already have.
 
 1. Download the file for your system from the [latest release](https://github.com/kanggu12/offerowl/releases/latest):
-   `Offerowl-windows-x64.exe`, `Offerowl-macos-arm64`, `Offerowl-macos-x64` or `Offerowl-linux-x64`.
-2. Start it. Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**. On macOS and Linux,
-   [these two commands](docs/INSTALL.md#1-the-desktop-app) mark the file as a program first.
+   `Offerowl-windows-x64.exe`, `Offerowl-macos-arm64.zip`, `Offerowl-macos-x64.zip` or `Offerowl-linux-x64`.
+2. Start it with a double-click. The files are not signed yet, so the system asks you once:
+   [what to choose on each system](docs/INSTALL.md#1-the-desktop-app). On Windows it is **More info**, then **Run anyway**.
 3. The panel opens in your browser and walks you through five short steps. Drop your files, or choose **Try with an example
    person**, and your first resume is on the screen.
 4. For the writing steps, sign in to [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or

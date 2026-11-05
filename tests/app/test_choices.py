@@ -299,6 +299,28 @@ class DesktopDataFolderTests(unittest.TestCase):
         self.assertTrue(pathlib.Path(env["OFFEROWL_DATA_DIR"]).is_absolute())  # never relative to the server's working folder
         self.assertEqual(str(data), env["OFFEROWL_DATA_DIR"])  # the same folder the app's logs use
 
+    def test_a_double_click_still_finds_the_agent(self):  # Finder and a desktop menu start programs with a short PATH
+        if sys.platform == "win32":  # a double-click there has the whole PATH
+            self.skipTest("Windows keeps the person's PATH")
+        spec = importlib.util.spec_from_file_location("offerowl_desktop_app2", ROOT / "apps" / "desktop" / "app.py")  # the app's module, not started
+        app = importlib.util.module_from_spec(spec)  # its namespace
+        spec.loader.exec_module(app)  # loaded
+        with tempfile.TemporaryDirectory() as tmp:  # a person's folder
+            home = pathlib.Path(tmp)  # the folder
+            (home / ".local" / "bin").mkdir(parents=True)  # where an agent's installer writes
+            (home / "tools").mkdir()  # a folder only the person's shell knows
+            shell = home / "shell"  # a stand-in for the login shell, chatty as real ones are
+            shell.write_text(f'#!/bin/sh\necho "welcome back"\nexport PATH="{home}/tools:$PATH"\nshift\nexec /bin/sh -c "$@"\n', encoding="utf-8")  # it adds a folder
+            shell.chmod(0o755)  # a program
+            env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "SHELL": str(shell)}  # what Finder hands over
+            path = app.widen_path(env).split(os.pathsep)  # widened
+            self.assertEqual(["/usr/bin", "/bin"], path[:2])  # what this start was given stays first
+            self.assertIn(str(home / "tools"), path)  # the login shell's folder, past its greeting
+            self.assertIn(str(home / ".local" / "bin"), path)  # the installer's folder
+            self.assertNotIn(str(home / ".bun" / "bin"), path)  # a folder that is not there is not added
+            quiet = {"HOME": str(home), "PATH": "/usr/bin", "SHELL": str(home / "no-such-shell")}  # a shell that cannot start
+            self.assertIn(str(home / ".local" / "bin"), app.widen_path(quiet).split(os.pathsep))  # the usual folders still count
+
 
 if __name__ == "__main__":  # run as a script
     unittest.main()

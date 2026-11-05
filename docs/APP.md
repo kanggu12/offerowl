@@ -262,7 +262,7 @@ on that system, by hand or in CI:
 
 ```bash
 python -m pip install -r apps/desktop/requirements-build.txt
-python apps/desktop/build.py          # dist/Offerowl(.exe) and dist/Offerowl-<system>-<machine>(.exe)
+python apps/desktop/build.py          # dist/Offerowl(.exe) and dist/Offerowl-<system>-<machine>(.exe, or .zip with Offerowl.app on macOS)
 ```
 
 In CI, `.github/workflows/desktop.yml` does the same on Windows, macOS (Apple silicon and Intel) and Linux, with no

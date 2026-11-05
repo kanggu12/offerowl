@@ -96,7 +96,7 @@ class AgreementTest(unittest.TestCase):
             self.assertEqual([x for x in found if x], [version], found)
 
     def test_the_desktop_files_are_the_ones_the_build_names(self):
-        possible = {f"Offerowl-{system}-{machine}{'.exe' if system == 'windows' else ''}"
+        possible = {f"Offerowl-{system}-{machine}{ {'windows': '.exe', 'macos': '.zip'}.get(system, '') }"
                     for system in ("windows", "macos", "linux") for machine in ("x64", "arm64")}
         named = set(re.findall(r"`(Offerowl-[\w.-]+)`", section(SECTIONS["desktop"])))
         self.assertEqual(len(named), 4)

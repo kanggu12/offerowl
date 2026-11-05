@@ -441,9 +441,45 @@ def tray_image():  # drawn in code, so no image file has to ship
     return img.resize((64, 64), Image.LANCZOS)  # tray icons are small; LANCZOS keeps the edges smooth
 
 
+# Where the agents' installers and the usual version managers put their programs, for a login shell that gives no answer
+AGENT_FOLDERS = (".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin", ".volta/bin", ".cargo/bin", ".nix-profile/bin")
+
+
+def login_path(env: dict | None = None) -> str:
+    """The PATH of the person's own login shell, or an empty text. Finder and a desktop menu start a program with a short PATH
+    that lacks the folders the person's shell adds, so Claude Code and Codex would look absent. Asked once, with a time limit,
+    with nothing to read from: a shell that waits for a key must not hold the start of the app."""
+    env = os.environ if env is None else env  # tests pass their own
+    shell = env.get("SHELL") or ("/bin/zsh" if sys.platform == "darwin" else "/bin/bash")  # the shell each system starts for a new user
+    mark = "__offerowl_path__"  # what a shell's own greeting cannot be taken for
+    try:  # -i reads the files people put their PATH in, -l the login ones
+        got = subprocess.run([shell, "-ilc", f'printf "%s%s" "{mark}" "$PATH"'], env=dict(env), stdin=subprocess.DEVNULL, capture_output=True,
+                             text=True, errors="replace", timeout=5).stdout
+    except (OSError, ValueError, subprocess.SubprocessError):  # no such shell, or one that never answers
+        return ""  # the short PATH and the usual folders are what there is
+    return got.rpartition(mark)[2].strip() if mark in got else ""  # the words after the mark
+
+
+def widen_path(env: dict | None = None) -> str:
+    """Add to PATH the folders of the login shell and the usual folders of an agent's installer that exist, after what PATH
+    already holds. Windows keeps the person's PATH for a double-click, so it is left alone. Returns the new PATH."""
+    env = os.environ if env is None else env  # tests pass their own
+    if sys.platform == "win32":  # a double-click there has the whole PATH
+        return env.get("PATH", "")  # as it is
+    home = Path(env.get("HOME") or Path.home())  # the person's folder
+    have = [p for p in env.get("PATH", "").split(os.pathsep) if p]  # what this start was given, first
+    more = login_path(env).split(os.pathsep) + [str(home / f) for f in AGENT_FOLDERS] + ["/opt/homebrew/bin", "/usr/local/bin"]  # the shell's, then the usual ones
+    for p in more:  # in that order
+        if p and p not in have and os.path.isdir(p):  # new, and there
+            have.append(p)  # after what was there, so a program this start chose stays first
+    env["PATH"] = os.pathsep.join(have)  # the agents' cards and the engine look here
+    return env["PATH"]  # for the tests and the log
+
+
 def run(args) -> int:  # the normal start, from a double-click
     """Start the server, open the panel, show the icon, and start the server again when it stops."""
     global _JOIN_JOB  # Child.start() reads it at module level
+    widen_path()  # before anything looks for an agent
     _JOIN_JOB = _windows_job()  # made first, before any child exists
     _stop_on_signals()  # before the server starts, so no signal is missed
     data = data_dir()  # the data folder

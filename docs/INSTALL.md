@@ -55,8 +55,8 @@ the notification area.
    | System | File |
    |---|---|
    | Windows | `Offerowl-windows-x64.exe` |
-   | macOS, Apple silicon | `Offerowl-macos-arm64` |
-   | macOS, Intel | `Offerowl-macos-x64` |
+   | macOS, Apple silicon | `Offerowl-macos-arm64.zip` |
+   | macOS, Intel | `Offerowl-macos-x64.zip` |
    | Linux | `Offerowl-linux-x64` |
 
    The files are built and checked on Windows Server 2025, macOS 26 (Apple silicon), macOS 15 (Intel) and Ubuntu 22.04.
@@ -68,11 +68,13 @@ the notification area.
 3. Start it.
    - Windows: double-click `Offerowl-windows-x64.exe`. Windows may warn about an unknown publisher: choose **More info**, then
      **Run anyway**.
-   - macOS: in Terminal run `chmod +x Offerowl-macos-arm64 && xattr -d com.apple.quarantine Offerowl-macos-arm64`, then
-     `./Offerowl-macos-arm64`. (macOS refuses a file from the internet that is not signed; the second command says you trust it.)
-   - Linux: `chmod +x Offerowl-linux-x64 && ./Offerowl-linux-x64`.
+   - macOS: open the zip and double-click **Offerowl**. macOS refuses an app from the internet that is not signed, and you say
+     once that you trust it: open **System Settings**, then **Privacy & Security**, and choose **Open Anyway** at the bottom. (On
+     macOS 14 or older, right-click the app, choose **Open**, then **Open** again.)
+   - Linux: right-click the file, open **Properties**, turn on **Allow executing as a program**, then double-click it or choose
+     **Run as a Program**. In a terminal: `chmod +x Offerowl-linux-x64 && ./Offerowl-linux-x64`.
 4. The panel opens in your browser. The icon by the clock opens it again, opens the data folder, or quits. Sign in to Claude
-   Code or Codex first if you want the AI steps. The first start unpacks the app's Node.js into the data folder, which takes a few
+   Code or Codex first if you want the AI steps: the app finds them in the folders your login shell uses. The first start unpacks the app's Node.js into the data folder, which takes a few
    seconds and about 125 MB, and happens once.
 
 Options: `--no-browser`, `--no-tray` (a system with no notification area), `--port N`, and `--check` (starts a throwaway copy
@@ -84,7 +86,7 @@ logs. `OFFEROWL_DATA_DIR` names another folder.
 
 **Update.** Quit the app, download the new file, and start that one instead. The data folder is left as it is.
 
-**Uninstall.** Quit the app from its icon and delete the file. To remove your files too, delete the data folder: that deletes
+**Uninstall.** Quit the app from its icon and delete the file (on macOS, the app). To remove your files too, delete the data folder: that deletes
 your profile and documents for good.
 
 ## 2. A container (Docker Compose)
