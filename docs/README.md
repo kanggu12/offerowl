@@ -188,7 +188,8 @@ profile and documents for good. The panel leaves no copy in the engine's own fol
 uninstall the package or delete that folder ([INSTALL.md](INSTALL.md#4-the-python-package)). [ARCHITECTURE.md](ARCHITECTURE.md#your-workspace) lists what is inside.
 
 To move to another PC, or to keep a copy aside, open **Settings** and choose **Back up my files**: your browser saves the whole workspace as
-one file. **Restore a backup** puts such a file in its place. The files you had stay in a folder beside it, so nothing is lost.
+one file. **Restore a backup** puts such a file in its place. The files you had stay in a folder beside it, so nothing is lost. A backup holds everything you
+added, so keep it as you would the files themselves, and restore only one you made.
 
 ## 10. Keys, screens and languages
 
