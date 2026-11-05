@@ -38,7 +38,7 @@ import llm  # noqa: E402  the one place that talks to a model
 
 SCHEMA = "offerowl-figure-proposals/1"  # the proposals file's format
 SLOTS = {"main": (760, 570), "side": (470, 240)}  # the canvas each slot is drawn on in the chapter deck (src/deck_slides.js)
-SIDE_TYPES = ("pipeline", "bars", "metric", "columns", "trend", "phases", "cluster")  # templates that fit the side column
+SIDE_TYPES = ("metric", "bars", "columns", "trend", "cluster", "phases", "pipeline")  # templates that fit the side column; the prompt lists them in this order, the measured views first
 # The system prompt: evidence only, structure over invented numbers, JSON back
 SYSTEM = ("You turn a person's evidence into figure data for portfolio slides. Use only facts in the evidence: never add numbers, "
           "dates, tools, products, clients or results that are not there. Prefer structure (zones, steps, phases, before and after) "
@@ -146,6 +146,10 @@ def prompt_for(batch: list, langs: list, cat: dict) -> str:
               "GPUs or servers it holds), a cluster or a data center as racks (rack), an organization or a stack as a hierarchy (tree), options "
               "against criteria (matrix), a schedule (timeline, gantt), a change (beforeAfter), measured numbers (metric, bars, columns, trend). "
               "A pipeline is for a real sequence of steps: at most one per page.",
+              # A pipeline is the easy answer: without this a page whose evidence has numbers still drew its steps
+              "- Where the evidence states measured numbers, show them: a before and an after under stated conditions is a metric, one number "
+              "per item is bars, numbers per group are columns, numbers over ordered points are a trend, counts of nodes per role are a cluster. "
+              "A page whose evidence has two or more numbers of one kind draws them, as its side figure or as a panel, before any pipeline.",
               # What a half frame holds, so that a composite draws with its notes instead of being thinned by the fit step
               "- The main figure is 760 x 570, and a panel gets about half of it. A sub-figure in 'panels' holds at most: architecture 3 zones of "
               "1 to 3 nodes, beforeAfter 3 items a side, pipeline 5 steps, matrix 5 rows and 4 columns, tree 4 children with 2 items each.",

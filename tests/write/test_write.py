@@ -142,6 +142,15 @@ class DraftTests(unittest.TestCase):  # draft() with the stand-in
         linked = {x["at"] for x in new["evidence"]}  # every drafted text with its ids
         self.assertIn("summary.stats.0.value", linked)  # a tile's head
         self.assertIn("summary.focus.1.text", linked)  # a column's line
+        path = {r["key"]: r.get("journey") for r in new["roles"]}  # the cover's career path
+        self.assertEqual("Platform", path["nara"]["phase"]["en"])  # a station's kind of work, in both languages
+        self.assertEqual("Ansible 플레이북 검증", path["dasom"]["key"]["ko"])  # and what the role is known by
+        self.assertEqual({"nara", "dasom"}, {k for k, v in path.items() if v})  # a role that is not in the profile has no station
+        self.assertIn("role.nara.journey.line", linked)  # each part has its ids
+        lone = copy.deepcopy(standin.DECK)  # only one station: no path
+        lone["journey"] = lone["journey"][:1]  # the first one
+        new1, _, _ = run_draft(style=W.load_style(None), **{"write-deck": lone})  # drafted again
+        self.assertFalse(any(r.get("journey") for r in new1["roles"]))  # the cover keeps its timeline
         self.assertEqual([], [x for x in rec["check"]["facts"] if x["at"].startswith("summary.stats") or x["at"].startswith("summary.focus")])  # the independent check finds nothing in them
         long = copy.deepcopy(standin.DECK)  # a tile whose value would not fit its line on the cover
         long["stats"][0]["value"] = {"ko": "한 서버의 분석 플랫폼을 이관", "en": "Moved the whole analytics platform"}  # too long for a tile

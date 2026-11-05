@@ -109,6 +109,11 @@ DECK = {  # the deck's opening slides, every text from the ledger's own words
                "ev": ["nara-1#2", "nara-1#3"]},
               {"title": {"ko": "배포 경로", "en": "Deployment"}, "ko": "GitLab과 Jenkins 배포 파이프라인", "en": "Deployment pipelines on GitLab and Jenkins", "ev": ["dasom-1#1"]},
               {"title": {"ko": "온콜 운영", "en": "On-call"}, "ko": "온콜 로테이션과 장애 등급별 대응 절차 문서화", "en": "On-call rotation and severity steps in writing", "ev": ["nara-2#1"]}],
+    "journey": [{"role": "nara", "phase": {"ko": "플랫폼", "en": "Platform"}, "ko": "분석 플랫폼 이관과 온콜", "en": "Analytics platform moves and on-call",
+                 "key": {"ko": "가상은행 결제 데이터 플랫폼", "en": "Gasang Bank payment data platform"}, "ev": ["role:nara", "nara-1#1", "nara-2#1"]},
+                {"role": "dasom", "phase": {"ko": "배포", "en": "Deployment"}, "ko": "GitLab과 Jenkins 배포 파이프라인", "en": "Pipelines on GitLab and Jenkins",
+                 "key": {"ko": "Ansible 플레이북 검증", "en": "Ansible playbook checks"}, "ev": ["role:dasom", "dasom-1#1", "dasom-1#2"]},
+                {"role": "nowhere", "phase": {"ko": "없는 회사", "en": "No such role"}, "ko": "없는 경력", "en": "A role that is not there", "key": {"ko": "없음", "en": "None"}, "ev": ["nara-1#1"]}],
     "contents": {"ko": "최근 경력부터: 나라클라우드, 다솜소프트", "en": "Most recent first: Nara Cloud, then Dasom Soft", "ev": ["role:nara", "role:dasom"]},
 }
 

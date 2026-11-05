@@ -23,9 +23,8 @@ class Draft(unittest.TestCase):
     """One workspace per test, with the fictional person's facts kept and the stand-in on."""
 
     def setUp(self):
-        self.env = {k: os.environ.get(k) for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_USAGE", "OFFEROWL_LLM", "OFFEROWL_LLM_URL", "OFFEROWL_LLM_MODEL")}  # put back afterwards
+        self.env = {k: os.environ.get(k) for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_LLM", "OFFEROWL_LLM_URL", "OFFEROWL_LLM_MODEL")}  # put back afterwards
         os.environ["OFFEROWL_PANEL_AGENT"] = "standin"  # no real model
-        os.environ["OFFEROWL_USAGE"] = "0"  # no network for the card
         os.environ.pop("OFFEROWL_PANEL_BACKEND", None)  # a class run earlier must not count
         self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-draft-"))  # the data folder
         self.c = Client(self.tmp)  # the API
@@ -206,6 +205,7 @@ class Draft(unittest.TestCase):
         self.assertEqual("한 일", first["cards"]["ko"][0][0])  # what was done
         self.assertTrue(any(p.get("figure") for p in drafted))  # and a figure
         self.assertTrue(prof["summary"]["stats"]["ko"] and prof["summary"]["focus"]["ko"])  # the cover's tiles and columns, from the draft
+        self.assertTrue(all(r.get("journey", {}).get("line", {}).get("ko") for r in prof["roles"]), [r.get("journey") for r in prof["roles"]])  # and each role's station on the career path
         self.assertEqual("done", self.write()["state"])  # written again
         self.assertTrue(self.resume()["draft"]["figures"])  # the figures stay
 

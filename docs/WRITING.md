@@ -26,7 +26,7 @@ writing rules, the claim-strength check, how the cover letter uses them, and JSO
 | Work-history items | `roles[].projects[].title`, `short`, `summary` | one item is one project; sentences in the order scope, decision, result; exactly one highlight per item |
 | About me | `about` | the pack's number of sections (three by default), an optional quote box |
 | Motivation | `motivation` | two or three sentences; a sentence about the company may only use the posting's own text |
-| Deck cover and overview | `summary.stats`, `summary.focus`, `summary.contents`, `summary.glance` | four proof tiles `[value, note]` and four focus columns `[title, line]` for the deck's cover, one line over the contents and one over the career at a glance; no highlight |
+| Deck cover and overview | `summary.stats`, `summary.focus`, `roles[].journey`, `summary.contents`, `summary.glance` | four proof tiles `[value, note]`, four focus columns `[title, line]` and a career path station per printed role `{phase, line, key}` for the deck's cover, one line over the contents and one over the career at a glance; no highlight |
 
 Every text is written in Korean and in English (`--langs ko,en`), as a language pair (`{"ko": ..., "en": ...}`), which the
 profile loader (`src/profile_loader.js`) reads for each edition. Projects the draft does not choose stay in the profile with

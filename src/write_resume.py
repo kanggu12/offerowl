@@ -143,6 +143,11 @@ RESUME_DEFAULTS = {  # every option has a default, so a style pack may leave the
     "stat_en_chars": 16,  # and in English its letters too: three long words would still run past the tile
     "stat_note_chars": {"ko": 30}, "stat_note_words": {"en": 9},  # the note under it: three short lines
     "focus_chars": {"ko": 42}, "focus_words": {"en": 12},  # a focus column's line on the cover
+    "focus_head_chars": {"ko": 14}, "focus_head_words": {"en": 3},  # a focus column's title, one line of a quarter of the slide
+    "phase_chars": {"ko": 8}, "phase_words": {"en": 3},  # the kind of work over a station of the career path
+    "path_chars": {"ko": 26}, "path_words": {"en": 8},  # a line under a station: two short lines of a fifth of the slide at most
+    "path_key_chars": {"ko": 22}, "path_key_words": {"en": 6},  # what a role is known by: the same width, on one line
+    "path_key_en_chars": 38,  # and in English its letters too, since one long word would run on to a second line
     "row_chars": {"ko": 60}, "row_words": {"en": 18},  # one row of a selected-project card
     "competencies": [4, 6],  # how many competencies (four to six, each with evidence)
     "competency_chars": {"ko": 190}, "competency_words": {"en": 52},  # one competency
@@ -368,8 +373,8 @@ def text_issues(text: str, lang: str, ids: list, names: dict, ctx: Ctx, *, kind:
     bad += style_issues(text, lang, kind, ctx.style)  # wording
     if limit and length_of(text, lang) > limit:  # longer than the part allows
         bad.append(issue("too_long", detail=f"{length_of(text, lang)} > {limit}"))  # the part's own limit
-    room = ctx.style["resume"].get("stat_en_chars", 16)  # a proof tile's letters in English
-    if kind == "stat" and lang == "en" and len(plain) > room:  # few words can still run past the tile
+    room = {"stat": ctx.style["resume"].get("stat_en_chars", 16), "pathkey": ctx.style["resume"].get("path_key_en_chars", 38)}.get(kind)  # the letters a narrow place holds in English
+    if room and lang == "en" and len(plain) > room:  # few words can still run past it
         bad.append(issue("too_long", detail=f"{len(plain)} letters > {room}"))  # shortened in the repair round, or left out
     found = re.findall(r"==(.+?)==", text)  # highlighted phrases
     if not marks[0] <= len(found) <= marks[1] or text.count("==") % 2:  # too many, too few, or one left open
@@ -767,7 +772,7 @@ KIND_WORDS = {"item": "a sentence of a work-history item", "title": "a project t
               "desc": "the company line of a role", "headline": "the headline", "intro": "the introduction",
               "card": "an overview card", "row": "a row of a selected-project card", "competency": "a core competency",
               "about": "a sentence of the about me", "motivation": "a sentence of the motivation",
-              "deck": "a line of the portfolio deck's opening slides", "stat": "a proof tile's value on the deck's cover"}  # what each kind is, for the repair request
+              "deck": "a line of the portfolio deck's opening slides", "stat": "a proof tile's value on the deck's cover", "pathkey": "what a role is known by, on one line of the deck's cover"}  # what each kind is, for the repair request
 
 
 # the stages
@@ -947,24 +952,39 @@ def stage_deck(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     ctx, R = dr.ctx, dr.ctx.style["resume"]  # context and options
     view = item_view(dr, items)  # what the items say so far
     roles = [u["id"] for u in ctx.U["ko"]["units"] if u["kind"] == "role"]  # every role's head, for the contents and the glance
+    printed = {it["role"] for it in items}  # the roles with a project on the resume: a career path has a station for these
     prompt = prompt_text("write_deck", target=target_text(posting), rules=rules_text(ctx.style), items=items_listing(view),  # the deck template
                          evidence=cited_listing(ctx, view, roles) + "\n" + loose_listing(ctx), ko_style=ko_style(ctx.style),  # the items' blocks, the role heads and the loose rows
                          stat_ko=per_lang(R["stat_chars"], "ko", 9), stat_en=per_lang(R["stat_words"], "en", 3), stat_en_chars=R["stat_en_chars"],  # a tile's value
                          note_ko=per_lang(R["stat_note_chars"], "ko", 30), note_en=per_lang(R["stat_note_words"], "en", 9),  # the note under it
                          focus_ko=per_lang(R["focus_chars"], "ko", 42), focus_en=per_lang(R["focus_words"], "en", 12),  # a column's line
+                         phase_ko=per_lang(R["phase_chars"], "ko", 8), phase_en=per_lang(R["phase_words"], "en", 3),  # a station's kind of work
+                         path_ko=per_lang(R["path_chars"], "ko", 26), path_en=per_lang(R["path_words"], "en", 8),  # a station's line
+                         key_ko=per_lang(R["path_key_chars"], "ko", 22), key_en=per_lang(R["path_key_words"], "en", 6), key_en_chars=R["path_key_en_chars"],  # and what it is known by
+                         focus_head_ko=per_lang(R["focus_head_chars"], "ko", 14), focus_head_en=per_lang(R["focus_head_words"], "en", 3),  # a column's title
+                         roles=", ".join(u.split(":", 1)[1] for u in roles if ":" in u and u.split(":", 1)[1] in printed),  # the roles a station can be for
                          card_ko=per_lang(R["card_chars"], "ko", 70), card_en=per_lang(R["card_words"], "en", 20))  # the lines over the overview slides
     dr.calls += 1  # one call
     got = ask("write-deck", prompt, ("stats", "focus")) or {}  # {"stats": [...], "focus": [...], "contents": {...}, "glance": {...}}
-    out = {"stats": [], "focus": [], "contents": None, "glance": None}  # what survives
+    out = {"stats": [], "focus": [], "contents": None, "glance": None, "journey": []}  # what survives
     for key, head in (("stats", "value"), ("focus", "title")):  # the tiles and the columns
         for c in [c for c in C.as_list(got.get(key)) if isinstance(c, dict)][:4]:  # four at most
             i = len(out[key])  # its position, which keys its texts
             head_es = dr.add(f"summary.{key}.{i}.{head}", "stat" if key == "stats" else "short", {**bilingual(c.get(head), dr.langs), "names": names_of(c.get(head))},  # its head rests on its line's ids
-                             limit_key="stat" if key == "stats" else "title", ev=ids_of(c))  # a tile's value is short, a column's title as a title
+                             limit_key="stat" if key == "stats" else "focus_head", ev=ids_of(c))  # a tile's value is short, a column's title takes one line
             out[key].append({"head": head_es, "text": dr.add(f"summary.{key}.{i}.text", "deck", c, limit_key="stat_note" if key == "stats" else "focus")})  # its line
     for key in ("contents", "glance"):  # the two lines over the overview slides
         if isinstance(got.get(key), dict):  # written
             out[key] = dr.add(f"summary.{key}", "deck", got[key], limit_key="card")  # as long as a card
+    known = {u.split(":", 1)[1] for u in roles if ":" in u} & printed  # the roles of the profile that print something
+    for c in [c for c in C.as_list(got.get("journey")) if isinstance(c, dict)]:  # one station per role
+        rk = str(c.get("role") or "").strip()  # whose
+        if rk not in known or any(x["role"] == rk for x in out["journey"]):  # a made-up role, or a second answer for one
+            continue  # left out
+        parts = {k: {**bilingual(c.get(k), dr.langs), "names": names_of(c.get(k)), "ev": ids_of(c)} for k in ("phase", "key")}  # the two pairs rest on the station's ids
+        out["journey"].append({"role": rk, "phase": dr.add(f"role.{rk}.journey.phase", "short", parts["phase"], limit_key="phase"),  # the kind of work
+                               "line": dr.add(f"role.{rk}.journey.line", "deck", c, limit_key="path"),  # what it was
+                               "key": dr.add(f"role.{rk}.journey.key", "pathkey", parts["key"], limit_key="path_key")})  # what it is known by
     return out
 
 
@@ -1128,6 +1148,14 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
             if dk.get(key) and dr.ok(dk[key]):  # survived in every language
                 put(S, key, dr.pair(dk[key]))  # both languages
                 link(f"summary.{key}", dk[key])  # its evidence
+        stations = {c["role"]: c for c in dk.get("journey") or [] if dr.ok(c["phase"]) and dr.ok(c["line"]) and dr.ok(c["key"])}  # the whole stations
+        if len(stations) >= 2:  # one station is no path: the cover keeps its timeline
+            for ri, r in enumerate(C.as_list(new.get("roles")), 1):  # write into the roles
+                c = stations.get(role_key(r, ri))  # this role's
+                if c:  # it has one
+                    put(r, "journey", {k: dr.pair(c[k]) for k in ("phase", "line", "key")})  # both languages
+                    for k in ("phase", "line", "key"):  # each part's evidence
+                        link(f"role.{c['role']}.journey.{k}", c[k])  # keyed by its place
     redone = {x["at"] for x in links}  # fields this run wrote
     keep = [x for x in (new.get("evidence") or []) if isinstance(x, dict) and x.get("at") not in redone]  # links of fields an earlier run wrote
     new["evidence"] = keep + links  # every drafted sentence with its ids
@@ -1279,6 +1307,8 @@ def kind_of(at: str) -> str:
         return "item"
     if at.endswith(".value"):  # a proof tile's value on the deck's cover
         return "stat"
+    if ".journey." in at:  # a station of the deck's career path
+        return "short" if at.endswith(".phase") else "pathkey" if at.endswith(".key") else "deck"
     if at.endswith((".title", ".name", ".short")):  # names of things
         return "title"
     for prefix, kind in (("summary.headline", "headline"), ("summary.intro", "intro"), ("summary.cards.target", "target"), ("summary.cards", "card"),  # the longest prefix first: the target card before the other cards

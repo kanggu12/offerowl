@@ -25,7 +25,6 @@ What is there, and what comes next. Plans change, and this page follows them. To
 - More resume forms and deck themes.
 - Figures from numbers: on a real profile of 21 printed projects the drafting step drew zoned architectures, before-and-after and
   pipelines, and no racks or measured charts (metric, columns, trend), which a person draws where the evidence has the numbers.
-- A career path line per role on the deck's cover, which a person writes by hand today.
 - A one-page brief, a plain version for applicant tracking systems, a LinkedIn "About" text and a static personal site.
 - PPTX export of the deck.
 

@@ -292,7 +292,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   // resume build drew, else the simple timeline drawn here
   const yearsOf = r => { const a = String(r.start || "").slice(0, 4), b = r.end === null ? "" : String(r.end || "").slice(0, 4); return b && b !== a ? `${a}${lang === "en" ? " - " : " ~ "}${b}` : a; };   // the edition's range mark
   // The career path strip, oldest role first, when any role has a journey line
-  const path_ = chapters && roles.some(r => r.journey) ? ST.journey([...roles].reverse().map(r => ({ phase: (r.journey || {}).phase, years: yearsOf(r),
+  const path_ = chapters && roles.some(r => r.journey) ? ST.journey([...roles].reverse().filter(r => r.journey || (r.projects || []).some(p => p.deck !== false)).map(r => ({ phase: (r.journey || {}).phase, years: yearsOf(r),   // a short job with no slide has no station either
     name: r.short || r.org, logo: tile(r.logoId), title: r.titleLong || r.title, line: (r.journey || {}).line, key: (r.journey || {}).key }))) : "";   // each role's name, logo, title and line
   const tlPng = chapters && !path_ ? figFile("timeline_deck") : null;   // else the resume build's flat timeline image
   const tlSvg = path_ || tlPng ? "" : timeline(roles, prof.education || []);   // else the simple timeline drawn here
@@ -310,7 +310,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     (path_ || (tlPng ? `<figure class="fig natural"><div class="frame bare"><img src="file://${tlPng}" alt="" style="width:100%"></div></figure>` : tlSvg ? h.fig(tlSvg, { bare: true, natural: true }) : "")) +
     // Narrow cover cards drop the yellow highlight (it broke across two lines); the project slides keep it
     h.grid(focus.length === 4 ? "cols-4" : "cols-3", "flex:none", ...focus.map(([t, b]) =>
-      `<div class="card dom"><div><h3>${h.rich(t)}</h3><p>${h.rich(String(b).replace(/==/g, ""))}</p></div></div>`)) + `</div>`);   // card heads and texts, highlight marks removed
+      `<div class="card dom"><div><h3><span>${h.rich(t)}</span></h3><p>${h.rich(String(b).replace(/==/g, ""))}</p></div></div>`)) + `</div>`);   // card heads and texts, highlight marks removed; h3 is a flex box, so the span keeps a hyphenated word in its line
 
   if (!chapters) {                                   // the default layout
     // Default layout. Second slide: per company its projects (every project appears here, slide or not), and the skills table.
@@ -505,7 +505,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
       if (r) divider = ST.chapterSlide({ no: c.no, name: r.chapterName || (lang === "ko" ? r.org : r.short || r.org), enName: lang === "ko" ? (r.enName || "") : "", logo: tile(r.logoId), title: lang === "en" ? r.titleLong || r.title : r.title || r.titleLong,   // Korean dividers show the Korean role
         period: r.period, place: r.place, clients: r.clients || "", lead: r.lead || "", stack: r.stack || [], timeline: tl,   // period, place, clients, lead, stack and the timeline image
         // The chapter's project list with pages
-        projects: c.projects.map(p => ({ title: p.title, tagline: p.tagline || "", role: p.role || "", context: p.context || "", period: p.period || "", page: p.pageText })) }, lang);
+        projects: c.projects.map(p => ({ title: p.title, short: p.short || "", tagline: p.tagline || "", role: p.role || "", context: p.context || "", period: p.period || "", page: p.pageText })) }, lang);
       else {
         // The Korean divider titles the chapter in Korean with its English name under it; the meta line
         // names the funder (or what the kind calls it) where a company chapter names its clients
@@ -513,7 +513,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
           // Period, place, the funder (else clients), lead, stack and timeline
           period: x.period || "", place: x.place || "", clients: x.funder || x.clients || "", lead: x.lead || "", stack: x.stack || [], timeline: tl,
           // The chapter's project list with pages
-          projects: c.projects.map(p => ({ title: p.title, tagline: p.tagline || "", role: p.role || "", context: p.context || "", period: p.period || "", page: p.pageText })) }, lang);
+          projects: c.projects.map(p => ({ title: p.title, short: p.short || "", tagline: p.tagline || "", role: p.role || "", context: p.context || "", period: p.period || "", page: p.pageText })) }, lang);
         const word = (KINDW[x.kind] || KINDW.research)[lang];   // the kind's word for its partner
         divider = divider.replace(`<b>${h.esc(W.clients)}</b>`, `<b>${h.esc(x.metaLabel || word)}</b>`);   // replaces the divider's clients label
       }

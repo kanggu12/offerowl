@@ -10,7 +10,7 @@ resume draft exists, it takes the chapter structure:
 - a side rail on every inner slide, and an end slide.
 
 In the panel a project's slide comes from its drafted sentences: what the person was responsible for on top, what they did and what came of it
-as cards. The cover's proof tiles and focus columns and the lines over the contents and the career at a glance come from the same draft
+as cards. The cover's proof tiles, career path and focus columns and the lines over the contents and the career at a glance come from the same draft
 ([WRITING.md](WRITING.md)). **Draw the figures** then runs the figure drafting step on the projects the resume prints, and a figure whose arrows
 cross is turned down before anyone sees it. Drawing again first takes out the figures today's checks turn down (`figure_draft.prune`), so
 their places are asked for again.

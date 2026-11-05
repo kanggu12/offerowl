@@ -125,6 +125,8 @@ def merged(base: dict, draft: dict) -> dict:
             for key in FIGURE_KEYS:  # figures the figure step drew, drafted project or not
                 if q.get(key):  # drawn
                     p[key] = q[key]  # both languages
+        if dr.get("journey") and any(a.startswith(f"role.{rk}.journey.") for a in did):  # the role's station on the deck's career path
+            r["journey"] = dr["journey"]  # both languages
         if r.get("desc") and not r.get("lead"):  # the company line
             r["lead"] = r["desc"]  # the chapter divider says it too
         ps.sort(key=lambda p: rank.get(ids[id(p)], len(rank)))  # the draft's order, new projects after

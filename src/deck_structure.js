@@ -65,11 +65,14 @@ function chapterSlide(ch, lang) {
   const W = WORDS[lang], rows = ch.projects;                 // the edition's words and the chapter's projects
   const mode = rows.length > 10 ? "two" : rows.length > 5 ? "dense" : rows.length === 1 ? "solo" : "rich";   // the list modes
   const half = Math.ceil(rows.length / 2);                   // rows per column when the list takes two columns
+  // A title on one line (the probe holds it there): the project's short name when the title is wider than the column. Measured: 736 px of panel less number, period, page and gaps
+  const [room, size] = mode === "two" ? [270, 13.5] : mode === "dense" ? [510, 13.5] : [510, 15];   // the title's width and size in this list
+  const title = p => (p.short && tw(String(p.title), size, true) > room && tw(String(p.short), size, true) <= room ? p.short : p.title);
   // One project line: number, title (with tagline and role and context unless the list is dense), period and page
   const row = (p, i) => mode === "two"
-    ? `<div class="p"><span class="num">${String(i + 1).padStart(2, "0")}</span><span class="t">${esc(p.title)}<span class="per">${esc(p.period || "")}</span></span>` +
+    ? `<div class="p"><span class="num">${String(i + 1).padStart(2, "0")}</span><span class="t">${esc(title(p))}<span class="per">${esc(p.period || "")}</span></span>` +
       `<span class="pg">${p.page}</span></div>`
-    : `<div class="p"><span class="num">${String(i + 1).padStart(2, "0")}</span><span class="t">${esc(p.title)}` +
+    : `<div class="p"><span class="num">${String(i + 1).padStart(2, "0")}</span><span class="t">${esc(title(p))}` +
       (mode === "dense" ? "" : (p.tagline ? `<span class="tg">${esc(p.tagline)}</span>` : "") +
         ((p.role || p.context) ? `<span class="rc">${p.role ? `<b>${esc(W.pRole)}</b>${esc(p.role)}` : ""}${p.context ? `<b>${esc(W.pContext)}</b>${esc(p.context)}` : ""}</span>` : "")) +
       `</span><span class="per">${esc(p.period || "")}</span><span class="pg">${p.page}</span></div>`;
