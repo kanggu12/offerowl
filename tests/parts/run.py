@@ -98,9 +98,24 @@ def main():
     ok("plain resume tests", r.returncode == 0, (r.stdout + r.stderr).strip()[-400:])  # its summary line, or what failed
     r = subprocess.run(["node", str(ROOT / "tests" / "parts" / "loader_test.js")], capture_output=True, text=True)
     ok("loader unit tests", r.returncode == 0, r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-300:])
+    def lum(h):  # a colour's relative luminance
+        return sum(w * ((c / 255) / 12.92 if c / 255 <= 0.03928 else (((c / 255) + 0.055) / 1.055) ** 2.4) for w, c in zip((0.2126, 0.7152, 0.0722), (int(h[i:i + 2], 16) for i in (0, 2, 4))))
+    contrast = lambda a, b: (max(lum(a), lum(b)) + 0.05) / (min(lum(a), lum(b)) + 0.05)  # noqa: E731  WCAG's ratio
+    for name, t in json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8")).items():  # every colour set
+        if name.startswith("_"):  # its comment
+            continue  # not a set
+        ok(f"colour set {name}: its name band reads", contrast(t["nameFill"], t["nameText"]) >= 4.5, f"{contrast(t['nameFill'], t['nameText']):.1f}")  # the name on its band
+        ok(f"colour set {name}: a table head reads", contrast(t["head"], t["headText"]) >= 4.5, f"{contrast(t['head'], t['headText']):.1f}")  # a table's head
+        ok(f"colour set {name}: a heading reads on paper", contrast(t["sec"], "FFFFFF") >= 4.5, f"{contrast(t['sec'], 'FFFFFF'):.1f}")  # a section's title
     builds = [("ko", "examples/sample_full_ko.json", "examples/job_full_ko.json", "sample_full_ko"),
               ("en", "examples/sample_full_en.json", "examples/job_full_en.json", "sample_full_en"),
               ("export shape", "tests/parts/fixtures/export_shape.json", None, "export_shape")]
+    for form in ("compact", "table"):  # the other forms, on the full example in both languages
+        for lang in ("ko", "en"):  # each edition
+            job = OUT / f"form_{form}_{lang}.job.json"  # its settings, written here
+            job.parent.mkdir(parents=True, exist_ok=True)  # output/ may be new
+            job.write_text(json.dumps({**json.loads((ROOT / f"examples/job_full_{lang}.json").read_text(encoding="utf-8")), "out": f"form_{form}_{lang}", "form": form, "maxPages": 4}), encoding="utf-8")  # the example's job, in this form
+            builds.append((f"{form} {lang}", f"examples/sample_full_{lang}.json", str(job.relative_to(ROOT)), f"form_{form}_{lang}"))  # checked like the others
     for name, prof, job, out in builds:
         if "--no-build" not in sys.argv:
             rc, last = build(prof, job)
@@ -118,6 +133,22 @@ def main():
             ok(f"{name}: timeline figure drawn", (OUT / "_figures" / f"{out}_timeline.png").exists())
             ok(f"{name}: ledger notes stay out", "원장 메모" not in t and "example.com/news" not in t)
             continue
+        if name.split()[0] in ("compact", "table"):  # another form: its own parts, and what it leaves out
+            form, edition = name.split()  # which form, which edition
+            profile = json.loads((ROOT / prof).read_text(encoding="utf-8"))  # the example
+            flat = re.sub(r"\s+", " ", t)  # the text on one line
+            for r in profile["roles"]:  # every employer
+                ok(f"{name}: shows {r['org']}", r["org"] in flat)  # nothing dropped: the document check holds its projects too
+            words = {"ko": ("보유기술", "학력사항", "기타사항", "상세경력사항"), "en": ("Technical Skills", "Education", "Credentials", "Professional Experience")}[edition]  # the parts every form prints
+            for w in words:  # each part
+                ok(f"{name}: has '{w}'", w in flat)  # by its heading
+            if form == "compact":  # one column
+                ok(f"{name}: no table, no picture", docx_media(docx) == 0 and b"<w:tbl>" not in zipfile.ZipFile(docx).read("word/document.xml"), f"{docx_media(docx)} pictures")  # what a program reads best
+                ok(f"{name}: no overview cards", ("지향 직무" if edition == "ko" else "Target role").lower() not in flat.lower())  # left to the detailed form
+            else:  # tables
+                ok(f"{name}: has its title", ("이력서" if edition == "ko" else "Resume") in flat.replace(" ", ""))  # the document's name, spaced out in Korean
+                ok(f"{name}: tables are there", b"<w:tbl>" in zipfile.ZipFile(docx).read("word/document.xml"))  # as the form says
+            continue  # the deck is checked once, under the detailed form
         words = {"ko": ["총경력", "재직", "(승인 재설계)", "(주문 이벤트, 조회 캐시)", "기타사항", "발표", "행사 이름은 가상의 예제 값", "자기소개", "지원 동기", "공과대학"],
                  "en": ["total", "Tenure", "(Authorization redesign)", "(Order events, Lookup cache)", "Credentials", "Talks", "Event names are example values", "About Me", "Motivation", "College of Engineering"]}[name]
         for w in words:

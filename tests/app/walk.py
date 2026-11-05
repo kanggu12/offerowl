@@ -333,6 +333,18 @@ def main() -> int:  # 0 only when nothing was found
             w.wait("task('figures:' + edition().id).state && task('figures:' + edition().id).state !== 'running'", 90)  # the stand-in answers at once
             w.settle(800)  # the band goes
             w.shoot("documents_deck_drawn")  # the deck's tab once its figures are in the draft
+
+            # ---- the choices of form, look and colour, in the inspector's tab
+            w.api("/api/v1/settings", {"deck_style": "clean"})  # the light deck
+            page.evaluate("UI.tab = 'theme'; render()"); w.wait("document.querySelector('.deckframe iframe')", 30); w.settle(800)  # its slides, and the tab
+            w.shoot("theme_light_deck", drawer=True)  # six colours, three forms, two looks
+            w.api("/api/v1/settings", {"form": "compact", "deck_style": "classic"})  # one column
+            page.evaluate("UI.doc = 'resume'; UI.mode = 'live'; render()"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'", 30); w.settle(800)  # the canvas in that form
+            w.shoot("resume_one_column", drawer=True)  # its head and its parts
+            w.api("/api/v1/settings", {"form": "table"})  # tables
+            page.evaluate("render()"); w.settle(1200)  # drawn again
+            w.shoot("resume_tables", drawer=True)  # its head and its parts
+            w.api("/api/v1/settings", {"form": "detailed"})  # as it was
             browser.close()  # the browser ends before the panel
     finally:  # always, even after a failure
         srv.terminate()  # the panel stops

@@ -238,6 +238,17 @@ def run(args) -> int:
         # the deck's tab: its slides as they will print, drawn by the Node.js this app carries
         live = api.get(f"/api/v1/jobs/{jq}/deck/ko", timeout=120)  # the page the canvas's frame shows
         check("the live deck has its slides", live.get("slides") == 6 and "file://" not in live.get("html", ""), str({k: v for k, v in live.items() if k != "html"})[:200])
+        api.post("/api/v1/settings", {"form": "table", "deck_style": "clean"})  # another form and the light deck, typeset by this app's own Node.js and the browser
+        api.post("/api/v1/jobs/build", {"job": job, "lang": "ko", "theme": "wine", "maxPages": 3, "cover": False})  # made again
+        other = api.wait(f"build:{job}", 300)  # until it ends
+        check("the table form and the light deck in wine are made", other.get("state") == "done" and (other.get("result") or {}).get("issues") == 0, json.dumps(other, ensure_ascii=False)[:300])
+        api.post("/api/v1/settings", {"form": "compact", "deck_style": "classic"})  # one column
+        api.post("/api/v1/jobs/build", {"job": job, "lang": "ko", "theme": "navy", "maxPages": 3, "cover": False})  # made again
+        other = api.wait(f"build:{job}", 300)  # until it ends
+        check("the one-column form is made", other.get("state") == "done" and (other.get("result") or {}).get("issues") == 0, json.dumps(other, ensure_ascii=False)[:300])
+        api.post("/api/v1/settings", {"form": "detailed"})  # as it was
+        api.post("/api/v1/jobs/build", {"job": job, "lang": "ko", "theme": "navy", "maxPages": 3, "cover": False})  # for what follows
+        api.wait(f"build:{job}", 300)  # until it ends
         plain = api.get(f"/api/v1/jobs/{jq}/files/ko/resume.txt", raw=True).decode("utf-8")  # the words for a job site that reads a file by itself
         check("the plain resume has the name and a project", "한서윤" in plain and "Kafka" in plain, plain[:120])
         for name in ("resume.pdf", "deck.pdf"):

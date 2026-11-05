@@ -170,7 +170,8 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
   without evidence).
 - **Fit**: the score, counts and gaps of the job in view, "See every line" and "Tailor all three".
 - **Style**: the document language, the page limit, what tailoring makes (the cover letter, the PDFs) and the template.
-- **Theme**: the resume's colour (navy, teal, grey), and the app's light, dark or automatic look.
+- **Theme**: the resume's form (detailed, one column, tables), the deck's look (classic, light), the colour of both (navy, teal, grey, wine, forest, slate), and the
+  app's light, dark or automatic look.
 - **History**: every change, newest first. A click undoes it and everything after it.
 
 ### Everywhere

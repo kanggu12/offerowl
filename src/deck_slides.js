@@ -263,7 +263,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   // Names: the English edition puts the English name first, the Korean edition the Korean name
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
   const deck = new Deck({ title: P.name + " Portfolio", footer: N1 + "  " + (lang === "en" ? "Portfolio" : "포트폴리오"),   // the browser tab title and the footer line
-    theme: cfg.theme, lang,                          // a theme file can recolor the deck
+    theme: cfg.theme, lang, look: cfg.deckStyle,     // a theme file can recolor the deck, and the light deck changes its dark panels
     // The browser balances line ends, so a person's text leaves no one-word last lines.
     // A card head that wraps keeps its number badge on the first line (centered on the whole head it sat 9 px low, the probe's badge check)
     css: "p, li, .lede, .card p { text-wrap: pretty; } .card h3 { align-items: flex-start; } .card h3 .mk { margin-top: 1px; }" });

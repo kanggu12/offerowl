@@ -40,5 +40,44 @@
   "headText": "FFFFFF",
   "key": "EEF5F5",
   "acc": "1D5C63"
+ },
+ "wine": {
+  "nameFill": "5E2233",
+  "nameText": "FFFFFF",
+  "sec": "5E2233",
+  "rule": "E3CDD3",
+  "band": "F6EDEF",
+  "bandText": "5E2233",
+  "head": "5E2233",
+  "headText": "FFFFFF",
+  "key": "FAF4F5",
+  "acc": "5E2233",
+  "acc2": "9B3A54"
+ },
+ "forest": {
+  "nameFill": "1F4D3A",
+  "nameText": "FFFFFF",
+  "sec": "1F4D3A",
+  "rule": "C7DBD0",
+  "band": "EAF3EE",
+  "bandText": "1F4D3A",
+  "head": "1F4D3A",
+  "headText": "FFFFFF",
+  "key": "F3F8F5",
+  "acc": "1F4D3A",
+  "acc2": "2E7D5B"
+ },
+ "slate": {
+  "nameFill": "2F3B47",
+  "nameText": "FFFFFF",
+  "sec": "2F3B47",
+  "rule": "CFD6DD",
+  "band": "EEF1F4",
+  "bandText": "2F3B47",
+  "head": "2F3B47",
+  "headText": "FFFFFF",
+  "key": "F6F7F9",
+  "acc": "2F3B47",
+  "acc2": "4F6D8A"
  }
 }

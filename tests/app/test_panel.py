@@ -502,6 +502,33 @@ class TestKoreanTable(unittest.TestCase):
             self.assertEqual(sorted(set(re.findall(r"\{(\w+)", en))), sorted(set(re.findall(r"\{(\w+)", kr))), en)  # names the faulty entry
 
 
+class TestForms(PanelCase):
+    """The resume's form and the deck's look, chosen in the panel, reach the canvas and the typesetting."""
+
+    def test_a_form_reaches_the_canvas_and_the_edition(self):
+        self.post("/api/v1/example", {"lang": "ko"})  # the fictional person
+        self.wait_task("ingest")  # read
+        self.post("/api/v1/facts/keep-all", {})  # every fact kept
+        sections = lambda: [b.get("key") for b in self.get("/api/v1/documents/resume?lang=ko")["blocks"] if b["type"] == "section"]  # noqa: E731  the canvas's headings, in order
+        self.assertEqual(["overview", "career", "edu", "comp", "skills", "detail"], sections()[:6])  # the detailed form by default
+        self.post("/api/v1/settings", {"form": "compact"})  # one column
+        self.assertEqual(["detail", "skills", "edu"], sections()[:3])  # the work first, and no overview
+        self.assertNotIn("overview", sections())  # its cards stay out
+        self.assertNotIn("career", sections())  # and its table
+        blocks = self.get("/api/v1/documents/resume?lang=ko")["blocks"]  # the blocks
+        self.assertEqual("headline", blocks[0]["type"])  # what the person does still leads
+        self.post("/api/v1/settings", {"form": "table"})  # tables
+        self.assertEqual(["edu", "career"], sections()[:2])  # as the standard form asks
+        self.post("/api/v1/settings", {"form": "nothing we print", "deck_style": "clean"})  # a stale page's value, and a look
+        self.assertEqual("table", self.get("/api/v1/state")["settings"]["form"])  # the odd value is ignored
+        self.post("/api/v1/settings", {"form": "compact"})  # back to one column
+        api = self.srv.RequestHandlerClass.panel  # the running API
+        out = api.tasks.edition_inputs("-general", "ko")  # what the typesetting reads
+        job = json.loads((out / "job.json").read_text(encoding="utf-8"))  # its settings
+        self.assertEqual(("compact", "clean"), (job["form"], job["deckStyle"]))  # both reach it
+        self.post("/api/v1/settings", {"form": "detailed", "deck_style": "classic"})  # as it was, for the class
+
+
 class TestBackup(PanelCase):
     """The whole workspace as one file: out, in again, and refused when it is not a backup."""
 

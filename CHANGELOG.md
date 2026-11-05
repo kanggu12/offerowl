@@ -12,6 +12,7 @@ cover letter and an interview kit from them.
 - **Documents:** resume in Korean and English (DOCX, PDF, and plain words for job sites), deck with a library of figures drawn from data and a cover drafted from the
   evidence, cover letter, interview kit with a question map, dialogue scripts that use the resume's English names, audits, search, spoken
   practice and cue cards.
+- **Forms:** the resume in three forms (detailed, one column, tables), the deck in two looks, six colour sets for both.
 - **Checks:** quotes checked on import; numbers, names, tools and claim strength checked before a document comes out; page, overflow and
   slide checks; a search eval and card checks for the kit.
 - **AI backends:** Claude Code and Codex through your own sign-in, a local OpenAI-compatible server, or none.

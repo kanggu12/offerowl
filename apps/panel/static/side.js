@@ -113,12 +113,19 @@ function inspStyle() {                                                          
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.cover, onchange: (e) => setDoc("cover", e.target.checked, "offerowl-cover") }), h("span", { class: "track" }), t("The cover letter")),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.typeset, disabled: !!S.engine || null, onchange: (e) => setDoc("typeset", e.target.checked, "offerowl-typeset") }), h("span", { class: "track" }), t("The PDFs too")),
       S.engine ? h("p", { class: "hint", text: errorInfo(S.engine).msg }) : null),
-    h("div", { class: "ins-sec" }, h("h3", { text: t("Template") }), h("p", { class: "hint", text: t("Classic: the one resume form there is now. More are planned.") })),
     docLang() === "en" && S.profile_lang === "ko" && !S.english ? band("needs_translation") : null];
 }
 function inspTheme() {                                                              // the resume's colour pack
-  const packs = [["navy", "Navy", "#1B2E4B"], ["teal", "Teal", "#1D5C63"], ["mono", "Grey", "#E4E4E4"]];  // src/themes.json's packs and their name band colour
-  return [h("div", { class: "ins-sec" }, h("h3", { text: t("Colour of the resume") }),
+  const packs = [["navy", "Navy", "#1B2E4B"], ["teal", "Teal", "#1D5C63"], ["mono", "Grey", "#E4E4E4"], ["wine", "Wine", "#5E2233"], ["forest", "Forest", "#1F4D3A"], ["slate", "Slate", "#2F3B47"]];  // src/themes.json's packs and their name band colour
+  const set = S.settings || {};                                                     // the saved form and look
+  const choice = (key, now, list) => h("div", { class: "seg" }, list.map(([k, w]) => h("button", { "aria-pressed": now === k ? "true" : "false", onclick: () => act("/api/v1/settings", { [key]: k }), text: t(w) })));  // one of a few
+  return [h("div", { class: "ins-sec" }, h("h3", { text: t("Form of the resume") }),
+    choice("form", set.form || "detailed", [["detailed", "Detailed"], ["compact", "One column"], ["table", "Tables"]]),
+    h("p", { class: "hint", text: t({ detailed: "A career description with an overview, for readers who look closely.", compact: "One column with no table or figure: short, and read well by a job site's program.", table: "Tables like a standard Korean application form, then the work in detail." }[set.form || "detailed"]) })),
+    h("div", { class: "ins-sec" }, h("h3", { text: t("Look of the deck") }),
+      choice("deck_style", set.deck_style || "classic", [["classic", "Classic"], ["clean", "Light"]]),
+      h("p", { class: "hint", text: t("Make the PDFs again to see a new form or look in the typeset pages.") })),
+    h("div", { class: "ins-sec" }, h("h3", { text: t("Colour of the resume and the deck") }),
     h("div", { class: "swatches" }, packs.map(([k, w, c]) => h("button", { class: "swatch", "aria-pressed": UI.theme === k ? "true" : "false", onclick: () => setDoc("theme", k, "offerowl-doctheme") },
       h("i", { style: `background:${c}`, "aria-hidden": "true" }), t(w)))),
     h("p", { class: "hint", text: t("One accent colour for headings and the name band; the text stays dark grey on white, as printed.") })),

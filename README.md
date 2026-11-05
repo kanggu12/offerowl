@@ -147,6 +147,11 @@ offerowl panel --open
 
 <sub>Typeset from the fictional person in `examples/`, with no edits to the pages.</sub>
 
+The resume comes in three forms from the same facts: a detailed career description, one column for job sites that read a file, and tables like a
+standard Korean application. The deck comes in two looks, and both take any of six colour sets. You choose in the panel, and nothing is written again.
+
+<img alt="The same fictional resume in the detailed form, the one-column form and the table form, and the deck's cover in its classic look in navy and its light look in wine" src="docs/assets/forms.png">
+
 | Document | Formats | Checked by |
 |:---|:---|:---|
 | **Resume**, Korean and English | DOCX, PDF, and a plain one-column DOCX and text for job sites that read a file | fact check, claim strength, page fill, line ends, overflow |
@@ -226,7 +231,7 @@ in a column means at least one of its tools does it; the words say which.</sub>
 | Spoken practice | timer, transcript, your facts | text, role play | no | record and feedback, in Reactive Resume | yes, and more of it |
 | Help during a live interview | no | no | no | no | yes, in Final Round AI |
 | Finds and scores jobs for you | no, by design | yes | some | search, in Reactive Resume | no |
-| Resume templates | 1 form, 3 colour sets | a few | 10 to 12 | 9 to 18 | no |
+| Resume templates | 3 forms, 6 colour sets | a few | 10 to 12 | 9 to 18 | no |
 | Your Claude Code or Codex sign-in | yes | yes | yes | as a plugin or skill | no |
 | A local model | yes | yes | yes | yes, in Reactive Resume | no |
 | Useful with no AI at all | yes | the job scan | some parts | yes | no |

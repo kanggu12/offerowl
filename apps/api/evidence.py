@@ -510,7 +510,7 @@ class Resume:
 
     def section(self, key: str) -> None:
         """A section heading in the document's language with its faint English label."""
-        self.blocks.append({"type": "section", "title": WORDS[self.lang][key], "en": EN_LABEL.get(key, "")})  # one heading
+        self.blocks.append({"type": "section", "key": key, "title": WORDS[self.lang][key], "en": EN_LABEL.get(key, "")})  # one heading
 
     def lang_list(self, v) -> list:
         """A list field that may be written per language, in the document's language (Korean as the fallback)."""

@@ -8,8 +8,8 @@ What is there, and what comes next. Plans change, and this page follows them. To
 | Area | State |
 |:---|:---|
 | Reading files, fact candidates with checked quotes, review | Works, with OCR for scanned files |
-| Resume in Korean and English, DOCX and PDF, and in plain words for job sites | Works; one form, three colour sets |
-| Portfolio deck, 16:9, with a library of figures drawn from data | Works |
+| Resume in Korean and English, DOCX and PDF, and in plain words for job sites | Works; three forms, six colour sets |
+| Portfolio deck, 16:9, with a library of figures drawn from data | Works; two looks, six colour sets |
 | Cover letter from the posting's duties | Works |
 | Interview kit: question map, scripts, audits, search, practice, cue cards | Works |
 | Panel: first run, three panes, the resume written from your facts, evidence on click, editing on the canvas, job fit, tracker | Works; measured in 32 states at 3 window sizes, light and dark, Korean and English |
@@ -22,7 +22,6 @@ What is there, and what comes next. Plans change, and this page follows them. To
 ## Next
 
 **Documents**
-- More resume forms and deck themes.
 - Figures from numbers: on a real profile of 21 printed projects the drafting step drew zoned architectures, before-and-after, pipelines
   and four bars, and no racks or other measured charts (metric, columns, trend), even when the prompt asks for measured views first. A person
   draws those where the evidence has the numbers.

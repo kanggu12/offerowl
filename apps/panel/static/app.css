@@ -88,6 +88,15 @@
 .sheet .pno { position: absolute; bottom: 18px; right: 56px; font-size: 10px; color: #6b6b6b; }
 
 /* the printed resume, mirrored from src/resume_form.js (its colours come from the theme: --c-* set per sheet) */
+body[data-form="compact"] .r-head { display: block; background: none; }  /* one column: the name and one contact line, as it prints */
+body[data-form="compact"] .r-name { background: none; color: var(--ink, inherit); padding: 0 0 4px 0; }
+body[data-form="compact"] .r-contacts { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 0 0 6px 0; }
+body[data-form="compact"] .r-contacts b { display: none; }
+body[data-form="compact"] .r-table thead { display: none; }  /* its lists print as lines, not as tables */
+body[data-form="compact"] .r-table td, body[data-form="compact"] .r-table td.k { background: none; border: 0; padding: 1px 6px 1px 0; }
+body[data-form="table"] .r-head { display: block; background: none; }  /* tables: the name and its rows */
+body[data-form="table"] .r-name { background: var(--c-band); color: inherit; padding: 8px 12px; }
+body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .r-head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); background: var(--c-band); border-radius: 2px; }
 .r-name { background: var(--c-name); color: var(--c-name-ink); padding: 18px 20px; display: grid; gap: 2px; align-content: center; }
 .r-name .n { font-size: 26px; font-weight: 800; letter-spacing: -.01em; } .r-name .n small { font-size: 13px; font-weight: 600; margin-left: 8px; }

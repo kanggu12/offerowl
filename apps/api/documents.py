@@ -15,6 +15,9 @@ from .facts import FACT_FILES, text_of  # the files a fact change touches, plain
 from .workspace import read_json, write_json  # files
 
 DOC_LANGS = ("ko", "en")  # the editions
+# The canvas's parts for each form, in the order src/resume_form.js prints them (the detailed form takes them all, as they come)
+FORM_PARTS = {"compact": ("top", "detail", "skills", "edu", "other"),
+              "table": ("edu", "career", "other", "skills", "detail", "about", "motivation")}
 SID = re.compile(r"^[a-z][a-z0-9_.]{0,80}$")  # a sentence id as the model writes them
 
 
@@ -40,6 +43,20 @@ def drawn(tasks, prof: dict, lang: str, job: str | None) -> dict:
             "live": current if stale else None}  # compared sentence by sentence only when it changed
 
 
+def for_form(blocks: list, form: str) -> list:
+    """The canvas's blocks in the order a form prints them, without the parts it leaves out."""
+    order = FORM_PARTS.get(form)  # what this form prints
+    if not order:  # the detailed form
+        return blocks  # as they are
+    groups, now = {"top": []}, "top"  # the blocks by part; what comes before the first heading is the top
+    for b in blocks:  # in the model's order
+        if b.get("type") == "section":  # a heading starts a part
+            now = b.get("key") or "other"  # a list of the profile has no key of its own
+            groups.setdefault(now, [])  # its place
+        groups[now].append(b)  # with its heading
+    return [b for part in order for b in groups.get(part, [])]  # in the form's order
+
+
 def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None) -> dict:
     """The resume model for the canvas (resume.schema.json), or {"kind": "resume", "missing": [...]} when it cannot be
     drawn yet: no facts kept, or the English profile missing."""
@@ -53,6 +70,8 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
     R = E.Resume(w["prof"], lang, theme, evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the model's inputs
                  edits=facts.edits(), locks=w["locks"], details=facts.details(), plan=plan, job=job, translated=translated, draft=w["draft"], live=w["live"])
     out = R.build()  # blocks, sentences, counts
+    out["form"] = tasks.look()["form"]  # the form chosen in the panel
+    out["blocks"] = for_form(out["blocks"], out["form"])  # shown as it will print
     out["draft"] = D.summary(tasks, w["owner"], bool(w["live"]), job) if w["draft"] else None  # who wrote it, when, and whether the facts moved on
     out["missing"] = problems(facts.profile())  # a name, an email, one role
     out["profile_lang"] = tasks.profile_lang()  # the language the profile itself is written in

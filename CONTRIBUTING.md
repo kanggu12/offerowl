@@ -8,14 +8,14 @@ fictional people, and the panel runs in a headless browser. This page takes you 
 - [Set up](#set-up)
 - [Run the tests](#run-the-tests)
 - [Make a change](#make-a-change)
-- [Recipes](#recipes): a colour set, a figure, a check, an AI backend, a language, a decision model
+- [Recipes](#recipes): a colour set, a resume form, a figure, a check, an AI backend, a language, a decision model
 - [Report a bug](#report-a-bug)
 
 ## Ways to help
 
 - **Try it on your own material.** The most useful report says where a real resume, a posting or a language made Offerowl stumble, with
   the personal parts taken out or replaced by a fictional example.
-- **More forms and themes.** There is one resume form and three colour sets today, and people need more.
+- **More forms and themes.** There are three resume forms, two deck looks and six colour sets today, and people need more.
 - **More figures for the deck.** The library draws common shapes. A figure a project needs that it cannot draw is worth an issue.
 - **Translations.** English and Korean today ([add a language](#add-a-language)).
 - **A local model that writes well.** Results for a model on the measured sets, in Korean or English, help others choose.
@@ -129,6 +129,14 @@ defects, not bad design.
 3. Build it: `OFFEROWL_THEME=<name> ./offerowl build examples/sample_full_en.json examples/job_full_en.json`, and look at both documents.
 
 The resume stays in one accent colour with dark grey text, so it prints well.
+
+### Add a resume form
+
+A form is a list of parts in print order: `FORMS` in `src/resume_form.js`. A new form reuses the parts there, and any new part draws with `src/layout.js`.
+
+1. Add it to `FORMS`, and name it in `FORMS` of `apps/api/tasks.py`, in `FORM_PARTS` of `apps/api/documents.py` and in `inspTheme` of `apps/panel/static/side.js`.
+2. Add it to the loop in `tests/parts/run.py`, which builds it in both languages with the document check. Every project the resume prints must appear.
+3. Build it and look at it: set `"form"` in a job file, then `./offerowl build examples/sample_full_en.json <job file>`.
 
 ### Add a figure to the deck
 

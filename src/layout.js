@@ -584,6 +584,18 @@ function fline(main, org, date, keep) {
     ],
   });
 }
+// A heading line of the one-column form: bold name, its details, a date at the right edge. Kept with what follows
+function frow(main, sub, right) {
+  return new Paragraph({
+    spacing: { before: 110, after: 20, line: 240 }, keepNext: true,
+    tabStops: [{ type: TabStopType.RIGHT, position: RTAB }],
+    children: [
+      run(main, { bold: true, size: 20, color: INK }),
+      ...(sub ? [run("   " + sub, { size: 17, color: BODY })] : []),
+      ...(right ? [run("\t" + right, { size: 16, color: GREY })] : []),
+    ],
+  });
+}
 // Sub-heading above a table
 function tcap(text) {
   return new Paragraph({
@@ -670,6 +682,6 @@ function render(ch, outPath) {
 }
 
 module.exports = {
-  INK, GREY, CONTENT_W, run, p, render, prose, fsec, fband, fsub, fbul, focusRows, ftable, tcap, fimage, fline,
+  INK, GREY, CONTENT_W, run, p, render, prose, fsec, fband, fsub, fbul, focusRows, ftable, tcap, fimage, fline, frow,
   fcards, fquote, setFont, fheader, fhighlights, setTheme, accent2, setLangKo, setFooterLabel, setFooterName,
 };

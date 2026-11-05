@@ -35,7 +35,9 @@ from .workspace import Workspace, read_json, today, write_json  # noqa: E402  fi
 log = logging.getLogger("offerowl.panel")  # the panel's log
 INTERVIEW_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the interview kit's own port (docs/APP.md); tests pick a free one
 INTERVIEW_URL = f"http://127.0.0.1:{INTERVIEW_PORT}/"  # the interview kit's own server
-THEMES = ("navy", "teal", "mono")  # src/themes.json's packs
+THEMES = ("navy", "teal", "mono", "wine", "forest", "slate")  # src/themes.json's packs
+FORMS = ("detailed", "compact", "table")  # the resume's forms (src/resume_form.js)
+DECK_STYLES = ("classic", "clean")  # the deck's looks (src/portfolio/style_clean.css)
 LANGS = ("ko", "en")  # the editions
 FIGURE_CALLS = 6  # model calls one round of figures may take; projects share a call when there are many
 
@@ -516,6 +518,11 @@ class Tasks:
         """Where a job's edition in one language is kept."""
         return self.ws.job_dir(job_id) / "resume" / lang  # jobs/<job>/resume/<lang>/
 
+    def look(self) -> dict:
+        """The form and the deck's look chosen in the panel, as job.json names them."""
+        s = self.card.settings_fn()  # the saved choices
+        return {"form": s.get("form") if s.get("form") in FORMS else FORMS[0], "deckStyle": s.get("deck_style") if s.get("deck_style") in DECK_STYLES else DECK_STYLES[0]}  # the first of each is the default
+
     def _build(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, write_cover: bool = False) -> None:
         """The PDFs of an edition. It typesets what is there: only tailoring (write_cover) asks the agent for a new letter."""
         import resume  # src/resume.py: the existing pipeline
@@ -542,7 +549,7 @@ class Tasks:
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
         name = "owl_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang  # the engine's output name
-        cfg = {"out": name, "lang": lang, "theme": theme, "maxPages": max_pages, "style": "default",  # what resume_form.js and deck_slides.js read
+        cfg = {"out": name, "lang": lang, "theme": theme, "maxPages": max_pages, "style": "default", **self.look(),  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)
@@ -582,7 +589,7 @@ class Tasks:
         if with_cover and self.cover_available():  # the letter needs its own step text
             self._set(key, step="writing_cover" if write_cover else "typesetting_cover")  # the step the page shows
         cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
-        info = {"lang": lang, "theme": theme, "pages": pages, "slides": slides, "issues": issues, "notes": notes,  # what the inspector and the canvas show
+        info = {"lang": lang, "theme": theme, **self.look(), "pages": pages, "slides": slides, "issues": issues, "notes": notes,  # what the inspector and the canvas show
                 "at": time.strftime("%Y-%m-%d %H:%M"), "profile": file_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile (stale editions are marked)
                 "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id)}  # what the panel shows; the draft it was made from
         write_json(out_dir / "build.json", info)  # kept with the edition
@@ -624,7 +631,7 @@ class Tasks:
         if src is None:  # no English profile of this profile yet
             return {"missing": "needs_translation"}  # the page offers to translate
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting's order and focus, as the PDFs use them
-        cfg = {"lang": lang, "theme": theme if theme in THEMES else "navy", "style": "default",  # what deck_slides.js reads
+        cfg = {"lang": lang, "theme": theme if theme in THEMES else "navy", "style": "default", **self.look(),  # what deck_slides.js reads
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # the job's own
         from . import drafts as D  # where a draft is kept
         _, owner = D.load(self, job_id)  # the job's own draft, else the general edition's
@@ -865,7 +872,7 @@ class Tasks:
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
         name = "owl_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang  # the engine's output name
-        cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": "default",  # what resume_form.js and deck_slides.js read
+        cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": "default", **self.look(),  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)

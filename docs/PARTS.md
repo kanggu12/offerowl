@@ -15,6 +15,14 @@ names, periods, tenure or logos. It reads two shapes of `resume-profile/0.1`:
 Any text field may be a language pair `{ "ko": ..., "en": ... }`. A pair without the build language stops the build and names the
 field. An explicit `null` in a pair means the field has no text in that language.
 
+### Resume forms (`src/resume_form.js`, job setting `form`)
+
+| Form | In the panel | Prints |
+|:---|:---|:---|
+| `detailed` | Detailed | the header, overview, career summary, education, competencies, skills, experience, other lists, about me, motivation |
+| `compact` | One column | the name and one contact line, headline and intro, experience, skills, education and other lists, with no table, figure or logo |
+| `table` | Tables | a personal table, then education, career, other lists, service and skills as tables, then experience, about me and motivation |
+
 ### Resume parts (`src/resume_form.js`)
 
 | Part | Profile fields | Job fields |

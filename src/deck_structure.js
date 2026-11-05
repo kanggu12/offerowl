@@ -185,7 +185,7 @@ function journey(stations) {
   const n = stations.length;
   if (!n) return "";
   const shade = i => (n === 1 ? 1 : i / (n - 1));                       // 0 oldest, 1 newest
-  const col = t => `rgb(${[[169, 195, 228], [27, 46, 75]].reduce((a, c, k) => a.map((v, j) => Math.round(v + (c[j] - v) * (k ? t : 0))), [169, 195, 228]).join(",")})`;   // light blue to navy
+  const col = t => `color-mix(in srgb, var(--navy) ${Math.round(t * 100)}%, var(--b3))`;   // the colour set's pale step to its dark one
   const cells = stations.map((s, i) => `<div style="display:flex; flex-direction:column; align-items:center; text-align:center; min-width:0">` +
     `<div style="font-size:11.5px; font-weight:700; color:var(--blue); letter-spacing:0.6px; height:16px">${esc(s.phase || "")}</div>` +
     `<div style="font-size:11.5px; font-weight:700; color:var(--g500); margin-top:4px">${esc(s.years || "")}</div>` +
@@ -198,7 +198,7 @@ function journey(stations) {
   // The line joins the first and the last dot (it runs between the centers of the outer columns, behind the dots)
   const inset = 50 / n;
   return `<div class="journey" style="position:relative"><div style="position:absolute; left:${inset}%; right:${inset}%; top:47px; height:3px; ` +
-    `background:linear-gradient(90deg, ${col(0)}, ${col(1)}); border-radius:2px"></div>` +
+    `background:linear-gradient(90deg, var(--b3), var(--navy)); border-radius:2px"></div>` +
     `<div style="display:grid; grid-template-columns:repeat(${n}, minmax(0, 1fr)); column-gap:12px">${cells}</div></div>`;
 }
 

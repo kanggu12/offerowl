@@ -201,15 +201,33 @@ function themeFileCss(name) {
     `--b2:${tint(acc, 0.3)};--b3:${tint(acc, 0.55)};--b4:${tint(acc, 0.8)};--paper:${tint(deepC, 0.95)};}`;
 }
 
+// The figures and badges are drawn in the navy family (draw.js). Another colour set maps that family to its own tones, so a figure never
+// stays navy on a wine deck; the category colours and the greys stay as they are
+function themeMap(name) {
+  if (!name || (name === "navy" && !process.env.OFFEROWL_THEME_FILE)) return null;   // navy needs nothing
+  const { C } = require("./draw");                   // the family as the figures use it
+  const t = require("../theme_load").theme(name);    // the colour set
+  const mix = (hex, k) => "#" + [0, 2, 4].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, "0")).join("").toUpperCase();   // toward white
+  const lum = hex => [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)).reduce((a, c, i) => a + c * [0.299, 0.587, 0.114][i], 0);   // how light
+  const deep = [t.nameFill, t.sec, t.acc].find(x => x && lum(x) < 140) || "1F1F1F";   // as themeFileCss picks it
+  const acc0 = t.acc2 || t.acc, acc = lum(acc0) < 170 ? acc0 : deep;   // and the accent
+  const to = { navy: "#" + deep, n2: mix(deep, 0.15), n3: mix(deep, 0.3), blue: "#" + acc, b1: mix(acc, 0.1), b2: mix(acc, 0.3), b3: mix(acc, 0.55), b4: mix(acc, 0.8), b5: mix(acc, 0.9),
+               band: "#" + t.band, key: "#" + t.key, rule: "#" + t.rule };   // tone by tone
+  const map = { "#DCE6F3": mix(acc, 0.85), "#E3E8EF": mix(deep, 0.88) };   // two pale tones the figures name directly
+  for (const [k, v] of Object.entries(to)) if (C[k]) map[C[k].toUpperCase()] = v;   // the family's own hex values
+  return map;
+}
+
 class Deck {
-  // theme: name of a color set. lang: 'ko' (the default) or 'en'. css: CSS to append.
-  constructor({ title, footer, theme, lang, css }) { this.title = title; this.footer = footer; this.slides = []; this.theme = theme; this.lang = lang || "ko"; this.css = css || ""; }
+  // theme: name of a color set. lang: 'ko' (the default) or 'en'. css: CSS to append. look: "clean" for the light deck.
+  constructor({ title, footer, theme, lang, css, look }) { this.look = look; this.title = title; this.footer = footer; this.slides = []; this.theme = theme; this.lang = lang || "ko"; this.css = css || ""; }
   // meta.company: the company section a slide belongs to (the length check counts by it). meta.part: the contents group.
   add(meta, ...parts) { this.slides.push({ meta, html: parts.join("") }); return this.slides.length; }
   render(outPath) {
     // The English edition appends theme_en.css (body text size and letter spacing). The Korean HTML is not affected.
     const css = fs.readFileSync(path.join(__dirname, "theme.css"), "utf8") +
       (this.lang === "en" ? fs.readFileSync(path.join(__dirname, "theme_en.css"), "utf8") : "") +
+      (this.look === "clean" ? fs.readFileSync(path.join(__dirname, "style_clean.css"), "utf8") : "") +   // the light deck's colours, over the same parts
       (BL.on ? BLIND_CSS(this.lang) : "") + themeFileCss(this.theme) + this.css;
     const n = this.slides.length;
     let body = this.slides.map((s, i) =>
@@ -221,6 +239,8 @@ class Deck {
     // The blind edition (OFFEROWL_BLIND=1) masks matching text run by run (src/blind.json: customer names and the like). Attributes
     // inside tags (picture paths, links) are left alone.
     if (BL.on) body = blindHtml(body);
+    const tones = themeMap(this.theme);              // another colour set's tones for what is drawn in the navy family
+    if (tones) body = body.replace(/#[0-9a-fA-F]{6}\b/g, m => tones[m.toUpperCase()] || m);   // every colour in the slides, by its value
     const html = `<!doctype html><html lang="${this.lang}"><head><meta charset="utf-8"><title>${esc(this.title)}</title>` +
       `<style>${css}</style><script>if (location.search.indexOf("prose") >= 0) document.documentElement.classList.add("prose-only")</script>` +
       `</head><body>${body}<pre id="probe-out"></pre><script>window.GLYPHS = ${JSON.stringify(glyphsOf(body))};</script>${BL.on ? `<script>${BLIND_JS}</script>` : ""}<script>${PROBE}</script></body></html>`;

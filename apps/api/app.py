@@ -17,7 +17,7 @@ from pathlib import Path  # paths
 
 from .agent import BACKENDS, AgentCard  # the agent card
 from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
-from .tasks import THEMES, Tasks, file_hash  # long tasks
+from .tasks import DECK_STYLES, FORMS, THEMES, Tasks, file_hash  # long tasks
 from .workspace import STAGES, Workspace, read_json, today, write_json, write_text  # files and undo
 
 log = logging.getLogger("offerowl.api")  # the panel's log
@@ -110,6 +110,10 @@ class Api:
             s["backend"] = choice  # the agent the tasks will call
             self.start.pop("backend", None)  # from here on the choice wins over what was named at the start
             self.card.at = 0.0  # look again with the new choice
+        if req.get("form") in FORMS:  # only a form the resume has
+            s["form"] = req["form"]  # kept for the next build
+        if req.get("deck_style") in DECK_STYLES:  # only a look the deck has
+            s["deck_style"] = req["deck_style"]  # kept for the next build
         for k in ("llm_url", "llm_model"):  # the local model server's address and model
             if isinstance(req.get(k), str):  # a missing or odd value leaves it as it was
                 s[k] = req[k].strip()[:300]  # trimmed and bounded

@@ -77,9 +77,9 @@ function paneKey(name) {                                                        
   const base = [LANG, document.documentElement.dataset.theme, document.documentElement.dataset.themeChoice, UI.offline, rev()];   // shared by all panes
   if (name === "bar") return JSON.stringify([...base, S.job, S.undo, UI.menu, S.settings, S.agent && S.agent.found, (S.jobs || []).map((j) => [j.id, j.company, j.role])]);
   if (name === "nav") return JSON.stringify([...base, UI.view, S.facts.counts, (S.jobs || []).length, S.due, S.agent]);
-  if (name === "insp") return JSON.stringify([...base, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, UI.maxPages, UI.cover, UI.typeset, S.job,
+  if (name === "insp") return JSON.stringify([...base, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, task("regen:" + UI.sel)]);
-  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.jobOpen, UI.adding, UI.trackMode,
+  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.jobOpen, UI.adding, UI.trackMode,
     UI.docsVer, S.materials, S.engine, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.agent.state]);
 }
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed
