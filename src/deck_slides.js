@@ -314,7 +314,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     `<div class="rest">${S.deckHeadline || S.headline ? `<p class="headline"${headFit(String(S.deckHeadline || S.headline), lang)}>${h.rich(String(S.deckHeadline || S.headline).replace(/\n/g, " "))}</p>` : ""}` +
     (S.intro && typeof S.intro === "string" ? lede(S.intro) : "") +   // the intro as a lede, when it is plain text
     // The path strip, the timeline image, or the drawn timeline
-    (path_ || (tlPng ? `<figure class="fig natural"><div class="frame bare"><img src="file://${tlPng}" alt="" style="width:100%"></div></figure>` : tlSvg ? h.fig(tlSvg, { bare: true, natural: true }) : "")) +
+    (path_ || (tlPng ? `<figure class="fig natural"><div class="frame bare"><img src="file://${esc(tlPng)}" alt="" style="width:100%"></div></figure>` : tlSvg ? h.fig(tlSvg, { bare: true, natural: true }) : "")) +
     // Narrow cover cards drop the yellow highlight (it broke across two lines); the project slides keep it
     h.grid(focus.length === 4 ? "cols-4" : "cols-3", "flex:none", ...focus.map(([t, b]) =>
       `<div class="card dom"><div><h3><span>${h.rich(t)}</span></h3><p>${h.rich(String(b).replace(/==/g, ""))}</p></div></div>`)) + `</div>`);   // card heads and texts, highlight marks removed; h3 is a flex box, so the span keeps a hyphenated word in its line
@@ -437,7 +437,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     deck.add({ part: W.overview, rail: rail(3) },    // the career slide, page 3
       eyebrow(h.sec(L.ov, "OVERVIEW"), "OVERVIEW"), S.glance ? lede(S.glance) : "",   // title, eyebrow and the glance lede
       // The flat timeline image, else the drawn one
-      tlg ? `<figure class="fig natural" style="flex:none"><div class="frame bare"><img src="file://${tlg}" alt="" style="width:100%"></div></figure>` : (tlSvg ? h.fig(tlSvg, { bare: true, natural: true, style: "flex:none" }) : ""),
+      tlg ? `<figure class="fig natural" style="flex:none"><div class="frame bare"><img src="file://${esc(tlg)}" alt="" style="width:100%"></div></figure>` : (tlSvg ? h.fig(tlSvg, { bare: true, natural: true, style: "flex:none" }) : ""),
       h.grid("split-55", "",                         // layers on the left, highlight cards on the right
         // The layer figure with its caption, else an empty cell
         lsvg ? h.fig(lsvg, { bare: true, cap: lang === "en" ? "**Layers** with the projects behind each" : "**계층** 계층마다 그 일을 한 자리" }) : "<div></div>",

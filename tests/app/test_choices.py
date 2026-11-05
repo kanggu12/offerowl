@@ -8,6 +8,7 @@ import shutil  # temporary folders
 import sys  # the import path
 import tempfile  # a data folder per test
 import threading  # the page in the background
+import time  # a shell's time limit
 import unittest  # the runner
 from unittest import mock  # stand-ins for the CLIs and the steps of the letter
 
@@ -286,6 +287,35 @@ class LongFormTests(Base):
         self.assertEqual([], a.facts.profile()["sections"])  # the section goes with it
 
 
+class AgentCardTests(unittest.TestCase):
+    """The card follows a sign-in made from the panel without a restart, and a warning or an odd address does not stop it."""
+
+    def test_a_finished_sign_in_is_seen(self):
+        state = {"signed_in": False}  # as the CLI answers
+        with mock.patch.object(agentmod, "claude_status", side_effect=lambda: {"installed": True, "signed_in": state["signed_in"], "email": "a@example.com"}), \
+                mock.patch.object(agentmod, "codex_status", return_value={"installed": False}), mock.patch.object(agentmod, "local_status", return_value={"installed": False}):  # no real CLI
+            card = agentmod.AgentCard(lambda: {"backend": "claude-code"})  # the card
+            card.refresh(force=True)  # the first look
+            self.assertEqual("signed_out", card.card()["state"])  # not yet
+            card.login_proc = mock.Mock()  # a sign-in started from the panel
+            card.login_proc.poll.return_value = None  # still in the browser
+            self.assertTrue(card.card()["signing_in"])  # the page polls fast meanwhile
+            state["signed_in"] = True  # the person finishes it
+            card.login_proc.poll.return_value = 0  # and the CLI ends
+            card.card()  # the page's next poll starts a new look
+            end = time.time() + 5  # it runs behind the answer
+            while time.time() < end and card.card()["state"] != "ready":  # as the page polls
+                time.sleep(0.05)  # a moment
+            self.assertEqual("ready", card.card()["state"])  # no restart needed
+
+    def test_a_warning_after_the_answer_still_reads(self):
+        with mock.patch.object(agentmod, "cli", return_value="/x/claude"), mock.patch.object(agentmod, "run_cli", return_value=(0, 'note: new version\n{"loggedIn": true, "email": "a@example.com"}\nwarning: slow disk {x}')):  # as a CLI may print
+            self.assertTrue(agentmod.claude_status()["signed_in"])  # signed in
+
+    def test_a_typed_address_that_cannot_be_asked_is_not_answering(self):
+        self.assertFalse(agentmod.local_status("http://127.0.0.1:notaport", "m")["signed_in"])  # no exception that would leave the card checking
+
+
 class DesktopDataFolderTests(unittest.TestCase):
     """The server starts in the app's own folder, so a relative data folder must reach it as a full path."""
 
@@ -313,13 +343,25 @@ class DesktopDataFolderTests(unittest.TestCase):
             shell.write_text(f'#!/bin/sh\necho "welcome back"\nexport PATH="{home}/tools:$PATH"\nshift\nexec /bin/sh -c "$@"\n', encoding="utf-8")  # it adds a folder
             shell.chmod(0o755)  # a program
             env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "SHELL": str(shell)}  # what Finder hands over
-            path = app.widen_path(env).split(os.pathsep)  # widened
+            with mock.patch.object(app.sys, "stdin", None):  # no terminal, as from Finder
+                path = app.widen_path(env).split(os.pathsep)  # widened
             self.assertEqual(["/usr/bin", "/bin"], path[:2])  # what this start was given stays first
             self.assertIn(str(home / "tools"), path)  # the login shell's folder, past its greeting
             self.assertIn(str(home / ".local" / "bin"), path)  # the installer's folder
             self.assertNotIn(str(home / ".bun" / "bin"), path)  # a folder that is not there is not added
             quiet = {"HOME": str(home), "PATH": "/usr/bin", "SHELL": str(home / "no-such-shell")}  # a shell that cannot start
-            self.assertIn(str(home / ".local" / "bin"), app.widen_path(quiet).split(os.pathsep))  # the usual folders still count
+            with mock.patch.object(app.sys, "stdin", None):  # no terminal, as from Finder
+                self.assertIn(str(home / ".local" / "bin"), app.widen_path(quiet).split(os.pathsep))  # the usual folders still count
+            slow = home / "slow"  # a shell whose start-up files never end, and leave a job holding its output
+            slow.write_text("#!/bin/sh\n(sleep 30) &\nsleep 30\n", encoding="utf-8")  # as a broken rc file does
+            slow.chmod(0o755)  # a program
+            started = time.time()  # the limit is five seconds
+            self.assertEqual("", app.login_path({"HOME": str(home), "PATH": "/usr/bin:/bin", "SHELL": str(slow)}))  # no answer
+            self.assertLess(time.time() - started, 8)  # and the app starts anyway
+            tty = mock.Mock()  # a terminal on stdin: PATH is the shell's already
+            tty.isatty.return_value = True  # as when started from a terminal
+            with mock.patch.object(app.sys, "stdin", tty), mock.patch.object(app, "login_path", side_effect=AssertionError("asked")):  # no shell is started
+                app.widen_path({"HOME": str(home), "PATH": "/usr/bin"})  # an interactive shell there could stop this program
 
 
 if __name__ == "__main__":  # run as a script

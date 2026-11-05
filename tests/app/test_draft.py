@@ -173,6 +173,22 @@ class Draft(unittest.TestCase):
         self.c.api.tasks._cover(GENERAL, "ko", out, render=False)  # a letter on its own, as tailoring writes it
         self.assertFalse(planted.exists())  # gone with the rest
 
+    def test_words_that_look_like_a_path_stay_words_on_a_slide(self):
+        from apps.api.tasks import live_html  # the page for the frame
+        secret = self.tmp / "secret.png"  # a picture's name, outside where pictures come from
+        secret.write_bytes(b"not for the page")  # its bytes
+        spaced = self.tmp / "with space"  # a folder a person may have
+        spaced.mkdir()  # there
+        (spaced / "logo.png").write_bytes(b"logo bytes")  # a picture in it
+        page = (f'<head></head><p>see file://{secret} and file:///etc/hostname</p><img src="file://{spaced}/logo.png">'  # text, and a picture the page asks for
+                f'<img src="file://{secret}"><img src="file:///etc/hostname"><script>alert(1)</script>')  # pictures it must not read
+        out = live_html(page, (spaced,))  # the frame's page
+        self.assertIn(f"see file://{secret} and file:///etc/hostname", out)  # the words stay words
+        self.assertIn("data:image/png;base64,bG9nbyBieXRlcw==", out)  # the picture from an allowed folder, spaces and all
+        self.assertNotIn("bm90IGZvciB0aGUgcGFnZQ==", out)  # a file from elsewhere is not read
+        self.assertEqual(2, out.count('src=""'))  # and draws nothing
+        self.assertNotIn("<script", out)  # the frame runs nothing
+
     def test_the_deck_is_shown_as_it_will_print_without_a_pdf(self):
         d = self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")  # the facts' deck, before anything is written
         self.assertEqual(d["slides"], d["html"].count('<section class="slide'))  # the count the frame sizes itself by

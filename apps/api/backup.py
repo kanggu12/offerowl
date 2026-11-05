@@ -9,6 +9,7 @@ from __future__ import annotations
 import io  # the file in memory
 import json  # the mark inside the file
 import os  # the process id in a working name
+import re  # names a backup may hold
 import shutil  # the working folder
 import stat  # a link in a zip
 import time  # the kept folder's name
@@ -19,7 +20,18 @@ from .workspace import Workspace  # the layout
 
 MARK = "offerowl-backup.json"  # the entry that says what this file is
 MAX_UNPACKED = 4_000_000_000  # bytes a backup may unpack to: a real workspace is tens of megabytes, a planted zip may be far more
-SKIP = {"live"}  # working folders with nothing to keep
+MAX_ENTRIES = 200_000  # entries a backup may hold, for the same reason
+ODD_NAME = re.compile(r'[<>"|?*:\\\x00-\x1f]')  # never in a name the workspace writes; a path with one of these could break out of a page or of the folder
+PASSING = re.compile(r"\.\d+\.\d+\.tmp$")  # a write in progress (workspace.tmp_name)
+
+
+def _kept(rel: Path) -> bool:
+    """Is this file of the workspace part of a backup? Not the undo steps, which hold whole files under names they choose, not a
+    job's working folder, and not a write in progress."""
+    parts = rel.parts  # its folders and name
+    if parts[0] == ".history" or (parts[0] == "jobs" and len(parts) > 2 and parts[2] == "live"):  # undo steps, and jobs/<job>/live
+        return False  # nothing to keep
+    return not PASSING.search(rel.name)  # a person's own notes.tmp stays
 
 
 def write(ws: Workspace, version: int = 1) -> bytes:
@@ -29,7 +41,7 @@ def write(ws: Workspace, version: int = 1) -> bytes:
         z.writestr(MARK, json.dumps({"app": "offerowl", "backup": version, "at": time.strftime("%Y-%m-%d %H:%M")}))  # what this file is
         for f in sorted(p for p in ws.root.rglob("*") if p.is_file()):  # every file, in a fixed order
             rel = f.relative_to(ws.root)  # its name in the zip
-            if not SKIP.intersection(rel.parts) and not f.name.endswith(".tmp"):  # nothing passing through
+            if _kept(rel):  # what a person would want back
                 z.write(f, rel.as_posix())  # kept
     return out.getvalue()  # the file
 
@@ -38,10 +50,12 @@ def _checked(z: zipfile.ZipFile) -> None:
     """Refuse a file that is not a backup, or one that could write outside the folder it is unpacked in."""
     if MARK not in z.namelist():  # any other zip
         raise ValueError("not_a_backup")  # the page says so
+    if len(z.infolist()) > MAX_ENTRIES:  # far more files than any workspace holds
+        raise ValueError("too_large")  # the page says so
     total = 0  # what it unpacks to
     for info in z.infolist():  # every entry
         name = PurePosixPath(info.filename)  # as written in the file
-        if name.is_absolute() or ".." in name.parts or "\\" in info.filename or ":" in info.filename:  # outside the folder, on any system
+        if name.is_absolute() or ".." in name.parts or ODD_NAME.search(info.filename):  # outside the folder on any system, or a name that could break out of a page
             raise ValueError("not_a_backup")  # nothing of it is written
         if stat.S_ISLNK(info.external_attr >> 16):  # a link could point anywhere
             raise ValueError("not_a_backup")  # the same answer
@@ -56,25 +70,38 @@ def restore(ws: Workspace, data: bytes) -> str:
         z = zipfile.ZipFile(io.BytesIO(data))  # read from memory
     except zipfile.BadZipFile as exc:  # not a zip at all
         raise ValueError("not_a_backup") from exc  # the page says so
+    root = ws.root  # the workspace's folder
+    new = root.with_name(f"{root.name}.restoring-{os.getpid()}")  # beside it, on the same disk, so the swap is one rename
+    kept = root.with_name(f"{root.name}-before-restore-{time.strftime('%Y%m%d-%H%M%S')}")  # never deleted: the person may want it back
     with z:  # closed in every case
         _checked(z)  # before anything is written
-        root = ws.root  # the workspace's folder
-        new = root.with_name(f"{root.name}.restoring-{os.getpid()}")  # beside it, on the same disk, so the swap is one rename
         shutil.rmtree(new, ignore_errors=True)  # what a stopped restore left
         try:
             z.extractall(new)  # the names were checked above
             (new / MARK).unlink()  # the mark is not part of a workspace
             if not (new / "profile").is_dir():  # a mark without a workspace behind it
                 raise ValueError("not_a_backup")  # the current files stay as they are
-            kept = root.with_name(f"{root.name}-before-restore-{time.strftime('%Y%m%d-%H%M%S')}")  # never deleted: the person may want it back
+            shutil.rmtree(new / ".history", ignore_errors=True)  # undo steps name files of the workspace they came from: a backup carries none
+            Workspace(new)  # the layout, for a backup made before a folder was added: a file where a folder belongs stops here
             with ws.lock:  # no write lands between the two renames
                 root.rename(kept)  # the workspace as it was, aside
-                new.rename(root)  # the backup in its place
-        except OSError as exc:  # a full disk, a file held open
-            if not root.exists() and "kept" in locals() and kept.exists():  # stopped between the two renames
-                kept.rename(root)  # back as it was
+                try:
+                    new.rename(root)  # the backup in its place
+                except OSError:  # the second rename failed
+                    if root.is_dir() and not any(root.iterdir()):  # something made an empty folder in the gap
+                        root.rmdir()  # it holds nothing
+                    kept.rename(root)  # back as it was
+                    raise  # and said
+        except OSError as exc:  # a full disk, a file held open, a file where a folder belongs
             raise ValueError("restore_failed") from exc  # the page says it could not
         finally:
             shutil.rmtree(new, ignore_errors=True)  # nothing left of the working folder
-    Workspace(root)  # the layout again, for a backup made before a folder was added
     return kept.name  # for the page to say
+
+
+def take_back(ws: Workspace, kept: str) -> None:
+    """The workspace as it was, in place of a restored one the panel cannot read. The restored files go: they came from the backup."""
+    aside = ws.root.with_name(kept)  # the folder restore() named
+    with ws.lock:  # no write lands in between
+        shutil.rmtree(ws.root)  # the file the person still has
+        aside.rename(ws.root)  # back

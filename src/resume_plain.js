@@ -8,9 +8,9 @@ const { Document, HeadingLevel, Packer, Paragraph, TextRun } = require("docx"); 
 const G = require("./profile_loader");             // one profile loader for every document
 
 // The headings in the edition's language
-const WORDS = { ko: { competencies: "핵심 역량", work: "경력", education: "학력", service: "병역", skills: "보유 기술", about: "자기소개", motivation: "지원 동기" },
-                en: { competencies: "Core competencies", work: "Experience", education: "Education", service: "Military service", skills: "Skills", about: "About me", motivation: "Motivation" } };
-const plain = s => String(s == null ? "" : s).replace(/==|\*\*/g, "").replace(/\s+/g, " ").trim();   // a text without its marks, on one line
+const WORDS = { ko: { overview: "개요", highlights: "대표 프로젝트", competencies: "핵심 역량", work: "경력", education: "학력", service: "병역", skills: "보유 기술", about: "자기소개", motivation: "지원 동기" },
+                en: { overview: "Overview", highlights: "Selected projects", competencies: "Core competencies", work: "Experience", education: "Education", service: "Military service", skills: "Skills", about: "About me", motivation: "Motivation" } };
+const plain = s => (Array.isArray(s) ? s.map(plain).filter(Boolean).join(" ") : String(s == null ? "" : s).replace(/==|\*\*/g, "").replace(/\s+/g, " ").trim());   // a text, or its paragraphs, without marks, on one line
 const cell = c => plain(c && typeof c === "object" ? c.t : c);     // a table cell is a text, or an object that holds one
 const joined = (...parts) => parts.map(plain).filter(Boolean).join(" | ");   // what is there, on one line
 // A summary's sentences, one per line: a reader of a file keeps a bullet's words together
@@ -27,6 +27,7 @@ function bodyLines(s) {
     else if (b.table) for (const r of b.table.rows || []) out.push(["bullet", joined(...r.map(cell))]);   // its table's rows
     else out.push(["bullet", plain(b.item || "")]);   // one line
   }
+  if (s.note) out.push(["text", plain(s.note)]);   // a note under a list
   return out.filter(([, t]) => t);                 // nothing empty
 }
 
@@ -43,13 +44,29 @@ function linesOf(prof, cfg = {}) {
   out.push(["text", joined(P.phone, P.email, P.location, ...(P.links || []).map(l => (Array.isArray(l) ? l[1] : l)))]);   // the contacts, as text a reader can find
   if (S.headline) out.push(["text", plain(S.headline)]);   // what the person does
   if (S.intro) out.push(["text", plain(S.intro)]);   // who the person is
-  if ((prof.competencies || []).length) {          // core competencies
+  const cards = S.cards || [];                     // the overview cards: [label, text]
+  if (cards.length) {                              // what the person seeks and has
+    out.push(["head", W.overview]);                // their heading
+    for (const c of cards) out.push(["bullet", `${plain(c[0])}: ${plain(c[1])}`]);   // label and text
+  }
+  const lights = S.highlights || [];               // the selected projects: { title, where, rows: [[label, text]] }
+  if (lights.length) {                             // the ones the top of the resume names
+    out.push(["head", W.highlights]);              // their heading
+    for (const h of lights) {                      // each one
+      out.push(["sub", joined(h.title, h.where)]);   // its name and place
+      for (const r of h.rows || []) out.push(["bullet", `${plain(r[0])}: ${joined(r[1], r[2])}`]);   // problem, what was done, result
+    }
+  }
+  const weak = cfg.competencyWeak || [], drop = cfg.competencyDrop || [];   // the job's two layers, as on the typeset resume
+  const comps = (prof.competencies || []).filter(c => !drop.includes(c.name));   // what stays
+  if (comps.length) {                              // core competencies
     out.push(["head", W.competencies]);            // their heading
-    for (const c of prof.competencies) out.push(["bullet", `${plain(c.name)}: ${plain(c.text)}`]);   // name and text
+    for (const c of [...comps.filter(x => !weak.includes(x.name)), ...comps.filter(x => weak.includes(x.name))])   // the ones the job asks for first
+      out.push(["bullet", `${plain(c.name)}: ${plain(c.text)}${(c.evidence || []).length ? ` (${c.evidence.map(plain).join(", ")})` : ""}`]);   // name, text and the projects it rests on
   }
   out.push(["head", W.work]);                      // the work history, newest first
   for (const r of prof.roles) {                    // each job
-    out.push(["sub", joined(r.org, r.title, r.dept, r.place, r.period)]);   // what, where and when
+    out.push(["sub", joined(r.org, r.titleLong || r.title, r.dept, r.place, r.period + (r.tenure ? ` (${r.tenure})` : ""))]);   // what, where and when
     if (r.desc) out.push(["text", plain(r.desc)]);   // the company in a line
     for (const p of ordered((r.projects || []).filter(x => x.resume !== false))) {   // the projects the resume prints
       out.push(["text", joined(p.title, p.period)]);   // its name and dates
@@ -58,15 +75,18 @@ function linesOf(prof, cfg = {}) {
   }
   if ((prof.education || []).length) {             // education
     out.push(["head", W.education]);               // its heading
-    for (const e of prof.education) out.push(["bullet", joined(e.school, e.major, e.degree, e.period, e.note)]);   // a line per school
+    for (const e of prof.education) out.push(["bullet", joined(e.school, e.sub, e.major, e.majorSub, e.degree, e.period, e.note)]);   // a line per school
   }
   if (prof.service && prof.service.label) {        // military service, where it counts
     out.push(["head", W.service]);                 // its heading
-    out.push(["bullet", joined(prof.service.label, prof.service.place, prof.service.period)]);   // one line
+    const s = prof.service;                        // its label and dates
+    out.push(["bullet", joined(s.label, [s.start, s.end].filter(Boolean).join(" ~ "))]);   // one line
   }
   if ((prof.skills || []).length) {                // skills
     out.push(["head", W.skills]);                  // its heading
-    for (const s of prof.skills) out.push(["bullet", `${plain(s.category)}: ${(s.items || []).map(plain).join(", ")}`]);   // a category and its names
+    const focus = cfg.skillsFocus || [];           // the categories the job asks for come first, in its order
+    const rows = [...focus.map(f => prof.skills.find(s => s.category === f)).filter(Boolean), ...prof.skills.filter(s => !focus.includes(s.category))];   // then the rest
+    for (const s of rows) out.push(["bullet", `${plain(s.category)}: ${(s.items || []).map(plain).join(", ")}`]);   // a category and its names
   }
   for (const s of prof.sections || []) {           // the other sections
     if (!s.resume) continue;                       // the profile marks those that stay out of resumes
@@ -79,14 +99,15 @@ function linesOf(prof, cfg = {}) {
   }
   if ((prof.about || []).length) {                 // about me
     out.push(["head", W.about]);                   // its heading
-    for (const a of prof.about) {                  // [title, text]
-      out.push(["sub", plain(a[0])]);              // its title
-      out.push(["text", plain(a[1])]);             // its text
+    for (const a of prof.about) {                  // [title, text or paragraphs], or a boxed { quote, text }
+      out.push(["sub", plain(Array.isArray(a) ? a[0] : a.quote)]);   // its title
+      for (const b of [].concat(Array.isArray(a) ? a[1] : a.text)) out.push(["text", plain(b)]);   // each paragraph
     }
   }
-  if (prof.motivation) {                           // motivation
+  const motive = cfg.motivation || prof.motivation;   // the job's own first: it differs per application
+  if (motive) {                                    // motivation
     out.push(["head", W.motivation]);              // its heading
-    out.push(["text", plain(prof.motivation)]);    // its text
+    for (const b of [].concat(motive)) out.push(["text", plain(b)]);   // each paragraph
   }
   return out.filter(([, t]) => t);                 // nothing empty
 }

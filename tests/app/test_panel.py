@@ -554,6 +554,60 @@ class TestBackup(PanelCase):
         self.assertEqual(before, sorted(p.name for p in (self.tmp / "data").iterdir()))  # nothing changed
         self.assertFalse((self.tmp / "outside.txt").exists())  # nothing landed outside
 
+    def backup_of(self, entries):  # a planted file, with the mark and a profile folder
+        out = io.BytesIO()  # in memory
+        with zipfile.ZipFile(out, "w") as z:  # a zip
+            z.writestr("offerowl-backup.json", "{}")  # says it is a backup
+            for name, text in entries:  # and holds these
+                z.writestr(name, text)  # one entry
+        return out.getvalue()  # its bytes
+
+    def test_a_name_that_could_break_out_of_a_page_is_refused(self):
+        for name in ('jobs/x/"><script>.png', "profile/<b>.json", 'profile/a"b.json'):  # would reach a slide's HTML as a picture's path
+            self.assertEqual("not_a_backup", self.send_file(self.backup_of([("profile/profile.json", "{}"), (name, "x")]))[1].get("error"), name)  # refused
+
+    def test_a_backup_the_panel_cannot_read_leaves_the_files_as_they_were(self):
+        self.get("/api/v1/state")  # it answers now
+        before = (self.tmp / "data" / "workspace" / "prefs.json").is_file(), sorted(p.name for p in (self.tmp / "data" / "workspace").iterdir())  # the workspace as it is
+        for entries in ([("profile/profile.json", "{}"), ("jobs", "a file where a folder belongs")],  # stops at the layout
+                        [("profile/profile.json", "{}"), ("jobs/x/status.json", "{}")]):  # a job with no id: only reading it shows that
+            code, out = self.send_file(self.backup_of(entries))  # sent
+            self.assertEqual(400, code, out)  # refused
+            self.assertIn(out.get("error"), ("not_a_backup", "restore_failed"))  # said why
+            self.assertEqual(200, urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/v1/state", timeout=20).status)  # the panel still answers
+            self.assertEqual(before, ((self.tmp / "data" / "workspace" / "prefs.json").is_file(), sorted(p.name for p in (self.tmp / "data" / "workspace").iterdir())))  # and its files are back
+
+    def test_a_backup_holds_a_person_s_files_and_not_the_undo_steps(self):
+        ws = self.tmp / "data" / "workspace"  # the workspace
+        (ws / "jobs" / "live").mkdir(parents=True, exist_ok=True)  # a job at a company called Live
+        (ws / "jobs" / "live" / "status.keep").write_text("kept", encoding="utf-8")  # one of its files
+        (ws / "sources" / "notes.tmp").write_text("kept", encoding="utf-8")  # a person's own file with that ending
+        (ws / ".history" / "1.json").write_text("{}", encoding="utf-8")  # an undo step
+        (ws / "sources" / "x.1.2.tmp").write_text("passing", encoding="utf-8")  # a write in progress
+        (ws / "jobs" / "live" / "live").mkdir(exist_ok=True)  # the live deck's working folder
+        (ws / "jobs" / "live" / "live" / "w.json").write_text("{}", encoding="utf-8")  # a file in it
+        with zipfile.ZipFile(io.BytesIO(self.raw_get("/api/v1/workspace/backup")[1])) as z:  # the file a browser saves
+            names = set(z.namelist())  # what it holds
+        self.assertLessEqual({"jobs/live/status.keep", "sources/notes.tmp"}, names)  # the person's
+        self.assertFalse({"jobs/live/live/w.json", "sources/x.1.2.tmp", ".history/1.json"} & names)  # and nothing passing through
+        for f in (ws / "jobs" / "live" / "live" / "w.json", ws / "jobs" / "live" / "status.keep", ws / "sources" / "x.1.2.tmp", ws / "sources" / "notes.tmp", ws / ".history" / "1.json"):  # the class shares this workspace
+            f.unlink()  # as it was
+        (ws / "jobs" / "live" / "live").rmdir()  # empty now
+        (ws / "jobs" / "live").rmdir()  # and this
+
+    def test_undo_and_materials_stay_inside_the_workspace(self):
+        from apps.api.workspace import Workspace  # the class itself
+        root = self.tmp / "planted" / "workspace"  # a workspace with a sibling that shares its name's start
+        ws = Workspace(root)  # made
+        other = root.with_name("workspace-other")  # the sibling
+        other.mkdir()  # there
+        (other / "secret.txt").write_text("keep", encoding="utf-8")  # a file in it
+        (root / ".history" / "00001.json").write_text(json.dumps({"label": {}, "files": {"../workspace-other/secret.txt": None, "../workspace-other/new.txt": "x"}}), encoding="utf-8")  # a planted step
+        ws.undo()  # it runs
+        self.assertTrue((other / "secret.txt").is_file())  # nothing deleted there
+        self.assertFalse((other / "new.txt").exists())  # nothing written there
+        self.assertEqual(root / "sources" / "passwd", ws.material_path({"file": "/etc/passwd"}))  # a planted record reads inside sources/
+
     def test_another_site_cannot_send_one(self):
         self.assertEqual(403, self.send_file(b"x", origin="https://evil.example")[0])  # refused before the body is read
 

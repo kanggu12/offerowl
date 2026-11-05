@@ -31,6 +31,21 @@ function ok(name, good, detail = "") {                                   // one 
     ok(`${lang}: real headings`, /w:pStyle w:val="Heading1"/.test(xml));   // what such a reader looks for
     ok(`${lang}: the same words as the text file`, printed.every(p => xml.includes(String(p.title).replace(/==|\*\*/g, "").replace(/&/g, "&amp;"))));
   }
+  const shaped = P.linesOf({ lang: "en", person: { name: "A", email: "a@example.com" }, summary: {}, roles: [], skills: [{ category: "Other", items: ["x"] }, { category: "Asked", items: ["y"] }],
+    competencies: [{ name: "Weak", text: "w", evidence: [] }, { name: "Gone", text: "g", evidence: [] }, { name: "Strong", text: "s", evidence: ["P"] }], education: [{ school: "S", sub: "Sub", major: "M", majorSub: "MS", period: "2000" }],
+    service: { label: "Army", start: "2001.01", end: "2002.01" }, sections: [{ resume: true, title: "T", items: ["i"], note: "A note" }],
+    about: [["Title", ["One.", "Two."]], { quote: "Boxed", text: "Box text" }], motivation: ["From the profile."] },
+  { competencyWeak: ["Weak"], competencyDrop: ["Gone"], skillsFocus: ["Asked"], motivation: ["For this job.", "And more."] }).map(l => l[1]);   // every other shape the profile can hold
+  const at = t => shaped.findIndex(x => x.includes(t));                  // where a word stands
+  ok("a job's strong competency comes first, with its projects", at("Strong: s (P)") >= 0 && at("Strong") < at("Weak"));
+  ok("a dropped competency is gone", at("Gone") < 0);
+  ok("a job's skills come first", at("Asked: y") < at("Other: x"));
+  ok("education has its second lines", shaped.includes("S | Sub | M | MS | 2000"), JSON.stringify(shaped));
+  ok("service has its dates", shaped.includes("Army | 2001.01 ~ 2002.01"));
+  ok("a section's note is there", at("A note") >= 0);
+  ok("about's paragraphs stay apart", shaped.includes("One.") && shaped.includes("Two.") && at("One.,") < 0);
+  ok("a boxed statement is there", shaped.includes("Boxed") && shaped.includes("Box text"));
+  ok("the job's motivation replaces the profile's", shaped.includes("For this job.") && shaped.includes("And more.") && at("From the profile") < 0);
   const order = [...G.load(path.join(__dirname, "..", "..", "examples", "sample_full_ko.json"), "ko", {}).roles[0].projects].reverse().map(p => p.id);   // a job's order, the other way round
   const prof = G.load(path.join(__dirname, "..", "..", "examples", "sample_full_ko.json"), "ko", { projectOrder: order });   // read for that job
   const titles = P.linesOf(prof, { projectOrder: order }).map(l => l[1]);   // its lines

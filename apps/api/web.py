@@ -21,7 +21,7 @@ from .routes import JSON, Router, dumps  # the API's table
 
 MAX_JSON = 2_000_000  # bytes of a JSON request
 MAX_UPLOAD = 60_000_000  # bytes of one uploaded file
-MAX_BACKUP = 2_000_000_000  # bytes of a workspace's backup, which holds every file and document
+MAX_BACKUP = 500_000_000  # bytes of a workspace's backup, which holds every file and document: a real one is tens of megabytes
 log = logging.getLogger("offerowl.api")  # the API's log
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")  # nothing loads from elsewhere, nothing frames the page

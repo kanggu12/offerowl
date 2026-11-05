@@ -43,7 +43,7 @@ function logoPlates(files) {
   return `<span class="logos">` + shown.map(f => {
     const [w, ht] = pngSize(f), asp = w / ht;               // aspect of the tile
     const hpx = Math.round(Math.max(14, Math.min(asp < 1.3 ? 28 : asp < 2.5 ? 30 : 26, Math.sqrt(1920 / asp))));   // the logo plate's height
-    return `<span class="lg"><img src="file://${f}" alt="" style="height:${hpx}px"></span>`;
+    return `<span class="lg"><img src="file://${esc(f)}" alt="" style="height:${hpx}px"></span>`;
   }).join("") + `</span>`;
 }
 
@@ -84,11 +84,11 @@ function chapterSlide(ch, lang) {
   const meta = [[W.role, ch.title], [W.period, ch.period], [W.place, ch.place], [W.clients, ch.clients]].filter(([, v]) => v)
     .map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join("");
   // The chapter's career timeline (this role dark), drawn by overview_figures.py; none when the resume build did not run
-  const timeline = ch.timeline ? `<figure class="fig natural chrome"><div class="frame bare"><img src="file://${ch.timeline}" alt="" style="width:100%"></div>` +
+  const timeline = ch.timeline ? `<figure class="fig natural chrome"><div class="frame bare"><img src="file://${esc(ch.timeline)}" alt="" style="width:100%"></div>` +
     `<figcaption><b>${esc(W.timeline)}</b> ${esc(W.timelineNote)}</figcaption></figure>` : "";
   // Left panel: logo, number, CHAPTER, name, English name (unless the name holds it), meta and lead
   return `<div class="cl">` +
-    (ch.logo ? `<div class="logo"><img src="file://${ch.logo}" alt=""></div>` : "") +
+    (ch.logo ? `<div class="logo"><img src="file://${esc(ch.logo)}" alt=""></div>` : "") +
     `<div class="no">${esc(ch.no)}</div><div class="kind">${W.chapter}</div><h1>${esc(ch.name)}</h1>` +
     (ch.enName && !String(ch.name).toLowerCase().includes(String(ch.enName).toLowerCase()) ? `<div class="enm">${esc(String(ch.enName).toUpperCase())}</div>` : "") +
     `<div class="meta">${meta}</div>` + (ch.lead ? `<div class="lead">${esc(ch.lead)}</div>` : "") + `</div>` +
@@ -191,7 +191,7 @@ function journey(stations) {
     `<div style="font-size:11.5px; font-weight:700; color:var(--g500); margin-top:4px">${esc(s.years || "")}</div>` +
     `<div style="width:14px; height:14px; border-radius:7px; background:${col(shade(i))}; margin:9px 0 10px 0; position:relative; z-index:1"></div>` +
     `<div style="display:flex; align-items:center; gap:7px; font-size:15px; font-weight:700; color:var(--ink2)">` +
-    (s.logo ? `<img src="file://${s.logo}" alt="" style="height:20px; width:20px">` : "") + `<span>${esc(s.name)}</span></div>` +
+    (s.logo ? `<img src="file://${esc(s.logo)}" alt="" style="height:20px; width:20px">` : "") + `<span>${esc(s.name)}</span></div>` +
     (s.title ? `<div style="font-size:11.5px; color:var(--blue); margin-top:4px">${esc(s.title)}</div>` : "") +
     (s.line ? `<div style="font-size:11.5px; color:var(--g900); margin-top:4px">${esc(s.line)}</div>` : "") +
     (s.key ? `<div style="font-size:11.5px; font-weight:700; color:var(--ink2); margin-top:4px">${esc(s.key)}</div>` : "") + `</div>`).join("");

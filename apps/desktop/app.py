@@ -447,16 +447,26 @@ AGENT_FOLDERS = (".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin", "
 
 def login_path(env: dict | None = None) -> str:
     """The PATH of the person's own login shell, or an empty text. Finder and a desktop menu start a program with a short PATH
-    that lacks the folders the person's shell adds, so Claude Code and Codex would look absent. Asked once, with a time limit,
-    with nothing to read from: a shell that waits for a key must not hold the start of the app."""
+    that lacks the folders the person's shell adds, so Claude Code and Codex would look absent. Asked once, with a time limit, in a
+    session of its own, so an interactive shell cannot take a terminal or stop this program, and writing to a file, so a job its
+    start-up files leave running cannot hold the answer."""
     env = os.environ if env is None else env  # tests pass their own
     shell = env.get("SHELL") or ("/bin/zsh" if sys.platform == "darwin" else "/bin/bash")  # the shell each system starts for a new user
     mark = "__offerowl_path__"  # what a shell's own greeting cannot be taken for
     try:  # -i reads the files people put their PATH in, -l the login ones
-        got = subprocess.run([shell, "-ilc", f'printf "%s%s" "{mark}" "$PATH"'], env=dict(env), stdin=subprocess.DEVNULL, capture_output=True,
-                             text=True, errors="replace", timeout=5).stdout
-    except (OSError, ValueError, subprocess.SubprocessError):  # no such shell, or one that never answers
-        return ""  # the short PATH and the usual folders are what there is
+        with tempfile.TemporaryFile() as out:  # read back once the shell has ended
+            proc = subprocess.Popen([shell, "-ilc", f'printf "%s%s" "{mark}" "$PATH"'], env=dict(env), stdin=subprocess.DEVNULL, stdout=out,  # nothing to read from
+                                    stderr=subprocess.DEVNULL, start_new_session=True)  # no terminal
+            try:
+                proc.wait(timeout=5)  # a slow start-up file costs this much at most
+            except subprocess.TimeoutExpired:  # it never answers
+                os.killpg(proc.pid, 9)  # the shell and what it started
+                proc.wait()  # gone
+                return ""  # the short PATH and the usual folders are what there is
+            out.seek(0)  # from the start
+            got = out.read().decode("utf-8", "replace")  # what it wrote
+    except (OSError, ValueError):  # no such shell
+        return ""  # the same
     return got.rpartition(mark)[2].strip() if mark in got else ""  # the words after the mark
 
 
@@ -468,7 +478,8 @@ def widen_path(env: dict | None = None) -> str:
         return env.get("PATH", "")  # as it is
     home = Path(env.get("HOME") or Path.home())  # the person's folder
     have = [p for p in env.get("PATH", "").split(os.pathsep) if p]  # what this start was given, first
-    more = login_path(env).split(os.pathsep) + [str(home / f) for f in AGENT_FOLDERS] + ["/opt/homebrew/bin", "/usr/local/bin"]  # the shell's, then the usual ones
+    started_in_a_terminal = bool(sys.stdin and sys.stdin.isatty())  # then PATH is the shell's already
+    more = ([] if started_in_a_terminal else login_path(env).split(os.pathsep)) + [str(home / f) for f in AGENT_FOLDERS] + ["/opt/homebrew/bin", "/usr/local/bin"]  # the shell's, then the usual ones
     for p in more:  # in that order
         if p and p not in have and os.path.isdir(p):  # new, and there
             have.append(p)  # after what was there, so a program this start chose stays first

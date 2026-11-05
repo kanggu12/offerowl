@@ -147,6 +147,14 @@ class DraftTests(unittest.TestCase):  # draft() with the stand-in
         self.assertEqual("Ansible 플레이북 검증", path["dasom"]["key"]["ko"])  # and what the role is known by
         self.assertEqual({"nara", "dasom"}, {k for k, v in path.items() if v})  # a role that is not in the profile has no station
         self.assertIn("role.nara.journey.line", linked)  # each part has its ids
+        strayed = copy.deepcopy(standin.DECK)  # a station that cites only another role's blocks
+        strayed["journey"][0]["ev"] = ["dasom-1#1"]  # Nara's words on Dasom's evidence
+        new2, _, _ = run_draft(style=W.load_style(None), **{"write-deck": strayed})  # drafted again
+        self.assertFalse(any(r.get("journey") for r in new2["roles"]))  # one station stands alone, so the cover keeps its timeline
+        edited = copy.deepcopy(new)  # a person's edit after the draft
+        next(r for r in edited["roles"] if r["key"] == "nara")["journey"]["key"]["en"] = "9000 nodes at OpenAI"  # a claim no evidence holds
+        res = W.check_profile(edited, W.load_style(None))  # the independent check
+        self.assertTrue(any(x["at"] == "role.nara.journey.key" for x in res["unlinked"] + res["facts"]), res["unlinked"][:3])  # it looks at the career path too
         lone = copy.deepcopy(standin.DECK)  # only one station: no path
         lone["journey"] = lone["journey"][:1]  # the first one
         new1, _, _ = run_draft(style=W.load_style(None), **{"write-deck": lone})  # drafted again

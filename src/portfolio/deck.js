@@ -116,7 +116,7 @@ function src(ref) {
   else if (kind === "logo") p = path.join(ROOT, "output", "_logos", "tile_" + rest + ".png");
   else throw new Error("unknown picture path kind: " + ref);
   if (!fs.existsSync(p)) throw new Error("picture not found: " + p);
-  return "file://" + p;
+  return "file://" + esc(p);                         // an attribute's text: a path with a quote stays a path
 }
 
 // Number circle on a card title. The baseline of HTML text snaps to whole pixels, so depending on the fractional position of the

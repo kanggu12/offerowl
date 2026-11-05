@@ -10,6 +10,7 @@ cached: the CLIs take a second or two to answer.
 """
 from __future__ import annotations
 
+import http.client  # a typed address that cannot be asked
 import json  # CLI output
 import os  # environment and home
 import re  # plan tier names
@@ -50,7 +51,7 @@ def claude_status() -> dict:
         return {"installed": False, "signed_in": False}  # not on this PC
     code, out = run_cli(path, ["auth", "status", "--json"])  # local state, no network
     try:
-        d = json.loads(out[out.index("{"):]) if "{" in out else {}  # the JSON part
+        d = json.JSONDecoder().raw_decode(out[out.index("{"):])[0] if "{" in out else {}  # the JSON part, whatever a warning says after it
     except ValueError:  # not JSON: shown as signed out
         d = {}  # unreadable: shown as not signed in
     return {"installed": True, "signed_in": bool(d.get("loggedIn")), "email": str(d.get("email") or ""),
@@ -76,7 +77,7 @@ def local_status(url: str, model: str) -> dict:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # local: no proxy
         with opener.open(base + "/v1/models", timeout=3) as r:  # the cheapest request every such server answers
             ok = r.status == 200  # only a plain OK counts
-    except OSError:  # refused, timed out or unreachable
+    except (OSError, ValueError, http.client.HTTPException):  # refused, timed out, unreachable, or an address no request can be made of
         ok = False  # not answering
     return {"installed": True, "signed_in": ok, "plan": model}
 
@@ -118,7 +119,12 @@ class AgentCard:
             return self.card()
 
     def card(self) -> dict:
-        """What the panel draws: the backend, its state and the account."""
+        """What the panel draws: the backend, its state and the account. It never waits for a CLI: when the last look is old, or a
+        sign-in has just ended, a new look starts behind it and the next state shows the result."""
+        if self.login_proc is not None and self.login_proc.poll() is not None:  # the sign-in started from the panel has ended
+            self.login_proc, self.at = None, 0.0  # look again
+        if time.time() - self.at > STATUS_EVERY and not self.lock.locked():  # old, and nobody is looking yet
+            threading.Thread(target=self.refresh, daemon=True, name="agent").start()  # behind this answer
         name = self.chosen(self.cache)  # the backend in use
         if name == "none" and (self.settings_fn().get("backend") or "auto") == "auto" and not self.cache.get("checking"):
             name = "claude-code"  # "auto" found no CLI: the default agent is shown as not installed, not as switched off

@@ -977,10 +977,13 @@ def stage_deck(dr: Draft, ask, items: list, posting: dict | None) -> dict:
         if isinstance(got.get(key), dict):  # written
             out[key] = dr.add(f"summary.{key}", "deck", got[key], limit_key="card")  # as long as a card
     known = {u.split(":", 1)[1] for u in roles if ":" in u} & printed  # the roles of the profile that print something
+    theirs = {x["key"]: {pid for _, pid, _ in x["projects"]} for x in roles_of(ctx.profile)}  # the projects of each role
     for c in [c for c in C.as_list(got.get("journey")) if isinstance(c, dict)]:  # one station per role
         rk = str(c.get("role") or "").strip()  # whose
         if rk not in known or any(x["role"] == rk for x in out["journey"]):  # a made-up role, or a second answer for one
             continue  # left out
+        if not any(e == f"role:{rk}" or e.split("#")[0] == rk or e.split("#")[0] in theirs.get(rk, ()) for e in ids_of(c)):  # the facts check reads the cited blocks: another role's would pass for this one
+            continue  # a station rests on its own role
         parts = {k: {**bilingual(c.get(k), dr.langs), "names": names_of(c.get(k)), "ev": ids_of(c)} for k in ("phase", "key")}  # the two pairs rest on the station's ids
         out["journey"].append({"role": rk, "phase": dr.add(f"role.{rk}.journey.phase", "short", parts["phase"], limit_key="phase"),  # the kind of work
                                "line": dr.add(f"role.{rk}.journey.line", "deck", c, limit_key="path"),  # what it was
@@ -1268,6 +1271,12 @@ def field_texts(profile: dict, lang: str) -> list:
         v = pick(S.get(key), lang)  # the language side
         if isinstance(v, str) and v.strip():  # only real text
             out.append((f"summary.{key}", v))  # keyed like its link
+    for ri, r in enumerate(C.as_list(profile.get("roles")), 1):  # the deck's career path
+        j = r.get("journey") if isinstance(r, dict) else None  # this role's station
+        for k in ("phase", "line", "key") if isinstance(j, dict) else ():  # its three parts
+            v = pick(j.get(k), lang)  # the language side
+            if isinstance(v, str) and v.strip():  # only real text
+                out.append((f"role.{role_key(r, ri)}.journey.{k}", v))  # keyed like its link
     comps = pick(profile.get("competencies"), lang) or []  # [{name, text, evidence}]
     for i, c in enumerate(c for c in (comps if isinstance(comps, list) else []) if isinstance(c, dict)):  # each competency, by position
         out.append((f"competencies.{i}.name", str(c.get("name") or "")))  # its name

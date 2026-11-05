@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64  # the live deck's pictures
 import hashlib  # build names and profile hashes
+import html as htmlmod  # a picture's path, escaped in its attribute
 import json  # files
 import logging  # the panel's log
 import mimetypes  # a picture's type, by its name
@@ -22,7 +23,6 @@ import subprocess  # previews and the interview kit
 import sys  # the engine on the import path
 import threading  # one thread per task
 import time  # task times
-import urllib.parse  # a picture's path in the deck's page
 import urllib.request  # is the interview kit up
 from pathlib import Path  # paths
 
@@ -104,18 +104,31 @@ def clean_reason(text: str) -> str:
     return re.sub(r"\s{2,}", " ", line).strip()[:200]  # one short line
 
 
-def live_html(html: str) -> str:
+LIVE_PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")  # what a slide shows
+LIVE_PICTURE_MAX = 20_000_000  # bytes of one: a page is sent whole
+
+
+def live_html(html: str, allowed: tuple = ()) -> str:
     """The deck's print page as a page for the canvas's frame: pictures in the page (a frame cannot read file:// paths, and no
-    path of this PC reaches the page), the fonts from the panel, no measuring script, and links that a click cannot follow."""
-    def picture(m):  # one picture path
-        p = m.group(1)  # as the writer wrote it
+    path of this PC reaches the page), the fonts from the panel, no measuring script, and links that a click cannot follow.
+    Only a picture the page itself asks for counts, from the engine's folders or `allowed`: words on a slide that look like a path stay words."""
+    roots = [ROOT.resolve(), *[Path(a).resolve() for a in allowed]]  # where a slide's pictures come from
+    def picture(m):  # one picture of the page
+        p = htmlmod.unescape(m.group(1))  # as the writer wrote it, escaped for an attribute
         for prefix, there in (("/work/", ROOT), ("/offerowl-assets/", Path(os.environ.get("OFFEROWL_ASSETS") or ROOT / "assets"))):  # the container's mounts
             if p.startswith(prefix):  # written in the container
                 p = str(there / p[len(prefix):])  # the same file here
-        f = Path(urllib.parse.unquote(p))  # the file
-        kind = mimetypes.guess_type(f.name)[0] or "image/png"  # by its extension
-        return f"data:{kind};base64,{base64.b64encode(f.read_bytes()).decode()}" if f.is_file() else ""  # a picture that is gone draws nothing
-    out = re.sub(r"file://([^\"')\s]+)", picture, html)  # every picture
+        f = Path(p)  # the file
+        try:
+            real = f.resolve()  # through any link
+            good = real.suffix.lower() in LIVE_PICTURES and any(real.is_relative_to(r) for r in roots) and real.is_file() and real.stat().st_size <= LIVE_PICTURE_MAX  # a picture, from where pictures are, of a size a page can hold
+        except OSError:  # a path this system cannot read
+            good = False  # not one
+        if not good:  # a picture that is gone, or anything else
+            return 'src=""'  # draws nothing
+        kind = mimetypes.guess_type(real.name)[0] or "image/png"  # by its extension
+        return f'src="data:{kind};base64,{base64.b64encode(real.read_bytes()).decode()}"'  # in the page
+    out = re.sub(r'src="file://([^"]*)"', picture, html)  # every picture, whole, spaces and all
     out = re.sub(r"""url\(["']?\.\./fonts/(Pretendard-[A-Za-z]+\.ttf)["']?\)""", r'url("/fonts/\1")', out)  # the panel serves the same fonts
     out = re.sub(r"<script\b[^>]*>.*?</script>", "", out, flags=re.S)  # the frame runs nothing
     out = out.replace('<pre id="probe-out"></pre>', "")  # nor needs the measurements' place
@@ -132,7 +145,7 @@ class Tasks:
         self.state_lock = threading.Lock()  # guards self.tasks (lock() is the submitted-copy action)
         self.tasks: dict[str, dict] = {}  # key -> {"state", "step", "error", "result", "t"}
         self.model_lock = threading.Lock()  # one model task at a time: the backend is set in the environment
-        self.render_lock = threading.Lock()  # one rendering at a time: it is the heavy part
+        self.render_lock = threading.RLock()  # one rendering at a time: it is the heavy part. Re-entrant: a failed build cleans up while it holds it
         self.live_lock = threading.Lock()  # one live deck at a time, which also makes a second request wait for the first one's answer
         self.live_decks: dict[tuple, dict] = {}  # (job, language, colours) -> the last live page and what it was made from
         self.standin = None  # the stand-in server, started when the stand-in backend is used
@@ -586,14 +599,16 @@ class Tasks:
         short = hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8]  # the name part the edition's outputs share
         out = ROOT / "output"  # the engine's folder
         names = (f"owl_{short}_{lang}", f"owl_cover_{short}_{lang}")  # the resume and deck's name, the letter's name
-        found = [f for n in names for pat in (f"{n}*", f"_figures/{n}_*", f"_inputs/{n}*") for f in out.glob(pat)]  # the PDFs, pictures and settings of this edition
+        found = [f for n in names for pat in (f"{n}*", f"_figures/{n}_*", f"_inputs/{n}*") for f in out.glob(pat) if "_live" not in f.name]  # the PDFs, pictures and settings of this edition; a live page cleans up after itself
+        found += out.glob("_fig/badge_*.png")  # a badge's file name holds the company's name in hex: a cache worth nothing next to that
         for src in (out_dir / "profile.json", out_dir / "job.json", out_dir / "cover" / "cover.json", out_dir / "cover" / "plan.json", out_dir / "cover" / "job.json"):  # the inputs staged for the container
             found.append(out / "_inputs" / (hashlib.sha1(str(src.resolve()).encode()).hexdigest()[:8] + "_" + src.name))  # named by the hash of their path
-        for f in found:  # each working copy
-            try:
-                f.unlink(missing_ok=True)  # gone
-            except OSError as exc:  # a file held open elsewhere: the next build tries again
-                log.info("working copy stays: %s", exc)  # for the log only
+        with self.render_lock:  # never under a build that is running: it would lose the files it is making
+            for f in found:  # each working copy
+                try:
+                    f.unlink(missing_ok=True)  # gone
+                except OSError as exc:  # a file held open elsewhere: the next build tries again
+                    log.info("working copy stays: %s", exc)  # for the log only
 
     def deck_live(self, job_id: str, lang: str, theme: str = "navy") -> dict:
         """The deck as it will print, as one page for the canvas's frame: {"html", "slides"}, or {"missing": code} when it cannot be
@@ -639,14 +654,17 @@ class Tasks:
         try:
             page = resume.deck_page(str(folder / "profile.json"), str(folder / "job.json"))  # the HTML
             html = page.read_text(encoding="utf-8")  # as the browser would print it
-            return {"html": live_html(html), "slides": html.count('<section class="slide')}  # for the frame
+            return {"html": live_html(html, (self.ws.root,)), "slides": html.count('<section class="slide')}  # for the frame
         except SystemExit as exc:  # the deck's writer stopped: bad data names its project
             text = str(exc)  # its output
             log.warning("live deck of %s failed: %s", job_id, text[-3000:])  # in full, for the log only
             return {"missing": "build_failed", "detail": clean_reason(text)}  # the cleaned reason, never a path
         finally:  # a person's words do not stay in the engine's folder
             for f in [*engine.glob(f"{name}*"), *engine.glob(f"_figures/{name}_*"), *engine.glob(f"_inputs/{name}*"), *inputs]:  # the working copies, by name
-                f.unlink(missing_ok=True)  # gone
+                try:
+                    f.unlink(missing_ok=True)  # gone
+                except OSError as exc:  # a file held open elsewhere: the next page tries again
+                    log.info("working copy stays: %s", exc)  # for the log only
             shutil.rmtree(self.ws.job_dir(job_id) / "live", ignore_errors=True)  # and the working folder
 
     def draft_stamp(self, job_id: str) -> str:

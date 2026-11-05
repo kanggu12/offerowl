@@ -42,7 +42,7 @@ async function restoreBackup(file) {                                            
   if (!file || !confirm(t("Replace your files with this backup? The ones you have now stay in a folder beside them."))) return;  // nothing is sent without that
   const r = await fetch("/api/v1/workspace/restore", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(file.name) } });  // the raw file
   const j = await r.json().catch(() => ({}));                                       // a refusal answers with its reason
-  if (r.ok) { location.reload(); return; }                                          // the page reads the restored files
+  if (r.ok) { alert(t("Restored. The files you had are in the folder {name}, beside your workspace.", { name: j.kept })); location.reload(); return; }  // where the old files are, then the page reads the restored ones
   toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup." }[j.error] || "The backup could not be restored."));  // why, in words
 }
 function openAgentMenu() { UI.menu = true; render(); window.scrollTo({ top: 0 }); }  // the agent choice lives in the menu

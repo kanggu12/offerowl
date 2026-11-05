@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib  # cache keys
 import json  # the example profile
+import logging  # what a refused backup held
 import os  # environment
 import sys  # paths
 import threading  # the agent card's first look
@@ -19,6 +20,7 @@ from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the p
 from .tasks import THEMES, Tasks, file_hash  # long tasks
 from .workspace import STAGES, Workspace, read_json, today, write_json, write_text  # files and undo
 
+log = logging.getLogger("offerowl.api")  # the panel's log
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person the first run can try
 EXAMPLE_EN = ROOT / "examples" / "sample_full_en.json"  # the same person, written in English, for someone using the panel in English
@@ -57,6 +59,7 @@ class Api:
         self.tasks = Tasks(self.ws, self.facts, self.card)  # long tasks
         self._fit_cache: dict = {}  # (job, posting hash, profile hash) -> fit
         self._fit_lock = threading.Lock()  # the page's polls and a write may ask for the same fit at once
+        self._restoring = threading.Lock()  # one restore at a time
         threading.Thread(target=self.card.refresh, kwargs={"force": True}, daemon=True, name="agent").start()  # first look
 
     # ------------------------------------------------------------------ settings
@@ -70,12 +73,23 @@ class Api:
     def restore(self, data: bytes) -> dict:
         """A backup in the workspace's place, when no task is writing to it. Returns the name of the folder that keeps the old one."""
         from . import backup  # only when asked
-        if any(t.get("state") == "running" for t in self.tasks.state().values()):  # a task would write into a folder that has moved
+        if not self._restoring.acquire(blocking=False):  # two at once would share a working folder
             raise ValueError("busy")  # the page says to wait
-        kept = backup.restore(self.ws, data)  # swapped, or refused with the old files as they were
-        self._fit_cache.clear()  # fits of the old files
-        self.tasks.live_decks.clear()  # and their pages
-        return {"kept": kept}  # for the page to say
+        try:
+            if any(t.get("state") == "running" for t in self.tasks.state().values()):  # a task would write into a folder that has moved
+                raise ValueError("busy")  # the page says to wait
+            kept = backup.restore(self.ws, data)  # swapped, or refused with the old files as they were
+            self._fit_cache.clear()  # fits of the old files
+            self.tasks.live_decks.clear()  # and their pages
+            try:
+                self.state()  # what the page draws next: the names were fine, but what is in the files?
+            except Exception as exc:  # a file of the backup the panel cannot read, which would stop it at every start
+                log.warning("backup refused after unpacking: %s", exc)  # for the log only
+                backup.take_back(self.ws, kept)  # the person's files as they were
+                raise ValueError("not_a_backup") from exc  # the page says so
+            return {"kept": kept}  # for the page to say
+        finally:
+            self._restoring.release()  # the next one may start
 
     def set_settings(self, req: dict) -> dict:
         """Change the settings that were sent (each one checked)."""

@@ -158,7 +158,7 @@ class Workspace:
             step = read_json(hist[-1], {})  # newest step
             for rel, text in (step.get("files") or {}).items():  # each file as it was
                 p = self.root / rel  # absolute path
-                if not str(p.resolve()).startswith(str(self.root.resolve())):  # never write outside the workspace
+                if not p.resolve().is_relative_to(self.root.resolve()):  # never write outside the workspace: a sibling folder shares its name's start
                     continue
                 if text is None:  # it did not exist before the change
                     p.unlink(missing_ok=True)  # so it goes
@@ -216,7 +216,7 @@ class Workspace:
 
     def material_path(self, rec: dict) -> Path:
         """Where a material's file is kept."""
-        return self.path("sources", rec["file"])  # inside sources/
+        return self.path("sources", Path(rec["file"]).name)  # inside sources/, whatever the record says
 
     # ---------------------------------------------------------------- jobs
 
