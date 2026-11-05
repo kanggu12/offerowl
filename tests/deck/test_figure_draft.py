@@ -99,6 +99,84 @@ def statuses(doc):
     return {f["n"]: (f["status"], f["checks"]) for e in doc["projects"] for f in e["figures"]}  # every proposal of every project
 
 
+# A project whose text holds numbers of one kind, and one with too few to compare
+MEASURED_PROFILE = {
+    "schema": "resume-profile/0.1", "person": {"name": "한서윤", "email": "seoyun@example.com"},
+    "roles": [{"key": "alpha", "org": {"ko": "알파페이", "en": "Alpha Pay"}, "start": "2022.03", "end": None, "projects": [
+        {"id": "m1", "title": {"ko": "응답 개선", "en": "Faster answers"}, "period": "2023.01 ~ 2023.09",
+         "summary": {"ko": "응답 시간이 144초에서 6.4초가 됐고, 재시도는 52% 줄었다.", "en": "Answers went from 144 seconds to 6.4 seconds, and retries fell by 52%."}},
+        {"id": "m2", "title": {"ko": "숫자 없는 일", "en": "Work without numbers"}, "period": "2024.01 ~ 2024.06",
+         "summary": {"ko": "팀 3곳의 배포를 하나로 모았다.", "en": "Gathered the deploys of 3 teams into one."}}]}],
+}
+STEPS = {"type": "pipeline", "caption": {"ko": "**단계**", "en": "**Steps**"}, "steps": [[{"ko": "분석", "en": "Measure"}], [{"ko": "전환", "en": "Switch"}]]}  # the easy default
+CHART = {"type": "metric", "caption": {"ko": "**응답 시간**", "en": "**Answer time**"}, "unit": {"ko": "초", "en": " s"}, "rows": [[{"ko": "응답", "en": "Answer"}, 144, 6.4]]}  # both numbers are in the text
+MADE_UP = {"type": "metric", "caption": {"ko": "**응답 시간**", "en": "**Answer time**"}, "unit": {"ko": "초", "en": " s"}, "rows": [[{"ko": "응답", "en": "Answer"}, 144, 77]]}  # 77 is not in the text
+
+
+def measured_answer(chart):
+    """A stand-in: the first step draws steps for every project, and the question about numbers answers with this chart."""
+    asked = []  # the prompts of the question about numbers
+
+    def ask(prompt):  # one call
+        if prompt.startswith("Some numbers in these projects"):  # the measured step
+            asked.append(prompt)  # kept for the test
+            return {"projects": [{"id": "m1", "page": 0, "figure": chart, "why": "the two times"}]}  # the chart, or null
+        out = [{"id": i, "pages": [{"page": 0, "main": copy.deepcopy(GOOD_MAIN), "side": copy.deepcopy(STEPS)}]} for i in ("m1", "m2") if f"Project {i}:" in prompt]  # the easy default
+        return {"projects": out}  # the shape call_model requires
+    return ask, asked
+
+
+GOOD_MAIN = {"type": "pipeline", "caption": {"ko": "**전체**", "en": "**Overall**"}, "steps": [[{"ko": "분석", "en": "Measure"}], [{"ko": "전환", "en": "Switch"}], [{"ko": "확인", "en": "Check"}]]}  # a main figure with no number
+
+
+def side_types(doc, pid):
+    """The side figures proposed for a project."""
+    e = next(x for x in doc["projects"] if x["id"] == pid)  # the project's proposals
+    return [f["figure"].get("type") for f in e["figures"] if f["slot"] == "side"]  # their types
+
+
+def measured_step():
+    """The numbers get a question of their own, and only a chart that passes takes a place."""
+    prof = copy.deepcopy(MEASURED_PROFILE)  # the profile
+    ask, asked = measured_answer(CHART)  # a grounded chart
+    doc = FD.propose(prof, ask=ask)  # both steps
+    ok("the numbers get a question of their own", len(asked) == 1 and "Project m1:" in asked[0], str(len(asked)))  # one call, about the project with numbers
+    ok("a project with too few numbers is not asked about", "Project m2:" not in asked[0])  # one number is nothing to compare
+    ok("the question holds only the lines with numbers", "144" in asked[0] and "팀 3곳" not in asked[0])  # nothing else competes
+    ok("the question says what the page's figure already shows", "its figure already shows" not in asked[0].split("Project m1:")[1].split("Lines:")[0])  # the main figure here shows no number
+    ok("the numbers of a figure are found in its values and labels", sorted(FD.numbers_in({"rows": [["HDR 200G", 200], ["a", 1.5]], "on": True})) == [1.5, 200, 200], str(FD.numbers_in({"rows": [["HDR 200G", 200], ["a", 1.5]]})))
+    ok("a chart that passes takes the side from a drawn sequence", side_types(doc, "m1") == ["metric"], str(side_types(doc, "m1")))  # the pipeline gave way
+    ok("the other project keeps its side figure", side_types(doc, "m2") == ["pipeline"], str(side_types(doc, "m2")))  # not asked about
+    FD.review(doc, accept=["all"])  # accepted
+    new, _, _ = FD.apply(doc, prof)  # applied
+    m1 = new["roles"][0]["projects"][0]  # the project
+    ok("the chart reaches the profile", [f.get("type") for f in m1.get("figures") or []] == ["metric"], str(m1.get("figures")))  # as the later figure
+    ask, _ = measured_answer(MADE_UP)  # a number the text does not hold
+    doc = FD.propose(copy.deepcopy(MEASURED_PROFILE), ask=ask)  # both steps
+    ok("a chart with an invented number goes and the sequence stays", side_types(doc, "m1") == ["pipeline"], str(side_types(doc, "m1")))  # what was there stands
+    ok("and the note says why", any("m1#0.measured" in str(x) for x in doc["errors"]), str(doc["errors"]))  # not dropped silently
+    small = {"type": "metric", "caption": {"ko": "**시간**", "en": "**Time**"}, "unit": {"ko": "초", "en": " s"}, "rows": [[{"ko": "응답", "en": "Answer"}, 144, 3]]}  # 3 stands only in a date
+    ok("the month of a date is no measurement", any("value 3 " in x for x in FD.check_facts(small, "응답 144초. 기간 2022.03", ["ko"])), str(FD.check_facts(small, "응답 144초. 기간 2022.03", ["ko"])))  # a chart cannot draw it
+    ask, _ = measured_answer(None)  # no chart in these numbers
+    doc = FD.propose(copy.deepcopy(MEASURED_PROFILE), ask=ask)  # both steps
+    ok("no chart is an honest answer", side_types(doc, "m1") == ["pipeline"], str(side_types(doc, "m1")))  # nothing changed
+    ask, asked = measured_answer(CHART)  # the chart again
+    FD.propose(copy.deepcopy(MEASURED_PROFILE), ask=ask, measured_calls=0)  # the step off
+    ok("the step can be turned off", asked == [], str(len(asked)))  # no call
+    two = copy.deepcopy(MEASURED_PROFILE)  # a page that already has its two figures
+    two["roles"][0]["projects"][0].update(figure=GOOD_MAIN, figures=[STEPS])  # a main and a drawn sequence
+    ask, _ = measured_answer(CHART)  # the chart
+    doc = FD.propose(two, ask=ask)  # both steps
+    FD.review(doc, accept=["all"])  # accepted
+    new, _, _ = FD.apply(doc, two)  # applied
+    ok("an earlier sequence of steps gives way on apply", [f.get("type") for f in new["roles"][0]["projects"][0]["figures"]] == ["metric"], str(new["roles"][0]["projects"][0]["figures"]))
+    hand = copy.deepcopy(MEASURED_PROFILE)  # a page with someone's other view
+    hand["roles"][0]["projects"][0].update(figure=GOOD_MAIN, figures=[{"type": "tree", "root": "x"}])  # not a sequence of steps
+    ask, _ = measured_answer(CHART)  # the chart
+    doc = FD.propose(hand, ask=ask)  # both steps
+    ok("someone's other side figure is not taken away", not any(f.get("measured") for e in doc["projects"] for f in e["figures"]), str(doc["errors"]))  # the chart goes
+
+
 def main():  # every check in order; the exit code for run.py
     prof = copy.deepcopy(PROFILE)  # a copy, so a later check can tell it was not changed
     # Which projects are asked about: deck projects short of two figures (a3 has two, a4 is off the deck)
@@ -245,6 +323,7 @@ def main():  # every check in order; the exit code for run.py
     simple = json.loads((ROOT / "examples" / "sample_ko.json").read_text(encoding="utf-8"))  # the example: flow, compare and layers figures
     kept, gone2 = FD.prune(simple)  # none of them is the library's to judge
     ok("prune leaves the deck's simple templates alone", gone2 == [], str(gone2))
+    measured_step()  # the question about numbers alone
     print(f"figure draft tests: {PASS[0]} passed, {FAIL[0]} failed")  # the summary line run.py reads
     return 1 if FAIL[0] else 0  # any failure fails the run
 

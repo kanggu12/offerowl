@@ -38,6 +38,11 @@ import llm  # noqa: E402  the one place that talks to a model
 
 SCHEMA = "offerowl-figure-proposals/1"  # the proposals file's format
 SLOTS = {"main": (760, 570), "side": (470, 240)}  # the canvas each slot is drawn on in the chapter deck (src/deck_slides.js)
+MEASURED = ("metric", "bars", "columns", "trend", "cluster")  # the views that show numbers
+# A number with a unit of measure, not a year or a version: what a chart could show
+MEASURE = re.compile(r"(?<![\d.])\d[\d,.]*\s*(?:%|배|ms|초|분|시간|일|주|개월|대|장|개|명|건|GB|TB|PB|Gbps|kW|MW|억|만|천|달|회|x\b|times\b|nodes?\b|GPUs?\b|hours?\b|seconds?\b|minutes?\b|days?\b|weeks?\b|months?\b)")
+MEASURED_LEAST = 3  # numbers a project's own text must hold before it is asked about: two rarely make a chart
+MEASURED_PER_CALL = 4  # projects in one call of the measured step
 SIDE_TYPES = ("metric", "bars", "columns", "trend", "cluster", "phases", "pipeline")  # templates that fit the side column; the prompt lists them in this order, the measured views first
 # The system prompt: evidence only, structure over invented numbers, JSON back
 SYSTEM = ("You turn a person's evidence into figure data for portfolio slides. Use only facts in the evidence: never add numbers, "
@@ -177,6 +182,121 @@ def prompt_for(batch: list, langs: list, cat: dict) -> str:
     return "\n".join(lines)  # one prompt for the batch
 
 
+def numbers_in(v) -> list:
+    """Every number a figure shows, in its values and in the numbers inside its labels."""
+    if isinstance(v, bool):  # a switch, not a number
+        return []
+    if isinstance(v, (int, float)):  # a value
+        return [v]
+    if isinstance(v, str):  # a label may hold numbers ("200G")
+        return [float(x) if "." in x else int(x) for x in re.findall(r"\d+(?:\.\d+)?", v)]
+    if isinstance(v, dict):  # every field
+        return [n for x in v.values() for n in numbers_in(x)]
+    if isinstance(v, list):  # every item
+        return [n for x in v for n in numbers_in(x)]
+    return []
+
+
+def measure_lines(text: str) -> list:
+    """The lines of a text that hold a number with a unit of measure."""
+    return [ln.strip() for ln in re.split(r"\n+|(?<=[.!?다])\s+", text) if MEASURE.search(ln)]  # line by line, then sentence by sentence
+
+
+def measured_prompt(batch: list, langs: list, cat: dict) -> str:
+    """One question about the numbers alone. Asked together with the other views, a model draws the sequence of steps it can see
+    at once and leaves the numbers in the text, so they get a question of their own."""
+    lines = ["Some numbers in these projects can be shown as a chart. For each project below, look only at its measured numbers, and draw the "
+             "ones that belong together as one figure.", "", "Templates (type: use -> data shape):"]  # the task, then the views it may use
+    lines += [f"- {t}: {cat[t]['use']} -> {cat[t]['shape']}" for t in MEASURED if t in cat]  # only the measured views
+    lines += ["", "Rules:", "- Every number must appear in the project's lines below, as written. No sums, ratios, estimates or rounding of your own.",  # the facts check holds it to this
+              "- One figure shows one kind of thing in one unit. Numbers in different units, or about different things, do not share a figure.",
+              "- A metric is one thing before and after, with its conditions in the caption or the labels. Bars need at least two items a reader would compare.",
+              "- Keep the comparison honest: numbers measured under different conditions say so in their labels, or stay out of the figure.",
+              "- A chart compares results: one thing before and after, one option against another, or a result per item measured the same way. "
+              "Settings, specifications, sizes, intervals that were tried, and the two ends of a range are not results, and a chart of them says nothing.",
+              "- Give figure: null when the numbers do not compare results, or when the page's figure already shows them. Most projects have no chart.",
+              "- The figure is 470 wide and as high as the page's side room: at most 5 bars, rows or periods. Labels are short, and captions are '**Title** one short line'.",
+              '- Write every shown text as a pair {"ko": "...", "en": "..."} (Korean and English), the same facts in both.' if len(langs) > 1 else f"- Write the text in {'Korean' if langs[0] == 'ko' else 'English'}.",  # as in the main request
+              "", 'Return JSON: {"projects": [{"id": "...", "page": 0, "figure": {...} or null, "why": "which lines it rests on"}]}', ""]  # the answer's shape
+    for b in batch:  # one block per project
+        lines.append(f"### Project {b['id']}: {b['title']}")  # the id the answer must echo
+        lines += [f"Page {k}: cards: " + ("; ".join(pg["cards"]) or "none") + (f"; its figure already shows: {', '.join(pg['shown'])}" if pg.get("shown") else "") for k, pg in enumerate(b["pages"])]  # which page says what, and the numbers its figure already shows
+        lines.append("Lines:\n<<<\n" + "\n".join(b["lines"])[:4000] + "\n>>>\n")  # only the lines with numbers, so nothing else competes for attention
+    return "\n".join(lines)  # one prompt for the batch
+
+
+def ask_measured(prof: dict, doc: dict, only, langs: list, cat: dict, rooms: dict, ask, max_calls: int) -> None:
+    """The measured step: for each project whose own text holds numbers and which shows none yet, one question about them. The answers
+    join the proposals as side figures; settle_measured() decides, after the checks, which of them stand."""
+    entries = {e["id"]: e for e in doc["projects"]}  # the proposals so far, by project
+    todo = []  # the projects to ask about
+    for where, ch, p in deck_projects(prof):  # in deck order
+        if only and p.get("id") not in only:  # --only limits the projects
+            continue
+        pid = p.get("id") or where  # its id
+        shown = [f for pg in figures_of(p) for f in pg] + [f["figure"] for f in (entries.get(pid) or {}).get("figures") or []]  # what it has and what was just proposed
+        if any(isinstance(f, dict) and f.get("type") in MEASURED for f in shown):  # it already shows numbers
+            continue
+        own = "\n".join(t for k in PROJECT_TEXT for t in texts(p.get(k)))  # the project's own words, not its chapter's scale
+        got = measure_lines(own)  # the lines with numbers
+        if sum(len(MEASURE.findall(ln)) for ln in got) < MEASURED_LEAST:  # too few to compare
+            continue
+        pages = p.get("pages") or [p]  # the slides of the project
+        proposed = {f["page"]: f["figure"] for f in (entries.get(pid) or {}).get("figures") or [] if f["slot"] == "main"}  # the main figures just proposed
+        shown_at = lambda k, pg: sorted({str(v) for v in numbers_in(proposed.get(k) or (figures_of(p)[k][:1] or [None])[0])})[:12]  # noqa: E731  the numbers a page's main figure shows
+        todo.append({"id": pid, "where": where, "chapter": ch, "project": p, "title": pick(p.get("title"), langs[0]), "lines": got,
+                     "pages": [{"cards": cards_of(pg, langs[0]), "shown": shown_at(k, pg)} for k, pg in enumerate(pages)]})  # asked about
+    for i in range(0, min(len(todo), max_calls * MEASURED_PER_CALL), MEASURED_PER_CALL):  # at most this many calls
+        batch = todo[i:i + MEASURED_PER_CALL]  # a few projects per call
+        try:  # a missing backend and a bad answer are told apart
+            ans = ask(measured_prompt(batch, langs, cat))  # one call
+            doc["calls"] += 1  # counted with the others
+        except llm.LLMUnavailable as e:  # no backend: the figures so far stand
+            doc["errors"].append(f"measured: stopped: {e}")  # the note says why
+            return  # no later batch is tried
+        except ValueError as e:  # the answer did not have the right shape
+            doc["calls"] += 1  # a bad answer still spent a call
+            doc["errors"].append(f"measured {[t['id'] for t in batch]}: {e}")  # named in the note
+            continue  # the next batch still gets its call
+        got = {str(x.get("id")): x for x in (ans.get("projects") or []) if isinstance(x, dict)}  # the answer's entries by id
+        for t in batch:  # each project asked about
+            a = got.get(str(t["id"])) or {}  # its answer
+            if not isinstance(a.get("figure"), dict):  # no chart in these numbers: an honest answer
+                continue
+            k = a.get("page", 0) if isinstance(a.get("page", 0), int) and 0 <= a.get("page", 0) < len(t["pages"]) else 0  # the page it goes on
+            entry = entries.get(t["id"])  # the project's proposals
+            if entry is None:  # it was not asked about before: every page had its two figures
+                entry = {"id": t["id"], "where": t["where"], "title": t["title"], "why": "", "figures": []}  # its entry
+                doc["projects"].append(entry)  # in the file
+                entries[t["id"]] = entry  # found next time
+            entry["_evidence"] = entry.get("_evidence") or evidence_of(prof, t["chapter"], t["project"])  # what the checks hold it to
+            entry["figures"].append({"n": f"{t['id']}#{k}.measured", "page": k, "slot": "side", "figure": a["figure"], "measured": True})  # the chart
+
+
+def settle_measured(doc: dict, prof: dict) -> None:
+    """After the checks: a chart that passed takes the side slot of its page from a drawn sequence of steps, and one that failed
+    goes, leaving what was there. A person's or an earlier run's other figures are not taken away."""
+    index = {p.get("id") or w: p for w, _, p in deck_projects(prof)}  # the profile's projects by id
+    for e in doc["projects"]:  # every project
+        for f in [x for x in e["figures"] if x.get("measured")]:  # its charts
+            if f["status"] != "ok":  # it failed a check
+                doc["errors"].append(f"{f['n']}: not used: " + "; ".join(f["checks"]["shape"] + f["checks"]["facts"][:2]))  # why, for the record
+                e["figures"].remove(f)  # the other figures stand
+                continue
+            rivals = [x for x in e["figures"] if x is not f and x["page"] == f["page"] and x["slot"] == "side"]  # a side figure proposed for the same page
+            pg = ((index.get(e["id"]) or {}).get("pages") or [index.get(e["id"]) or {}])  # the project's pages
+            page = pg[f["page"]] if f["page"] < len(pg) else {}  # its page in the profile
+            kept = page.get("figures") or []  # the later figures it already has
+            if kept and any(isinstance(x, dict) and x.get("type") not in ("pipeline", "phases") for x in kept):  # someone's other view is there
+                doc["errors"].append(f"{f['n']}: not used: the page keeps its side figure")  # said, not dropped silently
+                e["figures"].remove(f)  # the chart goes
+                continue
+            if kept:  # only a drawn sequence of steps: the numbers say more
+                f["replaces"] = True  # apply() takes it away
+            for r in rivals:  # the sequence proposed just now
+                e["figures"].remove(r)  # gives way
+
+
 def call_model(prompt: str) -> dict:
     """One call to the chosen backend (src/llm.py): JSON with a projects list. No retry inside: propose() spends the call budget"""
     # The task name goes to the call log; an answer without projects raises ValueError, which propose() counts
@@ -239,7 +359,7 @@ def english_names(text: str) -> set:
 
 def check_facts(fig: dict, evidence: str, langs: list) -> list:
     """Problems with the facts of one figure: numbers, dates, names that its project's evidence does not hold"""
-    bad, ev_nums = [], {v for v, _ in F.number_tokens(evidence)}  # findings, and every number the evidence states
+    bad, ev_nums = [], {v for v, _ in F.number_tokens(evidence, date_parts=False)}  # findings, and every number the evidence states; the month of a date measures nothing
     ev_latin = F.latin_tokens(evidence)  # the evidence's Latin words, for plural matching
     for lang in langs:  # each language's text is checked on its own
         strs, nums = facts_in(fig, lang)  # what the figure shows in it
@@ -381,8 +501,9 @@ def profile_langs(prof: dict) -> list:
     return ["ko", "en"] if pairs else ["ko" if any(re.search(r"[가-힣]", str(p.get("title"))) for _, _, p in deck_projects(prof)) else "en"]
 
 
-def propose(prof: dict, *, only=None, langs=None, max_calls=8, per_call=None, ask=None, style=None) -> dict:
-    """Ask for figures for every deck project short of two per page, check each proposal, and return the proposals document.
+def propose(prof: dict, *, only=None, langs=None, max_calls=8, per_call=None, ask=None, style=None, measured_calls=4) -> dict:
+    """Ask for figures for every deck project short of two per page, then ask about the measured numbers of the projects that hold
+    some (measured_calls more calls at most), check each proposal, and return the proposals document.
     ask(prompt) -> answer dict is the model call (llm.run by default; tests pass a stand-in)"""
     ask = ask or call_model  # the model call, unless a test passes a stand-in
     langs = langs or profile_langs(prof)  # the profile's languages unless given
@@ -459,7 +580,11 @@ def propose(prof: dict, *, only=None, langs=None, max_calls=8, per_call=None, as
                         entry["figures"].append({"n": f"{t['id']}#{k}.{slot}", "page": k, "slot": slot, "figure": pg[slot]})
             doc["projects"].append(entry)  # in deck order
             entry["_evidence"] = t["evidence"]  # kept for the checks, dropped from the file
+    stopped = any(str(x).startswith("stopped:") for x in doc["errors"])  # the backend went away during the first step
+    if measured_calls and not stopped:  # the numbers get a question of their own
+        ask_measured(prof, doc, only, langs, cat, rooms, ask, measured_calls)  # at most this many calls
     recheck(doc, style, prof)  # every check on every proposal, lighter forms included
+    settle_measured(doc, prof)  # which charts stand
     for e in doc["projects"]:  # the evidence was only for the checks
         e.pop("_evidence", None)  # the file stays small and free of copied text
     return doc  # the proposals document
@@ -692,6 +817,8 @@ def apply(doc: dict, prof: dict, style: dict | None = None) -> tuple:
             if f["slot"] == "main" and page.get("figure"):  # the page kept its main figure: a second one would crowd the slide
                 notes.append(f"{f['n']}: not applied (the page has its main figure)")  # said, never dropped silently
                 continue  # the next proposal
+            if f.get("replaces"):  # a chart takes the place of a drawn sequence of steps
+                page["figures"] = [x for x in page.get("figures") or [] if not (isinstance(x, dict) and x.get("type") in ("pipeline", "phases"))]  # the sequence goes
             number_cards(page, marks_in(fig))  # the cards show the badges their figure parts show
             if not page.get("figure"):  # the main slot first
                 page["figure"] = fig  # the main figure

@@ -22,9 +22,6 @@ What is there, and what comes next. Plans change, and this page follows them. To
 ## Next
 
 **Documents**
-- Figures from numbers: on a real profile of 21 printed projects the drafting step drew zoned architectures, before-and-after, pipelines
-  and four bars, and no racks or other measured charts (metric, columns, trend), even when the prompt asks for measured views first. A person
-  draws those where the evidence has the numbers.
 - A one-page brief, a LinkedIn "About" text and a static personal site.
 - PPTX export of the deck.
 

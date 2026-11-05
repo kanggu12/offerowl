@@ -64,9 +64,10 @@ def msg(key: str, **kw) -> str:
     return MSG[ui_lang()][key].format(**kw)  # both tables hold every key
 
 
-def number_tokens(text: str) -> set:
+def number_tokens(text: str, date_parts: bool = True) -> set:
     """The numbers of a text as (value, kind). The kind is '%', 'x' (a multiple) or '' (anything else). Scale words multiply
-    the value. The parts of a date (2024 and 5 of 2024.05) are added as plain numbers too."""
+    the value. The parts of a date (2024 and 5 of 2024.05) are added as plain numbers too, unless date_parts is off: a sentence
+    may say "May 2024" for it, but the 5 of a date is no measurement a chart can draw."""
     out = set()  # (value, kind) pairs
     for m in NUM.finditer(text or ""):  # every number with its unit
         raw, unit = m.group(1), (m.group(2) or "")  # the digits and the unit after them
@@ -77,7 +78,7 @@ def number_tokens(text: str) -> set:
             out.add((v, "x"))  # a multiple
         else:  # a plain number, scaled when it has a scale word
             out.add((v * SCALE.get(unit, 1), ""))  # a plain number, scaled
-        if "." in raw and "," not in raw:  # a date such as 2024.05 also counts as its parts
+        if date_parts and "." in raw and "," not in raw:  # a date such as 2024.05 also counts as its parts
             out |= {(float(p), "") for p in raw.split(".") if p}  # 2024 and 5 of 2024.05
     return out
 
