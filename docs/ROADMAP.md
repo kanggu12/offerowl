@@ -36,7 +36,6 @@ What is there, and what comes next. Plans change, and this page follows them. To
 - Reading a LinkedIn export, your GitHub repositories and web pages.
 
 **Sharing**
-- Export and import a workspace as one file.
 - A comment mode for a friend's notes on an edition.
 
 **Renderer**

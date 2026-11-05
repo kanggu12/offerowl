@@ -67,6 +67,16 @@ class Api:
         return {"lang": "auto", "theme": "auto", "backend": os.environ.get("OFFEROWL_PANEL_BACKEND", "auto"),  # tests preset the backend
                 "llm_url": "", "llm_model": "", **s, **self.start}  # defaults under the saved choices, what was named at the start over both
 
+    def restore(self, data: bytes) -> dict:
+        """A backup in the workspace's place, when no task is writing to it. Returns the name of the folder that keeps the old one."""
+        from . import backup  # only when asked
+        if any(t.get("state") == "running" for t in self.tasks.state().values()):  # a task would write into a folder that has moved
+            raise ValueError("busy")  # the page says to wait
+        kept = backup.restore(self.ws, data)  # swapped, or refused with the old files as they were
+        self._fit_cache.clear()  # fits of the old files
+        self.tasks.live_decks.clear()  # and their pages
+        return {"kept": kept}  # for the page to say
+
     def set_settings(self, req: dict) -> dict:
         """Change the settings that were sent (each one checked)."""
         s = read_json(self.settings_file, {})  # saved choices

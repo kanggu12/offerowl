@@ -34,7 +34,16 @@ function drawMenu() {                                                           
     h("div", { class: "field" }, h("span", { text: t("Language") }), h("div", { class: "seg" }, [["ko", "한국어"], ["en", "English"]].map(([k, w]) =>
       h("button", { lang: k, "aria-pressed": LANG === k ? "true" : "false", onclick: () => { setLang(k); act("/api/v1/settings", { lang: k }); render(); }, text: w })))),
     h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, h("button", { class: "btn small", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with.")); }, text: t("Open the workspace folder") }),
+      h("a", { class: "btn small", href: "/api/v1/workspace/backup", download: "", text: t("Back up my files") }),  // the browser saves it, in every way Offerowl runs
+      h("label", { class: "btn small" }, t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => restoreBackup(e.target.files[0]) })),  // a label is the input's key, so no second button
       h("button", { class: "btn small", onclick: () => { UI.menu = false; act("/api/v1/onboarding", { step: "welcome", done: false }); }, text: t("Show the first-run tour") })));
+}
+async function restoreBackup(file) {                                               // a backup in the workspace's place, once the person agrees
+  if (!file || !confirm(t("Replace your files with this backup? The ones you have now stay in a folder beside them."))) return;  // nothing is sent without that
+  const r = await fetch("/api/v1/workspace/restore", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(file.name) } });  // the raw file
+  const j = await r.json().catch(() => ({}));                                       // a refusal answers with its reason
+  if (r.ok) { location.reload(); return; }                                          // the page reads the restored files
+  toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup." }[j.error] || "The backup could not be restored."));  // why, in words
 }
 function openAgentMenu() { UI.menu = true; render(); window.scrollTo({ top: 0 }); }  // the agent choice lives in the menu
 async function undo() {                                                             // the bar's undo

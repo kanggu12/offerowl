@@ -8,6 +8,7 @@ in-process client; and the Korean table. No model is called: the agent is off, o
 """
 import http.client  # requests with a made-up Host header
 import http.server  # a page to fetch a posting from
+import io  # a backup in memory
 import json  # requests and answers
 import os  # environment for the stand-in
 import pathlib  # paths
@@ -21,6 +22,7 @@ import unittest  # the runner
 import urllib.error  # refused requests
 import urllib.parse  # upload names
 import urllib.request  # requests
+import zipfile  # a backup's entries
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ and core/ are found from here
@@ -498,6 +500,62 @@ class TestKoreanTable(unittest.TestCase):
         self.assertEqual([], missing)  # every text has its Korean
         for en, kr in table.items():  # placeholders kept
             self.assertEqual(sorted(set(re.findall(r"\{(\w+)", en))), sorted(set(re.findall(r"\{(\w+)", kr))), en)  # names the faulty entry
+
+
+class TestBackup(PanelCase):
+    """The whole workspace as one file: out, in again, and refused when it is not a backup."""
+
+    def send_file(self, data: bytes, origin=None):  # a picked file, sent as the page sends it
+        headers = {"Content-Type": "application/octet-stream", "X-File-Name": "backup.zip"}  # the page's own headers
+        if origin:  # as a page of another site would
+            headers["Origin"] = origin  # its address
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/v1/workspace/restore", data=data, method="POST", headers=headers)  # the raw file
+        try:  # a refusal raises HTTPError
+            with urllib.request.urlopen(req, timeout=60) as r:  # a hung server fails the test
+                return r.status, json.loads(r.read())  # the answer
+        except urllib.error.HTTPError as e:  # 4xx answers land here
+            return e.code, json.loads(e.read() or b"{}")  # the error's own JSON
+
+    def test_out_and_in_again(self):
+        self.post("/api/v1/example", {"lang": "ko"})  # the fictional person
+        self.wait_task("ingest")  # read
+        self.post("/api/v1/facts/keep-all", {})  # every fact kept
+        kept = self.get("/api/v1/state")["facts"]["counts"]["kept"]  # how many
+        self.assertGreater(kept, 0)  # there are some
+        ctype, data = self.raw_get("/api/v1/workspace/backup")  # the file a browser saves
+        self.assertEqual("application/zip", ctype)  # a zip
+        with zipfile.ZipFile(io.BytesIO(data)) as z:  # read back
+            self.assertIn("offerowl-backup.json", z.namelist())  # it says what it is
+            self.assertIn("profile/profile.json", z.namelist())  # and holds the person's profile
+        self.post("/api/v1/facts/decide", {"cid": self.get("/api/v1/facts")["rows"][0]["cid"], "action": "drop"})  # a change after the backup
+        self.assertEqual(kept - 1, self.get("/api/v1/state")["facts"]["counts"]["kept"])  # one fact fewer
+        code, out = self.send_file(data)  # the backup comes back
+        self.assertEqual(200, code, out)  # restored
+        self.assertEqual(kept, self.get("/api/v1/state")["facts"]["counts"]["kept"])  # as it was
+        aside = self.tmp / "data" / out["kept"]  # the workspace as it was before restoring
+        self.assertTrue((aside / "profile" / "profile.json").is_file())  # nothing was deleted
+        self.assertFalse(list((self.tmp / "data").glob("*.restoring-*")))  # and no working folder is left
+
+    def test_a_file_that_is_not_a_backup_changes_nothing(self):
+        before = sorted(p.name for p in (self.tmp / "data").iterdir())  # the data folder as it is
+        code, out = self.send_file(b"not a zip at all")  # any file
+        self.assertEqual((400, "not_a_backup"), (code, out.get("error")))  # said so
+        plain = io.BytesIO()  # a zip with no mark
+        with zipfile.ZipFile(plain, "w") as z:  # as any other zip
+            z.writestr("profile/profile.json", "{}")  # looks like one inside
+        self.assertEqual("not_a_backup", self.send_file(plain.getvalue())[1].get("error"))  # still refused
+        for name in ("../outside.txt", "/etc/outside.txt", "..\\outside.txt", "C:\\outside.txt"):  # entries that would land elsewhere, on any system
+            bad = io.BytesIO()  # a planted file
+            with zipfile.ZipFile(bad, "w") as z:  # with the mark
+                z.writestr("offerowl-backup.json", "{}")  # says it is one
+                z.writestr("profile/x.json", "{}")  # has a profile
+                z.writestr(name, "planted")  # and one entry outside
+            self.assertEqual("not_a_backup", self.send_file(bad.getvalue())[1].get("error"), name)  # refused before anything is written
+        self.assertEqual(before, sorted(p.name for p in (self.tmp / "data").iterdir()))  # nothing changed
+        self.assertFalse((self.tmp / "outside.txt").exists())  # nothing landed outside
+
+    def test_another_site_cannot_send_one(self):
+        self.assertEqual(403, self.send_file(b"x", origin="https://evil.example")[0])  # refused before the body is read
 
 
 if __name__ == "__main__":  # run as a script

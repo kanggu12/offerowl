@@ -187,6 +187,9 @@ To back up, copy the folder. To move to another PC, copy it there. To start over
 profile and documents for good. The panel leaves no copy in the engine's own folder. The `offerowl` commands write there, in `output/`, until you
 uninstall the package or delete that folder ([INSTALL.md](INSTALL.md#4-the-python-package)). [ARCHITECTURE.md](ARCHITECTURE.md#your-workspace) lists what is inside.
 
+To move to another PC, or to keep a copy aside, open **Settings** and choose **Back up my files**: your browser saves the whole workspace as
+one file. **Restore a backup** puts such a file in its place. The files you had stay in a folder beside it, so nothing is lost.
+
 ## 10. Keys, screens and languages
 
 | Key | What it does |

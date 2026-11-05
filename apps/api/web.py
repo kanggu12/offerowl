@@ -14,12 +14,14 @@ import http.server  # the server
 import json  # bodies
 import logging  # errors to the log
 import os  # OFFEROWL_ALLOWED_HOSTS
+import time  # the date in a backup's name
 import urllib.parse  # paths and queries
 
 from .routes import JSON, Router, dumps  # the API's table
 
 MAX_JSON = 2_000_000  # bytes of a JSON request
 MAX_UPLOAD = 60_000_000  # bytes of one uploaded file
+MAX_BACKUP = 2_000_000_000  # bytes of a workspace's backup, which holds every file and document
 log = logging.getLogger("offerowl.api")  # the API's log
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")  # nothing loads from elsewhere, nothing frames the page
@@ -117,6 +119,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return self.send(404, {"error": "not_found"})  # nothing here
         code, body, ctype = self.router.handle("GET", path, self.query())  # the API answers
         name = "offerowl-reminders.ics" if ctype.startswith("text/calendar") else None  # the calendar is a file to save
+        name = f"offerowl-backup-{time.strftime('%Y-%m-%d')}.zip" if ctype == "application/zip" else name  # and so is a backup
         return self.send(code, body, ctype, name=name)  # sent
 
     # ------------------------------------------------------------------ POST
@@ -128,6 +131,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         try:  # the body's checks: refusals become 403, bad bodies 400
             if path == "/api/v1/materials":  # a file upload: its own body type, which no other site's page can send
                 return self.upload()  # it checks its own headers
+            if path == "/api/v1/workspace/restore":  # a backup, sent the same way
+                return self.restore()  # the same checks
             req = self.read_json()  # every other write is JSON
         except PermissionError as exc:  # origin, type or size refused
             return self.send(403, {"error": str(exc)})  # names the check that refused
@@ -139,20 +144,41 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         code, body, ctype = self.router.handle("POST", path, self.query(), req)  # the API answers
         return self.send(code, body, ctype)  # sent
 
-    def upload(self) -> None:
-        """One file as the raw body, its name in X-File-Name. The type and the custom header make a browser ask first
-        (a CORS preflight) before another site's page could send it, and this server never says yes to that."""
+    def file_body(self, cap: int) -> bytes | None:
+        """A file as the raw body, its name in X-File-Name; None once a refusal is sent. The type and the custom header make a
+        browser ask first (a CORS preflight) before another site's page could send it, and this server never says yes to that."""
         origin = self.headers.get("Origin")  # browsers send it on writes
         if origin and origin not in self.origins:  # another site's page
-            return self.send(403, {"error": "origin"})  # refused before reading the body
+            self.send(403, {"error": "origin"})  # refused before reading the body
+            return None  # the caller stops
         # both the type and the header force a preflight, which this server never answers
         if (self.headers.get("Content-Type") or "") != "application/octet-stream" or not self.headers.get("X-File-Name"):
-            return self.send(403, {"error": "type"})  # a plain form post stops here
+            self.send(403, {"error": "type"})  # a plain form post stops here
+            return None  # the caller stops
         n = int(self.headers.get("Content-Length") or 0)  # the file's size, as the client says
         if n <= 0:  # an empty file has nothing to read
-            return self.send(400, {"error": "empty"})  # the page says the file is empty
-        if n > MAX_UPLOAD:  # over the cap
-            return self.send(413, {"error": "too_large"})  # refused before reading
+            self.send(400, {"error": "empty"})  # the page says the file is empty
+            return None  # the caller stops
+        if n > cap:  # over the cap
+            self.send(413, {"error": "too_large"})  # refused before reading
+            return None  # the caller stops
+        return self.rfile.read(n)  # the file
+
+    def upload(self) -> None:
+        """One file for the workspace's sources."""
+        data = self.file_body(MAX_UPLOAD)  # with every check
+        if data is None:  # refused, and answered
+            return  # nothing more
         name = urllib.parse.unquote(self.headers["X-File-Name"])[:200]  # the file's own name
-        rec = self.router.api.ws.add_material(name, self.rfile.read(n))  # kept in sources/
+        rec = self.router.api.ws.add_material(name, data)  # kept in sources/
         return self.send(200, {"ok": True, "material": rec})  # the page then asks to read it
+
+    def restore(self) -> None:
+        """A backup in the workspace's place. The workspace as it was stays beside it, and its folder is named in the answer."""
+        data = self.file_body(MAX_BACKUP)  # with every check
+        if data is None:  # refused, and answered
+            return  # nothing more
+        try:
+            return self.send(200, {"ok": True, **self.router.api.restore(data)})  # the page reloads
+        except ValueError as exc:  # not a backup, too large, or a task is running
+            return self.send(400, {"error": str(exc)})  # the page says which

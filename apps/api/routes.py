@@ -127,6 +127,9 @@ class Router:
                          "timeline": tracker.timeline(jobs), "due": tracker.due(jobs)}, JSON  # the timeline and the due reminders
         if path == "/api/v1/reminders/due":  # the desktop app and the panel ask this
             return 200, {"due": tracker.due(a.jobs_view())}, JSON  # due and not done
+        if path == "/api/v1/workspace/backup":  # the whole workspace as one file
+            from . import backup  # only when asked
+            return 200, backup.write(a.ws), "application/zip"  # a file to save
         if path == "/api/v1/reminders.ics":  # every open reminder for the person's calendar
             return 200, tracker.ics(a.jobs_view()).encode("utf-8"), "text/calendar; charset=utf-8"  # a file to open
         if path == "/api/v1/history":  # the undo steps
