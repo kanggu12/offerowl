@@ -275,6 +275,8 @@ class CiTest(unittest.TestCase):
         job = self.doc["jobs"]["app-image"]
         self.assertIn("tests/packaging/image_smoke.sh offerowl-app:ci --selftest", " ".join(scripts({"jobs": {"j": job}})))
         self.assertTrue((ROOT / "tests" / "packaging" / "image_smoke.sh").is_file())
+        self.assertIn("tests/packaging/offline_e2e.sh offerowl-app:ci", (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))  # and with no network at all
+        self.assertTrue((ROOT / "tests" / "packaging" / "offline_e2e.sh").is_file())
 
 
 class ActionlintTest(unittest.TestCase):

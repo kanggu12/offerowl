@@ -138,6 +138,7 @@ offerowl panel --open
 ```
 
 [docs/INSTALL.md](docs/INSTALL.md) has the details of each way, how to update and how to remove it.
+[docs/OFFLINE.md](docs/OFFLINE.md) says what to carry to a closed network, and what cannot work there.
 [docs/USAGE.md](docs/USAGE.md) has every command for scripts and automation.
 
 ## What it makes
@@ -267,7 +268,7 @@ publishes its ports on 127.0.0.1, and the Helm chart's Service stays inside the 
 ## Documentation
 
 - [User guide](docs/README.md): the panel from the first run to a finished application, with pictures.
-- [Installing](docs/INSTALL.md) and [the command line](docs/USAGE.md).
+- [Installing](docs/INSTALL.md), [closed networks](docs/OFFLINE.md) and [the command line](docs/USAGE.md).
 - [Architecture](docs/ARCHITECTURE.md): the pieces, the modules, the data and the design decisions.
 - [The interview kit](docs/INTERVIEW.md), [the portfolio deck](docs/DECK.md), [cover letters](docs/COVER.md) and
   [drafting from evidence](docs/WRITING.md).

@@ -174,3 +174,5 @@ jobs:
           cache-to: type=gha,mode=max,scope=app
       - name: Start it and check it
         run: tests/packaging/image_smoke.sh offerowl-app:ci --selftest
+      - name: The same image with no network at all (docs/OFFLINE.md)
+        run: tests/packaging/offline_e2e.sh offerowl-app:ci

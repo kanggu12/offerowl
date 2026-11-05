@@ -10,6 +10,8 @@ Offerowl runs on your own PC, in one of four ways. Pick the one that fits you; t
 | A Helm chart | a Kubernetes cluster | Kubernetes 1.25 or newer, Helm 3.8 or newer | [3](#3-a-kubernetes-cluster-helm) |
 | A Python package | the command line, scripts, working on the code | Python 3.10 or newer | [4](#4-the-python-package) |
 
+On a network with no route to the internet, see [closed networks](OFFLINE.md).
+
 Whichever you pick, run the doctor once. It checks what Offerowl needs and says, for each thing that is missing, what to
 do about it ([5](#5-the-doctor)).
 

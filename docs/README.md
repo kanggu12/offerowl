@@ -15,7 +15,7 @@ This guide takes you from the first start to a finished application, in the pane
 - [11. Troubleshooting](#11-troubleshooting)
 - [12. Security and privacy](#12-security-and-privacy)
 
-The other pages: [installing](INSTALL.md), [the command line](USAGE.md), [the architecture](ARCHITECTURE.md), and the details of
+The other pages: [installing](INSTALL.md), [closed networks](OFFLINE.md), [the command line](USAGE.md), [the architecture](ARCHITECTURE.md), and the details of
 [the interview kit](INTERVIEW.md), [the deck](DECK.md), [cover letters](COVER.md), [drafting](WRITING.md) and
 [the panel](APP.md).
 

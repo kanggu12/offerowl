@@ -92,6 +92,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | Resume parts, the full example | `python3 tests/parts/run.py` | minutes |
 | The deck and its figures | `python3 tests/deck/run.py` | minutes |
 | The app, an image, the chart, the package | `python3 -m unittest discover -s tests/packaging` | under a minute |
+| The app image with no network at all | `docker build -f deploy/docker/Dockerfile -t offerowl-app:local .`, then `tests/packaging/offline_e2e.sh` | minutes |
 | The one-file app | `pip install -r apps/desktop/requirements-build.txt`, `python apps/desktop/build.py`, then `python3 tests/desktop/e2e.py --app dist/Offerowl-linux-x64 --out /tmp/e2e` | minutes |
 | A decision backend | `python3 -m unittest discover -s tests/decide` | seconds |
 | Everything a document goes through | `./offerowl selftest` | under a minute |
