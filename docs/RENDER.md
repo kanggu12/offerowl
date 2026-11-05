@@ -9,7 +9,7 @@ and what still differs.
 
 | `OFFEROWL_RENDERER` | What typesets | Needs |
 |---|---|---|
-| `container` (the default) | LibreOffice turns the DOCX into a PDF and Chromium prints the deck, inside the render container (`./run.sh`) | Docker, bash |
+| `container` | LibreOffice turns the DOCX into a PDF and Chromium prints the deck, inside the render container (`./run.sh`) | Docker, bash |
 | `html` | the PC's own Chrome or Edge prints both, on the host | a browser, Node.js, Python with Pillow |
 
 ```bash
@@ -19,7 +19,7 @@ python3 src/render_html/render.py docx in.docx out.pdf               # one DOCX 
 python3 src/render_html/browser.py --list                           # the browsers found, the one in use first
 ```
 
-The default stays `container` until the gate below passes on every document (see "Can html be the default").
+Unset, it uses the container where Docker is here and the browser where it is not (see "Which renderer runs").
 An unknown value stops with a message; it never falls back to the other renderer by itself.
 
 Where the switch is wired in today: `src/resume.py` (`build`, `build_deck`, the document check, `selftest`), so
@@ -154,48 +154,52 @@ How sensitive the strict share is: LibreOffice's own PDF against itself moved by
 (the usual outputs are never overwritten) and compares the resume, the deck and the cover letter. Its last line reads
 `parity: N documents, P pages, worst page X% strict / Y% within 1px, text same|differs`.
 
-### Results on the fictional examples (2026-11-04)
+### Results on the fictional examples (2026-11-06)
 
 Container: LibreOffice 7.4 and Chromium 156 in `offerowl-render`. html: Google Chrome 151 on the host (Linux).
 
 | Example | Document | Pages (container / html) | Lines the same | Worst page, strict | Worst page, within 1px | Per page, strict |
 |---|---|---|---|---|---|---|
-| sample_ko | resume | 2 / 2 | 128 / 128 | 1.04% | 0.08% | 0.88, 1.04 |
+| sample_ko | resume | 2 / 2 | 128 / 128 | 1.04% | 0.08% | 0.87, 1.04 |
 | sample_ko | deck | 6 / 6 | 137 / 137 | 0.00% | 0.00% | 0.00, 0.00, 0.00, 0.00, 0.00, 0.00 |
-| sample_full_ko | resume | 3 / 3 | 169 / 169 | 1.22% | 0.09% | 0.59, 1.22, 0.65 |
+| sample_full_ko | resume | 3 / 3 | 168 / 168 | 1.24% | 0.09% | 0.58, 1.24, 0.52 |
 | sample_full_ko | deck | 13 / 13 | 519 / 519 | 0.00% | 0.00% | 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00 |
-| sample_full_en | resume | 3 / 3 | 179 / 179 | 2.13% | 0.17% | 1.31, 2.13, 1.51 |
+| sample_full_en | resume | 3 / 3 | 179 / 179 | 1.66% | 0.15% | 1.25, 1.66, 1.21 |
 | sample_full_en | deck | 13 / 13 | 528 / 528 | 0.00% | 0.00% | 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00 |
 | export_shape | resume | 1 / 1 | 71 / 71 | 0.64% | 0.06% | 0.64 |
 | export_shape | deck | 3 / 3 | 52 / 52 | 0.00% | 0.00% | 0.00, 0.00, 0.00 |
 | cover_ko | cover | 1 / 1 | 28 / 28 | 0.92% | 0.06% | 0.92 |
-| cover_en | cover | 1 / 1 | 33 / 33 | 2.81% | 0.12% | 2.81 |
+| cover_en | cover | 1 / 1 | 33 / 33 | 1.67% | 0.09% | 1.67 |
 
 Every document has the same page count and the same lines in both renderers. The decks are pixel-identical: they were
-HTML in both, and only the browser changed. Within one pixel every page differs by 0.17% or less. The strict share
-is under 1% on 6 of 13 resume and letter pages.
+HTML in both, and only the browser changed. Within one pixel every page differs by 0.15% or less. The strict share
+is under 1% on 7 of 13 resume and letter pages.
 
 ### What still differs
 
 - **Glyph positions within a line.** LibreOffice places each glyph on its own grid, so words of the same length in its
   PDF are up to 0.09pt wider or narrower than in the browser's, and positions wander by up to 0.2pt along a line. That is
-  a fraction of a pixel at 60 dpi, but it moves anti-aliased letter edges past the strict threshold.
+  a fraction of a pixel at 60 dpi, but it moves anti-aliased letter edges past the strict threshold. Korean pages have it
+  too, and it is what keeps the strict share near 1% on them.
 - **Justified Latin lines.** On every justified English line LibreOffice adds about 0.045pt less per space than the line
-  needs, so its lines end 0.5 to 1.4pt short of the margin; the browser fills the line. Korean justified lines fill the
-  margin in both. This is most of the strict share of the English resume and letter. The same measuring difference makes
-  LibreOffice break an English line one word earlier now and then; no example in this repository shows it. Emulating it needs a justification step of our own in page.js.
+  needs, so its lines end 0.5 to 1.4pt short of the margin; Korean justified lines fill the margin. The browser fills
+  every line, so `page.js` gives an English paragraph its lines' average shortfall as a right padding (strict share 2.81%
+  to 1.67% on the English letter, 2.13% to 1.66% on the English resume). A line's own shortfall would mean cutting up its
+  runs, so what is left is the difference between a line and its paragraph's average. A paragraph whose lines would break
+  elsewhere with the padding keeps its full width, because LibreOffice breaks its lines first and falls short after.
 - **Keep-with-next before a picture.** LibreOffice can leave a section title alone at the bottom of a page and move
   only its picture to the next one; in the test documents it moves both, as the browser does. The rule behind the
   exception is not known yet.
 
-### Can html be the default
+### Which renderer runs
 
-Not yet. The text layers and page counts match on every example, the decks are identical, and within one pixel every
-page is under 0.2%, but the strict share, the metric the gate names, is above 1% on most text pages, and an English
-line can break differently. Switching needs one of: a justification step that reproduces
-LibreOffice's for Latin text (then the line breaks match and the strict share drops), or a decision to judge parity
-within one pixel. Until then the container stays the default, and the desktop app can offer `html` where Docker is
-missing.
+Offerowl judges the two renderers by what a reader can see: the same pages, the same lines, and within one pixel. The
+strict share measures how far letters sit from LibreOffice's glyph grid, a fraction of a pixel that no reader sees, and
+closing it would mean copying that grid into `page.js`.
+
+So with `OFFEROWL_RENDERER` unset, the container runs where Docker is here, so that nothing changes for someone who has
+it, and the browser runs where it is not, so a PC with no Docker just works. A value that is set always decides. The
+desktop app always uses the browser.
 
 ## Tests
 

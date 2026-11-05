@@ -20,11 +20,13 @@ do about it ([5](#5-the-doctor)).
 **Making documents.** The resume, the deck and the cover letter are typeset one of two ways:
 
 - With the browser that is already on your PC: Microsoft Edge, Google Chrome or Chromium. The desktop app always works this way
-  and carries everything else it needs. For the Python package, set `OFFEROWL_RENDERER=html`; it then also needs Node.js 22 or
+  and carries everything else it needs. The Python package works this way on a PC with no Docker; it then also needs Node.js 22 or
   newer, Pillow for Python, and poppler or pypdfium2 (`pipx inject offerowl pypdfium2`) to read PDFs. (`offerowl doctor` says which way is in use.)
-- In a Docker container, where LibreOffice and Chromium run. The container and the Helm chart carry them. For the Python package
-  this is the default: install Docker on your PC (Docker Desktop on Windows and macOS, with WSL 2 on Windows; Docker Engine on
+- In a Docker container, where LibreOffice and Chromium run. The container and the Helm chart carry them. The Python package
+  works this way where Docker is installed (Docker Desktop on Windows and macOS, with WSL 2 on Windows; Docker Engine on
   Linux). The first build of that image takes several minutes.
+
+`OFFEROWL_RENDERER=html` or `container` chooses one of them. Both give the same pages and the same lines ([how they compare](RENDER.md)).
 
 The Python package installs the typesetting libraries once, with the network (section 4 shows how). Without a way to typeset, the
 panel starts and you can add material, confirm facts and add jobs, but "Make PDFs" says that typesetting is missing.
@@ -226,7 +228,7 @@ offerowl --help            # every command
 ```
 
 The first time, the doctor lists the typesetting libraries as missing and prints the exact command that installs them: with
-Docker it runs `npm ci` in the typesetting container, with `OFFEROWL_RENDERER=html` it runs `npm ci` on your PC. It needs the
+Docker it runs `npm ci` in the typesetting container, with the browser it runs `npm ci` on your PC. It needs the
 network and is the only step that does. Run it once; run it again after an update if the doctor asks.
 
 `offerowl-app` starts the panel with an icon in the notification area (`pipx inject offerowl pystray pillow` adds the icon's
@@ -256,7 +258,7 @@ fails and 1 otherwise.
 | Data folder | exists or can be created, a file can be written in it, 1 GB is free |
 | Engine folders | the engine can write its output folder (a read-only install cannot) |
 | Typesetting libraries | the resume and deck writers' libraries are installed |
-| Typesetting | the renderer in use works: Docker answers and the typesetting image is built, or, with `OFFEROWL_RENDERER=html`, a browser, Node.js, Pillow and the fonts are there, or, inside the container, its tools are there |
+| Typesetting | the renderer in use works: Docker answers and the typesetting image is built, or, with the browser, a browser, Node.js 22 or newer, Pillow and the fonts are there, or, inside the container, its tools are there |
 | Browsers | the Chromium-based browsers found (Edge, Chrome, Chromium, Playwright's Chromium), Playwright for Python, and a default browser to open the panel with |
 | AI backend | Claude Code and Codex installed and signed in, a local model server answering, and which one is in use |
 | Fonts | the Pretendard files of the panel and the documents |

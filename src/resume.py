@@ -149,10 +149,26 @@ def t(key: str, **kw) -> str:
 RENDERERS = ("container", "html")  # the two ways to typeset: the render container, or the PC's own browser
 
 
+_BROWSER_OK = []  # the answer of browser_can_typeset, once it is known: it looks for a browser and for fonts
+
+
+def browser_can_typeset() -> bool:
+    """Can the html renderer run on this PC? Asked once per run, and only on a PC with no Docker."""
+    if not _BROWSER_OK:  # the first time
+        try:  # a broken probe must not stop the message about what to install
+            _BROWSER_OK.append(bool(html_renderer().doctor()["html"]["ok"]))  # its own report
+        except Exception:  # noqa: BLE001  whatever went wrong, the browser is not usable
+            _BROWSER_OK.append(False)  # the message about Docker follows
+    return _BROWSER_OK[0]
+
+
 def renderer() -> str:
-    """The renderer in use: OFFEROWL_RENDERER, `container` when unset. An unknown value
-    stops with a message instead of falling back, so a typo never silently picks the other renderer"""
-    value = llm.setting("RENDERER", "container").strip().lower() or "container"  # an empty value means the default
+    """The renderer in use: OFFEROWL_RENDERER; when unset, the container where Docker is here, else the PC's browser where it can
+    typeset, so a PC with no Docker just works. An unknown value stops with a message instead of falling back, so a typo never
+    silently picks the other renderer"""
+    value = llm.setting("RENDERER", "").strip().lower()  # an empty value means no choice was made
+    if not value:  # no choice: what this PC can run
+        return "container" if in_container() or shutil.which("docker") or not browser_can_typeset() else "html"  # with neither, the message about Docker says what to do
     if value not in RENDERERS:
         raise SystemExit(t("bad_renderer", value=value))
     return value

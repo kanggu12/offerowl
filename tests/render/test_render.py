@@ -215,7 +215,18 @@ class SwitchTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("OFFEROWL_RENDERER", None)
             os.environ.pop("OFFEROWL_RENDERER", None)
-            self.assertEqual(self.resume.renderer(), "container")
+            with mock.patch.object(self.resume.shutil, "which", return_value="/usr/bin/docker"):  # Docker is here
+                self.assertEqual(self.resume.renderer(), "container")  # nothing changes for someone who has it
+            with mock.patch.object(self.resume, "in_container", return_value=False), mock.patch.object(self.resume.shutil, "which", return_value=None):  # no Docker
+                doctor = self.resume.html_renderer().doctor  # the real report's function
+                with mock.patch.object(self.resume.html_renderer(), "doctor", return_value={"html": {"ok": True, "needs": []}}) as seen, mock.patch.object(self.resume, "_BROWSER_OK", []):  # a browser that can typeset
+                    self.assertEqual(self.resume.renderer(), "html")  # just works
+                    self.assertEqual(self.resume.html_missing(), [])  # and asking what it lacks does not ask the choice again in a circle
+                    self.assertEqual(self.resume.renderer(), "html")  # the same answer
+                    self.assertEqual(1, seen.call_count - 1)  # the search for a browser ran once for the choice, once for what it lacks
+                with mock.patch.object(self.resume.html_renderer(), "doctor", return_value={"html": {"ok": False, "needs": ["a browser"]}}), mock.patch.object(self.resume, "_BROWSER_OK", []):  # neither
+                    self.assertEqual(self.resume.renderer(), "container")  # the message about Docker says what to do
+                self.assertTrue(callable(doctor))  # the real function stays in place
 
     def test_html_is_chosen_by_the_setting(self):
         with mock.patch.dict(os.environ, {"OFFEROWL_RENDERER": "html"}):

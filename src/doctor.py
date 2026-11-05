@@ -110,7 +110,7 @@ MSG = {
         "render_nobash": "bash was not found, and ./run.sh (which starts the container) is a bash script",
         "render_nobash_fix": "On Windows run Offerowl inside WSL; elsewhere install bash.",
         "render_bad_choice": "OFFEROWL_RENDERER is {value}, which is not a renderer",
-        "render_bad_choice_fix": "Set OFFEROWL_RENDERER to container (Docker, the default) or html (this PC's Chrome or Edge), or unset it.",
+        "render_bad_choice_fix": "Set OFFEROWL_RENDERER to container (Docker) or html (this PC's Chrome or Edge), or unset it to use Docker where it is here and the browser where it is not.",
         "render_html_ok": "the browser renderer is ready: {browser} ({kind}), Node.js {node}",
         "render_html_missing": "OFFEROWL_RENDERER=html is set, and this PC lacks: {what}",
         "render_html_unknown": "OFFEROWL_RENDERER=html is set, but this copy of Offerowl has no browser renderer to ask",
@@ -229,7 +229,7 @@ MSG = {
         "render_nobash": "bash를 찾지 못했다. 컨테이너를 띄우는 ./run.sh가 bash 스크립트다",
         "render_nobash_fix": "Windows에서는 Offerowl을 WSL 안에서 실행하고, 그 밖에는 bash를 설치한다.",
         "render_bad_choice": "OFFEROWL_RENDERER가 {value}이다. 조판 방식이 아니다",
-        "render_bad_choice_fix": "OFFEROWL_RENDERER를 container(Docker, 기본값)나 html(이 PC의 Chrome이나 Edge)로 정하거나, 지운다.",
+        "render_bad_choice_fix": "OFFEROWL_RENDERER를 container(Docker)나 html(이 PC의 Chrome이나 Edge)로 정하거나, 지워서 Docker가 있으면 Docker로, 없으면 브라우저로 조판한다.",
         "render_html_ok": "브라우저 조판이 준비되어 있다: {browser}({kind}), Node.js {node}",
         "render_html_missing": "OFFEROWL_RENDERER=html인데 이 PC에 없는 것: {what}",
         "render_html_unknown": "OFFEROWL_RENDERER=html인데 이 Offerowl에는 물어볼 브라우저 조판이 없다",
@@ -462,8 +462,12 @@ def renderer_report() -> dict | None:
 
 
 def renderer_choice() -> str:  # the engine's own rule (src/resume.py: renderer)
-    """OFFEROWL_RENDERER in lower case, container when unset or empty"""
-    return llm.setting("RENDERER", "container").strip().lower() or "container"
+    """OFFEROWL_RENDERER in lower case; when unset or empty, the choice the engine makes on this PC"""
+    value = llm.setting("RENDERER", "").strip().lower()  # what was chosen, if anything
+    if value:  # a choice decides
+        return value
+    import resume  # src/resume.py, loaded when first needed: it holds the rule for a PC with no choice
+    return resume.renderer()  # the container where Docker is here, else the browser where it can typeset
 
 
 def check_libs() -> Check:

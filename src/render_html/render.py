@@ -94,6 +94,9 @@ def dump_dom(page: str | pathlib.Path, exe: str | None = None) -> str:
     return browser.dump_dom(page, browser=exe, width=1400, height=900)
 
 
+NODE_LEAST = 22  # the oldest Node.js the DOCX and deck writers are tested on (docs/INSTALL.md)
+
+
 def doctor() -> dict:
     """What this PC can run. For each renderer: {"ok", "needs": [what is missing], "found": {...}}.
     html needs a browser (Edge, Chrome, Chromium or Playwright's Chromium), Node.js for the DOCX and deck writers,
@@ -113,7 +116,9 @@ def doctor() -> dict:
     except ImportError:
         pil = False
     missing_fonts = fonts.missing(["Pretendard"])  # the family of the resume, the cover letter and the deck
-    html_needs = ([] if b else ["browser"]) + ([] if node else ["node"]) + ([] if pil else ["pillow"]) + \
+    major = re.match(r"v?(\d+)", node_v or "")  # the major version of the Node.js found
+    node_ok = bool(node) and (not major or int(major.group(1)) >= NODE_LEAST)  # an older one fails on the writers' syntax, so it counts as missing
+    html_needs = ([] if b else ["browser"]) + ([] if node_ok else ["node"]) + ([] if pil else ["pillow"]) + \
                  (["fonts:" + ",".join(missing_fonts)] if missing_fonts else []) + \
                  ([] if (ROOT / "node_modules" / "docx").is_dir() else ["node_modules"])
     docker = shutil.which("docker")

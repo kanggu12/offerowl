@@ -70,6 +70,42 @@
     });
   }
 
+  // ---------------------------------------------------------------- justified Latin lines
+  // LibreOffice adds about 0.045pt less to each space of a justified English line than the line needs, so the line ends
+  // that much per space short of the margin; a line with Hangul fills it, and the browser fills every line. A line cannot
+  // be given its own right edge here without cutting up its runs, so a paragraph takes its lines' average. LibreOffice
+  // breaks the lines first and falls short after, so a paragraph whose lines would break elsewhere keeps its full width.
+  const SPACE_SHORT = 0.045 * S;                     // points each space falls short, in the page's scale
+  function lineStarts(p) {                           // where each line of a paragraph starts, as character offsets
+    const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), r = document.createRange(), out = [];
+    let at = 0, top = null;                          // characters so far; the line being read
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {    // each piece of text in order
+      for (const m of n.data.matchAll(/\S+/g)) {     // each word
+        r.setStart(n, m.index); r.setEnd(n, m.index + 1);      // its first letter
+        const b = r.getClientRects()[0];             // where that letter sits
+        if (b && Math.round(b.top) !== top) { top = Math.round(b.top); out.push(at + m.index); }  // a new line starts here
+      }
+      at += n.data.length;                           // on to the next piece
+    }
+    return out.join(",");                            // comparable as one string
+  }
+  function justifiedLatin(root) {
+    root.querySelectorAll(".p").forEach(p => {
+      if (getComputedStyle(p).textAlign !== "justify") return;   // only justified paragraphs
+      const text = p.textContent;                    // what it says
+      if (/[\uac00-\ud7a3]/.test(text)) return;       // Hangul on the line: LibreOffice fills the margin
+      const r = document.createRange();              // its lines, from their boxes
+      r.selectNodeContents(p);
+      const tops = new Set(Array.from(r.getClientRects()).filter(b => b.width > 0).map(b => Math.round(b.top)));  // one top per line
+      if (tops.size < 2) return;                     // a single line is the last line, which is not justified
+      const spaces = (text.trim().match(/\s+/g) || []).length;   // the gaps a line can stretch
+      const short = SPACE_SHORT * spaces / tops.size;    // the average line's shortfall
+      const before = lineStarts(p), had = p.style.paddingRight;  // the lines as they break at full width
+      p.style.paddingRight = (parseFloat(getComputedStyle(p).paddingRight) / PX + short) + "pt";  // on top of what it has
+      if (lineStarts(p) !== before) p.style.paddingRight = had;  // a line moved: the words must stay where they break
+    });
+  }
+
   // ---------------------------------------------------------------- tab stops
 
   // The left edge of the column a paragraph belongs to: the cell's content box, else the page body.
@@ -296,6 +332,7 @@
       await document.fonts.ready;
       const g = document.getElementById("galley");
       lineHeights(g);
+      justifiedLatin(g);
       tabs(g);
       floats(g);
       const pages = paginate();
