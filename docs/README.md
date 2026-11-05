@@ -158,7 +158,7 @@ The card under the navigation shows the agent in use, its sign-in and one switch
 
 | You want | Do this |
 |:---|:---|
-| Claude Code | Install it, run `claude` once in a terminal to sign in, and turn the switch on |
+| Claude Code | Install it from [its page](https://docs.claude.com/en/docs/claude-code/setup), then press **Sign in** on the agent card, which opens its own sign-in in your browser, and turn the switch on |
 | Codex | Install it, run `codex login`, and turn the switch on |
 | A local model | Start Ollama, vLLM or LM Studio. In **Settings**, set **AI agent** to **Local model** and type the server's address. `OFFEROWL_LLM=openai-compat` and `OFFEROWL_LLM_URL`, set before starting, do the same and win over a saved choice ([USAGE.md](USAGE.md#the-ai-backend)) |
 | No AI | Leave the switch off. You still get the canvas, the fit by words, typesetting, every check, search, practice and the tracker |
@@ -203,7 +203,7 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 | What you see | What to do |
 |:---|:---|
 | **Make PDFs** says typesetting is missing | The app needs Chrome or Edge. The Python package needs Docker, or `OFFEROWL_RENDERER=html` with a browser and Node.js |
-| No agent is found | Sign in once in a terminal (`claude`, or `codex login`), then reload the panel |
+| No agent is found | Install it, start Offerowl again, and press **Sign in** on the agent card |
 | The cover letter says it needs the agent | Turn the agent on: a letter is written, not assembled |
 | "Port in use" | Another program holds 8797 or 8796. Stop it, or use `--port N` and `OFFEROWL_INTERVIEW_PORT` |
 | The panel answers 403 | The address bar must say `127.0.0.1` or `localhost`, and the panel's own port |

@@ -11,7 +11,7 @@ page is the reference.
 |---|---|---|
 | The panel, from a checkout | `python3 apps/panel/server.py --open` (or `./offerowl panel --open`) | http://127.0.0.1:8797 |
 | The desktop app, from a checkout | `python3 apps/desktop/app.py` | the same panel, opened for you, with an icon in the notification area |
-| The desktop app, built | `Offerowl.exe` (Windows), `Offerowl` (macOS, Linux) | the same |
+| The desktop app, built | `Offerowl.exe` (Windows), `Offerowl.app` (macOS), `Offerowl` (Linux) | the same |
 | The API alone, or one call | `python3 -m apps.api serve`, `python3 -m apps.api get /api/v1/state` | docs/API.md |
 | The fact review screen alone | `python3 src/ui/server.py`, or `docker compose up -d ui` | http://127.0.0.1:8798, on the profile |
 

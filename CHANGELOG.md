@@ -15,7 +15,8 @@ cover letter and an interview kit from them.
 - **Checks:** quotes checked on import; numbers, names, tools and claim strength checked before a document comes out; page, overflow and
   slide checks; a search eval and card checks for the kit.
 - **AI backends:** Claude Code and Codex through your own sign-in, a local OpenAI-compatible server, or none.
-- **Ways to run:** a one-file app for Windows, macOS and Linux that needs no Docker, a container image, a Helm chart and a Python package.
+- **Ways to run:** an app for Windows, macOS and Linux that starts with a double-click and needs no Docker, a container image, a Helm chart
+  and a Python package.
 - **Interop:** JSON Resume in and out.
 - **English editions:** with a resume draft, the English edition needs only what the draft does not hold translated; a ledger's tables
   are translated cell by cell.
