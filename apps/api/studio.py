@@ -18,7 +18,7 @@ from .workspace import read_json  # files
 
 KIT = Path(__file__).resolve().parents[2] / "src" / "interview"  # the interview kit's code
 
-KINDS = ("posting", "resume", "portfolio", "term", "behavioral", "company", "opening")  # the map's categories, in its order
+KINDS = ("behavioral", "company", "scenario", "technical", "posting", "resume", "portfolio", "term", "opening")  # the map's categories, the likeliest first
 TURN = re.compile(r"^\*\*(면접관|나|Interviewer|Me|해석|Translation)\*\*\s*(.*)$")  # one line of a script, by its bold label
 WHO = {"면접관": "interviewer", "Interviewer": "interviewer", "나": "me", "Me": "me"}  # the speakers
 
@@ -85,13 +85,10 @@ def board(tasks, job_id: str, lang: str = "ko") -> dict:
                "covered_by": [str(x[0]) for x in r.get("covered_by") or []]} for r in rows if r.get("kind") == kind]  # the scenes that answer it
         if qs:  # only categories with questions
             cats.append({"kind": kind, "questions": qs})  # one column of the board
-    items, _ = corpus.load(job)  # the scenes
-    drafts = sorted(p for p in (job.out_dir() / "drafts").glob("*.md") if not p.name.endswith(".rejected.md")) if (job.out_dir() / "drafts").is_dir() else []  # the agent's drafts
+    items, _ = corpus.load(job)  # the scenes, the agent's drafts among them
     answered = {}  # question id -> the draft scene that answers it
-    for f in drafts:  # each draft file
-        text = f.read_text(encoding="utf-8")  # its scenes
-        items += [dict(it, draft=True) for it in corpus.parse_text(text, "drafts", "N", "scenes", f.name)]  # marked as drafts
-        answered.update(drafted_for(text))  # the questions they were written for
+    for f in job.draft_files():  # each draft file
+        answered.update(drafted_for(f.read_text(encoding="utf-8")))  # the questions they were written for
     for c in cats:  # the map was made before the drafts: a question a draft answers says so
         for q in c["questions"]:  # each question
             if q["coverage"] == "none" and q["id"] in answered:  # no scene yet, a draft now

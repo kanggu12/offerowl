@@ -40,11 +40,11 @@ CLAIMS_JUDGE = (HERE / "prompts" / "claims_judge.md").read_text(encoding="utf-8"
 SYSTEM = "You check interview scripts against submitted documents. Quote exactly. Return only JSON."  # exact quotes can be verified
 BATCH = 4  # scenes per model call when no budget is given: small calls
 BATCH_BUDGET = 12  # scenes per model call when a budget is given: fewer, fuller calls reach more scenes
-MAX_SCENE_CHARS = 2400  # a scene's answer is cut to this many characters in the prompt
+MAX_SCENE_CHARS = 6000  # a scene's answer is cut to this many characters in the prompt: a drafted scene of five exchanges fits whole
 CLAIMS = 30  # portfolio lines listed as unanswered
 JUDGE_POOL = 1300  # candidate lines the claims judge chooses from in its one call (every candidate of a 32-page portfolio)
-CLAIMS_JUDGED = 20  # lines the claims judge keeps
-K_RESUME, K_PORTFOLIO, K_SCENES = 4, 4, 3  # paragraphs of each document and sentences of other scenes sent with a scene
+CLAIMS_JUDGED = 40  # lines the claims judge keeps: a person reads them in a few minutes, and an interviewer's next question is often among the later ones
+K_RESUME, K_PORTFOLIO, K_SCENES = 6, 6, 6  # paragraphs of each document and sentences of other scenes sent with a scene: a disagreement needs its other side in view
 # The JSON shape of the answer: a list of flags, each with the scene id, both quotes, the document, the kind and the reason
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["flags"],
           "properties": {"flags": {"type": "array", "items": {"type": "object", "additionalProperties": False,
@@ -125,7 +125,7 @@ def judge_coverage(rows, answers, items, ask):
         ids = [i for i, _ in by if i in real][:2]  # the rule's covering scenes first
         ids += [i for i, _ in idx.best(line, 4) if i not in ids][:4 - len(ids)]  # then the closest by rare words
         cands[str(n)] = ids  # remembered for the answer
-        parts = [f"  [{i}] Q: {first_question(answers[i][0])} A: {answers[i][1][:500]}" for i in ids]  # each candidate's question and my answer
+        parts = [f"  [{i}] Q: {first_question(answers[i][0])} A: {answers[i][1][:900]}" for i in ids]  # each candidate's question and my answer, long enough to reach what it says about the line
         blocks.append(f"Line {n}: {line}\n" + "\n".join(parts))  # the line with its candidates
     try:
         res = ask(JUDGE.format(lines="\n\n".join(blocks)), list(cands))  # one call for every line

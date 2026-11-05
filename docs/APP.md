@@ -50,7 +50,7 @@ Options of `apps/panel/server.py`:
     reminders), `resume/<lang>/` (the last edition: PDFs, DOCX, pages, checks, and `cover/` with the letter's draft),
     `interview/` (the kit: `kit.json`, the resume's text, the scene files) and `submitted/<time>/`: exact copies and
     `hashes.json`, written by "Lock when submitted".
-  - `out/interview/<job>/` holds the kit's question map and the agent's draft scripts.
+  - `out/interview/<job>/` holds the kit's question map, the questions the agent expects and its draft scripts, which join the search view at once.
   - `.history/` holds the undo steps (50 at most).
 - `logs/`. Each log is capped with one older file kept: `panel.log` (2 MB), `app.log` (2 MB) and
   `server-console.log` (2 MB).
@@ -142,7 +142,7 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
   covers it (quote, project, file) and the tools it names that the profile never shows. The gaps are listed under it.
 - **Tailor all three**: one action that orders the resume for the job (the agent's analysis, or the fit without one),
   drafts the cover letter from the same plan (src/cover.py, needs the agent) and makes the interview kit's question map
-  (src/interview, no model), plus with an agent a few scripts for questions no scene covers (src/interview/draft.py).
+  (src/interview, no model), plus with an agent the first five scripts for the likeliest questions (src/interview/draft.py).
   Each part shows its own state. "The PDFs too" (Style) also typesets them.
 
 ### Interview

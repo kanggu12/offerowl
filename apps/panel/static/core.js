@@ -158,7 +158,7 @@ const STAGE = { preparing: "Preparing", submitted: "Submitted", interview: "Inte
 const RATING = { strong: "Strong", weak: "Weak", none: "None" };                    // how well a posting line is covered
 const RATING_CLS = { strong: "ok", weak: "warn", none: "bad", draft: "ai" };                     // its lamp
 const CATEGORY = { posting: "Posting lines", resume: "Resume lines", portfolio: "Portfolio pages", term: "Terms", behavioral: "Behavioral",  // the question map's kinds
-  company: "Company", opening: "Opening" };
+  company: "Company", opening: "Opening", scenario: "Scenarios", technical: "Technical questions" };
 const AGENT_NAME = { "claude-code": "Claude Code", codex: "Codex", "openai-compat": "Local model", none: "No agent", standin: "Stand-in" };  // names a person knows
 const VIEWS = [["profile", "Profile"], ["jobs", "Jobs"], ["documents", "Documents"], ["interview", "Interview"], ["tracker", "Tracker"]];  // the navigation, in order
 const ISSUE = { number: "a number the evidence does not have: {w}", number_word: "a counted word the evidence does not have: {w}",  // why a sentence is stopped

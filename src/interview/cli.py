@@ -93,14 +93,14 @@ def cmd_plan(a):  # the plan subcommand
     """The question map."""
     from interview import plan  # the map
     job = open_job(a)  # the job, with the message language set
-    return plan.main(job, out=a.out, phrase=a.phrase, backend=a.backend)  # the model is used only with --phrase
+    return plan.main(job, out=a.out, phrase=a.phrase, backend=a.backend, expect=a.anticipate)  # the model is used only with --phrase and --anticipate
 
 
 def cmd_draft(a):  # the draft subcommand
     """New scenes for planned questions."""
     from interview import draft  # the writer
     job = open_job(a)  # the job, with the message language set
-    return draft.main(job, out=a.out, ids=a.ids, limit=a.limit, backend=a.backend, plan_file=a.plan)  # a subset or a cap keeps each model run small
+    return draft.main(job, out=a.out, ids=a.ids, limit=a.limit, backend=a.backend, plan_file=a.plan, jobs=a.jobs)  # a subset or a cap keeps each model run small
 
 
 def cmd_audit(a):  # the audit subcommand
@@ -176,7 +176,9 @@ def main(argv=None):  # the entry point, also called by the tests
     job_args(p)  # the shared job options
     # off by default, so a plan costs no model calls
     p.add_argument("--phrase", action="store_true", help="let the model phrase the questions (one small call per group)")
-    p.add_argument("--backend", help="model backend for --phrase (claude-code, codex, openai-compat, none)")  # overrides OFFEROWL_LLM for this run
+    # one call per job, kept beside the map
+    p.add_argument("--anticipate", action="store_true", help="ask the model once for the scenario and technical questions of this job")
+    p.add_argument("--backend", help="model backend for --phrase and --anticipate (claude-code, codex, openai-compat, none)")  # overrides OFFEROWL_LLM for this run
     p.set_defaults(fn=cmd_plan)  # main runs cmd_plan for this command
 
     p = sub.add_parser("draft", help="write scenes for planned questions")  # scene drafts for planned questions
@@ -185,6 +187,7 @@ def main(argv=None):  # the entry point, also called by the tests
     p.add_argument("--ids", help="only these planned questions, comma-separated")  # draft a few questions at a time
     p.add_argument("--limit", type=int, default=0, help="at most this many scenes")  # 0 means no cap; a cap keeps model spend small
     p.add_argument("--backend", help="model backend (claude-code, codex, openai-compat, none)")  # overrides OFFEROWL_LLM for this run
+    p.add_argument("--jobs", type=int, default=1, help="scenes written side by side (default 1)")  # a CLI agent can take a few; a local model answers one at a time
     p.set_defaults(fn=cmd_draft)  # main runs cmd_draft for this command
 
     p = sub.add_parser("audit", help="posting coverage and consistency")  # posting coverage and agreement with what was sent

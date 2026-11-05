@@ -140,8 +140,11 @@ for whether a script answers each question.
   <img alt="The question board: columns of likely questions from posting lines, resume lines and terms, each with a coloured lamp" src="assets/guide-interview-board-light.png">
 </picture>
 
-With an agent on, **Tailor all three** drafts scripts for questions no scene covers. Below the board are the script cards: English first,
-the translation under it, the interviewer dimmed. Each answer marks breaths, sentence ends, stress and one key phrase.
+With an agent on, **Tailor all three** writes the first five scripts, and **Write 10 more scripts** goes on from there, the likeliest
+questions first: behavioral and company questions, then what the agent expects this job to ask about the work itself, then the lines of your
+posting, resume and deck. Each script joins the search view and practice as soon as it is written. Below the board are the script cards: English
+first, the translation under it, the interviewer dimmed. Each answer marks breaths, sentence ends, stress and one key phrase. Read a draft
+before you rely on it: what it says you did is checked against your documents, and how a tool works comes from the agent's own knowledge.
 
 - **Open the search view**: type a word from the question and the scene comes up.
 - **Practice**: the app asks, you answer aloud, and it shows your length and pauses, and where you left your facts. A transcript needs
@@ -228,7 +231,7 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 
 - **What stays on your PC:** your files, profile, documents, tracker and practice sessions.
 - **What goes to the agent:** with the agent on, the text of a file you add; your facts and the posting when you write the resume or tailor a
-  job; each project's evidence when you draw the deck's figures; the evidence of the part being written; the words of your profile that a draft does not hold when you ask for the English edition; and, in practice, your answers. It goes
+  job; each project's evidence when you draw the deck's figures; the evidence of the part being written; the passages of your materials that speak to a question when it writes an interview script; the words of your profile that a draft does not hold when you ask for the English edition; and, in practice, your answers. It goes
   to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a local model. Adding a job and making PDFs send nothing,
   and nothing is sent with the agent off.
 - **A posting's link** is fetched once from your PC, only from the public internet (each redirect is checked too), and only its text is kept.

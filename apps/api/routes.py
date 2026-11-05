@@ -245,6 +245,11 @@ class Router:
         if path == "/api/v1/interview/kit":  # make the interview kit without tailoring the rest
             jid = a.need_job(req)  # which job
             return {"questions": len(t.ensure_kit(jid, lang_of(req.get("lang"))))}  # the map's size
+        if path == "/api/v1/interview/scripts":  # more scripts, the likeliest questions first
+            jid = a.need_job(req)  # which job
+            if (a.ws.job(jid) or {}).get("locked"):  # submitted copies are frozen
+                raise ValueError("locked")  # a submitted application is not made again
+            return {"started": t.write_scripts(jid, lang_of(req.get("lang"))), "task": f"scripts:{jid}"}  # the task's key
         if path == "/api/v1/interview/start":  # serve the kit's search view
             return {"started": t.start_interview(a.need_job(req))}  # False when it could not start
         if path == "/api/v1/translate":  # the English profile for English editions

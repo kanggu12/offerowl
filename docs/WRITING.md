@@ -115,7 +115,8 @@ makes the same claim without a qualifier, or when the sentence keeps the qualifi
 
 It runs in the resume draft (repaired, then dropped), in the cover-letter draft (the same), in `cover.py check` (a
 `claims` check that fails the letter) and in the interview scene drafts (`src/interview/draft.py`: an overclaim in my
-lines sends the scene to the rejected file). `claim_text(issue, lang)` gives the message in Korean or English.
+lines sends the scene back once with the reason, then to the rejected file). `claim_text(issue, lang)` gives the message
+in Korean or English.
 
 ## Style packs
 

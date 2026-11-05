@@ -9,6 +9,8 @@ A scene is an item with dialogue lines: **면접관** (the interviewer) and **�
     they are now are the reference, so a hand-written scene grounds itself; with
     --base the earlier copy of the folder is the reference, so a rewrite may not bring in new numbers or names;
     --strict uses only the materials outside the checked files (for model drafts, whose notes are drafted too);
+    a draft of a question about how things work holds only its statements of what the person did to that rule, since an
+    explanation of a tool may name what the person's materials never mention;
   - wording: banned words, padding phrases, forbidden wording, banned characters and particles spaced after Latin
     words, all read from the style packs (the built-in style_default.json plus the job's pack);
   - length, when asked: with --base an earlier copy of the folder, no scene's lines may get shorter, and with
@@ -158,6 +160,8 @@ def load_scenes(job, files=None, ids=None):  # --files and --ids narrow the set
     want_files = {f.strip() for f in files.split(",")} if files else None  # --files
     want_ids = {i.strip() for i in ids.split(",")} if ids else None  # --ids
     for it in items:  # filters first, then the item's lines
+        if it.get("draft"):  # a draft passed the strict check when it was written; the rest is a person's to read
+            continue
         if want_files and it["file"] not in want_files:  # not one of the asked files
             continue
         if want_ids and it["id"] not in want_ids:  # not one of the asked ids
@@ -251,10 +255,103 @@ class Pool:  # one per run
         return [n for n in sorted(names(text)) if n not in SPOKEN_FILLERS and n.lower() not in self.low]
 
 
+# ---------- what the person did, and what they deny ----------
+
+SENTENCE = re.compile(r"\s*//\s*|(?<=[.!?])\s+")  # the speech mark between sentences, with the spaces around it, and sentence ends
+ADVERB = r"(?:(?:also|first|then|later|personally|once|previously|originally|already|just|only|mainly|actually|never)\s+)?"  # "I also built"
+PAST_VERB = (r"(?:\w+ed|built|ran|led|made|wrote|set|did|found|took|got|had|was|were|went|kept|held|gave|saw|met|chose|drew|grew|put|sent|spent|"
+             r"taught|brought|bought|hit|cut|lost|won|began|became|paid|told|knew|left|shut|split)")  # regular and common irregular past forms
+# A statement of what the person did or does: a first-person past or perfect, or the verbs that say a tool is part of their work
+CLAIM = re.compile(r"\b(?:I|we|We)\s+" + ADVERB + PAST_VERB + r"\b"  # "I built", "we also moved"
+                   r"|\b(?:I've|we've|We've|I\s+have|we\s+have|We\s+have)\b"  # "I've used", "we have run"
+                   r"|\b(?:I|we|We)\s+" + ADVERB + r"(?:use|manage|maintain|operate|own|lead|work\s+with|know)\b"  # "I use Foo every day"
+                   r"|\b(?:[Mm]y|[Oo]ur)\s+\w+\s+" + PAST_VERB + r"\b"  # "my team built"
+                   r"|\b(?:took|lasted|finished|completed|reached|dropped|saved|reduced|improved|increased|decreased|grew|fell|stayed)\b")  # "it took 7 weeks": a result, whoever says it
+YEAR = re.compile(r"\b(?:19|20)\d\d\b")  # a year ties a sentence to something that happened
+# Saying that the person has not done something: the person is the subject of the denial, or says there is no experience
+DENY = re.compile(r"\b(?:I|[Ww]e)\s+(?:have\s+not|haven't|never|did\s+not|didn't|do\s+not\s+have|don't\s+have|have\s+no)\b"
+                  r"|\bno\s+(?:hands-on\s+|direct\s+|real\s+)?experience\b")
+
+
+def sentences(line):
+    """A spoken line as sentences, without its stress, key-phrase and breath marks."""
+    plain = line.replace("**", "").replace("==", "")  # the marks sit inside words' edges
+    return [re.sub(r"\s/\s", " ", x).strip() for x in SENTENCE.split(plain) if x.strip()]  # breaths are not words
+
+
+def claim_sentences(lines, orgs=()):
+    """The sentences of my lines that state what the person did, or that tie the work to a company or a year."""
+    orgs = [o for o in orgs if o]  # the person's companies
+    return [s for line in lines for s in sentences(line) if CLAIM.search(s) or YEAR.search(s) or any(o in s for o in orgs)]  # the rest explains how things work
+
+
+def denials(lines, own):
+    """Names in my lines' sentences that say the person has not done something with a name their own documents hold."""
+    out = []  # names to report
+    for line in lines:  # each of my lines
+        for s in sentences(line):  # sentence by sentence
+            if DENY.search(s):  # the person says they have not
+                out += [n for n in sorted(strict_names(s)) if n not in SPOKEN_FILLERS and all(plural_ok(p, own) for p in latin_tokens(n))]  # a name their own documents hold
+    return sorted(set(out))  # each name once
+
+
+TURN_WORDS, FIRST_TURN_WORDS = 110, 180  # words in one answer: about a minute aloud at a learner's pace; a self-introduction's first answer may run longer
+TURN_CODE, CODE_CHARS = 3, 32  # commands in one answer, and the length of one command, that a person can still say aloud
+BOLD_SHARE = 0.35  # the share of bold words past which the stress marks stop telling anything
+
+
+def hard_to_say(lines):
+    """What makes my lines hard to say aloud, in words the writer can act on. Empty when they are fine."""
+    out = []  # the findings
+    words, bold = 0, 0  # all spoken words, and the bold ones
+    for k, line in enumerate(lines, 1):  # each answer
+        text = re.sub(r"\s//?\s", " ", line.replace("**", "").replace("==", ""))  # without its marks
+        n = len(re.sub(r"\([^()]*[가-힣][^()]*\)", " ", text).split())  # spoken words, without stage notes
+        limit = FIRST_TURN_WORDS if k == 1 else TURN_WORDS  # the first answer may be a self-introduction
+        if n > limit:  # too long for one breath group of answers
+            out.append(f"answer {k} has {n} words; keep it under {limit} and move the rest to the next exchange")
+        code = re.findall(r"`([^`]+)`", line)  # the commands it names
+        if len(code) > TURN_CODE:  # a list of commands
+            out.append(f"answer {k} names {len(code)} commands; name at most {TURN_CODE} and say the rest in words")
+        out += [f"answer {k} reads out a long command ({c[:40]}); say what it shows in words" for c in code if len(c) > CODE_CHARS]  # nobody says these aloud
+        words += n  # counted
+        bold += sum(len(b.split()) for b in re.findall(r"\*\*([^*]+)\*\*", line))  # the words in bold
+    if words and bold / words > BOLD_SHARE:  # most words stressed
+        out.append(f"{bold} of {words} words are bold; mark one or two words in a sentence")
+    return out
+
+
+def person_orgs(job):
+    """The names of the person's companies, as the profile writes them in English or Latin letters."""
+    prof = {}  # the profile, when there is one
+    path = job.profile_path  # the kit's profile file
+    if path and path.is_file():  # optional
+        prof = json.loads(path.read_text(encoding="utf-8"))  # the confirmed facts
+    out = set()  # names
+    for role in prof.get("roles") or []:  # every company
+        career = role.get("career") if isinstance(role.get("career"), dict) else {}  # the ledger form
+        for block in (career.get("en"), career.get("ko")):  # both languages of its names
+            if isinstance(block, dict):  # written
+                out.update(str(block[k]) for k in ("name", "short") if block.get(k))  # the full and the short name
+        out.update(str(role[k]) for k in ("org", "heading") if role.get(k))  # the plain form
+    # only the Latin part of a name: an English line never holds the Korean one ("감마랩스(Gamma Labs)" gives "Gamma Labs")
+    return {m for name in out for m in re.findall(r"[A-Za-z][A-Za-z0-9&.\-]+(?:\s+[A-Z][A-Za-z0-9&.\-]+)*", name)}
+
+
+def own_tokens(job):
+    """The words of the person's own documents (profile, stories, what was sent), not the posting's or the research's."""
+    parts = []  # their texts
+    for f in (job.profile_path, job.stories_path, job.submitted("resume"), job.submitted("portfolio")):  # each document
+        if f and f.is_file():  # optional parts
+            parts.append(read_text(f))  # its text
+    return latin_tokens("\n".join(parts))  # whole words and their parts
+
+
 # ---------- the checks ----------
 
-def check_scene(it, dialogue, notes, rules, pool, base_words, grow, grow_skip):  # one call per scene
-    """Problems of one scene as (code, slots) pairs."""
+def check_scene(it, dialogue, notes, rules, pool, base_words, grow, grow_skip, orgs=None):  # one call per scene
+    """Problems of one scene as (code, slots) pairs. orgs, for a draft about how things work: the person's companies, and
+    only the sentences that state what the person did are grounded."""
     probs = []  # what is wrong
     if dialogue[0][0] != "면접관":  # a scene opens with the question
         probs.append(("start", {}))  # the first line is not the interviewer's
@@ -274,10 +371,12 @@ def check_scene(it, dialogue, notes, rules, pool, base_words, grow, grow_skip): 
             break
     en = " ".join(t for w, t, _ in dialogue if w in SPOKEN)  # everything said in English
     ko = " ".join(t for w, t, _ in dialogue if w == "해석")  # the translations
-    missing = pool.numbers_missing(en)  # grounding: numbers
+    # what must be grounded: everything said, or for an explanation of how things work only what the person says they did
+    ground = en if orgs is None else " ".join(claim_sentences([t for w, t, _ in dialogue if w == "나"], orgs))
+    missing = pool.numbers_missing(ground)  # grounding: numbers
     if missing:  # any number not grounded
         probs.append(("numbers", {"list": ", ".join(missing)}))  # every missing number in one message
-    gone = pool.names_missing(en)  # grounding: names
+    gone = pool.names_missing(ground)  # grounding: names
     if gone:  # any name not grounded
         probs.append(("names", {"list": ", ".join(gone[:8])}))  # at most eight, to keep the line readable
     if base_words is not None:  # length against the earlier copy
@@ -334,8 +433,9 @@ def run(job, grow=0, base=None, strict=False, style=None, files=None, ids=None):
     return items, scenes, out  # counts for the verdict line, problems for the report
 
 
-def check_path(job, path, strict=True, style=None):  # drafts are checked before they join the kit
-    """(scenes, [(item, problems)]) for the scenes of a file outside the kit, such as a draft (strict by default)."""
+def check_path(job, path, strict=True, style=None, orgs=None):  # drafts are checked before they join the kit
+    """(scenes, [(item, problems)]) for the scenes of a file outside the kit, such as a draft (strict by default). orgs:
+    the person's companies, for a draft about how things work (check_scene)."""
     path = pathlib.Path(path).resolve()  # the file under test
     items = corpus.parse_text(path.read_text(encoding="utf-8"), "draft", "D", "scenes", path.name)  # its items
     for it in items:  # parse_text leaves the path out
@@ -347,7 +447,7 @@ def check_path(job, path, strict=True, style=None):  # drafts are checked before
     pool = Pool(job, strict, {str(path)})  # the kit's materials; the file itself grounds nothing
     bad = []  # scenes with problems
     for it, dialogue, notes in scenes:  # every scene of the draft
-        probs = check_scene(it, dialogue, notes, rules, pool, None, 0, set())  # no base, no growth, no skips
+        probs = check_scene(it, dialogue, notes, rules, pool, None, 0, set(), orgs)  # no base, no growth, no skips
         if probs:  # a clean scene is not reported
             bad.append((it, probs))  # only scenes with problems are kept
     return scenes, bad  # the caller prints its own report

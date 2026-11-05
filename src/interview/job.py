@@ -15,6 +15,7 @@ synonyms and the other per-job settings, so no job's names live in code. docs/IN
 import glob  # material patterns such as research/*.md
 import json  # kit.json and the other JSON files
 import pathlib  # paths
+import re  # the number of a drafts file
 
 # Roles a source file can have. They decide how the search page groups and ranks its items.
 ROLES = ("scenes", "deep", "terms", "reference")  # scenes: question scripts; deep: resume deep dives; terms: "what is X"; reference: notes
@@ -133,7 +134,23 @@ class Job:
             if role not in ROLES:  # a typo would silently change the ranking
                 raise SystemExit(f"unknown role {role!r} for {s['file']} (use one of {', '.join(ROLES)})")
             out.append((path, label, prefix, role))  # one resolved source
+        out += self.draft_sources()  # the agent's drafts join the search view and practice as soon as they are written
         return out
+
+    def draft_files(self):
+        """The drafts files that passed their checks, in the order they were written."""
+        folder = self.out_path() / "drafts"  # where draft.py writes
+        if not folder.is_dir():  # none yet
+            return []
+        def number(f):  # drafts-10 after drafts-9
+            m = re.search(r"-(\d+)\.md$", f.name)  # its number
+            return int(m.group(1)) if m else 0  # a file of another name goes first
+        return sorted((f for f in folder.glob("drafts-*.md") if not f.name.endswith(".rejected.md")), key=number)  # a rejected scene stays out
+
+    def draft_sources(self):
+        """[(path, label, prefix, role)] for the agent's drafts."""
+        label = {"ko": "초안", "en": "Drafts"}.get(self.kit.get("ui"), "Drafts")  # the page groups by this
+        return [(f, label, "N", "scenes") for f in self.draft_files()]  # scenes like any other
 
     def alts_path(self):
         """The alternate phrasings file."""

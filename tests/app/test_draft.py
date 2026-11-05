@@ -9,11 +9,13 @@ import shutil  # temporary folders
 import sys  # the import path
 import tempfile  # a data folder per class
 import unittest  # the runner
+import urllib.parse  # a job id in an address
 from unittest import mock  # no PDF for the check's rule
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
 from apps.api.client import Client  # noqa: E402  the API in this process
+from core.schema import validate  # noqa: E402  the board's schema
 
 POSTING = (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")  # a fictional posting
 GENERAL = "-general"  # the edition with no job
@@ -309,11 +311,37 @@ class Draft(unittest.TestCase):
         self.assertIn("알파페이 = Alpha Pay", (iv / "names.txt").read_text(encoding="utf-8"))  # the spelling the scenes may use
         self.assertEqual("interview/names.txt", json.loads((iv / "kit.json").read_text(encoding="utf-8"))["names"])  # named in the kit
         from interview.job import Job  # the kit as the scene writer reads it
-        from interview import draft as ivdraft  # its evidence
+        from interview.evidence import Evidence  # its evidence
         job = Job(self.tmp / "workspace" / "jobs" / jid)  # the job
         self.assertIn((iv / "names.txt").resolve(), job.material_files())  # the checks ground names in it
         entry = {"text": "a question", "ask": {"en": ["a question"]}, "source": "posting.md:1", "kind": "posting"}  # any entry
-        self.assertIn("알파페이 = Alpha Pay", ivdraft.evidence(job, entry, [], [], [], []))  # and the prompt carries it
+        self.assertIn("알파페이 = Alpha Pay", Evidence(job, []).collect(entry))  # and the prompt carries it
+
+    def test_write_more_scripts_goes_on_and_the_kit_shows_them(self):
+        """One click writes the likeliest questions, the search view's items hold them at once, and the next click goes on."""
+        jid = self.c.post("/api/v1/jobs", {"company": "감마", "posting": POSTING})["job"]  # a job
+        self.c.wait(f"analyze:{jid}")  # ordered by words
+        got = self.c.post("/api/v1/interview/scripts", {"job": jid, "lang": "ko"})  # the button
+        self.assertEqual(f"scripts:{jid}", got["task"])  # its task
+        first = self.c.wait(f"scripts:{jid}")  # finished
+        self.assertEqual("done", first["state"], first)  # no trouble
+        self.assertEqual(10, first["result"]["drafted"], first)  # one click's worth, all passing
+        self.assertFalse(first["result"]["stopped"])  # the agent did not stop
+        board = self.c.get(f"/api/v1/jobs/{urllib.parse.quote(jid)}/interview")  # the studio
+        self.assertEqual([], validate.check("interview", board))  # it fits its schema, new kinds included
+        kinds = [c["kind"] for c in board["categories"]]  # the columns
+        self.assertEqual(["behavioral", "company"], kinds[:2])  # the likeliest first
+        self.assertIn("scenario", kinds)  # the agent's expected questions joined the map
+        self.assertEqual(10, sum(1 for s in board["scripts"] if s["draft"]))  # ten drafts among the cards
+        from interview import corpus  # what the search view and practice read
+        from interview.job import Job  # the kit
+        job = Job(self.tmp / "workspace" / "jobs" / jid)  # the job
+        self.assertEqual(10, sum(1 for it in corpus.load(job)[0] if it.get("draft")))  # the same ten
+        self.c.post("/api/v1/interview/scripts", {"job": jid, "lang": "ko"})  # the button again
+        self.assertEqual(10, self.c.wait(f"scripts:{jid}")["result"]["drafted"])  # ten more
+        items = [it for it in corpus.load(job)[0] if it.get("draft")]  # all of them
+        self.assertEqual(20, len(items))  # twenty, none written twice
+        self.assertEqual(20, len({it["id"] for it in items}))  # with their own ids
 
     def test_no_agent_writes_nothing(self):
         os.environ.pop("OFFEROWL_PANEL_AGENT", None)  # the stand-in off

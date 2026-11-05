@@ -225,9 +225,17 @@ function viewInterview(host) {                                                  
     sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }),
       h("button", { class: "btn", onclick: () => tailorJob(j.id), text: t("Tailor all three") }))));
+  const tk = task("scripts:" + j.id);                                                // the writing task, when one runs
+  const writing = tk.state === "running";                                           // writing now
   fill(host, head,
     h("p", { class: "hint", text: t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts }) +
       (b.counts.drafted ? " " + t("{n} of them are drafts by the agent: read them before you use them.", { n: b.counts.drafted }) : "") }),
+    S.agent.state === "ready" && b.counts.uncovered > 0 && !j.locked ? h("div", { class: "well", style: "display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px" },
+      h("button", { class: "btn primary", disabled: writing || null, onclick: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }), text: writing ? t("Writing…") : t("Write 10 more scripts") }),
+      writing ? h("span", { class: "hint", role: "status", text: t("{done} of {total} written. The search view shows each one as it is finished.", { done: tk.done || 0, total: tk.total || 0 }) })
+        : h("span", { class: "hint", text: t("The likeliest questions come first. It takes the agent about ten minutes.") })) : null,
+    tk.state === "done" && tk.result && tk.result.stopped ? band("agent_stopped", { retry: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }) }) : null,
+    tk.state === "error" ? band(tk.error.code, { retry: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }) }) : null,
     h("div", { class: "qboard" }, b.categories.map((c) => h("section", { class: "qcol glass", "aria-label": t(CATEGORY[c.kind] || c.kind) },
       h("div", { class: "card-h" }, h("h3", { text: t(CATEGORY[c.kind] || c.kind) }), h("span", { class: "chip count", text: String(c.questions.length) })),
       h("ol", {}, c.questions.slice(0, 8).map((q) => h("li", {}, h("span", { class: "pill " + (RATING_CLS[q.coverage] || "off") }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
@@ -240,7 +248,7 @@ function viewInterview(host) {                                                  
       s.key ? h("p", { class: "key" }, h("b", { text: t("Key") + " " }), speech(s.key)) : null,
       s.turns.map((tn) => h("div", { class: "turn " + tn.who }, h("span", { class: "who", text: tn.who === "me" ? t("You") : t("Interviewer") }),
         h("span", { class: "en" }, speech(tn.en)), tn.ko ? h("span", { class: "ko", text: tn.ko.replace(/\*\*|==/g, "") }) : null))))) :
-      h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Tailor the job to let the agent draft scripts for the questions no script covers.") : t("Scripts are written by the agent. Turn it on to draft them.") })));
+      h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Write scripts to let the agent answer the likeliest questions first.") : t("Scripts are written by the agent. Turn it on to draft them.") })));
 }
 async function openKit(jid, hash) {                                                 // the kit's own page, started when nothing answers there
   const r = await act("/api/v1/interview/start", { job: jid });                     // started (or already up)

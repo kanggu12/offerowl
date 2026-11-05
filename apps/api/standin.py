@@ -151,10 +151,33 @@ def figures(prompt: str) -> dict:
     return {"projects": out}  # the shape the step asks for
 
 
+def scene(prompt: str) -> dict:
+    """An interview scene (src/interview/draft.py): a general way of working in the present tense, which claims nothing of the person."""
+    m = re.search(r"^Planned question: (.+)$", prompt, re.M)  # the question it answers
+    q = m.group(1).strip() if m else "What do you do first?"  # as asked
+    return {"title_ko": "질문", "title_en": q[:90], "key": "기록부터 봅니다", "caution": "",  # the card's head
+            "lines": [["면접관", q], ["해석", "이 질문에 어떻게 답하시겠어요?"],  # the question and its translation
+                      ["나", "In general, / I read the **logs** first, / and then I check ==what changed last==."], ["해석", "일반적으로 저는 기록을 먼저 읽고, 그다음 마지막으로 바뀐 것을 확인합니다."]]}  # the answer and its translation
+
+
+def expected() -> dict:
+    """The expected questions of a job (src/interview/plan.py anticipate): one of each kind, the same for every job."""
+    return {"questions": [{"kind": "scenario", "en": "A service stops answering at night. What do you do?", "ko": "밤에 서비스가 응답을 멈춥니다. 어떻게 하시겠어요?"},
+                          {"kind": "technical", "en": "How do you read a slow request in the logs?", "ko": "느린 요청을 기록에서 어떻게 읽나요?"}]}  # both kinds
+
+
 def answer(prompt: str) -> str:
     """The stand-in's reply to one of Offerowl's prompts, as the text a model would write."""
+    if "You write one interview scene" in prompt:  # src/interview/draft.py
+        return json.dumps(scene(prompt), ensure_ascii=False)  # one script
+    if "You check one interview scene" in prompt:  # src/interview/draft.py, the second reading
+        return json.dumps({"problems": []})  # the stand-in's scenes claim nothing of the person
+    if "preparing to interview a candidate" in prompt:  # src/interview/plan.py anticipate
+        return json.dumps(expected(), ensure_ascii=False)  # the expected questions
     if "Translate each Korean resume field" in prompt:  # src/draft.py task_translate
         return json.dumps(translate(prompt), ensure_ascii=False)  # every field, word for word
+    if "Some numbers in these projects can be shown as a chart" in prompt:  # src/figure_draft.py, the measured step
+        return json.dumps({"projects": []})  # no chart: the stand-in claims no number of its own
     if "Propose figure data for portfolio slides" in prompt:  # src/figure_draft.py
         return json.dumps(figures(prompt), ensure_ascii=False)  # one figure per project
     if "Evidence (id, then text):" in prompt:  # src/write_resume.py

@@ -35,11 +35,14 @@ from .workspace import Workspace, read_json, today, write_json  # noqa: E402  fi
 log = logging.getLogger("offerowl.panel")  # the panel's log
 INTERVIEW_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the interview kit's own port (docs/APP.md); tests pick a free one
 INTERVIEW_URL = f"http://127.0.0.1:{INTERVIEW_PORT}/"  # the interview kit's own server
+SCRIPTS_AT_ONCE = 10  # interview scripts one click writes: about ten minutes of the agent, and the likeliest questions come first
+SCRIPT_WORKERS = 3  # scripts written side by side by a CLI agent
 THEMES = ("navy", "teal", "mono", "wine", "forest", "slate")  # src/themes.json's packs
 FORMS = ("detailed", "compact", "table")  # the resume's forms (src/resume_form.js)
 DECK_STYLES = ("classic", "clean")  # the deck's looks (src/portfolio/style_clean.css)
 LANGS = ("ko", "en")  # the editions
 FIGURE_CALLS = 6  # model calls one round of figures may take; projects share a call when there are many
+MEASURED_CALLS = 0  # calls of figure_draft's measured step: off until its charts are judged worth their place on a real profile
 
 
 def file_hash(path: Path) -> str:
@@ -321,7 +324,7 @@ class Tasks:
             if self.backend() == "none":  # no agent: the slides keep their cards
                 return {"state": "needs_agent"}  # the page offers to turn it on
             now, gone = FD.prune(now, langs, only=printed)  # figures today's checks turn down go first, so their places are asked for again
-            doc = FD.propose(now, only=printed, langs=langs, max_calls=FIGURE_CALLS, ask=self.figure_ask)  # the proposals, each checked
+            doc = FD.propose(now, only=printed, langs=langs, max_calls=FIGURE_CALLS, ask=self.figure_ask, measured_calls=MEASURED_CALLS)  # the proposals, each checked
             if any(f["status"] != "ok" for e in doc["projects"] for f in e["figures"]):  # one came back with a finding
                 doc = FD.repair(doc, now, ask=self.figure_ask)  # one more call with the findings
         if doc.get("errors") and not doc["projects"]:  # the model never answered
@@ -910,8 +913,9 @@ class Tasks:
             rows = self.ensure_kit(job_id, lang)  # the question map, without a model
             parts["interview"] = "done"  # the studio can open
             drafted, stopped = 0, False  # scenes the agent wrote, and whether it stopped
-            if self.card.chosen() != "none" and rows:  # an agent is on: a few scripts for what no scene covers
+            if self.card.chosen() != "none" and rows:  # an agent is on: a few scripts for the likeliest questions
                 drafted, stopped = self._draft_scenes(job_id)  # at most five, checked before anyone reads them
+                rows = self.ensure_kit(job_id, lang)  # the map again: it now holds the agent's expected questions and sees its drafts
             result_iv = {"questions": len(rows), "drafted": drafted, "stopped": stopped}  # for the page
         except Exception:  # the kit could not be made: the rest still stands
             log.exception("interview kit for %s failed", job_id)  # the trace for the log
@@ -988,10 +992,23 @@ class Tasks:
             log.exception("reading the deck failed")  # the reason for the log
             return ""  # the question map goes without it
 
-    def _draft_scenes(self, job_id: str, limit: int = 5) -> tuple[int, bool]:
-        """A few new scripts for questions no scene covers, through src/interview/draft.py (checked in strict mode).
+    def write_scripts(self, job_id: str, lang: str = "ko", limit: int = SCRIPTS_AT_ONCE) -> bool:
+        """More scripts for a job, the likeliest questions first (task "scripts:<job>")."""
+        return self.start(f"scripts:{job_id}", self._write_scripts, job_id, lang, limit)  # one per job at a time
+
+    def _write_scripts(self, job_id: str, lang: str, limit: int) -> None:
+        key = f"scripts:{job_id}"  # this task
+        self._set(key, step="scripts", done=0, total=limit)  # the page shows the count
+        self.ensure_kit(job_id, lang)  # the map is there, and sees what was drafted before
+        drafted, stopped = self._draft_scenes(job_id, limit, lambda done, total: self._set(key, done=done, total=total))  # the counter moves as each scene is finished
+        self.ensure_kit(job_id, lang)  # the map again: it now sees these drafts
+        self._set(key, state="done", step="", result={"drafted": drafted, "stopped": stopped})  # what the page says at the end
+
+    def _draft_scenes(self, job_id: str, limit: int = 5, progress=None) -> tuple[int, bool]:
+        """New scripts for the likeliest questions no scene covers, through src/interview/draft.py (checked in strict mode).
         Returns (how many passed, whether the agent stopped)."""
         from interview import draft as ivdraft  # the scene writer
+        from interview import plan as ivplan  # the question map
         from interview.job import Job  # the kit's job folder
         job = Job(self.ws.job_dir(job_id))  # the kit
         before = {f.name for f in job.out_dir().glob("drafts/*.md")}  # draft files before
@@ -999,7 +1016,12 @@ class Tasks:
         with self.model_lock:  # one model task at a time
             backend = self.backend()  # which agent
             try:
-                stopped = ivdraft.main(job, limit=limit, backend=backend) == 1  # writes drafts/drafts-<n>.md and .rejected.md; 1 when the model stopped
+                _, why = ivplan.anticipate(job, backend=backend)  # the scenario and technical questions, asked once per job
+                if why:  # the agent could not answer: the rest of the map still stands
+                    log.info("expected questions for %s: %s", job_id, why)  # for the log
+                write_json(job.out_dir() / "plan.json", {"job": job.name, "questions": ivplan.build(job)})  # the map with them
+                jobs = 1 if backend == "openai-compat" else SCRIPT_WORKERS  # a local model answers one at a time; a CLI agent can take a few
+                stopped = ivdraft.main(job, limit=limit, backend=backend, jobs=jobs, progress=progress) == 1  # writes drafts/drafts-<n>.md and .rejected.md; 1 when the model stopped
             except (SystemExit, Exception) as exc:  # a scene did not parse, or a bug
                 log.info("drafting scenes for %s stopped: %s", job_id, exc)  # for the log
                 stopped = True  # said on the page

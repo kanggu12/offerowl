@@ -9,8 +9,8 @@ python3 src/interview/cli.py serve --job <workspace>/jobs/<job>          # the s
 python3 src/interview/cli.py check --job <workspace>/jobs/<job>          # scene checks
 python3 src/interview/cli.py cards --job <workspace>/jobs/<job>          # card defects in the real page
 python3 src/interview/cli.py eval  --job <workspace>/jobs/<job>          # search hit rate on the job's eval set
-python3 src/interview/cli.py plan  --job <workspace>/jobs/<job>          # question map
-python3 src/interview/cli.py draft --job <workspace>/jobs/<job>          # new scenes for planned questions (model)
+python3 src/interview/cli.py plan  --job <workspace>/jobs/<job>          # question map; --anticipate adds the job's scenario and technical questions (model, once)
+python3 src/interview/cli.py draft --job <workspace>/jobs/<job>          # new scenes for planned questions (model); --limit caps them, --jobs writes several at a time
 python3 src/interview/cli.py audit --job <workspace>/jobs/<job>          # posting coverage and portfolio claims; consistency with --consistency (model)
 python3 src/interview/cli.py cue   --job <workspace>/jobs/<job>          # printable cue cards
 ```
@@ -20,8 +20,8 @@ else), `--workspace`, `--profile` and `--out`. Messages are in Korean or English
 kit's `ui`, else Korean (the kit is written for Korean speakers who interview in English).
 
 Only `cards`, `eval` and `cue --pdf` need a browser (Playwright with Chromium: `pip install playwright && python3 -m
-playwright install chromium`). Only `draft`, `audit --consistency`, `audit --judge`, `plan --phrase` and practice
-mode with an agent call a model. Practice mode transcribes speech only when faster-whisper is installed. Everything
+playwright install chromium`). Only `draft`, `audit --consistency`, `audit --judge`, `plan --phrase`, `plan --anticipate`
+and practice mode with an agent call a model. Practice mode transcribes speech only when faster-whisper is installed. Everything
 else uses the Python standard library.
 
 ## The workspace
@@ -34,11 +34,13 @@ jobs/<job>/posting.md         the posting
 jobs/<job>/research/*.md      company research notes
 jobs/<job>/submitted/         the resume and portfolio that were sent (text, markdown or PDF)
 jobs/<job>/interview/         scene files (*.md), kit.json, alts.json, eval_questions.json
-out/interview/<job>/          what the commands write: plan, drafts, audit, eval and card results, cue cards, and
-                              practice/ (one file per practice session) and model_cache/ (the audit's model answers)
+out/interview/<job>/          what the commands write: plan, anticipated questions, drafts, audit, eval and card results,
+                              cue cards, and practice/ (one file per practice session) and model_cache/ (the audit's
+                              model answers)
 ```
 
 Nothing is written into the job folder: every output goes to `--out`, by default `<workspace>/out/interview/<job>`.
+The drafts in that default folder join the search view, practice and cue cards as soon as they are written.
 
 ## Scene files
 
@@ -62,9 +64,10 @@ Any other bold label in a bullet (`- **상세**: ...`) is a note. Bullets labell
 (default `사용자 원문`, `근거`) are notes for the writer and never appear on the page.
 
 My lines carry speech marks: ` / ` for a breath, ` // ` between sentences inside a line, `**stress**`, one
-`==key phrase==` per scene, and Korean stage notes in brackets such as `(웃으며)`. Answers are 2 to 4 sentences of
-18 to 35 words; the one-minute self-introduction stays one minute. Facts come only from evidence, and a general
-explanation is labeled as general.
+`==key phrase==` per scene, `backticks` around commands and settings, and Korean stage notes in brackets such as
+`(웃으며)`. Answers are 3 to 5 sentences of 15 to 30 words; the first answer of the one-minute self-introduction stays
+one minute. What the person did comes only from evidence, and how a tool works may come from general knowledge, in the
+present tense.
 
 ## kit.json
 
@@ -91,7 +94,8 @@ Every key is optional.
 | `research` | `research/*.md` | company research for the question map |
 | `names` | none | a job-relative file of `Korean = English` lines: the spellings a scene's English lines use for names. They join the evidence of every drafted scene and ground the checks. The panel writes it from the resume draft and the profile's English names |
 | `grow_skip` | none | ids or section letters left out of the length-growth rule |
-| `draft_sections` | `posting P, resume R, portfolio F, term Q, behavioral D, company C, opening O` | the section letter a drafted scene of each kind joins |
+| `draft_sections` | `posting P, resume R, portfolio F, term Q, behavioral D, company C, opening O, scenario E, technical T` | the section letter a drafted scene of each kind joins |
+| `evidence_chars` | `18000` | characters of evidence for one drafted scene; lower it for a local model with a small context |
 | `coverage` | `{"strong": 0.6, "weak": 0.3, "spoken": true, "strong_roles": ["scenes", "deep"]}` | coverage thresholds; whether a scene is measured on what it says only, and the roles that can rate a line strong |
 | `size_queries` | first, middle and last eval question | the three searches of `cards --sizes` |
 
@@ -237,20 +241,51 @@ or one of the first three cards (top three) is one of the expected ids: `top-1 a
 - the opening logistics: greeting, sound check, camera, sharing the portfolio.
 
 Each entry has rule-made questions in English and Korean and a coverage rating against the existing scenes (below).
-`plan --phrase` asks the model to phrase the questions naturally, one small call per kind. The map goes to
-`plan.json` and `plan.md` in the output folder.
+`plan --phrase` asks the model to phrase the questions naturally, one small call per kind.
+
+No line of a document shows what an interviewer asks about the work itself: "several nodes went down at 3 a.m., what do
+you do?" or "what is the difference between SRE and DevOps?". `plan --anticipate` asks the model once, with the posting
+and the resume, for about 24 such questions (`src/interview/prompts/anticipate.md`), half scenarios and half technical.
+They stay in `anticipated.json` and join every later map, so remaking the map costs no call. The panel asks when it
+first writes scripts for a job.
+
+The map goes to `plan.json` and `plan.md` in the output folder.
 
 ## Drafting scenes (`draft`)
 
-`draft` writes scenes for planned questions: by default those that no scene covers, or the ones named with `--ids`
-(`--limit` caps the count). For each, the evidence is collected without the model: the planned line, the profile's
-closest projects, the stories, and the matching lines of the posting, resume, portfolio and research. The writing
-rules (`src/interview/prompts/draft_scene.md`, with the style pack's words filled in) and the evidence go to the model
-through `src/llm.py` `run()`, one call per scene. Each answer is written in the scene format and checked in strict
-mode. Passing scenes go to a new `drafts/drafts-<n>.md` in the output folder, failing ones to
+`draft` writes scenes for planned questions: by default those that no scene or draft covers, or the ones named with
+`--ids`. The likeliest kinds come first (behavioral, company, scenario, technical, posting, resume, portfolio, opening,
+terms), so `--limit` keeps the questions nearly every interview asks, and the next run goes on where this one stopped.
+
+For each question, the evidence is collected without the model (`src/interview/evidence.py`). Every source is cut into
+passages, and the passages are ranked by the rare words they share with the question (BM25), so "Slurm" counts for much
+more than "job". Each source has its own share of the room: the lines of the resume that was sent, the confirmed facts,
+the passages of the profile's projects and notes, the skill groups, the stories, the portfolio, the posting and the
+research. A question about a portfolio page also has that page whole, and a question that names no topic ("what are you
+most proud of?") has the person's summary and representative work in view. If no project shares a word with the
+question, as with an English posting line and a Korean profile, the latest work stands in.
+
+The writing rules (`src/interview/prompts/draft_scene.md`, and `draft_depth.json` for how deep each kind goes, with the
+style pack's words filled in) and the evidence go to the model through `src/llm.py` `run()`, one call per scene.
+
+Each answer is written in the scene format and checked in strict mode. In a scenario, technical or term scene, only the
+sentences that say what the person did must be grounded: a sentence that explains how a tool works may name what the
+person's documents never mention. A scene that says the person has not done something their own documents show is
+rejected, because the evidence is a selection and not everything they have done. A scene that fails is written once more
+with the reasons in hand. A scene that is hard to say aloud (an answer over about 110 words, more than three commands in
+one answer, a command too long to say, or most words in bold) is written once more as well, and kept either way.
+
+With a real model, a scene that passes is then read a second time (`src/interview/prompts/verify_scene.md`). The
+evidence is collected again by what the scene itself says, since what qualifies a claim ("proposed", "a maintenance
+window") may sit in a passage the question did not reach. A statement told as done that stayed a proposal, the team's work
+told as the person's own, or two measurements merged into one goes back once with what the evidence does back, and the
+corrected scene stands when it still passes the checks.
+
+Passing scenes go to a new `drafts/drafts-<n>.md` in the output folder as they are finished, failing ones to
 `drafts-<n>.rejected.md` with their reasons. New ids continue after the highest id of their section letter, and a
-drafted term joins the kit's term section. Nothing is overwritten: review the drafts and move the scenes you keep into
-a scene file.
+drafted term joins the kit's term section. Nothing is overwritten. In the default output folder, drafts join the search
+view, practice and cue cards at once; `check` leaves them out, since they passed when they were written, and the
+scene you edit by hand belongs in a scene file.
 
 ## Audits (`audit`)
 
@@ -275,7 +310,7 @@ scenes give the same unit another amount ("Hundreds of teams" against "dozens of
 so and ranks higher. The rule ranks the claims by the rarity of what is missing and by their shape (badges and
 sentences before lists of tools) and lists the first 30. A portfolio holds many such claims (about a thousand on a
 32-page deck), and rarity alone does not tell a notable claim from an unusual pair of words, so `--judge` adds one
-call that reads every candidate and keeps the 20 an interviewer is most likely to ask about.
+call that reads every candidate and keeps the 40 an interviewer is most likely to ask about.
 
 **Consistency** (`--consistency`, model-assisted) compares each scene's English with the submitted resume and
 portfolio and with what the other scenes say:

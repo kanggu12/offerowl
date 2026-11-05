@@ -9,8 +9,9 @@ Deterministic extraction (no model):
   - behavioral and company questions (questions.json), one more per heading of the company research files;
   - the opening logistics (greeting, sound check, camera, sharing the portfolio).
 Every entry gets rule-made questions in English and Korean and the scenes that already cover it (cover.py).
-The model is optional: --phrase asks it to phrase the questions naturally, one small call per kind.
-Writes plan.json and plan.md to the output folder.
+The model is optional: --phrase asks it to phrase the questions naturally, one small call per kind, and --anticipate
+asks it once for the scenario and technical questions that no line of a document shows; those are kept in
+anticipated.json and join every later map. Writes plan.json and plan.md to the output folder.
 """
 import glob  # research files
 import json  # the map
@@ -23,6 +24,7 @@ from interview.job import read_json, read_text  # files
 
 HERE = pathlib.Path(__file__).resolve().parent  # src/interview
 STD = json.loads((HERE / "questions.json").read_text(encoding="utf-8"))  # standard questions and templates
+KINDS = ("posting", "resume", "portfolio", "term", "behavioral", "company", "scenario", "technical", "opening")  # the kinds of the map, in its order
 META = re.compile(r"^[\w ./-]{1,24}:\s")  # "Location: ..." style metadata lines of a posting
 # Words that name a duty or requirement section, in English and Korean; a posting without lists is read only there
 DUTY = re.compile(r"responsib|qualif|requir|prefer|what you|you will|you'll|duties|skills|about the role|자격|우대|업무|담당|요건|역할|필수", re.I)
@@ -75,7 +77,8 @@ def portfolio_pages(text):
         if len(" ".join(body).split()) < 12:  # a cover, a divider or an empty page
             continue
         physical = [re.sub(r"^#+\s*", "", x).strip() for x in c.splitlines() if x.strip()]  # the page's own lines
-        title = next((x for x in physical if len(x.split()) >= 2), physical[0])  # its first line of two words or more
+        # its first line that reads as words: a running head in capitals with its page count and spaced-out dates is not a title
+        title = next((x for x in physical if len(x.split()) >= 2 and re.search(r"[a-z가-힣]{2}", x)), None) or next((x for x in physical if len(x.split()) >= 2), physical[0])
         pages.append((k, re.sub(r"\s{2,}", " ", title)[:120], "\n".join(body)))  # the title squeezed and capped for tables
     return pages
 
@@ -91,11 +94,26 @@ def own_terms(job, resume, portfolio):
             name = str(item).strip()  # the skill as the profile writes it
             if name and name not in seen and 1 <= len(name.split()) <= 3:  # new and short; long phrases are not terms
                 seen[name] = 1  # counted once, after the abbreviations
+    initials = name_initials(prof)  # the person's own initials, printed on a deck's every page, are not a term
     lower = {}  # one entry per spelling, ignoring case (K8S and K8s)
     for a, k in seen.items():  # merge spellings that differ only in case
+        if a in initials:  # nobody asks what your initials stand for
+            continue
         lower.setdefault(a.lower(), (a, 0))  # the first spelling seen is the one shown
         lower[a.lower()] = (lower[a.lower()][0], lower[a.lower()][1] + k)  # add this spelling's count to it
     return list(lower.values())  # (term, count) pairs in order of first use
+
+
+def name_initials(prof):
+    """The initials of the person's name, from the Latin part of the name in the profile: {"SYH"} for Seo-Yun Han."""
+    person = (prof or {}).get("person") if isinstance((prof or {}).get("person"), dict) else {}  # the person's block
+    english = person.get("en") if isinstance(person.get("en"), dict) else {}  # some profiles keep the English name apart
+    out = set()  # initials
+    for name in (person.get("name"), person.get("name_en"), english.get("name")):  # every place a name may be
+        words = re.findall(r"[A-Za-z]+", str(name or ""))  # its Latin words ("Jin", "Gu", "Kang")
+        if len(words) >= 2:  # a name of two words or more
+            out.add("".join(w[0].upper() for w in words))  # "SYH"
+    return out
 
 
 def research_headings(job):
@@ -118,8 +136,8 @@ def fill(template, **kw):
     return [t.format(**kw) for t in template] if isinstance(template, list) else [template.format(**kw)]
 
 
-def build(job):
-    """The question map as a list of entries (no model)."""
+def build(job, out=None):
+    """The question map as a list of entries (no model). out: the folder that may hold anticipated.json."""
     items, alts = corpus.load(job)  # the scenes, for coverage
     cov = cover.Coverage(items, alts, job.kit)  # coverage rules
     company = job.kit.get("company") or STD["company_default"]  # the company's name for the templates
@@ -166,10 +184,48 @@ def build(job):
         k += 1  # the next company id
         # the questions ask about the heading's topic; the source is the research file and line
         add("company", f"c{k}", f"{f}:{n}", head, {"en": fill(STD["research"]["en"], title=head), "ko": fill(STD["research"]["ko"], title=head)})
+    counts = {"scenario": 0, "technical": 0}  # ids count per kind
+    for q in (read_json(job.out_path(out) / ANTICIPATED, {}) or {}).get("questions") or []:  # what the model expected to be asked, once written
+        counts[q["kind"]] += 1  # the next id of this kind
+        # ids s1, s2, ... for scenarios and k1, k2, ... for technical questions
+        add(q["kind"], f"{'s' if q['kind'] == 'scenario' else 'k'}{counts[q['kind']]}", ANTICIPATED, q["en"], {"en": [q["en"]], "ko": [q["ko"]]})
     for k, q in enumerate(STD["opening"], 1):  # greeting, sound check and the other opening steps, ids o1, o2, ...
         # already written in both languages; the topic goes in the section column
         add("opening", f"o{k}", "questions.json", q["en"], {"en": [q["en"]], "ko": [q["ko"]]}, q["topic"])
     return rows
+
+
+ANTICIPATED = "anticipated.json"  # the model's expected questions, kept beside the map so that remaking the map costs no call
+ANTICIPATE_PROMPT = (HERE / "prompts" / "anticipate.md").read_text(encoding="utf-8")  # the request
+ANTICIPATE_SYSTEM = "You are an experienced technical interviewer. You list the questions you would really ask. Return only JSON."  # short, as the request holds the rules
+
+
+def anticipate(job, out=None, backend=None, count=24, ask=None):
+    """Ask the model once for the scenario and technical questions of this job, and keep them in the output folder.
+    Returns (how many questions the folder now holds, why the model could not answer or ''). A second call asks nothing."""
+    path = job.out_dir(out) / ANTICIPATED  # beside the map
+    kept = read_json(path, {}) or {}  # an earlier answer
+    if kept.get("questions"):  # one call per job: the same questions serve every later map
+        return len(kept["questions"]), ""
+    posting_path = job.in_job(job.kit["posting"])  # the posting
+    posting = read_text(posting_path) if posting_path and posting_path.is_file() else ""  # empty when the file is missing
+    rp = job.submitted("resume")  # the resume that was sent
+    if not posting.strip():  # nothing to draw duties from
+        return 0, ""
+    prompt = ANTICIPATE_PROMPT.format(posting=posting[:8000], resume=(read_text(rp) if rp else "")[:6000], count=count)  # small enough for any backend
+    import llm  # src/llm.py, the one door to a model
+    try:
+        answer = (ask or llm.run)("interview-anticipate", prompt, system=ANTICIPATE_SYSTEM, want_json=True, required=("questions",), backend=backend, timeout=300)  # one JSON answer
+    except (llm.LLMUnavailable, ValueError) as e:  # no model, or an answer that never had the right form: the map goes on without them
+        return 0, str(e)
+    rows, seen = [], set()  # the questions that have the right form, each once
+    for q in answer.get("questions") or []:  # as answered
+        en, ko, kind = str(q.get("en", "")).strip(), str(q.get("ko", "")).strip(), q.get("kind")  # its parts
+        if en and ko and kind in ("scenario", "technical") and en.lower() not in seen:  # both languages, a known kind, not seen before
+            seen.add(en.lower())  # each question once
+            rows.append({"kind": kind, "en": en, "ko": ko})  # kept
+    path.write_text(json.dumps({"questions": rows}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")  # kept for every later map
+    return len(rows), ""
 
 
 # The system prompt of --phrase: keep the meaning and every name, short spoken English, natural Korean, JSON only
@@ -209,7 +265,7 @@ def phrase_questions(rows, backend=None):
 def write_md(rows, path):
     """A readable table of the map, grouped by kind."""
     out = ["# Question map", ""]  # markdown lines
-    for kind in ("posting", "resume", "portfolio", "term", "behavioral", "company", "opening"):  # the order the map is built in
+    for kind in KINDS:  # the order the map is built in
         group = [r for r in rows if r["kind"] == kind]  # the entries of this kind
         if not group:  # no table for an empty kind
             continue
@@ -223,9 +279,13 @@ def write_md(rows, path):
     path.write_text("\n".join(out), encoding="utf-8")  # the whole report in one write
 
 
-def main(job, out=None, phrase=False, backend=None):
-    """Build the map, optionally phrase it, write plan.json and plan.md, and print the summary line."""
-    rows = build(job)  # the rule-made map
+def main(job, out=None, phrase=False, backend=None, expect=False):
+    """Build the map, optionally phrase it, write plan.json and plan.md, and print the summary line. expect: first ask the
+    model once for the scenario and technical questions."""
+    if expect:  # the optional call that adds questions
+        n, why = anticipate(job, out, backend)  # how many, and why not
+        print(i18n.t("plan_expected", n=n) if not why else i18n.t("plan_unphrased", why=why))  # say which
+    rows = build(job, out)  # the rule-made map
     if phrase:  # the optional model step
         n, why = phrase_questions(rows, backend)  # how many were phrased, and why it stopped if it did
         # how many were phrased, or why the model step stopped
@@ -235,8 +295,8 @@ def main(job, out=None, phrase=False, backend=None):
     (d / "plan.json").write_text(json.dumps({"job": job.name, "questions": rows}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     write_md(rows, d / "plan.md")  # the same map as tables for reading
     # entries per kind, for the summary line
-    count = {k: sum(1 for r in rows if r["kind"] == k) for k in ("posting", "resume", "portfolio", "term", "behavioral", "company", "opening")}
+    count = {k: sum(1 for r in rows if r["kind"] == k) for k in KINDS}
     # the summary line; behavioral and company questions are reported together as general ones
     print(i18n.t("plan_summary", posting=count["posting"], resume=count["resume"], portfolio=count["portfolio"], terms=count["term"],
-                 general=count["behavioral"] + count["company"], opening=count["opening"], out=d / "plan.json"))
+                 general=count["behavioral"] + count["company"], expected=count["scenario"] + count["technical"], opening=count["opening"], out=d / "plan.json"))
     return 0

@@ -193,8 +193,10 @@ def load(job):
     """Read every source of a job and its alternate phrasings; return (items, alts)."""
     items = []  # all items in source order
     seen = set()  # ids already used, to keep ids unique across files
+    drafts = {f for f, _, _, _ in job.draft_sources()}  # the agent's files, which the page and the checks treat as drafts
     for path, label, prefix, role in job.sources():  # in the kit's order
         for it in parse_text(path.read_text(encoding="utf-8"), label, prefix, role, path.name):  # this file's items, with its label and role
+            it["draft"] = path in drafts  # written by the agent and not yet taken over by a person
             base, n = it["id"], 2  # on a clash, add a suffix
             while it["id"] in seen:  # count up until the id is free
                 it["id"] = f"{base}-{n}"  # such as A1-2

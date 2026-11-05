@@ -110,6 +110,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/tracker/next` | `{job}` | A card moved one column on |
 | `/api/v1/reminders` | `{job, at, text}`, or `{job, id, done}` or `{job, id, remove: true}` | Adds a reminder (`at` is `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`), marks it done, or removes it |
 | `/api/v1/interview/kit` | `{job, lang}` | Makes the job's interview kit folder and its question map, with no model |
+| `/api/v1/interview/scripts` | `{job, lang}` | Writes the next 10 scripts, the likeliest questions first (task `scripts:<job>`, with `done` and `total`) |
 | `/api/v1/interview/start` | `{job}` | Serves the kit's search view for the job on its own port, in this process |
 | `/api/v1/translate` | `{job}` | The English profile for English editions (task `translate`, needs the agent). When the job's resume draft holds English, only what the draft does not hold is translated, and the profile is marked partial |
 | `/api/v1/engine/setup` | `{}` | Installs the typesetting libraries (task `setup`, the one step that uses the network) |
@@ -125,6 +126,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 |---|---|
 | `/materials/read` | The text of each file in parts of up to 12,000 characters; a profile file sends nothing |
 | `/jobs` (analysis with an agent), `/jobs/tailor` | The posting (up to 8,000 characters) and the names of the skill groups, strengths and projects; the cover letter's draft sends what src/cover.py sends; the scripts send what src/interview/draft.py sends |
+| `/interview/scripts`, and the scripts of `/jobs/tailor` | Once per job, the posting and the resume, for the expected questions; for each script, the passages of your profile, confirmed facts, stories, documents and research that share its question's rare words (up to 18,000 characters) |
 | `/sentences/regenerate` | The sentence and its evidence |
 | `/translate` | The profile's text fields in Korean, in batches; with a resume draft, only those the draft does not hold |
 | Everything else | Nothing. The fit, the question map, the canvas, the tracker and the checks run on this PC |

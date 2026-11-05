@@ -81,7 +81,9 @@ class DraftTest(unittest.TestCase):  # draft: scenes from a stand-in model, chec
 
         rc = draft.main(job, out=str(self.out), ids="p6,p11", ask=ask)  # draft two planned questions with the stand-in
         self.assertEqual(rc, 0)  # a rejected scene is reported, not a failed run
-        self.assertEqual([c[0] for c in calls], ["p6", "p11"])  # one call per id, in the order given
+        self.assertEqual([c[0] for c in calls], ["p6", "p11", "p11"])  # one call per id, in the order given, and a second try for the one that failed
+        self.assertIn("Your last answer was rejected", calls[2][1])  # the second try says why
+        self.assertIn("7", calls[2][1].split("Your last answer was rejected")[1])  # with the number the check found
         self.assertIn("Evidence", calls[0][1])  # the writing rules went in
         self.assertIn("[profile alpha-", calls[0][1])  # with evidence from the profile
         d = self.out / "drafts"  # the drafts folder

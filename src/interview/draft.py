@@ -1,34 +1,54 @@
 """New scenes for planned questions, written by the model and checked before anyone reads them.
 
-For each chosen entry of the question map (plan.json), the evidence is collected without the model: the planned line
-itself, the profile's projects and the stories that share its words, and the matching lines of the posting, the
-submitted resume and portfolio and the research notes. The writing rules (prompts/draft_scene.md, with the style
-pack's banned and forbidden wording filled in) and the evidence go to the model through src/llm.py run(); the answer
-comes back as JSON and is written in the kit's scene format.
+For each chosen entry of the question map (plan.json), the evidence is collected without the model (evidence.py: the
+passages of the person's own materials that share the question's rare words). The writing rules (prompts/draft_scene.md
+and prompts/draft_depth.json, with the style pack's banned and forbidden wording filled in) and the evidence go to the
+model through src/llm.py run(); the answer comes back as JSON and is written in the kit's scene format.
 
-Each scene is checked in strict mode (check.py: grounding in the materials only, form, wording). Passing scenes go to
-a new file drafts/drafts-<n>.md in the output folder, failing ones to drafts-<n>.rejected.md with their reasons.
-Nothing is ever overwritten: the files are new, and new ids continue after the highest id of their section letter.
-By default only questions that no scene covers (coverage "none") are drafted; --ids picks entries by hand.
+Each scene is checked in strict mode (check.py). What the person says they did must be grounded in the materials; in an
+explanation of how something works, a name the person's documents never mention is fine, and a scene that denies
+experience the person's own documents show is not. A scene that fails is written once more with the reasons in hand.
+With a real model, a scene that passes is then read against the evidence around what it says (prompts/verify_scene.md),
+since what qualifies a claim may sit in a passage its question did not reach, and is written once more if that finds
+something it told wrongly.
+Passing scenes go to a new file drafts/drafts-<n>.md in the output folder, as they are finished, and join the kit's
+search view and practice at once; failing ones go to drafts-<n>.rejected.md with their reasons. Nothing is ever
+overwritten: the files are new, and new ids continue after the highest id of their section letter. By default only
+questions that no scene covers are drafted, the likeliest kinds first; --ids picks entries by hand.
 """
+import concurrent.futures  # several scenes at a time
+import json  # the depth of each kind
 import pathlib  # paths
 import re  # ids
 import tempfile  # one scene at a time for the check
+import threading  # the scenes finish in any order
 
 from interview import check, corpus, i18n  # the checker, items, messages
 from interview import plan as planmod  # the question map
-from interview import text as T  # words
-from interview.job import read_json, read_text  # files
+from interview.evidence import Evidence  # what each scene may say
+from interview.job import read_json  # files
 
 HERE = pathlib.Path(__file__).resolve().parent  # src/interview
 PROMPT = (HERE / "prompts" / "draft_scene.md").read_text(encoding="utf-8")  # the writing rules
-SYSTEM = "You write interview practice scenes from given evidence only. Return only JSON."  # evidence only, so nothing is made up
-LETTERS = {"posting": "P", "resume": "R", "portfolio": "F", "term": "Q", "behavioral": "D", "company": "C", "opening": "O"}  # default sections
+VERIFY = (HERE / "prompts" / "verify_scene.md").read_text(encoding="utf-8")  # the second reading
+VERIFY_SYSTEM = "You check what a job candidate says against the evidence about them. Quote exactly. Return only JSON."  # the quotes are checked
+DEPTH = json.loads((HERE / "prompts" / "draft_depth.json").read_text(encoding="utf-8"))  # how deep each kind goes
+# The facts about the person come from the evidence; how things work may come from the model's own knowledge
+SYSTEM = "You write interview scenes. Facts about the candidate come only from the given evidence. Return only JSON."
+REPAIR = ("\n\n## Your last answer was rejected\nThe checks found: {reasons}\nWrite the whole scene again and fix these, keeping what was good. A name that is "
+          "not in the evidence cannot be in a sentence about what the candidate did; say how it works in the present tense instead, or leave it out.")
+# Default sections of each kind of question
+LETTERS = {"posting": "P", "resume": "R", "portfolio": "F", "term": "Q", "behavioral": "D", "company": "C", "opening": "O", "scenario": "E", "technical": "T"}
 # Names of the kinds, for the heading of a section the kit does not have yet
 KIND_NAMES = {"ko": {"posting": "공고 줄마다", "resume": "이력서 줄마다", "portfolio": "포트폴리오 장마다", "term": "용어",
-                     "behavioral": "인성", "company": "회사", "opening": "첫 인사"},
+                     "behavioral": "인성", "company": "회사", "opening": "첫 인사", "scenario": "상황 대응", "technical": "기술 질문"},
               "en": {"posting": "Posting lines", "resume": "Resume lines", "portfolio": "Portfolio pages", "term": "Terms",
-                     "behavioral": "Behavioral", "company": "Company", "opening": "Opening"}}  # headings of new sections
+                     "behavioral": "Behavioral", "company": "Company", "opening": "Opening", "scenario": "Scenarios", "technical": "Technical"}}  # headings of new sections
+# The likeliest questions first, so a few scenes already cover what nearly every interview asks; terms come last, there are many
+ORDER = ("behavioral", "company", "scenario", "technical", "posting", "resume", "portfolio", "opening", "term")
+# Kinds about how things work: a sentence that explains may name what the person's documents never mention. Every other
+# kind is about the person's own work or about the company, so everything in it stays grounded.
+EXPLAINING = ("scenario", "technical", "term")
 # The JSON shape of one drafted scene: two titles, the key line, the caution, and the dialogue as [label, text] pairs
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["title_ko", "title_en", "key", "lines", "caution"],
           "properties": {"title_ko": {"type": "string"}, "title_en": {"type": "string"}, "key": {"type": "string"},
@@ -36,53 +56,27 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["title_k
                          "lines": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}}}  # for backends that take one
 
 
-SYN = T.synonyms()  # built-in synonym groups (Korean and English words of one meaning)
+def depth_of(kind):
+    """How deep a scene of this kind goes: its own rules, and the length of a detailed answer except in small talk."""
+    rules = DEPTH.get(kind) or DEPTH["technical"]  # a kind from a kit's own map reads like a technical question
+    return rules if kind == "opening" else rules + "\n" + DEPTH["long"]  # small talk stays short
 
 
-def overlap(a, b):
-    """How many content words two texts share, counting a synonym (자동화 for automation) as the same word."""
-    wa, wb = set(T.words(a)), set(T.words(b))  # both sides' words
-    return sum(1 for w in wa if w in wb or SYN.get(w, set()) & wb)  # a word counts when the other side has it or a synonym
+def ranked(rows):
+    """The questions in the order they should be written: by kind, and among the terms those the documents use most."""
+    def uses(r):  # how often a term appears, from its "3x" source
+        m = re.match(r"(\d+)x$", str(r.get("source", "")))  # only terms have this source
+        return int(m.group(1)) if m else 0  # the others keep their map order
+    return sorted(rows, key=lambda r: (ORDER.index(r["kind"]) if r["kind"] in ORDER else len(ORDER), -uses(r)))  # stable: the map's order within a kind
 
 
-def evidence(job, entry, posting_lines, resume_lines, pages, stories):
-    """The evidence for one entry, as numbered text blocks with their sources (no model)."""
-    q = entry["text"] + " " + " ".join(entry["ask"]["en"])  # what the question is about
-    blocks = [f"[question source] {entry['source']}: {entry['text']}"]  # the planned line itself
-    prof = read_json(job.profile_path, {}) if job.profile_path else {}  # confirmed facts
-    projects = []  # (score, text)
-    for r in (prof or {}).get("roles") or []:  # every role of the profile
-        for p in r.get("projects") or []:  # and every project in it
-            # one text of the project: title, period, summary, points and body, with empty parts left out
-            body = " ".join(str(x) for x in [p.get("title", ""), p.get("period", ""), p.get("summary", ""), " ".join(map(str, p.get("points") or [])),
-                                              p.get("body_md", "")] if x)
-            # the role line: organization or heading, job title and period
-            head = f"{r.get('org') or r.get('heading', '')} {r.get('title', '')} ({r.get('start', '')} - {r.get('end') or ''})".strip()
-            # scored by the words it shares with the question, labeled with the project id
-            projects.append((overlap(q, body + " " + head), f"[profile {p.get('id', '')}] {head}: {body}"))
-    projects.sort(key=lambda x: -x[0])  # the closest projects first
-    blocks += [t for s, t in projects[:2] if s > 0] or [t for _, t in projects[:1]]  # the closest projects (one at least)
-    # the two closest stories, only when they share a word with the question
-    blocks += [f"[story {it['id']}] {it['tko']}: {it['text']}" for s, it in sorted(((overlap(q, s_["text"]), s_) for s_ in stories), key=lambda x: -x[0])[:2] if s > 0]
-    # the three closest resume lines that share a word
-    blocks += [f"[resume] {ln}" for s, ln in sorted(((overlap(q, ln), ln) for ln in resume_lines), key=lambda x: -x[0])[:3] if s > 0]
-    # the closest portfolio page that shares a word
-    blocks += [f"[portfolio page] {pg}" for s, pg in sorted(((overlap(q, pg), pg) for pg in pages), key=lambda x: -x[0])[:1] if s > 0]
-    if entry["kind"] in ("posting", "company"):  # the posting and the research matter for these
-        # the three closest posting lines that share a word
-        blocks += [f"[posting] {ln}" for s, ln in sorted(((overlap(q, ln), ln) for ln in posting_lines), key=lambda x: -x[0])[:3] if s > 0]
-    summary = (prof or {}).get("summary") or {}  # the person's own summary helps behavioral answers
-    intro = summary.get("intro") if isinstance(summary, dict) else None  # its intro, when the summary has that shape
-    if entry["kind"] in ("behavioral", "company", "opening") and intro:  # general questions, not line-by-line ones
-        # the English intro, else the Korean one, else the intro as plain text
-        blocks.append("[profile summary] " + (intro.get("en") or intro.get("ko") if isinstance(intro, dict) else str(intro)))
-    names = job.in_job(job.kit["names"]) if job.kit.get("names") else None  # the English spellings of names, when the kit has them
-    if names and names.is_file():  # the spellings the resume uses
-        pairs = [ln.strip("- ").strip() for ln in names.read_text(encoding="utf-8").splitlines() if " = " in ln]  # "Korean = English"
-        if pairs:  # at least one
-            blocks.append("[English names] " + "; ".join(pairs[:40]))  # a short line, the same for every scene
-    text = "\n".join(blocks)  # one block per line
-    return text[:6000]  # small prompts: the evidence is a few blocks, not the whole profile
+def answered(folder):
+    """The questions the drafts in a folder already answer: {question id}."""
+    done = set()  # question ids
+    for f in sorted(pathlib.Path(folder).glob("drafts-*.md")):  # every drafts file of earlier runs
+        if not f.name.endswith(".rejected.md"):  # a rejected scene answers nothing
+            done.update(re.findall(r"^- \*\*근거\*\*: (\S+) ", f.read_text(encoding="utf-8"), flags=re.M))  # draft.py ends each scene with this line
+    return done
 
 
 def next_ids(items):
@@ -144,15 +138,59 @@ def free_path(d, stem):
     return d / f"{stem}-{n}.md", d / f"{stem}-{n}.rejected.md"  # the drafts file and its rejected twin share the number
 
 
-def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=None):
-    """Draft scenes; print one line per skipped or rejected entry and the summary. Exit 1 when the model stopped."""
+def judge(job, letter, md, res, ev_text, kind, orgs, own):
+    """Every reason a drafted scene is not kept; an empty list when it passes."""
+    with tempfile.TemporaryDirectory() as tmp:  # check this one scene on its own, strictly
+        f = pathlib.Path(tmp) / "scene.md"  # a scratch file for the checker
+        f.write_text(f"## {letter}. check\n\n" + md, encoding="utf-8")  # under a section heading, as the checker expects
+        scenes, bad = check.check_path(job, f, strict=True, orgs=orgs if kind in EXPLAINING else None)  # the parsed scenes and the problems found
+    # every problem as a readable reason; no parsed scene at all means the dialogue was missing
+    reasons = [i18n.reason(c, **s) for _, probs in bad for c, s in probs] if scenes else ["no dialogue"]
+    if scenes:  # a parsed scene: also hold my lines to the evidence
+        import factcheck  # the shared claim-strength check, the one resume and cover letter drafts use
+        mine = [str(txt) for who, txt in (res.get("lines") or []) if who == "나"]  # only what I would say
+        reasons += [factcheck.claim_text(c) for c in factcheck.claim_issues(" ".join(mine), ev_text.splitlines())]  # one reason per overclaim ("led" against "helped")
+        gone = check.denials(mine, own)  # a scene must not deny what the person's own documents show
+        if gone:  # it does
+            reasons.append(i18n.reason("denial", list=", ".join(gone[:8])))  # the names it denies
+    return reasons
+
+
+def model_verify(backend):
+    """The real second reading: one llm.run() call for a scene that passed its checks."""
+    import llm  # the one door to a model
+
+    def verify(prompt):  # returns {"problems": [...]}
+        return llm.run("interview-verify", prompt, system=VERIFY_SYSTEM, want_json=True, required=("problems",), backend=backend, timeout=300)  # shorter than writing
+    return verify  # called once per scene
+
+
+def wrong_claims(verify, source, res):
+    """What the second reading found in a scene, each with a quote that is really in it: [{quote, why, fix}]."""
+    mine = [str(txt) for who, txt in (res.get("lines") or []) if who == "나"]  # what I would say
+    plain = " ".join(" ".join(check.sentences(x)) for x in mine)  # without its speech marks
+    around = source.around(plain)  # the evidence around it, as the scene says it
+    found = (verify(VERIFY.format(scene=plain, evidence=around)) or {}).get("problems") or []  # the second reading's list
+    squeeze = lambda s: re.sub(r"\W+", " ", str(s)).strip().lower()  # noqa: E731  quotes are compared without marks or case
+    # a finding whose quote is not in the scene is the model's mistake, not the scene's
+    return [x for x in found if isinstance(x, dict) and squeeze(x.get("quote")) and squeeze(x.get("quote")) in squeeze(plain)], around
+
+
+def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=None, jobs=1, progress=None, verify=None):
+    """Draft scenes; print one line per skipped or rejected entry and the summary. Exit 1 when the model stopped. jobs:
+    how many scenes at a time. progress(done, total) is called as each scene is finished. verify: the second reading,
+    which defaults to the real model's and is off with a stand-in writer, unless a test passes its own."""
     import llm  # LLMUnavailable
+    verify = verify or (model_verify(backend) if ask is None else None)  # a stand-in writer has nothing real to read back
     d = job.out_dir(out)  # the output folder
     pf = pathlib.Path(plan_file) if plan_file else d / "plan.json"  # the question map
     rows = (read_json(pf, {}) or {}).get("questions") if pf.is_file() else planmod.build(job)  # build it when it is missing
     items, _ = corpus.load(job)  # the kit's items
     want = [x.strip() for x in ids.split(",")] if ids else None  # entries picked by hand
-    chosen = [r for r in rows if (r["id"] in want if want else r["coverage"] == "none")]  # by default, what no scene covers
+    dd = d / "drafts"  # drafts live in the output folder
+    done = answered(dd) if dd.is_dir() and not want else set()  # a second run goes on with the questions the first did not reach
+    # by default, what no scene or draft covers, the likeliest first
+    chosen = [r for r in rows if r["id"] in want] if want else ranked([r for r in rows if r["coverage"] == "none" and r["id"] not in done])
     if limit:  # --limit keeps only the first few
         chosen = chosen[:limit]
     if not chosen:  # nothing to draft
@@ -164,74 +202,101 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
     banned = ", ".join(w.replace("\\w*", "").replace("(?:e|es|ed|ing)", "e") for w in pack["interview"].get("banned_words", []))
     # the forbidden patterns with their reasons, or "none"
     forbidden = "; ".join(f'{f["pattern"]} ({f.get("why", "")})' for f in pack["interview"].get("forbidden", [])) or "none"
-    posting_path = job.in_job(job.kit["posting"])  # the posting file of the job
-    # the posting's lines, read the same way the map reads them
-    posting_lines = [ln for _, _, ln in planmod.posting_lines(read_text(posting_path))] if posting_path and posting_path.is_file() else []
-    rp, pp = job.submitted("resume"), job.submitted("portfolio")  # the documents that were sent
-    resume_lines = [ln for _, ln in planmod.resume_lines(read_text(rp))] if rp else []  # the resume's lines, as the map reads them
-    pages = [f"{t}: {b}" for _, t, b in planmod.portfolio_pages(read_text(pp))] if pp else []  # each page as "title: text"
     stories = [it for it in items if it.get("role") == "reference"]  # stories and notes
+    source = Evidence(job, stories)  # every passage of the materials, read once
+    orgs = check.person_orgs(job)  # a sentence about these companies is a statement of what the person did
+    own = check.own_tokens(job)  # the words of the person's own documents, for scenes that deny experience
     nxt, cats = next_ids(items), categories(items)  # new ids and the headings they join
     kit_letters = {**LETTERS, **(job.kit.get("draft_sections") or {})}  # the kit may move kinds to other letters
     lang = i18n.lang()  # headings of new sections in the message language
-    accepted, rejected, skipped = {}, [], 0  # letter -> [md]; [(md, reasons)]; count
-    stopped = ""  # why the model stopped, if it did
-    for entry in chosen:  # one scene per chosen entry
-        if entry["coverage"] == "strong" and not want:  # a scene already answers it (only when picked by rule)
-            print(i18n.t("draft_skip_exists", id=entry["id"], where=", ".join(i for i, _ in entry["covered_by"])))  # name those scenes
-            skipped += 1  # counted in the summary
-            continue
+    planned = []  # (entry, letter, id) in writing order
+    for entry in chosen:  # ids are given out first, so they do not depend on which scene finishes first
         letter = kit_letters.get(entry["kind"], "X")  # the section the scene joins
-        sid = f"{letter}{nxt.get(letter, 1)}"  # the next free id there
+        planned.append((entry, letter, f"{letter}{nxt.get(letter, 1)}"))  # the next free id there
         nxt[letter] = nxt.get(letter, 1) + 1  # the next scene of this letter takes the following number
-        # the writing rules with this entry's question, source, evidence and wording rules filled in
-        ev_text = evidence(job, entry, posting_lines, resume_lines, pages, stories)  # computed once: the prompt and the claim check both use it
-        prompt = PROMPT.format(kind=entry["kind"], question=entry["ask"]["en"][0], source=entry["source"],
-                               evidence=ev_text,
-                               banned=banned or "none", forbidden=forbidden)  # "none" so no slot is left empty
-        try:
-            res = ask(prompt, entry)  # one model call for this scene
-        except llm.LLMUnavailable as e:  # no model or it stopped: keep what was written
-            stopped = str(e)  # reported after the loop
-            break  # no point asking again
-        except ValueError as e:  # the answer never had the right form
-            rejected.append((f"### {sid}. (no scene)\n", [str(e)]))  # a placeholder heading with the reason
-            continue  # the next entry still gets its call
-        md = scene_md(sid, res) + f"- **근거**: {entry['id']} ({entry['source']})\n"  # the source of the question, hidden on the page
-        with tempfile.TemporaryDirectory() as tmp:  # check this one scene on its own, strictly
-            f = pathlib.Path(tmp) / "scene.md"  # a scratch file for the checker
-            f.write_text(f"## {letter}. check\n\n" + md, encoding="utf-8")  # under a section heading, as the checker expects
-            scenes, bad = check.check_path(job, f, strict=True)  # the parsed scenes and the problems found
-        # every problem as a readable reason; no parsed scene at all means the dialogue was missing
-        reasons = [i18n.reason(c, **s) for _, probs in bad for c, s in probs] if scenes else ["no dialogue"]
-        if scenes:  # a parsed scene: also hold my lines to the strength of the evidence ("led" against "helped")
-            import factcheck  # the shared claim-strength check, the one resume and cover letter drafts use
-            mine = " ".join(str(txt) for who, txt in (res.get("lines") or []) if who == "나")  # only what I would say
-            reasons += [factcheck.claim_text(c) for c in factcheck.claim_issues(mine, ev_text.splitlines())]  # one reason per overclaim
-        if reasons:  # it failed the check
-            rejected.append((md, reasons))  # kept with its reasons for the rejected file
-            print(i18n.t("draft_reject", id=sid, why="; ".join(reasons)))  # one line per rejected scene
-        else:
-            accepted.setdefault(letter, []).append(md)  # grouped by section for the drafts file
-    dd = d / "drafts"  # drafts live in the output folder until the user moves them into a scene file
     dd.mkdir(parents=True, exist_ok=True)  # made on the first run
     path, rpath = free_path(dd, "drafts")  # new files only
-    parts = []  # the drafts file
-    for letter, mds in accepted.items():  # one section per letter
-        # the kit's own heading for the letter, else a new one named after the kind that maps to it
-        head = cats.get(letter) or f"{letter}. {KIND_NAMES[lang].get(next((k for k, v in kit_letters.items() if v == letter), ''), letter)}"
-        parts.append(f"## {head}\n\n" + "\n".join(mds))  # the heading and its scenes
-    written = sum(len(v) for v in accepted.values())  # scenes that passed
+    results = {}  # id -> (md, reasons), filled as scenes finish
+    stop, lock = threading.Event(), threading.Lock()  # the model stopped; one writer at a time
+    why_stopped = []  # why, once
+    finished = [0]  # scenes finished, for the progress callback
+
+    def heading(letter):  # the kit's own heading for the letter, else a new one named after the kind that maps to it
+        return cats.get(letter) or f"{letter}. {KIND_NAMES[lang].get(next((k for k, v in kit_letters.items() if v == letter), ''), letter)}"
+
+    def save():  # the passing scenes so far, in writing order, so a run that stops part way keeps them
+        groups = {}  # letter -> its scenes
+        for _, letter, sid in planned:  # in writing order
+            md, reasons = results.get(sid, ("", ["waiting"]))  # finished or not
+            if not reasons:  # passed
+                groups.setdefault(letter, []).append(md)  # grouped by section
+        if groups:  # a drafts file only when something passed
+            parts = [f"## {heading(letter)}\n\n" + "\n".join(mds) for letter, mds in groups.items()]  # a heading and its scenes
+            path.write_text("# drafts\n\n" + "\n".join(parts), encoding="utf-8")  # the whole file each time: it is short, and always whole
+
+    def write(job_entry):  # one scene, in a worker
+        entry, letter, sid = job_entry  # which question
+        if stop.is_set():  # the model stopped for another scene
+            return  # not asked again
+        ev_text = source.collect(entry)  # computed once: the prompt and the claim check both use it
+        # the writing rules with this entry's question, source, evidence and wording rules filled in
+        prompt = PROMPT.format(kind=entry["kind"], question=entry["ask"]["en"][0], source=entry["source"], evidence=ev_text, depth=depth_of(entry["kind"]),
+                               banned=banned or "none", forbidden=forbidden)  # "none" so no slot is left empty
+        md, reasons, tell = f"### {sid}. (no scene)\n", ["no answer"], []  # until the model answers; what the second try is told
+        try:
+            for attempt in (1, 2):  # a scene that fails is written once more with the reasons in hand
+                res = ask(prompt if attempt == 1 else prompt + REPAIR.format(reasons="; ".join(tell)), entry)  # one model call for this scene
+                md = scene_md(sid, res) + f"- **근거**: {entry['id']} ({entry['source']})\n"  # the source of the question, hidden on the page
+                reasons = judge(job, letter, md, res, ev_text, entry["kind"], orgs, own)  # what the checks say
+                # hard to say aloud: worth one more try, but no reason to throw away a true scene
+                hard = check.hard_to_say([str(txt) for who, txt in (res.get("lines") or []) if who == "나"]) if attempt == 1 else []
+                if not reasons and not hard:  # it passed
+                    break
+                if attempt == 1:  # the second try is told all of it
+                    tell = reasons + hard  # for the request
+            if not reasons and verify:  # it passed: read it once against the evidence around what it says
+                wrong, around = wrong_claims(verify, source, res)  # what it told wrongly, and the wider evidence
+                if wrong:  # something to put right
+                    told = "; ".join(f'"{x.get("quote")}": {x.get("why", "")} {x.get("fix", "")}'.strip() for x in wrong)  # each with what the evidence backs
+                    fixed = ask(prompt + "\n\n## More evidence\n" + around + REPAIR.format(reasons=told), entry)  # the whole scene again, with the wider evidence
+                    fixed_md = scene_md(sid, fixed) + f"- **근거**: {entry['id']} ({entry['source']})\n"  # in the kit's format
+                    if not judge(job, letter, fixed_md, fixed, ev_text + "\n" + around, entry["kind"], orgs, own):  # it still passes the checks
+                        md = fixed_md  # the corrected scene stands
+        except llm.LLMUnavailable as e:  # no model or it stopped: keep what was written
+            with lock:  # one reason is enough
+                why_stopped.append(str(e))  # reported after the loop
+            stop.set()  # no point asking again
+            return
+        except ValueError as e:  # the answer never had the right form
+            md, reasons = f"### {sid}. (no scene)\n", [str(e)]  # a placeholder heading with the reason
+        with lock:  # the scenes finish in any order
+            results[sid] = (md, reasons)  # kept
+            save()  # on disk at once
+            finished[0] += 1  # one more
+            if progress:  # the panel shows it
+                progress(finished[0], len(planned))
+
+    if jobs > 1:  # several at a time
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:  # threads, since each only waits for a model
+            list(pool.map(write, planned))  # every scene; an error in a worker comes out here
+    else:  # one at a time, in order
+        for job_entry in planned:  # each scene
+            write(job_entry)  # the same work
+    rejected = [(results[sid][0], results[sid][1]) for _, _, sid in planned if sid in results and results[sid][1]]  # [(md, reasons)]
+    for _, _, sid in planned:  # the rejected ones in writing order
+        if sid in results and results[sid][1]:  # it failed the check
+            print(i18n.t("draft_reject", id=sid, why="; ".join(results[sid][1])))  # one line per rejected scene
+    written = sum(1 for _, _, sid in planned if sid in results and not results[sid][1])  # scenes that passed
     problems = 0  # the final check of the written file
     if written:  # a drafts file only when something passed
-        path.write_text("# drafts\n\n" + "\n".join(parts), encoding="utf-8")  # all passing scenes in one new file
-        _, bad = check.check_path(job, path, strict=True)  # the whole file checked once more, as it will be read
+        # the whole file checked once more for its form and wording, as it will be read; grounding was judged scene by scene
+        _, bad = check.check_path(job, path, strict=True, orgs=orgs)
         problems = len(bad)  # scenes with problems in the combined file
     if rejected:  # a rejected file only when something failed
         # each rejected scene with its reasons in an HTML comment above it
         rpath.write_text("# rejected drafts\n\n" + "\n".join(f"<!-- {'; '.join(r)} -->\n{md}" for md, r in rejected), encoding="utf-8")
-    if stopped:  # the model stopped part way
-        print(i18n.t("draft_stopped", why=stopped))  # say why
-    # the summary: scenes written and where, skipped or rejected entries, and problems in the final check
-    print(i18n.t("draft_summary", written=written, out=path if written else dd, skipped=skipped + len(rejected), problems=problems))
-    return 1 if stopped else 0  # a stopped model is a failure for scripts
+    if why_stopped:  # the model stopped part way
+        print(i18n.t("draft_stopped", why=why_stopped[0]))  # say why
+    # the summary: scenes written and where, rejected entries, and problems in the final check
+    print(i18n.t("draft_summary", written=written, out=path if written else dd, skipped=len(rejected), problems=problems))
+    return 1 if why_stopped else 0  # a stopped model is a failure for scripts
