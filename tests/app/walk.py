@@ -331,7 +331,9 @@ def main() -> int:  # 0 only when nothing was found
             w.wait("(sentenceOf(UI.sel) || {}).state === 'ok'", 20)  # one undo step
 
             # ---- the deck: the offer to draw its figures, then the drawing
-            page.evaluate("UI.sel = null; UI.doc = 'deck'; UI.mode = 'live'; render()"); w.settle()  # the deck's tab
+            page.evaluate("UI.sel = null; UI.doc = 'deck'; UI.mode = 'live'; render()"); w.wait("document.querySelector('.deckframe iframe')", 30); w.settle(800)  # the deck's tab, with its slides
+            live = page.evaluate("(() => { const d = document.querySelector('.deckframe iframe').contentDocument; return { slides: d.querySelectorAll('section.slide').length, scripts: d.scripts.length, fonts: [...d.fonts].filter((f) => f.status === 'error').length }; })()")  # the deck's own page in its frame
+            assert live["slides"] > 3 and not live["scripts"] and not live["fonts"], live  # its slides, nothing running, and every font found
             w.shoot("documents_deck_offer")  # the band that offers the figures, and says what it sends
             page.evaluate("drawFigures(edition().id)"); w.settle()  # started
             w.wait("task('figures:' + edition().id).state && task('figures:' + edition().id).state !== 'running'", 90)  # the stand-in answers at once

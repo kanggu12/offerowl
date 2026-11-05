@@ -110,7 +110,8 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
   job (`apps/api/drafts.py`), or as the general edition with no job in view, and a job with no draft of its own uses the general one. If a
   fact changes afterwards, a band offers to write it again, and sentences that rested on that fact are marked.
 - Tabs: Resume, Cover letter (drawn from the letter's draft, every sentence with its evidence units), Portfolio deck. With an agent on, the deck's
-  tab offers "Draw the figures" once the resume is written, and says what it sends.
+  tab offers "Draw the figures" once the resume is written, and says what it sends. The tab shows the slides as they will print,
+  without a PDF: the deck's own page in a frame that runs no script, made again when the profile, the draft or the colours change.
   "Typeset PDF" shows the PDF's own pages once "Make PDFs" made them.
 - With no job in view, "Make PDFs" makes a general edition: the same build, kept in the folder `jobs/-general/`, which is no job on
   the board.

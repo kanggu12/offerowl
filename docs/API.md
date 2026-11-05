@@ -69,6 +69,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/<job>` | One job with its posting |
 | `/api/v1/jobs/<job>/fit` | The fit (`job.schema.json#/$defs/fit`): a score from 0 to 100, each posting line rated strong, weak or none with the evidence that covers it, and the gaps. Worked out by words, with no model |
 | `/api/v1/jobs/<job>/interview?lang=ko` | The interview board (`documents/interview.schema.json`): the question map by category, the script cards with English first and the translation below, and the links to the kit's search view, practice mode and cue cards |
+| `/api/v1/jobs/<job>/deck/<lang>?theme=` | The deck as it will print, for the canvas's frame: `{html, slides}`, or `{missing}` when it cannot be drawn yet. The page holds its pictures and runs no script. Nothing stays in the engine's folder |
 | `/api/v1/jobs/<job>/files/<lang>/<name>` | A typeset edition's file: `resume.pdf`, `deck.pdf`, `cover.pdf`, `preview/r-1.png` (resume), `preview/d-1.png` (deck), `preview/c-1.png` (cover letter). The earlier `/doc/<job>/<lang>/<name>` still answers |
 | `/api/v1/tracker` | `{stages, jobs, timeline, due}`: the board's columns, every card, every dated step in order, and the reminders due now |
 | `/api/v1/reminders/due` | The reminders that are due and not done (the desktop app can ask this to show them) |

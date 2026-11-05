@@ -26,6 +26,16 @@ function coverModel() {                                                         
   if (!UI.docs[key]) getDoc(key, `/api/v1/documents/cover?job=${enc(S.job)}&lang=${docLang()}`);  // fetched once
   return UI.docs[key] || null;                                                      // null while it loads
 }
+function deckModel() {                                                              // the deck as it will print, for the job in view or the general edition
+  const ed = edition(); if (!ed) return null;                                       // nothing to draw for
+  const base = `${docLang()}|${UI.theme}|${ed.id}`, key = `deck|${base}|${rev()}`;  // the same document, and this revision of it
+  if (!UI.docs[key]) {                                                              // not fetched for this revision
+    for (const k of Object.keys(UI.docs)) if (k.startsWith("deck|") && k !== key) delete UI.docs[k];  // pages are large: older ones go
+    getDoc(key, `/api/v1/jobs/${enc(ed.id)}/deck/${docLang()}?theme=${UI.theme}`);  // fetched once
+  }
+  if (UI.docs[key]) UI.lastDeck = { base, d: UI.docs[key] };                        // the newest page of this document
+  return UI.docs[key] || (UI.lastDeck && UI.lastDeck.base === base ? UI.lastDeck.d : null);  // the last one stays on the canvas while the new one loads
+}
 function sentenceOf(sid) {                                                          // a sentence's record, from whichever document holds it
   if (sid && sid.startsWith("cover.")) {                                            // a cover letter sentence
     const c = coverModel();                                                         // the letter
@@ -185,6 +195,21 @@ function drawCover(c, m, host) {                                                
   host.append(h("div", { class: "pages" }, h("div", { class: "pagewrap" }, h("div", { class: "marginal", "aria-hidden": "true" }), sheet)));
   $("canvas").dataset.ready = "cover";                                              // drawn
 }
+function drawLiveDeck(d, host) {                                                    // the slides in a frame: the page has the deck's own styles and runs nothing
+  const wrap = h("div", { class: "deckframe" });                                    // holds the frame at the pane's width
+  const frame = h("iframe", { title: t("Portfolio deck"), sandbox: "allow-same-origin", tabindex: "-1" });  // no scripts run in it, so the panel's address is safe to share
+  frame.srcdoc = d.html;                                                            // the page, made on the server
+  wrap.append(frame);                                                               // in place
+  host.append(wrap);                                                                // on the canvas
+  const fit = () => {                                                               // a slide is 1280 wide: the frame is scaled, so the slides stay as they print
+    const scale = Math.min(wrap.clientWidth, 960) / 1280 || 0.5;                    // 960 at most, as the typeset slides are shown
+    frame.style.transform = `scale(${scale})`;                                      // the whole frame
+    frame.style.height = `${d.slides * (720 + 24)}px`;                              // every slide and its gap
+    wrap.style.height = `${Math.ceil((d.slides * (720 + 24) - 24) * scale)}px`;     // the space it takes on the canvas
+    wrap.style.width = `${Math.ceil(1280 * scale)}px`;                              // and across
+  };
+  requestAnimationFrame(() => { wrap.style.width = "100%"; fit(); });               // measured once in the page; the pane is drawn again when its width changes
+}
 function drawShots(kind, host) {                                                    // the typeset pages of the job in view, else of the general edition
   const j = edition(), lang = docLang();                                            // the job and the edition
   const b = j && j.builds && j.builds[lang];                                        // its edition
@@ -265,7 +290,12 @@ function docBody(m, j) {                                                        
       S.agent.state !== "ready" ? band("agent_unavailable") : h("button", { class: "btn primary", onclick: () => tailorJob(j.id), text: t("Tailor this job") })));
     drawCover(c, m, body); return body;                                             // the letter
   }
-  if (drawShots("deck", area)) return body;                                         // the deck has no live canvas: its slides as printed, once there are any
+  const d = deckModel();                                                            // the deck as it will print
+  if (!d) return fill(area, h("div", { class: "empty glass" }, h("p", { text: t("Laying out your pages…") }))), body;  // loading
+  if (d.html) { drawLiveDeck(d, area); return body; }                               // the slides now
+  if (d.missing === "needs_translation") return fill(area, band("needs_translation")), body;  // the English edition without its profile
+  if (d.missing === "build_failed") area.append(band("build_failed"));              // the slides cannot be drawn: why, above the last printed ones
+  if (drawShots("deck", area)) return body;                                         // no live page: its slides as printed, once there are any
   fill(area, h("div", { class: "empty glass" }, h("h3", { text: t("The deck is made with the PDFs") }),  // none yet
     h("p", { text: t("Its slides come from the same profile. Make the PDFs to see them, then switch to Typeset PDF.") }),
     h("button", { class: "btn", onclick: () => { UI.mode = "typeset"; makePdfs(); }, text: t("Make PDFs") })));
@@ -276,7 +306,7 @@ function figureBand(m) {                                                        
   if (!ed || (job() && job().locked)) return null;                                  // nothing to draw for
   if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Drawing the figures from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs
   const error = tk.state === "error" ? band(tk.error.code, { retry: () => drawFigures(ed.id) }) : null;  // why the last try stopped
-  if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: t("{n} figures drawn, {m} left out by the checks. Make the PDFs to see them.", { n: d.drawn.added, m: d.drawn.left_out || 0 }) }), error);  // what the last run did
+  if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: t("{n} figures drawn, {m} left out by the checks.", { n: d.drawn.added, m: d.drawn.left_out || 0 }) }), error);  // what the last run did
   if ((d && d.figures) || !agentOn()) return error;                                 // drawn, or no agent to draw them
   if (!d) return h("div", { class: "band ai" }, h("p", { text: t("The slides use the resume's sentences. Write the resume first.") }),  // the words come first
     h("button", { class: "btn primary small", onclick: () => { UI.doc = "resume"; writeResume(ed.id); }, text: t("Write the resume") }), error);

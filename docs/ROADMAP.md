@@ -21,9 +21,6 @@ What is there, and what comes next. Plans change, and this page follows them. To
 
 ## Next
 
-**The panel**
-- A live view of the deck, as the resume has today.
-
 **Documents**
 - More resume forms and deck themes.
 - Figures from numbers: on a real profile of 21 printed projects the drafting step drew zoned architectures, before-and-after and

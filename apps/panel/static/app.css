@@ -134,6 +134,8 @@
 .shots { display: grid; gap: 18px; justify-content: center; }
 .shots img { width: min(var(--a4-w), 100%); height: auto; background: #fff; box-shadow: var(--sheet-shadow); display: block; }
 .shots.deck img { width: min(960px, 100%); }
+.deckframe { position: relative; overflow: hidden; margin: 12px auto 0 auto; max-width: 960px; }  /* holds the scaled frame */
+.deckframe iframe { display: block; width: 1280px; border: 0; background: transparent; transform-origin: 0 0; }  /* a slide's own width, as it prints */
 
 /* ---------------------------------------------------------------- the inspector's parts */
 .ev-sentence { font-size: var(--fs-md); font-weight: 600; line-height: 1.6; }

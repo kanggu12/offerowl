@@ -10,9 +10,11 @@ to the screen (no file paths or commands on screen).
 """
 from __future__ import annotations
 
+import base64  # the live deck's pictures
 import hashlib  # build names and profile hashes
 import json  # files
 import logging  # the panel's log
+import mimetypes  # a picture's type, by its name
 import os  # environment for the engine
 import re  # parsing engine output
 import shutil  # copies and tool lookup
@@ -20,6 +22,7 @@ import subprocess  # previews and the interview kit
 import sys  # the engine on the import path
 import threading  # one thread per task
 import time  # task times
+import urllib.parse  # a picture's path in the deck's page
 import urllib.request  # is the interview kit up
 from pathlib import Path  # paths
 
@@ -101,6 +104,26 @@ def clean_reason(text: str) -> str:
     return re.sub(r"\s{2,}", " ", line).strip()[:200]  # one short line
 
 
+def live_html(html: str) -> str:
+    """The deck's print page as a page for the canvas's frame: pictures in the page (a frame cannot read file:// paths, and no
+    path of this PC reaches the page), the fonts from the panel, no measuring script, and links that a click cannot follow."""
+    def picture(m):  # one picture path
+        p = m.group(1)  # as the writer wrote it
+        for prefix, there in (("/work/", ROOT), ("/offerowl-assets/", Path(os.environ.get("OFFEROWL_ASSETS") or ROOT / "assets"))):  # the container's mounts
+            if p.startswith(prefix):  # written in the container
+                p = str(there / p[len(prefix):])  # the same file here
+        f = Path(urllib.parse.unquote(p))  # the file
+        kind = mimetypes.guess_type(f.name)[0] or "image/png"  # by its extension
+        return f"data:{kind};base64,{base64.b64encode(f.read_bytes()).decode()}" if f.is_file() else ""  # a picture that is gone draws nothing
+    out = re.sub(r"file://([^\"')\s]+)", picture, html)  # every picture
+    out = re.sub(r"""url\(["']?\.\./fonts/(Pretendard-[A-Za-z]+\.ttf)["']?\)""", r'url("/fonts/\1")', out)  # the panel serves the same fonts
+    out = re.sub(r"<script\b[^>]*>.*?</script>", "", out, flags=re.S)  # the frame runs nothing
+    out = out.replace('<pre id="probe-out"></pre>', "")  # nor needs the measurements' place
+    frame = ("<style>@media screen { html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; text-rendering: geometricPrecision; } "  # the canvas is behind the frame, the pane scrolls, and scaled glyphs keep the spacing they print with
+             ".slide { margin: 0 0 24px 0; box-shadow: none; } a { pointer-events: none; color: inherit; } }</style>")  # a link in a frame would leave the deck
+    return out.replace("</head>", frame + "</head>", 1)  # after the deck's own styles
+
+
 class Tasks:
     """Every long task of one panel. state() is what the panel shows."""
 
@@ -110,6 +133,8 @@ class Tasks:
         self.tasks: dict[str, dict] = {}  # key -> {"state", "step", "error", "result", "t"}
         self.model_lock = threading.Lock()  # one model task at a time: the backend is set in the environment
         self.render_lock = threading.Lock()  # one rendering at a time: it is the heavy part
+        self.live_lock = threading.Lock()  # one live deck at a time, which also makes a second request wait for the first one's answer
+        self.live_decks: dict[tuple, dict] = {}  # (job, language, colours) -> the last live page and what it was made from
         self.standin = None  # the stand-in server, started when the stand-in backend is used
         self.interview_srv = None  # the interview kit's server, when this API started it
         self.write_ask = None  # a test's stand-in for the model in the resume draft
@@ -563,6 +588,60 @@ class Tasks:
                 f.unlink(missing_ok=True)  # gone
             except OSError as exc:  # a file held open elsewhere: the next build tries again
                 log.info("working copy stays: %s", exc)  # for the log only
+
+    def deck_live(self, job_id: str, lang: str, theme: str = "navy") -> dict:
+        """The deck as it will print, as one page for the canvas's frame: {"html", "slides"}, or {"missing": code} when it cannot be
+        drawn yet. It reads the same profile the PDFs read, writes nothing to the edition (a locked job stays as submitted), and
+        leaves nothing in the engine's folder. The answer is kept until the profile, the draft or the colours change."""
+        bad = problems(self.facts.profile())  # what stops a resume stops its slides
+        if bad:  # a name, an email or a job is missing
+            return {"missing": bad[0]}  # the page names the first one
+        why = self.engine_ready()  # the engine's libraries, or a way to run them
+        if why:  # no typesetting tools here
+            return {"missing": why}  # the page offers the fix
+        src = self.ws.path("profile", "profile.json") if lang == "ko" or self.profile_lang() == "en" else self.english_for(job_id)  # the profile of this language
+        if src is None:  # no English profile of this profile yet
+            return {"missing": "needs_translation"}  # the page offers to translate
+        plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting's order and focus, as the PDFs use them
+        cfg = {"lang": lang, "theme": theme if theme in THEMES else "navy", "style": "default",  # what deck_slides.js reads
+               **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # the job's own
+        from . import drafts as D  # where a draft is kept
+        _, owner = D.load(self, job_id)  # the job's own draft, else the general edition's
+        mine = [src] + ([self.ws.job_dir(owner) / "draft.json"] if owner else [])  # the files the page is made from
+        stamp = (json.dumps(cfg, sort_keys=True), *[file_hash(f) for f in mine])  # the page is made again only when one of these changes
+        where = (job_id, lang, cfg["theme"])  # this document
+        with self.live_lock:  # one at a time; a request that waited finds the page made
+            old = self.live_decks.get(where)  # the page already made
+            if old and old["stamp"] == stamp:  # nothing changed
+                return old["page"]  # answered at once
+            page = self._make_live_deck(job_id, lang, src, cfg)  # made now
+            if "html" in page:  # only a finished page is kept
+                self.live_decks[where] = {"stamp": stamp, "page": page}  # for the next request
+            return page
+
+    def _make_live_deck(self, job_id: str, lang: str, src: Path, cfg: dict) -> dict:
+        """One live page, from a working folder that is gone again when this returns."""
+        import resume  # src/resume.py: the pipeline
+        short = hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8]  # the name part an edition's outputs share
+        name = f"owl_{short}_{lang}_live"  # the printing edition's files keep their own names
+        folder = self.ws.job_dir(job_id) / "live" / lang  # the working folder
+        folder.mkdir(parents=True, exist_ok=True)  # made on first use
+        write_json(folder / "job.json", {**cfg, "out": name})  # the settings under the live name
+        self._edition_profile(job_id, src, lang, folder)  # the draft's sentences in the facts' profile, as the PDFs have them
+        engine = ROOT / "output"  # the engine's folder
+        inputs = [engine / "_inputs" / (hashlib.sha1(str((folder / f).resolve()).encode()).hexdigest()[:8] + "_" + f) for f in ("profile.json", "job.json")]  # the inputs staged for the engine
+        try:
+            page = resume.deck_page(str(folder / "profile.json"), str(folder / "job.json"))  # the HTML
+            html = page.read_text(encoding="utf-8")  # as the browser would print it
+            return {"html": live_html(html), "slides": html.count('<section class="slide')}  # for the frame
+        except SystemExit as exc:  # the deck's writer stopped: bad data names its project
+            text = str(exc)  # its output
+            log.warning("live deck of %s failed: %s", job_id, text[-3000:])  # in full, for the log only
+            return {"missing": "build_failed", "detail": clean_reason(text)}  # the cleaned reason, never a path
+        finally:  # a person's words do not stay in the engine's folder
+            for f in [*engine.glob(f"{name}*"), *engine.glob(f"_figures/{name}_*"), *engine.glob(f"_inputs/{name}*"), *inputs]:  # the working copies, by name
+                f.unlink(missing_ok=True)  # gone
+            shutil.rmtree(self.ws.job_dir(job_id) / "live", ignore_errors=True)  # and the working folder
 
     def draft_stamp(self, job_id: str) -> str:
         """A short hash of the draft a job draws from ("" with none): PDFs made before a new draft are stale."""

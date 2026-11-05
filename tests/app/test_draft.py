@@ -165,6 +165,30 @@ class Draft(unittest.TestCase):
         self.assertTrue(self.resume()["sentences"]["summary.intro.s0"].get("drafted"))  # the first still has its link
         self.assertIn("첫 문장은 사실 그대로 적었습니다.", self.stored()["summary"]["intro"]["ko"])  # and its words
 
+    def test_the_deck_is_shown_as_it_will_print_without_a_pdf(self):
+        d = self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")  # the facts' deck, before anything is written
+        self.assertEqual(d["slides"], d["html"].count('<section class="slide'))  # the count the frame sizes itself by
+        self.assertGreater(d["slides"], 3)  # a cover, some slides and an end
+        self.write()  # the draft comes in
+        d = self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")  # made again from it
+        html = d["html"]  # the page
+        self.assertNotIn("file://", html)  # no path of this PC reaches the page, and a frame could not read one
+        self.assertNotIn("<script", html)  # it runs nothing
+        self.assertNotIn(str(self.tmp), html)  # nor names the data folder
+        self.assertIn('url("/fonts/Pretendard-Regular.ttf")', html)  # the panel's copy of the same fonts
+        sid, s = self.first(self.resume())  # a sentence the draft wrote
+        words = s["text"].replace("==", "")  # as printed
+        self.assertIn(words.split(".")[0][:12], html)  # it is on a slide
+        with mock.patch.object(self.c.api.tasks, "_make_live_deck", side_effect=AssertionError("made again")):  # nothing changed: the kept page answers
+            self.assertEqual(html, self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")["html"])  # the same page
+        self.c.post("/api/v1/sentences/edit", {"sid": sid, "text": "슬라이드에 보여야 할 새 문장을 적었습니다.", "lang": "ko", "job": GENERAL})  # a word changed
+        self.assertIn("슬라이드에 보여야 할 새 문장을 적었습니다", self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")["html"])  # the slide follows
+        short = hashlib.sha1(GENERAL.encode("utf-8")).hexdigest()[:8]  # the edition's outputs share this
+        self.assertEqual([], [f.name for f in (ROOT / "output").glob(f"**/owl_{short}_ko_live*")])  # nothing stays in the engine's folder
+        self.assertFalse((self.tmp / "workspace" / "jobs" / GENERAL / "live").exists())  # nor a working folder
+        self.assertFalse((self.tmp / "workspace" / "jobs" / GENERAL / "resume" / "ko" / "profile.json").exists())  # and the edition was not touched: a locked job stays as submitted
+        self.assertEqual("needs_translation", self.c.get(f"/api/v1/jobs/{GENERAL}/deck/en").get("missing"))  # the English edition says what it needs
+
     def test_the_slides_come_from_the_sentences_and_the_figures_from_the_evidence(self):
         self.write()  # written
         got = self.c.wait(self.c.post("/api/v1/jobs/figures", {"job": GENERAL, "lang": "ko"})["task"])  # the figure step

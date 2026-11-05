@@ -363,6 +363,27 @@ def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
     return pdf
 
 
+def deck_page(profile: str, cfg: str | None = None) -> pathlib.Path:
+    """The deck's page as it will print, without printing it: the panel's live view. It needs no browser and no LibreOffice, so
+    it runs on this PC when Node.js is here, even with the container renderer (whose image may not be built yet)"""
+    out, job = job_file(profile, cfg)
+    c = load_cfg(cfg)
+    page = ROOT / "output" / f"{out}_deck.html"
+    page.unlink(missing_ok=True)  # an old page must not pass for a new one
+    lang, theme = c.get("lang") or "ko", c.get("theme") or "navy"
+    if shutil.which("node"):  # the usual case
+        # The timeline and the logo tiles first; without them the deck draws its plain timeline and no logos, so a failure stops nothing
+        subprocess.run([sys.executable, "src/overview_figures.py", rel(profile), out, lang], cwd=ROOT, capture_output=True,
+                       env=html_env(OFFEROWL_FIG_THEME=theme))
+        run_steps([[node(), "src/deck_slides.js", rel(profile), job]], html_env(), "deck_failed")
+        return page
+    script = 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" >/dev/null; node src/deck_slides.js "$1" "$2" >/dev/null'  # in the container
+    r = sh(["bash", "-c", script, "_", rel(profile), job, out, lang, theme])
+    if r.returncode != 0 or not page.exists():
+        raise SystemExit(t("deck_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+    return page
+
+
 def check(profile: str, cfg: str | None, pdf: pathlib.Path, deck: pathlib.Path | None) -> int:
     """Run the document check (src/check_documents.py) in the container. The settings' style (style pack) and maxPages
     (page limit) are handed over"""

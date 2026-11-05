@@ -175,7 +175,7 @@ CATALOGS.ko = {
   "Drawing sends each project's evidence to the agent.": "그리기는 프로젝트마다 근거를 에이전트에 보냅니다.",
   "This can take several minutes.": "몇 분 걸릴 수 있습니다.", "A draft by the agent answers it": "에이전트 초안이 답함",
   "{n} of them are drafts by the agent: read them before you use them.": "그중 {n}개는 에이전트 초안입니다. 쓰기 전에 읽어 보세요.", "Writing sends your facts to the agent.": "쓰기는 사실을 에이전트에 보냅니다.",
-  "{n} figures drawn, {m} left out by the checks. Make the PDFs to see them.": "그림 {n}개를 그렸고 검사에서 {m}개를 뺐습니다. PDF를 만들면 보입니다.",
+  "{n} figures drawn, {m} left out by the checks.": "그림 {n}개를 그렸고 검사에서 {m}개를 뺐습니다.",
   "Written by the agent": "에이전트가 씀", "Wrote the resume": "이력서를 씀", "Write the resume": "이력서 쓰기", "Write it again": "다시 쓰기",
   "Writing the resume from your evidence": "근거로 이력서를 쓰는 중",
   "Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.": "에이전트가 {at}에 씀: 글 {n}개, 검사에 걸려 고쳐 쓴 글 {r}개, 뺀 글 {d}개.",

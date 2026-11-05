@@ -20,6 +20,7 @@ from .tasks import LANGS, THEMES, desktop_dir, open_in_files  # options and the 
 log = logging.getLogger("offerowl.api")  # the API's log
 JSON = "application/json; charset=utf-8"  # most answers
 FILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/files/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|deck\.pdf|cover\.pdf)$")  # an edition's files
+DECK = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/deck/(ko|en)$")  # a job's deck as it will print, for the canvas
 JOBPART = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)(?:/(fit|interview))?$")  # one job, its fit or its interview board
 
 
@@ -101,6 +102,9 @@ class Router:
             return 200, documents.cover(a.tasks, jid, lang_of(q.get("lang"))), JSON  # paragraphs and sentences
         if path == "/api/v1/jobs":  # every job
             return 200, {"jobs": a.jobs_view()}, JSON  # with fits and editions
+        m = DECK.match(path)  # the live deck
+        if m:  # the job in view, or the general edition
+            return 200, a.tasks.deck_live(a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2), theme_of(q.get("theme"))), JSON  # a page, or why there is none yet
         m = JOBPART.match(path)  # one job
         if m:  # /jobs/<id>, /jobs/<id>/fit, /jobs/<id>/interview
             jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
