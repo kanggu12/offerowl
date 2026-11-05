@@ -238,6 +238,8 @@ def run(args) -> int:
         # the deck's tab: its slides as they will print, drawn by the Node.js this app carries
         live = api.get(f"/api/v1/jobs/{jq}/deck/ko", timeout=120)  # the page the canvas's frame shows
         check("the live deck has its slides", live.get("slides") == 6 and "file://" not in live.get("html", ""), str({k: v for k, v in live.items() if k != "html"})[:200])
+        plain = api.get(f"/api/v1/jobs/{jq}/files/ko/resume.txt", raw=True).decode("utf-8")  # the words for a job site that reads a file by itself
+        check("the plain resume has the name and a project", "한서윤" in plain and "Kafka" in plain, plain[:120])
         for name in ("resume.pdf", "deck.pdf"):
             try:
                 data_bytes = api.get(f"/api/v1/jobs/{jq}/files/ko/{name}", raw=True)

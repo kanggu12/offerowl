@@ -19,7 +19,7 @@ from .tasks import LANGS, THEMES, desktop_dir, open_in_files  # options and the 
 
 log = logging.getLogger("offerowl.api")  # the API's log
 JSON = "application/json; charset=utf-8"  # most answers
-FILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/files/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|deck\.pdf|cover\.pdf)$")  # an edition's files
+FILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/files/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|resume\.txt|deck\.pdf|cover\.pdf)$")  # an edition's files
 DECK = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/deck/(ko|en)$")  # a job's deck as it will print, for the canvas
 JOBPART = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)(?:/(fit|interview))?$")  # one job, its fit or its interview board
 
@@ -119,7 +119,7 @@ class Router:
             jid = urllib.parse.unquote(m.group(1))  # the job id (Hangul is percent-encoded)
             f = a.tasks.build_dir(jid, m.group(2)) / m.group(3)  # inside the job's folder
             if f.is_file():  # an edition not made yet answers 404
-                return 200, f.read_bytes(), "image/png" if f.suffix == ".png" else "application/pdf"  # a page picture or a PDF
+                return 200, f.read_bytes(), {".png": "image/png", ".txt": "text/plain; charset=utf-8"}.get(f.suffix, "application/pdf")  # a page picture, the plain text or a PDF
             raise NotFound(path)  # not made
         if path == "/api/v1/tracker":  # the board, the timeline and what is due
             jobs = a.jobs_view()  # every job

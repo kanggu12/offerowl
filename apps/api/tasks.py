@@ -549,13 +549,19 @@ class Tasks:
             self._set(key, step="checking")  # the step the page shows
             issues, notes = self._check(str(out_dir / "profile.json"), pdf, deck, max_pages)  # the document checks
             self._set(key, step="previews")  # the step the page shows
-            for f in ("resume.pdf", "resume.docx", "deck.pdf"):  # the last edition's files go first
+            for f in ("resume.pdf", "resume.docx", "resume_plain.docx", "resume.txt", "deck.pdf"):  # the last edition's files go first
                 (out_dir / f).unlink(missing_ok=True)  # an old file must never pass for a new one
             shutil.copyfile(pdf, out_dir / "resume.pdf")  # the resume
             docx = pdf.with_suffix(".docx")  # its Word file
             if docx.is_file():  # the Word copy, when LibreOffice wrote it
                 shutil.copyfile(docx, out_dir / "resume.docx")  # beside the PDF
             shutil.copyfile(deck, out_dir / "deck.pdf")  # the deck
+            try:  # the same words in one column, for a job site that reads a file by itself
+                plain_docx, plain_txt = resume.build_plain(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # a Word file and a text file
+                shutil.copyfile(plain_docx, out_dir / "resume_plain.docx")  # beside the others
+                shutil.copyfile(plain_txt, out_dir / "resume.txt")  # and the text
+            except (SystemExit, OSError) as exc:  # the typeset documents stand without them
+                log.warning("plain resume of %s failed: %s", job_id, str(exc)[-2000:])  # for the log only
             pages = self._previews(out_dir / "resume.pdf", out_dir / "preview", "r", 110)  # resume pages
             slides = self._previews(out_dir / "deck.pdf", out_dir / "preview", "d", 80)  # deck slides
         for f in ("cover.pdf", "cover.docx"):  # the last letter's files
@@ -1034,12 +1040,13 @@ class Tasks:
         out_dir = self.build_dir(job_id, lang)  # the edition
         who = str((self.facts.profile().get("person") or {}).get("name") or "").strip()  # the person's name
         where = "" if job_id.startswith("-") else str(st.get("company") or st.get("role") or job_id).strip()  # the company; the edition with no job has none
-        words = {"ko": {"resume": "이력서", "deck": "포트폴리오", "cover": "자기소개서"},  # the file names in the edition's language
-                 "en": {"resume": "Resume", "deck": "Portfolio", "cover": "Cover letter"}}[lang]  # file name words
+        words = {"ko": {"resume": "이력서", "plain": "이력서 일반 양식", "deck": "포트폴리오", "cover": "자기소개서"},  # the file names in the edition's language
+                 "en": {"resume": "Resume", "plain": "Resume plain", "deck": "Portfolio", "cover": "Cover letter"}}[lang]  # file name words
         dest = desktop_dir()  # the Desktop
         dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
         written = []  # names
-        for key, f in (("resume", "resume.pdf"), ("resume", "resume.docx"), ("deck", "deck.pdf"), ("cover", "cover.pdf"), ("cover", "cover.docx")):  # each file of each document
+        for key, f in (("resume", "resume.pdf"), ("resume", "resume.docx"), ("plain", "resume_plain.docx"), ("plain", "resume.txt"),  # each file of each document
+                       ("deck", "deck.pdf"), ("cover", "cover.pdf"), ("cover", "cover.docx")):  # in the order the toast lists them
             src = out_dir / f  # the edition's copy
             if not src.is_file():  # a document not made this time
                 continue  # nothing to copy
@@ -1055,7 +1062,7 @@ class Tasks:
         """Freeze what was submitted: exact copies and their hashes in jobs/<job>/submitted/, the board's card moved to
         submitted with today's date. None when the edition was never made."""
         out_dir = self.build_dir(job_id, lang)  # the edition
-        files = {f: out_dir / f for f in ("resume.pdf", "resume.docx", "deck.pdf", "cover.pdf", "cover.docx", "profile.json", "job.json")  # everything this edition is made of
+        files = {f: out_dir / f for f in ("resume.pdf", "resume.docx", "resume_plain.docx", "resume.txt", "deck.pdf", "cover.pdf", "cover.docx", "profile.json", "job.json")  # everything this edition is made of
                  if (out_dir / f).is_file()}  # what there is
         if "resume.pdf" not in files:  # no resume, nothing to lock
             return None  # the endpoint answers bad_request

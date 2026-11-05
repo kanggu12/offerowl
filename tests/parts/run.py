@@ -94,6 +94,8 @@ def deck_checks(name, out, want_slides, words):
 
 
 def main():
+    r = subprocess.run(["node", str(ROOT / "tests" / "parts" / "plain_test.js")], capture_output=True, text=True)  # the plain resume
+    ok("plain resume tests", r.returncode == 0, (r.stdout + r.stderr).strip()[-400:])  # its summary line, or what failed
     r = subprocess.run(["node", str(ROOT / "tests" / "parts" / "loader_test.js")], capture_output=True, text=True)
     ok("loader unit tests", r.returncode == 0, r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-300:])
     builds = [("ko", "examples/sample_full_ko.json", "examples/job_full_ko.json", "sample_full_ko"),

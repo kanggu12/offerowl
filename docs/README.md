@@ -127,7 +127,7 @@ The deck's tab shows the slides as they will print, and follows your changes wit
 
 **Make PDFs** typesets the resume and the deck, and the cover letter when one is written. It asks no agent, so the letter stays as it
 is. It needs no job: with none in view you get a general edition of your resume and deck. **Typeset PDF** then shows the pages as they
-came out, and **Export to Desktop** copies the PDFs and the Word files. **Lock when submitted** keeps exact copies with their hashes, so
+came out, and **Export to Desktop** copies the PDFs and the Word files, with the resume also in plain words: a one-column Word file and a text file, for a job site that reads a file by itself or asks you to paste. **Lock when submitted** keeps exact copies with their hashes, so
 you can always see what you sent.
 
 ## 6. Prepare for the interview

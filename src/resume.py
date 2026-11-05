@@ -363,6 +363,19 @@ def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
     return pdf
 
 
+def build_plain(profile: str, cfg: str | None = None) -> tuple:
+    """The resume as plain words (src/resume_plain.js): a Word file with one column and a text file, for a job site that reads a
+    file by itself or asks you to paste. Returns (docx, txt). It needs Node.js only, here or in the container"""
+    out, job = job_file(profile, cfg)
+    docx, txt = ROOT / "output" / f"{out}_plain.docx", ROOT / "output" / f"{out}_plain.txt"
+    for f in (docx, txt):  # an old file must not pass for a new one
+        f.unlink(missing_ok=True)
+    r = sh(["node", "src/resume_plain.js", rel(profile), job])
+    if r.returncode != 0 or not docx.exists():
+        raise SystemExit(t("build_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+    return docx, txt
+
+
 def deck_page(profile: str, cfg: str | None = None) -> pathlib.Path:
     """The deck's page as it will print, without printing it: the panel's live view. It needs no browser and no LibreOffice, so
     it runs on this PC when Node.js is here, even with the container renderer (whose image may not be built yet)"""
@@ -543,6 +556,8 @@ def cmd_build(args: list[str]) -> int:
     pdf, deck = build(pos[0], cfg), build_deck(pos[0], cfg)
     print(pdf)
     print(deck)
+    for f in build_plain(pos[0], cfg):  # the same words for a job site that reads a file by itself
+        print(f)
     return check(pos[0], cfg, pdf, deck)  # check right after building
 
 

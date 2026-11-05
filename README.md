@@ -148,7 +148,7 @@ offerowl panel --open
 
 | Document | Formats | Checked by |
 |:---|:---|:---|
-| **Resume**, Korean and English | DOCX, PDF | fact check, claim strength, page fill, line ends, overflow |
+| **Resume**, Korean and English | DOCX, PDF, and a plain one-column DOCX and text for job sites that read a file | fact check, claim strength, page fill, line ends, overflow |
 | **Portfolio deck**, 16:9, with figures drawn from data | PDF | overflow, overlap, arrow ends, small text, contrast |
 | **Cover letter**, the posting's duties in the posting's order | DOCX, PDF | fact check, no resume sentence repeated, one page |
 | **Interview kit**, a question map, scripts, search, practice, cue cards | a local page, PDF | scene form, grounded numbers and names, posting coverage, consistency with what you submitted |

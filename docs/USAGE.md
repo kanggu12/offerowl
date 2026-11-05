@@ -55,7 +55,7 @@ docker compose up -d ui                   # (optional) review screen at http://1
 | `init <folder> [--force] [--dry-run]` | Copies the example profile and a settings file into `<folder>`. Existing files are kept unless you add `--force`; `--dry-run` only lists what would be written | nothing |
 | `ingest <folder or file>...` | Reads PDF, DOCX, PPTX and images (OCR) and proposes fact candidates, each with a quote that must really be in the source | AI backend |
 | `draft write\|jd\|translate\|figures <profile.json>` | Asks the AI backend for sentences, job-posting fit, an English profile or figure data. Every suggestion goes through the fact check | AI backend |
-| `build <profile.json> [job.json]` | Builds the resume and the deck into `output/`, then runs the document check | Docker |
+| `build <profile.json> [job.json]` | Builds the resume and the deck into `output/`, and the resume in plain words for job sites that read a file (`<out>_plain.docx`, `<out>_plain.txt`), then runs the document check | Docker |
 | `cover ...` | Builds a cover letter from a profile and a job posting | see `offerowl cover --help` |
 | `interview ...` | Prepares the interview kit: question map, scenes, audits, search view | see `offerowl interview --help` |
 | `panel` | Opens the local web panel | see `offerowl panel --help` |
