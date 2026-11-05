@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 392" width="860" height="392" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="Texts drafted for the fictional example, by task. Resume: 184 texts, 164 passed as written, 20 stopped and rewritten from the same evidence, 0 dropped. Cover letter: 18 sentences, 0 stopped. Interview scenes: 6, 2 stopped. Why: 16 for a name the cited evidence lacks, 3 for a number the cited evidence lacks, 1 for a tool the profile does not show, 0 for a claim stronger than the evidence, 2 for wording the style pack bans">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 392" width="860" height="392" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="Texts drafted for the fictional example, by task. Resume: 184 texts, 164 passed as written, 20 stopped and rewritten from the same evidence, 0 dropped. Cover letter: 18 sentences, 0 stopped. Interview scenes: 6, 3 stopped. Why: 16 for a name the cited evidence lacks, 3 for a number the cited evidence lacks, 2 for a tool the profile does not show, 0 for a claim stronger than the evidence, 2 for wording the style pack bans">
 <rect x="0" y="0" width="860" height="392" rx="12" fill="#0d1117"/>
 <text x="24.0" y="38.0" font-size="20" font-weight="700" fill="#f0f6fc" data-box="24.0,836.0">The fact check stops what the evidence does not hold</text>
 <text x="24.0" y="62.0" font-size="13.5" fill="#9198a1" data-box="24.0,836.0">Drafts for the fictional example, written by the AI backend on 2026-11-05 and 2026-11-06 and replayed by</text>
@@ -12,10 +12,10 @@
 <path d="M28.0,233.0 H420.0 Q424.0,233.0 424.0,237.0 V245.0 Q424.0,249.0 420.0,249.0 H28.0 Q24.0,249.0 24.0,245.0 V237.0 Q24.0,233.0 28.0,233.0 Z" fill="#6e7681"/>
 <text x="24.0" y="266.0" font-size="12" fill="#9198a1" data-box="24.0,424.0">18 passed as written, none stopped</text>
 <text x="24.0" y="296.0" font-size="12.5" font-weight="600" fill="#f0f6fc" data-box="24.0,424.0">Interview, 6 scenes</text>
-<path d="M28.0,305.0 H284.7 Q288.7,305.0 288.7,309.0 V317.0 Q288.7,321.0 284.7,321.0 H28.0 Q24.0,321.0 24.0,317.0 V309.0 Q24.0,305.0 28.0,305.0 Z" fill="#6e7681"/>
-<path d="M294.7,305.0 H420.0 Q424.0,305.0 424.0,309.0 V317.0 Q424.0,321.0 420.0,321.0 H294.7 Q290.7,321.0 290.7,317.0 V309.0 Q290.7,305.0 294.7,305.0 Z" fill="#ff8a8a"/>
-<text x="24.0" y="338.0" font-size="12" fill="#9198a1" data-box="24.0,424.0">4 passed as written, 2 stopped and rewritten, 0 dropped</text>
-<text x="488.0" y="120.0" font-size="13" font-weight="600" fill="#f0f6fc" data-box="488.0,836.0">Why the 22 were stopped</text>
+<path d="M28.0,305.0 H218.0 Q222.0,305.0 222.0,309.0 V317.0 Q222.0,321.0 218.0,321.0 H28.0 Q24.0,321.0 24.0,317.0 V309.0 Q24.0,305.0 28.0,305.0 Z" fill="#6e7681"/>
+<path d="M228.0,305.0 H420.0 Q424.0,305.0 424.0,309.0 V317.0 Q424.0,321.0 420.0,321.0 H228.0 Q224.0,321.0 224.0,317.0 V309.0 Q224.0,305.0 228.0,305.0 Z" fill="#ff8a8a"/>
+<text x="24.0" y="338.0" font-size="12" fill="#9198a1" data-box="24.0,424.0">3 passed as written, 3 stopped and rewritten, 0 dropped</text>
+<text x="488.0" y="120.0" font-size="13" font-weight="600" fill="#f0f6fc" data-box="488.0,836.0">Why the 23 were stopped</text>
 <text x="488.0" y="152.0" font-size="12.5" fill="#f0f6fc" data-box="488.0,796.0">a name the cited evidence lacks</text>
 <text x="836.0" y="152.0" font-size="12.5" font-weight="600" fill="#f0f6fc" text-anchor="end" data-box="796.0,836.0">16</text>
 <path d="M492.0,160.0 H832.0 Q836.0,160.0 836.0,164.0 V166.0 Q836.0,170.0 832.0,170.0 H492.0 Q488.0,170.0 488.0,166.0 V164.0 Q488.0,160.0 492.0,160.0 Z" fill="#ff8a8a"/>
@@ -23,8 +23,8 @@
 <text x="836.0" y="196.0" font-size="12.5" font-weight="600" fill="#f0f6fc" text-anchor="end" data-box="796.0,836.0">3</text>
 <path d="M492.0,204.0 H549.2 Q553.2,204.0 553.2,208.0 V210.0 Q553.2,214.0 549.2,214.0 H492.0 Q488.0,214.0 488.0,210.0 V208.0 Q488.0,204.0 492.0,204.0 Z" fill="#ff8a8a"/>
 <text x="488.0" y="240.0" font-size="12.5" fill="#f0f6fc" data-box="488.0,796.0">a tool the profile does not show</text>
-<text x="836.0" y="240.0" font-size="12.5" font-weight="600" fill="#f0f6fc" text-anchor="end" data-box="796.0,836.0">1</text>
-<path d="M492.0,248.0 H505.8 Q509.8,248.0 509.8,252.0 V254.0 Q509.8,258.0 505.8,258.0 H492.0 Q488.0,258.0 488.0,254.0 V252.0 Q488.0,248.0 492.0,248.0 Z" fill="#ff8a8a"/>
+<text x="836.0" y="240.0" font-size="12.5" font-weight="600" fill="#f0f6fc" text-anchor="end" data-box="796.0,836.0">2</text>
+<path d="M492.0,248.0 H527.5 Q531.5,248.0 531.5,252.0 V254.0 Q531.5,258.0 527.5,258.0 H492.0 Q488.0,258.0 488.0,254.0 V252.0 Q488.0,248.0 492.0,248.0 Z" fill="#ff8a8a"/>
 <text x="488.0" y="284.0" font-size="12.5" fill="#f0f6fc" data-box="488.0,796.0">a claim stronger than the evidence</text>
 <text x="836.0" y="284.0" font-size="12.5" font-weight="600" fill="#f0f6fc" text-anchor="end" data-box="796.0,836.0">0</text>
 <text x="488.0" y="328.0" font-size="12.5" fill="#f0f6fc" data-box="488.0,796.0">wording the style pack bans</text>

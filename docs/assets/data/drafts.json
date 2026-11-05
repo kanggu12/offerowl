@@ -53,15 +53,15 @@
    "task": "interview",
    "unit": "scenes",
    "drafted": 6,
-   "kept": 4,
-   "rewritten": 2,
+   "kept": 3,
+   "rewritten": 3,
    "dropped": 0,
-   "stopped": 2,
-   "unsupported": 2,
+   "stopped": 3,
+   "unsupported": 3,
    "reasons": {
     "number": 0,
     "name": 1,
-    "tool": 1,
+    "tool": 2,
     "claim": 0,
     "evidence": 0,
     "style": 0,
@@ -69,12 +69,12 @@
    },
    "checked": 6,
    "verdict": "new scenes 6, skipped 0, check problems 0. Written to <out>/drafts/drafts-1.md",
-   "calls": 15
+   "calls": 16
   }
  ],
  "checked": 228,
- "stopped": 22,
- "unsupported": 20,
+ "stopped": 23,
+ "unsupported": 21,
  "tapes": {
   "resume": {
    "backend": "claude-code",
@@ -95,10 +95,10 @@
   "interview": {
    "backend": "claude-code",
    "recorded": "2026-11-06",
-   "calls": 15,
-   "model_seconds": 419.3,
-   "served": 15,
-   "same_prompt": 15
+   "calls": 16,
+   "model_seconds": 419.8,
+   "served": 16,
+   "same_prompt": 16
   },
   "audit": {
    "backend": "claude-code",

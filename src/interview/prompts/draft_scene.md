@@ -26,8 +26,9 @@ It comes from: {source}
 ## Facts
 - What the candidate did comes only from the evidence: numbers, dates, names, tools, results and scope exactly as the
   evidence gives them. Never invent a number, a name, a date, a tool, a team size, a customer or a result of theirs.
-- Team work stays the team's; a proposal stays a proposal; a calculation stays a calculation. A measured number keeps
-  its conditions.
+- Team work stays the team's; a proposal stays a proposal in every tense ("I designed and proposed it", never "it runs"
+  or "it is switched on"); a calculation stays a calculation. A measured number keeps its conditions, and two
+  measurements are never merged into one.
 - How things work is not a fact about the candidate. Use your own knowledge of tools, commands, flags, states, error
   names and common causes, exactly and correctly. Write it as what one does or what a tool does, in the present tense
   ("`sinfo -R` shows why a node is drained", "I check the link counters first"). Never put it in the past tense and
@@ -38,8 +39,9 @@ It comes from: {source}
   nothing in the evidence mentions it; then say so plainly in the first sentence ("No, not yet."), give the closest
   thing the evidence shows, and say in the caution what to correct if the candidate has done more. In any other case
   where the evidence does not show it, give the approach in the present tense and add the closest thing it does show.
-- You see only a selection, so the caution never says that the evidence or the materials lack something. It says what to
-  add from memory or what to be ready for ("if asked about the cause, add what you measured").
+- The caution names a follow-up the interviewer may ask and what to have ready for it. You see only a selection of the
+  evidence, so the caution never says the materials lack something, never asks the candidate to fill in from memory what
+  may already be on record, and never tells the candidate not to say something unless the evidence says it was not so.
 
 ## Speech marks in the candidate's English lines
 - ` / ` marks a breath every 4 to 8 words, where a speaker would naturally pause, never inside a phrase ("whether a
@@ -56,6 +58,7 @@ It comes from: {source}
   in a sentence, no idioms, no rare words that are hard to pronounce.
 - An answer names at most two commands, in their short form; say the rest in words ("then I check the link counters").
   Never read out a long command with its flags or a list of field names: nobody says those aloud.
+- Keep one vendor's tools together: NCCL and nvidia-smi with NVIDIA GPUs, RCCL and rocm-smi with AMD ones.
 - Technical terms and proper nouns exactly as the evidence writes them, or as the tool itself writes them. In an English
   line, a company, school or team name takes its spelling from the [English names] block when it is there; otherwise keep
   the evidence's own spelling. Never make up a romanization of a name.

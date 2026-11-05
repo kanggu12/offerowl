@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 150" width="900" height="150" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="4 documents from one profile; 99% sentences with evidence; 22 texts the check stopped; 1.8 s to the first resume">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 150" width="900" height="150" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="4 documents from one profile; 99% sentences with evidence; 23 texts the check stopped; 1.8 s to the first resume">
 <rect x="-2.0" y="46.0" width="30.3" height="15.0" rx="4" fill="rgba(242,199,68,.62)" transform="skewX(-12) translate(11.4 0)"/>
 <text x="0.0" y="58.0" font-size="40" font-weight="700" font-family="&#x27;Instrument Sans&#x27;, Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" fill="#1f2328" data-box="-2.0,213.0">4</text>
 <text x="0.0" y="92.0" font-size="13" font-weight="600" fill="#1f2328" data-box="-2.0,213.0">documents from one profile</text>
@@ -10,8 +10,8 @@
 <text x="245.0" y="114.0" font-size="12.5" fill="#59636e" data-box="243.0,438.0">190 of 192 printed; the</text>
 <text x="245.0" y="132.0" font-size="12.5" fill="#59636e" data-box="243.0,438.0">other 2 frame the letter</text>
 <path d="M225,8 V142" fill="none" stroke="#d1d9e0" stroke-width="1"/>
-<rect x="468.0" y="46.0" width="52.8" height="15.0" rx="4" fill="rgba(242,199,68,.62)" transform="skewX(-12) translate(11.4 0)"/>
-<text x="470.0" y="58.0" font-size="40" font-weight="700" font-family="&#x27;Instrument Sans&#x27;, Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" fill="#1f2328" data-box="468.0,663.0">22</text>
+<rect x="468.0" y="46.0" width="54.0" height="15.0" rx="4" fill="rgba(242,199,68,.62)" transform="skewX(-12) translate(11.4 0)"/>
+<text x="470.0" y="58.0" font-size="40" font-weight="700" font-family="&#x27;Instrument Sans&#x27;, Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" fill="#1f2328" data-box="468.0,663.0">23</text>
 <text x="470.0" y="92.0" font-size="13" font-weight="600" fill="#1f2328" data-box="468.0,663.0">texts the check stopped</text>
 <text x="470.0" y="114.0" font-size="12.5" fill="#59636e" data-box="468.0,663.0">of 208 drafted: a name or</text>
 <text x="470.0" y="132.0" font-size="12.5" fill="#59636e" data-box="468.0,663.0">number the evidence lacks</text>
