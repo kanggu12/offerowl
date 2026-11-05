@@ -245,6 +245,13 @@ function coverCards(S, roles) {
   return roles.slice(0, 3).filter(r => (r.projects || []).length).map(r => [r.projects[0].title, r.org + ". " + (r.projects[0].summary || "")]);
 }
 
+// A cover headline takes one line: a long one is set smaller, so the path and the columns under it keep their room (1184 px of text, the theme's 25 px, 23 px in English)
+function headFit(text, lang) {
+  const { tw } = require("./portfolio/draw");        // the deck's measured text width
+  const size = lang === "en" ? 23 : 25, wide = tw(text.replace(/==|\*\*|\n/g, " "), size, true);   // its width at the theme's size
+  return wide > 1170 ? ` style="font-size:${Math.max(17, Math.floor(size * 1170 / wide * 2) / 2)}px"` : "";   // to half a pixel, and never under 17 px
+}
+
 function build(profilePath, cfg = {}) {              // one deck from a profile and its job settings
   const lang = cfg.lang || "ko";                     // the edition; Korean when the job does not say
   const prof = G.load(profilePath, lang, cfg);     // normalized profile for this language
@@ -304,7 +311,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     // The contacts, mail and web links clickable in the PDF
     `<div class="contact">${contacts.map(([k, v, l]) => `<div><b>${esc(k)}</b>${l ? `<a href="${esc(l)}">${esc(v)}</a>` : `<span>${esc(v)}</span>`}</div>`).join("")}</div></div>` +
     // The deck may carry its own headline (summary.deckHeadline); else the resume's, on one line
-    `<div class="rest">${S.deckHeadline || S.headline ? `<p class="headline">${h.rich(String(S.deckHeadline || S.headline).replace(/\n/g, " "))}</p>` : ""}` +
+    `<div class="rest">${S.deckHeadline || S.headline ? `<p class="headline"${headFit(String(S.deckHeadline || S.headline), lang)}>${h.rich(String(S.deckHeadline || S.headline).replace(/\n/g, " "))}</p>` : ""}` +
     (S.intro && typeof S.intro === "string" ? lede(S.intro) : "") +   // the intro as a lede, when it is plain text
     // The path strip, the timeline image, or the drawn timeline
     (path_ || (tlPng ? `<figure class="fig natural"><div class="frame bare"><img src="file://${tlPng}" alt="" style="width:100%"></div></figure>` : tlSvg ? h.fig(tlSvg, { bare: true, natural: true }) : "")) +
