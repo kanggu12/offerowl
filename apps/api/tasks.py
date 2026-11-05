@@ -705,6 +705,13 @@ class Tasks:
         return (ROOT / "src" / "cover.py").is_file()  # the module is optional: without it there is no cover letter step
 
     def _cover(self, job_id: str, lang: str, out_dir: Path, render: bool = True, write: bool = True) -> dict | None:
+        """The cover letter of this edition, and nothing of it left in the engine's folder, whichever way it ends."""
+        try:
+            return self._write_cover(job_id, lang, out_dir, render, write)  # the letter
+        finally:  # a tailoring that stops here has no typesetting after it to clean up
+            self._clean_engine(job_id, lang, out_dir)  # a person's words do not stay there
+
+    def _write_cover(self, job_id: str, lang: str, out_dir: Path, render: bool, write: bool) -> dict | None:
         """The cover letter of this edition through src/cover.py's own steps (plan and draft when write, then build and
         check when the typesetting can run), called in this process. Drafting needs the agent. write=False, and a PC
         with no agent, typeset the letter that is already there, so a letter the person reviewed is never replaced by

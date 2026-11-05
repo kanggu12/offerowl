@@ -164,6 +164,15 @@ class Draft(unittest.TestCase):
         self.assertTrue(self.resume()["sentences"]["summary.intro.s0"].get("drafted"))  # the first still has its link
         self.assertIn("첫 문장은 사실 그대로 적었습니다.", self.stored()["summary"]["intro"]["ko"])  # and its words
 
+    def test_a_letter_leaves_nothing_in_the_engine_s_folder(self):
+        short = hashlib.sha1(GENERAL.encode("utf-8")).hexdigest()[:8]  # the edition's outputs share this
+        planted = ROOT / "output" / "_inputs" / f"owl_cover_{short}_ko.planted.json"  # a working copy, as typesetting a letter leaves them
+        planted.parent.mkdir(parents=True, exist_ok=True)  # a clean checkout has no such folder yet
+        planted.write_text("{}", encoding="utf-8")  # there now
+        out = self.c.api.tasks.edition_inputs(GENERAL, "ko")  # the edition's inputs
+        self.c.api.tasks._cover(GENERAL, "ko", out, render=False)  # a letter on its own, as tailoring writes it
+        self.assertFalse(planted.exists())  # gone with the rest
+
     def test_the_deck_is_shown_as_it_will_print_without_a_pdf(self):
         d = self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")  # the facts' deck, before anything is written
         self.assertEqual(d["slides"], d["html"].count('<section class="slide'))  # the count the frame sizes itself by
