@@ -189,17 +189,19 @@ def main() -> int:  # the exit code: 0 passed, 1 failed
             n_gal = 2 * len(json.loads((ROOT / "tests" / "deck" / "fixtures" / "gallery.json").read_text(encoding="utf-8"))[lang])
             deck_checks(f"gallery {lang}", f"deckw_gallery_{lang}", n_gal)  # the probe and cut checks
             full_checks(lang, deck_checks(f"full {lang}", f"deckw_full_{lang}", 16))  # sixteen slides, then the fixture's own checks
-            # The other colour sets and the light deck: the same slides, with every measure of the deck on them
-            prof2, job2 = fixture(lang)  # the same fixture
-            jf = ROOT / job2  # its job file
-            jf.write_text(json.dumps({**json.loads(jf.read_text(encoding="utf-8")), "out": f"deckw_clean_{lang}", "theme": "wine", "deckStyle": "clean"}), encoding="utf-8")  # another colour, another look
-            if building:  # a fresh build
-                last = build(prof2, job2, f"deckw_clean_{lang}", lang)  # the deck
-                ok(f"light wine {lang}: build", not last, last)  # its last line on failure
-            deck_checks(f"light wine {lang}", f"deckw_clean_{lang}", 16)  # the probe and cut checks
-            html = (OUT / f"deckw_clean_{lang}_deck.html").read_text(encoding="utf-8")  # the page
-            body = html[html.index("<body"):]  # the slides, without the theme's own defaults
-            ok(f"light wine {lang}: no figure stays navy", "#1B2E4B" not in body.upper(), str(body.upper().count("#1B2E4B")))  # the colour set reached every drawing
+            # The other colour sets and the light deck: the same slides, with every measure of the deck on them. Each set in one look, the two looks in turn
+            for theme, look in (("teal", "classic"), ("mono", "clean"), ("wine", "clean"), ("forest", "classic"), ("slate", "clean")) if lang == "ko" else (("wine", "clean"), ("forest", "classic")):
+                name = f"deckw_{theme}_{lang}"  # this build's output name
+                prof2, job2 = fixture(lang)  # the same fixture
+                jf = ROOT / job2  # its job file
+                jf.write_text(json.dumps({**json.loads(jf.read_text(encoding="utf-8")), "out": name, "theme": theme, "deckStyle": look}), encoding="utf-8")  # another colour, and a look
+                if building:  # a fresh build
+                    last = build(prof2, job2, name, lang)  # the deck
+                    ok(f"{theme} {look} {lang}: build", not last, last)  # its last line on failure
+                deck_checks(f"{theme} {look} {lang}", name, 16)  # the probe and cut checks, contrast among them
+                body = (OUT / f"{name}_deck.html").read_text(encoding="utf-8")  # the page
+                body = body[body.index("<body"):]  # the slides, without the theme's own defaults
+                ok(f"{theme} {look} {lang}: no figure stays navy", "#1B2E4B" not in body.upper(), str(body.upper().count("#1B2E4B")))  # the colour set reached every drawing
     print(f"deck tests: {PASS[0]} passed, {FAIL[0]} failed")  # the summary line
     return 1 if FAIL[0] else 0  # any failure fails the run
 

@@ -211,7 +211,13 @@ function themeMap(name) {
   const lum = hex => [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)).reduce((a, c, i) => a + c * [0.299, 0.587, 0.114][i], 0);   // how light
   const deep = [t.nameFill, t.sec, t.acc].find(x => x && lum(x) < 140) || "1F1F1F";   // as themeFileCss picks it
   const acc0 = t.acc2 || t.acc, acc = lum(acc0) < 170 ? acc0 : deep;   // and the accent
-  const to = { navy: "#" + deep, n2: mix(deep, 0.15), n3: mix(deep, 0.3), blue: "#" + acc, b1: mix(acc, 0.1), b2: mix(acc, 0.3), b3: mix(acc, 0.55), b4: mix(acc, 0.8), b5: mix(acc, 0.9),
+  // Some tones carry words: n3 holds white text and sits on white as text, b1 sits on white as text, and the pale ones hold the dark tone or grey
+  const srgb = c => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };   // a channel's light
+  const light = hex => [0, 2, 4].map(i => srgb(parseInt(hex.slice(i + 1, i + 3), 16))).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);   // a colour's light
+  const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);   // the probe's measure
+  const reads = hex => { let h = hex; for (let k = 0; k < 40 && contrast(h, "#FFFFFF") < 4.6; k++) h = "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.97).toString(16).padStart(2, "0")).join("").toUpperCase(); return h; };   // 3% darker at a time, past the probe's 4.5
+  const under = (hex, ink) => { let h = hex; for (let k = 0; k < 40 && contrast(h, ink) < 4.6; k++) h = mix(h.slice(1), 0.06); return h; };   // a pale fill that words sit on: paler until they read
+  const to = { navy: "#" + deep, n2: reads(mix(deep, 0.15)), n3: reads(mix(deep, 0.3)), blue: reads("#" + acc), b1: reads(mix(acc, 0.1)), b2: mix(acc, 0.3), b3: under(mix(acc, 0.55), "#" + deep), b4: under(mix(acc, 0.8), "#" + deep), b5: under(mix(acc, 0.9), C.grey),
                band: "#" + t.band, key: "#" + t.key, rule: "#" + t.rule };   // tone by tone
   const map = { "#DCE6F3": mix(acc, 0.85), "#E3E8EF": mix(deep, 0.88) };   // two pale tones the figures name directly
   for (const [k, v] of Object.entries(to)) if (C[k]) map[C[k].toUpperCase()] = v;   // the family's own hex values
