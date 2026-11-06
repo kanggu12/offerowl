@@ -154,7 +154,7 @@ async function upload(files) {                                                  
       headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(f.name) } });  // raw bytes and the file's own name
     const j = await r.json().catch(() => ({}));                                     // a refused upload may not answer with JSON
     if (!r.ok) { toast(t(j.error === "empty" ? "{name} could not be added: the file is empty." : "{name} could not be added: it is larger than 60 MB.", { name: f.name })); continue; }  // said, then the next file
-    ids.push(j.material.id);                                                        // read together once every file is in
+    ids.push(...(j.materials || [j.material]).map((m) => m.id));                    // read together once every file is in; a zip gives several
   }
   if (ids.length) await act("/api/v1/materials/read", { ids });                     // read them (the agent, or a profile as it is)
 }

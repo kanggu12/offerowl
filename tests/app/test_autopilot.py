@@ -78,6 +78,30 @@ class Collect(unittest.TestCase):
         files, _ = AP.collect([str(f / "summary.txt"), str(f)])  # the file and its folder
         self.assertEqual(2, len(files))  # summary.txt once
 
+    def zipped(self, members: dict) -> bytes:
+        import io, zipfile  # an archive made in memory
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            for n, body in members.items():
+                z.writestr(n, body)
+        return b.getvalue()
+
+    def test_a_linkedin_export_gives_the_career_files_and_never_other_peoples(self):
+        from apps.api.workspace import Workspace
+        ws = Workspace(self.tmp / "ws")
+        data = self.zipped({"Profile.csv": "First Name,Headline\nSeoyun,Backend engineer\n", "Positions.csv": "Company Name,Title\nAlpha Pay,Engineer\n",
+                            "Connections.csv": "First Name,Email Address\nMinsu,minsu@example.com\n", "messages.csv": "FROM,CONTENT\nx,hi\n"})
+        names = [m["name"] for m in ws.add_materials("Basic_LinkedInDataExport.zip", data)]
+        self.assertEqual(["Basic_LinkedInDataExport - Profile.csv", "Basic_LinkedInDataExport - Positions.csv"], names)
+
+    def test_a_zipped_folder_is_opened_into_its_documents(self):
+        f = self.tmp / "old.zip"  # a zip among the paths a run is given
+        f.write_bytes(self.zipped({"old/notes.md": "# notes", "old/app.exe": "MZ", "__MACOSX/._notes.md": "x", "old/.hidden.md": "x"}))
+        files, _ = AP.collect([str(f)])
+        self.assertEqual([f], files)  # taken as one file
+        from apps.api.workspace import Workspace
+        self.assertEqual(["old - notes.md"], [m["name"] for m in Workspace(self.tmp / "ws2").add_materials(f.name, f.read_bytes())])
+
     def test_a_whole_drive_is_capped_and_said(self):
         d = self.tmp / "many"  # many files
         d.mkdir()
@@ -848,6 +872,32 @@ class Ledger(unittest.TestCase):
         js = "const L=require(process.argv[1]); const p=L.load(process.argv[2], 'ko'); console.log(JSON.stringify(p.sections[0].blocks||null))"
         out = subprocess.run(["node", "-e", js, str(ROOT / "src" / "profile_loader.js"), str(f)], capture_output=True, text=True)
         self.assertIn("우수상", out.stdout, out.stderr[-500:])  # the table is read, not hidden by the empty list
+
+
+class WindowsOcr(unittest.TestCase):
+    """A picture on a Windows PC with no tesseract is read by the OCR engine Windows ships (src/ingest.py, apps/api/winocr.ps1)."""
+
+    def test_windows_reads_a_screenshot_itself_korean_first(self):
+        import ingest  # src/ingest.py
+        calls = []
+
+        def run(cmd, **kw):  # PowerShell, as Windows answers
+            calls.append(cmd)
+            return mock.Mock(returncode=0 if cmd[-1] == "ko" else 3, stdout="1. 지원 동기를 기술해 주세요. (700자 이내)\n" if cmd[-1] == "ko" else "")
+        with mock.patch.object(ingest.sys, "platform", "win32"), mock.patch("shutil.which", return_value=None), \
+                mock.patch.object(ingest.subprocess, "run", side_effect=run):
+            text = ingest.ocr(pathlib.Path("form.png"))
+        self.assertIn("700자", text)
+        self.assertEqual(("powershell", "winocr.ps1", "ko"), (calls[0][0], pathlib.Path(calls[0][5]).name, calls[0][-1]))
+        self.assertTrue((ROOT / "apps" / "api" / "winocr.ps1").is_file())  # the script the app carries
+
+    def test_no_korean_pack_falls_back_to_english_and_then_to_nothing(self):
+        import ingest
+        langs = []
+        with mock.patch.object(ingest.sys, "platform", "win32"), mock.patch("shutil.which", return_value=None), \
+                mock.patch.object(ingest.subprocess, "run", side_effect=lambda cmd, **kw: langs.append(cmd[-1]) or mock.Mock(returncode=3, stdout="")):
+            self.assertEqual("", ingest.ocr(pathlib.Path("form.png")))
+        self.assertEqual(["ko", "en-US"], langs)
 
 
 class WslDesktop(unittest.TestCase):

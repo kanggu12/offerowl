@@ -177,8 +177,10 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if data is None:  # refused, and answered
             return  # nothing more
         name = urllib.parse.unquote(self.headers["X-File-Name"])[:200]  # the file's own name
-        rec = self.router.api.ws.add_material(name, data)  # kept in sources/
-        return self.send(200, {"ok": True, "material": rec})  # the page then asks to read it
+        recs = self.router.api.ws.add_materials(name, data)  # kept in sources/; a zip gives each file in it
+        if not recs:  # a zip with nothing a reader knows
+            return self.send(400, {"error": "empty"})  # the page says so
+        return self.send(200, {"ok": True, "material": recs[0], "materials": recs})  # the page then asks to read them
 
     def photo(self) -> None:
         """The resume's photo (JPEG or PNG), in the workspace's profile folder."""

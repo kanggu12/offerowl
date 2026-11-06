@@ -205,6 +205,37 @@ class Workspace:
             write_json(self.path("sources", "materials.json"), items)  # saved
             return rec
 
+    ARCHIVE_KINDS = {".pdf", ".docx", ".pptx", ".txt", ".md", ".json", ".csv", ".yaml", ".yml", ".png", ".jpg", ".jpeg"}  # what a zip may hold that the readers know
+    LINKEDIN_CAREER = {"profile.csv", "positions.csv", "education.csv", "skills.csv", "certifications.csv", "projects.csv", "publications.csv",
+                       "honors.csv", "languages.csv", "courses.csv", "patents.csv", "volunteering.csv"}  # a LinkedIn export's files about the person's own career
+    ARCHIVE_FILES, ARCHIVE_BYTES = 300, 300_000_000  # a zip's files and their bytes once unpacked: past either, the rest stays packed
+
+    def add_materials(self, name: str, data: bytes) -> list[dict]:
+        """One upload as sources: a zip (a LinkedIn data export, a folder of old documents someone zipped) gives each file in it
+        the readers know, under the zip's name; anything else is one file. Returns their records."""
+        import io  # the zip in memory
+        import zipfile  # its members
+        if not (Path(name).suffix.lower() == ".zip" and zipfile.is_zipfile(io.BytesIO(data))):  # one ordinary file
+            return [self.add_material(name, data)]
+        out, total = [], 0  # the records, the bytes unpacked so far
+        stem = Path(name).stem[:60]  # the zip's name, before each file's
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            names = {Path(i.filename).name.lower() for i in z.infolist()}  # what the zip holds
+            linkedin = "positions.csv" in names  # a LinkedIn data export: its career files are named this way
+            for info in z.infolist():
+                if linkedin and Path(info.filename).name.lower() not in self.LINKEDIN_CAREER:  # connections, messages, invitations: other people's, never read
+                    continue
+                inner = Path(info.filename)  # the member's path inside the zip, never used as a path here
+                if info.is_dir() or inner.suffix.lower() not in self.ARCHIVE_KINDS or any(part.startswith((".", "__MACOSX")) for part in inner.parts):
+                    continue  # folders, kinds no reader knows, hidden files and a Mac's resource forks
+                if len(out) >= self.ARCHIVE_FILES or total + info.file_size > self.ARCHIVE_BYTES:  # a zip far larger than a career
+                    break
+                body = z.read(info)  # its bytes
+                total += len(body)
+                if body:  # an empty member is nothing to read
+                    out.append(self.add_material(f"{stem} - {inner.name}", body))
+        return out
+
     def update_material(self, mid: str, **values) -> None:
         """Change a material's record (its reading state, its fact count)."""
         with self.lock:  # one writer

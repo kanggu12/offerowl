@@ -103,6 +103,21 @@ def in_container(path: pathlib.Path, make_script) -> str:
     return r.stdout
 
 
+def win_ocr(picture) -> str:
+    """One picture's lines read by the OCR engine Windows ships (apps/api/winocr.ps1): the Korean engine, else the English one.
+    Empty when neither language's pack is on this PC."""
+    script = ROOT / "apps" / "api" / "winocr.ps1"  # beside the API, in the repository and in the app alike
+    for lang in ("ko", "en-US"):  # Korean reads Latin letters too; English when Korean has no pack here
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), str(picture), lang],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)  # never left waiting
+        except (OSError, subprocess.TimeoutExpired):  # no PowerShell, or it hung
+            return ""
+        if r.returncode == 0 and r.stdout.strip():  # read
+            return r.stdout
+    return ""
+
+
 def ocr(path: pathlib.Path, block: bool = False) -> str:
     """Reads a scanned PDF or an image with tesseract (Korean and English): the one on this PC when there is one, else the
     one in the typesetting image. A PDF is turned into a 300 dpi image per page and then read, an image is read directly.
@@ -129,6 +144,12 @@ def ocr(path: pathlib.Path, block: bool = False) -> str:
             return read(path)
         with tempfile.TemporaryDirectory() as tmp:  # the page pictures go with it
             return "\n\n".join(read(p) for p in pdftools.render_png(path, pathlib.Path(tmp) / "pg", dpi=300))
+    if sys.platform == "win32":  # Windows reads pictures itself (Windows.Media.Ocr), with no tesseract and no Docker
+        if path.suffix.lower() != ".pdf":  # an image is read directly
+            return win_ocr(path)
+        if pdftools.reader():  # a scanned PDF: its pages as pictures first
+            with tempfile.TemporaryDirectory() as tmp:
+                return "\n\n".join(win_ocr(p) for p in pdftools.render_png(path, pathlib.Path(tmp) / "pg", dpi=300))
     if not (ROOT / "run.sh").is_file() or not shutil.which("docker"):  # the one-file app, or a PC without Docker: nothing can read a scan here
         return ""
     return in_container(path, lambda n: (f"pdftoppm -r 300 -png {n} pg && for f in $(ls pg-*.png | sort -V); do tesseract $f stdout -l kor+eng 2>/dev/null; printf '\\n\\n'; done"

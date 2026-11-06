@@ -19,8 +19,8 @@ The desktop app needs nothing installed. Four steps from download to PDFs:
 2. **Sign in to [Claude Code](https://code.claude.com/docs/en/setup) once**, if you have not. Offerowl finds it and uses
    that sign-in, so no API key is needed. Codex or a local model works too, and with none at all a profile file still
    becomes PDFs.
-3. **Drop your files or a folder** on the page, as they are: PDF, Word, PowerPoint, text, photos of documents or a JSON
-   Resume. The run finds your name and contact in them too. Add a posting's link or text if you have one.
+3. **Drop your files or a folder** on the page, as they are: PDF, Word, PowerPoint, text, photos of documents, a JSON
+   Resume, a zip of any of them, or LinkedIn's data export (its career files only). The run finds your name and contact in them too. Add a posting's link or text if you have one.
 4. **Take the PDFs from your Desktop.** The run reads, keeps the facts, writes, translates, typesets and checks on its own,
    with nothing to click. A posting given later is tailored from the facts already kept.
 

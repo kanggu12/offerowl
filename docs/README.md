@@ -43,7 +43,9 @@ writes) and **Finished documents**.
 1. **Your files.** Drop old resumes, portfolios, reports, notes or pictures of pages (PDF, DOCX, PPTX, text, images) anywhere on
    the page, or a whole folder: hidden folders, code folders such as `node_modules` and the system's own folders such as `AppData`
    and `Library` are skipped, so a whole home folder can be pasted. You can also paste a folder's or a
-   file's path, as Windows writes it (`C:\Users\...`) or as Linux does. A run starts the moment they land.
+   file's path, as Windows writes it (`C:\Users\...`) or as Linux does. A zip is opened into the documents in it, and LinkedIn's data
+   export (Settings, Data privacy, Get a copy of your data) gives its career files only: your profile, positions, education, skills,
+   certifications and the like, never your connections or messages. A run starts the moment they land.
 2. **A posting, if you have one.** Paste its link or its text in the posting box before you drop the files, and the run makes the
    documents for that job. Give it later and a second run tailors them from the facts already kept, without reading your files again.
 3. **Progress.** The middle column shows the agent's panel and the run's eleven steps: find the files, read them, sort the career

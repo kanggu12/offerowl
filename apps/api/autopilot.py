@@ -24,7 +24,7 @@ from .drafts import GENERAL as GENERAL_EDITION  # the edition with no job
 from .tasks import log  # the panel's log
 
 # Files the readers turn into text: documents, slides, notes, a profile, and pictures of documents (through OCR)
-READABLE = {".pdf", ".docx", ".pptx", ".txt", ".md", ".json", ".csv", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
+READABLE = {".pdf", ".docx", ".pptx", ".txt", ".md", ".json", ".csv", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".zip"}  # a zip is opened into its files
 # Folders that hold no one's career: code dependencies, version control, caches, build output
 SKIP_DIRS = {"node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches",
              # and the folders a system keeps for its programs: a home folder pasted whole must not send their settings to the agent
@@ -282,7 +282,7 @@ class Run:
         files, skipped = collect(paths)  # the files under the paths
         for f in files:  # each into the workspace's sources, as an upload would be
             try:
-                mids.append(api.ws.add_material(f.name, f.read_bytes())["id"])  # its id
+                mids.extend(m["id"] for m in api.ws.add_materials(f.name, f.read_bytes()))  # its id; a zip gives one per file in it
             except OSError as exc:  # unreadable after all
                 skipped.append({"path": str(f), "why": "unreadable"})
                 log.info("autopilot: %s unreadable: %s", f, exc)

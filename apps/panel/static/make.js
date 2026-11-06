@@ -55,7 +55,7 @@ async function sendFiles(files) {                                               
       const r = await fetch("/api/v1/materials", { method: "POST", body: f,         // the raw file and its own name
         headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(f.name) } });
       const j = await r.json().catch(() => ({}));                                   // a refused upload may not answer with JSON
-      if (r.ok && j.material) ids.push(j.material.id);                              // kept
+      if (r.ok && j.material) ids.push(...(j.materials || [j.material]).map((m) => m.id));   // kept; a zip gives several
     } catch (_) { /* the server stopped: the band says so */ }
     UI.sending.done++; $("canvas")._key = null; render();                           // one more
   }
