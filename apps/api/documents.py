@@ -120,7 +120,7 @@ def edit_sentence(tasks, sid: str, text: str, lang: str = "ko", job: str | None 
             old = text_of(facts.details().get(field)) or text_of(E.pick_lang(R.prof.get("summary", {}).get(field), lang))  # the paragraph as it is
             facts.set_details({field: E.replaced(old, n, text)})  # saved as typed
         else:  # a fact's field
-            cids = [c for c in R.evmap.get(place) or [] if not c.startswith("details:")]  # the facts behind it
+            cids = [c for c in R.facts_at(place) if not c.startswith("details:")]  # the facts behind it (an English list written apart has its own)
             if not cids:  # nothing to write into: an item the imported file carried without a card
                 raise ValueError("no_fact")  # the page says it can be changed in the profile view
             cid = cids[0]  # the first fact speaks for the item

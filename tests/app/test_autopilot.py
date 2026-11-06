@@ -532,6 +532,18 @@ class Deliver(unittest.TestCase):
         self.c.post("/api/v1/settings", {"export_extras": True})  # asked for
         self.assertTrue(any(n.endswith(".docx") for n in self.c.api.tasks.export("-general", "ko")))  # now it goes too
 
+    def test_an_english_edition_s_files_carry_the_english_name(self):
+        en = self.c.api.tasks.build_dir("-general", "en")  # the English edition, made by hand as above
+        en.mkdir(parents=True)
+        for f, word in (("resume.pdf", "Resume"), ("deck.pdf", "Portfolio")):  # titled as the engine titles them
+            write_pdf(en / f, [[(72, 72, 12, "Seoyun Han")]])
+            pdfmeta.stamp(en / f, f"Seoyun Han {word}", "Seoyun Han")
+        from apps.api.tasks import file_hash  # what the build records
+        (en / "build.json").write_text(json.dumps({"pages": 1, "issues": [], "hashes": {f: file_hash(en / f) for f in ("resume.pdf", "deck.pdf")}}),
+                                       encoding="utf-8")
+        self.assertEqual(["Seoyun Han Resume.pdf", "Seoyun Han Portfolio.pdf"], self.c.api.tasks.export("-general", "en"))  # a foreign recruiter's view
+        self.assertEqual(["한서윤 이력서.pdf", "한서윤 포트폴리오.pdf"], self.c.api.tasks.export("-general", "ko"))  # the Korean ones as before
+
     def test_a_document_that_failed_its_checks_never_goes(self):
         (self.ed / "build.json").write_text(json.dumps({**self.record, "issues": ["page 3 of 2"]}), encoding="utf-8")
         with self.assertRaises(ValueError) as cm:

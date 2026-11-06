@@ -29,7 +29,7 @@ from pathlib import Path  # paths
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
-from .facts import FACT_FILES, Facts, problems  # noqa: E402  facts and the profile
+from .facts import FACT_FILES, Facts, clean_name, problems  # noqa: E402  facts and the profile
 from .workspace import Workspace, read_json, today, write_json  # noqa: E402  files
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -696,8 +696,8 @@ class Tasks:
         if any(blocking(q) for q in done):  # one still to fix
             raise ValueError("answers_need_attention")
         st = self.ws.job(job_id) or {}  # the job
-        who = str((self.facts.profile().get("person") or {}).get("name") or "").strip()  # the person's name
         ko = any(A.lang_of(q["text"]) == "ko" for q in done)  # the file's language
+        who = self.person_name("ko" if ko else "en")  # the person's name, in that language
         word = "지원서 문항" if ko else "Application answers"  # the file's name word
         unit = lambda q: (" 자" if ko else " characters") if q["unit"] == "chars" else " words"  # noqa: E731  how the form counts
         body = "\n\n".join(f"{i}. {q['text']}\n({A.count(q['answer'], q['unit'])} / {q['limit']}{unit(q)})\n\n{q['answer']}" for i, q in enumerate(done, 1))  # numbered, each with its length
@@ -1355,7 +1355,7 @@ class Tasks:
             if not meta.get("title") or not meta.get("author") or re.fullmatch(r"owl_(?:cover_)?[0-9a-f]{8}.*", meta.get("title") or ""):  # no title, or the build's name
                 raise ValueError("changed")  # the page says to make the PDFs again
         extras = self.card.settings_fn().get("export_extras") is True  # Word and text files too, only when asked
-        who = str((self.facts.profile().get("person") or {}).get("name") or "").strip()  # the person's name
+        who = self.person_name(lang)  # the person's name, as the edition's own title writes it
         where = "" if job_id.startswith("-") else str(st.get("company") or st.get("role") or job_id).strip()  # the company; the edition with no job has none
         words = {"ko": {"resume": "이력서", "plain": "이력서 일반 양식", "deck": "포트폴리오", "cover": "자기소개서"},  # the file names in the edition's language
                  "en": {"resume": "Resume", "plain": "Resume plain", "deck": "Portfolio", "cover": "Cover letter"}}[lang]  # file name words
@@ -1381,6 +1381,13 @@ class Tasks:
                 (dest / name).unlink(missing_ok=True)
             raise
         return written  # the names, never the folder
+
+    def person_name(self, lang: str) -> str:
+        """The person's name for a file on the Desktop: the English name in English (as the PDF's own title and author write
+        it, src/resume.py stamp_meta), else the name; a ledger's '홍 길 동 (Gil-Dong Hong)' is read as both."""
+        person = self.facts.profile().get("person") or {}  # whose documents
+        ko, en = clean_name(str(person.get("name") or ""), str(person.get("name_en") or ""))  # joined syllables, the Latin name apart
+        return ((en if lang == "en" else "") or ko).strip()  # an English file reads as English
 
     @staticmethod
     def reads_back(copy: Path, src: Path) -> bool:

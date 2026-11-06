@@ -41,6 +41,16 @@ SECTION_KIND = {"자격증": "certificate", "certificates": "certificate", "수�
                 "publications": "paper", "특허": "patent", "patents": "patent"}
 
 
+def own_english(v) -> list:
+    """(index, row) of the English rows of a per-language list ({ko, en}) that is not the Korean list row for row: a
+    different count means the person wrote the English list apart, so its rows are facts of their own and an English
+    sentence rests on its own row, not on the Korean row that happens to share its number. Empty for a translation (the
+    same count), a plain list, or a list in one language only."""
+    if not isinstance(v, dict) or not isinstance(v.get("ko"), list) or not v.get("ko") or not isinstance(v.get("en"), list):  # both languages, Korean first
+        return []  # nothing apart
+    return list(enumerate(v["en"])) if len(v["en"]) != len(v["ko"]) else []  # row for row means translated
+
+
 def pick(v):
     """A field that may be written per language ({ko, en}): the Korean text, else the English, else as it is."""
     if isinstance(v, dict) and ("ko" in v or "en" in v):  # a per-language field
@@ -142,6 +152,9 @@ def import_profile(doc: dict, material: str, name: str) -> tuple[dict, list[dict
             if isinstance(row, (list, tuple)) and row:  # [title, text, ...]
                 ref = ["summary", key] + ([lang] if lang else []) + [i]  # its place
                 add(kind, ref, title=text_of(row[0]), statement=text_of(row[1:]))  # the head and the rest of the row
+        for i, row in own_english(summ.get(key)):  # an English list written apart: each row a fact of its own
+            if isinstance(row, (list, tuple)) and row:  # [title, text, ...]
+                add(kind, ["summary", key, "en", i], title=text_of(row[0]), statement=text_of(row[1:]))  # in the English list
     hl = pick(summ.get("highlights"))  # the key project cards
     hl_lang = "ko" if isinstance(summ.get("highlights"), dict) else None  # per-language list or plain
     for i, h in enumerate(hl if isinstance(hl, list) else []):  # each card
@@ -149,17 +162,27 @@ def import_profile(doc: dict, material: str, name: str) -> tuple[dict, list[dict
             rows = [f"{text_of(r[0])}: {text_of(r[1:])}" for r in h.get("rows") or [] if isinstance(r, (list, tuple)) and r]  # label: text for each row of the card
             add("highlight", ["summary", "highlights"] + ([hl_lang] if hl_lang else []) + [i],  # its place, in the per-language list when there is one
                 title=text_of(h.get("title")), org=text_of(h.get("where")), statement=" / ".join(rows))  # the title and where, the rows as one statement
+    for i, h in own_english(summ.get("highlights")):  # English key project cards written apart
+        if isinstance(h, dict):  # {title, where, rows}
+            rows = [f"{text_of(r[0])}: {text_of(r[1:])}" for r in h.get("rows") or [] if isinstance(r, (list, tuple)) and r]  # label: text
+            add("highlight", ["summary", "highlights", "en", i], title=text_of(h.get("title")), org=text_of(h.get("where")), statement=" / ".join(rows))
     comps = pick(base.get("competencies"))  # strengths
     comp_lang = "ko" if isinstance(base.get("competencies"), dict) else None  # strengths may be written per language
     for i, c in enumerate(comps if isinstance(comps, list) else []):  # each strength
         if isinstance(c, (list, tuple)) and c:  # [head, text]
             add("competency", ["competencies"] + ([comp_lang] if comp_lang else []) + [i], title=text_of(c[0]),  # its place, its head and its text
                 statement=text_of(c[1:]))
+    for i, c in own_english(base.get("competencies")):  # an English list of strengths written apart
+        if isinstance(c, (list, tuple)) and c:  # [head, text]
+            add("competency", ["competencies", "en", i], title=text_of(c[0]), statement=text_of(c[1:]))  # in the English list
     about = pick(base.get("about"))  # the about-me band
     about_lang = "ko" if isinstance(base.get("about"), dict) else None  # the about-me band may be per language
     for i, a in enumerate(about if isinstance(about, list) else []):  # each paragraph
         if isinstance(a, (list, tuple)) and a:  # [title, paragraph or paragraphs]
             add("about", ["about"] + ([about_lang] if about_lang else []) + [i], title=text_of(a[0]), statement=text_of(a[1:]))  # its place, its title and its text
+    for i, a in own_english(base.get("about")):  # an English about-me written apart
+        if isinstance(a, (list, tuple)) and a:  # [title, paragraph or paragraphs]
+            add("about", ["about", "en", i], title=text_of(a[0]), statement=text_of(a[1:]))  # in the English list
     if text_of(pick(base.get("motivation"))):  # why this role
         add("motivation", ["motivation"], statement=text_of(pick(base.get("motivation"))))  # the one motivation text
     return base, cands  # the profile kept whole and its cards
@@ -373,6 +396,8 @@ def evidence_map(draft: dict, tags: dict, texts: dict, details: dict) -> dict:
         lst = rows.get("ko") if isinstance(rows, dict) else rows  # the main list
         for i, row in enumerate(lst if isinstance(lst, list) else []):  # each row
             add(f"{key}.{i}", tags.get(id(row)))  # imported
+        for i, row in enumerate(rows.get("en") if isinstance(rows, dict) and isinstance(rows.get("en"), list) else []):  # an English list
+            add(f"{key}.{i}.en", tags.get(id(row)))  # its own facts, when it was written apart (the English edition looks here first)
     mot = draft.get("motivation")  # why this role
     if mot:  # only when there is one
         add("motivation", tags.get(id(mot)) if isinstance(mot, (dict, list)) else texts.get((id(draft), mot)))  # imported

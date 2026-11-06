@@ -41,6 +41,48 @@ class LedgerCards(unittest.TestCase):
         self.assertEqual("맡은 일 설계안을 만들었다 항목 · 값 기간 · 6개월", F.ledger_text(md))  # sentences and rows, no marks
 
 
+class OwnEnglishLists(unittest.TestCase):
+    """An English list the person wrote apart from the Korean one (another count of rows) is facts of its own: each English
+    sentence rests on its own row, and none is left without evidence (which stops the English edition's export)."""
+
+    def test_a_translation_shares_the_rows_and_a_list_written_apart_does_not(self):
+        from apps.api.facts import own_english  # the rule
+        self.assertEqual([], own_english({"ko": [["가", "나"]], "en": [["A", "B"]]}))  # row for row: a translation
+        self.assertEqual([0, 1], [i for i, _ in own_english({"ko": [["가", "나"]], "en": [["A", "B"], ["C", "D"]]})])  # written apart
+        self.assertEqual([], own_english([["가", "나"]]))  # one list for both editions
+        self.assertEqual([], own_english({"en": [["A", "B"]]}))  # English only: the plain rules apply
+
+    def test_each_english_row_rests_on_its_own_words(self):
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-own-en-"))  # a workspace of its own
+        self.addCleanup(shutil.rmtree, tmp, True)  # gone afterwards
+        doc = json.loads((ROOT / "examples" / "sample_full_ko.json").read_text(encoding="utf-8"))  # the fictional person
+        ko = [["결제 플랫폼", "승인 경로를 나눠 배포 시간을 줄였다"], ["운영", "장애를 원인까지 추적했다"]]  # two Korean strengths
+        en = [["Payments", "Split the authorization path to deploy it alone"], ["Incidents", "Traced outages to their cause"],
+              ["Leadership", "Led a team of four engineers"]]  # three English ones, written apart
+        doc["competencies"] = {"ko": ko, "en": en}  # as a ledger with its own English edition keeps them
+        f = tmp / "profile_in.json"  # the file the person drops
+        f.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"OFFEROWL_PANEL_BACKEND": "none"}):  # no agent: a profile is read as it is
+            c = Client(tmp / "data")  # the API
+            rec = c.post("/api/v1/materials/file", {"path": str(f)})["material"]  # dropped
+            c.post("/api/v1/materials/read", {"ids": [rec["id"]]})  # read
+            c.wait("ingest")  # done
+            c.post("/api/v1/facts/keep-all", {})  # every fact kept
+            src = c.api.tasks.ws.path("profile", "profile.json")  # the kept profile
+            mine = json.loads(src.read_text(encoding="utf-8"))  # stands for its translation: the English list is already there
+            mine["_from"] = hashlib.sha256(src.read_bytes()).hexdigest()[:16]  # made from this profile
+            (src.parent / "profile.en.json").write_text(json.dumps(mine, ensure_ascii=False), encoding="utf-8")  # beside it
+            m_en = c.get("/api/v1/documents/resume", lang="en")  # the English canvas
+            m_ko = c.get("/api/v1/documents/resume", lang="ko")  # the Korean one
+        for i, (head, _) in enumerate(en):  # every English strength
+            s = m_en["sentences"][f"competencies.{i}"]  # its sentence
+            self.assertEqual("ok", s["state"], s)  # with evidence, the third one too
+            self.assertEqual([head], [e["where"] for e in s["evidence"]])  # its own row, not the Korean row of the same number
+        for i, (head, _) in enumerate(ko):  # the Korean edition keeps its own
+            self.assertEqual([head], [e["where"] for e in m_ko["sentences"][f"competencies.{i}"]["evidence"]])
+        self.assertNotIn("competencies.2", m_ko["sentences"])  # and has two
+
+
 class SlideParts(unittest.TestCase):
     """A drafted project's slide (apps/api/drafts.py slide_parts) has words in every language its summary has."""
 

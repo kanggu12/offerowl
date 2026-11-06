@@ -206,6 +206,13 @@ class Resume:
 
     # ---------------------------------------------------------------- evidence
 
+    def facts_at(self, place: str) -> list:
+        """The facts behind an item. The English edition looks first at the item's English place, where a list the person
+        wrote apart in English keeps its own facts (apps/api/facts.py own_english)."""
+        if self.lang == "en" and self.evmap.get(place + ".en"):  # the English row's own facts
+            return self.evmap[place + ".en"]
+        return self.evmap.get(place) or []  # the item's facts, shared by both editions
+
     def place_of(self, sid: str) -> str:
         """The item a sentence belongs to: the id without its field and sentence number."""
         place = re.sub(r"\.s\d+$", "", sid)  # "roles.0.projects.1.summary.s0" -> "roles.0.projects.1.summary"
@@ -226,7 +233,7 @@ class Resume:
             self._files = {}  # project id -> file name
             for ri, r in enumerate(self.prof.get("roles") or []):  # each role
                 for pi, p in enumerate(r.get("projects") or [] if isinstance(r, dict) else []):  # each project
-                    for c in self.evmap.get(f"roles.{ri}.projects.{pi}") or []:  # its facts
+                    for c in self.facts_at(f"roles.{ri}.projects.{pi}"):  # its facts
                         f = self.by_cid.get(c) or {}  # the fact
                         name = text_of((f.get("source") or {}).get("name")) if f.get("origin") != "typed" else ""  # a file name, never a path
                         if name and isinstance(p, dict):  # the first one speaks for the project
@@ -292,7 +299,7 @@ class Resume:
     def evidence_of(self, sid: str) -> tuple[list[dict], str]:
         """(the evidence of a sentence, the kind of its fact): one entry per fact, quote and file name."""
         place = self.place_of(sid)  # its item
-        cids = self.evmap.get(place) or []  # the facts behind it
+        cids = self.facts_at(place)  # the facts behind it
         out, kind = [], ""  # entries, the first fact's kind
         if not cids and self.base_name and self.in_base(place):  # an item an imported profile carried with no card of its own
             return [{"quote": self.in_base(place), "where": "profile", "file": self.base_name}], "profile"  # the imported file is its evidence
@@ -318,7 +325,7 @@ class Resume:
             import cover as C  # the units' text
             return "\n".join(C.unit_text(self.draft_units(), i) for i in self.link_of[sid].get("ev") or [] if C.known_id(self.draft_units(), i))  # one text
         parts = []  # pieces of evidence
-        for c in self.evmap.get(self.place_of(sid)) or []:  # each fact behind the sentence
+        for c in self.facts_at(self.place_of(sid)):  # each fact behind the sentence
             f = self.by_cid.get(c)  # the fact
             if not f:  # the person's own words, or a stale id
                 continue  # nothing to add
@@ -336,7 +343,7 @@ class Resume:
 
     def original_text(self, sid: str) -> str | None:
         """The text the fact itself gives for this item before any edit, or None when unknown."""
-        for c in self.evmap.get(self.place_of(sid)) or []:  # the facts behind it
+        for c in self.facts_at(self.place_of(sid)):  # the facts behind it
             f = self.by_cid.get(c)  # the fact
             if f and c not in self.edits:  # an unedited fact: its words are the evidence's own
                 return text_of(f.get("quote"))  # as read
@@ -350,7 +357,7 @@ class Resume:
             return self.add_drafted(sid, text, link)  # registered
         ev, kind = self.evidence_of(sid)  # its facts
         place = self.place_of(sid)  # its item
-        cids = [c for c in self.evmap.get(place) or [] if not c.startswith("details:")]  # its real facts
+        cids = [c for c in self.facts_at(place) if not c.startswith("details:")]  # its real facts
         edited = not self.translated and any(c in self.edits for c in cids)  # the person changed one of them (an agent's checked translation counts as its source)
         issues: list[dict] = []  # what the fact check found
         if kind == "typed" or any(e.get("where") == "details" for e in ev):  # the person's own words
