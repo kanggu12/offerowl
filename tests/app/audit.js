@@ -20,7 +20,11 @@
     return `${el.tagName.toLowerCase()}${id}${cls} "${(el.textContent || "").trim().slice(0, 40)}"`;  // tag, id, classes and the start of its text
   };
   // a sideways scrollbar on the whole page
-  if (document.documentElement.scrollWidth > vw + 1) out.overflow.push({ what: "page wider than the window", px: document.documentElement.scrollWidth - vw });
+  if (document.documentElement.scrollWidth > vw + 1) {                              // and which element reaches furthest past the window's edge
+    let far = null, right = vw;                                                     // the culprit, and how far it reaches
+    for (const el of document.body.querySelectorAll("*")) { const r = el.getBoundingClientRect(); if (r.width && r.right > right + 1) { right = r.right; far = el; } }
+    out.overflow.push({ what: "page wider than the window", px: document.documentElement.scrollWidth - vw, el: far ? desc(far) : "" });
+  }
   const pinned = (el) => { for (let a = el; a && a !== document.documentElement; a = a.parentElement) { const p = getComputedStyle(a).position; if (p === "fixed" || p === "sticky") return a; } return null; };  // the bar it belongs to
   const fillAlpha = (c) => {                                                        // the alpha of a computed colour: rgb(), rgba() or color(srgb ... / a)
     const m = String(c).match(/^rgba?\(([^)]+)\)$/) || String(c).match(/^color\(srgb ([^)]+)\)$/);  // the two forms Chrome writes

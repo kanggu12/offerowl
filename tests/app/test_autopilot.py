@@ -858,9 +858,14 @@ class Ledger(unittest.TestCase):
 
     def test_an_edition_over_its_limit_keeps_each_lists_first_part(self):
         from apps.api.tasks import ledger_for_resume
-        got = {s["title"]: s for s in ledger_for_resume(self.PROFILE, self.STYLE, compact=True)["sections"]}
+        from apps.api.tasks import ledger_parts
+        self.assertEqual(2, ledger_parts(self.PROFILE))  # the papers have two parts
+        got = {s["title"]: s for s in ledger_for_resume(self.PROFILE, self.STYLE, compact=1)["sections"]}
         self.assertIn("| A | 2021 |", got["논문"]["body_md"])
         self.assertNotIn("학회", got["논문"]["body_md"])  # the second part went
+        got = {s["title"]: s for s in ledger_for_resume(self.PROFILE, self.STYLE, compact=1, drop=1)["sections"]}
+        self.assertIs(False, got["직접 고른 것"]["resume"])  # the last list that would print went first
+        self.assertIsNot(False, got["논문"].get("resume"))  # the ones before it stay
 
     def test_an_empty_list_never_hides_a_ledger_body(self):
         import subprocess

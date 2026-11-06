@@ -182,12 +182,18 @@ def live_html(html: str, allowed: tuple = ()) -> str:
     return out.replace("</head>", frame + "</head>", 1)  # after the deck's own styles
 
 
-def ledger_for_resume(prof: dict, style: dict, compact: bool = False) -> dict:
+def ledger_parts(prof: dict) -> int:
+    """The most "##" parts any of the profile's lists has: how far an edition can be trimmed, one part at a time."""
+    return max([len(re.findall(r"(?m)^##\s", str(s.get("body_md") or ""))) for s in prof.get("sections") or []] or [0])
+
+
+def ledger_for_resume(prof: dict, style: dict, compact: int = 0, drop: int = 0) -> dict:
     """The profile's own lists (papers, patents, awards, certificates, talks: sections with a markdown body) as a resume
     prints them, by the person's rules: a table row or a list line a banned pattern names stays out (a certificate the
     person never held, a name never used), a banned character becomes a colon, and a list of links alone (press) stays
-    out of a resume. A section the person marked keeps its mark; nothing else changes. compact (an edition over its page
-    limit) keeps each list's first part, up to its second "##" heading: the person lists the strongest first."""
+    out of a resume. A section the person marked keeps its mark; nothing else changes. compact N (an edition over its page
+    limit) keeps each list's first N parts, by its "##" headings: the person lists the strongest first. drop N leaves out the
+    last N lists that would print, when even their first parts run over: the person lists them in order of weight too."""
     pats = []  # the rules' patterns that compile
     for row in style.get("banned_patterns") or []:
         try:
@@ -205,15 +211,19 @@ def ledger_for_resume(prof: dict, style: dict, compact: bool = False) -> dict:
             text = "\n".join(lines)
             for c in banned:  # a banned dash in a heading or a cell
                 text = text.replace(f" {c} ", ": ").replace(c, ":")
-            if compact:  # an edition over its page limit: the first part of each list
+            if compact:  # an edition over its page limit: the first parts of each list
                 heads = [m.start() for m in re.finditer(r"(?m)^##\s", text)]  # where each part starts
-                if len(heads) >= 2:  # more than one part: the later ones go
-                    text = text[:heads[1]].rstrip()
+                if len(heads) > compact:  # more parts than kept: the later ones go
+                    text = text[:heads[compact]].rstrip()
             s["body_md"] = text
             visible = [ln.strip() for ln in text.splitlines() if ln.strip()]  # what would print
             if visible and "resume" not in s0 and all(ln.startswith(("-", "*")) and re.search(r"https?://", ln) for ln in visible):  # links alone
                 s["resume"] = False  # a press list belongs on a profile page, not on a resume
         out.append(s)
+    if drop:  # the last lists that would print go, from the end
+        printed = [i for i, s in enumerate(out) if s.get("body_md") and s.get("resume") is not False]
+        for i in printed[-drop:]:
+            out[i] = {**out[i], "resume": False}
     return {**prof, "sections": out} if prof.get("sections") else prof
 
 
@@ -755,8 +765,14 @@ class Tasks:
                 self._set(key, step="typesetting_resume")  # the step the page shows
                 pdf = resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # docx and PDF
                 import pdfmeta  # the page count, read from the PDF
-                if pdfmeta.pages(pdf) > max_pages and self._edition_profile(job_id, src, lang, out_dir, compact=True):  # over the limit: the lists' first parts only, once
-                    pdf = resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # typeset again
+                if pdfmeta.pages(pdf) > max_pages:  # over the limit: the lists keep as many of their first parts as fit
+                    full = ledger_parts(read_json(out_dir / "profile.json", {}))  # the longest list's parts
+                    tries = [(keep, 0) for keep in range(full - 1, 0, -1)] + [(1, n) for n in range(1, 4)]  # one part fewer each time; then the last lists, one at a time
+                    for keep, drop in tries:  # so the last page stays as full as it can
+                        self._edition_profile(job_id, src, lang, out_dir, compact=keep, drop=drop)
+                        pdf = resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # typeset again
+                        if pdfmeta.pages(pdf) <= max_pages:  # it fits
+                            break
                 self._set(key, step="printing_deck")  # the step the page shows
                 deck = resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # 16:9 deck PDF
             except SystemExit as exc:  # resume.py stops with the tool's output
@@ -886,7 +902,7 @@ class Tasks:
         _, owner = D.load(self, job_id)  # the job's own, else the general edition's
         return file_hash(self.ws.job_dir(owner) / "draft.json") if owner else ""  # the file as it is now
 
-    def _edition_profile(self, job_id: str, src: Path, lang: str, out_dir: Path, compact: bool = False) -> bool:
+    def _edition_profile(self, job_id: str, src: Path, lang: str, out_dir: Path, compact: int = 0, drop: int = 0) -> None:
         """The profile an edition is typeset from: the facts' profile, with the job's draft in it when there is one. A draft's
         slides are the chapter layout: dividers, and each printed project with its lede, cards and figures."""
         from . import drafts as D  # where a draft is kept
@@ -899,9 +915,7 @@ class Tasks:
             prof = read_json(src, {})  # as it is
         import draft  # src/draft.py: the person's rules
         style = draft.style_pack(self.style_spec())  # the person's rules
-        new = ledger_for_resume(prof, style, compact)  # the lists as a resume prints them
-        write_json(out_dir / "profile.json", new)
-        return compact and new != ledger_for_resume(prof, style)  # True when compacting took something out
+        write_json(out_dir / "profile.json", ledger_for_resume(prof, style, compact, drop))  # the lists as a resume prints them
 
 
 

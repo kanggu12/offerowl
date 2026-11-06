@@ -514,7 +514,12 @@ class Api:
             from . import fit as F  # the posting parser
             f = F.compute({"schema": "resume-profile/0.1", "roles": [{"org": "-", "projects": [{"id": "x", "title": "-", "summary": "-"}]}]}, posting)  # parse only
             company = (f.get("company") or "")[:80]  # the company the posting names
-            role = (f.get("role") or posting.splitlines()[0])[:80]  # its title, else its first line
+            role = f.get("role") or posting.splitlines()[0]  # its title, else its first line
+            role = re.sub(r"\s*[(\[].*?[)\]]\s*", " ", role.lstrip("# ")).strip()  # a note in brackets ("(가상의 예제)")
+            role = re.sub(r"\s*(?:채용\s*공고|채용|모집|공고|job posting|hiring)\s*$", "", role, flags=re.I).strip()  # the posting's own word for itself
+            if company and role.startswith(company):  # the company named twice
+                role = role[len(company):].strip(" -·|,")
+            role = role[:80]  # bounded
         jid = self.ws.new_job_id(company, role or posting.splitlines()[0])  # its folder name
         n = len(self.ws.jobs(removed=True)) + 1  # a counter for the order of jobs made the same day
         with self.ws.change({"code": "undo_add_job", "company": company or role}, self.ws.job_files(jid)):  # undo takes the job away

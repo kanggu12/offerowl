@@ -402,10 +402,10 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     // Contents groups and rail tabs use the short name
     // A contents entry is one line: a title longer than its column takes the project's short name, when that one fits
     const { tw } = require("./portfolio/draw");      // the deck's measured text width
-    const TOC_ROOM = 350;                            // measured: at 12.5 px titles up to 337 wide stay on one line in a .toc2 column, from 378 they wrap
+    const TOC_ROOM = 337;                            // measured: at 12.5 px titles up to 337 wide stay on one line in a .toc2 column, from 378 they wrap; between, the browser decides, so the safe side
     const tocTitle = p => (p.short && tw(String(p.title), 12.5, false) > TOC_ROOM && tw(String(p.short), 12.5, false) <= TOC_ROOM ? p.short : p.title);   // 12.5 px, as .toc2 .it
     const groups = chs.map(c => ({ no: c.no, name: c.name, page: c.page, last: c.last,
-      items: c.projects.map(p => ({ title: tocTitle(p), tagline: p.tagline || "", page: p.pageText })) }));   // each project's title, tagline and page or range
+      items: c.projects.map(p => ({ title: tocTitle(p), tagline: p.tagline && tw(`${tocTitle(p)}  ${p.tagline}`, 12.5, false) <= TOC_ROOM ? p.tagline : "", page: p.pageText })) }));   // each project's title, its tagline when both fit one line (English runs longer), and its page or range
     const R = groups.length ? ST.rails(total, groups, lang) : null;   // the rail's tabs and markers (none without chapters)
     const rail = (n, dark) => (R ? ST.railHtml(R, n, dark, lang) : "");   // the rail of one slide
 
