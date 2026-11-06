@@ -69,7 +69,8 @@ the file, and exits with code 3.
 Exit codes: 0 means done. The launcher itself uses 2 for a wrong command line and 3 for a command that is not installed
 yet. Every other code comes from the command (for example `init` returns 1 when it refuses to overwrite files).
 
-`python3 src/resume.py <command>` still works and runs the same code as the first six commands.
+`python3 src/resume.py <command>` still works and runs the same code as `init`, `ingest`, `draft`, `build`, `selftest` and
+`llm`.
 
 ## The AI backend
 

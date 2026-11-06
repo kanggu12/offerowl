@@ -37,6 +37,7 @@ MSG = {  # what this check prints, in both languages with the same keys
         "no_text": "the resume's text could not be read",
         "no_role": "company missing: {name}",
         "no_project": "project missing: {name}",
+        "korean_left": "Korean text in the English edition: '{text}' ({n} place(s)). Translate it, or write its English in the profile",
         "too_long": "{pages} pages, more than the limit of {limit}",
         "empty_last": "the last page is nearly empty (filled {fill:.0%}, at least {floor:.0%}). Shorten the pages before it or add to it",
         "no_probe": "the measurement {name} is missing",
@@ -56,6 +57,7 @@ MSG = {  # what this check prints, in both languages with the same keys
         "no_text": "이력서 글자를 못 읽었다",
         "no_role": "회사가 빠졌다: {name}",
         "no_project": "과제가 빠졌다: {name}",
+        "korean_left": "영문판에 한글이 남았다: '{text}' ({n}곳). 번역하거나 프로필에 영문을 적는다",
         "too_long": "쪽 수 {pages} > 상한 {limit}",
         "empty_last": "마지막 쪽이 거의 비었다(채움 {fill:.0%}, 하한 {floor:.0%}). 앞 쪽에서 줄이거나 내용을 더한다",
         "no_probe": "측정 결과 {name} 이 없다",
@@ -106,6 +108,11 @@ def style_issues(text: str, style: str) -> list:
     return out
 
 
+def _texts(v) -> list:
+    """Every text of a value that is a text or one per language."""
+    return [x for x in v.values() if isinstance(x, str)] if isinstance(v, dict) else [v] if isinstance(v, str) else []
+
+
 def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
     """Resume checks. The list of problems"""
     text = P.text(pdf)
@@ -126,6 +133,19 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
             names = [x for x in title.values() if isinstance(x, str)] if isinstance(title, dict) else [title or ""]  # every spelling it has
             if not any(flat(x) in ft for x in names):  # the edition prints one of them
                 bad.append(t("no_project", name=names[0] if names else ""))
+    if edition == "en":  # an English edition prints no Korean but the person's own name
+        own = {re.sub(r"\s+", "", w) for v in _texts((prof.get("person") or {}).get("name")) for w in re.findall(r"[가-힣][가-힣\s]*", v)}  # the name in Hangul, syllables joined
+        left = [w for w in re.findall(r"[가-힣](?:[가-힣 \t]*[가-힣])?", text) if re.sub(r"\s+", "", w) not in own]  # every other run of Hangul, within a line
+        if left:  # what the translation missed, or a field written in Korean only
+            line = next((x for x in text.splitlines() if left[0] in x), left[0])  # the line it is on, so the person can find it
+            at = line.find(left[0])  # where the Korean starts in it
+            start, end = max(0, at - 15), at + len(left[0]) + 15  # the words around it, however long the line
+            if start > 0 and 0 <= line.find(" ", start) < at:  # cut inside a word before it: begin at the next whole word
+                start = line.find(" ", start) + 1
+            if end < len(line) and line.rfind(" ", at + len(left[0]), end) > 0:  # cut inside a word after it: end at the last whole word
+                end = line.rfind(" ", at + len(left[0]), end)
+            near = line[start:end]  # whole words only
+            bad.append(t("korean_left", text=re.sub(r"\s+", " ", near).strip(), n=len(left)))
     pages = text.count("\f")
     if pages > max_pages:
         bad.append(t("too_long", pages=pages, limit=max_pages))

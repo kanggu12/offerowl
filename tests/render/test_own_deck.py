@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """src/resume.py own_deck and build_deck: a profile that names the person's own portfolio PDF gets that deck, page for
-page, with its title and author; one that names a missing file stops; one that names none is drawn as before.
+page, with its title and author; one that names a missing file stops; one that names none is drawn as before. And check():
+a style pack named by its path is staged where the typesetting container sees it.
 
 Run: python3 -m unittest tests/render/test_own_deck.py -v
 """
@@ -9,6 +10,7 @@ import pathlib  # paths
 import sys  # the import path
 import tempfile  # the profile and its PDF
 import unittest  # the test runner
+import unittest.mock  # the container call, for the style test
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT / "src"))  # the modules under test
@@ -71,6 +73,26 @@ class OwnDeck(unittest.TestCase):
             probe = json.loads(pdf.with_name(pdf.stem + ".probe.json").read_text(encoding="utf-8"))  # what the checks read
             self.assertTrue(probe["own"])  # marked as the person's own
             self.assertEqual(n, len(probe["slides"]))  # one entry per page
+
+
+class CheckStyle(unittest.TestCase):
+    def test_a_style_pack_named_by_path_is_staged_for_the_container(self):
+        with tempfile.TemporaryDirectory() as d:  # a pack outside the repository, as a workspace keeps one
+            pack = pathlib.Path(d) / "mine.json"  # the person's own rules
+            pack.write_text('{"banned_chars": ""}', encoding="utf-8")
+            cfg = pathlib.Path(d) / "job.json"  # settings naming it by its full path
+            cfg.write_text(json.dumps({"style": str(pack), "maxPages": 2}), encoding="utf-8")
+            seen = []  # the commands the check would run
+            fake = lambda cmd, *a, **k: seen.append(cmd) or R.subprocess.CompletedProcess(cmd, 0, "", "")  # nothing runs
+            with unittest.mock.patch.object(R, "sh", side_effect=fake), \
+                    unittest.mock.patch.object(R, "rel", side_effect=lambda p: "output/_inputs/" + pathlib.Path(p).name):  # staged, as rel() copies it
+                R.check(str(cfg), str(cfg), pathlib.Path("x.pdf"), None)
+            style = seen[0][seen[0].index("--style") + 1]  # what the check is told
+            self.assertEqual("output/_inputs/mine.json", style)  # the copy the container sees, never the host path
+            with unittest.mock.patch.object(R, "sh", side_effect=fake), unittest.mock.patch.object(R, "rel", side_effect=lambda p: p):
+                cfg.write_text(json.dumps({"style": "default"}), encoding="utf-8")  # a shipped pack's name
+                R.check(str(cfg), str(cfg), pathlib.Path("x.pdf"), None)
+            self.assertEqual("default", seen[1][seen[1].index("--style") + 1])  # goes over as it is
 
 
 if __name__ == "__main__":

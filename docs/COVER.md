@@ -41,6 +41,8 @@ the verdict, for example `cover check: PASS (9 passed, 0 not run)`. Messages fol
 
 `plan <profile> <posting> [-o plan.json] [--lang ko|en] [--company X] [--role Y] [--allow NAME] [--no-motivation]`
 
+`--company` and `--role` are needed only to correct the posting: left out, both are read from it.
+
 1. **Reads the posting.** Sections are found by their headings (responsibilities, qualifications, preferred; the Korean
    equivalents too). Every item becomes a line with an id (`d1`.. duties, `q1`.. requirements, `p1`.. preferred) and an
    `order` that follows the posting. A posting the parser cannot read is handed to the model, and each line it returns

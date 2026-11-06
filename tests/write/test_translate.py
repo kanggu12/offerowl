@@ -49,6 +49,18 @@ class StringsTests(unittest.TestCase):
         self.assertIn(("roles", 0, "projects", 0, "title"), paths)  # a project's title
         self.assertNotIn(("summary", "intro", "en"), paths)  # the person's own English stays
 
+    def test_the_place_and_the_personal_line_are_asked_unless_the_person_wrote_english(self):
+        prof = copy.deepcopy(LEDGER)  # a copy to change
+        prof["person"].update(location="서울", info="1990년생 (서울 거주)")  # one text for both editions
+        paths = [p for p, _, _ in D._strings(prof, skip_drafted=True)]  # also with a draft: no draft writes them
+        self.assertIn(("person", "location"), paths)  # the place
+        self.assertIn(("person", "info"), paths)  # the personal line
+        prof["person"].update(location={"ko": "서울"}, info={"ko": "1990년생", "en": ""})  # per language: no English side, and an English side left empty on purpose
+        paths = [p for p, _, _ in D._strings(prof)]
+        self.assertIn(("person", "location", "en"), paths)  # its Korean side goes to its English one
+        self.assertNotIn(("person", "info", "en"), paths)  # an empty English side prints no row, as the person chose
+        self.assertNotIn(("person", "info"), paths)
+
     def test_with_a_draft_only_what_it_does_not_hold_is_asked(self):
         paths = [p for p, _, _ in D._strings(LEDGER, skip_drafted=True)]  # what would be asked
         self.assertNotIn(("summary", "headline"), paths)  # the draft writes it

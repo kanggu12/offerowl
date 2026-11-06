@@ -500,8 +500,11 @@ def check(profile: str, cfg: str | None, pdf: pathlib.Path, deck: pathlib.Path |
     """Run the document check (src/check_documents.py) in the container. The settings' style (style pack) and maxPages
     (page limit) are handed over"""
     c = load_cfg(cfg)
+    style = c.get("style") or "default"  # a shipped pack's name, or the path of the person's own
+    if "/" in style or "\\" in style or style.endswith(".json"):  # a file: staged where the container sees it, as the panel does
+        style = rel(style)
     cmd = ["python3", "src/check_documents.py", rel(profile), rel(str(pdf))] + ([rel(str(deck))] if deck else []) + \
-          ["--style", c.get("style") or "default", "--max-pages", str(c.get("maxPages") or 3)]
+          ["--style", style, "--max-pages", str(c.get("maxPages") or 3)]
     r = sh(cmd)
     print((r.stdout + r.stderr).strip())
     return r.returncode

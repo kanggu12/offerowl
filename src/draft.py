@@ -312,6 +312,13 @@ def _strings(prof: dict, skip_drafted: bool = False) -> list:
 
     P = prof.get("person") or {}
     add(("person", "tagline"), P.get("tagline"), True)
+    for k in ("location", "info"):  # where the person lives, and the personal line some Korean resumes print (birth year, place)
+        v = P.get(k)  # a text, or one per language
+        if isinstance(v, dict):  # per language: an "en" the person wrote, even an empty one, is theirs (empty prints no row)
+            if "en" not in v:  # no English side at all
+                add(("person", k, "en"), v.get("ko"), True)  # its Korean side, into the English one
+        else:  # one text for both editions
+            add(("person", k), v, True)  # place names may be romanized
     S = prof.get("summary") or {}
     intro = S.get("intro")
     if not skip_drafted:  # the draft writes the top of the resume in both languages
