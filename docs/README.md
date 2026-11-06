@@ -146,6 +146,10 @@ The inspector, which only Documents has, also holds **Fit** for the job in view,
 
 The deck's tab shows the slides as they will print, and follows your changes without a PDF.
 
+If you already have a portfolio you made yourself, name its PDF in the profile (`"deck": {"pdf": {"ko": "my_deck_ko.pdf",
+"en": "my_deck_en.pdf"}}`, or one path for both). That deck is then used page for page, with its title and your name
+written into the file, and nothing is drawn over it.
+
 **Writing rules** in the Style tab choose the rules every sentence is written and checked by. **Offerowl's own** keeps numbers to the
 evidence and bans a few hype words. **Add your own rules** takes a rules file of yours (a JSON file, described in
 [the writing guide](WRITING.md#style-packs)): no figures in the prose, how many strengths and highlights, words to avoid, the industry's

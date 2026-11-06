@@ -296,6 +296,7 @@ function docBody(m, j) {                                                        
   if (d.html) { drawLiveDeck(d, area); return body; }                               // the slides now
   if (d.missing === "needs_translation") return fill(area, band("needs_translation")), body;  // the English edition without its profile
   if (d.missing === "build_failed") area.append(band("build_failed"));              // the slides cannot be drawn: why, above the last printed ones
+  if (d.missing === "own_deck") area.append(h("p", { class: "hint", text: t("Your own portfolio, page for page as you made it. Make the PDFs to see it here.") }));   // a deck the person made: its printed pages
   if (drawShots("deck", area)) return body;                                         // no live page: its slides as printed, once there are any
   fill(area, h("div", { class: "empty glass" }, h("h3", { text: t("The deck is made with the PDFs") }),  // none yet
     h("p", { text: t("Its slides come from the same profile. Make the PDFs to see them, then switch to Typeset PDF.") }),
@@ -305,6 +306,7 @@ function docBody(m, j) {                                                        
 function figureBand(m) {                                                            // the deck's figures: the state of drawing them, and the button
   const ed = edition(), d = m && m.draft, tk = ed ? task("figures:" + ed.id) : {};  // the edition, its draft, the drawing now
   if (!ed || (job() && job().locked)) return null;                                  // nothing to draw for
+  if (deckModel() && deckModel().missing === "own_deck") return null;               // the person's own portfolio: nothing to draw
   if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Drawing the figures from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs
   const error = tk.state === "error" ? band(tk.error.code, { retry: () => drawFigures(ed.id) }) : null;  // why the last try stopped
   if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: t(d.drawn.added === 1 ? "{n} figure drawn, {m} left out by the checks." : "{n} figures drawn, {m} left out by the checks.", { n: d.drawn.added, m: d.drawn.left_out || 0 }) }), error);  // what the last run did

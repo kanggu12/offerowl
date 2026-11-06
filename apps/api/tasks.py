@@ -854,9 +854,13 @@ class Tasks:
         """The deck as it will print, as one page for the canvas's frame: {"html", "slides"}, or {"missing": code} when it cannot be
         drawn yet. It reads the same profile the PDFs read, writes nothing to the edition (a locked job stays as submitted), and
         leaves nothing in the engine's folder. The answer is kept until the profile, the draft or the colours change."""
-        bad = problems(self.facts.profile())  # what stops a resume stops its slides
+        prof_now = self.facts.profile()  # the profile as kept
+        bad = problems(prof_now)  # what stops a resume stops its slides
         if bad:  # a name, an email or a job is missing
             return {"missing": bad[0]}  # the page names the first one
+        spec = (prof_now.get("deck") or {}).get("pdf") if isinstance(prof_now.get("deck"), dict) else None  # the person's own portfolio
+        if spec and (spec.get(lang) if isinstance(spec, dict) else spec):  # its pages are the deck: shown as printed, never redrawn from data
+            return {"missing": "own_deck"}
         why = self.engine_ready()  # the engine's libraries, or a way to run them
         if why:  # no typesetting tools here
             return {"missing": why}  # the page offers the fix

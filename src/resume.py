@@ -339,7 +339,12 @@ def stamp_meta(pdf: pathlib.Path, profile: str, cfg: str | None, kind: str) -> N
     except (OSError, ValueError):  # no profile to read: the file keeps what it has
         return
     lang = load_cfg(cfg).get("lang") or "ko"  # the edition's language
-    name = str((person.get("name_en") if lang == "en" else None) or person.get("name") or "").strip()  # the name as the edition writes it
+    raw = str(person.get("name") or "").strip()  # a ledger may write '홍 길 동 (Gil-Dong Hong)'
+    m = re.match(r"^(.*?)\s*\(([A-Za-z][A-Za-z .,'-]+)\)$", raw)  # the Latin name in brackets
+    ko, en = (m.group(1).strip(), m.group(2).strip()) if m else (raw, "")
+    if re.fullmatch(r"[가-힣](\s[가-힣])+", ko):  # spaced syllables joined, as profile_loader.js cleanName does
+        ko = ko.replace(" ", "")
+    name = str((person.get("name_en") or en if lang == "en" else None) or ko or "").strip()  # the name as the edition writes it
     if not name:  # nothing to write
         return
     word = {"resume": ("이력서", "Resume"), "deck": ("포트폴리오", "Portfolio"), "cover": ("자기소개서", "Cover Letter")}[kind][lang == "en"]  # the document's kind
@@ -404,10 +409,41 @@ def build_deck_html(profile: str, cfg: str | None = None) -> pathlib.Path:
     return pdf
 
 
+def own_deck(profile: str, cfg: str | None) -> pathlib.Path | None:
+    """The portfolio the person already made, when the profile names it for this language (deck.pdf: a path, or one per
+    language): a deck that is better than one drawn from data is never replaced by one. None when it names none."""
+    try:
+        prof = json.loads(pathlib.Path(profile).read_text(encoding="utf-8"))  # the profile as the build reads it
+    except (OSError, ValueError):  # no profile to read: the deck is drawn, and the drawing says what is wrong
+        return None
+    spec = (prof.get("deck") or {}).get("pdf") if isinstance(prof.get("deck"), dict) else None  # what it names, if anything
+    lang = load_cfg(cfg).get("lang") or "ko"  # the edition's language
+    path = spec.get(lang) if isinstance(spec, dict) else spec  # one per language, or one for both
+    if not path:  # none for this language
+        return None
+    f = pathlib.Path(path) if pathlib.Path(path).is_absolute() else pathlib.Path(profile).resolve().parent / path
+    if not f.is_file():
+        raise SystemExit(t("deck_failed") + f"\n{f}")  # named but gone: never a silent fallback to a lesser deck
+    return f
+
+
 def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
     """Make the portfolio deck HTML from the profile and print it to PDF with Chromium (src/deck_slides.js). The page is
     opened a second time so that the browser measures every slide; the result goes to .probe.json for the checks
-    (src/probe_extract.py). Old outputs are deleted first"""
+    (src/probe_extract.py). Old outputs are deleted first. A profile that names the person's own portfolio PDF gets that
+    deck, page for page, with its title and author and a measurement of what can be read from a PDF"""
+    mine = own_deck(profile, cfg)
+    if mine:  # the person's own portfolio
+        base, _ = job_file(profile, cfg)  # the output name the panel looks for
+        pdf = ROOT / "output" / f"{base}_deck.pdf"  # where a drawn deck would land
+        pdf.parent.mkdir(parents=True, exist_ok=True)  # output/ may not be there yet
+        shutil.copyfile(mine, pdf)  # the person's own pages
+        import pdftools  # its pages and their text
+        n = pdftools.info(pdf)["pages"]
+        slides = [{"n": i, "title": "", "issues": []} for i in range(1, n + 1)]  # a deck Offerowl did not draw: no layout measurement of its own
+        (ROOT / "output" / f"{base}_deck.probe.json").write_text(json.dumps({"slides": slides, "own": True}), encoding="utf-8")
+        stamp_meta(pdf, profile, cfg, "deck")  # its title and author
+        return pdf  # nothing is drawn
     if renderer() == "html":  # the PC's own browser prints the same page
         return build_deck_html(profile, cfg)
     base, job = job_file(profile, cfg)

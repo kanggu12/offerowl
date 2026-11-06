@@ -251,6 +251,12 @@ class Draft(unittest.TestCase):
         self.assertFalse((self.tmp / "workspace" / "jobs" / GENERAL / "resume" / "ko" / "profile.json").exists())  # and the edition was not touched: a locked job stays as submitted
         self.assertEqual("needs_translation", self.c.get(f"/api/v1/jobs/{GENERAL}/deck/en").get("missing"))  # the English edition says what it needs
 
+    def test_a_profile_with_its_own_portfolio_shows_no_drawn_deck(self):
+        prof = dict(self.c.api.tasks.facts.profile(), deck={"pdf": {"ko": "mine.pdf"}})  # the person's own portfolio, Korean only
+        with mock.patch.object(self.c.api.tasks.facts, "profile", return_value=prof):  # as the profile keeps it
+            self.assertEqual("own_deck", self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko").get("missing"))  # its pages are the deck, never redrawn
+            self.assertNotEqual("own_deck", self.c.get(f"/api/v1/jobs/{GENERAL}/deck/en").get("missing"))  # the other language is drawn as before
+
     def test_the_slides_come_from_the_sentences_and_the_figures_from_the_evidence(self):
         self.write()  # written
         got = self.c.wait(self.c.post("/api/v1/jobs/figures", {"job": GENERAL, "lang": "ko"})["task"])  # the figure step
