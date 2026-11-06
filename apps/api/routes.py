@@ -186,7 +186,7 @@ class Router:
             sid = str(req.get("sid") or "")  # which sentence
             if not documents.SID.match(sid):  # a made-up id
                 raise ValueError("sentence")  # refused
-            return {"started": t.regen(sid, lang_of(req.get("lang")), a.job_in(req)), "task": f"regen:{sid}"}  # the task's key
+            return {"started": t.regen(sid, lang_of(req.get("lang")), a.job_in(req), str(req.get("way") or "")), "task": f"regen:{sid}"}  # the task's key, in the direction picked
         if path == "/api/v1/undo":  # the undo button
             label = a.ws.undo()  # the files back
             if label is not None:  # something was undone
@@ -274,6 +274,8 @@ class Router:
         if path == "/api/v1/jobs/questions":  # a job's application questions, in order
             a.set_questions(req)  # checked and kept
             return None  # the new state is the whole answer
+        if path == "/api/v1/jobs/questions/paste":  # a form's questions pasted as it shows them, read with their limits
+            return {"added": a.paste_questions(req)}  # how many came in
         if path == "/api/v1/jobs/questions/write":  # their answers, by the agent
             return {"started": t.answers(a.need_job(req), [str(x) for x in req.get("ids") or []] or None)}  # False when they are being written
         if path == "/api/v1/jobs/questions/edit":  # the person's own words for one answer

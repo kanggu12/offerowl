@@ -234,8 +234,6 @@ def main() -> int:  # 0 only when nothing was found
             # ---- a job: the form, the fit, tailoring
             page.evaluate("go('jobs')"); w.settle()  # the jobs
             page.fill("[data-key=j-posting]", POSTING.read_text(encoding="utf-8"))  # the posting, pasted
-            page.fill("[data-key=j-company]", "감마클라우드")  # a fictional company
-            page.fill("[data-key=j-role]", "백엔드 플랫폼 엔지니어")  # its role
             w.shoot("jobs_form")  # the form filled in
             page.click("form button[type=submit]"); w.settle(900)  # added
             w.wait("S.jobs.length === 1 && S.tasks['analyze:' + S.job] && S.tasks['analyze:' + S.job].state === 'done'")  # ordered by the words

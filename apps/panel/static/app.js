@@ -229,6 +229,18 @@ $("scenepick").addEventListener("change", async (e) => {                        
   if (typeof boardReload === "function") boardReload(UI.scenesFor);                 // the board reads them again
   refresh();
 });
+$("formpick").addEventListener("change", (e) => {                                 // a screenshot or a file of a form: its questions
+  const f = e.target.files[0]; e.target.value = ""; if (f && UI.formFor) questionsFromFile(UI.formFor, f);
+});
+async function questionsFromFile(jid, f) {                                          // read on the server (OCR for a picture), then added
+  toast(t("Reading the questions..."));                                             // OCR takes a moment
+  try {
+    const r = await fetch(`/api/v1/jobs/questions/file?job=${enc(jid)}`, { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(f.name) } });
+    const j = await r.json().catch(() => ({}));                                     // its answer
+    toast(r.ok ? tn(j.added, "{n} question added.", "{n} questions added.") : t("No question was found in it. Paste the form's questions as they appear."));
+  } catch (_) { toast(t("No question was found in it. Paste the form's questions as they appear.")); }
+  refresh();                                                                        // the card shows them
+}
 $("photopick").addEventListener("change", async (e) => {                         // the resume's photo
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one picture
   try {

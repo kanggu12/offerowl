@@ -103,15 +103,27 @@ def in_container(path: pathlib.Path, make_script) -> str:
     return r.stdout
 
 
-def ocr(path: pathlib.Path) -> str:
+def ocr(path: pathlib.Path, block: bool = False) -> str:
     """Reads a scanned PDF or an image with tesseract (Korean and English): the one on this PC when there is one, else the
     one in the typesetting image. A PDF is turned into a 300 dpi image per page and then read, an image is read directly.
-    Pages are separated by two blank lines. Empty text when neither is here: the caller reports a file it could not read"""
+    Pages are separated by two blank lines. Empty text when neither is here: the caller reports a file it could not read.
+    block reads a screenshot of a form as one block of lines in order (tesseract's --psm 6), from a copy twice the size,
+    since a screen's small letters read badly at their own size"""
     import shutil  # is tesseract here?
     import tempfile  # the page pictures
+    psm = ["--psm", "6"] if block else []  # a form's lines in order, never split into columns
+    if block and path.suffix.lower() != ".pdf":  # a screenshot: twice the size, when Pillow is here
+        try:
+            from PIL import Image  # the enlarging
+            big = pathlib.Path(tempfile.mkdtemp()) / ("big" + path.suffix.lower())  # a copy beside nothing of the person's
+            im = Image.open(path)
+            im.resize((im.width * 2, im.height * 2), Image.LANCZOS).save(big)
+            path = big
+        except Exception:  # noqa: BLE001  no Pillow, or a picture it cannot open: read as it is
+            pass
     if shutil.which("tesseract") and pdftools.reader():  # on this PC, with no container
         def read(picture) -> str:  # one picture's words
-            r = subprocess.run(["tesseract", str(picture), "stdout", "-l", "kor+eng"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            r = subprocess.run(["tesseract", str(picture), "stdout", "-l", "kor+eng", *psm], capture_output=True, text=True, encoding="utf-8", errors="replace")
             return r.stdout if r.returncode == 0 else ""
         if path.suffix.lower() != ".pdf":  # an image is read directly
             return read(path)
@@ -120,7 +132,7 @@ def ocr(path: pathlib.Path) -> str:
     if not (ROOT / "run.sh").is_file() or not shutil.which("docker"):  # the one-file app, or a PC without Docker: nothing can read a scan here
         return ""
     return in_container(path, lambda n: (f"pdftoppm -r 300 -png {n} pg && for f in $(ls pg-*.png | sort -V); do tesseract $f stdout -l kor+eng 2>/dev/null; printf '\\n\\n'; done"
-                                         if n.endswith(".pdf") else f"tesseract {n} stdout -l kor+eng 2>/dev/null"))
+                                         if n.endswith(".pdf") else f"tesseract {n} stdout -l kor+eng {' '.join(psm)} 2>/dev/null"))
 
 
 def pdftotext(path: pathlib.Path) -> str:

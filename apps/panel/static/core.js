@@ -222,7 +222,7 @@ function errorText(e) {                                                         
     not_built: t("Make the PDFs first."), locked: t("This application was submitted and locked."), edit_in_korean: t("Edit the Korean sentence, then translate again."),
     no_fact: t("Change this part in your profile."), at: t("Pick a date for the reminder."), text: t("Write what to be reminded of."), sentence: t("That sentence changed. Pick it again."),
     style: t("That file is not a rules file."), photo: t("Use a JPEG or PNG photo."), answers_need_attention: t("An answer still needs your fix. Its problems are under it."),
-    questions: t("Write the question first."), question: t("That question changed. Open the job again."),
+    questions: t("Write the question first."), no_questions: t("No question was found in it. Paste the form's questions as they appear."), question: t("That question changed. Open the job again."),
     checks_failed: t("These documents did not pass their checks, so they stay here. The inspector's Problems tab says what to fix."),
     changed: t("The PDFs changed after they were checked. Make the PDFs again."), copy_unreadable: t("The copy on the Desktop did not read back, so it was taken away. Try again.") };
   return words[what] || errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;  // a known refusal, else the general words

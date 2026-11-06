@@ -156,6 +156,66 @@ def checked_edit(q: dict, answer: str, facts: list[dict], style: dict) -> dict:
     return {**q, "answer": answer.strip(), "state": "edited", "issues": issues, "at": time.strftime("%Y-%m-%d %H:%M")}
 
 
+# Reading a form's questions from its own words, so nobody types them again: a numbered question, a question mark or a
+# Korean request ending ("기술해 주세요"), and the limit written beside it ("500자 이내", "최대 1,000자", "300 words").
+LIMIT_RE = re.compile(r"(?:최대|공백\s*(?:포함|제외)|up\s+to|max(?:imum)?\.?)?\s*\(?\s*(\d{1,2}(?:,\d{3})|\d{2,5})\s*"
+                      r"(글자|자|bytes?|바이트|단어|words?(?![a-z])|characters?(?![a-z])|chars?(?![a-z]))", re.I)  # a number and its unit
+NUMBERED_RE = re.compile(r"^\s*(?:\[\s*\d{1,2}\s*\]|\(?\d{1,2}[.)]|[①-⑳]|Q\s*\d{1,2}[.:)]?|문항\s*\d{1,2}[.:)]?|질문\s*\d{1,2}[.:)]?)\s*")  # 1. 1) [1] ① Q1 문항 1
+ASKS_RE = re.compile(r"(\?|？|(?:주십시오|주세요|하십시오|하시오|바랍니다|해\s*주세요|기술|서술|작성|설명)\s*[.)]?$|^(?:describe|tell us|explain|why|what|how)\b)", re.I)  # a question or a request
+SECTION_RE = re.compile(r"(자기\s*소개서|자소서|에세이|문항|사전\s*질문|essay|application questions|questions)", re.I)  # a heading over a form's questions
+
+
+def limit_of(line: str):
+    """(limit, unit) written in a line, or None. Bytes count a Korean character as two, so they become half as many characters."""
+    m = LIMIT_RE.search(line)  # the first number with a unit
+    if not m or m.group(1).startswith("0"):  # none, or a number OCR lost the start of ("]000자")
+        return None
+    n, unit = int(m.group(1).replace(",", "")), m.group(2).lower()  # the number and its unit
+    if unit in ("byte", "bytes", "바이트"):  # a form that counts bytes
+        return max(20, min(MAX_LIMIT, n // 2)), "chars"
+    if unit.startswith("word") or unit == "단어":
+        return max(20, min(MAX_LIMIT, n)), "words"
+    return max(20, min(MAX_LIMIT, n)), "chars"
+
+
+def parse_questions(text: str, strict: bool = False) -> list[dict]:
+    """The questions a form or a posting writes out, each with its limit: [{text, limit, unit}]. strict (a posting): only
+    a question with a limit, or one under a heading that names the form's questions, so a duty line is never taken."""
+    rows, section, last = [], False, None  # the questions; under a questions heading; the last question (a limit may follow it)
+    for raw in str(text or "").splitlines():
+        line = re.sub(r"\s+", " ", raw).strip()  # one line, tidy
+        line = re.sub(r"(?<=[\s(\[])[\]|lI](?=,?\d{3}\s*(?:자|글자|bytes?|바이트|words?|단어))", "1", line)  # OCR's 1 read as ] | l I before a limit
+        if not line:
+            continue
+        lim = limit_of(line)  # a limit written on it
+        bare = LIMIT_RE.sub("", line)  # the line without its limit
+        bare = re.sub(r"[\(\[]\s*(?:이내|이하|내외|以内)?\s*[\)\]]", "", bare)  # brackets the limit left empty
+        bare = re.sub(r"\s*(?:이내|이하|내외)\s*[)\]]?\s*$", "", bare).strip(" -:·|/")  # the limit's own words
+        while bare.endswith((")", "]")) and bare.count("(") + bare.count("[") < bare.count(")") + bare.count("]"):  # a bracket whose opening went with the limit
+            bare = bare[:-1].rstrip()
+        numbered = bool(NUMBERED_RE.match(bare))  # a numbered line
+        body = NUMBERED_RE.sub("", bare).strip()  # the question's words
+        if len(body) < 8 and not (len(body) >= 4 and "?" in body):  # a line that only carried a limit (a short question still counts): it belongs to the question before it
+            if lim and last is not None and not last.get("_lim"):
+                last.update(limit=lim[0], unit=lim[1], _lim=True)
+            elif SECTION_RE.search(line):  # a heading
+                section = True
+            continue
+        if len(body) < 40 and SECTION_RE.search(body) and not ASKS_RE.search(body):  # a heading line over the questions
+            section = True
+            continue
+        asks = bool(ASKS_RE.search(body)) or numbered  # it reads as a question
+        if not asks or (strict and not lim and not section):  # a duty, a sentence of the posting
+            continue
+        q = {"text": body[:600], "limit": lim[0] if lim else 0, "unit": lim[1] if lim else ("words" if lang_of(body) == "en" else "chars"), "_lim": bool(lim)}
+        rows.append(q)
+        last = q
+    out = []  # the questions, with a usual limit where none was written
+    for q in rows[:MAX_QUESTIONS]:
+        out.append({"text": q["text"], "limit": q["limit"] or (150 if q["unit"] == "words" else 500), "unit": q["unit"]})
+    return out
+
+
 def clean_questions(rows, old: list[dict]) -> list[dict]:
     """The questions a page sent, checked and bounded; an unchanged question keeps its answer and its id. An id stays
     with its question across saves (a task writing answers matches on the id and the text), and a new question gets a

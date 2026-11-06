@@ -66,6 +66,13 @@ class Text(html.parser.HTMLParser):
         return "\n".join(out).strip()  # the posting as text
 
 
+def page_text(body: str) -> str:
+    """The readable text of a saved page, as fetch() reads a linked one."""
+    p = Text()  # the same reader
+    p.feed(body)
+    return p.text()
+
+
 def public_host(host: str) -> bool:
     """True when every address the name points to is on the public internet."""
     try:

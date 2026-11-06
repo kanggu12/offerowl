@@ -138,6 +138,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
                 return self.photo()  # the same checks
             if path == "/api/v1/interview/scenes":  # interview scripts written before, sent the same way
                 return self.scenes()  # the same checks
+            if path == "/api/v1/jobs/questions/file":  # a screenshot, a PDF or a saved page of the form, its questions read from it
+                return self.question_file()  # the same checks
             req = self.read_json()  # every other write is JSON
         except PermissionError as exc:  # origin, type or size refused
             return self.send(403, {"error": str(exc)})  # names the check that refused
@@ -200,6 +202,18 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         except ValueError as exc:  # not a scene file, or no such job
             return self.send(400, {"error": str(exc)})  # the page says which
         return self.send(200, {"ok": True, **got})  # the page draws the new scenes
+
+    def question_file(self) -> None:
+        """A picture or a file of an application form: its text read (OCR for a picture), its questions added to the job in the query."""
+        data = self.file_body(MAX_UPLOAD)  # with every check
+        if data is None:  # refused, and answered
+            return  # nothing more
+        name = urllib.parse.unquote(self.headers["X-File-Name"])[:200]  # the file's own name, for its kind
+        try:
+            got = self.router.api.questions_from_file(str(self.query().get("job") or ""), name, data)  # read and added
+        except ValueError as exc:  # no question in it, or no such job
+            return self.send(400, {"error": str(exc)})  # the page says which
+        return self.send(200, {"ok": True, "added": got})  # the page draws them
 
     def restore(self) -> None:
         """A backup in the workspace's place. The workspace as it was stays beside it, and its folder is named in the answer."""

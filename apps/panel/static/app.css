@@ -231,13 +231,11 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .tailor { padding: 16px; display: grid; gap: 12px; }
 .qcard { padding: 16px; display: grid; gap: 12px; }                                   /* the application's own questions */
 .qa { padding: 12px 14px; display: grid; gap: 8px; background: var(--paper); }
-.qa-head { display: flex; align-items: flex-start; gap: 10px; } .qa-head b { flex: 1; line-height: 1.5; }
+.qa-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; } .qa-head b { flex: 1 1 240px; line-height: 1.5; }   /* the question, then its count, limit and key, which wrap under it on a phone */
+.sel.sm { min-height: 28px; height: 28px; padding: 0 6px; border-radius: var(--r-sm); border: 1px solid var(--pane-rule); background: var(--field); font-size: 12.5px; }   /* a limit picked from a list: the height of a small key */
 .qa textarea { width: 100%; min-height: 120px; padding: 8px 10px; border: 1px solid var(--paper-line); border-radius: 2px; background: var(--paper); color: var(--ink); font-size: var(--fs-sm); line-height: 1.6; resize: vertical; }
 .qa-keys { display: flex; flex-wrap: wrap; gap: 8px; }
-.qa-add { display: grid; grid-template-columns: 140px max-content max-content minmax(0, 1fr); gap: 8px 10px; align-items: end; }   /* the question across, then its limit, its unit and the key on one line */
-.qa-add .field.wide { grid-column: 1 / -1; }
-.qa-add .seg { flex-wrap: nowrap; } .qa-add .seg button { white-space: nowrap; }   /* the unit's two choices on one line, as tall as the key beside them */
-@media (max-width: 859px) { .qa-add { grid-template-columns: 1fr 1fr; } .qa-add .btn { grid-column: 1 / -1; } }
+.qa-add { display: grid; gap: 8px; }   /* the form's questions pasted across, its two keys on one line under them */
 .parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .part { padding: 10px 12px; display: grid; gap: 6px; } .part b { font-size: var(--fs-sm); }
 

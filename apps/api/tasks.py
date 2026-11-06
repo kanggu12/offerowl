@@ -182,6 +182,41 @@ def live_html(html: str, allowed: tuple = ()) -> str:
     return out.replace("</head>", frame + "</head>", 1)  # after the deck's own styles
 
 
+def ledger_for_resume(prof: dict, style: dict, compact: bool = False) -> dict:
+    """The profile's own lists (papers, patents, awards, certificates, talks: sections with a markdown body) as a resume
+    prints them, by the person's rules: a table row or a list line a banned pattern names stays out (a certificate the
+    person never held, a name never used), a banned character becomes a colon, and a list of links alone (press) stays
+    out of a resume. A section the person marked keeps its mark; nothing else changes. compact (an edition over its page
+    limit) keeps each list's first part, up to its second "##" heading: the person lists the strongest first."""
+    pats = []  # the rules' patterns that compile
+    for row in style.get("banned_patterns") or []:
+        try:
+            pats.append(re.compile(row[0]))
+        except (re.error, TypeError, IndexError):  # a pack the panel refused would never get here; a shipped one is checked
+            continue
+    banned = str(style.get("banned_chars") or "")  # characters the person never prints
+    out = []  # the sections as printed
+    for s0 in prof.get("sections") or []:
+        s = dict(s0)  # a copy: the profile stays as kept
+        body = s.get("body_md")
+        if isinstance(body, str) and body.strip():  # a ledger body
+            body = re.sub(r"<!--[\s\S]*?-->", "", body)  # the person's notes to themselves never print, so they go first
+            lines = [ln for ln in body.splitlines() if not any(p.search(ln) for p in pats)]  # a row or a line the rules name goes
+            text = "\n".join(lines)
+            for c in banned:  # a banned dash in a heading or a cell
+                text = text.replace(f" {c} ", ": ").replace(c, ":")
+            if compact:  # an edition over its page limit: the first part of each list
+                heads = [m.start() for m in re.finditer(r"(?m)^##\s", text)]  # where each part starts
+                if len(heads) >= 2:  # more than one part: the later ones go
+                    text = text[:heads[1]].rstrip()
+            s["body_md"] = text
+            visible = [ln.strip() for ln in text.splitlines() if ln.strip()]  # what would print
+            if visible and "resume" not in s0 and all(ln.startswith(("-", "*")) and re.search(r"https?://", ln) for ln in visible):  # links alone
+                s["resume"] = False  # a press list belongs on a profile page, not on a resume
+        out.append(s)
+    return {**prof, "sections": out} if prof.get("sections") else prof
+
+
 class Tasks:
     """Every long task of one panel. state() is what the panel shows."""
 
@@ -719,6 +754,9 @@ class Tasks:
             try:
                 self._set(key, step="typesetting_resume")  # the step the page shows
                 pdf = resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # docx and PDF
+                import pdfmeta  # the page count, read from the PDF
+                if pdfmeta.pages(pdf) > max_pages and self._edition_profile(job_id, src, lang, out_dir, compact=True):  # over the limit: the lists' first parts only, once
+                    pdf = resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # typeset again
                 self._set(key, step="printing_deck")  # the step the page shows
                 deck = resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # 16:9 deck PDF
             except SystemExit as exc:  # resume.py stops with the tool's output
@@ -848,17 +886,24 @@ class Tasks:
         _, owner = D.load(self, job_id)  # the job's own, else the general edition's
         return file_hash(self.ws.job_dir(owner) / "draft.json") if owner else ""  # the file as it is now
 
-    def _edition_profile(self, job_id: str, src: Path, lang: str, out_dir: Path) -> None:
+    def _edition_profile(self, job_id: str, src: Path, lang: str, out_dir: Path, compact: bool = False) -> bool:
         """The profile an edition is typeset from: the facts' profile, with the job's draft in it when there is one. A draft's
         slides are the chapter layout: dividers, and each printed project with its lede, cards and figures."""
         from . import drafts as D  # where a draft is kept
         d, _ = D.load(self, job_id)  # the job's own, else the general edition's
         if d and lang in ((d.get("_draft") or {}).get("langs") or []):  # written in this language
-            write_json(out_dir / "profile.json", D.merged(read_json(src, {}), d))  # the draft's sentences, the facts' names and dates
+            prof = D.merged(read_json(src, {}), d)  # the draft's sentences, the facts' names and dates
             cfg = read_json(out_dir / "job.json", {}) or {}  # the edition's settings
             write_json(out_dir / "job.json", {**cfg, "deck": "chapters"})  # the job.json the deck reads
         else:  # no draft
-            shutil.copyfile(src, out_dir / "profile.json")  # as it is
+            prof = read_json(src, {})  # as it is
+        import draft  # src/draft.py: the person's rules
+        style = draft.style_pack(self.style_spec())  # the person's rules
+        new = ledger_for_resume(prof, style, compact)  # the lists as a resume prints them
+        write_json(out_dir / "profile.json", new)
+        return compact and new != ledger_for_resume(prof, style)  # True when compacting took something out
+
+
 
     def _check(self, profile: str, pdf: Path, deck: Path, max_pages: int) -> tuple[list, list]:
         """src/check_documents.py on the edition, in the engine's container: (defects, notes to polish)."""
@@ -1196,11 +1241,17 @@ class Tasks:
         new = [f for f in job.out_dir().glob("drafts/*.md") if not f.name.endswith(".rejected.md") and f.name not in before]  # the files this run wrote
         return sum(f.read_text(encoding="utf-8").count("\n### ") for f in new), stopped  # the scenes in them, and whether it stopped
 
-    def regen(self, sid: str, lang: str = "ko", job: str | None = None) -> bool:
-        """New words for one sentence from its evidence alone (task "regen:<sentence>")."""
-        return self.start(f"regen:{sid}", self._regen, sid, lang, job)  # one per sentence at a time
+    REGEN_WAYS = {  # a direction the person picks with one press, never types: how the rewrite should change the sentence
+        "shorter": "Make it clearly shorter: keep the action and the change, drop the rest.",
+        "plainer": "Use plainer, everyday words a recruiter outside the field reads at once.",
+        "result": "Lead with what changed as a result, then what was done to get there.",
+    }
 
-    def _regen(self, sid: str, lang: str, job: str | None = None) -> None:
+    def regen(self, sid: str, lang: str = "ko", job: str | None = None, way: str = "") -> bool:
+        """New words for one sentence from its evidence alone (task "regen:<sentence>"), in a direction the person picked."""
+        return self.start(f"regen:{sid}", self._regen, sid, lang, job, way if way in self.REGEN_WAYS else "")  # one per sentence at a time
+
+    def _regen(self, sid: str, lang: str, job: str | None = None, way: str = "") -> None:
         import draft  # src/draft.py: the checks every suggestion passes
         import llm  # src/llm.py: the one door to a model
         from . import documents  # the resume model and the edit path
@@ -1218,11 +1269,12 @@ class Tasks:
             self._set(key, state="error", error={"code": "no_evidence"})  # the page says so
             return  # nothing else to do
         words = "Korean" if lang == "ko" else "English"  # the sentence's language
-        limit = max(60, min(200, len(rec["text"]) + 40))  # about as long as it is now
+        limit = max(40, int(len(rec["text"]) * 0.7)) if way == "shorter" else max(60, min(200, len(rec["text"]) + 40))  # shorter when asked, else about as long as it is now
         prompt = (f"Evidence:\n<<<\n{ev[:6000]}\n>>>\n\nRewrite this resume sentence in {words} using only facts from the evidence. "  # the task
                   f"One sentence, under {limit} characters, plain past tense, what was done and what changed. At most one short "
                   f"result phrase in ==double equals==. Never add numbers, tools, products, clients or results that are not in the evidence.\n"
-                  f"Sentence now: {rec['text']}\n"
+                  + (f"{self.REGEN_WAYS[way]}\n" if way else "")  # the direction the person picked
+                  + f"Sentence now: {rec['text']}\n"
                   'Return JSON: {"text": "..."}')  # the answer's shape
         with self.model_lock:  # one model task at a time
             backend = self.backend()  # which agent

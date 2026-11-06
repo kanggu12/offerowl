@@ -136,10 +136,8 @@ function jobForm() {                                                            
   const form = h("form", { class: "paper", style: "padding:18px 20px;display:grid;gap:12px", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
     h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false),
       h("span", { class: "hint", text: t("The fit is worked out on this PC. Tailoring with the agent sends the posting.") })),
-    h("label", { class: "field" }, h("span", { text: t("The posting") }), h("textarea", { name: "posting", "data-key": "j-posting", rows: 8, placeholder: t("Paste the whole posting here") })),
-    h("label", { class: "field" }, h("span", { text: t("Or a link to it") }), h("input", { name: "url", "data-key": "j-url", type: "url", placeholder: "https://", inputmode: "url" })),
-    h("div", { class: "details" }, h("label", { class: "field" }, h("span", { text: t("Company (optional)") }), h("input", { name: "company", "data-key": "j-company" })),
-      h("label", { class: "field" }, h("span", { text: t("Role (optional)") }), h("input", { name: "role", "data-key": "j-role" }))),
+    h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), h("textarea", { name: "posting", "data-key": "j-posting", rows: 8, placeholder: t("Paste the posting's text or its link") })),
+    h("p", { class: "hint", text: t("The company, the role and any application questions are read from it.") }),
     h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the job") })));
   return form;                                                                      // in the view
 }
@@ -148,8 +146,9 @@ async function makeForJob(jid) {                                                
   if (r) { toast(t("Started. About {m} min, nothing to click until it ends.", { m: r.estimate.minutes })); go("make"); }  // where the run shows
 }
 async function addJob(form) {                                                       // the form to the server
-  const v = (n) => form.elements[n].value.trim();                                   // one field
-  const r = await act("/api/v1/jobs", { posting: v("posting"), url: v("url"), company: v("company"), role: v("role") }, t("Added. Its fit is below."));
+  const v = form.elements.posting.value.trim();                                     // the one box: a link or the posting
+  const link = /^https?:\/\/\S+$/i.test(v);                                        // a link alone is fetched by the server
+  const r = await act("/api/v1/jobs", link ? { url: v } : { posting: v }, t("Added. Its fit is below."));
   if (r && r.job) { UI.adding = false; UI.jobOpen = r.job; forget("j-"); render(); }  // the new job opens
 }
 // ---------------------------------------------------------------- the application's own questions (apps/api/answers.py)
@@ -168,12 +167,15 @@ function answerRow(j, q) {                                                      
   const key = `qa-${j.id}-${q.id}`;                                                 // the answer box
   const n = UI.typed[key] !== undefined ? qCount(UI.typed[key], q.unit) : q.count;  // its length as typed
   const counter = h("span", { class: "chip" + (n > q.limit ? " bad" : ""), text: `${n} / ${q.limit} ${qUnit(q)}` });
+  const limits = [...new Set([...(q.unit === "words" ? [100, 150, 200, 250, 300, 500] : [300, 500, 700, 800, 1000, 1500, 2000]), q.limit])].sort((a, b) => a - b);   // a limit is chosen, never typed
+  const limitPick = h("select", { class: "sel sm", "aria-label": t("Limit"), onchange: (e) => saveQuestions(j, (j.questions || []).map((x) => (x.id === q.id ? { ...x, limit: Number(e.target.value) } : x))) },
+    limits.map((l) => h("option", { value: String(l), selected: l === q.limit || null, text: String(l) })));   // the number alone: the count beside it names the unit
   const box = h("textarea", { "data-key": key, rows: 6, placeholder: t("The answer appears here. You can also write it yourself."),
     oninput: (e) => { counter.textContent = `${qCount(e.target.value, q.unit)} / ${q.limit} ${qUnit(q)}`; counter.classList.toggle("bad", qCount(e.target.value, q.unit) > q.limit); },   // the count as it is typed
     onchange: (e) => act("/api/v1/jobs/questions/edit", { job: j.id, id: q.id, answer: e.target.value }).then(() => forget(key)) });   // saved and checked when the box is left
   box.value = UI.typed[key] !== undefined ? UI.typed[key] : q.answer || "";         // the words survive a redraw
   return h("article", { class: "qa well" },
-    h("div", { class: "qa-head" }, h("b", { text: q.text }), counter,
+    h("div", { class: "qa-head" }, h("b", { text: q.text }), counter, limitPick,
       h("button", { class: "btn icon sm quiet", "aria-label": t("Remove the question"), title: t("Remove the question"), onclick: () => saveQuestions(j, (j.questions || []).filter((x) => x.id !== q.id)) }, icon("close", 15))),
     box,
     (q.issues || []).length ? h("ul", { class: "problist" }, q.issues.map((i) => h("li", { class: "lit bad", text: issueWords(i) }))) : null,
@@ -184,20 +186,19 @@ function answerRow(j, q) {                                                      
 }
 function questionsCard(j) {                                                         // the questions a form asks, with their limits, answered from the facts
   const qs = j.questions || [], tk = task("answers:" + j.id), busy = tk.state === "running";   // the questions, their task
-  const add = h("form", { class: "qa-add", onsubmit: (e) => { e.preventDefault();
-    const text = String(UI.typed["qa-new"] || "").trim(); if (!text) { toast(t("Write the question first.")); return; }
-    const limit = Number(UI.typed["qa-limit"] || (UI.qUnit === "words" ? 150 : 500));   // the limit, or the usual form's
-    forget("qa-"); saveQuestions(j, [...qs, { text, limit, unit: UI.qUnit || "chars" }]); } },
-    h("label", { class: "field wide" }, h("span", { text: t("A question the application asks") }),
-      h("textarea", { "data-key": "qa-new", rows: 2, placeholder: t("For example: Why this company, and what will you do in your first year?"), oninput: (e) => { UI.typed["qa-new"] = e.target.value; } })),
-    h("label", { class: "field" }, h("span", { text: t("Limit") }), h("input", { "data-key": "qa-limit", type: "number", min: "20", max: "5000", step: "10", value: UI.typed["qa-limit"] || "", placeholder: UI.qUnit === "words" ? "150" : "500", oninput: (e) => { UI.typed["qa-limit"] = e.target.value; } })),
-    h("div", { class: "seg", "aria-label": t("Counted in") }, [["chars", "characters"], ["words", "words"]].map(([k, w]) =>
-      h("button", { type: "button", "aria-pressed": (UI.qUnit || "chars") === k ? "true" : "false", onclick: () => { UI.qUnit = k; render(); }, text: t(w) }))),
-    h("button", { class: "btn", type: "submit" }, icon("check"), t("Add the question")));
+  const add = h("form", { class: "qa-add", onsubmit: async (e) => { e.preventDefault();       // the form's questions, pasted as it shows them
+    const text = String(UI.typed["qa-new"] || "").trim(); if (!text) { toast(t("Paste the questions first.")); return; }
+    const r = await act("/api/v1/jobs/questions/paste", { job: j.id, text });          // read with their limits by the server
+    if (r) { forget("qa-"); toast(tn(r.added, "{n} question added.", "{n} questions added.")); } } },
+    h("label", { class: "field wide" }, h("span", { text: t("The form's questions, as it shows them") }),
+      h("textarea", { "data-key": "qa-new", rows: 3, placeholder: t("1. Why this company? (700 characters)"), oninput: (e) => { UI.typed["qa-new"] = e.target.value; },
+        ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); questionsFromFile(j.id, f); } } })),   // a screenshot dropped on the box
+    h("div", { class: "qa-keys" }, h("button", { class: "btn", type: "submit" }, icon("check"), t("Read the questions")),
+      h("button", { class: "btn", type: "button", onclick: () => { UI.formFor = j.id; $("formpick").click(); } }, icon("upload"), t("From a screenshot or a file"))));
   return h("section", { class: "qcard well", "aria-label": t("Application questions") },
     h("div", { class: "card-h" }, h("h3", { text: t("Application questions") }), sentLine(agentOn()),
       busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),
-    h("p", { class: "hint", text: t("Paste each question the form asks, with its limit. Each answer is written from your facts and checked like every sentence; edit it here.") }),
+    h("p", { class: "hint", text: t("Questions a posting lists come in with it. Paste the rest from the form: each limit is read too. Each answer is written from your facts and checked like every sentence.") }),
     qs.map((q) => answerRow(j, q)), add,
     qs.length ? h("div", { class: "nextkeys" },
       h("button", { class: "btn primary", disabled: busy || !agentOn() || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id }) }, icon("make"), qs.some((q) => q.answer) ? t("Write every answer again") : t("Write the answers")),

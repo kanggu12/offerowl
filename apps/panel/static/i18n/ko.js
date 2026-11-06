@@ -107,8 +107,7 @@ CATALOGS.ko = {
   // jobs and the fit
   "Paste a posting to see how your profile fits it": "공고를 붙여 넣으면 프로필이 얼마나 맞는지 보입니다", "Close the form": "입력란 닫기", "Add a job": "공고 넣기",
   "Fit {n}": "맞춤도 {n}", "The fit is worked out on this PC. Tailoring with the agent sends the posting.": "맞춤도는 이 PC에서 잽니다. 에이전트로 맞출 때 공고를 보냅니다.",
-  "The posting": "공고", "Paste the whole posting here": "공고 전체를 여기에 붙여 넣으세요", "Or a link to it": "또는 공고 링크",
-  "Company (optional)": "회사(선택)", "Role (optional)": "직무(선택)", "Add the job": "공고 넣기", "Added. Its fit is below.": "넣었습니다. 아래에 맞춤도가 있습니다.",
+  "The posting": "공고", "Add the job": "공고 넣기", "Added. Its fit is below.": "넣었습니다. 아래에 맞춤도가 있습니다.",
   "Fit to {job}": "{job} 맞춤도", "Done": "완료", "Drafted": "초안 있음", "Working": "작업 중", "Needs the agent": "에이전트 필요", "Not made": "만들지 못함",
   "Blocked": "막힘", "Left out": "뺌", "Not in this copy": "이 판에 없음", "Not started": "시작 전",
   "Each line of the posting, rated by the evidence in your profile. Worked out on this PC by words; no agent is asked.": "공고의 줄마다 프로필의 근거로 매긴 결과입니다. 이 PC에서 낱말로 쟀고, 에이전트에 묻지 않았습니다.",
@@ -298,10 +297,7 @@ CATALOGS.ko = {
   "words": "낱말", "characters": "자", "Over the limit: {n} of {limit}": "제한 넘음: {limit} 중 {n}", "Short: {n} of {limit}, room for more": "짧음: {limit} 중 {n}, 더 쓸 자리가 있음",
   "Not in your facts: {what}": "사실에 없음: {what}", "Against your rules": "규칙에 어긋남", "Empty": "비어 있음", "Remove the question": "문항 빼기",
   "The answer appears here. You can also write it yourself.": "답이 여기에 나옵니다. 직접 써도 됩니다.", "From your facts: {names}": "쓴 사실: {names}",
-  "Write this one again": "이 답 다시 쓰기", "Copied.": "복사했습니다.", "Write the question first.": "문항부터 써 주세요.", "A question the application asks": "지원서 문항",
-  "For example: Why this company, and what will you do in your first year?": "예: 지원 동기와 입사 후 첫해에 할 일을 쓰세요.", "Limit": "제한", "Counted in": "세는 단위",
-  "Add the question": "문항 넣기", "Application questions": "지원서 문항", "Writing {done} of {total}": "{total}개 중 {done}번째 쓰는 중",
-  "Paste each question the form asks, with its limit. Each answer is written from your facts and checked like every sentence; edit it here.": "지원서 문항을 제한과 함께 하나씩 넣으세요. 답은 내 사실로만 쓰고 다른 문장처럼 검사합니다. 여기서 바로 고칠 수 있습니다.",
+  "Write this one again": "이 답 다시 쓰기", "Copied.": "복사했습니다.", "Write the question first.": "문항부터 써 주세요.", "Limit": "제한", "Application questions": "지원서 문항", "Writing {done} of {total}": "{total}개 중 {done}번째 쓰는 중",
   "Write every answer again": "답 모두 다시 쓰기", "Write the answers": "답 쓰기", "Copy all": "모두 복사", "Save to the Desktop": "바탕화면에 저장", "Saved to the Desktop: {name}": "바탕화면에 저장했습니다: {name}",
   "An answer still needs your fix. Its problems are under it.": "고칠 답이 남았습니다. 답 아래에 문제가 있습니다.",
   "Copy": "복사", "That question changed. Open the job again.": "문항이 바뀌었습니다. 공고를 다시 열어 주세요.",
@@ -357,6 +353,14 @@ CATALOGS.ko = {
   "Make this job's documents": "이 공고로 서류 만들기",
   "This job's resume, cover letter and interview scripts": "이 공고용 이력서, 자기소개서, 면접 대본",
   "The AI writes your resume for this job, the cover letter and ten interview scripts, makes the PDFs and saves them to your Desktop. Every sentence is checked against your files.": "AI가 이 공고에 맞춰 이력서와 자기소개서, 면접 대본 10개를 쓰고 PDF로 만들어 바탕화면에 저장합니다. 모든 문장은 넣은 파일과 대조합니다.",
+  // a posting and a form's questions, read rather than typed
+  "The posting, or a link to it": "공고 글이나 링크", "Paste the posting's text or its link": "공고 글이나 링크를 붙여 넣으세요",
+  "The company, the role and any application questions are read from it.": "회사, 직무, 지원서 문항은 공고에서 읽습니다.",
+  "The form's questions, as it shows them": "지원서 화면의 문항 그대로", "1. Why this company? (700 characters)": "1. 지원 동기를 기술해 주세요. (700자 이내)",
+  "Shorter": "더 짧게", "Plainer": "더 쉽게", "Result first": "성과를 앞에", "Read the questions": "문항 읽기", "From a screenshot or a file": "캡처나 파일에서", "Reading the questions...": "문항을 읽는 중...", "Paste the questions first.": "문항을 먼저 붙여 넣으세요.",
+  "{n} question added.": "문항 {n}개를 넣었습니다.", "{n} questions added.": "문항 {n}개를 넣었습니다.",
+  "No question was found in it. Paste the form's questions as they appear.": "문항을 찾지 못했습니다. 지원서 화면의 문항을 그대로 붙여 넣으세요.",
+  "Questions a posting lists come in with it. Paste the rest from the form: each limit is read too. Each answer is written from your facts and checked like every sentence.": "공고에 적힌 문항은 공고와 함께 들어옵니다. 나머지는 지원서 화면에서 붙여 넣으세요. 글자 제한도 함께 읽습니다. 답은 내 사실로 쓰고 다른 문장처럼 검사합니다.",
   // times
   "just now": "방금", "{n} min ago": "{n}분 전", "{n} h ago": "{n}시간 전", "{n} d ago": "{n}일 전",
 };

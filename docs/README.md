@@ -102,8 +102,10 @@ worked out on your PC.
   plans the cover letter on 87%. In Korean both reached 79%.
 - **Make this job's documents** runs the whole job on **Make**: the resume ordered and written for the job, the cover letter, the English
   edition, the PDFs on your Desktop and the first interview scripts.
-- **Application questions**: paste each question the form asks (지원 동기, 입사 후 포부, a form's "Why us?"), with its limit in
-  characters (with spaces, as Korean forms count) or words. **Write the answers** has the agent write each one from the facts that speak
+- **Application questions** are read, not typed. A posting that lists its 자기소개서 questions brings them in with it. For the rest,
+  paste the form's questions as the form shows them, or give **From a screenshot or a file** a screenshot, a PDF or a saved page of
+  the form (a screenshot is read on your PC with OCR). Each question's limit is read beside it: "700자 이내", "최대 1,000자",
+  "300 words", or bytes, counted as half as many characters. A limit can be changed from a list under the question. **Write the answers** has the agent write each one from the facts that speak
   to that question, within its limit, and name the facts it used. Each answer is checked like every sentence: a number, name or tool its
   facts do not hold, your rules, and its length; one that fails is written once more, and what still fails shows its problems under it.
   Edit an answer in its box and it is checked again. **Copy all** puts them on the clipboard, **Save to the Desktop** writes them as one

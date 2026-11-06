@@ -167,6 +167,40 @@ class Api:
                 qs = [{**q, "issues": A.problems(q, q["answer"], [], by_id, style)} if q.get("issues") == ["recheck"] else q for q in qs]  # the length and the rest, as the export will check them
             write_json(f, {"questions": qs})  # kept
 
+    def paste_questions(self, req: dict) -> int:
+        """The questions of a form pasted as the form shows them, read with their limits and added after the ones kept.
+        Returns how many were added."""
+        from . import answers as A  # the reading and the checks
+        jid = self.need_job(req)  # which job
+        found = A.parse_questions(str(req.get("text") or "")[:20000])  # each question with its limit
+        if not found:  # nothing that reads as a question
+            raise ValueError("no_questions")
+        f = self.ws.job_dir(jid) / "questions.json"  # where they are kept
+        with A.LOCK:  # the answering task writes here too
+            old = read_json(f, {}).get("questions") or []  # as kept
+            have = {q.get("text") for q in old}  # a question pasted twice is kept once
+            rows = [{"text": q["text"], "limit": q["limit"], "unit": q["unit"]} for q in old] + [q for q in found if q["text"] not in have]
+            write_json(f, {"questions": A.clean_questions(rows, old)})  # ids and answers kept
+        return len([q for q in found if q["text"] not in have])
+
+    def questions_from_file(self, jid: str, name: str, data: bytes) -> int:
+        """A form's questions read from a file of it: a screenshot (OCR, Korean and English), a PDF, a saved page or a text file."""
+        import tempfile  # the file, for a moment
+        import ingest  # src/ingest.py: the same readers as the person's files
+        jid = self.need_job({"job": jid})  # which job
+        suffix = Path(name).suffix.lower()  # its kind, by its name
+        if suffix not in ingest.IMAGES + (".pdf", ".txt", ".md", ".html", ".htm", ".docx"):  # a kind with no reader
+            raise ValueError("no_questions")
+        with tempfile.TemporaryDirectory() as tmp:  # gone afterwards
+            f = Path(tmp) / f"form{suffix}"
+            f.write_bytes(data)
+            if suffix in (".html", ".htm"):  # a saved page: its text without the markup
+                from . import postings  # the page reader the links use
+                text = postings.page_text(data.decode("utf-8", "replace"))
+            else:
+                text = ingest.ocr(f, block=True) if suffix in ingest.IMAGES else ingest.to_text(f)  # a screenshot read line by line; a PDF's text layer
+        return self.paste_questions({"job": jid, "text": text})
+
     def edit_answer(self, req: dict) -> None:
         """The person's own words for one answer, checked as a drafted answer is (length, facts, style)."""
         import draft  # src/draft.py: the style pack
@@ -485,6 +519,10 @@ class Api:
         n = len(self.ws.jobs(removed=True)) + 1  # a counter for the order of jobs made the same day
         with self.ws.change({"code": "undo_add_job", "company": company or role}, self.ws.job_files(jid)):  # undo takes the job away
             write_text(self.ws.job_dir(jid) / "posting.md", posting + "\n")  # the posting as pasted
+            from . import answers as A  # a posting that lists the form's questions brings them along
+            asked = A.parse_questions(posting, strict=True)  # only questions with a limit, or under a questions heading
+            if asked:  # nobody types them again
+                write_json(self.ws.job_dir(jid) / "questions.json", {"questions": A.clean_questions(asked, [])})
             self.ws.save_job({"id": jid, "company": company, "role": role, "created": today(), "seq": n,  # its card, first column
                               "stage": "preparing", "dates": {"preparing": today()}, "next": "", "result": "",
                               **({"url": url[:2000]} if url else {})})  # where it was read from

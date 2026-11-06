@@ -55,6 +55,8 @@ function inspEvidence() {                                                       
     cover || UI.editing ? null : h("div", { class: "ev-actions" },
       h("button", { class: "btn small", disabled: rec.locked || null, onclick: () => { UI.editing = true; render(); const f = document.querySelector('[data-key="sentence-edit"]'); if (f) f.focus(); }, text: t("Edit") }),
       h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel), text: busy ? t("Writing…") : t("Regenerate from the evidence") }),
+      ...[["shorter", "Shorter"], ["plainer", "Plainer"], ["result", "Result first"]].map(([way, w]) =>   // a direction picked with one press, never typed
+        h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel, way), text: t(w) })),
       h("button", { class: "btn small", "aria-pressed": rec.locked ? "true" : "false", onclick: () => act("/api/v1/sentences/lock", { sid: UI.sel, locked: !rec.locked, lang: docLang(), job: S.job || undefined }, rec.locked ? t("Unlocked.") : t("Locked: Edit and Regenerate leave it alone.")) },
         icon("lock", 13), rec.locked ? t("Unlock") : t("Lock"))),
     cover ? null : sendNote(t("Regenerating sends this sentence's evidence to the agent.")),
@@ -81,9 +83,9 @@ async function saveSentence(text) {                                             
   toast(st === "unsupported" ? t("Saved, but the evidence does not cover it: it will not be exported until it does.") : t("Saved. Undo takes it back."));
   render();                                                                         // drawn
 }
-async function regenerate(sid) {                                                    // new words from the evidence
+async function regenerate(sid, way) {                                               // new words from the evidence, in a direction when one was picked
   if (S.agent.state !== "ready") { toast(errorInfo("agent_unavailable").msg); return; }  // no agent, said plainly
-  await act("/api/v1/sentences/regenerate", { sid, lang: docLang(), job: S.job || undefined });              // the task starts
+  await act("/api/v1/sentences/regenerate", { sid, lang: docLang(), job: S.job || undefined, way: way || undefined });   // the task starts
 }
 
 // ---------------------------------------------------------------- fit, style, theme, history

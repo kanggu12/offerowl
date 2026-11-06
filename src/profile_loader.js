@@ -262,12 +262,16 @@ function load(profilePath, lang = "ko", cfg = {}) {
   // cfg.sections (a list of titles) picks and orders them; a ledger body is skipped when the profile marks it resume: false
   let sections = (raw.sections || []).map((s0, i) => {
     const s = pickDeep(s0, lang, `sections[${i}]`);
-    const out = { title: s.title, title_en: s.title_en || "", items: s.items || null, lines: s.lines || null,
-      head: s.head || null, rows: s.rows || null, groups: s.groups || null, widths: s.widths || null, align: s.align || null,
+    const some = a => (Array.isArray(a) && a.length ? a : null);         // an empty list is no list: it must not hide the ledger body
+    const out = { title: s.title, title_en: s.title_en || "", items: some(s.items), lines: some(s.lines),
+      head: s.head || null, rows: some(s.rows), groups: some(s.groups), widths: s.widths || null, align: s.align || null,
       note: s.note || null, resume: s.resume !== false };
     if (!out.items && !out.lines && !out.rows && !out.groups && s.body_md) out.blocks = mdBlocks(s.body_md);   // ledger body
     return out;
   });
+  const skillsLike = /^(기술\s*스택|기술|보유\s*기술|skills?|technical skills|tech stack)$/i;   // a section that repeats the skills table
+  if (!Array.isArray(cfg.sections) && (raw.skills || []).length)          // no pick: the skills table already says it once
+    sections = sections.filter(s => !skillsLike.test(String(s.title || "").trim()));
   if (Array.isArray(cfg.sections)) {                                     // the job picks sections by title
     const unknown = cfg.sections.filter(t => !sections.some(s => s.title === t));
     if (unknown.length) throw new Error("cfg.sections names sections the profile does not have: " + unknown.join(", "));

@@ -750,6 +750,44 @@ class Questions(unittest.TestCase):
         self.assertEqual([], self.questions()[0]["issues"])
         self.assertEqual(1, len(self.c.api.tasks.export_answers(self.jid)))
 
+    def test_a_forms_questions_are_read_with_their_limits(self):
+        from apps.api.answers import parse_questions
+        form = ("자기소개서 문항\n1. 지원 동기와 입사 후 포부를 기술해 주세요. (공백 포함 700자 이내)\n"
+                "2. 가장 어려웠던 기술적 문제와 해결 과정을 서술하십시오.\n최대 1,000자\n"
+                "3) 협업 경험을 말씀해 주세요 (500자)\nQ4. Why do you want to join us? (300 words)\n5. 성장 과정(가족, 학교)을 기술하세요 [1500byte]")
+        got = [(q["text"], q["limit"], q["unit"]) for q in parse_questions(form)]
+        self.assertEqual([("지원 동기와 입사 후 포부를 기술해 주세요.", 700, "chars"), ("가장 어려웠던 기술적 문제와 해결 과정을 서술하십시오.", 1000, "chars"),
+                          ("협업 경험을 말씀해 주세요", 500, "chars"), ("Why do you want to join us?", 300, "words"),
+                          ("성장 과정(가족, 학교)을 기술하세요", 750, "chars")], got)  # a limit on the next line belongs to the question; bytes are halved
+
+    def test_a_posting_brings_its_questions_but_never_its_duty_lines(self):
+        posting = POSTING + "\n\n주요 업무\n- 결제 승인 서비스를 설계하고 운영하실 분\n\n지원서 문항\n① 본인의 강점을 설명해 주세요 (800자 이내)\n② 이 직무에 지원한 이유는 무엇인가요?\n"
+        jid = self.c.post("/api/v1/jobs", {"posting": posting})["job"]
+        self.c.wait(f"analyze:{jid}", 120)
+        qs = next(j for j in self.c.get("/api/v1/state")["jobs"] if j["id"] == jid)["questions"]
+        self.assertEqual([("본인의 강점을 설명해 주세요", 800), ("이 직무에 지원한 이유는 무엇인가요?", 500)], [(q["text"], q["limit"]) for q in qs])
+
+    def test_pasted_questions_join_the_kept_ones_once(self):
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기를 쓰세요.", "limit": 160}]})
+        got = self.c.post("/api/v1/jobs/questions/paste", {"job": self.jid, "text": "1. 지원 동기를 쓰세요. (160자)\n2. 입사 후 하고 싶은 일을 기술해 주세요. (600자 이내)"})
+        self.assertEqual(1, got["added"])  # the one already kept is not added twice
+        self.assertEqual([("지원 동기를 쓰세요.", 160, "q1"), ("입사 후 하고 싶은 일을 기술해 주세요.", 600, "q2")], [(q["text"], q["limit"], q["id"]) for q in self.questions()])
+        with self.assertRaises(Exception):  # nothing that reads as a question
+            self.c.post("/api/v1/jobs/questions/paste", {"job": self.jid, "text": "안녕하세요"})
+
+    def test_a_saved_form_page_or_text_file_brings_its_questions(self):
+        page = "<html><body><h2>자기소개서</h2><p>1. 지원 동기를 기술해 주세요. (700자 이내)</p><p>2. 본인의 강점을 설명해 주세요. (최대 1,000자)</p><script>var x=1</script></body></html>"
+        self.assertEqual(2, self.c.api.questions_from_file(self.jid, "form.html", page.encode("utf-8")))
+        self.assertEqual(1, self.c.api.questions_from_file(self.jid, "q.txt", "Q3. Why us? (250 words)".encode("utf-8")))
+        self.assertEqual([700, 1000, 250], [q["limit"] for q in self.questions()])
+        with self.assertRaises(ValueError):  # a kind with no reader
+            self.c.api.questions_from_file(self.jid, "form.xlsx", b"PK")
+
+    def test_a_limit_ocr_misread_is_mended_or_left_out(self):
+        from apps.api.answers import parse_questions
+        got = parse_questions("1. 경험을 서술하십시오. (최대 ]000자)\n2. 강점을 설명해 주세요. (|,500자)\n3. 목표를 기술해 주세요. (000자)")
+        self.assertEqual([1000, 1500, 500], [q["limit"] for q in got])  # a 1 read as ] or | is a 1; a number that lost its start is the usual limit
+
     def test_scenes_written_before_join_the_kit(self):
         kit = ROOT / "examples" / "interview" / "jobs" / "gamma-platform" / "interview"  # the fictional kit's scene files
         with self.assertRaises(ValueError):  # a file with no scene is refused
@@ -772,6 +810,44 @@ class Questions(unittest.TestCase):
         self.assertIn("answers", [s["id"] for s in rec["steps"]], rec)  # a step of its own
         self.assertEqual("done", {s["id"]: s["state"] for s in rec["steps"]}["answers"], rec)
         self.assertTrue(self.questions()[0]["answer"])  # answered
+
+
+class Ledger(unittest.TestCase):
+    """The profile's own lists (papers, certificates, press) as a resume prints them, by the person's rules."""
+
+    STYLE = {"banned_chars": "\u2014", "banned_patterns": [["정보처리기능사", "never held"]]}
+    PROFILE = {"sections": [
+        {"title": "자격증", "body_md": "| 구분 | 취득일 |\n|---|---|\n| 네트워크관리사 | 2012.09.11 |\n| 정보처리기능사 | 2010.12.09 |\n<!-- a note\n정보처리기능사는 빼기 -->"},
+        {"title": "논문", "body_md": "## SCIE \u2014 주저자 3편\n\n| 제목 | 연도 |\n|---|---|\n| A | 2021 |\n\n## 학회\n\n| 제목 | 연도 |\n|---|---|\n| B | 2019 |"},
+        {"title": "언론", "body_md": "- 기사 하나 \u2014 https://example.com/a\n- 기사 둘 \u2014 https://example.com/b"},
+        {"title": "직접 고른 것", "resume": True, "body_md": "- 링크 https://example.com/c"}]}
+
+    def test_rules_take_out_rows_and_characters_and_a_list_of_links(self):
+        from apps.api.tasks import ledger_for_resume
+        got = {s["title"]: s for s in ledger_for_resume(self.PROFILE, self.STYLE)["sections"]}
+        self.assertNotIn("정보처리기능사", got["자격증"]["body_md"])  # the row, and the note that named it
+        self.assertNotIn("<!--", got["자격증"]["body_md"])
+        self.assertIn("네트워크관리사", got["자격증"]["body_md"])
+        self.assertIn("## SCIE: 주저자 3편", got["논문"]["body_md"])  # the banned dash became a colon
+        self.assertIs(False, got["언론"]["resume"])  # links alone stay out of a resume
+        self.assertNotIn("resume", {k for k in got["직접 고른 것"] if got["직접 고른 것"]["resume"] is not True})  # the person's own mark stays
+
+    def test_an_edition_over_its_limit_keeps_each_lists_first_part(self):
+        from apps.api.tasks import ledger_for_resume
+        got = {s["title"]: s for s in ledger_for_resume(self.PROFILE, self.STYLE, compact=True)["sections"]}
+        self.assertIn("| A | 2021 |", got["논문"]["body_md"])
+        self.assertNotIn("학회", got["논문"]["body_md"])  # the second part went
+
+    def test_an_empty_list_never_hides_a_ledger_body(self):
+        import subprocess
+        prof = {"schema": "resume-profile/0.1", "person": {"name": "한서윤", "email": "a@example.com"}, "roles": [],
+                "sections": [{"title": "수상", "items": [], "body_md": "| 내용 | 일자 |\n|---|---|\n| 우수상 | 2019.02 |"}]}
+        f = pathlib.Path(tempfile.mkdtemp()) / "p.json"
+        self.addCleanup(shutil.rmtree, f.parent, True)
+        f.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
+        js = "const L=require(process.argv[1]); const p=L.load(process.argv[2], 'ko'); console.log(JSON.stringify(p.sections[0].blocks||null))"
+        out = subprocess.run(["node", "-e", js, str(ROOT / "src" / "profile_loader.js"), str(f)], capture_output=True, text=True)
+        self.assertIn("우수상", out.stdout, out.stderr[-500:])  # the table is read, not hidden by the empty list
 
 
 class WslDesktop(unittest.TestCase):

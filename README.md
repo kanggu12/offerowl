@@ -44,7 +44,15 @@ More on each way, updating and removing: [docs/INSTALL.md](docs/INSTALL.md).
 
 Offerowl reads your old resumes, portfolios and notes, keeps every fact with the words of the file it came from, and makes
 your documents from those facts. Give it a posting and it tailors them to that job. It runs on your PC with the AI agent
-you already use, and the PDFs land on your Desktop.
+you already use, and the PDFs land on your Desktop. Three things set it apart:
+
+- **You never type your career again.** Files, a folder, a posting's link, a screenshot of the application form: the company,
+  the role, the form's questions and their limits are read from them, not asked. Fixing a sentence is a button (shorter,
+  plainer, result first, again from the evidence), not a prompt.
+- **The whole application from one profile.** Resumes in Korean and English, a 16:9 portfolio deck, a cover letter, the
+  form's answers and interview scripts. No other tool we surveyed draws a portfolio deck from the same facts as the resume.
+- **Every sentence keeps its source.** A fact is kept only when its words are found in its file, and a document goes out
+  only when its numbers, names and tools are in the evidence its sentences cite.
 
 <p align="center">
   <picture>
@@ -228,6 +236,7 @@ in a column means at least one of its tools does it; the words say which.</sub>
 | A 16:9 portfolio deck from the same profile | yes | no | no | no | no |
 | Interview scripts with translation and speech marks | yes | prep notes, role play | prep notes | a briefing, in Reactive Resume | no |
 | Search over your own scripts | yes | no | no | no | no |
+| Application form questions read, not typed | from the posting, a pasted page or a screenshot | from the open form, in career-ops | no | no | no |
 | Each sentence linked to its evidence | yes | opt-in, in career-ops | yes, in JobCtrl | a pointer to check, in Reactive Resume | no |
 | Fact candidates checked against their source on import | yes | opt-in, in career-ops | yes, in Dossier | keeps the quote, no check | no |
 | Numbers and names checked before a document comes out | yes | yes | yes | flagged for you to check | no |
