@@ -329,6 +329,27 @@ class DesktopDataFolderTests(unittest.TestCase):
         self.assertTrue(pathlib.Path(env["OFFEROWL_DATA_DIR"]).is_absolute())  # never relative to the server's working folder
         self.assertEqual(str(data), env["OFFEROWL_DATA_DIR"])  # the same folder the app's logs use
 
+    def test_on_macos_the_folders_are_the_mac_ones_and_finder_opens_them(self):
+        """The macOS branches, run here with the system's name changed: the app and the server agree on Application Support,
+        the PDFs go to ~/Desktop, and Finder is asked with `open`."""
+        spec = importlib.util.spec_from_file_location("offerowl_desktop_app_mac", ROOT / "apps" / "desktop" / "app.py")  # the app's module, not started
+        app = importlib.util.module_from_spec(spec)  # its namespace
+        spec.loader.exec_module(app)  # loaded
+        from apps.api import tasks as tasksmod  # the Desktop and the file manager of the server
+        env = {k: v for k, v in os.environ.items() if k not in ("OFFEROWL_DATA_DIR", "OFFEROWL_DESKTOP")}  # the usual places, not a test's
+        mac = pathlib.Path.home() / "Library" / "Application Support" / "Offerowl"  # where Mac apps keep their data
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(tasksmod, "in_wsl", return_value=False):  # a Mac, not this PC's WSL
+            self.assertEqual(mac, app.data_dir())  # the app's logs and settings
+            self.assertEqual(mac, appmod.data_dir())  # the same folder for the server
+            self.assertEqual(pathlib.Path.home() / "Desktop", tasksmod.desktop_dir())  # where the PDFs land
+            with mock.patch.object(tasksmod.subprocess, "Popen") as popen:  # nothing is opened here
+                tasksmod.open_in_files(pathlib.Path("/tmp/x"))  # the server's 'show in folder'
+            self.assertEqual(["open", "/tmp/x"], popen.call_args[0][0])  # Finder
+            with mock.patch.object(app.subprocess, "Popen") as popen:
+                app.open_folder(pathlib.Path("/tmp/x"))  # the menu bar icon's data folder item
+            self.assertEqual(["open", "/tmp/x"], popen.call_args[0][0])  # Finder too
+
     def test_quitting_stops_the_server_and_what_it_started(self):
         """A one-file build's server is a launcher with the server under it: quitting must stop both, so no orphan holds the port."""
         if sys.platform == "win32":  # taskkill /T takes the tree there
