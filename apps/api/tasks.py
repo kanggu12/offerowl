@@ -236,7 +236,7 @@ class Tasks:
                     rec = self.tasks.get(key) or {}  # the record now
                     if rec.get("state") == "running" and rec.get("run") == no:  # still this task, and it returned without saying
                         rec.update(state="done", t=time.time())  # a task that set nothing counts as done
-            except Exception as exc:  # a bug: shown as an error with a retry, logged in full
+            except (Exception, SystemExit) as exc:  # a bug, or a tool that stopped with a message: shown as an error with a retry, logged in full
                 log.exception("task %s failed", key)  # the trace goes to the log, not the page
                 self._set(key, state="error", error={"code": "unexpected", "detail": type(exc).__name__})  # the page gets a code and a retry
         threading.Thread(target=body, name=f"task-{key}", daemon=True).start()  # in the background
@@ -621,8 +621,19 @@ class Tasks:
                     return
                 except ValueError:  # never the right form
                     new = {**q, "issues": ["agent_stopped"]}  # said on the question
-                qs = [new if x["id"] == q["id"] else x for x in read_json(f, {}).get("questions") or qs]  # the file now, with this answer (an edit meanwhile stays)
-                write_json(f, {"questions": qs})  # saved after each answer
+                by_id = {x["id"]: x["text"] for x in facts}  # every kept fact, for a check against a changed limit
+                with A.LOCK:  # the page writes here too
+                    now = read_json(f, {}).get("questions") or []  # the file now: the person may have changed the questions meanwhile
+                    qs = []  # the file with this answer
+                    for x in now:  # each question as kept now
+                        if x.get("id") != q["id"] or x.get("text") != q["text"]:  # another question, or this one deleted or reworded: the person's version
+                            qs.append(x)
+                        elif x.get("limit") == q["limit"] and x.get("unit") == q["unit"]:  # the question it was written for
+                            qs.append(new)
+                        else:  # the limit or the unit changed while it was written: the person's, and the answer checked against it
+                            got = {**new, "limit": x.get("limit"), "unit": x.get("unit")}
+                            qs.append({**got, "issues": A.problems(got, got["answer"], got.get("cites") or [], by_id, style)})
+                    write_json(f, {"questions": qs})  # saved after each answer
         self._set(key, state="done", step="", result={"written": len(todo)})  # the task's result
 
     def export_answers(self, job_id: str) -> list[str]:
@@ -631,9 +642,13 @@ class Tasks:
         done = [q for q in qs if q.get("answer")]  # the answered ones
         if not done:  # nothing to send
             return []
-        if any(q.get("issues") for q in done):  # one still to fix
+        import draft  # src/draft.py: the person's rules as chosen now
+        from . import answers as A  # the counting and the checks
+        by_id = {x["id"]: x["text"] for x in self.answer_facts()}  # every kept fact
+        style = draft.style_pack(self.style_spec())  # the rules as chosen now
+        blocking = lambda q: [i for i in A.problems(q, q["answer"], [], by_id, style) if not i.startswith("too_short")]  # noqa: E731  checked again: a limit, the facts or the rules may have changed; a short answer may still go
+        if any(blocking(q) for q in done):  # one still to fix
             raise ValueError("answers_need_attention")
-        from . import answers as A  # the counting
         st = self.ws.job(job_id) or {}  # the job
         who = str((self.facts.profile().get("person") or {}).get("name") or "").strip()  # the person's name
         ko = any(A.lang_of(q["text"]) == "ko" for q in done)  # the file's language
@@ -756,6 +771,9 @@ class Tasks:
         names = (f"owl_{short}_{lang}", f"owl_cover_{short}_{lang}")  # the resume and deck's name, the letter's name
         found = [f for n in names for pat in (f"{n}*", f"_figures/{n}_*", f"_inputs/{n}*") for f in out.glob(pat) if "_live" not in f.name]  # the PDFs, pictures and settings of this edition; a live page cleans up after itself
         found += out.glob("_fig/badge_*.png")  # a badge's file name holds the company's name in hex: a cache worth nothing next to that
+        spec = self.style_spec()  # the person's rules, staged for the check
+        if spec != "default":  # their staged copy goes too
+            found.append(out / "_inputs" / (hashlib.sha1(str(Path(spec).resolve()).encode()).hexdigest()[:8] + "_" + Path(spec).name))  # named as resume.rel names it
         for f in (self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")):  # the photo's staged copy: a face does not stay in the engine's folder
             found.append(out / "_inputs" / (hashlib.sha1(str(f.resolve()).encode()).hexdigest()[:8] + "_" + f.name))  # named as resume.rel names it
         for src in (out_dir / "profile.json", out_dir / "job.json", out_dir / "cover" / "cover.json", out_dir / "cover" / "plan.json", out_dir / "cover" / "job.json"):  # the inputs staged for the container
@@ -845,8 +863,9 @@ class Tasks:
     def _check(self, profile: str, pdf: Path, deck: Path, max_pages: int) -> tuple[list, list]:
         """src/check_documents.py on the edition, in the engine's container: (defects, notes to polish)."""
         import resume  # its sh() runs the tool where the typesetting runs
+        spec = self.style_spec()  # "default" or the person's pack in the workspace
         r = resume.sh(["python3", "src/check_documents.py", resume.rel(profile), resume.rel(str(pdf)), resume.rel(str(deck)),  # the document checks, in the render container
-                       "--style", self.style_spec(), "--max-pages", str(max_pages)])  # the checks, by the pack the documents were written with
+                       "--style", spec if spec == "default" else resume.rel(spec), "--max-pages", str(max_pages)])  # the pack the documents were written with; a workspace file is staged where the container sees it
         out = (r.stdout or "") + (r.stderr or "")  # their report
         notes = [line.split(":", 1)[1].strip() for line in out.splitlines()  # warnings to polish, in either language
                  if re.match(r"\s*(다듬을 거리|to polish|polish)\s*:", line, re.I)]  # warnings, in either language
@@ -947,6 +966,8 @@ class Tasks:
         n = self._previews(out_dir / "cover.pdf", out_dir / "preview", "c", 110)  # its pages
         chk = read_json(cdir / "check.json", {})  # {ok, checks: [{key, status, detail}]}
         issues = [f"{c.get('key')}: {c.get('detail') or ''}".strip(": ") for c in chk.get("checks") or [] if c.get("status") == "fail"]  # the checks that failed, as short lines
+        if not (cdir / "check.json").is_file():  # typeset, but its checks never ran (a step stopped): never treated as passed
+            issues = ["check_failed"]
         return {"state": "done", "pages": n, "issues": issues}  # shown under the resume's result
 
     @staticmethod
@@ -1235,11 +1256,22 @@ class Tasks:
         st = self.ws.job(job_id) or {}  # the job
         out_dir = self.build_dir(job_id, lang)  # the edition
         rec = read_json(out_dir / "build.json", {})  # what the build checked
-        if rec.get("issues"):  # a document that failed its checks is never sent
+        cover = rec.get("cover") if isinstance(rec.get("cover"), dict) else {}  # the letter's own result
+        if rec.get("issues") or cover.get("issues"):  # a document that failed its checks is never sent, the letter included
             raise ValueError("checks_failed")  # the page points at the problems
         hashes = rec.get("hashes") or {}  # the bytes that were checked
-        for f, h in hashes.items():  # a file changed after its check
-            if (out_dir / f).is_file() and file_hash(out_dir / f) != h:
+        for f in ("resume.pdf", "deck.pdf", "cover.pdf"):  # every PDF that may go
+            if (out_dir / f).is_file() and (f not in hashes or file_hash(out_dir / f) != hashes[f]):  # never checked (an edition from before the checked delivery has no record), or changed after its check
+                raise ValueError("changed")  # the page says to make the PDFs again
+        import pdfmeta  # src/pdfmeta.py: the title and the author a reader shows
+        for f in hashes:  # before anything is copied: a PDF that still carries no title of its own (an older build) is made again
+            if not (out_dir / f).is_file():  # a document not made this time
+                continue
+            try:
+                meta = pdfmeta.read(out_dir / f)  # what a reader shows in its title bar
+            except Exception:  # noqa: BLE001  a file this cannot read is not sent either
+                meta = {}
+            if not meta.get("title") or not meta.get("author") or re.fullmatch(r"owl_(?:cover_)?[0-9a-f]{8}.*", meta.get("title") or ""):  # no title, or the build's name
                 raise ValueError("changed")  # the page says to make the PDFs again
         extras = self.card.settings_fn().get("export_extras") is True  # Word and text files too, only when asked
         who = str((self.facts.profile().get("person") or {}).get("name") or "").strip()  # the person's name
@@ -1249,20 +1281,24 @@ class Tasks:
         dest = desktop_dir()  # the Desktop
         dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
         written = []  # names
-        for key, f in (("resume", "resume.pdf"), ("resume", "resume.docx"), ("plain", "resume_plain.docx"), ("plain", "resume.txt"),  # each file of each document
-                       ("deck", "deck.pdf"), ("cover", "cover.pdf"), ("cover", "cover.docx")):  # in the order the toast lists them
-            src = out_dir / f  # the edition's copy
-            if not src.is_file() or (not f.endswith(".pdf") and not extras):  # a document not made this time, or a Word or text file nobody asked for
-                continue  # nothing to copy
-            base = re.sub(r'[\\/:*?"<>|]+', "_", " ".join(x for x in (who, where, words[key]) if x))[:120]  # a safe name
-            name, n = base + src.suffix, 2  # first try
-            while (dest / name).exists():  # never overwrite
-                name, n = f"{base} ({n}){src.suffix}", n + 1  # a number before the extension
-            shutil.copyfile(src, dest / name)  # a plain copy: the edition stays where it is
-            if src.suffix == ".pdf" and not self.reads_back(dest / name, src):  # the copy as a recruiter will open it
-                (dest / name).unlink(missing_ok=True)  # never left on the Desktop half right
-                raise ValueError("copy_unreadable")  # the page says so
-            written.append(name)  # the toast lists the names
+        try:
+            for key, f in (("resume", "resume.pdf"), ("resume", "resume.docx"), ("plain", "resume_plain.docx"), ("plain", "resume.txt"),  # each file of each document
+                           ("deck", "deck.pdf"), ("cover", "cover.pdf"), ("cover", "cover.docx")):  # in the order the toast lists them
+                src = out_dir / f  # the edition's copy
+                if not src.is_file() or (not f.endswith(".pdf") and not extras):  # a document not made this time, or a Word or text file nobody asked for
+                    continue  # nothing to copy
+                base = re.sub(r'[\\/:*?"<>|]+', "_", " ".join(x for x in (who, where, words[key]) if x))[:120]  # a safe name
+                name, n = base + src.suffix, 2  # first try
+                while (dest / name).exists():  # never overwrite
+                    name, n = f"{base} ({n}){src.suffix}", n + 1  # a number before the extension
+                shutil.copyfile(src, dest / name)  # a plain copy: the edition stays where it is
+                written.append(name)  # taken back below if anything after it fails
+                if src.suffix == ".pdf" and (file_hash(dest / name) != hashes.get(f) or not self.reads_back(dest / name, src)):  # the bytes that were checked, as a recruiter will open them
+                    raise ValueError("copy_unreadable")  # the page says so
+        except Exception:  # nothing is left on the Desktop half done: every copy of this export goes
+            for name in written:
+                (dest / name).unlink(missing_ok=True)
+            raise
         return written  # the names, never the folder
 
     @staticmethod
@@ -1273,7 +1309,7 @@ class Tasks:
         if copy.read_bytes() != src.read_bytes():  # a short or damaged copy
             return False
         meta = pdfmeta.read(copy)  # what a reader shows in its title bar
-        if not meta.get("title") or not meta.get("author") or re.fullmatch(r"owl_[0-9a-f]{8}.*", meta["title"] or ""):  # the build's name, or none
+        if not meta.get("title") or not meta.get("author") or re.fullmatch(r"owl_(?:cover_)?[0-9a-f]{8}.*", meta["title"] or ""):  # the build's name, or none
             return False
         return pdfmeta.pages(copy) > 0  # at least one page in its tree
 

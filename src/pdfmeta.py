@@ -104,8 +104,11 @@ def stamp(pdf, title: str, author: str, creator: str = "Offerowl") -> bool:
     tr = _last_trailer(raw)
     if not end or tr is None or raw[int(end.group(1)):int(end.group(1)) + 4] != b"xref":  # the last section must be a classic table
         return False
-    size = int(re.search(rb"/Size\s+(\d+)", tr).group(1))  # the next free object number
-    root = re.search(rb"/Root\s+(\d+\s+\d+\s+R)", tr).group(1)  # the catalogue, kept
+    size_m, root_m = re.search(rb"/Size\s+(\d+)", tr), re.search(rb"/Root\s+(\d+\s+\d+\s+R)", tr)  # the next free number, the catalogue
+    if b"/Encrypt" in tr or not size_m or not root_m:  # an encrypted file (a new trailer would drop its key) or a trailer this cannot read
+        return False  # left exactly as it was
+    size = int(size_m.group(1))  # the next free object number
+    root = root_m.group(1)  # the catalogue, kept
     ident = re.search(rb"/ID\s*(\[[^\]]*\])", tr)  # the file's identifier, kept
     old = re.search(rb"/Info\s+(\d+)\s+(\d+)\s+R", tr)
     info = _object(raw, int(old.group(1)), int(old.group(2))) if old else b""

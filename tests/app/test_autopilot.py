@@ -1,7 +1,10 @@
 """One run from files or folders to finished documents (apps/api/autopilot.py), with the stand-in as the agent and the
 typesetting replaced by a quick stand-in, so the order of the steps and what each one leaves are what is tested."""
+import base64  # the test's small pictures
 import json  # the stand-in's PDFs
 import os  # the stand-in's switch
+import struct  # the blocks a camera writes into a photo
+import zlib  # a PNG chunk's checksum
 import pathlib  # paths
 import shutil  # temporary folders
 import sys  # the import path
@@ -19,6 +22,25 @@ import pdfmeta  # noqa: E402  the title and the author the engine writes
 from test_pdftools import write_pdf  # noqa: E402  a one-page PDF with text
 
 POSTING = (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")  # a fictional posting
+JPEG = base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/wAALCAAEAAMBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/ACv/2Q==")  # a grey 3x4 picture, drawn for the test
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGM8kWLEwMDAwMDAxAAD2FgANVIBZoI3fxcAAAAASUVORK5CYII=")  # an orange 3x4 picture, drawn for the test
+
+
+def segment(marker: int, body: bytes) -> bytes:
+    """One JPEG segment: its marker, its length and its body."""
+    return b"\xff" + bytes([marker]) + struct.pack(">H", len(body) + 2) + body
+
+
+def png_chunk(kind: bytes, body: bytes) -> bytes:
+    """One PNG chunk with its checksum."""
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+
+def camera_tiff(turn: int) -> bytes:
+    """A camera's EXIF data, big endian: the phone's maker, and the picture turned (6: stored on its side)."""
+    make = b"PhoneCo\x00"  # the maker, as an ASCII value stored after the directory
+    entries = struct.pack(">HHII", 0x010F, 2, len(make), 8 + 2 + 24 + 4) + struct.pack(">HHIHH", 0x0112, 3, 1, turn, 0)  # Make, Orientation
+    return b"MM\x00*" + struct.pack(">I", 8) + struct.pack(">H", 2) + entries + struct.pack(">I", 0) + make
 NOTES = ROOT / "tests" / "app" / "fixtures" / "notes_ko.txt"  # the fictional person's career notes, one fact a line
 
 
@@ -135,7 +157,8 @@ class Run(unittest.TestCase):
             for f in ("resume.pdf", "deck.pdf") + (("cover.pdf",) if with_cover else ()):  # what the run would make
                 write_pdf(d / f, [[(72, 72, 12, "Seoyun Han")]])  # one page
                 pdfmeta.stamp(d / f, f"Seoyun Han {f}", "Seoyun Han")  # with its title and author, as the engine writes them
-            (d / "build.json").write_text(json.dumps({"pages": 2}), encoding="utf-8")
+            from apps.api.tasks import file_hash  # the bytes the checks passed, as the real build records them
+            (d / "build.json").write_text(json.dumps({"pages": 2, "hashes": {f.name: file_hash(f) for f in d.glob("*.pdf")}}), encoding="utf-8")
             self.c.api.tasks._set(f"build:{job_id}", state="done")  # as the real one ends
         self.patch = mock.patch.object(self.c.api.tasks, "_build", side_effect=build)  # no browser, no container
         self.patch.start()
@@ -492,25 +515,93 @@ class Deliver(unittest.TestCase):
         self.assertEqual("checks_failed", str(cm.exception))
         self.assertEqual([], self.desk())  # nothing on the Desktop
 
+    def test_the_letters_failed_checks_keep_every_document_home(self):
+        (self.ed / "build.json").write_text(json.dumps({**self.record, "cover": {"state": "done", "pages": 1, "issues": ["check_failed"]}}), encoding="utf-8")
+        with self.assertRaises(ValueError) as cm:
+            self.c.api.tasks.export("-general", "ko")
+        self.assertEqual("checks_failed", str(cm.exception))
+        self.assertEqual([], self.desk())  # the resume and the deck stay too
+
+    def test_an_edition_that_recorded_no_bytes_is_made_again(self):
+        (self.ed / "build.json").write_text(json.dumps({"pages": 1, "issues": []}), encoding="utf-8")  # made before the checked delivery
+        with self.assertRaises(ValueError) as cm:
+            self.c.api.tasks.export("-general", "ko")
+        self.assertEqual("changed", str(cm.exception))
+        self.assertEqual([], self.desk())
+
+    def test_a_pdf_the_check_never_saw_never_goes(self):
+        write_pdf(self.ed / "cover.pdf", [[(72, 72, 12, "Seoyun Han")]])  # a letter put in after the record was written
+        pdfmeta.stamp(self.ed / "cover.pdf", "한서윤 자기소개서", "한서윤")
+        with self.assertRaises(ValueError) as cm:
+            self.c.api.tasks.export("-general", "ko")
+        self.assertEqual("changed", str(cm.exception))
+        self.assertEqual([], self.desk())
+
+    def test_a_copy_that_does_not_read_back_takes_every_copy_away(self):
+        from apps.api.tasks import Tasks  # its reading back, made to fail for the deck
+        with mock.patch.object(Tasks, "reads_back", side_effect=lambda copy, src: src.name != "deck.pdf"):
+            with self.assertRaises(ValueError) as cm:
+                self.c.api.tasks.export("-general", "ko")
+        self.assertEqual("copy_unreadable", str(cm.exception))
+        self.assertEqual([], self.desk())  # the resume's copy, made first, went with it
+
     def test_a_pdf_changed_after_its_check_never_goes(self):
         write_pdf(self.ed / "resume.pdf", [[(72, 72, 12, "Someone else")]])  # replaced after the check
         with self.assertRaises(ValueError) as cm:
             self.c.api.tasks.export("-general", "ko")
         self.assertEqual("changed", str(cm.exception))
 
-    def test_a_pdf_still_named_by_the_build_is_taken_back(self):
+    def test_a_pdf_still_named_by_the_build_is_made_again_before_anything_goes(self):
         write_pdf(self.ed / "deck.pdf", [[(72, 72, 12, "Seoyun Han")]])
         pdfmeta.stamp(self.ed / "deck.pdf", "owl_1a2b3c4d_ko_deck", "한서윤")  # the browser's file name as its title
         rec = {**self.record, "hashes": {**self.record["hashes"], "deck.pdf": __import__("apps.api.tasks", fromlist=["file_hash"]).file_hash(self.ed / "deck.pdf")}}
         (self.ed / "build.json").write_text(json.dumps(rec), encoding="utf-8")
         with self.assertRaises(ValueError) as cm:
             self.c.api.tasks.export("-general", "ko")
-        self.assertEqual("copy_unreadable", str(cm.exception))
-        self.assertFalse([n for n in self.desk() if "포트폴리오" in n or "deck" in n])  # the deck's copy was taken away
+        self.assertEqual("changed", str(cm.exception))
+        self.assertEqual([], self.desk())  # not even the resume, which was fine
+
+    def test_a_letter_whose_checks_never_ran_counts_as_failed(self):
+        t = self.c.api.tasks
+        cdir = self.ed / "cover"  # a letter written before
+        cdir.mkdir()
+        (cdir / "cover.json").write_text("{}", encoding="utf-8")
+
+        def step(cover, job_id, argv):  # the typesetting works, the check stops before it writes its result
+            if argv[0] == "build":
+                write_pdf(cdir / "cover.pdf", [[(72, 72, 12, "Seoyun Han")]])
+                return 0
+            return 2
+        with mock.patch.object(t, "cover_available", return_value=True), mock.patch.object(t, "engine_ready", return_value=""), \
+                mock.patch.object(t, "_cover_step", side_effect=step), mock.patch.object(t, "_previews", return_value=1):
+            got = t._write_cover("-general", "ko", self.ed, True, False)
+        self.assertEqual(("done", ["check_failed"]), (got["state"], got["issues"]))  # never a clean letter
+
+    def test_the_persons_rules_reach_the_checks_and_leave_with_the_edition(self):
+        self.c.post("/api/v1/style", {"name": "mine", "pack": {"banned_chars": "—"}})
+        t = self.c.api.tasks
+        import resume  # src/resume.py: how the checks reach the container
+        seen = {}
+
+        def sh(argv, *a, **kw):  # the check's command line
+            seen["style"] = argv[argv.index("--style") + 1]
+            return mock.Mock(returncode=0, stdout="", stderr="")
+        with mock.patch.object(resume, "sh", side_effect=sh), mock.patch.object(resume, "rel", side_effect=lambda p: "staged/" + pathlib.Path(p).name):
+            t._check("profile.json", self.ed / "resume.pdf", self.ed / "deck.pdf", 2)
+        self.assertEqual("staged/mine.json", seen["style"])  # a path the container sees, not the workspace's
+        staged = ROOT / resume.rel(t.style_spec())  # where the real staging puts it
+        self.addCleanup(staged.unlink, True)
+        self.assertTrue(staged.is_file())
+        t._clean_engine("-general", "ko", self.ed)
+        self.assertFalse(staged.exists())  # it leaves with the edition's other working copies
 
     def test_a_rules_file_is_checked_kept_and_used(self):
         with self.assertRaises(Exception):  # a pattern that would stop every check later
             self.c.post("/api/v1/style", {"name": "mine", "pack": {"banned_patterns": [["(unclosed", "why"]]}})
+        for odd in ({"resume": {"numbers": "sometimes"}}, {"cover": {"numbers": "often"}}, {"cover": {"banned_words": "hype"}}, {"resume": {"rules": "be brief"}}):  # what the writers' loader stops on, or walks as a list
+            with self.assertRaises(Exception, msg=odd):
+                self.c.post("/api/v1/style", {"name": "odd", "pack": odd})
+        self.assertNotIn("odd", self.c.get("/api/v1/state")["styles"])  # none of them kept
         got = self.c.post("/api/v1/style", {"name": "mine", "pack": {"banned_chars": "—", "resume": {"numbers": "forbid"}}})
         self.assertEqual("mine", got["style"])  # kept under its name
         st = self.c.get("/api/v1/state")
@@ -526,7 +617,9 @@ class Deliver(unittest.TestCase):
         api = self.c.api
         with self.assertRaises(ValueError):
             api.set_photo(b"GIF89a not a photo")  # refused by what it is
-        api.set_photo(b"\xff\xd8\xff\xe0" + b"\x00" * 64)  # a JPEG's start
+        with self.assertRaises(ValueError):
+            api.set_photo(JPEG[:30])  # a JPEG cut short
+        api.set_photo(JPEG)  # a JPEG
         st = self.c.get("/api/v1/state")["photo"]
         self.assertTrue(st and st["on"])  # kept, and on the resume
         self.assertEqual("photo.jpg", api.tasks.photo_for_build().name)  # the build passes it on
@@ -534,6 +627,22 @@ class Deliver(unittest.TestCase):
         self.assertIsNone(api.tasks.photo_for_build())  # taken off the resume, kept in the workspace
         self.c.post("/api/v1/photo/remove", {})
         self.assertIsNone(self.c.get("/api/v1/state")["photo"])  # gone
+
+    def test_a_photo_keeps_its_picture_and_its_turn_but_not_what_the_phone_wrote(self):
+        from apps.api import photo  # the reader of the turn
+        head, rest = JPEG[:20], JPEG[20:]  # the start and JFIF, then the tables, the frame and the scan
+        phone = (segment(0xE1, b"Exif\x00\x00" + camera_tiff(6))  # the maker, and stored on its side
+                 + segment(0xE1, b"http://ns.adobe.com/xap/1.0/\x00<x:xmpmeta>GPSLatitude 37.5665</x:xmpmeta>")  # where
+                 + segment(0xED, b"Photoshop 3.0\x00 by-line") + segment(0xFE, b"taken at home"))  # an editor's block, a comment
+        self.c.api.set_photo(head + phone + rest)
+        kept = self.c.api.photo_file().read_bytes()
+        for word in (b"PhoneCo", b"GPSLatitude", b"Photoshop", b"taken at home"):
+            self.assertNotIn(word, kept)
+        self.assertTrue(kept.startswith(head) and kept.endswith(rest))  # the picture itself, byte for byte
+        self.assertEqual(6, photo.orientation(kept[kept.index(b"Exif\x00\x00") + 6:]))  # still turned, so it prints upright
+        upright = PNG[:33] + png_chunk(b"tEXt", b"Author\x00Seoyun") + png_chunk(b"tIME", b"\x07\xea\x0b\x06\x0c\x00\x00") + png_chunk(b"eXIf", camera_tiff(1)) + PNG[33:]
+        self.c.api.set_photo(upright)
+        self.assertEqual(PNG, self.c.api.photo_file().read_bytes())  # the PNG as drawn, with nothing of the rest
 
 
 class Questions(unittest.TestCase):
@@ -596,6 +705,50 @@ class Questions(unittest.TestCase):
         self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기를 쓰세요.", "limit": 160}, {"text": "B?", "limit": 100}]})  # reordered, one new
         qs = self.questions()
         self.assertEqual(("직접 쓴 답", ""), (qs[0]["answer"], qs[1]["answer"]))  # the kept one moved with its answer
+        self.assertEqual(["q2", "q3"], [q["id"] for q in qs])  # and with its id; the new one is not given the removed one's
+
+    def test_ids_stay_with_their_questions_and_a_late_answer_lands_nowhere_else(self):
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "A?", "limit": 100}, {"text": "지원 동기를 쓰세요.", "limit": 160}]})
+        self.assertEqual(["q1", "q2"], [q["id"] for q in self.questions()])
+        from apps.api import answers as A  # the writer, held up for the first question
+        real = A.write
+
+        def write(q, *a, **kw):  # the person removes the question while its answer is written, and adds another
+            if q["text"] == "A?":
+                self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기를 쓰세요.", "limit": 160}, {"text": "C?", "limit": 100}]})
+                return {**q, "answer": "늦게 온 답", "cites": [], "state": "drafted", "issues": []}
+            return real(q, *a, **kw)
+        with mock.patch.object(A, "write", side_effect=write):
+            self.c.post("/api/v1/jobs/questions/write", {"job": self.jid})
+            self.c.wait(f"answers:{self.jid}", 120)
+        qs = self.questions()
+        self.assertEqual([("q2", "지원 동기를 쓰세요."), ("q3", "C?")], [(q["id"], q["text"]) for q in qs])  # the kept one has its id; the new one a number nobody had
+        self.assertNotIn("늦게 온 답", [q["answer"] for q in qs])  # the late answer went nowhere
+        self.assertTrue(qs[0]["answer"])  # the kept question was answered
+        self.assertEqual("", qs[1]["answer"])  # the new one was never asked
+
+    def test_a_new_limit_is_checked_at_once_and_again_at_the_export(self):
+        q = {"text": "지원 동기를 쓰세요.", "limit": 160, "unit": "chars"}
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [q]})
+        self.c.post("/api/v1/jobs/questions/write", {"job": self.jid})
+        self.c.wait(f"answers:{self.jid}", 120)
+        self.assertEqual([], self.questions()[0]["issues"])
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{**q, "limit": 20}]})  # the form's limit was shorter
+        got = self.questions()[0]
+        self.assertTrue(got["answer"])  # the answer stays
+        self.assertTrue(any(i.startswith("too_long:") for i in got["issues"]), got["issues"])  # and is over the new limit at once
+        with self.assertRaises(ValueError) as cm:
+            self.c.api.tasks.export_answers(self.jid)
+        self.assertEqual("answers_need_attention", str(cm.exception))
+        f = self.c.api.ws.job_dir(self.jid) / "questions.json"  # a stored list that says nothing is not trusted either
+        data = json.loads(f.read_text(encoding="utf-8"))
+        data["questions"][0]["issues"] = []
+        f.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.c.api.tasks.export_answers(self.jid)
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [q]})  # back to the form's real limit
+        self.assertEqual([], self.questions()[0]["issues"])
+        self.assertEqual(1, len(self.c.api.tasks.export_answers(self.jid)))
 
     def test_scenes_written_before_join_the_kit(self):
         kit = ROOT / "examples" / "interview" / "jobs" / "gamma-platform" / "interview"  # the fictional kit's scene files

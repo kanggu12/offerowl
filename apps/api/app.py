@@ -90,15 +90,17 @@ class Api:
         return next((f for f in (self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")) if f.is_file()), None)
 
     def set_photo(self, data: bytes) -> None:
-        """A JPEG or a PNG as the resume's photo, by what the file is, not by its name. It replaces the one before and
-        goes on the resume (the setting can take it off again)."""
+        """A JPEG or a PNG as the resume's photo, by what the file is, not by its name, kept without what the camera
+        wrote into it (apps/api/photo.py). It replaces the one before and goes on the resume (the setting can take it off again)."""
+        from . import photo  # the metadata blocks out, the picture as it was
         kind = next((k for magic, k in self.PHOTO_KINDS.items() if data.startswith(magic)), None)  # what the bytes are
         if not kind:  # anything else is refused
             raise ValueError("photo")  # the page says to use a JPEG or a PNG
+        clean = photo.clean(data, kind)  # no place, phone or time; a broken file is refused here like any other
         self.remove_photo()  # one photo at a time
         f = self.ws.path("profile", f"photo.{kind}")  # where it is kept
         f.parent.mkdir(parents=True, exist_ok=True)  # a new workspace has no profile folder yet
-        f.write_bytes(data)  # as sent
+        f.write_bytes(clean)  # the picture alone
         self.set_settings({"photo": True})  # on the resume
 
     def remove_photo(self) -> None:
@@ -153,10 +155,17 @@ class Api:
 
     def set_questions(self, req: dict) -> None:
         """A job's questions as the page sends them, in order; a question that did not change keeps its answer."""
+        import draft  # src/draft.py: the style pack
         from . import answers as A  # the checks
         jid = self.need_job(req)  # which job
         f = self.ws.job_dir(jid) / "questions.json"  # where they are kept
-        write_json(f, {"questions": A.clean_questions(req.get("questions"), read_json(f, {}).get("questions") or [])})  # checked and kept
+        with A.LOCK:  # the answering task writes here too
+            qs = A.clean_questions(req.get("questions"), read_json(f, {}).get("questions") or [])  # checked, ids kept
+            if any(q.get("issues") == ["recheck"] for q in qs):  # an answer under a new limit or unit: checked again now, against every kept fact
+                by_id = {x["id"]: x["text"] for x in self.tasks.answer_facts()}  # what the answers may say
+                style = draft.style_pack(self.tasks.style_spec())  # the person's rules
+                qs = [{**q, "issues": A.problems(q, q["answer"], [], by_id, style)} if q.get("issues") == ["recheck"] else q for q in qs]  # the length and the rest, as the export will check them
+            write_json(f, {"questions": qs})  # kept
 
     def edit_answer(self, req: dict) -> None:
         """The person's own words for one answer, checked as a drafted answer is (length, facts, style)."""
@@ -169,7 +178,12 @@ class Api:
         if not isinstance(text, str) or len(text) > A.MAX_LIMIT * 2 or not any(q.get("id") == qid for q in qs):  # a stale page or an odd value
             raise ValueError("question")  # refused
         style = draft.style_pack(self.tasks.style_spec())  # the person's rules
-        write_json(f, {"questions": [A.checked_edit(q, text, self.tasks.answer_facts(), style) if q.get("id") == qid else q for q in qs]})  # checked and kept
+        facts = self.tasks.answer_facts()  # what the answers may say
+        with A.LOCK:  # the answering task writes here too: the file as it is now
+            qs = read_json(f, {}).get("questions") or []  # read again under the lock
+            if not any(q.get("id") == qid for q in qs):  # removed meanwhile
+                raise ValueError("question")
+            write_json(f, {"questions": [A.checked_edit(q, text, facts, style) if q.get("id") == qid else q for q in qs]})  # checked and kept
 
     def style_names(self) -> list[str]:
         """The person's own style packs, kept in the workspace's style/ folder (docs/WRITING.md)."""
@@ -187,12 +201,28 @@ class Api:
             raise ValueError("style")  # the page says it is not a style pack
         if not isinstance(pack.get("banned_chars", ""), str) or any(not isinstance(pack.get(k, {}), dict) for k in ("resume", "cover")):  # the shapes the checks read
             raise ValueError("style")
+        words = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)  # noqa: E731  a list of words or rules
+        each = lambda v: words(v) or (isinstance(v, dict) and all(words(x) for x in v.values()))  # noqa: E731  one list, or one per language
+        res, cov = pack.get("resume") or {}, pack.get("cover") or {}  # the two objects the writers read
+        if not each(res.get("rules", [])) or not each(res.get("banned_words", [])) or not words(cov.get("banned_words", [])):  # the lists the prompts and the checks walk
+            raise ValueError("style")
+        if not isinstance(pack.get("banned_patterns", []), list):  # a list of [pattern, why]
+            raise ValueError("style")
         for row in pack.get("banned_patterns") or []:  # each pattern must compile, or every check would stop on it
             if not (isinstance(row, list) and len(row) == 2 and all(isinstance(x, str) for x in row)):  # [pattern, why]
                 raise ValueError("style")
             try:
                 re.compile(row[0])  # a broken pattern is refused here, not at the next check
             except re.error as exc:
+                raise ValueError("style") from exc
+        import tempfile  # the pack read once by the writers' own loader before it is kept
+        import write_resume  # src/write_resume.py: its loader reads the cover options too (src/cover.py)
+        with tempfile.TemporaryDirectory() as tmp:  # never in the style folder, where the panel lists the packs
+            trial = Path(tmp) / f"{name}.json"  # the pack as it would be kept
+            write_json(trial, pack)
+            try:
+                write_resume.load_style(str(trial))  # an unknown numbers policy, say, stops every later draft: stopped here instead
+            except (SystemExit, Exception) as exc:  # the loader's message, or a value it cannot use
                 raise ValueError("style") from exc
         write_json(self.ws.path("style", f"{name}.json"), pack)  # kept with the workspace (and its backups)
         return name  # the page selects it

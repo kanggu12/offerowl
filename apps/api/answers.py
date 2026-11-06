@@ -14,6 +14,7 @@ Kept in jobs/<job>/questions.json:
 import collections  # word counts
 import math  # the rarity weight
 import re  # words and sentences
+import threading  # one writer of a job's questions at a time
 import time  # when an answer was written
 
 UNITS = ("chars", "words")  # a limit in characters (Korean forms count them with spaces) or in words
@@ -108,6 +109,9 @@ def prompt_for(q: dict, posting: str, facts: list[dict], style: dict, fix: list[
                          facts=listing, rules="\n".join(rules))
 
 
+LOCK = threading.Lock()  # questions.json is read, changed and written by the page and by the answering task: one at a time
+
+
 def problems(q: dict, answer: str, cites: list[str], facts: dict, style: dict) -> list[str]:
     """What is wrong with one answer, in words (empty means it passes): its length, a number, name or tool its cited facts
     do not hold, and the style pack's banned characters and patterns."""
@@ -145,19 +149,25 @@ def write(q: dict, posting: str, facts: list[dict], style: dict, ask) -> dict:
 
 
 def checked_edit(q: dict, answer: str, facts: list[dict], style: dict) -> dict:
-    """The person's own words for an answer, checked as a drafted one is."""
+    """The person's own words for an answer, checked as a drafted one is, against every kept fact: the person may bring in
+    a true figure from a fact the draft did not cite, and has no way to change the cites."""
     by_id = {f["id"]: f["text"] for f in facts}  # every kept fact
-    issues = problems(q, answer, q.get("cites") or [], by_id, style)  # against the facts the draft cited, else all of them
+    issues = problems(q, answer, [], by_id, style)  # no cites: the answer is checked against all the kept facts
     return {**q, "answer": answer.strip(), "state": "edited", "issues": issues, "at": time.strftime("%Y-%m-%d %H:%M")}
 
 
 def clean_questions(rows, old: list[dict]) -> list[dict]:
-    """The questions a page sent, checked and bounded; an unchanged question keeps its answer."""
+    """The questions a page sent, checked and bounded; an unchanged question keeps its answer and its id. An id stays
+    with its question across saves (a task writing answers matches on the id and the text), and a new question gets a
+    number no other question has used here."""
     if not isinstance(rows, list):  # not a list
         raise ValueError("questions")
-    kept = {o["text"]: o for o in old if isinstance(o, dict) and o.get("text")}  # answers by their question
-    out = []  # the clean list
-    for i, r in enumerate(rows[:MAX_QUESTIONS]):  # in the page's order, bounded
+    olds = [o for o in old if isinstance(o, dict) and o.get("text")]  # the questions as kept
+    kept = {o["text"]: o for o in olds}  # answers by their question
+    used = {int(m.group(1)) for o in olds for m in [re.fullmatch(r"q(\d+)", str(o.get("id") or ""))] if m}  # numbers already taken
+    nxt = max(used, default=0) + 1  # the next free number
+    out, taken = [], set()  # the clean list, the ids given out in it
+    for r in rows[:MAX_QUESTIONS]:  # in the page's order, bounded
         if not isinstance(r, dict):  # a broken row
             continue
         text = re.sub(r"\s+", " ", str(r.get("text") or "")).strip()[:600]  # the question as one line
@@ -165,10 +175,19 @@ def clean_questions(rows, old: list[dict]) -> list[dict]:
             continue
         unit = r.get("unit") if r.get("unit") in UNITS else "chars"  # characters unless words
         try:
-            limit = max(20, min(MAX_LIMIT, int(r.get("limit") or 0)))  # a sane limit
+            raw = int(r.get("limit") or 0)  # what the page sent
         except (TypeError, ValueError):  # not a number
-            limit = 500 if unit == "chars" else 150  # the usual form's
+            raw = 0
+        limit = max(20, min(MAX_LIMIT, raw)) if raw > 0 else (500 if unit == "chars" else 150)  # a sane limit, else the usual form's
         prev = kept.get(text, {})  # the same question before: its answer stays
-        out.append({"id": f"q{i + 1}", "text": text, "limit": limit, "unit": unit, "answer": prev.get("answer", ""),
-                    "cites": prev.get("cites", []), "state": prev.get("state", "empty"), "issues": prev.get("issues", []), "at": prev.get("at", "")})
+        qid = prev.get("id") if prev.get("id") and prev.get("id") not in taken else None  # its old id, once
+        if not qid:  # a new question
+            while f"q{nxt}" in taken:  # never an id this list already holds
+                nxt += 1
+            qid, nxt = f"q{nxt}", nxt + 1  # a number nobody had
+        taken.add(qid)
+        same = prev and prev.get("limit") == limit and prev.get("unit") == unit  # the answer was checked against this very limit
+        out.append({"id": qid, "text": text, "limit": limit, "unit": unit, "answer": prev.get("answer", ""),
+                    "cites": prev.get("cites", []), "state": prev.get("state", "empty"),
+                    "issues": prev.get("issues", []) if same else (["recheck"] if prev.get("answer") else []), "at": prev.get("at", "")})  # a new limit asks for a new check
     return out

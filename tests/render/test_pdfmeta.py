@@ -51,6 +51,16 @@ class Meta(unittest.TestCase):
         self.assertIn("한서윤 포트폴리오", info)
         self.assertRegex(info, r"Author:\s+한서윤")
 
+    def test_an_encrypted_file_or_one_with_no_catalogue_is_left_as_it_was(self):
+        raw = self.pdf.read_bytes()
+        end = raw.rindex(b"/Root")  # the last trailer's catalogue
+        for name, body in (("locked.pdf", raw[:end] + b"/Encrypt 9 0 R " + raw[end:]),  # a new trailer would drop its key
+                           ("nocat.pdf", raw[:end] + b"/Rout" + raw[end + 5:])):  # a trailer that names no catalogue
+            f = self.pdf.with_name(name)
+            f.write_bytes(body)
+            self.assertFalse(M.stamp(f, "x", "y"), name)  # refused
+            self.assertEqual(body, f.read_bytes(), name)  # and untouched
+
     def test_a_file_it_cannot_update_is_left_as_it_was(self):
         odd = self.pdf.with_name("stream.pdf")  # no classic trailer at its end (a cross-reference stream)
         odd.write_bytes(b"%PDF-1.5\n1 0 obj\n<< /Type /Catalog >>\nendobj\nstartxref\n9\n%%EOF\n")
