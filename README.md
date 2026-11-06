@@ -6,11 +6,9 @@
 <sub>Drawn in the look of the deck Offerowl makes. The numbers are measured on the fictional example by `tools/measure.py`:
 drafts replay one recorded run of the AI backend, and the time is the panel's first run with one file and no AI.</sub>
 
-Offerowl reads your old resumes, portfolios and notes, keeps every fact with the words of the file it came from, and makes
-your documents from those facts. Give it a posting and it tailors them to that job. It runs on your PC with the AI agent
-you already use, and the PDFs land on your Desktop.
+## Quick start
 
-## Start
+The desktop app needs nothing installed. Four steps from download to PDFs:
 
 1. **Get the app** for [Windows](https://github.com/kanggu12/offerowl/releases/latest/download/Offerowl-windows-x64.exe),
    [macOS on Apple silicon](https://github.com/kanggu12/offerowl/releases/latest/download/Offerowl-macos-arm64.zip),
@@ -26,7 +24,27 @@ you already use, and the PDFs land on your Desktop.
 4. **Take the PDFs from your Desktop.** The run reads, keeps the facts, writes, translates, typesets and checks on its own,
    with nothing to click. A posting given later is tailored from the facts already kept.
 
-Docker, a Kubernetes cluster and Python work too: [other ways to run it](#other-ways-to-run-it).
+Rather run it as a container, on a cluster or from Python? The same panel opens at <http://127.0.0.1:8797>:
+
+```bash
+# Docker
+git clone https://github.com/kanggu12/offerowl && cd offerowl
+docker compose -f deploy/docker/compose.yaml up -d --build
+
+# Kubernetes (Helm 3)
+helm install offerowl oci://ghcr.io/kanggu12/charts/offerowl --namespace offerowl --create-namespace
+kubectl --namespace offerowl port-forward svc/offerowl 8797:8797 8796:8796
+
+# Python 3.10 or newer
+pipx install https://github.com/kanggu12/offerowl/releases/download/v0.1.0/offerowl-0.1.0-py3-none-any.whl
+offerowl panel --open
+```
+
+More on each way, updating and removing: [docs/INSTALL.md](docs/INSTALL.md).
+
+Offerowl reads your old resumes, portfolios and notes, keeps every fact with the words of the file it came from, and makes
+your documents from those facts. Give it a posting and it tailors them to that job. It runs on your PC with the AI agent
+you already use, and the PDFs land on your Desktop.
 
 <p align="center">
   <picture>
