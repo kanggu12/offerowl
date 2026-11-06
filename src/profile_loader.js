@@ -199,7 +199,7 @@ function load(profilePath, lang = "ko", cfg = {}) {
     // null end means ongoing, and an empty one says nothing: the panel's facts write "" beside a ledger's career block, whose end must still count
     const start = r.start || c.start || "", end = r.end === null ? null : (r.end || ("end" in c ? c.end : ""));
     const months = monthsBetween(start, end);                            // inclusive tenure in months
-    const projects = (r0.projects || []).map((p0, pi) => {
+    const projects = (r0.projects || []).filter(p0 => !p0.lang || p0.lang === lang).map((p0, pi) => {   // a project written for one language prints in that edition only
       const p = pickDeep(p0, lang, `roles[${ri}].projects[${pi}]`);      // the project's text fields
       return { ...p, id: p.id || `${key}-${pi + 1}`, period: normPeriod(p.period, lang),   // periods read the same everywhere
         logo: p0.logo ? logoSpec(p0.logo, null, assets, dir) : null };   // a client logo for the deck's title plate
@@ -213,7 +213,7 @@ function load(profilePath, lang = "ko", cfg = {}) {
       dept: r.dept || cl.dept || "", place: r.place || cl.place || "",
       enName: r.enName || (c.en && c.en.name) || "",                     // the English company name a Korean chapter divider shows under the name
       chart: r.chart || (cfg.titleView === "full" && full.chart) || cl.chart || r.title || cl.role || "",   // the timeline's sub label (cfg.titleView "full" reads the long one)
-      badge: r.badge || cl.badge || "",                                  // a small mark next to the name (co-founder and the like)
+      badge: "badge" in r ? (r.badge || "") : cl.badge || "",            // a small mark next to the name (co-founder and the like); an empty one written in the profile hides the career's
       note: r.note || "",                                                // a grey second line under the name in the career table
       period: periodOf(start, end, lang, nowWord),                       // the shown period
       tenure: cfg.tenure === false ? "" : tenureText(months, lang),      // the shown tenure
@@ -260,7 +260,7 @@ function load(profilePath, lang = "ko", cfg = {}) {
 
   // Sections: item lists, dated lines, tables, groups of those, or a ledger markdown body (tables and bullets only).
   // cfg.sections (a list of titles) picks and orders them; a ledger body is skipped when the profile marks it resume: false
-  let sections = (raw.sections || []).map((s0, i) => {
+  let sections = (raw.sections || []).filter(s0 => !s0.lang || s0.lang === lang).map((s0, i) => {   // a section written for one language prints in that edition only
     const s = pickDeep(s0, lang, `sections[${i}]`);
     const some = a => (Array.isArray(a) && a.length ? a : null);         // an empty list is no list: it must not hide the ledger body
     const out = { title: s.title, title_en: s.title_en || "", items: some(s.items), lines: some(s.lines),
@@ -280,11 +280,13 @@ function load(profilePath, lang = "ko", cfg = {}) {
 
   return {
     lang, person, summary: S, roles, education, service,
-    skills: pickDeep(raw.skills || [], lang, "skills"),
+    skills: pickDeep((raw.skills || []).filter(s0 => !s0 || !s0.lang || s0.lang === lang), lang, "skills"),   // a row written for one language prints in that edition only
     sections,
     competencies: competencies(pickDeep(raw.competencies || [], lang, "competencies"), projectIndex),
     about: pickDeep(raw.about || [], lang, "about"),
     motivation: pickDeep(raw.motivation || null, lang, "motivation"),
+    motivationTitle: pickDeep(raw.motivationTitle || null, lang, "motivationTitle"),   // the person's own name for the last section ("커리어 목표" in a general edition)
+    motivationTitleEn: raw.motivationSub || pickDeep(raw.motivationTitle || null, "en", "motivationTitle"),   // the section's small English subtitle: written, or the English name
     totalMonths: roles.reduce((a, r) => a + (r.months || 0), 0),         // the sum shown next to the career summary title
     total: tenureText(roles.reduce((a, r) => a + (r.months || 0), 0), lang),
     projectIndex,

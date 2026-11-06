@@ -385,7 +385,7 @@ class Tasks:
     def _write_task(self, job_id: str, lang: str) -> None:
         key = f"write:{job_id}"  # this task
         self._set(key, step="writing_resume")  # the step the page shows
-        got = self._write(job_id, lang)  # the draft
+        got = self._write(job_id, lang, every=True)  # asked for: every part written again
         if got["state"] == "done":  # written
             self._set(key, state="done", step="", result=got)  # the page shows the counts
         else:  # no agent, or it never answered
@@ -447,7 +447,7 @@ class Tasks:
             write_json(self.ws.job_dir(owner) / "draft.record.json", record)  # what the page shows
         return {"state": "done", **record["figures"]}  # the task's result
 
-    def _write(self, job_id: str, lang: str) -> dict:
+    def _write(self, job_id: str, lang: str, every: bool = False) -> dict:
         """Write the resume from the evidence through src/write_resume.py, and keep it with the job (apps/api/drafts.py).
         Locked sentences keep their words. A job writes for its posting, the general edition for no job in particular.
         Returns {state, ...}: done with the counts, needs_agent, or failed."""
@@ -465,7 +465,8 @@ class Tasks:
             if backend == "none":  # no agent: the facts stay on the canvas
                 return {"state": "needs_agent"}  # the page offers to turn it on
             try:
-                new, rec = W.draft(prof, posting_text=text, style=W.load_style(self.style_spec()), langs=langs, parts=list(W.PARTS), backend=backend, ask=self.write_ask)  # every part, by the person's own rules when they chose a pack
+                parts = list(W.PARTS) if text or every else None  # a job, or the person asking, rewrites every part; a run's general edition keeps the resume text a profile already holds and writes only what is missing
+                new, rec = W.draft(prof, posting_text=text, style=W.load_style(self.style_spec()), langs=langs, parts=parts, backend=backend, ask=self.write_ask)  # by the person's own rules when they chose a pack
             except W.Stopped as exc:  # the model never answered
                 log.info("draft %s stopped: %s", job_id, exc)  # for the log only
                 return {"state": "failed"}  # the page offers to try again
@@ -752,7 +753,7 @@ class Tasks:
         out_dir = self.build_dir(job_id, lang)  # where this edition goes
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
-        name = "owl_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang  # the engine's output name
+        name = "owl_" + self.short(job_id) + "_" + lang  # the engine's output name
         cfg = {"out": name, "lang": lang, "theme": theme, "maxPages": max_pages, "style": self.style_spec(), **self.look(),  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
         photo = self.photo_for_build()  # the resume's photo, when there is one and it goes on the resume
@@ -818,9 +819,14 @@ class Tasks:
                 log.exception("interview kit for %s not refreshed", job_id)  # the trace for the log
         self._set(key, state="done", step="", result={"pages": pages, "slides": slides, "issues": len(issues)})  # the task's result
 
+    def short(self, job_id: str) -> str:
+        """The name part of a job's files in the engine's folder: from the workspace and the job, so two panels that share one
+        engine folder (a test run beside an open panel, two workspaces) never write or clean each other's files."""
+        return hashlib.sha1(f"{self.ws.root.resolve()}|{job_id}".encode("utf-8")).hexdigest()[:8]
+
     def _clean_engine(self, job_id: str, lang: str, out_dir: Path) -> None:
         """A person's words do not stay in the engine's folder: its working copies of an edition go once the edition has its own, or failed."""
-        short = hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8]  # the name part the edition's outputs share
+        short = self.short(job_id)  # the name part the edition's outputs share
         out = ROOT / "output"  # the engine's folder
         names = (f"owl_{short}_{lang}", f"owl_cover_{short}_{lang}")  # the resume and deck's name, the letter's name
         found = [f for n in names for pat in (f"{n}*", f"_figures/{n}_*", f"_inputs/{n}*") for f in out.glob(pat) if "_live" not in f.name]  # the PDFs, pictures and settings of this edition; a live page cleans up after itself
@@ -830,6 +836,11 @@ class Tasks:
             found.append(out / "_inputs" / (hashlib.sha1(str(Path(spec).resolve()).encode()).hexdigest()[:8] + "_" + Path(spec).name))  # named as resume.rel names it
         for f in (self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")):  # the photo's staged copy: a face does not stay in the engine's folder
             found.append(out / "_inputs" / (hashlib.sha1(str(f.resolve()).encode()).hexdigest()[:8] + "_" + f.name))  # named as resume.rel names it
+        prof = read_json(out_dir / "profile.json", {})  # the logo pictures the profile names were staged beside it (resume.stage_logos)
+        for h in [*(prof.get("roles") or []), *(prof.get("education") or []), *[p for r in prof.get("roles") or [] if isinstance(r, dict) for p in r.get("projects") or []]]:
+            lg = h.get("logo") if isinstance(h, dict) else None
+            if isinstance(lg, str) and lg and Path(lg).is_absolute():  # a picture outside the engine's folder: its staged copy goes
+                found.append(out / "_inputs" / (hashlib.sha1(str(Path(lg).resolve()).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", Path(lg).name)))
         for src in (out_dir / "profile.json", out_dir / "job.json", out_dir / "cover" / "cover.json", out_dir / "cover" / "plan.json", out_dir / "cover" / "job.json"):  # the inputs staged for the container
             found.append(out / "_inputs" / (hashlib.sha1(str(src.resolve()).encode()).hexdigest()[:8] + "_" + src.name))  # named by the hash of their path
         with self.render_lock:  # never under a build that is running: it would lose the files it is making
@@ -872,7 +883,7 @@ class Tasks:
     def _make_live_deck(self, job_id: str, lang: str, src: Path, cfg: dict) -> dict:
         """One live page, from a working folder that is gone again when this returns."""
         import resume  # src/resume.py: the pipeline
-        short = hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8]  # the name part an edition's outputs share
+        short = self.short(job_id)  # the name part an edition's outputs share
         name = f"owl_{short}_{lang}_live"  # the printing edition's files keep their own names
         folder = self.ws.job_dir(job_id) / "live" / lang  # the working folder
         folder.mkdir(parents=True, exist_ok=True)  # made on first use
@@ -987,7 +998,7 @@ class Tasks:
             written = (cdir / "cover.json").is_file()  # a letter from an earlier tailoring
             if backend == "none" and not written:  # nothing to typeset and nobody to write it
                 return {"state": "needs_agent" if self.card.chosen() == "none" else "not_written"}  # the page offers the agent, or tailoring
-            job = {"out": "owl_cover_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang, "lang": lang,  # its own output name, apart from the resume's
+            job = {"out": "owl_cover_" + self.short(job_id) + "_" + lang, "lang": lang,  # its own output name, apart from the resume's
                    "theme": read_json(out_dir / "job.json", {}).get("theme", "navy")}  # the letter's render settings, this edition's theme
             if backend != "none":  # a new letter, written beside the old one
                 work = out_dir / "cover.new"  # where the new letter is written
@@ -1101,7 +1112,7 @@ class Tasks:
         out_dir = self.build_dir(job_id, lang)  # where this edition goes
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
-        name = "owl_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang  # the engine's output name
+        name = "owl_" + self.short(job_id) + "_" + lang  # the engine's output name
         cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": self.style_spec(), **self.look(),  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
         write_json(out_dir / "job.json", cfg)  # kept with the edition

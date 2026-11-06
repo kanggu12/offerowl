@@ -250,7 +250,34 @@ def rel(p: str) -> str:
         dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(path).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", path.name))
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(path, dst)
+        if path.suffix == ".json":  # a profile names its logo pictures by path: they go where the container sees them too
+            stage_logos(path, dst)
         return str(dst.relative_to(ROOT))
+
+
+def stage_logos(src: pathlib.Path, dst: pathlib.Path) -> None:
+    """A staged profile's logo pictures (companies, schools, projects), copied into output/_inputs/ beside it with their paths
+    rewritten, so the typesetting finds them wherever it runs. A path is read as written, then from the profile's own folder."""
+    try:
+        prof = json.loads(dst.read_text(encoding="utf-8"))  # the staged copy
+    except (OSError, ValueError):  # not JSON: nothing to do
+        return
+    if not isinstance(prof, dict) or not str(prof.get("schema", "")).startswith("resume-profile"):  # only a profile
+        return
+    changed = False
+    holders = list(prof.get("roles") or []) + list(prof.get("education") or [])  # roles and schools
+    holders += [p for r in prof.get("roles") or [] if isinstance(r, dict) for p in r.get("projects") or []]  # and projects
+    for h in holders:
+        lg = h.get("logo") if isinstance(h, dict) else None
+        if not isinstance(lg, str) or not lg:  # a monogram, or none
+            continue
+        f = next((x for x in (pathlib.Path(lg), src.parent / lg) if x.is_file()), None)  # the picture as written, else beside the profile
+        if f is None:  # nothing to copy: the typesetting leaves that row without a logo, as before
+            continue
+        h["logo"] = rel(str(f))  # repository-relative, inside output/_inputs/ when it lives elsewhere
+        changed = True
+    if changed:
+        dst.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
 
 
 def out_name(profile: str, cfg: dict, suffix: str = "") -> str:

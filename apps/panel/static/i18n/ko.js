@@ -310,7 +310,7 @@ CATALOGS.ko = {
   "Change": "바꾸기", "Your photo": "내 사진", "Add a photo": "사진 넣기", "Photo removed.": "사진을 뺐습니다.", "On the resume": "이력서에 넣기", "Use a JPEG or PNG photo.": "JPEG나 PNG 사진을 넣어 주세요.",
   "That picture is too large.": "사진 파일이 너무 큽니다.", "The photo goes on the resume.": "사진을 이력서에 넣습니다.",
   "Writing rules": "문장 규칙", "Offerowl's own": "기본", "Add your own rules": "내 규칙 넣기", "Your rules come first in every draft and every check: words to avoid, numbers or none, how long each part is.": "넣은 규칙이 모든 초안과 검사에 먼저 쓰입니다. 피할 낱말, 숫자를 쓸지, 부분마다 길이 같은 것입니다.",
-  "That file is not a rules file.": "규칙 파일이 아닙니다.", "The rules {name} are in use.": "규칙 {name|을/를} 씁니다.", "5 pages": "5쪽", "6 pages": "6쪽",
+  "That file is not a rules file.": "규칙 파일이 아닙니다.", "The rules {name} are in use.": "규칙 {name|을/를} 씁니다.", "5 pages": "5쪽", "6 pages": "6쪽", "7 pages": "7쪽",
   "Motion": "움직임", "On": "켜 둠", "While it is off, only an Offerowl profile file is read. Turn it on to read your other files and write.": "꺼 둔 동안은 Offerowl 프로필 파일만 읽습니다. 켜면 다른 파일도 읽고 서류를 씁니다.", "{n} files": "파일 {n}개", "{n} filled": "{n}칸 채움", "{n} scripts": "대본 {n}개",
   "It did not start. Try again.": "시작하지 못했습니다. 다시 해 주세요.", "Needs the resume first": "이력서를 먼저 써야 함", "Not written": "쓰지 않음",
   "The link did not open": "링크를 열지 못함", "The posting is too short": "공고가 너무 짧음", "Stopped. What was read waits in your profile.": "멈췄습니다. 읽은 내용은 프로필에서 확인을 기다립니다.",

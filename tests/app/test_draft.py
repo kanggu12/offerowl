@@ -203,7 +203,7 @@ class Draft(unittest.TestCase):
         self.assertIn("첫 문장은 사실 그대로 적었습니다.", self.stored()["summary"]["intro"]["ko"])  # and its words
 
     def test_a_letter_leaves_nothing_in_the_engine_s_folder(self):
-        short = hashlib.sha1(GENERAL.encode("utf-8")).hexdigest()[:8]  # the edition's outputs share this
+        short = self.c.api.tasks.short(GENERAL)  # as the engine names it, the edition's outputs share this
         planted = ROOT / "output" / "_inputs" / f"owl_cover_{short}_ko.planted.json"  # a working copy, as typesetting a letter leaves them
         planted.parent.mkdir(parents=True, exist_ok=True)  # a clean checkout has no such folder yet
         planted.write_text("{}", encoding="utf-8")  # there now
@@ -245,7 +245,7 @@ class Draft(unittest.TestCase):
             self.assertEqual(html, self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")["html"])  # the same page
         self.c.post("/api/v1/sentences/edit", {"sid": sid, "text": "슬라이드에 보여야 할 새 문장을 적었습니다.", "lang": "ko", "job": GENERAL})  # a word changed
         self.assertIn("슬라이드에 보여야 할 새 문장을 적었습니다", self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")["html"])  # the slide follows
-        short = hashlib.sha1(GENERAL.encode("utf-8")).hexdigest()[:8]  # the edition's outputs share this
+        short = self.c.api.tasks.short(GENERAL)  # as the engine names it, the edition's outputs share this
         self.assertEqual([], [f.name for f in (ROOT / "output").glob(f"**/owl_{short}_ko_live*")])  # nothing stays in the engine's folder
         self.assertFalse((self.tmp / "workspace" / "jobs" / GENERAL / "live").exists())  # nor a working folder
         self.assertFalse((self.tmp / "workspace" / "jobs" / GENERAL / "resume" / "ko" / "profile.json").exists())  # and the edition was not touched: a locked job stays as submitted
@@ -325,7 +325,7 @@ class Draft(unittest.TestCase):
         out_dir = tasks.build_dir(GENERAL, "ko")  # the edition's folder
         out_dir.mkdir(parents=True, exist_ok=True)  # made
         (out_dir / "profile.json").write_text("{}", encoding="utf-8")  # its input
-        short = hashlib.sha1(GENERAL.encode("utf-8")).hexdigest()[:8]  # the name its outputs share
+        short = self.c.api.tasks.short(GENERAL)  # as the engine names it, the name its outputs share
         engine = ROOT / "output"  # the engine's folder
         made = [engine / f"owl_{short}_ko.pdf", engine / "_figures" / f"owl_{short}_ko_timeline.png", engine / "_inputs" / f"owl_{short}_ko.job.json",  # what a build leaves
                 engine / "_inputs" / (hashlib.sha1(str((out_dir / "profile.json").resolve()).encode()).hexdigest()[:8] + "_profile.json")]  # and the stage of its input

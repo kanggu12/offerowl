@@ -10,7 +10,7 @@ maker's server cannot work there, and this page says which parts those are.
 | Panel, canvas, deck, plain resume, typesetting, every check, tracker, backup | Works, with nothing else to set up |
 | Reading your files, writing the resume, letter and scripts, drawing figures | Works with [a model server inside the network](#a-model-inside-the-network). With none, you fill in the facts yourself, and an Offerowl profile file is still read |
 | Search and practice in the interview kit | Works. A spoken answer needs faster-whisper and its model folder on that PC; without them you type the answer |
-| OCR for scanned files | In the container. On a PC it needs Tesseract installed |
+| OCR for scanned files and screenshots | In the container, and on Windows with its own OCR. On macOS and Linux it needs Tesseract installed |
 | **Claude Code and Codex** | **Not possible.** They answer from their makers' servers. Use a model server, or no AI |
 | **A posting's link** | **Not possible.** Paste the posting's text instead |
 | **Building the image, `npm ci`, downloading a release** | **Not possible on the closed side.** Do them on a connected PC and carry the result |
@@ -21,7 +21,7 @@ maker's server cannot work there, and this page says which parts those are.
 | Way | Files | Also needed on the closed side |
 |:---|:---|:---|
 | The app | `Offerowl-<system>-<machine>`, about 55 MB | Chrome or Edge, for PDFs |
-| A container | the image as one file, about 600 MB, and `compose.yaml` | Docker with Compose |
+| A container | the image as one compressed file, about 600 MB (about 1.5 GB once loaded), and `compose.yaml` | Docker with Compose |
 | A Helm chart | the image, and `offerowl-<version>.tgz` | a registry the cluster pulls from. The chart needs this one image and no other, its test pod included |
 | The Python package | the wheel, Pillow and pypdfium2, and `node_modules`, for the same system and machine | Python 3.10 or newer, Node.js 22 or newer, Chrome or Edge |
 

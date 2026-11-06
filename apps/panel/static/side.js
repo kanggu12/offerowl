@@ -116,7 +116,7 @@ function inspStyle() {                                                          
     h("button", { class: "btn small", onclick: () => $("stylepick").click() }, icon("upload"), t("Add your own rules")),   // a JSON file of rules
     h("p", { class: "hint", text: t("Your rules come first in every draft and every check: words to avoid, numbers or none, how long each part is.") }));
   return [rules, seg("Document language", "docLang", "offerowl-doclang", [["ko", "Korean"], ["en", "English"]]),
-    seg("Pages at most", "maxPages", "offerowl-maxpages", [[2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"], [6, "6 pages"]]),   // a long career's description runs to six
+    seg("Pages at most", "maxPages", "offerowl-maxpages", [[2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"], [6, "6 pages"], [7, "7 pages"]]),   // a long career's description runs to six, in English to seven
     h("div", { class: "ins-sec" }, h("h3", { text: t("Tailoring makes") }),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.cover, onchange: (e) => setDoc("cover", e.target.checked, "offerowl-cover") }), h("span", { class: "track" }), t("The cover letter")),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.typeset, disabled: !!S.engine || null, onchange: (e) => setDoc("typeset", e.target.checked, "offerowl-typeset") }), h("span", { class: "track" }), t("The PDFs too")),

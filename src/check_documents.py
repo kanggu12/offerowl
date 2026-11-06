@@ -112,12 +112,16 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
     if not text.strip():
         return [t("no_text")]
     bad, ft = [], flat(text)
+    hangul = len(re.findall(r"[가-힣]", text))  # the edition's language, read from the page: a Korean edition is mostly Hangul
+    edition = "ko" if hangul > 0.2 * max(1, len(re.findall(r"[A-Za-z가-힣]", text))) else "en"
     for r in prof.get("roles", []):  # every company and project must appear (nothing may be dropped silently)
         if r.get("org") and flat(r["org"]) not in ft:
             bad.append(t("no_role", name=r["org"]))
         for p in r.get("projects", []):
             if p.get("resume") is False:  # a draft left it off the resume on purpose
                 continue  # kept in the profile for the deck
+            if p.get("lang") and p["lang"] != edition:  # written for the other language's edition
+                continue
             title = p.get("title")  # a text, or one per language in a drafted profile
             names = [x for x in title.values() if isinstance(x, str)] if isinstance(title, dict) else [title or ""]  # every spelling it has
             if not any(flat(x) in ft for x in names):  # the edition prints one of them

@@ -627,7 +627,7 @@ def cover() -> Fig:
         f.text(cx[i], 457, key, size=12.5, weight=700, fill="ink", anchor="middle", box=room)
     f.label = ("offerowl. Your application, from the files you already have. " + "; ".join(f"{v} {' '.join(n)}" for v, n in tiles) + ". "
                + "; ".join(f"{k}: {v}" for k, v in rows) + f". {head} {' '.join(lede)} A run in four steps: "
-               + "; ".join(f"{i + 1}, {p.lower()}: {nm}, {t.lower()}, {ln.lower()}, {k.lower()}" for i, (p, nm, t, ln, k) in enumerate(stations)))
+               + "; ".join(f"{i + 1}, {p}: {nm}, {t}, {ln}, {k}" for i, (p, nm, t, ln, k) in enumerate(stations)))  # as printed: PDF, Word and PC keep their capitals
     return f
 
 

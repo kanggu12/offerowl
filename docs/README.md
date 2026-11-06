@@ -51,7 +51,7 @@ writes) and **Finished documents**.
 3. **Progress.** The middle column shows the agent's panel and the run's eleven steps: find the files, read them, sort the career
    facts, find the name and contact, read the posting, write the resume, make the English edition, draw the figures, make the PDFs,
    write interview scripts and save to the Desktop. **Stop** ends it after the step in progress; what was read by then waits in your
-   profile for you to confirm, and nothing is kept for you. Files dropped while a run goes wait for it and are read right after.
+   profile for you to confirm, and nothing is kept until you do. Files dropped while a run goes wait for it and are read right after.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-run.png">
@@ -106,8 +106,9 @@ worked out on your PC.
   edition, the PDFs on your Desktop and the first interview scripts.
 - **Application questions** are read, not typed. A posting that lists its 자기소개서 questions brings them in with it. For the rest,
   paste the form's questions as the form shows them, or give **From a screenshot or a file** a screenshot, a PDF or a saved page of
-  the form (a screenshot is read on your PC with OCR). Each question's limit is read beside it: "700자 이내", "최대 1,000자",
-  "300 words", or bytes, counted as half as many characters. A limit can be changed from a list under the question. **Write the answers** has the agent write each one from the facts that speak
+  the form (a screenshot is read on your PC: on Windows by its own OCR, elsewhere by Tesseract). Each question's limit is read beside it: "700자 이내", "최대 1,000자",
+  "300 words", and a limit in bytes counts as half that many characters. You can pick another limit from the list under the
+  question. **Write the answers** has the agent write each one from the facts that speak
   to that question, within its limit, and name the facts it used. Each answer is checked like every sentence: a number, name or tool its
   facts do not hold, your rules, and its length; one that fails is written once more, and what still fails shows its problems under it.
   Edit an answer in its box and it is checked again. **Copy all** puts them on the clipboard, **Save to the Desktop** writes them as one
@@ -127,17 +128,18 @@ slides' figures from each project's evidence; a figure that says what the eviden
 </picture>
 
 **Click any sentence** of the resume or the letter to see its evidence on the right: the source's own words, the project and the file.
-A resume sentence also has three buttons:
+A resume sentence also has these buttons:
 
 - **Edit**, or double-click the sentence to type over it where it stands: your words are checked at once. A number, tool or company the evidence
   does not hold, or "led" where it says "helped", marks the sentence.
 - **Regenerate from the evidence**: the agent writes new words from that evidence alone, and they are kept only if they pass the same
   checks.
-- **Lock**: Edit and Regenerate leave the sentence alone until you unlock it, and a new draft keeps its words.
+- **Shorter**, **Plainer**, **Result first**: one press rewrites the sentence that way from the same evidence, under the same checks.
+- **Lock**: Edit, Regenerate and the rewrite buttons leave the sentence alone until you unlock it, and a new draft keeps its words.
 
 A sentence with no evidence has a red wave under it. **Show the first one** takes you there, and the export waits until it is fixed.
 
-The inspector, which only Documents has, also holds **Fit** for the job in view, **Style** for your writing rules, the language, the page limit (up to six) and what tailoring makes,
+The inspector, which only Documents has, also holds **Fit** for the job in view, **Style** for your writing rules, the language, the page limit (two to seven pages) and what tailoring makes,
 **Theme** for the resume's form, the deck's look, their colour and the app's look, and **History**, where a click takes back that change and everything after it.
 
 <img alt="The theme tab of the inspector, with the resume's colours and the app's light, dark or automatic look" src="assets/guide-inspector-theme.png">
@@ -151,7 +153,7 @@ terms for coined ones, rules in your own words. It is checked when it comes in, 
 draft, every rewrite, the English edition, the answers to an application's questions and the document checks.
 
 After a change, **Make PDFs** typesets the resume and the deck again, and the cover letter when one is written. It asks no agent, so the letter stays as it
-is. It needs no job: with none in view you get a general edition of your resume and deck. **Typeset PDF** then shows the pages as they
+is. It needs no job: with none in view you get a general edition of your resume and deck, which keeps the resume text your profile already has and drafts only what is missing. **Typeset PDF** then shows the pages as they
 came out, and **Export to Desktop** copies the PDFs: only documents that passed their checks, byte for byte as checked, and each copy
 is read back (its pages, and a title and an author of its own, such as "한서윤 이력서", never a build name). **Word and text files on the
 Desktop too**, in the Style tab, adds the Word files and the resume in plain words (a one-column Word file and a text file, for a job

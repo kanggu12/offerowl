@@ -31,7 +31,7 @@ files.
   <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported" src="assets/diagram-sentence-light.svg">
 </picture>
 
-1. **Evidence.** `src/ingest.py` turns files into text (PDF, DOCX, PPTX, images through OCR) and asks the backend for fact
+1. **Evidence.** `src/ingest.py` turns files into text (PDF, DOCX, PPTX, images through Windows' own OCR or Tesseract; `apps/api/workspace.py` opens zip files and LinkedIn's data export into them) and asks the backend for fact
    candidates, each with a quote. A candidate whose quote is not in the source is dropped. A person keeps, edits or drops
    the rest, and only kept facts reach the profile.
 2. **Draft.** `src/write_resume.py`, `src/cover.py`, `src/interview/draft.py` and `src/figure_draft.py` ask for typed JSON
@@ -49,7 +49,7 @@ files.
 7. **Export.** The PDF and the DOCX. A sentence with no evidence blocks the export. "Lock when submitted" keeps exact copies
    with their hashes.
 
-A locked sentence keeps its words: Edit and Regenerate are refused until it is unlocked, and a new draft puts it back in its place.
+A locked sentence keeps its words: Edit, Regenerate and the rewrite buttons are refused until it is unlocked, and a new draft puts it back in its place.
 
 ## The modules
 

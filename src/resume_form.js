@@ -58,7 +58,7 @@ function build(profilePath, cfg = {}) {
   L.setTheme(cfg.theme || "navy");                                       // theme (OFFEROWL_THEME, OFFEROWL_THEME_FILE win)
   L.setLangKo(lang === "ko");
   // Names: the English edition puts the English name first, the Korean edition the Korean name
-  const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
+  const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en_ko || P.name_en || ""];   // name_en_ko: how the Korean edition writes the English name ("Han, Seoyun")
   // Footer: name and page number only (a document-kind word is not repeated on every page).
   // The Korean edition adds the English name after the Korean one; the English edition shows the English name alone.
   L.setFooterName(N1, lang === "ko" ? N2 || null : null);
@@ -263,7 +263,8 @@ function build(profilePath, cfg = {}) {
   // Motivation: the job's motivation first (it differs per application), else the profile's
   const motive = cfg.motivation || prof.motivation;
   if (motive) {
-    ch.push(sec(T.motivation, null, "MOTIVATION"));
+    const own = !cfg.motivation && prof.motivationTitle;                             // the person's own name for it, in a general edition
+    ch.push(sec(own ? prof.motivationTitle : T.motivation, null, own ? String(prof.motivationTitleEn || prof.motivationTitle).toUpperCase() : "MOTIVATION"));   // a job's motivation keeps the usual title
     [].concat(motive).forEach(b => ch.push(L.prose(b)));
   }
   };

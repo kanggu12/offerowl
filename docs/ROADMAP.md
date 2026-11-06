@@ -7,7 +7,7 @@ What is there, and what comes next. Plans change, and this page follows them. To
 
 | Area | State |
 |:---|:---|
-| Reading files, fact candidates with checked quotes, review | Works, with OCR for scanned files |
+| Reading files, fact candidates with checked quotes, review | Works, with zip files, LinkedIn's data export, and OCR for scanned files and screenshots (Windows' own OCR on Windows, Tesseract elsewhere) |
 | Resume in Korean and English, DOCX and PDF, and in plain words for job sites | Works; three forms, six colour sets |
 | Portfolio deck, 16:9, with a library of figures drawn from data | Works; two looks, six colour sets |
 | Cover letter from the posting's duties | Works |
@@ -33,7 +33,7 @@ What is there, and what comes next. Plans change, and this page follows them. To
 - The choice of flagship projects, and the story of the opening and the motivation, which are still the weakest parts of a draft.
 - Better recall for the interview audit, measured against answer keys from more than the one example job.
 - A graded set per task, with a score per backend shown in the app.
-- Reading a LinkedIn export, your GitHub repositories and web pages.
+- Reading your GitHub repositories and web pages.
 
 **Sharing**
 - A comment mode for a friend's notes on an edition.

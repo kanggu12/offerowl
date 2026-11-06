@@ -879,6 +879,50 @@ class Ledger(unittest.TestCase):
         self.assertIn("우수상", out.stdout, out.stderr[-500:])  # the table is read, not hidden by the empty list
 
 
+class OwnResumeText(unittest.TestCase):
+    """A profile that already holds its resume text: a run keeps it, an edition prints each language's own lines."""
+
+    def test_a_runs_general_edition_keeps_the_resume_text_the_profile_has(self):
+        env = os.environ.get("OFFEROWL_PANEL_AGENT")
+        os.environ["OFFEROWL_PANEL_AGENT"] = "standin"  # no real model
+        self.addCleanup(lambda: os.environ.pop("OFFEROWL_PANEL_AGENT", None) if env is None else os.environ.__setitem__("OFFEROWL_PANEL_AGENT", env))
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-own-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        c = Client(tmp / "data")
+        c.post("/api/v1/example", {"lang": "ko"})  # a complete profile: items, summary, competencies, about
+        c.wait("ingest", 60)
+        c.post("/api/v1/facts/keep-all", {})
+        before = json.dumps(c.api.tasks.facts.profile().get("competencies"), ensure_ascii=False)
+        got = c.api.tasks._write("-general", "ko")  # as a run calls it
+        from apps.api import drafts as D
+        draft, _ = D.load(c.api.tasks, "-general")
+        self.assertEqual(before, json.dumps((draft or c.api.tasks.facts.profile()).get("competencies"), ensure_ascii=False))  # the person's words, not new ones
+        self.assertIn(got["state"], ("done", "needs_agent"))
+
+    def test_an_edition_prints_its_own_languages_lines_and_carries_logo_files(self):
+        import subprocess
+        tile = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-logo-"))
+        self.addCleanup(shutil.rmtree, tile, True)
+        write_pdf(tile / "x.pdf", [[(72, 72, 12, "x")]])  # any file stands in for the picture: only its staging is tested here
+        prof = {"schema": "resume-profile/0.1", "person": {"name": "한서윤", "email": "a@example.com"},
+                "roles": [{"key": "alpha", "org": "알파페이", "logo": str(tile / "x.pdf"),
+                           "projects": [{"title": "한국어 항목", "summary": "한국어 문장", "lang": "ko"}, {"title": "English item", "summary": "An English line", "lang": "en"}]}],
+                "skills": [{"category": "Languages", "items": ["Go"], "lang": "ko"}, {"category": "Data", "items": ["SQL"], "lang": "en"}],
+                "sections": [{"title": "기타", "lang": "ko", "lines": [["자격", "", "2019"]]}, {"title": "Other", "lang": "en", "lines": [["Cert", "", "2019"]]}]}
+        f = tile / "p.json"
+        f.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
+        js = ("const L=require(process.argv[1]); for (const g of ['ko','en']) { const p=L.load(process.argv[2], g); "
+              "console.log(g, p.roles[0].projects.map(x=>x.title).join('|'), p.skills.map(x=>x.category).join('|'), p.sections.map(x=>x.title).join('|')); }")
+        out = subprocess.run(["node", "-e", js, str(ROOT / "src" / "profile_loader.js"), str(f)], capture_output=True, text=True).stdout
+        self.assertIn("ko 한국어 항목 Languages 기타", out)
+        self.assertIn("en English item Data Other", out)
+        import resume  # src/resume.py: a profile outside the repository is staged with its logo files
+        staged = json.loads((ROOT / resume.rel(str(f))).read_text(encoding="utf-8"))
+        self.addCleanup(lambda: [(ROOT / x).unlink(missing_ok=True) for x in (resume.rel(str(f)), staged["roles"][0]["logo"])])
+        self.assertTrue(staged["roles"][0]["logo"].startswith("output/_inputs/"))  # where the container sees it
+        self.assertTrue((ROOT / staged["roles"][0]["logo"]).is_file())
+
+
 class WindowsOcr(unittest.TestCase):
     """A picture on a Windows PC with no tesseract is read by the OCR engine Windows ships (src/ingest.py, apps/api/winocr.ps1)."""
 

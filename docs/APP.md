@@ -154,21 +154,24 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
   than the evidence ("led" where it says "helped"), marks the sentence.
 - **Regenerate from the evidence**: the agent writes new words from that evidence alone, and they are used only when
   they pass the same checks. The inspector says that the evidence is sent.
-- **Lock**: a locked sentence cannot be edited or regenerated until it is unlocked, and a new draft keeps its words.
+- **Shorter**, **Plainer**, **Result first**: one press rewrites the sentence in that direction from the same evidence; the new
+  words are kept only when they pass the same checks.
+- **Lock**: a locked sentence cannot be edited, regenerated or rewritten until it is unlocked, and a new draft keeps its words.
 - A sentence without evidence has a red wave under it, the toolbar counts it, a band offers "Show the first one", and
   the export and the lock are refused until it is fixed.
 
 ### Jobs
 
-- Paste a posting, or give its link (the page is fetched once and only its text is kept). Company and role are
-  optional: the posting's own words name it.
+- One box takes the posting's text or its link (the page is fetched once and only its text is kept). The company, the role
+  and any application questions the posting lists are read from it.
 - The fit, worked out on this PC by words with src/cover.py's plan: a score out of 100 on the highlighter, the
   counts of strong, weak and none, then each line of the posting with its rating, its section, the evidence that
   covers it (quote, project, file) and the tools it names that the profile never shows. The gaps are listed under it.
 - **Make this job's documents**: the run of Make for this job (no posting step): the resume written and ordered for it, the
   English edition, the figures, the cover letter, the PDFs on the Desktop and the first interview scripts. Each part shows its own state.
-- **Application questions** (`apps/api/answers.py`): the form's own questions with their limits (characters with spaces, or
-  words). Each answer is written by the agent from the kept facts ranked for that question (BM25) and the posting, with the facts
+- **Application questions** (`apps/api/answers.py`): the form's questions with their limits (characters with spaces, or
+  words), read from the posting, pasted as the form shows them, or read from a screenshot, a PDF or a saved page; a limit is
+  picked from a list. Each answer is written by the agent from the kept facts ranked for that question (BM25) and the posting, with the facts
   it used, then checked: length (over the limit, or under 60% of it), a number, name or tool the cited facts do not hold, the
   style pack. One that fails is written once more with the reasons; what still fails keeps its problems on screen. An edit is
   checked the same way. Copy one, copy all, or save them as one text file (never while one has a problem); a run for the job
@@ -202,7 +205,7 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
   without evidence).
 - **Fit**: the score, counts and gaps of the job in view, "See every line" and "Make this job's documents".
 - **Style**: the writing rules (Offerowl's own, or a style pack the person added), the document language, the page limit (two
-  to six), what tailoring makes (the cover letter, the PDFs) and whether the Desktop gets Word and text files too.
+  to seven), what tailoring makes (the cover letter, the PDFs) and whether the Desktop gets Word and text files too.
 - **Theme**: the resume's form (detailed, one column, tables), the deck's look (classic, light), the colour of both (navy, teal, grey, wine, forest, slate), and the
   app's light, dark or automatic look.
 - **History**: every change, newest first. A click undoes it and everything after it.

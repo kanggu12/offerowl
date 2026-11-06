@@ -165,12 +165,26 @@ def import_profile(doc: dict, material: str, name: str) -> tuple[dict, list[dict
     return base, cands  # the profile kept whole and its cards
 
 
+def clean_name(name: str, name_en: str = "") -> tuple:
+    """A name as a ledger may write it, '홍 길 동 (Gil-Dong Hong)', as the name and the English name a form shows: the Latin
+    name in brackets goes to the English name when there is none, and Hangul syllables spaced apart are joined
+    (src/profile_loader.js cleanName does the same for the documents)."""
+    n, en = str(name or "").strip(), str(name_en or "").strip()
+    m = re.match(r"^(.*?)\s*\(([A-Za-z][A-Za-z .,'-]+)\)$", n)  # 'Name (Latin Name)'
+    if m:
+        n, en = m.group(1).strip(), en or m.group(2).strip()
+    if re.fullmatch(r"[가-힣](\s[가-힣])+", n):  # '홍 길 동'
+        n = n.replace(" ", "")
+    return n, en
+
+
 def details_from(doc: dict) -> dict:
     """The person's own fields of an imported profile, for "Your details"."""
     p = doc.get("person") if isinstance(doc.get("person"), dict) else {}  # who
     s = doc.get("summary") if isinstance(doc.get("summary"), dict) else {}  # the summary
-    return {"name": text_of(p.get("name")), "name_en": text_of(p.get("name_en")), "email": text_of(p.get("email")),  # what 'Your details' starts from
-            "phone": text_of(p.get("phone")), "tagline": text_of(p.get("tagline")), "headline": text_of(s.get("headline")),
+    name, name_en = clean_name(text_of(p.get("name")), text_of(p.get("name_en")))  # as the documents print it
+    return {"name": name, "name_en": name_en, "email": text_of(p.get("email")),  # what 'Your details' starts from
+            "phone": text_of(p.get("phone")), "tagline": text_of(pick(p.get("tagline"))), "headline": text_of(pick(s.get("headline"))),   # the Korean side of a per-language value
             "intro": text_of(pick(s.get("intro")))}
 
 
@@ -251,7 +265,7 @@ def _remove(draft: dict, refs: list) -> None:
             r.update(title="", dept="", place="", start="", end="")  # only the company name is left
         else:
             draft["roles"].pop(ri)  # nothing left of it
-    draft["sections"] = [s for s in draft.get("sections") or [] if not isinstance(s, dict) or s.get("items") or s.get("body_md")]  # empty lists go, text bodies stay
+    draft["sections"] = [s for s in draft.get("sections") or [] if not isinstance(s, dict) or any(s.get(k) for k in ("items", "body_md", "lines", "rows", "groups"))]  # empty lists go; text bodies, dated lines, tables and groups of them stay
     draft["skills"] = [s for s in draft.get("skills") or [] if not isinstance(s, dict) or s.get("items")]  # empty groups go
 
 
@@ -299,9 +313,15 @@ def build_with_evidence(base: dict | None, cands: list, status: dict, edits: dic
     person, summ = draft["person"], draft["summary"]  # where the details go
     for k in ("name", "name_en", "email", "phone", "tagline"):  # the person's own fields
         if k in details:  # only fields the person set
-            person[k] = details[k]  # laid over the profile
+            if isinstance(person.get(k), dict):  # a per-language value: the Korean side; the English one stays
+                person[k] = {**person[k], "ko": details[k]}
+            else:
+                person[k] = details[k]  # laid over the profile
     if "headline" in details:  # an empty headline is a choice too
-        summ["headline"] = details["headline"]  # laid over the summary
+        if isinstance(summ.get("headline"), dict):  # a per-language headline: the Korean side; the English one stays
+            summ["headline"] = {**summ["headline"], "ko": details["headline"]}
+        else:
+            summ["headline"] = details["headline"]  # laid over the summary
     if "intro" in details:  # the introduction (Korean, or the only text), in the shape the profile already has
         if isinstance(summ.get("intro"), dict):  # a per-language introduction
             summ["intro"]["ko"] = details["intro"]  # the Korean text; an English one stays

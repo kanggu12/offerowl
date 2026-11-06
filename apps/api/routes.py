@@ -39,8 +39,8 @@ def theme_of(v) -> str:
 
 
 def pages_of(v) -> int:
-    """A page limit from a request: 1 to 6, three when unreadable."""
-    return max(1, min(int(v), 6)) if str(v or "").isdigit() else 3  # digits only
+    """A page limit from a request: 1 to 7, three when unreadable. A long career's English description runs to seven."""
+    return max(1, min(int(v), 7)) if str(v or "").isdigit() else 3  # digits only
 
 
 class Router:
@@ -228,7 +228,7 @@ class Router:
             jid = a.need_job(req)  # which job
             if (a.ws.job(jid) or {}).get("locked"):  # its submitted copies are frozen
                 raise ValueError("locked")  # a submitted application is not made again
-            return {"started": t.build(jid, lang_of(req.get("lang")), theme_of(req.get("theme")), pages_of(req.get("maxPages")),  # 1 to 6 pages
+            return {"started": t.build(jid, lang_of(req.get("lang")), theme_of(req.get("theme")), pages_of(req.get("maxPages")),  # 1 to 7 pages
                                        req.get("cover") is not False)}  # the letter too unless asked not to; the agent is not asked
         if path in ("/api/v1/jobs/export", "/api/v1/jobs/lock"):  # copy to the Desktop, or freeze what was submitted
             jid, lang = a.need_job(req), lang_of(req.get("lang"))  # which job and edition
