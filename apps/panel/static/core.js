@@ -62,6 +62,7 @@ const ICONS = {                                                                 
   desktop: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M9 20.5h6M12 17v3.5"/>',
   person: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
   chat: '<path d="M4.5 5.5h15v10h-9l-4.5 4v-4h-1.5z"/>',
+  motion: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
 };
 const debounce = (fn, ms) => { let tm = null; return (...a) => { clearTimeout(tm); tm = setTimeout(() => fn(...a), ms); }; };  // the last call wins
 function localStore(key, value) {                                                   // localStorage that may be blocked

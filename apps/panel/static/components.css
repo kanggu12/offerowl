@@ -69,7 +69,7 @@ a.btn.primary { color: var(--primary-ink); }
 .pill.bad { color: color-mix(in srgb, var(--red) 75%, var(--ink)); } .pill.bad::before { --lamp: var(--red); }         /* stopped */
 .pill.pc { color: color-mix(in srgb, var(--blue) 75%, var(--ink)); } .pill.pc::before { --lamp: var(--blue); }        /* stays here */
 .pill.ai { color: color-mix(in srgb, var(--orange) 75%, var(--ink)); } .pill.ai::before { --lamp: var(--orange); }    /* sent away */
-.pill.busy { color: var(--ink-2); } .pill.busy::before { --lamp: var(--ink-2); animation: lamp 1.2s var(--ease) infinite; }   /* working */
+.pill.busy { color: var(--ink-2); } .pill.busy::before { --lamp: var(--ink-2); animation: lamp 1.2s var(--ease) infinite; animation-delay: var(--ph, 0ms); }   /* working; the phase goes on through a redraw (motion.js) */
 .pill.off { color: var(--ink-2); }                                                    /* off: an unlit ring, its word still readable on the wash */
 @keyframes lamp { 50% { opacity: .25; } }
 
@@ -102,7 +102,7 @@ a.btn.primary { color: var(--primary-ink); }
 
 /* ---------------------------------------------------------------- choices of a few, and tabs */
 .seg { display: flex; flex-wrap: wrap; gap: 4px; }                                   /* each choice a key of its own */
-.seg button { flex: 1 1 auto; min-width: 0; min-height: 30px; padding: 1px 8px; border: 1px solid transparent; border-radius: var(--r-sm);
+.seg button { flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 1px 8px; border: 1px solid transparent; border-radius: var(--r-sm);
   background: var(--seg-bg); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 500; cursor: pointer; white-space: nowrap;
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .seg button:hover { color: var(--ink); background: var(--pane-hover); }
@@ -153,7 +153,7 @@ a.btn.primary { color: var(--primary-ink); }
 .fact dd.lit { display: inline-flex; align-items: center; gap: 6px; }                 /* a value with its own lamp */
 .lit::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; align-self: center; background: transparent; box-shadow: inset 0 0 0 1.5px var(--off); }
 .lit.ok::before { background: var(--green); box-shadow: 0 0 5px color-mix(in srgb, var(--green) 45%, transparent); }
-.lit.busy::before { background: var(--ink-2); animation: lamp 1.2s var(--ease) infinite; box-shadow: none; }
+.lit.busy::before { background: var(--ink-2); animation: lamp 1.2s var(--ease) infinite; animation-delay: var(--ph, 0ms); box-shadow: none; }
 .lit.bad::before { background: var(--red); box-shadow: none; }
 .lit.skip::before { box-shadow: inset 0 0 0 1.5px var(--rule-2); }
 .usage { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--pane-rule); font-variant-numeric: tabular-nums; }   /* the card's figures */
@@ -187,7 +187,7 @@ a.btn.primary { color: var(--primary-ink); }
 
 /* ---------------------------------------------------------------- the bar's lamps and their panel */
 .barpop { position: relative; }
-.barchip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 11px; border: 1px solid var(--pane-rule); border-radius: var(--r-pill);
+.barchip { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 11px; border: 1px solid var(--pane-rule); border-radius: var(--r-pill);
   background: var(--seg-bg); color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .barchip:hover { color: var(--ink); background: var(--pane-hover); }
 .barchip[aria-expanded="true"] { background: var(--seg-on); color: var(--ink); }
@@ -215,14 +215,25 @@ a.btn.primary { color: var(--primary-ink); }
 /* ---------------------------------------------------------------- documents as tiles with their first page */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin: 4px 0 2px; }
 .tile { display: grid; gap: 2px; align-content: start; padding: 8px; border-radius: 4px; border: 1px solid var(--pane-rule); background: var(--well-in);
-  text-decoration: none; color: var(--ink); text-align: left; cursor: pointer; transition: background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
-.tile:hover { background: var(--pane-hover); transform: translateY(-1px); }
+  text-decoration: none; color: var(--ink); text-align: left; cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), transform var(--t-mid) var(--ease), box-shadow var(--t-mid) var(--ease); }
+.tile:hover { background: var(--pane-hover); transform: translateY(-2px); box-shadow: var(--float); }   /* lifted toward the hand */
 .tile .thumb { display: grid; place-items: center; aspect-ratio: 210 / 148; overflow: hidden; border-radius: 2px; margin-bottom: 6px;   /* a page's top, or a slide */
   background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); color: var(--ink-3); }
 .tile .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .tile b { font-size: 13px; font-weight: 650; } .tile .sub { font-size: 11.5px; color: var(--ink-3); }
 .tile-iv .thumb { background: color-mix(in srgb, var(--blue) 14%, var(--well-in)); color: var(--blue); }
-.tiles.ghost .tile { cursor: default; } .tiles.ghost .tile:hover { transform: none; background: var(--well-in); }   /* what will come out: quiet, but readable */
+/* the run's documents: a row per language, a column per document, so each lines up with its pair; the scripts on a row across */
+.tiles.matrix { grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); }
+.tiles.matrix .tile.gap { visibility: hidden; }
+.tiles.matrix .tile-iv { grid-column: 1 / -1; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.tiles.matrix .tile-iv .thumb { aspect-ratio: 1; margin: 0; width: 44px; }
+.tiles.matrix .tile-iv .iv-words { display: grid; gap: 1px; min-width: 0; }
+.tiles.matrix .tile-iv > svg { color: var(--ink-3); }
+/* what will come out, before the first run: four in a row, two by two where the column is narrow */
+.tiles.ghost { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container flowcard (max-width: 400px) { .tiles.ghost { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tiles.ghost .tile { cursor: default; } .tiles.ghost .tile:hover { transform: none; box-shadow: none; background: var(--well-in); }   /* what will come out: quiet, but readable */
 .tiles.ghost .thumb { background: var(--pane-on); box-shadow: none; }
 .tiles.ghost b { color: var(--ink-2); font-weight: 600; }
 
@@ -272,6 +283,8 @@ a.btn.primary { color: var(--primary-ink); }
 .drop { display: grid; place-items: center; gap: 10px; padding: 26px 20px; border: 1.5px dashed var(--rule-2); border-radius: 3px;
   background: var(--well-in); text-align: center; transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
 .drop.over { border-color: var(--blue); background: var(--blue-soft); }               /* a file is held over it */
+.drop > svg { transition: transform var(--t-mid) var(--ease), color var(--t-mid) var(--ease); }
+.drop.over > svg { transform: translateY(-4px); color: var(--blue); }                /* the arrow reaches up for it */
 .drop strong { font-size: var(--fs-lg); }
 .drop svg.big { width: 34px; height: 34px; color: var(--ink-3); }
 
@@ -289,6 +302,9 @@ a.btn.primary { color: var(--primary-ink); }
 .band.ai { background: var(--orange-soft); border-color: color-mix(in srgb, var(--orange) 30%, transparent); }
 .band.ok { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
 .band p { flex: 1 1 220px; }
+
+/* the room a taller card in the same row leaves, so a card's foot line sits on its foot (make.js) */
+.fill { flex: 1 1 auto; min-height: 0; }
 
 /* lists that read as a notebook: a line between items */
 .rows > * + * { border-top: 1px solid var(--pane-rule); }

@@ -13,3 +13,17 @@ function applyTheme(choice) {                                                   
 }
 applyTheme();                                                                       // now, before anything draws
 AUTO_THEME.addEventListener?.("change", () => { if (themePicked() === "auto") applyTheme("auto"); });  // the system turned over
+// Motion, before the first paint too: on unless the menu turned it off. "auto" follows the system's request for less;
+// it is not the default, because a system set that way would hide every motion the panel has (Sidenote learned this).
+const LESS_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");          // the system's request
+function motionPicked() {                                                           // on, auto or off, as this browser chose
+  try { const m = localStorage.getItem("offerowl-motion"); return m === "off" || m === "auto" ? m : "on"; }
+  catch (_) { return "on"; }                                                        // storage blocked: on
+}
+function applyMotion(choice) {                                                      // write it on <html>
+  const m = choice || motionPicked();                                               // the choice
+  document.documentElement.dataset.motion = m === "off" || (m === "auto" && LESS_MOTION.matches) ? "off" : "on";   // resolved
+  document.documentElement.dataset.motionChoice = m;                                // what the menu shows as picked
+}
+applyMotion();                                                                      // now, before anything draws
+LESS_MOTION.addEventListener?.("change", () => applyMotion());                      // the system changed while open

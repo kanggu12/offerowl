@@ -295,7 +295,7 @@ CATALOGS.ko = {
   "Your AI agent reads and writes": "AI 에이전트가 읽고 씁니다",
   "Your documents": "나온 서류",
   "{n} facts kept, each with the words of its file": "사실 {n}개, 저마다 파일의 원문과 함께",
-  "{n} files": "파일 {n}개", "{n} filled": "{n}칸 채움", "{n} scripts": "대본 {n}개",
+  "Motion": "움직임", "On": "켜 둠", "While it is off, only an Offerowl profile file is read. Turn it on to read your other files and write.": "꺼 둔 동안은 Offerowl 프로필 파일만 읽습니다. 켜면 다른 파일도 읽고 서류를 씁니다.", "{n} files": "파일 {n}개", "{n} filled": "{n}칸 채움", "{n} scripts": "대본 {n}개",
   "It did not start. Try again.": "시작하지 못했습니다. 다시 해 주세요.", "Needs the resume first": "이력서를 먼저 써야 함", "Not written": "쓰지 않음",
   "The link did not open": "링크를 열지 못함", "The posting is too short": "공고가 너무 짧음", "Stopped. What was read waits in your profile.": "멈췄습니다. 읽은 내용은 프로필에서 확인을 기다립니다.",
   "{n} files on your Desktop": "바탕화면에 {n}개",

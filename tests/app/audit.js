@@ -170,6 +170,19 @@
       else if (Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) > 1.5) out.align.push({ what: "keys off each other's middle", a: desc(ea), b: desc(eb) });
     }
   }
+  // align: Make's columns side by side hold their head and cards in the same rows (a subgrid that stopped working shows here)
+  for (const flow of document.querySelectorAll(".flow")) {
+    const cols = [...flow.children].filter((c) => visible(c)).map((c) => [c, c.getBoundingClientRect()]);
+    const side = cols.filter(([, r]) => Math.abs(r.top - cols[0][1].top) <= 1.5);  // the columns that stand side by side on the first row
+    if (side.length < 2) continue;
+    for (let k = 0; k < 3; k++) {                                                   // the head, then each card
+      const items = side.map(([c]) => c.children[k]).filter((e) => e && visible(e)).map((e) => [e, e.getBoundingClientRect()]);
+      if (items.length < 2) continue;
+      const tops = items.map(([, r]) => r.top), feet = items.map(([, r]) => r.bottom);
+      if (Math.max(...tops) - Math.min(...tops) > 1.5 || Math.max(...feet) - Math.min(...feet) > 1.5)
+        out.align.push({ what: "Make's columns out of their rows", row: k, px: Math.round(Math.max(Math.max(...tops) - Math.min(...tops), Math.max(...feet) - Math.min(...feet))), a: desc(items[0][0]) });
+    }
+  }
   // align: cards of one kind that share a row end together
   for (const sel of [".flow-col > .card", ".tiles > .tile", ".board > .col", ".qboard > .qcol", ".scripts > .script", ".jobgrid > .jobcard", ".parts > *", ".board .tcard"]) {
     const rs = [...document.querySelectorAll(sel)].filter(visible).map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height > 0);

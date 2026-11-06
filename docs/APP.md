@@ -212,15 +212,26 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
 ## The design system
 
 `apps/panel/static/tokens.css` holds the design tokens for both looks: the dotted desk, opaque paper for
-everything that is read, glass for status, neumorphic keys (raised, pressed when held), the red margin, the
-highlighter, the ribbon on what is open, Pretendard. Colour carries meaning only, as in docs/VISUALS.md: blue stays on
-this PC, orange is sent to the agent, yellow is the evidence, red is stopped by a check (and the margin), green is
-ready or done. `components.css` builds the parts from them: keys, lamps (a dot and a word), toggles, chips,
+everything that is read, glass for status, neumorphic keys (raised, pressed when held), the highlighter, the amber
+bookmark on what is open, Pretendard. Colour carries meaning only, as in docs/VISUALS.md: blue stays on this PC,
+orange is sent to the agent, yellow is the evidence, red is stopped by a check, green is ready or done. `components.css` builds the parts from them: keys, lamps (a dot and a word), toggles, chips,
 segmented choices, tabs, fields, glass cards, paper, the note box, the drop zone, the ribbon, the number on a
 highlighter stroke, bands and the toast. There are no coloured stripes on card edges, no icon tiles before titles and
 no cards inside cards; the few icons sit on keys that also have a label.
 
-- Motion is short and calm, and none when the system asks for less.
+- Rows and columns line up. Keys, fields, menus and segmented choices are one height (34 pixels; 28 for the small
+  keys inside cards) and share a middle when they stand in one line. Cards that share a row end together: Make's three
+  columns take the rows of one grid (CSS subgrid), so the cards of a row start and end at the same lines, and a card's
+  foot line (its figures, its keys) sits on its foot. The run's documents stand a row per language and a column per
+  document. The tracker's stages, the interview board's columns and its script cards do the same. The layout audit
+  measures it (`align` in tests/app/audit.js).
+- Motion (`motion.js`) says what changed, once: a view's cards rise in turn as it opens, a finished step's lamp lights
+  with a little weight, the run's bar goes on to its new length, a run's documents rise tile by tile, the agent's
+  figures count to their values and its call bars stand up, a switch's knob travels, the open job's bookmark drops, a
+  menu opens. Nothing moves at rest, and nothing loops but a lamp at work, whose pulse goes on through a redraw. The
+  page draws itself again on every poll, so each motion is played with the Web Animations API after a draw, and only
+  when what it shows is new. Motion is on by default; the menu's Motion turns it off, or **Auto** follows the system's
+  request for less.
 - Everything works with the keyboard: Tab order follows the page, arrows move between the inspector's tabs, Enter or
   Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+5 open the views, Ctrl+Z undoes.
 - Screen readers get names for the panes, the tabs, every key with an icon, the lamps and the state of each sentence;

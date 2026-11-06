@@ -24,7 +24,7 @@
   /* space and shape: sheets and cards have square corners, keys a small round, lamps a full one */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px;
   --r-sm: 5px; --r-md: 5px; --r-lg: 2px; --r-xl: 2px; --r-pill: 999px;
-  /* motion: calm, short, and none for people who ask for less */
+  /* motion: calm and short; the menu's Motion turns it off (theme.js, motion.js) */
   --ease: cubic-bezier(.22, .61, .36, 1); --t-fast: 120ms; --t-mid: 200ms; --t-slow: 320ms;
   /* layout: the page's width, the bar, the rail of cards and the sheet's margin column */
   --page-w: 1560px; --pad-x: 40px; --bar-h: 55px; --mg-w: 112px; --insp-w: 380px;
@@ -35,7 +35,10 @@
   --switch-on: linear-gradient(rgba(0, 0, 0, .16), rgba(255, 255, 255, .08)), #1a8a5a;
   --switch-on-ring: inset 0 1px 2px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(120, 240, 190, .4), 0 0 8px -2px rgba(46, 182, 125, .6);
 }
-@media (prefers-reduced-motion: reduce) { :root { --t-fast: 0ms; --t-mid: 0ms; --t-slow: 0ms; } }
+/* Motion off, by the menu's choice (theme.js sets data-motion before the first paint). On by default: a system set to less
+   motion would otherwise hide every motion of the panel; the menu's Auto follows it. None at all when off, not a short one */
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 
 /* ---------------------------------------------------------------- light */
 :root, :root[data-theme="light"] {

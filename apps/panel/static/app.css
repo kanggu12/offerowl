@@ -12,13 +12,13 @@
 .brand img { height: 28px; width: auto; display: block; }
 .brand .logo-dark { display: none; } :root[data-theme="dark"] .brand .logo-light { display: none; } :root[data-theme="dark"] .brand .logo-dark { display: block; }
 .views { display: flex; align-items: center; gap: 2px; min-width: 0; }               /* the views, as one choice of keys */
-.views button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; border: 1px solid transparent; border-radius: var(--r-sm);
+.views button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 11px; border: 1px solid transparent; border-radius: var(--r-sm);
   background: transparent; color: var(--ink-2); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .views button:hover { background: var(--pane-hover); color: var(--ink); }
 .views button[aria-current="page"] { background: var(--seg-on); border-color: var(--seg-on-line); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
 .jobpick { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
-.jobpick select { min-width: 0; max-width: 300px; min-height: 32px; padding: 0 28px 0 10px; border-radius: var(--r-sm); border: 1px solid var(--pane-rule);
+.jobpick select { min-width: 0; max-width: 300px; min-height: 34px; padding: 0 28px 0 10px; border-radius: var(--r-sm); border: 1px solid var(--pane-rule);
   background: var(--field); font-weight: 600; font-size: var(--fs-sm); }
 .grow { flex: 1; }
 .saved { font-size: var(--fs-xs); font-weight: 650; color: var(--ink-3); opacity: 0; transition: opacity var(--t-mid) var(--ease); }
@@ -32,7 +32,10 @@
 .stage:focus { outline: none; }                                                      /* focus moves here on a view change; no ring around the page */
 .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }   /* the profile: details and files, then the facts */
 .split-side { display: grid; gap: 16px; min-width: 0; }
-@media (min-width: 1500px) { .split { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); } }   /* side by side on a wide screen */
+@media (min-width: 1500px) {                                                         /* side by side on a wide screen */
+  .split { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
+  .split-side { position: sticky; top: calc(var(--bar-h) + 16px); }                  /* your details stay in view beside a long list of facts */
+}
 .side { position: sticky; top: calc(var(--bar-h) + 22px); min-width: 0; max-height: calc(100vh - var(--bar-h) - 44px); overflow: auto; scrollbar-width: thin; }
 .viewhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .viewhead h1 { font-size: var(--fs-xl); }
@@ -51,12 +54,13 @@
     -webkit-backdrop-filter: none; backdrop-filter: none; transform: translateX(105%); visibility: hidden; transition: transform var(--t-mid) var(--ease); }
   .insp.open { transform: none; visibility: visible; }
   .insp-close, .insp-toggle { display: inline-flex; }
-  .scrim.open { display: block; position: fixed; inset: var(--bar-h) 0 0 0; z-index: 34; background: rgba(0, 0, 0, .18); }
+  .scrim.open { display: block; position: fixed; inset: var(--bar-h) 0 0 0; z-index: 34; background: rgba(0, 0, 0, .18); animation: scrim-in var(--t-mid) var(--ease); }
 }
 @media (max-width: 860px) {                                                          /* a phone: the views on a row of their own */
   :root { --bar-h: 96px; --pad-x: 12px; }
   .bar-in { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding-top: 8px; padding-bottom: 6px; row-gap: 6px; }
-  .views { order: 5; width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .views { order: 5; width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; scroll-snap-type: x proximity; scroll-behavior: smooth; }
+  .views button { scroll-snap-align: center; }                                        /* the row of views comes to rest on a view */
   .views button { padding: 0 9px; font-size: var(--fs-sm); }
   .jobpick, .saved, .barchip-w { display: none; }
   .barchip { padding: 0 10px; }
@@ -66,9 +70,18 @@
   .scrim.open { inset: 0; }
 }
 
+@keyframes scrim-in { from { opacity: 0; } }                                        /* the shade behind a drawer fades in */
+
 /* ---------------------------------------------------------------- making: add your files, the progress, the finished documents */
-.flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 26px; align-items: start; }
-.flow-col { position: relative; display: grid; gap: 14px; min-width: 0; align-content: start; }
+/* Three columns whose cards line up row by row: each column's head and two cards take the rows of one grid (subgrid), so
+   the cards of a row start and end together, and a card's foot line sits on its foot (.fill) */
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 26px; row-gap: 14px; }
+.flow-col { position: relative; display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 14px; min-width: 0; }   /* never a container: containment would end the subgrid */
+.flow-col > .card { display: flex; flex-direction: column; container: flowcard / inline-size; }   /* a card fills its row, and lays out by its own width */
+.flow-col > .card > .src { flex: 1 1 auto; display: flex; flex-direction: column; }  /* a card of controls, too */
+.flow-col > .agentcard .usage { flex: 1 1 auto; display: flex; flex-direction: column; }   /* in a tall row the day's call bars grow into the room */
+.flow-col > .agentcard .callbars { flex: 1 1 auto; height: auto; min-height: 34px; max-height: 160px; }
+.flow-col > .agentcard .usage-sub { margin-top: auto; }                              /* the note stays on the card's foot */
 .flow-col + .flow-col::before { content: ""; position: absolute; left: -20px; top: 13px; width: 12px; height: 12px;   /* the flow's arrow between two columns */
   border-top: 2px solid var(--rule-2); border-right: 2px solid var(--rule-2); transform: rotate(45deg); }
 .colhead { display: flex; align-items: center; gap: 10px; min-height: 38px; }
@@ -197,7 +210,9 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 
 /* ---------------------------------------------------------------- jobs */
 .jobgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.jobcard { position: relative; padding: 14px 16px; display: grid; gap: 8px; cursor: pointer; text-align: left; border: 1px solid var(--pane-line); }
+.jobcard { position: relative; padding: 14px 16px; display: grid; gap: 8px; align-content: start; cursor: pointer; text-align: left; border: 1px solid var(--pane-line);
+  transition: transform var(--t-mid) var(--ease), box-shadow var(--t-mid) var(--ease); }
+.jobcard:hover { transform: translateY(-2px); }                                       /* lifted toward the hand */
 .jobcard[aria-current="true"] { box-shadow: var(--press), var(--float); }
 .jobcard .co { font-weight: 750; font-size: var(--fs-lg); } .jobcard .ro { font-size: var(--fs-sm); color: var(--ink-2); }
 .fitrow { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
@@ -213,12 +228,13 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .part { padding: 10px 12px; display: grid; gap: 6px; } .part b { font-size: var(--fs-sm); }
 
 /* ---------------------------------------------------------------- interview */
-.qboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; align-items: start; }
-.qcol { padding: 12px 14px; display: grid; gap: 8px; }
+.qboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }   /* the columns of a row end together */
+.qcol { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.qcol > .hint { margin-top: auto; }                                                  /* "and N more" on the column's foot */
 .qcol ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .qcol li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; font-size: var(--fs-sm); align-items: baseline; }
-.scripts { column-width: 440px; column-gap: 14px; }                                  /* columns that fill down: cards of different heights leave no holes */
-.script { padding: 16px 18px; display: grid; gap: 10px; break-inside: avoid; margin-bottom: 14px; }
+.scripts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 14px; }   /* rows and columns: the cards of a row end together */
+.script { padding: 16px 18px; display: grid; gap: 10px; align-content: start; }
 .script .t-en { font-weight: 750; font-size: var(--fs-lg); } .script .t-ko { font-size: var(--fs-sm); color: var(--ink-3); }
 .script .key { font-size: var(--fs-sm); } .script .key b { color: var(--ink-2); }
 .turn { display: grid; gap: 2px; } .turn .en { font-size: var(--fs-md); } .turn .ko { font-size: var(--fs-sm); color: var(--ink-3); }
@@ -227,10 +243,11 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .turn .th { display: block; }                                                         /* ' // ' ends a thought: each one on its own line */
 
 /* ---------------------------------------------------------------- tracker */
-.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }   /* the four stages end together */
 .col { padding: 12px; display: grid; gap: 10px; min-height: 120px; align-content: start; }
 .col.over { outline: 2px dashed var(--blue); outline-offset: -4px; }
-.tcard { padding: 12px; display: grid; gap: 6px; cursor: grab; }
+.tcard { padding: 12px; display: grid; gap: 6px; cursor: grab; transition: transform var(--t-mid) var(--ease), box-shadow var(--t-mid) var(--ease); }
+.tcard:hover { transform: translateY(-2px); box-shadow: var(--float); }               /* picked up, almost */
 .tcard .co { font-weight: 700; } .tcard .when { font-size: var(--fs-xs); color: var(--ink-3); }
 .timeline { display: grid; gap: 0; padding: 6px 18px; }
 .tl { display: grid; grid-template-columns: 110px 16px minmax(0, 1fr); gap: 10px; padding: 10px 0; align-items: baseline; }
@@ -252,7 +269,8 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
   .tl { grid-template-columns: 92px 14px minmax(0, 1fr); }
   /* the page reflows to the phone's width: the same document, read rather than laid out */
   .pagewrap { grid-template-columns: minmax(0, 1fr); } .marginal { display: none; }
-  .sheet { width: auto; min-height: 0; padding: 20px 16px; zoom: 1; }
+  .sheet { width: auto; min-height: 0; padding: 20px 16px 44px; zoom: 1; }   /* room at the foot for the page's number */
+  .sheet .pno { bottom: 16px; right: 16px; }
   .r-head { grid-template-columns: 1fr; } .r-cards, .r-hls { grid-template-columns: 1fr; }
   .r-table { font-size: 10.5px; }
 }

@@ -216,7 +216,9 @@ added, so keep it as you would the files themselves, and restore only one you ma
 
 The panel runs from a phone to a 2560-pixel screen. Make's three columns become two below 1280 pixels and one on a phone, the inspector
 becomes a drawer below 1100, and on a phone the views take a row of their own under the wordmark. It works with a keyboard and a screen
-reader, in Korean and English, light and dark.
+reader, in Korean and English, light and dark. The gear menu picks the theme, the language and **Motion**: what changes moves
+once (a view's cards rise in turn, a finished step lights, the documents arrive tile by tile, the figures count up), and
+nothing moves at rest. It is on by default; **Off** stops it, and **Auto** follows your system's setting for less motion.
 
 <img alt="Make on a phone: the views on a row under the wordmark, and the place to drop files" src="assets/guide-phone.png" width="280">
 

@@ -61,10 +61,15 @@ function drawMenu() {                                                           
   const themeNow = document.documentElement.dataset.themeChoice || "auto";          // the theme's choice
   const pickTheme = (c) => { try { if (c === "auto") localStorage.removeItem("offerowl-theme"); else localStorage.setItem("offerowl-theme", c); } catch (_) { /* blocked */ } applyTheme(c); redrawAll(); };
   const langNow = langPicked();                                                     // the language's choice
+  const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
+  const pickMotion = (m) => { try { localStorage.setItem("offerowl-motion", m); } catch (_) { /* blocked */ } applyMotion(m); redrawAll(); };
   return h("div", { class: "menu", id: "menu", role: "dialog", "aria-label": t("Settings") },
     h("h3", {}, icon("sun"), t("Theme")),
     h("div", { class: "seg" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, w]) =>
       h("button", { type: "button", "aria-pressed": themeNow === k ? "true" : "false", onclick: () => pickTheme(k), text: t(w) }))),
+    h("h3", {}, icon("motion"), t("Motion")),
+    h("div", { class: "seg", id: "motion-seg" }, [["on", "On"], ["auto", "Auto"], ["off", "Off"]].map(([k, w]) =>   // on by default; auto follows the system
+      h("button", { type: "button", "aria-pressed": motionNow === k ? "true" : "false", onclick: () => pickMotion(k), text: t(w) }))),
     h("h3", {}, icon("globe"), t("Language")),
     h("div", { class: "seg" }, [["auto", "Auto"], ["ko", "한국어"], ["en", "English"]].map(([k, w]) =>
       h("button", { type: "button", lang: k === "auto" ? null : k, "aria-pressed": langNow === k ? "true" : "false",
@@ -109,7 +114,8 @@ function agentPanel() {                                                         
   const who = a.state === "ready" ? h("div", { class: "who-box" }, h("span", { class: "ava", "aria-hidden": "true", text: (a.email || name).trim().charAt(0).toUpperCase() }),
     h("span", { class: "mail", text: a.email || t("This PC's sign-in") }), h("span", { class: "how", text: [a.plan, a.backend === "codex" ? "Codex CLI" : a.backend === "openai-compat" ? t("Local model") : "Claude Code CLI"].filter(Boolean).join(" · ") })) : null;
   const help = a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code."), " ",
-    h("a", { href: "https://code.claude.com/docs/en/setup", target: "_blank", rel: "noopener", text: t("How to get Claude Code") })) : null;
+    h("a", { href: "https://code.claude.com/docs/en/setup", target: "_blank", rel: "noopener", text: t("How to get Claude Code") }))
+    : !on && a.state !== "signed_out" ? h("p", { class: "usage-none", style: "margin-top:8px", text: t("While it is off, only an Offerowl profile file is read. Turn it on to read your other files and write.") }) : null;   // what off means, in one line
   const jobs = h("div", { class: "agent-jobs" }, facts([[t("Reads"), t("the files you add")], [t("Writes"), t("every document")], [t("Sends"), t("file text and postings")]], true));   // what it takes on and what leaves the PC
   const bars = (c.recent || []).length ? h("div", { class: "callbars", role: "img", "aria-label": t("How long the last requests took") },
     (c.recent || []).map((s) => h("i", { style: `height:${Math.max(8, Math.min(100, Math.round((100 * s) / Math.max(...c.recent, 1))))}%`, title: `${s} s` }))) : null;
@@ -126,7 +132,8 @@ function agentPanel() {                                                         
       h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),
       who, help,
       a.state === "ready" ? facts([[t("Model"), c.model || t("Its default")]], true) : null,
-      a.state === "ready" ? jobs : null,
+      jobs,                                                                         // what it takes on and what leaves the PC, in every state: the card says it before it is turned on
+      c.calls ? null : h("div", { class: "fill", "aria-hidden": "true" }),                    // with no figures yet, the line sits on the card's foot (with figures, their bars grow instead)
       usage));
 }
 function clock(sec) { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }  // minutes:seconds
@@ -156,6 +163,7 @@ function drawPane(el, name, fn) {                                               
   const scroll = el.scrollTop;                                                      // where a scrolling pane was
   fn(el);                                                                           // drawn
   el._key = key;                                                                    // remembered
+  afterDraw(el, name);                                                              // what is new in it moves, once (motion.js)
   el.scrollTop = scroll;                                                            // the pane stays where it was
   if (focus) restoreFocus(el, focus);                                               // the keyboard stays where it was
 }

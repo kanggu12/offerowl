@@ -39,6 +39,9 @@ THEMES = ("light", "dark")  # both looks are measured
 LANGS = ("ko", "en")  # both languages are measured
 NAMES = [SAMPLE.name, NOTES.name]  # the person's own file names, allowed on screen
 KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast", "align")  # what the audit counts
+# the page's motion (apps/panel/static/motion.js) ends before anything is measured: cards that rise in turn are not yet in place
+SETTLED = ("() => Promise.race([Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)"
+           ".map((a) => a.finished.catch(() => null))), new Promise((ok) => setTimeout(ok, 3000))])")
 
 
 def free_port() -> int:
@@ -68,6 +71,7 @@ PLANTED = """<!doctype html><meta charset=utf-8><body style="margin:0;font:13px 
 <p style="color:#bbbbbb">pale grey words on white</p>
 <div style="display:flex;gap:8px;align-items:flex-start"><button style="height:30px">one</button><button style="height:40px">two</button></div>
 <div class="tiles" style="display:grid;grid-template-columns:1fr 1fr;align-items:start"><div class="tile" style="height:50px">a</div><div class="tile" style="height:80px">b</div></div>
+<div class="flow" style="display:grid;grid-template-columns:1fr 1fr;align-items:start"><div><div style="height:20px">h</div><div style="height:40px">a</div></div><div><div style="height:60px">h</div><div style="height:40px">b</div></div></div>
 <div style="position:fixed;left:0;right:0;bottom:0;height:40px;background:#fff">a bar at the foot</div></body>"""  # one defect of each kind, and a bar that must not count
 
 
@@ -118,6 +122,7 @@ class Walk:
                     if scroll:  # a part of the page to bring into view
                         self.page.evaluate("(s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: 'start' }); }", scroll)
                         self.page.wait_for_timeout(150)  # the scroll lands
+                    self.page.evaluate(SETTLED)  # what moves has come to rest
                     found = self.page.evaluate(AUDIT, NAMES)  # the in-page measure
                     file = self.out / f"{self.n:02d}_{name}_{lang}_{theme}_{w}x{h}.png"  # numbered, so the files sort in walk order
                     self.page.screenshot(path=str(file))  # kept for the eye's check
@@ -236,9 +241,9 @@ def main() -> int:  # 0 only when nothing was found
             w.wait("S.jobs.length === 1 && S.tasks['analyze:' + S.job] && S.tasks['analyze:' + S.job].state === 'done'")  # ordered by the words
             w.wait("fitOf(S.job) !== null")  # the fit arrived
             w.shoot("jobs_fit")  # the fit line by line
-            page.click("button:has-text('셋 다 맞추기')"); w.settle()  # Tailor all three
-            w.wait("S.tasks['tailor:' + S.job] && S.tasks['tailor:' + S.job].state !== 'running'", 120)  # done (the letter needs the agent)
-            w.settle(600); w.shoot("jobs_tailored")  # the three parts' states
+            page.click("[data-act=job-make]"); w.settle()  # the job's documents, by one run followed on Make
+            w.wait("S.tasks.autopilot && S.tasks.autopilot.state !== 'running'", 300)  # it ends (the writing needs the agent)
+            page.evaluate("go('jobs')"); w.settle(600); w.shoot("jobs_tailored")  # the three parts' states
             page.evaluate("UI.doc = 'resume'; go('documents')"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")  # the resume for the job
             w.shoot("documents_for_job")  # ordered for the job
             page.evaluate("UI.doc = 'cover'; render()"); w.settle(800)  # the cover letter's tab
@@ -288,7 +293,10 @@ def main() -> int:  # 0 only when nothing was found
             w.api("/api/v1/agent/refresh", {})  # looked up now
             w.wait("S.agent.state === 'ready'", 30)  # signed in
             page.evaluate("go('profile')"); w.settle()  # the profile
-            page.set_input_files("#filepick", str(NOTES))  # notes for the agent to read
+            mid = page.evaluate("""async (text) => { const r = await fetch('/api/v1/materials', { method: 'POST', body: new Blob([text]),
+                headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent('notes_ko.txt') } }); return (await r.json()).material.id; }""",
+                                NOTES.read_text(encoding="utf-8"))  # notes for the agent to read, sent as the page sends a file
+            w.api("/api/v1/materials/read", {"ids": [mid]})  # read alone: a whole run (the file picker's) would take the example out first, and the walk goes on with it
             w.wait("S.tasks.ingest && S.tasks.ingest.state === 'done' && S.materials.length === 2", 60)  # both materials read
             page.evaluate("UI.filter = 'todo'; render()"); w.settle()  # the new facts to confirm
             w.shoot("agent_on_notes_read")  # facts the agent found, the card ready

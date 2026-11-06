@@ -166,7 +166,7 @@ function jobDetail(j) {                                                         
       h("div", { class: "parts" }, partView("resume", "Resume"), partView("cover", "Cover letter"), partView("interview", "Interview kit")),
       busy ? h("p", { class: "hint", role: "status", text: t(STEP_WORDS[tk.step] || "Working") }) : null,
       h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
-        h("button", { class: "btn primary", disabled: busy || j.locked || task("autopilot").state === "running" || null, onclick: () => makeForJob(j.id),
+        h("button", { class: "btn primary", "data-act": "job-make", disabled: busy || j.locked || task("autopilot").state === "running" || null, onclick: () => makeForJob(j.id),
           text: task("autopilot").state === "running" ? t("A run is going") : t("Make this job's documents") }),
         tk.state === "done" ? [h("button", { class: "btn", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("Open the resume") }),
           h("button", { class: "btn", onclick: () => go("interview"), text: t("Open the interview") })] : null),
