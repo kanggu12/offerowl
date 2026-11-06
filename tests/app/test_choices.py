@@ -329,6 +329,29 @@ class DesktopDataFolderTests(unittest.TestCase):
         self.assertTrue(pathlib.Path(env["OFFEROWL_DATA_DIR"]).is_absolute())  # never relative to the server's working folder
         self.assertEqual(str(data), env["OFFEROWL_DATA_DIR"])  # the same folder the app's logs use
 
+    def test_quitting_stops_the_server_and_what_it_started(self):
+        """A one-file build's server is a launcher with the server under it: quitting must stop both, so no orphan holds the port."""
+        if sys.platform == "win32":  # taskkill /T takes the tree there
+            self.skipTest("Windows ends the whole tree with taskkill")
+        spec = importlib.util.spec_from_file_location("offerowl_desktop_app3", ROOT / "apps" / "desktop" / "app.py")  # the app's module, not started
+        app = importlib.util.module_from_spec(spec)  # its namespace
+        spec.loader.exec_module(app)  # loaded
+        with tempfile.TemporaryDirectory() as tmp:
+            pidfile = pathlib.Path(tmp) / "inner.pid"  # where the inner process says who it is
+            # the launcher ignores SIGTERM and starts an inner server that ignores it too, as a stuck one-file child would
+            script = f"trap '' TERM; sh -c 'trap \"\" TERM; echo $$ > {pidfile}; while true; do sleep 1; done' & wait"
+            child = app.Child("server", ["sh", "-c", script], dict(os.environ), app.CappedLog(pathlib.Path(tmp) / "c.log"))
+            child.start()  # in a session of its own, as the app starts it
+            for _ in range(50):  # the inner process has written its pid
+                if pidfile.is_file() and pidfile.read_text().strip():
+                    break
+                time.sleep(0.1)
+            inner = int(pidfile.read_text().strip())  # the server under the launcher
+            child.stop(timeout=1)  # what quitting does
+            time.sleep(0.3)  # the signal lands
+            with self.assertRaises(ProcessLookupError):  # gone too, not orphaned
+                os.kill(inner, 0)
+
     def test_a_double_click_still_finds_the_agent(self):  # Finder and a desktop menu start programs with a short PATH
         if sys.platform == "win32":  # a double-click there has the whole PATH
             self.skipTest("Windows keeps the person's PATH")

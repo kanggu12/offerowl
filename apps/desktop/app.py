@@ -28,6 +28,7 @@ import json  # the server's answers
 import os  # environment
 import runpy  # engine scripts run by this program as the interpreter
 import shutil  # which CLI is on PATH
+import signal  # the server child's group is told to stop (POSIX)
 import socket  # free ports
 import subprocess  # the server child
 import sys  # frozen or not
@@ -322,13 +323,25 @@ class Child:  # the same start, log and stop for run() and check()
         if sys.platform == "win32":  # no SIGTERM, and ending one process leaves its children: the whole tree goes
             subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL,  # /T takes the whole tree, /F does not wait
                            stderr=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW)
-        else:  # POSIX: a signal the server can shut down on
-            proc.terminate()  # SIGTERM
+        else:  # POSIX: a signal the server can shut down on, to its whole group (its own session, start())
+            self._signal(proc, signal.SIGTERM)  # a one-file build is a launcher and the server under it: both must hear it
         try:  # time to close down cleanly first
             proc.wait(timeout)  # waits for its own clean shutdown
         except subprocess.TimeoutExpired:  # it ignored the request or hung
-            proc.kill()  # SIGKILL, which it cannot ignore
+            self._signal(proc, signal.SIGKILL)  # SIGKILL, which it cannot ignore
             proc.wait(5)  # reaped, so no zombie is left behind
+        if sys.platform != "win32":  # what the launcher left of the group when it ended first
+            self._signal(proc, signal.SIGKILL)  # nothing may keep the port after the app is gone
+
+    @staticmethod
+    def _signal(proc: subprocess.Popen, sig) -> None:  # the child's process group, or the child alone when the group is gone
+        try:
+            os.killpg(proc.pid, sig)  # the child leads its own group: the launcher and the server it started
+        except (ProcessLookupError, PermissionError):  # the group has ended already
+            try:
+                proc.send_signal(sig)  # the launcher alone, if it is still there
+            except ProcessLookupError:  # already gone
+                pass
 
 
 def _open(url: str, data=None, timeout: float = 3):  # every request to the local server goes through here
