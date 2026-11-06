@@ -159,7 +159,12 @@ def slide_parts(draft: dict, pid: str, project: dict) -> dict:
             lede[lang], cards[lang] = " ".join(groups["scope"]), rows  # a slide with a lede and cards
         elif len(rows) > 1:  # no scope: the first card leads
             lede[lang], cards[lang] = rows[0][1], rows[1:]  # the rest stay cards
-    return {"lede": lede, "cards": cards} if cards else {}  # a project of one sentence keeps its summary as the lede
+    if not cards:  # a project of one sentence keeps its summary as the lede
+        return {}
+    for lang, text in (summary.items() if isinstance(summary, dict) else []):  # a language whose sentences did not split (one was dropped by a check, say)
+        if lang not in cards and str(text or "").strip():  # its slide would have no words in that language, and its edition would stop
+            lede[lang], cards[lang] = text, []  # its whole summary leads, with no cards
+    return {"lede": lede, "cards": cards}  # every language of the summary has its slide
 
 
 def moved(evmap: dict, base: dict, merged_profile: dict) -> dict:

@@ -42,12 +42,13 @@ import signal  # end a whole process group on timeout
 import subprocess  # start the CLIs
 import sys  # command line
 import tempfile  # scratch folder for Codex's answer file
+import threading  # one usage record per calling thread
 import time  # how long a call took
 import urllib.error  # HTTP errors from the OpenAI-compatible server
 import urllib.request  # the OpenAI-compatible request itself
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
-LOG = ROOT / "output" / "_llm" / "calls.jsonl"  # one line per call
+LOG = pathlib.Path(os.environ.get("OFFEROWL_LLM_LOG") or ROOT / "output" / "_llm" / "calls.jsonl")  # one line per call (a test or a demo may point it elsewhere)
 LOG_MAX = 1_000_000  # bytes; past this the log is rotated to calls.jsonl.1 and a new one starts
 BACKENDS = ("claude-code", "codex", "openai-compat", "none")  # the names a user can choose
 WINDOWS = sys.platform == "win32"  # starting and stopping a CLI differ there
@@ -313,9 +314,14 @@ def _log(rec: dict) -> None:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
+USAGE = threading.local()  # what the last call of this thread reported: tokens, the model, the cost (run() logs it)
+
+
 def _claude(prompt: str, system: str | None, timeout: int) -> str:
-    """Ask the signed-in Claude Code CLI once. Its tools are switched off: we only want text back"""
-    cmd = ["claude", "-p", "--output-format", "text", "--tools", "", "--no-session-persistence"]  # ask once, keep no session
+    """Ask the signed-in Claude Code CLI once. Its tools are switched off: we only want text back. The answer comes as the
+    CLI's JSON result, so the call's tokens and model can be logged; an older CLI that prints plain text still works"""
+    USAGE.last = {}  # nothing reported yet
+    cmd = ["claude", "-p", "--output-format", "json", "--tools", "", "--no-session-persistence"]  # ask once, keep no session
     with tempfile.TemporaryDirectory() as tmp:  # holds the instruction when it cannot go on the command line
         if system and _is_shim("claude"):  # cmd.exe would read the instruction's quotes and ampersands as its own
             instruction = pathlib.Path(tmp) / "system.txt"
@@ -326,7 +332,19 @@ def _claude(prompt: str, system: str | None, timeout: int) -> str:
         r = _run(cmd, prompt, timeout)  # the prompt goes through stdin, so its length is not limited by the command line
     if r.returncode != 0:  # for example a sign-in that expired
         raise CallFailed(t("claude_failed", code=r.returncode, err=(r.stderr.strip() or r.stdout.strip())[:200]))  # the CLI prints some refusals on stdout
-    return r.stdout.strip()
+    try:
+        ev = json.loads(r.stdout)  # the result object
+    except ValueError:  # plain text, from a CLI without the JSON form
+        return r.stdout.strip()
+    if not isinstance(ev, dict) or "result" not in ev:  # not the result object
+        return r.stdout.strip()
+    if ev.get("is_error"):  # a refusal or a limit, said in the result
+        raise CallFailed(t("claude_failed", code=r.returncode, err=str(ev.get("result") or "")[:200]))
+    u = ev.get("usage") if isinstance(ev.get("usage"), dict) else {}  # tokens of this call
+    models = list((ev.get("modelUsage") or {}).keys()) if isinstance(ev.get("modelUsage"), dict) else []  # the model or models it ran on
+    USAGE.last = {"tok_in": int(u.get("input_tokens") or 0) + int(u.get("cache_read_input_tokens") or 0) + int(u.get("cache_creation_input_tokens") or 0),  # everything it read
+                  "tok_out": int(u.get("output_tokens") or 0), "model": models[0] if models else "", "cost": ev.get("total_cost_usd")}  # what it wrote, on which model
+    return str(ev.get("result") or "").strip()  # the answer's text
 
 
 def _codex(prompt: str, system: str | None, timeout: int, schema: dict | None = None) -> str:
@@ -445,7 +463,9 @@ def run(task: str, prompt: str, *, system: str | None = None, want_json: bool = 
             except (OSError, http.client.HTTPException, json.JSONDecodeError, KeyError, IndexError) as e:  # refused connection, dropped connection, timeout, damaged answer
                 raise LLMUnavailable(f"{name}: {type(e).__name__}: {e}")
         _log({"t": int(t0), "backend": name, "task": task, "sec": round(time.time() - t0, 1),
-              "in_chars": len(prompt), "out_chars": len(out), "attempt": attempt})  # no text, only sizes
+              "in_chars": len(prompt), "out_chars": len(out), "attempt": attempt,  # no text, only sizes
+              **(getattr(USAGE, "last", None) or {})})  # tokens and the model, when the backend said them
+        USAGE.last = {}  # spent
         if not want_json:  # plain text: done
             return out
         try:

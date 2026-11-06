@@ -57,11 +57,45 @@ def letter_sentences(path: Path) -> int:
     return sum(1 for p in paras or [] if isinstance(p, dict) for s in p.get("sentences") or [] if isinstance(s, dict) and str(s.get("text") or "").strip())  # with words
 
 
+WSL_DESKTOP = []  # the Windows Desktop as WSL sees it, looked up once ([] until then, [None] when there is none)
+
+
+def in_wsl() -> bool:
+    """This server runs inside WSL on a Windows PC (the Linux app started there, so Claude Code in WSL can be used)."""
+    import platform  # the kernel's name
+    return sys.platform.startswith("linux") and "microsoft" in platform.uname().release.lower()  # WSL kernels say so in their release
+
+
+def windows_desktop() -> Path | None:
+    """Under WSL, the person's Windows Desktop (the folder OneDrive may have moved), in the form WSL reads it; None when
+    Windows does not answer. PowerShell is asked to answer in UTF-8: piped, it would answer in the console's code page."""
+    if WSL_DESKTOP:  # asked before
+        return WSL_DESKTOP[0]
+    found = None  # until Windows answers
+    try:
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",  # the shell's own answer, as on Windows
+                            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath('Desktop')"],
+                           capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
+        lines = [x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()]  # its lines, a profile's greeting aside
+        if r.returncode == 0 and lines and re.match(r"^[A-Za-z]:\\", lines[-1]):  # a drive path, as Windows writes it
+            u = subprocess.run(["wslpath", "-u", lines[-1]], capture_output=True, text=True, timeout=5)  # the same folder from WSL
+            if u.returncode == 0 and u.stdout.strip() and Path(u.stdout.strip()).is_dir():  # there
+                found = Path(u.stdout.strip())
+    except (OSError, subprocess.SubprocessError):  # no interop, or it hung
+        found = None  # the Linux Desktop then
+    WSL_DESKTOP.append(found)  # once
+    return found
+
+
 def desktop_dir() -> Path:
-    """The person's Desktop folder (OFFEROWL_DESKTOP overrides it): Windows' known folder, which OneDrive may move,
-    else ~/Desktop, or on Linux the folder xdg-user-dir names."""
+    """The person's Desktop folder (OFFEROWL_DESKTOP overrides it): Windows' known folder, which OneDrive may move; the
+    same Windows folder when the server runs in WSL; else ~/Desktop, or on Linux the folder xdg-user-dir names."""
     if os.environ.get("OFFEROWL_DESKTOP"):  # tests and unusual setups
         return Path(os.environ["OFFEROWL_DESKTOP"]).expanduser()  # the folder named, with ~ expanded
+    if in_wsl():  # the person looks at the Windows Desktop, not the Linux home
+        found = windows_desktop()  # asked once
+        if found:
+            return found
     if sys.platform == "win32":  # the shell's own answer
         try:
             import ctypes  # Windows API
@@ -92,12 +126,18 @@ def open_in_files(path: Path) -> bool:
             os.startfile(str(path))  # noqa: S606  Explorer
         elif sys.platform == "darwin":  # Finder
             subprocess.Popen(["open", str(path)])  # Finder
+        elif in_wsl() and shutil.which("explorer.exe"):  # WSL: Windows' own Explorer, given the folder's Windows path
+            win = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, timeout=5).stdout.strip()  # C:\... or \\wsl.localhost\...
+            if not win:  # wslpath did not answer
+                return False
+            subprocess.Popen(["explorer.exe", win], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)  # never waited on: interop holds a call until Windows' side ends
         elif shutil.which("xdg-open"):  # a Linux desktop
             subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # the desktop's
         else:
             return False  # no file manager here (a server, WSL without one)
         return True  # it was asked to open
-    except OSError:  # the program could not start
+    except (OSError, subprocess.SubprocessError):  # the program could not start
         return False  # say so: the panel shows one line
 
 
@@ -150,6 +190,7 @@ class Tasks:
         self.state_lock = threading.Lock()  # guards self.tasks (lock() is the submitted-copy action)
         self.tasks: dict[str, dict] = {}  # key -> {"state", "step", "error", "result", "t"}
         self.model_lock = threading.Lock()  # one model task at a time: the backend is set in the environment
+        self.read_texts = {}  # material id -> the text its last reading found (the run's contact step looks for the name in it)
         self.render_lock = threading.RLock()  # one rendering at a time: it is the heavy part. Re-entrant: a failed build cleans up while it holds it
         self.live_lock = threading.Lock()  # one live deck at a time, which also makes a second request wait for the first one's answer
         self.live_decks: dict[tuple, dict] = {}  # (job, language, colours) -> the last live page and what it was made from
@@ -158,6 +199,9 @@ class Tasks:
         self.write_ask = None  # a test's stand-in for the model in the resume draft
         self.figure_ask = None  # and in the figure step
         self.interview_job = ""  # the job it serves
+        self.autopilot_stop = threading.Event()  # the person asked a run of apps/api/autopilot.py to stop
+        self.autopilot_next = None  # a run asked for while one ran: it starts when that one ends (autopilot.chain)
+        self.run_no = 0  # counts the tasks started, so a finished thread never ends the next run of its key
 
     # ------------------------------------------------------------------ bookkeeping
 
@@ -181,13 +225,17 @@ class Tasks:
         with self.state_lock:  # check and mark in one step
             if (self.tasks.get(key) or {}).get("state") == "running":  # a second click must not start a twin
                 return False  # one at a time per key
-            self.tasks[key] = {"state": "running", "step": "queued", "t": time.time()}  # shown at once
+            self.run_no += 1  # this task's number
+            no = self.run_no  # kept in its record
+            self.tasks[key] = {"state": "running", "step": "queued", "t": time.time(), "run": no}  # shown at once
 
         def body():
             try:
                 fn(*args)  # the task sets done or error itself
-                if self.busy(key):  # it returned without saying
-                    self._set(key, state="done")  # a task that set nothing counts as done
+                with self.state_lock:  # read and written in one step
+                    rec = self.tasks.get(key) or {}  # the record now
+                    if rec.get("state") == "running" and rec.get("run") == no:  # still this task, and it returned without saying
+                        rec.update(state="done", t=time.time())  # a task that set nothing counts as done
             except Exception as exc:  # a bug: shown as an error with a retry, logged in full
                 log.exception("task %s failed", key)  # the trace goes to the log, not the page
                 self._set(key, state="error", error={"code": "unexpected", "detail": type(exc).__name__})  # the page gets a code and a retry
@@ -245,6 +293,7 @@ class Tasks:
             except Exception as exc:  # a broken file
                 log.warning("material %s unreadable: %s", m["id"], exc)  # the reason for the log
                 texts[str(p)] = ""  # treated as a file without text
+            self.read_texts[m["id"]] = texts[str(p)]  # kept for the run's contact step
             if texts[str(p)].strip():  # only files with text go to the agent
                 paths.append(p)  # to the agent
             else:

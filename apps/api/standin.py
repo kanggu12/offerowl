@@ -182,6 +182,9 @@ def answer(prompt: str) -> str:
         return json.dumps(figures(prompt), ensure_ascii=False)  # one figure per project
     if "Evidence (id, then text):" in prompt:  # src/write_resume.py
         return json.dumps(write_parts(prompt), ensure_ascii=False)  # every part from the evidence's own words
+    if "Whose documents are these?" in prompt:  # apps/api/autopilot.py, the contact step
+        m = re.search(r"^\s*(?:이름\s*[:：]\s*)?([가-힣]{2,4})\s*$", prompt.partition("<<<")[2], re.M)  # a line that is a Korean name alone
+        return json.dumps({"name": m.group(1) if m else "", "name_en": ""}, ensure_ascii=False)  # "" when the text writes none
     if "List every career fact in this text" in prompt:  # src/ingest.py
         return json.dumps(facts(prompt), ensure_ascii=False)
     if "Pick what this job needs" in prompt:  # src/draft.py task_jd
@@ -239,7 +242,13 @@ def as_claude(argv: list) -> int:
     if argv[:2] == ["auth", "login"]:  # a sign-in from the panel: nothing to do
         return 0
     if "-p" in argv:  # one prompt on stdin, the answer on stdout
-        print(answer(sys.stdin.read()))  # the prompt comes on stdin, as llm.py sends it
+        prompt = sys.stdin.read()  # the prompt comes on stdin, as llm.py sends it
+        text = answer(prompt)  # the answer's text
+        if "json" in argv:  # --output-format json: the CLI's result object, with its usage
+            print(json.dumps({"type": "result", "is_error": False, "result": text, "total_cost_usd": 0,
+                              "usage": {"input_tokens": len(prompt) // 4, "output_tokens": len(text) // 4}, "modelUsage": {"claude-opus-5-5": {}}}, ensure_ascii=False))
+        else:
+            print(text)
         return 0
     return 1  # anything else is not a call Offerowl makes
 

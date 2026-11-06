@@ -184,6 +184,42 @@ class DefaultOrderTest(unittest.TestCase):
             self.assertEqual(llm.chosen("codex"), ("codex", "argument"))
 
 
+class ClaudeJsonResultTest(unittest.TestCase):
+    """Claude Code answers with its JSON result: the text is the answer, and the tokens and the model go to the call log."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        log = mock.patch.object(llm, "LOG", pathlib.Path(self.tmp.name) / "calls.jsonl")  # tests must not write into the real output/
+        log.start()
+        self.addCleanup(log.stop)
+
+    def result(self, payload: dict):
+        """A _run stand-in that prints the CLI's result object."""
+        return lambda cmd, text_in, timeout, cwd=None: subprocess.CompletedProcess(cmd, 0, json.dumps(payload), "")
+
+    def test_the_answer_and_its_usage(self):
+        payload = {"type": "result", "is_error": False, "result": " the answer ", "total_cost_usd": 0.02,
+                   "usage": {"input_tokens": 2, "cache_read_input_tokens": 3396, "cache_creation_input_tokens": 10, "output_tokens": 4},
+                   "modelUsage": {"claude-opus-5-5": {}}}  # the shape of a real result (claude -p --output-format json)
+        with mock.patch.object(llm, "_is_shim", lambda _: False), mock.patch.object(llm, "_run", self.result(payload)):
+            self.assertEqual("the answer", llm._claude("q", None, 10))  # the text alone
+        self.assertEqual({"tok_in": 3408, "tok_out": 4, "model": "claude-opus-5-5", "cost": 0.02}, llm.USAGE.last)  # everything it read, what it wrote, its model
+
+    def test_an_error_result_is_a_failed_call(self):
+        payload = {"type": "result", "is_error": True, "result": "usage limit reached"}  # a limit, said in the result
+        with mock.patch.object(llm, "_is_shim", lambda _: False), mock.patch.object(llm, "_run", self.result(payload)):
+            with self.assertRaises(llm.CallFailed) as cm:
+                llm._claude("q", None, 10)
+        self.assertIn("usage limit reached", str(cm.exception))
+
+    def test_a_cli_that_prints_text_still_works(self):
+        plain = lambda cmd, text_in, timeout, cwd=None: subprocess.CompletedProcess(cmd, 0, "plain words\n", "")  # noqa: E731  an older CLI
+        with mock.patch.object(llm, "_is_shim", lambda _: False), mock.patch.object(llm, "_run", plain):
+            self.assertEqual("plain words", llm._claude("q", None, 10))
+        self.assertEqual({}, llm.USAGE.last)  # nothing to log beyond sizes
+
+
 class OneBackendTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

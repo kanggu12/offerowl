@@ -16,6 +16,7 @@ import time  # caches
 from pathlib import Path  # paths
 
 from .agent import BACKENDS, AgentCard  # the agent card
+from .autopilot import runs as autopilot_runs  # the finished runs the page lists
 from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
 from .tasks import DECK_STYLES, FORMS, THEMES, Tasks, file_hash  # long tasks
 from .workspace import STAGES, Workspace, read_json, today, write_json, write_text  # files and undo
@@ -207,9 +208,9 @@ class Api:
         # the job in view, or the newest one when that job is gone
         current = prefs.get("job") if any(j["id"] == prefs.get("job") for j in jobs) else (jobs[-1]["id"] if jobs else None)
         return {  # one answer redraws the whole page
-            "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "agent": self.card.card(), "materials": self.ws.materials(),
+            "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
             "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
-            "jobs": jobs, "job": current, "general": self.general_view(), "tasks": self.tasks.state(), "onboarding": self.onboarding(),
+            "jobs": jobs, "job": current, "general": self.general_view(), "tasks": self.tasks.state(), "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
             "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
             "features": {"cover": self.tasks.cover_available(), "interview": self.tasks.interview_available()},
             "undo": self.ws.undo_label(), "history": len(self.ws.history()), "themes": list(THEMES), "stages": list(STAGES),
@@ -307,6 +308,37 @@ class Api:
                               **({"url": url[:2000]} if url else {})})  # where it was read from
         self.ws.set_prefs(job=jid)  # in view
         return jid  # the route starts its analysis
+
+    def agent_calls(self) -> dict:
+        """The agent card's figures (apps/api/agent.py calls_summary), read at most every few seconds."""
+        from .agent import calls_summary  # the call log's summary
+        now = time.time()  # the clock
+        if now - getattr(self, "_calls_at", 0) > 4:  # the page polls each second while a run goes
+            self._calls, self._calls_at = calls_summary(), now  # read again
+        return self._calls  # the figures
+
+    def autopilot(self, req: dict) -> dict:
+        """Start one run from the person's files to finished documents (apps/api/autopilot.py, task "autopilot")."""
+        from . import autopilot as AP  # the run
+        mids = [str(x) for x in req.get("ids") or [] if any(m["id"] == str(x) for m in self.ws.materials())]  # files the page uploaded
+        paths = [str(x) for x in req.get("paths") or [] if str(x).strip()][:50]  # paths the person pasted
+        posting, url = str(req.get("posting") or "")[:20000], str(req.get("url") or "")[:2000]  # the posting, if any
+        with_job = bool(posting.strip() or url.strip())  # a posting turns on the job's steps
+        again = self.need_job({"job": req["again"]}) if req.get("again") else ""  # one edition's PDFs once more
+        theme = req.get("theme") if req.get("theme") in THEMES else "navy"  # the colour the person picked on the canvas
+        pages = max(1, min(6, int(req.get("max_pages") or 3))) if str(req.get("max_pages") or "3").isdigit() else 3  # the page limit, bounded
+        if not again and not mids and not paths and not (with_job and self.facts.profile().get("roles")):  # nothing to read, and no career kept to tailor
+            raise ValueError("no_files")
+        files, skipped = AP.collect(paths)  # what the paths hold, for the estimate
+        est = AP.estimate(len(mids) + len(files), with_job)  # calls and minutes
+        said = {"task": "autopilot", "files": len(mids) + len(files), "skipped": skipped[:20], "estimate": est}  # the answer's facts
+        with self.tasks.state_lock:  # read together with the chain's ending (autopilot.chain)
+            if (self.tasks.tasks.get("autopilot") or {}).get("state") == "running":  # a run in progress: this one follows it
+                self.tasks.autopilot_next = (mids, paths, posting, url, again, theme, pages)  # the latest request waits
+                return {"started": False, "queued": True, **said}
+        self.tasks.autopilot_stop.clear()  # a new run
+        started = self.tasks.start("autopilot", AP.chain, self, mids, paths, posting, url, again, theme, pages)  # in the background
+        return {"started": started, "queued": False, **said}
 
     def job_in(self, req: dict) -> str | None:
         """The job a request names, or None when it names none (the general edition)."""

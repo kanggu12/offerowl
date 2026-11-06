@@ -21,6 +21,22 @@ POSTING = (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="ut
 GENERAL = "-general"  # the edition with no job
 
 
+class SlideParts(unittest.TestCase):
+    """A drafted project's slide (apps/api/drafts.py slide_parts) has words in every language its summary has."""
+
+    def test_a_language_that_does_not_split_keeps_its_summary_as_the_lede(self):
+        from apps.api.drafts import slide_parts  # the function under test
+        project = {"summary": {"ko": "결제 승인 경로를 나눴다. 승인만 따로 배포하게 했다. 배포가 9분으로 줄었다.",  # three parts in Korean
+                               "en": "Split the authorization path out."}}  # one sentence left in English (the others failed a check)
+        draft = {"evidence": [{"lang": "ko", "at": "project.p1.summary", "text": t, "part": k} for t, k in
+                              (("결제 승인 경로를 나눴다.", "scope"), ("승인만 따로 배포하게 했다.", "decision"), ("배포가 9분으로 줄었다.", "result"))]}
+        got = slide_parts(draft, "p1", project)  # the slide's parts
+        self.assertEqual({"ko", "en"}, set(got["lede"]) & set(got["cards"]))  # both languages, so the English edition has its words
+        self.assertEqual("Split the authorization path out.", got["lede"]["en"])  # the English summary leads
+        self.assertEqual([], got["cards"]["en"])  # with no cards
+        self.assertEqual(2, len(got["cards"]["ko"]))  # the Korean slide as before
+
+
 class Draft(unittest.TestCase):
     """One workspace per test, with the fictional person's facts kept and the stand-in on."""
 

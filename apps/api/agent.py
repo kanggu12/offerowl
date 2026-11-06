@@ -82,6 +82,33 @@ def local_status(url: str, model: str) -> dict:
     return {"installed": True, "signed_in": ok, "plan": model}
 
 
+def calls_summary(day_seconds: int = 86400, keep: int = 24) -> dict:
+    """What the agent did for Offerowl on this PC in the last day, from src/llm.py's call log (sizes and timings, never
+    text): the calls, their median time, the tokens read and written, the model last used, and the last calls' times for
+    the card's bars. Read from the log's tail, so a long log costs nothing."""
+    import llm  # src/llm.py: its log's place
+    now = time.time()  # the day's end
+    rows = []  # the day's calls
+    try:
+        with open(llm.LOG, "rb") as f:  # the log, one JSON object per line
+            f.seek(0, os.SEEK_END)  # its end
+            f.seek(max(0, f.tell() - 400_000))  # the last 400 kB: thousands of calls
+            for line in f.read().decode("utf-8", "replace").splitlines():  # each call
+                try:
+                    r = json.loads(line)
+                except ValueError:  # a line cut by the seek
+                    continue
+                if isinstance(r, dict) and now - float(r.get("t") or 0) <= day_seconds:  # this day only
+                    rows.append(r)
+    except OSError:  # no log yet
+        pass
+    secs = sorted(float(r.get("sec") or 0) for r in rows)  # their times
+    model = next((r.get("model") for r in reversed(rows) if r.get("model")), "")  # the model last named
+    return {"calls": len(rows), "median": round(secs[len(secs) // 2], 1) if secs else None,  # how many, how long
+            "tok_in": sum(int(r.get("tok_in") or 0) for r in rows), "tok_out": sum(int(r.get("tok_out") or 0) for r in rows),  # what they read and wrote
+            "model": model, "recent": [round(float(r.get("sec") or 0), 1) for r in rows[-keep:]]}  # the bars: the last calls' times
+
+
 class AgentCard:
     """The card's data, refreshed in the background so a request never waits for a CLI."""
 
