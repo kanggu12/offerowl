@@ -489,7 +489,7 @@ function fheader(name, en, tag, contacts, photo) {
       borders: { right: { style: BorderStyle.SINGLE, size: 6, color: T.nameFill } },
       margins: { top: m, bottom: m, left: m + inset, right: 0 },
       children: [new Paragraph({ spacing: { before: 0, after: 0 },
-        children: [new ImageRun({ type: "png", data: fs.readFileSync(pic.file), transformation: { width: w * 4 / 3, height: h * 4 / 3 } })] })],
+        children: [new ImageRun({ type: /\.jpe?g$/i.test(pic.file) ? "jpg" : "png", data: fs.readFileSync(pic.file), transformation: { width: w * 4 / 3, height: h * 4 / 3 } })] })],   // a JPEG kept as a JPEG
     }));
   }
   const left = new TableCell({
@@ -617,6 +617,8 @@ function setFooterLabel(t) { FOOTER_LABEL = t; }
 // the theme color. A cover letter has a label on the left and the page number on the right instead (setFooterLabel).
 let FOOTER_NAME = null;
 function setFooterName(name, sub) { FOOTER_NAME = name ? { name, sub } : null; }
+let DOC_META = {};                                                              // the file's own title and author, as Word and the PDF show them
+function setDocMeta(meta) { DOC_META = meta || {}; }                            // set by each form before it renders
 function render(ch, outPath) {
   // When OFFEROWL_OUT is set, the output goes to that directory. A check script uses it to build the otherwise unused
   // build scripts into a throwaway folder, so drift in the layout API shows up. Scripts that nobody runs rot silently
@@ -627,6 +629,8 @@ function render(ch, outPath) {
                                    require("path").basename(outPath));
   }
   const doc = new Document({
+    ...(DOC_META.title ? { title: DOC_META.title } : {}),                       // the document's title (the PDF converted from it keeps it)
+    ...(DOC_META.author ? { creator: DOC_META.author, lastModifiedBy: DOC_META.author } : {}),   // whose document it is
     // In a justified paragraph, a line that ends with a manual line break is stretched to the full width and the gaps
     // between words open up, so that behavior is switched off (Word and LibreOffice both honor this compatibility
     // setting). Only the career-description layout enables it.
@@ -683,5 +687,5 @@ function render(ch, outPath) {
 
 module.exports = {
   INK, GREY, CONTENT_W, run, p, render, prose, fsec, fband, fsub, fbul, focusRows, ftable, tcap, fimage, fline, frow,
-  fcards, fquote, setFont, fheader, fhighlights, setTheme, accent2, setLangKo, setFooterLabel, setFooterName,
+  fcards, fquote, setFont, fheader, fhighlights, setTheme, accent2, setLangKo, setFooterLabel, setFooterName, setDocMeta,
 };

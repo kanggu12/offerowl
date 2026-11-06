@@ -129,6 +129,11 @@ A style pack is one JSON file. The shipped `src/style/default.json` holds rules 
 only, and a short list of hype words. A person's own pack lives in their workspace (`<workspace>/style/<name>.json`, found
 from the folders above the profile or the plan) or anywhere by path, and overrides only the keys it sets.
 
+In the panel, the inspector's Style tab chooses the pack (**Writing rules**) and takes a new one (**Add your own rules**): the file is
+checked first (a JSON object; `banned_chars` text; `resume` and `cover` objects; every `banned_patterns` entry a `[pattern, why]` pair
+whose pattern compiles), kept as `<workspace>/style/<name>.json` and chosen. From then on every draft, rewrite, translation, application
+answer and document check uses it (`Tasks.style_spec`).
+
 ```json
 {
  "banned_chars": "—",

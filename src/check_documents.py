@@ -93,8 +93,8 @@ def last_fill(pdf: str) -> float:
 
 
 def style_issues(text: str, style: str) -> list:
-    """Banned characters and banned patterns of the style pack"""
-    f = ROOT / "src" / "style" / f"{style}.json"
+    """Banned characters and banned patterns of the style pack (a shipped name, or the path of a workspace's own pack)"""
+    f = pathlib.Path(style) if ("/" in style or "\\" in style or style.endswith(".json")) else ROOT / "src" / "style" / f"{style}.json"
     if not f.exists():
         return [t("no_pack", style=style)]
     pack = json.loads(f.read_text(encoding="utf-8"))

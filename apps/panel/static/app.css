@@ -205,6 +205,11 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .notebook .fact .acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .notebook .fact.dropped > :not(.kind):not(.acts) { opacity: .55; }
 .details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.details-wrap { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: start; }   /* the photo beside the fields */
+.photo-cell { display: grid; gap: 6px; justify-items: stretch; }
+.photo-cell img, .photo-none { display: grid; place-items: center; width: 120px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px;   /* a 3:4 portrait, as the resume prints it */
+  background: var(--well-in); box-shadow: var(--well-ring); color: var(--ink-3); }
+.photo-cell .toggle { font-size: var(--fs-xs); white-space: nowrap; }
 .add-fact { display: grid; gap: 10px; margin: 12px 20px 0; padding: 14px 16px; border-radius: var(--r-md); background: var(--paper-2); border: 1px solid var(--paper-line); }
 .details .wide { grid-column: 1 / -1; }
 
@@ -224,6 +229,15 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .line .evs { grid-column: 2; display: grid; gap: 6px; }
 @media (min-width: 1500px) { .line { grid-template-columns: 90px minmax(0, 0.9fr) minmax(0, 1.1fr); } .line .evs { grid-column: 3; grid-row: 1 / span 2; } }   /* a line beside its evidence */
 .tailor { padding: 16px; display: grid; gap: 12px; }
+.qcard { padding: 16px; display: grid; gap: 12px; }                                   /* the application's own questions */
+.qa { padding: 12px 14px; display: grid; gap: 8px; background: var(--paper); }
+.qa-head { display: flex; align-items: flex-start; gap: 10px; } .qa-head b { flex: 1; line-height: 1.5; }
+.qa textarea { width: 100%; min-height: 120px; padding: 8px 10px; border: 1px solid var(--paper-line); border-radius: 2px; background: var(--paper); color: var(--ink); font-size: var(--fs-sm); line-height: 1.6; resize: vertical; }
+.qa-keys { display: flex; flex-wrap: wrap; gap: 8px; }
+.qa-add { display: grid; grid-template-columns: 140px max-content max-content minmax(0, 1fr); gap: 8px 10px; align-items: end; }   /* the question across, then its limit, its unit and the key on one line */
+.qa-add .field.wide { grid-column: 1 / -1; }
+.qa-add .seg { flex-wrap: nowrap; } .qa-add .seg button { white-space: nowrap; }   /* the unit's two choices on one line, as tall as the key beside them */
+@media (max-width: 859px) { .qa-add { grid-template-columns: 1fr 1fr; } .qa-add .btn { grid-column: 1 / -1; } }
 .parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .part { padding: 10px 12px; display: grid; gap: 6px; } .part b { font-size: var(--fs-sm); }
 
@@ -262,7 +276,7 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 @media (max-width: 859px) {
   .board { grid-template-columns: 1fr; } .parts { grid-template-columns: 1fr; } .col { min-height: 0; }
   .remind form { grid-template-columns: 1fr 1fr; } .remind form .field:first-child, .remind form .field:nth-child(2), .remind form button { grid-column: 1 / -1; }
-  .details { grid-template-columns: 1fr; }
+  .details { grid-template-columns: 1fr; } .details-wrap { grid-template-columns: 1fr; } .photo-cell { grid-template-columns: 84px auto; align-items: center; } .photo-cell img, .photo-none { width: 84px; grid-row: span 3; }
   .notebook { padding: 12px 14px 14px 14px; } .notebook::before { display: none; }
   .notebook .fact .kind { position: static; width: auto; text-align: left; }
   .line { grid-template-columns: 1fr; } .line .evs { grid-column: 1; }

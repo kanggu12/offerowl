@@ -21,6 +21,26 @@ POSTING = (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="ut
 GENERAL = "-general"  # the edition with no job
 
 
+class LedgerCards(unittest.TestCase):
+    """A profile in the ledger form (another tool's export) shows its companies, titles, dates and evidence on the cards."""
+
+    def test_the_career_block_and_the_evidence_text_fill_the_cards(self):
+        from apps.api import facts as F  # the import of a profile file
+        doc = json.loads((ROOT / "tests" / "write" / "fixtures" / "ledger_ko.json").read_text(encoding="utf-8"))  # a fictional ledger
+        _, cands = F.import_profile(doc, "m1", "ledger_ko.json")
+        role = next(c for c in cands if c["kind"] == "role")  # the first job held
+        self.assertEqual(("나라클라우드(Nara Cloud)", "플랫폼 엔지니어", "2022.03 ~ 2024.08"), (role["org"], role["title"], role["period"]))  # from the career block
+        proj = next(c for c in cands if c["kind"] == "project")  # its first project
+        self.assertEqual("나라클라우드(Nara Cloud)", proj["org"])  # under its company
+        self.assertIn("설계안을 만들어 제안했다", proj["statement"])  # the evidence text, not an empty card
+        self.assertNotIn("- ", proj["statement"][:2])  # without the list's marks
+
+    def test_ledger_text_drops_the_marks(self):
+        from apps.api import facts as F
+        md = "## 맡은 일\n\n- 설계안을 만들었다\n| 항목 | 값 |\n|---|---|\n| 기간 | 6개월 |\n<!-- note -->\n> 인용"
+        self.assertEqual("맡은 일 설계안을 만들었다 항목 · 값 기간 · 6개월", F.ledger_text(md))  # sentences and rows, no marks
+
+
 class SlideParts(unittest.TestCase):
     """A drafted project's slide (apps/api/drafts.py slide_parts) has words in every language its summary has."""
 

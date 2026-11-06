@@ -2049,6 +2049,7 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
         if r.returncode != 0 or not pdf.exists() or not m:  # a failed step, a missing PDF or a missing report line all count as a failed build
             raise SystemExit(t("build_fail", log=(r.stdout[-1200:] + r.stderr[-1200:])))  # the tail of both streams, where the error message is
         info = {"pdf": str(pdf), "docx": str(docx), "pages": int(m.group(2)), "density": int(m.group(1))}  # paths inside the repository, pages and density from the script's report
+    resume.stamp_meta(pdf, str(profile_path), str(jobf), "cover")  # the letter's title and the person's name, not the build name
     if dest:  # copy the results next to the letter's data
         d = pathlib.Path(dest)  # the folder for the copies
         d.mkdir(parents=True, exist_ok=True)  # it may not exist yet

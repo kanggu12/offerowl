@@ -83,6 +83,11 @@ class Router:
             return 200, {"ok": True, "app": "offerowl", "api": 1}, JSON  # the desktop app's check reads it
         if path == "/api/v1/state":  # everything the panel draws
             return 200, a.state(), JSON  # read fresh on every call
+        if path == "/api/v1/photo":  # the resume's photo, for the details card
+            f = a.photo_file()  # the file, if any
+            if not f:  # none kept
+                raise NotFound(path)  # 404
+            return 200, f.read_bytes(), "image/jpeg" if f.suffix == ".jpg" else "image/png"  # as it was sent
         if path == "/api/v1/agent":  # the agent card, read again now
             return 200, a.card.refresh(force=str(q.get("refresh", "0")) == "1"), JSON  # ?refresh=1 skips the cache
         if path == "/api/v1/profile":  # the profile, its readiness and its schema check
@@ -266,6 +271,23 @@ class Router:
         if path == "/api/v1/settings":  # the settings menu
             a.set_settings(req)  # each value checked
             return None  # the new state is the whole answer
+        if path == "/api/v1/jobs/questions":  # a job's application questions, in order
+            a.set_questions(req)  # checked and kept
+            return None  # the new state is the whole answer
+        if path == "/api/v1/jobs/questions/write":  # their answers, by the agent
+            return {"started": t.answers(a.need_job(req), [str(x) for x in req.get("ids") or []] or None)}  # False when they are being written
+        if path == "/api/v1/jobs/questions/edit":  # the person's own words for one answer
+            a.edit_answer(req)  # checked and kept
+            return None  # the new state is the whole answer
+        if path == "/api/v1/jobs/questions/export":  # the questions and answers as a text file on the Desktop
+            return {"exported": t.export_answers(a.need_job(req))}  # the name written
+        if path == "/api/v1/photo/remove":  # the resume's photo taken away
+            a.remove_photo()  # gone
+            return None  # the new state is the whole answer
+        if path == "/api/v1/style":  # a person's own writing rules, added and chosen
+            name = a.add_style(req)  # checked and kept
+            a.set_settings({"style": name})  # in use from now on
+            return {"style": name}  # the name it is kept under
         if path == "/api/v1/onboarding":  # where the first run stands
             a.set_onboarding(req)  # kept with the workspace
             return None  # the new state is the whole answer

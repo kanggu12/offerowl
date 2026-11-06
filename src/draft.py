@@ -117,8 +117,9 @@ def t(key: str, **kw) -> str:
 
 
 def style_pack(name: str = "default") -> dict:
-    """A style pack (src/style/<name>.json). An unknown name stops the run (so a typo cannot silently switch the banned-character check off)"""
-    f = ROOT / "src" / "style" / f"{name}.json"
+    """A style pack by name (src/style/<name>.json) or by path (a workspace's own, which the panel passes). An unknown one
+    stops the run (so a typo cannot silently switch the banned-character check off)"""
+    f = pathlib.Path(name) if ("/" in name or "\\" in name or name.endswith(".json")) else ROOT / "src" / "style" / f"{name}.json"  # a path, or a shipped name
     if not f.exists():
         raise SystemExit(t("no_pack", name=name))
     return json.loads(f.read_text(encoding="utf-8"))

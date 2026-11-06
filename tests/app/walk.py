@@ -341,6 +341,22 @@ def main() -> int:  # 0 only when nothing was found
             w.shoot("resume_tables", drawer=True)  # its head and its parts
             w.api("/api/v1/settings", {"form": "detailed"})  # as it was
 
+            # ---- the person's own rules, the resume's photo, and an application's questions answered
+            w.api("/api/v1/style", {"name": "mine", "pack": {"banned_chars": "—", "resume": {"numbers": "forbid", "competencies": [4, 6]}}})  # a rules file, checked and chosen
+            page.evaluate("UI.tab = 'style'; render()"); w.settle()  # the Style tab lists it
+            w.shoot("inspector_my_rules", drawer=True)  # the writing rules, theirs chosen
+            page.evaluate("""async () => { const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAB4AAAAoCAIAAABmcd1FAAAAS0lEQVR4nGN0iOlhoA1gopG5o0aPGk0QsOCXXlZohEc2qv8cHtmhGSCjRo8aPWr0CDCaQMmHv2zDD4ZmgIwaPWr0qNGjRo8aTUUAACp9BjNSoTzqAAAAAElFTkSuQmCC'), (c) => c.charCodeAt(0));
+                await fetch('/api/v1/photo', { method: 'POST', body: png, headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': 'photo.png' } }); }""")  # a small 3:4 picture (a plain figure drawn by the walk, no one's face)
+            page.evaluate("go('profile'); refresh()"); w.wait("S.photo && S.photo.on", 20); w.settle(600)  # the details card shows it
+            w.shoot("profile_photo")  # the photo beside the fields
+            w.api("/api/v1/jobs/questions", {"job": page.evaluate("S.job"), "questions": [{"text": "지원 동기와 입사 후 하고 싶은 일을 쓰세요.", "limit": 300, "unit": "chars"},
+                                                                                       {"text": "Describe a system you built and what it changed.", "limit": 80, "unit": "words"}]})  # two questions
+            w.api("/api/v1/jobs/questions/write", {"job": page.evaluate("S.job")})  # answered by the stand-in
+            w.wait("task('answers:' + S.job).state && task('answers:' + S.job).state !== 'running'", 60)  # written
+            page.evaluate("go('jobs'); refresh()"); w.settle(800)  # the job's card
+            w.shoot("jobs_questions", scroll=".qcard")  # the questions, their answers, lengths and facts
+            w.api("/api/v1/settings", {"style": "default"})  # the shipped rules again for the rest of the walk
+
             # ---- the agent's panel from the bar, then a whole run from a dropped file
             page.evaluate("go('make'); UI.agentPop = false; render()"); w.settle()  # the make view
             page.click(".barchip"); w.settle()  # the agent's lamp opens its panel

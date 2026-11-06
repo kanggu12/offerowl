@@ -74,13 +74,17 @@ Everything Offerowl writes comes from here.
 
 <img alt="The profile: your details and your files on the left, and the kept facts on the right, each with the source's own words and buttons to keep, edit or drop it" src="assets/guide-profile.png">
 
-- **Your details**: name, contact, headline and introduction, saved as you type.
+- **Your details**: name, contact, headline and introduction, saved as you type, and the resume's **photo**: a JPEG or a PNG,
+  printed in a 3:4 cell beside your name in both languages. **On the resume** takes it off without removing it.
 - **Your files**: each shows how many facts it gave. **Remove** takes it and its facts out, and undo brings them back.
 - **Facts**: what each one says, the source's own words, and the file they came from. **Keep**, **Edit** or **Drop** them.
   **Add a fact** takes one in your own words, which then is its own evidence.
 
 Only kept facts reach your documents. A fact that the source does not really say never gets this far: a candidate whose quote is not
 in its file is dropped when the file is read.
+
+A profile exported by another tool in Offerowl's ledger form (companies in a career block, projects with their evidence text) reads
+the same way: each company, title, period and project shows on its card.
 
 ## 4. A job's fit
 
@@ -96,8 +100,14 @@ worked out on your PC.
   the tools it names that your profile never shows. It goes by shared words on your PC, with no agent, so in English it can read lower than a
   person would: on the [measured sets](DECISIONS.md), words alone matched a reviewed cover plan on 53% of English lines, and the agent that
   plans the cover letter on 87%. In Korean both reached 79%.
-- **Tailor all three** orders the resume for the job, writes its sentences and the cover letter for that posting (these need the agent) and
-  makes the interview kit's question map. A run from **Make** does the same, and makes the PDFs too.
+- **Make this job's documents** runs the whole job on **Make**: the resume ordered and written for the job, the cover letter, the English
+  edition, the PDFs on your Desktop and the first interview scripts.
+- **Application questions**: paste each question the form asks (지원 동기, 입사 후 포부, a form's "Why us?"), with its limit in
+  characters (with spaces, as Korean forms count) or words. **Write the answers** has the agent write each one from the facts that speak
+  to that question, within its limit, and name the facts it used. Each answer is checked like every sentence: a number, name or tool its
+  facts do not hold, your rules, and its length; one that fails is written once more, and what still fails shows its problems under it.
+  Edit an answer in its box and it is checked again. **Copy all** puts them on the clipboard, **Save to the Desktop** writes them as one
+  text file, and a run for the job answers them too. An answer that still has a problem is never saved out.
 
 ## 5. Your documents
 
@@ -123,17 +133,26 @@ A resume sentence also has three buttons:
 
 A sentence with no evidence has a red wave under it. **Show the first one** takes you there, and the export waits until it is fixed.
 
-The inspector, which only Documents has, also holds **Fit** for the job in view, **Style** for the language, the page limit and what tailoring makes,
+The inspector, which only Documents has, also holds **Fit** for the job in view, **Style** for your writing rules, the language, the page limit (up to six) and what tailoring makes,
 **Theme** for the resume's form, the deck's look, their colour and the app's look, and **History**, where a click takes back that change and everything after it.
 
 <img alt="The theme tab of the inspector, with the resume's colours and the app's light, dark or automatic look" src="assets/guide-inspector-theme.png">
 
 The deck's tab shows the slides as they will print, and follows your changes without a PDF.
 
+**Writing rules** in the Style tab choose the rules every sentence is written and checked by. **Offerowl's own** keeps numbers to the
+evidence and bans a few hype words. **Add your own rules** takes a rules file of yours (a JSON file, described in
+[the writing guide](WRITING.md#style-packs)): no figures in the prose, how many strengths and highlights, words to avoid, the industry's
+terms for coined ones, rules in your own words. It is checked when it comes in, kept in your workspace and its backups, and used by every
+draft, every rewrite, the English edition, the answers to an application's questions and the document checks.
+
 After a change, **Make PDFs** typesets the resume and the deck again, and the cover letter when one is written. It asks no agent, so the letter stays as it
 is. It needs no job: with none in view you get a general edition of your resume and deck. **Typeset PDF** then shows the pages as they
-came out, and **Export to Desktop** copies the PDFs and the Word files, with the resume also in plain words: a one-column Word file and a text file, for a job site that reads a file by itself or asks you to paste. **Lock when submitted** keeps exact copies with their hashes, so
-you can always see what you sent.
+came out, and **Export to Desktop** copies the PDFs: only documents that passed their checks, byte for byte as checked, and each copy
+is read back (its pages, and a title and an author of its own, such as "한서윤 이력서", never a build name). **Word and text files on the
+Desktop too**, in the Style tab, adds the Word files and the resume in plain words (a one-column Word file and a text file, for a job
+site that reads a file by itself or asks you to paste). **Lock when submitted** keeps exact copies with their hashes, so you can always
+see what you sent.
 
 ## 6. Prepare for the interview
 
@@ -144,6 +163,10 @@ for whether a script answers each question.
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-interview-board-dark.png">
   <img alt="The question board: columns of likely questions from posting lines, resume lines and terms, each with a coloured lamp" src="assets/guide-interview-board-light.png">
 </picture>
+
+**Add scenes you wrote** takes interview scripts written before, in the kit's own markdown (`### Q1. question` headings with
+핵심, 면접관 and 나 lines): files named `deep…`, `terms…` and `notes…` keep those roles, a file with no scene is refused, and none is
+written over. They join the board, the search view and practice at once.
 
 A run from **Make** with a posting writes the first ten scripts, and **Write 10 more scripts** goes on from there, the likeliest
 questions first: behavioral and company questions, then what the agent expects this job to ask about the work itself, then the lines of your

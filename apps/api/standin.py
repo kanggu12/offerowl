@@ -191,6 +191,18 @@ def answer(prompt: str) -> str:
         out = posting(prompt)  # the analysis
         out.pop("_comps", None)  # only the keys the task asks for
         return json.dumps(out, ensure_ascii=False)
+    if "You write one answer to a job application's question" in prompt:  # apps/api/answers.py
+        m = re.search(r"^Limit: (\d+) (\w+)", prompt, re.M)  # the question's limit and how the form counts it
+        limit, by_words = (int(m.group(1)), m.group(2) == "words") if m else (300, False)
+        size = (lambda x: len(x.split())) if by_words else len  # noqa: E731  words or characters
+        rows = re.findall(r"^\[([^\]]+)\] (.+)$", prompt.partition("each after its id in brackets:")[2], re.M)  # the facts, with their ids
+        words, cites = "", []  # the answer, and what it rests on
+        for fid, text in rows:  # the facts' own words, in the order given, until the limit is nearly used
+            body = text.partition(": ")[2] or text  # without the company and title in front
+            if size((words + " " + body).strip()) > limit:  # full
+                break
+            words, cites = (words + " " + body).strip(), cites + [fid]
+        return json.dumps({"answer": words, "cites": cites}, ensure_ascii=False)  # grounded by construction
     if "Rewrite this resume sentence" in prompt:  # the canvas's regenerate (apps/api/tasks.py _regen)
         ev = re.search(r"Evidence:\n<<<\n(.*?)\n>>>", prompt, re.S)  # the evidence block
         first = re.split(r"(?<=[.!?다])\s+", (ev.group(1) if ev else "").strip().splitlines()[0] if ev and ev.group(1).strip() else "")[0]  # its first sentence

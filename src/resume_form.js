@@ -62,6 +62,7 @@ function build(profilePath, cfg = {}) {
   // Footer: name and page number only (a document-kind word is not repeated on every page).
   // The Korean edition adds the English name after the Korean one; the English edition shows the English name alone.
   L.setFooterName(N1, lang === "ko" ? N2 || null : null);
+  L.setDocMeta({ title: `${N1} ${lang === "ko" ? "이력서" : "Resume"}`, author: N1 });   // the file's title and author, never its build name
   const out = cfg.out || path.basename(profilePath, ".json");            // output name (figure and tile names too)
   const figDir = path.join(__dirname, "..", "output", "_figures");   // overview_figures.py writes here before the build
   const fig = kind => path.join(figDir, `${out}_${kind}${lang === "en" ? "_en" : ""}.png`);

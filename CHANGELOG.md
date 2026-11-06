@@ -16,7 +16,13 @@ cover letter and an interview kit from them.
   evidence, cover letter, interview kit with a question map that also holds the scenario and technical questions the agent expects, dialogue
   scripts written from the passages that share a question's rare words and using the resume's English names, audits, search, spoken practice
   and cue cards.
-- **Forms:** the resume in three forms (detailed, one column, tables), the deck in two looks, six colour sets for both.
+- **Forms:** the resume in three forms (detailed, one column, tables), the deck in two looks, six colour sets for both, a photo in the
+  resume's header (a JPEG or a PNG, in both languages), and a page limit up to six.
+- **Application questions:** a job's own questions with their limits in characters or words, answered from the facts that speak to
+  each one, checked, edited in place, copied or saved as one text file, and answered by a run for the job.
+- **Your own rules:** a style pack added and chosen in the panel, used by every draft, rewrite, answer and check.
+- **Delivery:** PDFs only unless Word files are asked for; only what passed its checks, byte for byte, each copy read back; every PDF
+  and Word file titled and signed with the person's name, never a build name.
 - **Checks:** quotes checked on import; numbers, names, tools and claim strength checked before a document comes out; page, overflow and
   slide checks; a search eval and card checks for the kit.
 - **AI backends:** Claude Code and Codex through your own sign-in, a local OpenAI-compatible server, or none.

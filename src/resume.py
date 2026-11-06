@@ -299,7 +299,24 @@ def build(profile: str, cfg: str | None = None) -> pathlib.Path:
     r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy"])
     if r.returncode != 0 or not pdf.exists():
         raise SystemExit(t("build_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+    stamp_meta(pdf, profile, cfg, "resume")  # its title and author
     return pdf
+
+
+def stamp_meta(pdf: pathlib.Path, profile: str, cfg: str | None, kind: str) -> None:
+    """The PDF's own title and the person's name as its author (src/pdfmeta.py). A browser leaves the page's file name
+    as the title (owl_1a2b3c4d_ko), which is what a recruiter sees in the window's bar."""
+    import pdfmeta  # src/pdfmeta.py: an incremental update, no library
+    try:
+        person = json.loads(pathlib.Path(profile).read_text(encoding="utf-8")).get("person") or {}  # whose document
+    except (OSError, ValueError):  # no profile to read: the file keeps what it has
+        return
+    lang = load_cfg(cfg).get("lang") or "ko"  # the edition's language
+    name = str((person.get("name_en") if lang == "en" else None) or person.get("name") or "").strip()  # the name as the edition writes it
+    if not name:  # nothing to write
+        return
+    word = {"resume": ("이력서", "Resume"), "deck": ("포트폴리오", "Portfolio"), "cover": ("자기소개서", "Cover Letter")}[kind][lang == "en"]  # the document's kind
+    pdfmeta.stamp(pdf, f"{name} {word}", name)  # False for a file with cross-reference streams: it keeps its own
 
 
 def run_steps(steps: list, env: dict, fail_key: str) -> None:
@@ -334,6 +351,7 @@ def build_html(profile: str, cfg: str | None = None) -> pathlib.Path:
         R.docx_to_pdf(docx, pdf)
     except RuntimeError as e:  # no browser, or it made no PDF
         raise SystemExit(t("build_failed") + "\n" + str(e))
+    stamp_meta(pdf, profile, cfg, "resume")  # its title and author, not the page's file name
     return pdf
 
 
@@ -355,6 +373,7 @@ def build_deck_html(profile: str, cfg: str | None = None) -> pathlib.Path:
         (ROOT / "output" / f"{out}.probe.json").write_text(probe_extract.extract(R.dump_dom(page)), encoding="utf-8")
     except (RuntimeError, ValueError) as e:  # no browser, no PDF, or the page reported no measurement
         raise SystemExit(t("deck_failed") + "\n" + str(e))
+    stamp_meta(pdf, profile, cfg, "deck")  # its title and author
     return pdf
 
 
@@ -376,6 +395,7 @@ def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
     pdf = ROOT / "output" / f"{out}.pdf"
     if r.returncode != 0 or not pdf.exists():
         raise SystemExit(t("deck_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+    stamp_meta(pdf, profile, cfg, "deck")  # its title and author
     return pdf
 
 

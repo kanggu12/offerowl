@@ -10,6 +10,7 @@ import hashlib  # cache keys
 import json  # the example profile
 import logging  # what a refused backup held
 import os  # environment
+import re  # the names of style packs
 import sys  # paths
 import threading  # the agent card's first look
 import time  # caches
@@ -82,6 +83,120 @@ class Api:
         return {"lang": "auto", "theme": "auto", "backend": os.environ.get("OFFEROWL_PANEL_BACKEND", "auto"),  # tests preset the backend
                 "llm_url": "", "llm_model": "", **s, **self.start}  # defaults under the saved choices, what was named at the start over both
 
+    PHOTO_KINDS = {b"\xff\xd8\xff": "jpg", b"\x89PNG": "png"}  # the start of each file a resume photo may be
+
+    def photo_file(self):
+        """The resume's photo in the workspace (profile/photo.jpg or .png), or None."""
+        return next((f for f in (self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")) if f.is_file()), None)
+
+    def set_photo(self, data: bytes) -> None:
+        """A JPEG or a PNG as the resume's photo, by what the file is, not by its name. It replaces the one before and
+        goes on the resume (the setting can take it off again)."""
+        kind = next((k for magic, k in self.PHOTO_KINDS.items() if data.startswith(magic)), None)  # what the bytes are
+        if not kind:  # anything else is refused
+            raise ValueError("photo")  # the page says to use a JPEG or a PNG
+        self.remove_photo()  # one photo at a time
+        f = self.ws.path("profile", f"photo.{kind}")  # where it is kept
+        f.parent.mkdir(parents=True, exist_ok=True)  # a new workspace has no profile folder yet
+        f.write_bytes(data)  # as sent
+        self.set_settings({"photo": True})  # on the resume
+
+    def remove_photo(self) -> None:
+        """The resume's photo taken away."""
+        for f in (self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")):  # either kind
+            f.unlink(missing_ok=True)  # gone
+
+    def photo_state(self) -> dict | None:
+        """What the page shows of the photo: when it changed (for a fresh picture) and whether it goes on the resume."""
+        f = self.photo_file()  # the file, if any
+        return {"at": int(f.stat().st_mtime), "on": self.settings().get("photo", True) is not False} if f else None
+
+    SCENE_ROLES = (("deep", "deep"), ("terms", "terms"), ("english", "reference"), ("notes", "reference"), ("research", "reference"))  # a kit file's role by the start of its name
+
+    def add_scenes(self, jid: str, name: str, data: bytes) -> dict:
+        """Interview scenes written before (the kit's own markdown: "### Q1. question" headings with 핵심, 면접관 and 나 lines) into
+        the job's interview folder, beside the ones the agent writes. Refused when the file holds no scene. Returns how many."""
+        from interview import corpus  # src/interview/corpus.py: the scene reader the search view uses
+        jid = self.need_job({"job": jid})  # which job
+        try:
+            text = data.decode("utf-8-sig")  # the kit's files are UTF-8
+        except UnicodeDecodeError as exc:
+            raise ValueError("not_scenes") from exc
+        stem = re.sub(r"[^\w가-힣-]+", "_", Path(name).stem).strip("_")[:60] or "scenes"  # a safe name
+        role = next((r for start, r in self.SCENE_ROLES if stem.lower().startswith(start)), "scenes")  # deep dives, terms and notes keep their roles
+        items = corpus.parse_text(text, stem, stem[:1].upper(), role, f"{stem}.md")  # what the search view would read
+        if not items:  # no scene in it
+            raise ValueError("not_scenes")
+        iv = self.ws.job_dir(jid) / "interview"  # the job's kit folder
+        iv.mkdir(parents=True, exist_ok=True)
+        dest, n = iv / f"{stem}.md", 2  # never over a file already there
+        while dest.exists():
+            dest, n = iv / f"{stem}-{n}.md", n + 1
+        dest.write_text(text, encoding="utf-8")  # kept as written
+        kit = read_json(iv / "kit.json", {}) or {}  # the kit's settings
+        if kit.get("sources") is not None:  # a kit that names its files: this one joins with its role
+            kit["sources"] = list(kit["sources"]) + [{"file": dest.name, "role": role}]
+        elif role != "scenes":  # the default reads every file as scenes: name the roles once
+            kit["sources"] = [{"file": f.name, "role": next((r for start, r in self.SCENE_ROLES if f.stem.lower().startswith(start)), "scenes")} for f in sorted(iv.glob("*.md"))]
+            kit["sources"].append({"file": "@stories", "role": "reference"})  # the workspace's stories stay searchable
+        write_json(iv / "kit.json", kit)  # saved
+        self.tasks.ensure_kit(jid, "ko")  # the question map sees them
+        return {"scenes": len(items), "file": dest.name}
+
+    def questions_of(self, jid: str) -> list[dict]:
+        """A job's application questions as the page shows them: each with its answer's length as the form counts it, and
+        the facts the answer rests on (apps/api/answers.py)."""
+        from . import answers as A  # the counting
+        qs = read_json(self.ws.job_dir(jid) / "questions.json", {}).get("questions") or []  # as kept
+        heads = {c["cid"]: " · ".join(x for x in (c.get("org"), c.get("title")) if x) for c in self.facts.candidates()} if any(q.get("cites") for q in qs) else {}  # each fact's name
+        return [{**q, "count": A.count(q.get("answer", ""), q.get("unit", "chars")), "cited": [{"id": c, "title": heads.get(c, "")} for c in q.get("cites") or [] if c in heads]} for q in qs]
+
+    def set_questions(self, req: dict) -> None:
+        """A job's questions as the page sends them, in order; a question that did not change keeps its answer."""
+        from . import answers as A  # the checks
+        jid = self.need_job(req)  # which job
+        f = self.ws.job_dir(jid) / "questions.json"  # where they are kept
+        write_json(f, {"questions": A.clean_questions(req.get("questions"), read_json(f, {}).get("questions") or [])})  # checked and kept
+
+    def edit_answer(self, req: dict) -> None:
+        """The person's own words for one answer, checked as a drafted answer is (length, facts, style)."""
+        import draft  # src/draft.py: the style pack
+        from . import answers as A  # the checks
+        jid = self.need_job(req)  # which job
+        f = self.ws.job_dir(jid) / "questions.json"  # where they are kept
+        qs = read_json(f, {}).get("questions") or []  # as kept
+        qid, text = str(req.get("id") or ""), req.get("answer")  # which and what
+        if not isinstance(text, str) or len(text) > A.MAX_LIMIT * 2 or not any(q.get("id") == qid for q in qs):  # a stale page or an odd value
+            raise ValueError("question")  # refused
+        style = draft.style_pack(self.tasks.style_spec())  # the person's rules
+        write_json(f, {"questions": [A.checked_edit(q, text, self.tasks.answer_facts(), style) if q.get("id") == qid else q for q in qs]})  # checked and kept
+
+    def style_names(self) -> list[str]:
+        """The person's own style packs, kept in the workspace's style/ folder (docs/WRITING.md)."""
+        folder = self.ws.path("style")  # where they live
+        return sorted(f.stem for f in folder.glob("*.json")) if folder.is_dir() else []  # by name
+
+    def add_style(self, req: dict) -> str:
+        """A person's own style pack into the workspace's style/ folder, checked first, so a broken pattern can never stop a
+        check later. {name, pack}: the pack is the JSON of docs/WRITING.md. Returns the name it is kept under."""
+        name = re.sub(r"[^\w가-힣.-]+", "-", str(req.get("name") or "").strip())[:60].strip("-.") or "mine"  # a safe file name
+        if name == "default":  # the shipped pack keeps its name
+            name = "mine"
+        pack = req.get("pack")  # the rules
+        if not isinstance(pack, dict) or not pack or len(json.dumps(pack, ensure_ascii=False)) > 200_000:  # a JSON object of a sane size
+            raise ValueError("style")  # the page says it is not a style pack
+        if not isinstance(pack.get("banned_chars", ""), str) or any(not isinstance(pack.get(k, {}), dict) for k in ("resume", "cover")):  # the shapes the checks read
+            raise ValueError("style")
+        for row in pack.get("banned_patterns") or []:  # each pattern must compile, or every check would stop on it
+            if not (isinstance(row, list) and len(row) == 2 and all(isinstance(x, str) for x in row)):  # [pattern, why]
+                raise ValueError("style")
+            try:
+                re.compile(row[0])  # a broken pattern is refused here, not at the next check
+            except re.error as exc:
+                raise ValueError("style") from exc
+        write_json(self.ws.path("style", f"{name}.json"), pack)  # kept with the workspace (and its backups)
+        return name  # the page selects it
+
     def restore(self, data: bytes) -> dict:
         """A backup in the workspace's place, when no task is writing to it. Returns the name of the folder that keeps the old one."""
         from . import backup  # only when asked
@@ -126,6 +241,12 @@ class Api:
             s["form"] = req["form"]  # kept for the next build
         if req.get("deck_style") in DECK_STYLES:  # only a look the deck has
             s["deck_style"] = req["deck_style"]  # kept for the next build
+        if isinstance(req.get("export_extras"), bool):  # Word and text files on the Desktop too, or the PDFs alone
+            s["export_extras"] = req["export_extras"]
+        if isinstance(req.get("photo"), bool):  # the photo on the resume, or not
+            s["photo"] = req["photo"]  # kept for the next build
+        if isinstance(req.get("style"), str) and (req["style"] == "default" or req["style"] in self.style_names()):  # the writing rules: the shipped pack, or one of the workspace's own
+            s["style"] = req["style"]  # every draft and check uses it from now on (Tasks.style_spec)
         for k in ("llm_url", "llm_model"):  # the local model server's address and model
             if isinstance(req.get(k), str):  # a missing or odd value leaves it as it was
                 s[k] = req[k].strip()[:300]  # trimmed and bounded
@@ -178,6 +299,7 @@ class Api:
             posting = (jd / "posting.md").read_text(encoding="utf-8") if (jd / "posting.md").is_file() else ""  # empty when it is gone
             f = self.fit(st["id"])  # the fit (cached)
             out.append({**st, "plan": {k: plan.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder", "at", "by")},  # only what the page shows
+                        "questions": self.questions_of(st["id"]),  # the application's own questions and their answers
                         "builds": builds, "posting_chars": len(posting),  # its editions and the posting's size
                         "posting_head": posting.strip().splitlines()[0][:120] if posting.strip() else "",  # its first line, for the card
                         "fit": {"score": f["score"], "counts": f["counts"], "gaps": len(f["gaps"])},  # the fit's summary
@@ -219,7 +341,7 @@ class Api:
         # the job in view, or the newest one when that job is gone
         current = prefs.get("job") if any(j["id"] == prefs.get("job") for j in jobs) else (jobs[-1]["id"] if jobs else None)
         return {  # one answer redraws the whole page
-            "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
+            "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "styles": self.style_names(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
             "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
             "jobs": jobs, "job": current, "general": self.general_view(), "tasks": self.tasks.state(), "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
             "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),

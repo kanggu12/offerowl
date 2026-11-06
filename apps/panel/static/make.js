@@ -91,7 +91,8 @@ function problemWords(code) {                                                   
   if (["no_files", "agent_unavailable", "no_roles"].includes(code)) return runError(code).short;   // the run's own reasons
   const STEP = { failed: t("The agent stopped part way."), agent_stopped: t("The agent stopped part way."), needs_agent: t("No AI agent"),   // the steps' own codes
     needs_draft: t("Needs the resume first"), not_written: t("Not written"), bad_link: t("The link did not open"), unreachable: t("The link did not open"),
-    not_text: t("The link did not open"), too_large: t("The link did not open"), empty: t("The posting is too short"), posting: t("The posting is too short") };
+    not_text: t("The link did not open"), too_large: t("The link did not open"), empty: t("The posting is too short"), posting: t("The posting is too short"),
+    answers_need_attention: t("An answer needs your fix"), checks_failed: t("Not sent: it did not pass its checks"), changed: t("Not sent: it changed after its checks"), copy_unreadable: t("Not sent: the copy did not read back") };
   if (STEP[code]) return STEP[code];                                                // said plainly
   const info = errorInfo(code);                                                     // the panel's reasons (name_missing, renderer_missing ...)
   return info.msg === errorInfo("unexpected").msg && code !== "unexpected" ? t("Did not work") : info.msg;   // a known one in words, else plainly (errorInfo makes a new object each time: compare the words)
@@ -107,7 +108,7 @@ function runError(code) {                                                       
 
 // ---------------------------------------------------------------- the view: files in, the progress, documents out
 
-const RUN_STEPS = { collect: "Find the files", read: "Read the files", keep: "Sort the career facts", contact: "Find the name and contact", analyze: "Read the posting",  // a run's steps, in the person's words
+const RUN_STEPS = { collect: "Find the files", read: "Read the files", keep: "Sort the career facts", contact: "Find the name and contact", analyze: "Read the posting", answers: "Answer the questions",  // a run's steps, in the person's words
   write: "Write the resume", english: "Make the English edition", figures: "Draw the figures", typeset: "Make the PDFs", interview: "Write interview scripts", export: "Save to the Desktop" };
 function viewMake(host) {                                                           // the three columns
   const r = task("autopilot"), runs = (S.runs || []).filter((x) => x.state === "done");  // the run, the ones that finished
@@ -191,7 +192,7 @@ function runPanel(r) {                                                          
   const lamp = running ? ["busy", t("Working")] : err ? ["bad", t("Stopped")] : halted ? ["warn", t("Stopped")] : steps.length ? ["ok", t("Done")] : ["off", t("Waiting")];
   const stop = running ? h("button", { class: "btn sm", onclick: () => act("/api/v1/autopilot/stop", {}, t("It stops after the step in progress.")) }, icon("stop"), t("Stop")) : null;
   const word = { running: t("Working"), done: t("Done"), failed: t("Did not work"), skipped: t("Skipped"), waiting: t("Waiting") };   // a step's state
-  const unit = { collect: "{n} files", read: "{n} facts", keep: "{n} facts", contact: "{n} filled", interview: "{n} scripts", export: "{n} files" };   // what a step's number counts
+  const unit = { collect: "{n} files", read: "{n} facts", keep: "{n} facts", contact: "{n} filled", answers: "{n} answers", interview: "{n} scripts", export: "{n} files" };   // what a step's number counts
   const detail = (s) => {                                                           // its number with what it counts, or why it stopped
     if (s.state === "failed") return s.detail ? problemWords(s.detail) || runError(s.detail).short : "";   // the reason
     if (s.state !== "done" || !/^\d+$/.test(s.detail || "")) return "";             // no number to show
@@ -243,7 +244,7 @@ function resultCard(run) {                                                      
   const grid = docTiles(run);                                                       // the PDFs, by language and document
   const tiles = grid.rows.length && grid.kinds.length;                              // anything to show
   const files = run.files || [];                                                    // the copies on the Desktop
-  const probs = (run.problems || []).filter((p) => p.step !== "export");            // what went wrong, the copying aside (it follows the PDFs)
+  const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "answers_need_attention"].includes(p.why));   // what went wrong; the copying only when it was refused
   const needs = [...new Set(probs.map((p) => p.why).filter((w) => w === "name_missing" || w === "email_missing"))];   // fields a PDF cannot do without
   const det = S.details || {};                                                      // what "Your details" holds now
   const fix = needs.length && run === (S.runs || []).filter((x) => x.state === "done")[0] ? h("form", { class: "fixform", onsubmit: async (e) => {   // the missing fields, then the PDFs again

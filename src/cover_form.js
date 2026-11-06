@@ -74,6 +74,7 @@ function build(profilePath, coverPath, cfg = {}) {
   L.setLangKo(lang === "ko");                                     // Korean runs get the ko-KR language tag
   // English letters put the English name first, Korean letters the Korean name, as the resume does.
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
+  L.setDocMeta({ title: `${N1} ${lang === "ko" ? "자기소개서" : "Cover Letter"}`, author: N1 });   // the file's title and author, never its build name
   L.setFooterLabel(N1 + "  " + T.footer);                         // footer: name and document kind, then the page number
 
   const contacts = [];                                            // right-hand block of the header

@@ -18,6 +18,7 @@ from __future__ import annotations
 import copy  # the base profile is never changed in place
 import hashlib  # ids of imported items
 import json  # quotes of structured items
+import re  # the marks of a ledger's text
 import sys  # the engine's folder on the import path
 from pathlib import Path  # paths
 
@@ -61,6 +62,20 @@ def item_id(material: str, ref: list) -> str:
     return hashlib.sha1(("profile\x1f" + material + "\x1f" + json.dumps(ref)).encode("utf-8")).hexdigest()[:12]  # the file, the position: stable across reloads
 
 
+def ledger_text(md) -> str:
+    """A ledger's evidence text (body_md) as one line for a card: the sentences and the list lines, without the marks of
+    headings, lists, tables or notes."""
+    if not isinstance(md, str):  # absent or not text
+        return ""  # nothing
+    lines = []  # the lines kept
+    for ln in md.splitlines():  # each line
+        ln = ln.strip()  # without its indentation
+        if not ln or ln.startswith(("<!--", "|---", "| ---", ">")) or set(ln) <= set("|-: "):  # blank lines, comments, table rules, quotes
+            continue  # nothing a card needs
+        lines.append(re.sub(r"^(?:#+|[-*+]|\d+[.)])\s+", "", ln).strip("| ").replace(" | ", " · "))  # without the leading marks, a table row as one line
+    return " ".join(x for x in lines if x)  # one line
+
+
 def period_of(start, end) -> str:
     """A role's or a school's dates as one line ('2022.03 ~ ', '2019.07 ~ 2022.02')."""
     s, e = str(start or ""), end  # start text; end may be None (still there)
@@ -85,16 +100,22 @@ def import_profile(doc: dict, material: str, name: str) -> tuple[dict, list[dict
     for ri, r in enumerate(base.get("roles") or []):  # each job held
         if not isinstance(r, dict):  # a broken entry would break the profile
             continue  # a broken entry is left out
-        add("role", ["roles", ri], title=text_of(r.get("title")), org=text_of(r.get("org")),  # the job held: title, company, dates
-            period=period_of(r.get("start"), r.get("end")),
-            statement=" · ".join(x for x in (text_of(r.get("dept")), text_of(r.get("place"))) if x),
-            quote=" · ".join(x for x in (text_of(r.get("org")), text_of(r.get("title")), text_of(r.get("dept")),
-                                         period_of(r.get("start"), r.get("end"))) if x))
+        c = r.get("career") if isinstance(r.get("career"), dict) else {}  # the ledger form's career block, when there is one
+        half = c.get("ko") if isinstance(c.get("ko"), dict) else (c.get("en") if isinstance(c.get("en"), dict) else {})  # its Korean half, else its English one
+        org = text_of(r.get("org")) or text_of(half.get("name")) or text_of(r.get("heading")) or text_of(r.get("key"))  # the company, as profile_loader.js reads it
+        title = text_of(r.get("title")) or text_of(half.get("role")) or text_of(c.get("title"))  # the job title
+        dept, place = text_of(r.get("dept")) or text_of(half.get("dept")), text_of(r.get("place")) or text_of(half.get("place"))  # the team and the city
+        start, end = r.get("start") or c.get("start"), r.get("end") if "end" in r else c.get("end")  # the dates, from either form
+        add("role", ["roles", ri], title=title, org=org,  # the job held: title, company, dates
+            period=period_of(start, end),
+            statement=" · ".join(x for x in (dept, place) if x),
+            quote=" · ".join(x for x in (org, title, dept, period_of(start, end)) if x))
         for pi, p in enumerate(r.get("projects") or []):  # each project at that job
             if isinstance(p, dict):  # only real project entries
-                add("project", ["roles", ri, "projects", pi], title=text_of(p.get("title")), org=text_of(r.get("org")),  # its title, company and period
-                    period=text_of(p.get("period")), statement=text_of(p.get("summary")).replace("==", ""),  # the card shows it without highlight marks
-                    quote=text_of(p.get("summary")))  # the quote keeps the text exactly as written
+                body = text_of(p.get("summary")) or ledger_text(p.get("body_md"))  # a written summary, else the ledger's evidence text
+                add("project", ["roles", ri, "projects", pi], title=text_of(p.get("title")), org=org,  # its title, company and period
+                    period=text_of(p.get("period")), statement=body.replace("==", "")[:1000],  # the card shows it without highlight marks
+                    quote=body[:199] if not p.get("summary") else text_of(p.get("summary")))  # the quote keeps the text exactly as written
     for ei, e in enumerate(base.get("education") or []):  # each school
         if isinstance(e, dict):  # only real school entries
             add("education", ["education", ei], title=" ".join(x for x in (text_of(e.get("major")), text_of(e.get("degree"))) if x),  # major and degree as one line

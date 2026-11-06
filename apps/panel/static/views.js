@@ -20,9 +20,10 @@ function viewProfile(host) {                                                    
     h("div", { class: "split" }, h("div", { class: "split-side" },                    // details and files beside the facts on a wide screen
     h("section", { class: "paper", style: "padding:18px 20px", "aria-label": t("Your details") },
       h("div", { class: "card-h", style: "margin-bottom:12px" }, h("h3", { text: t("Your details") }), sentLine(false)),
-      h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
-        field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
-        field("headline", "Headline: one line on what you build and run", { wide: true }), field("intro", "Introduction", { wide: true, area: true }))),
+      h("div", { class: "details-wrap" }, photoCell(),                              // the photo beside the fields, as the resume's header puts it
+        h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
+          field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
+          field("headline", "Headline: one line on what you build and run", { wide: true }), field("intro", "Introduction", { wide: true, area: true })))),
     h("section", { class: "glass", style: "padding:16px 18px;display:grid;gap:12px", "aria-label": t("Your files") },
       h("div", { class: "card-h" }, h("h3", { text: t("Your files") }), sentLine(agentOn()),
         h("span", { class: "hint", text: agentOn() ? t("The text of each file goes to the agent to find facts; a profile file is read without it.") : t("With no agent on, only an Offerowl profile file is read.") })),
@@ -55,6 +56,14 @@ function factForm() {                                                           
       h("label", { class: "field wide" }, h("span", { text: t("What it says") }), h("textarea", { name: "statement", "data-key": "f-add-statement", rows: 3 }))),
     h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the fact") })));
   return form;                                                                      // under the filters
+}
+function photoCell() {                                                              // the resume's photo: a 3:4 cell, its keys and whether it is printed
+  const ph = S.photo;                                                               // {at, on} or null
+  return h("div", { class: "photo-cell" },
+    ph ? h("img", { src: `/api/v1/photo?v=${ph.at}`, alt: t("Your photo") }) : h("span", { class: "photo-none", "aria-hidden": "true" }, icon("person", 30)),
+    h("button", { class: "btn small", onclick: () => $("photopick").click(), text: ph ? t("Change") : t("Add a photo") }),
+    ph ? h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/photo/remove", {}, t("Photo removed.")), text: t("Remove") }) : null,
+    ph ? h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: ph.on, onchange: (e) => act("/api/v1/settings", { photo: e.target.checked }) }), h("span", { class: "track" }), t("On the resume")) : null);
 }
 function materialState(m) {                                                         // a file's reading state in words
   return { new: t("Waiting"), reading: t("Reading"), done: tn(m.facts || 0, "{n} fact", "{n} facts"), no_text: t("No text in this file"),
@@ -143,6 +152,59 @@ async function addJob(form) {                                                   
   const r = await act("/api/v1/jobs", { posting: v("posting"), url: v("url"), company: v("company"), role: v("role") }, t("Added. Its fit is below."));
   if (r && r.job) { UI.adding = false; UI.jobOpen = r.job; forget("j-"); render(); }  // the new job opens
 }
+// ---------------------------------------------------------------- the application's own questions (apps/api/answers.py)
+const qCount = (text, unit) => (unit === "words" ? String(text || "").trim().split(/\s+/).filter(Boolean).length : String(text || "").trim().length);   // as the form counts
+const qUnit = (q) => (q.unit === "words" ? t("words") : t("characters"));       // the limit's unit
+function issueWords(code) {                                                         // one problem of an answer, in words
+  const [k, rest] = String(code).split(/:(.*)/s);                                   // its kind, and what it names
+  const [n, lim] = String(rest || "").split("/");                                   // a length and its limit
+  return { too_long: t("Over the limit: {n} of {limit}", { n, limit: lim }), too_short: t("Short: {n} of {limit}, room for more", { n, limit: lim }),
+    unsupported: t("Not in your facts: {what}", { what: rest }), style: rest || t("Against your rules"), empty: t("Empty"), agent_stopped: t("The agent stopped part way.") }[k] || code;
+}
+async function saveQuestions(j, list) {                                             // the job's questions, in order
+  await act("/api/v1/jobs/questions", { job: j.id, questions: list.map((q) => ({ text: q.text, limit: q.limit, unit: q.unit })) });
+}
+function answerRow(j, q) {                                                          // one question: its answer, its length, its problems, its facts
+  const key = `qa-${j.id}-${q.id}`;                                                 // the answer box
+  const n = UI.typed[key] !== undefined ? qCount(UI.typed[key], q.unit) : q.count;  // its length as typed
+  const counter = h("span", { class: "chip" + (n > q.limit ? " bad" : ""), text: `${n} / ${q.limit} ${qUnit(q)}` });
+  const box = h("textarea", { "data-key": key, rows: 6, placeholder: t("The answer appears here. You can also write it yourself."),
+    oninput: (e) => { counter.textContent = `${qCount(e.target.value, q.unit)} / ${q.limit} ${qUnit(q)}`; counter.classList.toggle("bad", qCount(e.target.value, q.unit) > q.limit); },   // the count as it is typed
+    onchange: (e) => act("/api/v1/jobs/questions/edit", { job: j.id, id: q.id, answer: e.target.value }).then(() => forget(key)) });   // saved and checked when the box is left
+  box.value = UI.typed[key] !== undefined ? UI.typed[key] : q.answer || "";         // the words survive a redraw
+  return h("article", { class: "qa well" },
+    h("div", { class: "qa-head" }, h("b", { text: q.text }), counter,
+      h("button", { class: "btn icon sm quiet", "aria-label": t("Remove the question"), title: t("Remove the question"), onclick: () => saveQuestions(j, (j.questions || []).filter((x) => x.id !== q.id)) }, icon("close", 15))),
+    box,
+    (q.issues || []).length ? h("ul", { class: "problist" }, q.issues.map((i) => h("li", { class: "lit bad", text: issueWords(i) }))) : null,
+    (q.cited || []).length ? h("p", { class: "hint", text: t("From your facts: {names}", { names: q.cited.map((c) => c.title).filter(Boolean).join(", ") }) }) : null,
+    h("div", { class: "qa-keys" },
+      h("button", { class: "btn sm", disabled: !agentOn() || task("answers:" + j.id).state === "running" || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id, ids: [q.id] }) }, icon("refresh"), t("Write this one again")),
+      q.answer ? h("button", { class: "btn sm", onclick: () => navigator.clipboard.writeText(q.answer).then(() => toast(t("Copied."))) }, icon("copy"), t("Copy")) : null));
+}
+function questionsCard(j) {                                                         // the questions a form asks, with their limits, answered from the facts
+  const qs = j.questions || [], tk = task("answers:" + j.id), busy = tk.state === "running";   // the questions, their task
+  const add = h("form", { class: "qa-add", onsubmit: (e) => { e.preventDefault();
+    const text = String(UI.typed["qa-new"] || "").trim(); if (!text) { toast(t("Write the question first.")); return; }
+    const limit = Number(UI.typed["qa-limit"] || (UI.qUnit === "words" ? 150 : 500));   // the limit, or the usual form's
+    forget("qa-"); saveQuestions(j, [...qs, { text, limit, unit: UI.qUnit || "chars" }]); } },
+    h("label", { class: "field wide" }, h("span", { text: t("A question the application asks") }),
+      h("textarea", { "data-key": "qa-new", rows: 2, placeholder: t("For example: Why this company, and what will you do in your first year?"), oninput: (e) => { UI.typed["qa-new"] = e.target.value; } })),
+    h("label", { class: "field" }, h("span", { text: t("Limit") }), h("input", { "data-key": "qa-limit", type: "number", min: "20", max: "5000", step: "10", value: UI.typed["qa-limit"] || "", placeholder: UI.qUnit === "words" ? "150" : "500", oninput: (e) => { UI.typed["qa-limit"] = e.target.value; } })),
+    h("div", { class: "seg", "aria-label": t("Counted in") }, [["chars", "characters"], ["words", "words"]].map(([k, w]) =>
+      h("button", { type: "button", "aria-pressed": (UI.qUnit || "chars") === k ? "true" : "false", onclick: () => { UI.qUnit = k; render(); }, text: t(w) }))),
+    h("button", { class: "btn", type: "submit" }, icon("check"), t("Add the question")));
+  return h("section", { class: "qcard well", "aria-label": t("Application questions") },
+    h("div", { class: "card-h" }, h("h3", { text: t("Application questions") }), sentLine(agentOn()),
+      busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),
+    h("p", { class: "hint", text: t("Paste each question the form asks, with its limit. Each answer is written from your facts and checked like every sentence; edit it here.") }),
+    qs.map((q) => answerRow(j, q)), add,
+    qs.length ? h("div", { class: "nextkeys" },
+      h("button", { class: "btn primary", disabled: busy || !agentOn() || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id }) }, icon("make"), qs.some((q) => q.answer) ? t("Write every answer again") : t("Write the answers")),
+      qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: () => navigator.clipboard.writeText(qs.filter((q) => q.answer).map((q, i) => `${i + 1}. ${q.text}\n\n${q.answer}`).join("\n\n")).then(() => toast(t("Copied."))) }, icon("copy"), t("Copy all")) : null,
+      qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: async () => { const r = await act("/api/v1/jobs/questions/export", { job: j.id }); if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] })); } }, icon("download"), t("Save to the Desktop")) : null) : null,
+    tk.state === "error" ? band(tk.error.code, { retry: () => act("/api/v1/jobs/questions/write", { job: j.id }) }) : null);
+}
 function jobDetail(j) {                                                             // one job: its fit line by line, the gaps, and the tailor action
   const f = fitOf(j.id);                                                            // its fit
   const tk = task("tailor:" + j.id);                                                // the tailor task
@@ -172,6 +234,7 @@ function jobDetail(j) {                                                         
           h("button", { class: "btn", onclick: () => go("interview"), text: t("Open the interview") })] : null),
       tk.state === "error" ? band(tk.error.code, { retry: () => tailorJob(j.id) }) : null,
       tk.state === "done" && tk.result && (tk.result.stopped || []).length ? band("agent_stopped", { retry: () => tailorJob(j.id) }) : null),  // part of it did not come back: the same band, with a retry
+    questionsCard(j),                                                               // the application's own questions, answered within their limits
     f && f.lines.length ? h("div", {}, h("h3", { style: "margin-bottom:6px", text: t("The posting, line by line") }),
       h("div", { class: "lines rows" }, f.lines.map((ln) => h("div", { class: "line" },
         h("div", { style: "display:grid;gap:4px" }, pill(RATING_CLS[ln.rating], t(RATING[ln.rating])), ln.section ? h("span", { class: "sec", text: ln.section }) : null),
@@ -224,13 +287,14 @@ function viewInterview(host) {                                                  
     h("span", { class: "spacer", style: "flex:1" }),
     b && b.ready ? [h("button", { class: "btn", onclick: () => openKit(j.id, ""), text: t("Open the search view") }),
       b.practice && b.practice.available ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice"), text: t("Practice") }) : null,
-      b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue"), text: t("Cue cards to print") }) : null] : null);
+      b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue"), text: t("Cue cards to print") }) : null] : null,
+    h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote")));   // scripts written before, in the kit's markdown
   if (!b) return fill(host, head, h("div", { class: "empty glass" }, h("p", { text: t("Reading the interview kit…") })));
   if (!b.ready) return fill(host, head, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
     sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }),
-      h("button", { class: "btn", onclick: () => tailorJob(j.id), text: t("Tailor all three") }))));
+      h("button", { class: "btn", onclick: () => makeForJob(j.id), text: t("Make this job's documents") }))));
   const tk = task("scripts:" + j.id);                                                // the writing task, when one runs
   const writing = tk.state === "running";                                           // writing now
   fill(host, head,

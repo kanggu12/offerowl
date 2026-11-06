@@ -420,7 +420,7 @@ class Tasks:
             if backend == "none":  # no agent: the facts stay on the canvas
                 return {"state": "needs_agent"}  # the page offers to turn it on
             try:
-                new, rec = W.draft(prof, posting_text=text, style=W.load_style("default"), langs=langs, parts=list(W.PARTS), backend=backend, ask=self.write_ask)  # every part
+                new, rec = W.draft(prof, posting_text=text, style=W.load_style(self.style_spec()), langs=langs, parts=list(W.PARTS), backend=backend, ask=self.write_ask)  # every part, by the person's own rules when they chose a pack
             except W.Stopped as exc:  # the model never answered
                 log.info("draft %s stopped: %s", job_id, exc)  # for the log only
                 return {"state": "failed"}  # the page offers to try again
@@ -501,7 +501,7 @@ class Tasks:
                 self._set("translate", state="error", error={"code": "agent_unavailable"})  # the band offers to turn the agent on
                 return  # nothing else to do
             try:
-                new, steps = draft.task_translate(prof, draft.style_pack("default"), skip_drafted=partial)  # every field that passes the checks
+                new, steps = draft.task_translate(prof, draft.style_pack(self.style_spec()), skip_drafted=partial)  # every field that passes the checks
             except draft.Stopped as exc:  # stopped part way: what was done is kept
                 new, steps = exc.result, exc.log  # what was translated before it stopped
                 if not steps:  # nothing at all came back
@@ -572,6 +572,96 @@ class Tasks:
         """Where a job's edition in one language is kept."""
         return self.ws.job_dir(job_id) / "resume" / lang  # jobs/<job>/resume/<lang>/
 
+    def answer_facts(self) -> list[dict]:
+        """The kept facts as the answers are written and checked from them: id, then its company, title, period and words."""
+        st = self.facts.status()  # which were kept
+        out = []  # one per kept fact
+        for c in self.facts.candidates():  # every fact
+            if st.get(c["cid"]) != "accepted":  # only what the person kept
+                continue
+            head = " · ".join(x for x in (c.get("org"), c.get("title"), c.get("period")) if x)  # whose and when
+            body = str(c.get("statement") or c.get("quote") or "").strip()  # its words
+            out.append({"id": c["cid"], "text": (f"{head}: {body}" if body else head)[:1500]})  # bounded
+        return out
+
+    def answers(self, job_id: str, ids: list | None = None) -> bool:
+        """The answers to a job's questions, written by the agent (task "answers:<job>"); only the ones named, else all."""
+        return self.start(f"answers:{job_id}", self._answers, job_id, ids)  # one per job at a time
+
+    def _answers(self, job_id: str, ids: list | None = None) -> None:
+        import draft  # src/draft.py: the system instruction and the style pack
+        import llm  # src/llm.py: the one door to a model
+        from . import answers as A  # the writing and the checks
+        key = f"answers:{job_id}"  # this task
+        f = self.ws.job_dir(job_id) / "questions.json"  # the questions
+        qs = read_json(f, {}).get("questions") or []  # as kept
+        todo = [q for q in qs if not ids or q["id"] in ids]  # the ones asked for
+        if not todo:  # nothing to write
+            self._set(key, state="done", step="", result={"written": 0})
+            return
+        facts = self.answer_facts()  # what the answers may say
+        if not facts:  # nothing kept yet
+            self._set(key, state="error", error={"code": "no_roles"})  # the band says to keep facts first
+            return
+        jd = self.ws.job_dir(job_id) / "posting.md"  # the posting, for what the company asks for
+        posting = jd.read_text(encoding="utf-8") if jd.is_file() else ""
+        style = draft.style_pack(self.style_spec())  # the person's rules
+        with self.model_lock:  # one model task at a time
+            backend = self.backend()  # which agent
+            if backend == "none":  # no agent: said plainly
+                self._set(key, state="error", error={"code": "agent_unavailable"})
+                return
+            ask = lambda prompt: llm.run("panel-answer", prompt, system=draft.SYSTEM, want_json=True, required=("answer",), backend=backend, timeout=300)  # noqa: E731  one answer, one call
+            for n, q in enumerate(todo, 1):  # each question in turn
+                self._set(key, step="writing_answers", done=n - 1, total=len(todo))  # how far
+                try:
+                    new = A.write(q, posting, facts, style, ask)  # written and checked
+                except llm.LLMUnavailable:  # the agent stopped: what was written stays
+                    self._set(key, state="error", error={"code": "agent_stopped"})
+                    return
+                except ValueError:  # never the right form
+                    new = {**q, "issues": ["agent_stopped"]}  # said on the question
+                qs = [new if x["id"] == q["id"] else x for x in read_json(f, {}).get("questions") or qs]  # the file now, with this answer (an edit meanwhile stays)
+                write_json(f, {"questions": qs})  # saved after each answer
+        self._set(key, state="done", step="", result={"written": len(todo)})  # the task's result
+
+    def export_answers(self, job_id: str) -> list[str]:
+        """The questions and their answers as one text file on the Desktop, when every answer passes its checks."""
+        qs = read_json(self.ws.job_dir(job_id) / "questions.json", {}).get("questions") or []  # as kept
+        done = [q for q in qs if q.get("answer")]  # the answered ones
+        if not done:  # nothing to send
+            return []
+        if any(q.get("issues") for q in done):  # one still to fix
+            raise ValueError("answers_need_attention")
+        from . import answers as A  # the counting
+        st = self.ws.job(job_id) or {}  # the job
+        who = str((self.facts.profile().get("person") or {}).get("name") or "").strip()  # the person's name
+        ko = any(A.lang_of(q["text"]) == "ko" for q in done)  # the file's language
+        word = "지원서 문항" if ko else "Application answers"  # the file's name word
+        unit = lambda q: (" 자" if ko else " characters") if q["unit"] == "chars" else " words"  # noqa: E731  how the form counts
+        body = "\n\n".join(f"{i}. {q['text']}\n({A.count(q['answer'], q['unit'])} / {q['limit']}{unit(q)})\n\n{q['answer']}" for i, q in enumerate(done, 1))  # numbered, each with its length
+        base = re.sub(r'[\\/:*?"<>|]+', "_", " ".join(x for x in (who, str(st.get("company") or st.get("role") or ""), word) if x))[:120]  # a safe name
+        dest = desktop_dir()  # the Desktop
+        dest.mkdir(parents=True, exist_ok=True)
+        name, n = base + ".txt", 2  # first try
+        while (dest / name).exists():  # never overwrite
+            name, n = f"{base} ({n}).txt", n + 1
+        (dest / name).write_text(body + "\n", encoding="utf-8")  # plain text, ready to paste
+        return [name]
+
+    def photo_for_build(self):
+        """The resume's photo (the workspace's profile/photo.jpg or .png) when the setting puts it on the resume, else None."""
+        if self.card.settings_fn().get("photo", True) is False:  # taken off the resume
+            return None
+        return next((f for f in (self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")) if f.is_file()), None)
+
+    def style_spec(self) -> str:
+        """The style pack every draft and check uses: "default", or the path of the person's own pack in the workspace's
+        style/ folder, chosen in the panel (the inspector's Style tab). A pack that has gone counts as the default."""
+        name = str(self.card.settings_fn().get("style") or "default")  # the choice
+        f = self.ws.path("style", f"{name}.json")  # where a person's pack lives
+        return str(f) if name != "default" and re.fullmatch(r"[\w가-힣.-]{1,60}", name) and f.is_file() else "default"  # only a pack that is there
+
     def look(self) -> dict:
         """The form and the deck's look chosen in the panel, as job.json names them."""
         s = self.card.settings_fn()  # the saved choices
@@ -603,8 +693,11 @@ class Tasks:
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
         name = "owl_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang  # the engine's output name
-        cfg = {"out": name, "lang": lang, "theme": theme, "maxPages": max_pages, "style": "default", **self.look(),  # what resume_form.js and deck_slides.js read
+        cfg = {"out": name, "lang": lang, "theme": theme, "maxPages": max_pages, "style": self.style_spec(), **self.look(),  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
+        photo = self.photo_for_build()  # the resume's photo, when there is one and it goes on the resume
+        if photo:  # staged where the engine reads it, in the container too (resume.rel copies it into output/_inputs)
+            cfg["photo"] = {"file": resume.rel(str(photo)), "layout": "flush"}  # the photo fills its 3:4 cell
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)
         with self.render_lock:  # one rendering at a time
@@ -643,7 +736,8 @@ class Tasks:
         if with_cover and self.cover_available():  # the letter needs its own step text
             self._set(key, step="writing_cover" if write_cover else "typesetting_cover")  # the step the page shows
         cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
-        info = {"lang": lang, "theme": theme, **self.look(), "pages": pages, "slides": slides, "issues": issues, "notes": notes,  # what the inspector and the canvas show
+        hashes = {f: file_hash(out_dir / f) for f in ("resume.pdf", "deck.pdf", "cover.pdf") if (out_dir / f).is_file()}  # what was checked: only these bytes go out (export)
+        info = {"lang": lang, "theme": theme, **self.look(), "pages": pages, "slides": slides, "issues": issues, "notes": notes, "hashes": hashes,  # what the inspector and the canvas show
                 "at": time.strftime("%Y-%m-%d %H:%M"), "profile": file_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile (stale editions are marked)
                 "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id)}  # what the panel shows; the draft it was made from
         write_json(out_dir / "build.json", info)  # kept with the edition
@@ -662,6 +756,8 @@ class Tasks:
         names = (f"owl_{short}_{lang}", f"owl_cover_{short}_{lang}")  # the resume and deck's name, the letter's name
         found = [f for n in names for pat in (f"{n}*", f"_figures/{n}_*", f"_inputs/{n}*") for f in out.glob(pat) if "_live" not in f.name]  # the PDFs, pictures and settings of this edition; a live page cleans up after itself
         found += out.glob("_fig/badge_*.png")  # a badge's file name holds the company's name in hex: a cache worth nothing next to that
+        for f in (self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")):  # the photo's staged copy: a face does not stay in the engine's folder
+            found.append(out / "_inputs" / (hashlib.sha1(str(f.resolve()).encode()).hexdigest()[:8] + "_" + f.name))  # named as resume.rel names it
         for src in (out_dir / "profile.json", out_dir / "job.json", out_dir / "cover" / "cover.json", out_dir / "cover" / "plan.json", out_dir / "cover" / "job.json"):  # the inputs staged for the container
             found.append(out / "_inputs" / (hashlib.sha1(str(src.resolve()).encode()).hexdigest()[:8] + "_" + src.name))  # named by the hash of their path
         with self.render_lock:  # never under a build that is running: it would lose the files it is making
@@ -685,7 +781,7 @@ class Tasks:
         if src is None:  # no English profile of this profile yet
             return {"missing": "needs_translation"}  # the page offers to translate
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting's order and focus, as the PDFs use them
-        cfg = {"lang": lang, "theme": theme if theme in THEMES else "navy", "style": "default", **self.look(),  # what deck_slides.js reads
+        cfg = {"lang": lang, "theme": theme if theme in THEMES else "navy", "style": self.style_spec(), **self.look(),  # what deck_slides.js reads
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # the job's own
         from . import drafts as D  # where a draft is kept
         _, owner = D.load(self, job_id)  # the job's own draft, else the general edition's
@@ -750,7 +846,7 @@ class Tasks:
         """src/check_documents.py on the edition, in the engine's container: (defects, notes to polish)."""
         import resume  # its sh() runs the tool where the typesetting runs
         r = resume.sh(["python3", "src/check_documents.py", resume.rel(profile), resume.rel(str(pdf)), resume.rel(str(deck)),  # the document checks, in the render container
-                       "--style", "default", "--max-pages", str(max_pages)])  # the checks
+                       "--style", self.style_spec(), "--max-pages", str(max_pages)])  # the checks, by the pack the documents were written with
         out = (r.stdout or "") + (r.stderr or "")  # their report
         notes = [line.split(":", 1)[1].strip() for line in out.splitlines()  # warnings to polish, in either language
                  if re.match(r"\s*(다듬을 거리|to polish|polish)\s*:", line, re.I)]  # warnings, in either language
@@ -926,7 +1022,7 @@ class Tasks:
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
         plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
         name = "owl_" + hashlib.sha1(job_id.encode("utf-8")).hexdigest()[:8] + "_" + lang  # the engine's output name
-        cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": "default", **self.look(),  # what resume_form.js and deck_slides.js read
+        cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": self.style_spec(), **self.look(),  # what resume_form.js and deck_slides.js read
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)
@@ -1122,7 +1218,7 @@ class Tasks:
                 self._set(key, state="error", error={"code": "agent_stopped"})  # the page offers to try again
                 return  # nothing else to do
         new = str((out or {}).get("text") or "").strip()  # the proposal
-        why = draft.check_text(new, ev, style=draft.style_pack("default"), max_len=limit + 20, highlight=(0, 1), lang=lang)  # numbers, names, style, length
+        why = draft.check_text(new, ev, style=draft.style_pack(self.style_spec()), max_len=limit + 20, highlight=(0, 1), lang=lang)  # numbers, names, style, length
         if why:  # it said something the evidence does not
             from .evidence import issue_codes  # the page's codes
             self._set(key, state="error", error={"code": "regen_rejected", "issues": issue_codes([w for w in why if ":" in w])})  # what stopped it
@@ -1133,9 +1229,19 @@ class Tasks:
     # ------------------------------------------------------------------ export and lock
 
     def export(self, job_id: str, lang: str) -> list[str]:
-        """Copy the edition's PDFs and Word files to the Desktop under readable names. Returns the names written."""
+        """Copy the edition's PDFs to the Desktop under readable names (and its Word and text files when the settings ask
+        for them). Only what passed its checks goes, byte for byte as checked, and each PDF copy is read back: its pages,
+        its title and its author. Raises ValueError with the reason when nothing may go. Returns the names written."""
         st = self.ws.job(job_id) or {}  # the job
         out_dir = self.build_dir(job_id, lang)  # the edition
+        rec = read_json(out_dir / "build.json", {})  # what the build checked
+        if rec.get("issues"):  # a document that failed its checks is never sent
+            raise ValueError("checks_failed")  # the page points at the problems
+        hashes = rec.get("hashes") or {}  # the bytes that were checked
+        for f, h in hashes.items():  # a file changed after its check
+            if (out_dir / f).is_file() and file_hash(out_dir / f) != h:
+                raise ValueError("changed")  # the page says to make the PDFs again
+        extras = self.card.settings_fn().get("export_extras") is True  # Word and text files too, only when asked
         who = str((self.facts.profile().get("person") or {}).get("name") or "").strip()  # the person's name
         where = "" if job_id.startswith("-") else str(st.get("company") or st.get("role") or job_id).strip()  # the company; the edition with no job has none
         words = {"ko": {"resume": "이력서", "plain": "이력서 일반 양식", "deck": "포트폴리오", "cover": "자기소개서"},  # the file names in the edition's language
@@ -1146,15 +1252,30 @@ class Tasks:
         for key, f in (("resume", "resume.pdf"), ("resume", "resume.docx"), ("plain", "resume_plain.docx"), ("plain", "resume.txt"),  # each file of each document
                        ("deck", "deck.pdf"), ("cover", "cover.pdf"), ("cover", "cover.docx")):  # in the order the toast lists them
             src = out_dir / f  # the edition's copy
-            if not src.is_file():  # a document not made this time
+            if not src.is_file() or (not f.endswith(".pdf") and not extras):  # a document not made this time, or a Word or text file nobody asked for
                 continue  # nothing to copy
             base = re.sub(r'[\\/:*?"<>|]+', "_", " ".join(x for x in (who, where, words[key]) if x))[:120]  # a safe name
             name, n = base + src.suffix, 2  # first try
             while (dest / name).exists():  # never overwrite
                 name, n = f"{base} ({n}){src.suffix}", n + 1  # a number before the extension
             shutil.copyfile(src, dest / name)  # a plain copy: the edition stays where it is
+            if src.suffix == ".pdf" and not self.reads_back(dest / name, src):  # the copy as a recruiter will open it
+                (dest / name).unlink(missing_ok=True)  # never left on the Desktop half right
+                raise ValueError("copy_unreadable")  # the page says so
             written.append(name)  # the toast lists the names
         return written  # the names, never the folder
+
+    @staticmethod
+    def reads_back(copy: Path, src: Path) -> bool:
+        """A PDF copy reads as its source: the same bytes, the same page count, and a title and an author of its own
+        (src/pdfmeta.py), not a build name."""
+        import pdfmeta  # src/pdfmeta.py
+        if copy.read_bytes() != src.read_bytes():  # a short or damaged copy
+            return False
+        meta = pdfmeta.read(copy)  # what a reader shows in its title bar
+        if not meta.get("title") or not meta.get("author") or re.fullmatch(r"owl_[0-9a-f]{8}.*", meta["title"] or ""):  # the build's name, or none
+            return False
+        return pdfmeta.pages(copy) > 0  # at least one page in its tree
 
     def lock(self, job_id: str, lang: str) -> dict | None:
         """Freeze what was submitted: exact copies and their hashes in jobs/<job>/submitted/, the board's card moved to

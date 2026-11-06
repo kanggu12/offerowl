@@ -113,7 +113,8 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
 ### Profile
 
 - **Your details**: name, email, the English name, phone, the headline and the introduction, saved as you type (one
-  undo step per field and pause). They stay on this PC.
+  undo step per field and pause), and the resume's photo in a 3:4 cell (a JPEG or a PNG by its bytes, kept as
+  `profile/photo.*`; "On the resume" takes it off without removing it). They stay on this PC.
 - **Your files**: drop them or choose them, or try the example person. Each file shows its reading state and how many
   facts it gave, and "Remove" takes it and its facts out (undo brings them back). The panel says that the text of each
   file goes to the agent, and that a profile file is read without it.
@@ -128,7 +129,7 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
   them (header, headline, introduction, overview with key projects, career summary, education, core competencies,
   skills, experience, the other lists, about me, motivation), in the theme's colours. On a wide screen two pages sit
   side by side.
-- The notebook's red margin runs beside each page. It names each section in the app's language and marks a part with a
+- A margin column with a thin rule runs beside each page. It names each section in the app's language and marks a part with a
   sentence without evidence ("No evidence", with a red dot) or a locked sentence.
 - With an agent on and no draft yet, a band above the resume offers "Write the resume" and says what it sends. The draft is kept with the
   job (`apps/api/drafts.py`), or as the general edition with no job in view, and a job with no draft of its own uses the general one. If a
@@ -164,10 +165,14 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
 - The fit, worked out on this PC by words with src/cover.py's plan: a score out of 100 on the highlighter, the
   counts of strong, weak and none, then each line of the posting with its rating, its section, the evidence that
   covers it (quote, project, file) and the tools it names that the profile never shows. The gaps are listed under it.
-- **Tailor all three**: one action that orders the resume for the job (the agent's analysis, or the fit without one),
-  drafts the cover letter from the same plan (src/cover.py, needs the agent) and makes the interview kit's question map
-  (src/interview, no model), plus with an agent the first five scripts for the likeliest questions (src/interview/draft.py).
-  Each part shows its own state. "The PDFs too" (Style) also typesets them.
+- **Make this job's documents**: the run of Make for this job (no posting step): the resume written and ordered for it, the
+  English edition, the figures, the cover letter, the PDFs on the Desktop and the first interview scripts. Each part shows its own state.
+- **Application questions** (`apps/api/answers.py`): the form's own questions with their limits (characters with spaces, or
+  words). Each answer is written by the agent from the kept facts ranked for that question (BM25) and the posting, with the facts
+  it used, then checked: length (over the limit, or under 60% of it), a number, name or tool the cited facts do not hold, the
+  style pack. One that fails is written once more with the reasons; what still fails keeps its problems on screen. An edit is
+  checked the same way. Copy one, copy all, or save them as one text file (never while one has a problem); a run for the job
+  answers them as its own step.
 
 ### Interview
 
@@ -178,6 +183,9 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
   bold, the key phrase on the highlighter).
 - "Open the search view", "Practice" (the kit's practice mode at `#practice`) and "Cue cards to print" open the kit's
   own pages on its own port; the API serves the kit for the job in its own process.
+- "Add scenes you wrote" takes scene files in the kit's markdown into the job's kit folder (`POST /api/v1/interview/scenes`):
+  a file with no scene is refused, a name already there gets a number, and files named `deep…`, `terms…` or `notes…` keep
+  those roles in kit.json.
 
 ### Tracker
 
@@ -192,8 +200,9 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
 
 - **Evidence**: the selected sentence, as above; with nothing selected, the counts (sentences, edited, locked,
   without evidence).
-- **Fit**: the score, counts and gaps of the job in view, "See every line" and "Tailor all three".
-- **Style**: the document language, the page limit, what tailoring makes (the cover letter, the PDFs) and the template.
+- **Fit**: the score, counts and gaps of the job in view, "See every line" and "Make this job's documents".
+- **Style**: the writing rules (Offerowl's own, or a style pack the person added), the document language, the page limit (two
+  to six), what tailoring makes (the cover letter, the PDFs) and whether the Desktop gets Word and text files too.
 - **Theme**: the resume's form (detailed, one column, tables), the deck's look (classic, light), the colour of both (navy, teal, grey, wine, forest, slate), and the
   app's light, dark or automatic look.
 - **History**: every change, newest first. A click undoes it and everything after it.

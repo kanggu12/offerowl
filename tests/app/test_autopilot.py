@@ -13,6 +13,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
 from apps.api import autopilot as AP  # noqa: E402  the run
 from apps.api.client import Client  # noqa: E402  the API in this process
+sys.path.insert(0, str(ROOT / "src"))  # the engine's modules
+sys.path.insert(0, str(ROOT / "tests" / "render"))  # the small PDF writer
+import pdfmeta  # noqa: E402  the title and the author the engine writes
+from test_pdftools import write_pdf  # noqa: E402  a one-page PDF with text
 
 POSTING = (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")  # a fictional posting
 NOTES = ROOT / "tests" / "app" / "fixtures" / "notes_ko.txt"  # the fictional person's career notes, one fact a line
@@ -129,7 +133,8 @@ class Run(unittest.TestCase):
             d = self.c.api.tasks.build_dir(job_id, lang)  # the edition's folder
             d.mkdir(parents=True, exist_ok=True)
             for f in ("resume.pdf", "deck.pdf") + (("cover.pdf",) if with_cover else ()):  # what the run would make
-                (d / f).write_bytes(b"%PDF-1.4 stand-in")
+                write_pdf(d / f, [[(72, 72, 12, "Seoyun Han")]])  # one page
+                pdfmeta.stamp(d / f, f"Seoyun Han {f}", "Seoyun Han")  # with its title and author, as the engine writes them
             (d / "build.json").write_text(json.dumps({"pages": 2}), encoding="utf-8")
             self.c.api.tasks._set(f"build:{job_id}", state="done")  # as the real one ends
         self.patch = mock.patch.object(self.c.api.tasks, "_build", side_effect=build)  # no browser, no container
@@ -445,6 +450,175 @@ class Run(unittest.TestCase):
         self.assertEqual("skipped", st["figures"])  # the rest did not run
         self.assertTrue(rec["result"]["stopped"])  # and the page says it was stopped
         self.assertEqual([], self.built)  # nothing typeset
+
+
+class Deliver(unittest.TestCase):
+    """What reaches the Desktop, the person's own writing rules and the resume's photo."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-deliver-"))  # the data folder
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.old = os.environ.get("OFFEROWL_DESKTOP")  # put back afterwards
+        os.environ["OFFEROWL_DESKTOP"] = str(self.tmp / "Desktop")  # the exports land here
+        self.addCleanup(lambda: os.environ.pop("OFFEROWL_DESKTOP", None) if self.old is None else os.environ.__setitem__("OFFEROWL_DESKTOP", self.old))
+        self.c = Client(self.tmp / "data")  # the API
+        self.c.post("/api/v1/example", {"lang": "ko"})  # the fictional person, so the files get a name
+        self.c.wait("ingest", 60)
+        self.c.post("/api/v1/facts/keep-all", {})
+        self.ed = self.c.api.tasks.build_dir("-general", "ko")  # an edition, made by hand below
+        self.ed.mkdir(parents=True)
+        for f in ("resume.pdf", "deck.pdf"):  # one-page PDFs with their title and author, as the engine writes them
+            write_pdf(self.ed / f, [[(72, 72, 12, "Seoyun Han")]])
+            pdfmeta.stamp(self.ed / f, f"한서윤 {f}", "한서윤")
+        (self.ed / "resume.docx").write_bytes(b"PK word")  # a Word copy beside them
+        from apps.api.tasks import file_hash  # what the build records
+        self.record = {"pages": 1, "issues": [], "hashes": {f: file_hash(self.ed / f) for f in ("resume.pdf", "deck.pdf")}}
+        (self.ed / "build.json").write_text(json.dumps(self.record), encoding="utf-8")
+
+    def desk(self) -> list[str]:
+        return sorted(p.name for p in (self.tmp / "Desktop").iterdir()) if (self.tmp / "Desktop").is_dir() else []
+
+    def test_the_pdfs_alone_unless_word_files_are_asked_for(self):
+        names = self.c.api.tasks.export("-general", "ko")
+        self.assertEqual(2, len(names))  # the resume and the deck
+        self.assertTrue(all(n.endswith(".pdf") for n in self.desk()), self.desk())  # no Word file
+        self.c.post("/api/v1/settings", {"export_extras": True})  # asked for
+        self.assertTrue(any(n.endswith(".docx") for n in self.c.api.tasks.export("-general", "ko")))  # now it goes too
+
+    def test_a_document_that_failed_its_checks_never_goes(self):
+        (self.ed / "build.json").write_text(json.dumps({**self.record, "issues": ["page 3 of 2"]}), encoding="utf-8")
+        with self.assertRaises(ValueError) as cm:
+            self.c.api.tasks.export("-general", "ko")
+        self.assertEqual("checks_failed", str(cm.exception))
+        self.assertEqual([], self.desk())  # nothing on the Desktop
+
+    def test_a_pdf_changed_after_its_check_never_goes(self):
+        write_pdf(self.ed / "resume.pdf", [[(72, 72, 12, "Someone else")]])  # replaced after the check
+        with self.assertRaises(ValueError) as cm:
+            self.c.api.tasks.export("-general", "ko")
+        self.assertEqual("changed", str(cm.exception))
+
+    def test_a_pdf_still_named_by_the_build_is_taken_back(self):
+        write_pdf(self.ed / "deck.pdf", [[(72, 72, 12, "Seoyun Han")]])
+        pdfmeta.stamp(self.ed / "deck.pdf", "owl_1a2b3c4d_ko_deck", "한서윤")  # the browser's file name as its title
+        rec = {**self.record, "hashes": {**self.record["hashes"], "deck.pdf": __import__("apps.api.tasks", fromlist=["file_hash"]).file_hash(self.ed / "deck.pdf")}}
+        (self.ed / "build.json").write_text(json.dumps(rec), encoding="utf-8")
+        with self.assertRaises(ValueError) as cm:
+            self.c.api.tasks.export("-general", "ko")
+        self.assertEqual("copy_unreadable", str(cm.exception))
+        self.assertFalse([n for n in self.desk() if "포트폴리오" in n or "deck" in n])  # the deck's copy was taken away
+
+    def test_a_rules_file_is_checked_kept_and_used(self):
+        with self.assertRaises(Exception):  # a pattern that would stop every check later
+            self.c.post("/api/v1/style", {"name": "mine", "pack": {"banned_patterns": [["(unclosed", "why"]]}})
+        got = self.c.post("/api/v1/style", {"name": "mine", "pack": {"banned_chars": "—", "resume": {"numbers": "forbid"}}})
+        self.assertEqual("mine", got["style"])  # kept under its name
+        st = self.c.get("/api/v1/state")
+        self.assertEqual((["mine"], "mine"), (st["styles"], st["settings"]["style"]))  # listed and chosen
+        spec = self.c.api.tasks.style_spec()  # what every draft and check is given
+        self.assertTrue(spec.endswith("style/mine.json"), spec)
+        import draft  # src/draft.py: the pack as the drafting step reads it
+        self.assertEqual("—", draft.style_pack(spec)["banned_chars"])
+        self.c.post("/api/v1/settings", {"style": "default"})
+        self.assertEqual("default", self.c.api.tasks.style_spec())  # back to the shipped rules
+
+    def test_a_photo_is_a_jpeg_or_a_png_and_goes_on_the_resume(self):
+        api = self.c.api
+        with self.assertRaises(ValueError):
+            api.set_photo(b"GIF89a not a photo")  # refused by what it is
+        api.set_photo(b"\xff\xd8\xff\xe0" + b"\x00" * 64)  # a JPEG's start
+        st = self.c.get("/api/v1/state")["photo"]
+        self.assertTrue(st and st["on"])  # kept, and on the resume
+        self.assertEqual("photo.jpg", api.tasks.photo_for_build().name)  # the build passes it on
+        self.c.post("/api/v1/settings", {"photo": False})
+        self.assertIsNone(api.tasks.photo_for_build())  # taken off the resume, kept in the workspace
+        self.c.post("/api/v1/photo/remove", {})
+        self.assertIsNone(self.c.get("/api/v1/state")["photo"])  # gone
+
+
+class Questions(unittest.TestCase):
+    """An application's own questions, each answered from the kept facts within its limit, checked, edited and saved."""
+
+    def setUp(self):
+        self.env = {k: os.environ.get(k) for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_DESKTOP")}  # put back afterwards
+        os.environ["OFFEROWL_PANEL_AGENT"] = "standin"  # no real model
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-qa-"))
+        os.environ["OFFEROWL_DESKTOP"] = str(self.tmp / "Desktop")
+        self.c = Client(self.tmp / "data")
+        self.c.post("/api/v1/example", {"lang": "ko"})  # the fictional person
+        self.c.wait("ingest", 60)
+        self.c.post("/api/v1/facts/keep-all", {})
+        self.jid = self.c.post("/api/v1/jobs", {"posting": POSTING})["job"]  # a job
+        self.c.wait(f"analyze:{self.jid}", 120)
+
+    def tearDown(self):
+        for k, v in self.env.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def questions(self):
+        return next(j for j in self.c.get("/api/v1/state")["jobs"] if j["id"] == self.jid)["questions"]
+
+    def test_answers_come_from_the_facts_within_the_limit(self):
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기와 입사 후 하고 싶은 일을 쓰세요.", "limit": 160, "unit": "chars"},
+                                                                             {"text": "Describe a system you built.", "limit": 60, "unit": "words"}]})
+        self.c.post("/api/v1/jobs/questions/write", {"job": self.jid})
+        self.assertEqual("done", self.c.wait(f"answers:{self.jid}", 120)["state"])
+        qs = self.questions()
+        self.assertEqual(2, len(qs))
+        for q in qs:  # each answered, within its limit, with what it rests on, and nothing to fix
+            self.assertTrue(q["answer"], q)
+            self.assertLessEqual(q["count"], q["limit"], q)
+            self.assertTrue(q["cited"], q)
+            self.assertEqual([], q["issues"], q)
+
+    def test_an_edit_is_checked_and_a_flawed_answer_stays_home(self):
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기를 쓰세요.", "limit": 160, "unit": "chars"}]})
+        self.c.post("/api/v1/jobs/questions/write", {"job": self.jid})
+        self.c.wait(f"answers:{self.jid}", 120)
+        good = self.questions()[0]["answer"]
+        self.c.post("/api/v1/jobs/questions/edit", {"job": self.jid, "id": "q1", "answer": good + " 처리량을 97% 늘렸다."})  # a number no fact holds
+        q = self.questions()[0]
+        self.assertTrue(any(i.startswith("unsupported:") for i in q["issues"]), q["issues"])  # caught
+        with self.assertRaises(ValueError) as cm:  # never sent while it needs a fix
+            self.c.api.tasks.export_answers(self.jid)
+        self.assertEqual("answers_need_attention", str(cm.exception))
+        self.c.post("/api/v1/jobs/questions/edit", {"job": self.jid, "id": "q1", "answer": good})  # put right
+        names = self.c.api.tasks.export_answers(self.jid)
+        self.assertEqual(1, len(names))
+        text = (self.tmp / "Desktop" / names[0]).read_text(encoding="utf-8")
+        self.assertIn("지원 동기를 쓰세요.", text)  # the question
+        self.assertIn(good, text)  # and its answer
+
+    def test_a_changed_question_loses_its_answer_and_an_unchanged_one_keeps_it(self):
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "A?", "limit": 100}, {"text": "지원 동기를 쓰세요.", "limit": 160}]})
+        self.c.post("/api/v1/jobs/questions/edit", {"job": self.jid, "id": "q2", "answer": "직접 쓴 답"})
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기를 쓰세요.", "limit": 160}, {"text": "B?", "limit": 100}]})  # reordered, one new
+        qs = self.questions()
+        self.assertEqual(("직접 쓴 답", ""), (qs[0]["answer"], qs[1]["answer"]))  # the kept one moved with its answer
+
+    def test_scenes_written_before_join_the_kit(self):
+        kit = ROOT / "examples" / "interview" / "jobs" / "gamma-platform" / "interview"  # the fictional kit's scene files
+        with self.assertRaises(ValueError):  # a file with no scene is refused
+            self.c.api.add_scenes(self.jid, "notes.md", "그냥 메모입니다.".encode("utf-8"))
+        got = self.c.api.add_scenes(self.jid, "qa.md", (kit / "qa.md").read_bytes())  # question scripts
+        self.assertGreater(got["scenes"], 0)
+        deep = self.c.api.add_scenes(self.jid, "deep.md", (kit / "deep.md").read_bytes())  # resume deep dives keep their role
+        iv = self.c.api.ws.job_dir(self.jid) / "interview"
+        roles = {s["file"]: s["role"] for s in json.loads((iv / "kit.json").read_text(encoding="utf-8"))["sources"] if s["file"] != "@stories"}
+        self.assertEqual("deep", roles[deep["file"]])
+        self.assertEqual("scenes", roles[got["file"]])
+        again = self.c.api.add_scenes(self.jid, "qa.md", (kit / "qa.md").read_bytes())  # the same name twice: never over the first
+        self.assertNotEqual(got["file"], again["file"])
+
+    def test_a_run_for_the_job_answers_its_questions(self):
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기를 쓰세요.", "limit": 160}]})
+        with mock.patch.object(self.c.api.tasks, "_build", side_effect=lambda job_id, lang, *a, **kw: self.c.api.tasks._set(f"build:{job_id}", state="done")):  # no typesetting
+            self.c.post("/api/v1/autopilot", {"job": self.jid})
+            rec = self.c.wait("autopilot", 600)
+        self.assertIn("answers", [s["id"] for s in rec["steps"]], rec)  # a step of its own
+        self.assertEqual("done", {s["id"]: s["state"] for s in rec["steps"]}["answers"], rec)
+        self.assertTrue(self.questions()[0]["answer"])  # answered
 
 
 class WslDesktop(unittest.TestCase):

@@ -149,9 +149,9 @@ function paneKey(name) {                                                        
   if (name === "bar") return JSON.stringify([...base, UI.view, S.job, S.undo, UI.menu, UI.agentPop, S.settings, S.agent, S.agent_calls, (S.jobs || []).map((j) => [j.id, j.company, j.role]),
     S.facts.counts, S.due, task("autopilot").state, (task("autopilot").steps || []).map((s) => s.state).join()]);
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
-    UI.docsVer, S.engine, S.english, task("regen:" + UI.sel)]);
+    UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel)]);
   return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.jobOpen, UI.adding, UI.trackMode,
-    UI.docsVer, S.materials, S.engine, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
+    UI.docsVer, S.materials, S.photo, S.engine, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
     UI.sending, UI.view === "make" && task("autopilot").state === "running" ? Math.floor(Date.now() / 5000) : 0]);   // the run's clock ticks on the make view
 }
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed
@@ -215,6 +215,36 @@ document.addEventListener("click", (e) => {                                     
 });
 $("scrim").addEventListener("click", () => { UI.drawer = false; render(); });       // a tap beside the drawer closes it
 $("filepick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // picked files start a run
+$("scenepick").addEventListener("change", async (e) => {                         // interview scenes written before, into the job in view
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length || !UI.scenesFor) return;
+  let scenes = 0, refused = 0;                                                      // what came in
+  for (const f of files) {                                                          // one request each
+    try {
+      const r = await fetch(`/api/v1/interview/scenes?job=${enc(UI.scenesFor)}`, { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(f.name) } });
+      const j = await r.json().catch(() => ({}));                                   // its answer
+      if (r.ok) scenes += j.scenes || 0; else refused++;                            // counted
+    } catch (_) { refused++; }
+  }
+  toast(refused ? t("{n} scenes added; {m} files held no scenes.", { n: scenes, m: refused }) : t("{n} scenes added.", { n: scenes }));
+  if (typeof boardReload === "function") boardReload(UI.scenesFor);                 // the board reads them again
+  refresh();
+});
+$("photopick").addEventListener("change", async (e) => {                         // the resume's photo
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one picture
+  try {
+    const r = await fetch("/api/v1/photo", { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(f.name) } });
+    if (!r.ok) { toast(r.status === 413 ? t("That picture is too large.") : t("Use a JPEG or PNG photo.")); return; }   // refused
+    toast(t("The photo goes on the resume.")); refresh();                           // kept, and drawn
+  } catch (_) { /* the server stopped: the band says so */ }
+});
+$("stylepick").addEventListener("change", async (e) => {                         // a person's own writing rules
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one file
+  let pack = null;                                                                  // its rules
+  try { pack = JSON.parse(await f.text()); } catch (_) { /* not JSON */ }
+  if (!pack || typeof pack !== "object" || Array.isArray(pack)) { toast(t("That file is not a rules file.")); return; }
+  const r = await act("/api/v1/style", { name: f.name.replace(/\.json$/i, ""), pack });   // checked and kept, then in use
+  if (r) toast(t("The rules {name} are in use.", { name: r.style }));
+});
 $("folderpick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // a picked folder, every file in it
 window.addEventListener("resize", debounce(redrawAll, 200));                       // the pages are laid out for the new width
 PHONE.addEventListener?.("change", () => { $("canvas")._key = null; render(); });  // the phone layout turned on or off

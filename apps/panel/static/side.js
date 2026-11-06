@@ -100,18 +100,25 @@ function inspFit() {                                                            
     f.gaps.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Gaps") }), h("ul", { style: "margin:0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm)" }, f.gaps.slice(0, 6).map((g) => h("li", { text: g })))) : null,
     sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
     h("div", { class: "ev-actions" }, h("button", { class: "btn small", onclick: () => { UI.jobOpen = j.id; go("jobs"); }, text: t("See every line") }),
-      h("button", { class: "btn primary small", onclick: () => tailorJob(j.id), disabled: task("tailor:" + j.id).state === "running" || null, text: t("Tailor all three") }))];
+      h("button", { class: "btn primary small", onclick: () => makeForJob(j.id), disabled: task("autopilot").state === "running" || null, text: t("Make this job's documents") }))];
 }
 const RATING_COUNT = { strong: "{n} strong", weak: "{n} weak", none: "{n} none" };  // the fit's counts, each a sentence of its own
 function setDoc(key, value, store) { UI[key] = value; localStore(store, String(value)); render(); }  // a document setting, kept in this browser
 function inspStyle() {                                                              // the documents' language, length and parts
   const seg = (label, key, store, options) => h("div", { class: "ins-sec" }, h("h3", { text: t(label) }), h("div", { class: "seg" }, options.map(([v, w]) =>
     h("button", { "aria-pressed": UI[key] === v ? "true" : "false", onclick: () => setDoc(key, v, store), text: t(w) }))));
-  return [seg("Document language", "docLang", "offerowl-doclang", [["ko", "Korean"], ["en", "English"]]),
-    seg("Pages at most", "maxPages", "offerowl-maxpages", [[2, "2 pages"], [3, "3 pages"], [4, "4 pages"]]),
+  const rulesNow = (S.settings && S.settings.style) || "default";                   // the writing rules in use
+  const rules = h("div", { class: "ins-sec" }, h("h3", { text: t("Writing rules") }),  // the style pack every sentence is written and checked by
+    h("div", { class: "seg" }, [["default", t("Offerowl's own")], ...(S.styles || []).map((n) => [n, n])].map(([k, w]) =>
+      h("button", { "aria-pressed": rulesNow === k ? "true" : "false", onclick: () => act("/api/v1/settings", { style: k }), text: w }))),
+    h("button", { class: "btn small", onclick: () => $("stylepick").click() }, icon("upload"), t("Add your own rules")),   // a JSON file of rules
+    h("p", { class: "hint", text: t("Your rules come first in every draft and every check: words to avoid, numbers or none, how long each part is.") }));
+  return [rules, seg("Document language", "docLang", "offerowl-doclang", [["ko", "Korean"], ["en", "English"]]),
+    seg("Pages at most", "maxPages", "offerowl-maxpages", [[2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"], [6, "6 pages"]]),   // a long career's description runs to six
     h("div", { class: "ins-sec" }, h("h3", { text: t("Tailoring makes") }),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.cover, onchange: (e) => setDoc("cover", e.target.checked, "offerowl-cover") }), h("span", { class: "track" }), t("The cover letter")),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.typeset, disabled: !!S.engine || null, onchange: (e) => setDoc("typeset", e.target.checked, "offerowl-typeset") }), h("span", { class: "track" }), t("The PDFs too")),
+      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: !!(S.settings && S.settings.export_extras), onchange: (e) => act("/api/v1/settings", { export_extras: e.target.checked }) }), h("span", { class: "track" }), t("Word and text files on the Desktop too")),   // PDFs alone unless asked
       S.engine ? h("p", { class: "hint", text: errorInfo(S.engine).msg }) : null),
     docLang() === "en" && S.profile_lang === "ko" && !S.english ? band("needs_translation") : null];
 }

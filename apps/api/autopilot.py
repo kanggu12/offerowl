@@ -141,6 +141,11 @@ def pick_contact(texts: list[str], rx: re.Pattern, key: str) -> str:
     return next(v for v in got if counts[norm(v)] == best)  # the first of the most written, as written
 
 
+def read_questions(api, jid: str) -> list[dict]:
+    """A job's application questions as kept (apps/api/answers.py), none when it has none."""
+    return (json.loads((api.ws.job_dir(jid) / "questions.json").read_text(encoding="utf-8")).get("questions") or []) if (api.ws.job_dir(jid) / "questions.json").is_file() else []
+
+
 def estimate(n_files: int, with_job: bool) -> dict:
     """About how many agent calls and minutes a run takes, for the page to say before it starts."""
     calls = n_files + 6 + 3 + 7 + (1 + 3 + 1 + 2 * SCRIPTS if with_job else 0)  # reading, writing, English, figures, then the posting's analysis, letter, map and scripts
@@ -195,12 +200,12 @@ class Run:
         self.steps = []  # [{id, state, detail}] in order
         self.problems = []  # steps that failed, with their reason
 
-    def plan(self, with_job: bool, fresh: bool = True, again: bool = False, analyze: bool = True) -> None:
+    def plan(self, with_job: bool, fresh: bool = True, again: bool = False, analyze: bool = True, answers: bool = False) -> None:
         """The steps this run will take. Without new files (fresh False) a posting is tailored from the facts already kept;
         again makes one edition's PDFs once more (after the person filled in a missing name, say); a job already added and
         read (analyze False) goes straight to the writing."""
         ids = ["typeset", "export"] if again else (["collect", "read", "keep", "contact"] if fresh else []) + (["analyze"] if with_job and analyze else []) + \
-            ["write", "english", "figures", "typeset"] + (["interview"] if with_job else []) + ["export"]
+            ["write", "english", "figures"] + (["answers"] if answers else []) + ["typeset"] + (["interview"] if with_job else []) + ["export"]
         self.steps = [{"id": s, "state": "waiting", "detail": ""} for s in ids]  # all waiting
         self.show(started=time.time())  # the page's clock counts from here
 
@@ -315,7 +320,8 @@ class Run:
             return self.again(again, theme, max_pages)
         with_job = bool(job or posting.strip() or url.strip())  # a posting, or a job already added, turns on the job's steps
         fresh = bool(mids or paths)  # new files to read; without them the facts already kept are tailored to the posting
-        self.plan(with_job, fresh, analyze=not job)
+        asks = bool(job) and any(q.get("text") for q in read_questions(api, job))  # a job added earlier may carry the application's own questions
+        self.plan(with_job, fresh, analyze=not job, answers=asks)
         t0 = time.time()  # the run's clock
         if fresh:  # 1 to 3: the files read and their facts kept
             end = self.read_files(mids, paths)  # how the run ends early, if it does
@@ -353,6 +359,16 @@ class Run:
             except Exception as exc:  # noqa: BLE001  one step's failure leaves the others to run
                 log.exception("autopilot step %s failed", sid)
                 self.step(sid, "failed", type(exc).__name__)
+        if asks and not self.stopped():  # the application's own questions, answered within their limits
+            self.step("answers", "running")
+            try:
+                res = self.task_result(f"answers:{jid}", lambda: t._answers(jid))  # the panel's own task
+                bad = sum(1 for q in read_questions(api, jid) if q.get("issues"))  # answers still to fix
+                self.step("answers", "done" if res.get("state") == "done" and not bad else "failed",
+                          str(len(read_questions(api, jid))) if res.get("state") == "done" and not bad else ("answers_need_attention" if bad else res.get("state", "")))
+            except Exception as exc:  # noqa: BLE001  the documents still come out
+                log.exception("autopilot answers failed")
+                self.step("answers", "failed", type(exc).__name__)
         made = self.typeset(jid, with_job, theme, max_pages) if not self.stopped() else []  # 8. typesetting, both languages; the letter with them when there is a posting
         if with_job and jid != GENERAL_EDITION and not self.stopped():  # 9. the interview kit: its question map and the first scripts
             self.step("interview", "running")
@@ -392,8 +408,15 @@ class Run:
         for lang in langs:  # each edition made by this run
             try:
                 written += self.t.export(jid, lang)  # readable names, never overwriting
+            except ValueError as exc:  # it failed its checks, changed after them, or its copy did not read back: said on the result
+                self.problems.append({"step": "export", "why": str(exc), "lang": lang})
             except Exception as exc:  # noqa: BLE001  an edition that was not made has nothing to copy
                 log.info("autopilot export %s: %s", lang, exc)
+        if jid != GENERAL_EDITION:  # a job's answers, as one text file beside its documents
+            try:
+                written += self.t.export_answers(jid)  # none when there are no questions
+            except ValueError as exc:  # an answer still to fix: said on the result
+                self.problems.append({"step": "export", "why": str(exc)})
         self.step("export", "done" if written else "failed", str(len(written)))
         return written
 

@@ -22,6 +22,7 @@ from .routes import JSON, Router, dumps  # the API's table
 MAX_JSON = 2_000_000  # bytes of a JSON request
 MAX_UPLOAD = 60_000_000  # bytes of one uploaded file
 MAX_BACKUP = 500_000_000  # bytes of a workspace's backup, which holds every file and document: a real one is tens of megabytes
+MAX_PHOTO = 10_000_000  # bytes of a resume photo: a phone's full-size picture fits
 log = logging.getLogger("offerowl.api")  # the API's log
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")  # nothing loads from elsewhere, nothing frames the page
@@ -133,6 +134,10 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
                 return self.upload()  # it checks its own headers
             if path == "/api/v1/workspace/restore":  # a backup, sent the same way
                 return self.restore()  # the same checks
+            if path == "/api/v1/photo":  # the resume's photo, sent the same way
+                return self.photo()  # the same checks
+            if path == "/api/v1/interview/scenes":  # interview scripts written before, sent the same way
+                return self.scenes()  # the same checks
             req = self.read_json()  # every other write is JSON
         except PermissionError as exc:  # origin, type or size refused
             return self.send(403, {"error": str(exc)})  # names the check that refused
@@ -172,6 +177,29 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         name = urllib.parse.unquote(self.headers["X-File-Name"])[:200]  # the file's own name
         rec = self.router.api.ws.add_material(name, data)  # kept in sources/
         return self.send(200, {"ok": True, "material": rec})  # the page then asks to read it
+
+    def photo(self) -> None:
+        """The resume's photo (JPEG or PNG), in the workspace's profile folder."""
+        data = self.file_body(MAX_PHOTO)  # with every check
+        if data is None:  # refused, and answered
+            return  # nothing more
+        try:
+            self.router.api.set_photo(data)  # checked and kept
+        except ValueError as exc:  # not a JPEG or a PNG
+            return self.send(400, {"error": str(exc)})  # the page says so
+        return self.send(200, {"ok": True})  # the page draws it
+
+    def scenes(self) -> None:
+        """A file of interview scenes (the kit's markdown) into a job's interview folder; the job is in the query."""
+        data = self.file_body(MAX_UPLOAD)  # with every check
+        if data is None:  # refused, and answered
+            return  # nothing more
+        name = urllib.parse.unquote(self.headers["X-File-Name"])[:200]  # the file's own name
+        try:
+            got = self.router.api.add_scenes(str(self.query().get("job") or ""), name, data)  # the job named in the query
+        except ValueError as exc:  # not a scene file, or no such job
+            return self.send(400, {"error": str(exc)})  # the page says which
+        return self.send(200, {"ok": True, **got})  # the page draws the new scenes
 
     def restore(self) -> None:
         """A backup in the workspace's place. The workspace as it was stays beside it, and its folder is named in the answer."""
