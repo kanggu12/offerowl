@@ -239,8 +239,9 @@ function viewDocuments(host) {                                                  
     h("span", { class: "evsum" }, counts.unsupported ? h("span", { class: "chip bad", text: t("{n} without evidence", { n: counts.unsupported }) })
       : h("span", { class: "chip ok", text: t("Every sentence has evidence") }), " ", tn(counts.sentences || 0, "{n} sentence", "{n} sentences"));
   const ed = edition(), b = ed && ed.builds && ed.builds[lang];                     // the typeset edition
-  const exportBtn = h("button", { class: "btn primary", disabled: !b || counts.unsupported > 0 || null,  // export needs the PDFs, and evidence everywhere
-    title: null, onclick: () => exportPdfs(), text: t("Export to Desktop") });
+  const why = !b ? t("Make the PDFs to export them.") : counts.unsupported > 0 ? t("Every sentence needs evidence before export.") : null;   // why export waits, said beside it
+  const exportBtn = h("button", { class: "btn primary", disabled: why || null,       // export needs the PDFs, and evidence everywhere
+    title: why, onclick: () => exportPdfs(), text: t("Export to Desktop") });
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
   const makeBtn = h("button", { class: "btn", disabled: !ed || building || null,
     onclick: () => makePdfs(), text: building ? t("Making the PDFs…") : t("Make PDFs") });
@@ -249,8 +250,9 @@ function viewDocuments(host) {                                                  
   fill(host,
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : t("Your general edition: add a job to tailor it") }),
-      h("span", { class: "spacer" }), h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))),
-    h("div", { class: "doctools" }, docTabs, modes, evsum, h("span", { class: "grow" }), h("div", { class: "docacts" }, makeBtn, exportBtn, lockBtn)),  // the buttons wrap together
+      h("span", { class: "grow" }), h("div", { class: "docacts" }, makeBtn, exportBtn, lockBtn),   // the page's actions beside its title, as one group
+      h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))),
+    h("div", { class: "doctools" }, docTabs, modes, evsum, why && !counts.unsupported ? h("span", { class: "hint", text: why }) : null),   // what is shown, and why export waits
     counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     docBody(m, j));

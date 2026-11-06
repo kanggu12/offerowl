@@ -83,6 +83,37 @@ class OwnEnglishLists(unittest.TestCase):
         self.assertNotIn("competencies.2", m_ko["sentences"])  # and has two
 
 
+class EditionItems(unittest.TestCase):
+    """An item written for one language ("lang": a skills row, a list section, a project) shows on that edition's canvas only,
+    as src/profile_loader.js prints it: the canvas never shows a row the PDF leaves out."""
+
+    def test_each_canvas_shows_its_own_language_s_items(self):
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-lang-items-"))  # a workspace of its own
+        self.addCleanup(shutil.rmtree, tmp, True)
+        doc = json.loads((ROOT / "examples" / "sample_full_ko.json").read_text(encoding="utf-8"))  # the fictional person
+        doc["skills"] = [{"category": "언어", "items": ["Go", "Python"], "lang": "ko"}, {"category": "Languages", "items": ["Go", "Python"], "lang": "en"},
+                         {"category": "Tools", "items": ["Git"]}]  # one row per edition, one for both
+        doc["sections"] = [{"title": "자격", "items": ["가상 자격 1급"], "lang": "ko"}, {"title": "Certifications", "items": ["A fictional licence"], "lang": "en"}]
+        f = tmp / "profile_in.json"  # the file the person drops
+        f.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"OFFEROWL_PANEL_BACKEND": "none"}):  # no agent: a profile is read as it is
+            c = Client(tmp / "data")
+            c.post("/api/v1/materials/read", {"ids": [c.post("/api/v1/materials/file", {"path": str(f)})["material"]["id"]]})  # dropped and read
+            c.wait("ingest")
+            c.post("/api/v1/facts/keep-all", {})  # kept
+            src = c.api.tasks.ws.path("profile", "profile.json")  # the kept profile, standing for its own translation
+            mine = json.loads(src.read_text(encoding="utf-8"))
+            mine["_from"] = hashlib.sha256(src.read_bytes()).hexdigest()[:16]
+            (src.parent / "profile.en.json").write_text(json.dumps(mine, ensure_ascii=False), encoding="utf-8")
+            ko, en = (c.get("/api/v1/documents/resume", lang=lang) for lang in ("ko", "en"))  # both canvases
+        rows = lambda m: [r["category"] for b in m["blocks"] if b["type"] == "skills" for r in b["rows"]]  # the skills table's rows
+        self.assertEqual(["언어", "Tools"], rows(ko))  # its own row and the shared one
+        self.assertEqual(["Languages", "Tools"], rows(en))
+        heads = lambda m: [b.get("title") for b in m["blocks"] if b["type"] == "section"]  # the section headings
+        self.assertIn("자격", heads(ko)); self.assertNotIn("Certifications", heads(ko))  # never the other edition's list
+        self.assertIn("Certifications", heads(en)); self.assertNotIn("자격", heads(en))
+
+
 class SlideParts(unittest.TestCase):
     """A drafted project's slide (apps/api/drafts.py slide_parts) has words in every language its summary has."""
 

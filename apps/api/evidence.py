@@ -449,7 +449,7 @@ class Resume:
                 if headw or text:  # a real entry
                     items.append({"head": headw, "sid": self.add(f"competencies.{i}", text), "weak": headw in weak})  # dimmed when the job puts it back
             self.blocks.append({"type": "competencies", "items": items})  # the bullets
-        skills = [s for s in P.get("skills") or [] if isinstance(s, dict) and s.get("category")]  # skill groups
+        skills = [s for s in P.get("skills") or [] if isinstance(s, dict) and s.get("category") and self.for_edition(s)]  # skill groups of this edition
         if skills:  # the skills table
             self.section("skills")  # its heading
             focus = [x for x in self.plan.get("skillsFocus") or []]  # the job's leading groups
@@ -463,7 +463,7 @@ class Resume:
             self.section("detail")  # its heading
             want = [x for x in self.plan.get("projectOrder") or []]  # the job's project order
             for ri, r in enumerate(roles):  # each employer
-                projs = [(pi, p) for pi, p in enumerate(r.get("projects") or []) if isinstance(p, dict) and p.get("resume") is not False]  # its projects on the resume: a draft leaves some off
+                projs = [(pi, p) for pi, p in enumerate(r.get("projects") or []) if isinstance(p, dict) and p.get("resume") is not False and self.for_edition(p)]  # its projects on this edition's resume: a draft leaves some off
                 projs.sort(key=lambda x: (want.index(x[1].get("id")) if x[1].get("id") in want else len(want), x[0]))  # the job's order first
                 f = role_fields(r, L)  # its shown fields
                 self.blocks.append({"type": "role", "org": f["org"], "title": f["title"],  # the band
@@ -474,8 +474,8 @@ class Resume:
                                                   "sids": self.paragraph(f"roles.{ri}.projects.{pi}.summary", pick_lang(p.get("summary"), L))}  # its sentences
                                                  for pi, p in projs]})  # in order
         for si, sec in enumerate(P.get("sections") or []):  # certificates, awards and other lists
-            if not isinstance(sec, dict):  # a broken entry
-                continue  # skipped
+            if not isinstance(sec, dict) or not self.for_edition(sec):  # a broken entry, or one written for the other language's edition
+                continue  # skipped, as src/profile_loader.js skips it
             lines = []  # (sid, text)
             for ii, it in enumerate(sec.get("items") or []):  # each line
                 lines.append((f"sections.{si}.items.{ii}", text_of(it) if not isinstance(it, dict) else text_of(it.get("text") or it.get("title"))))  # plain or richer lines
@@ -518,6 +518,11 @@ class Resume:
     def section(self, key: str) -> None:
         """A section heading in the document's language with its faint English label."""
         self.blocks.append({"type": "section", "key": key, "title": WORDS[self.lang][key], "en": EN_LABEL.get(key, "")})  # one heading
+
+    def for_edition(self, item: dict) -> bool:
+        """An item written for one language ("lang") is printed in that edition only (src/profile_loader.js does the same),
+        so the canvas shows what the PDF prints."""
+        return not item.get("lang") or item.get("lang") == self.lang  # no language: both editions
 
     def lang_list(self, v) -> list:
         """A list field that may be written per language, in the document's language (Korean as the fallback)."""

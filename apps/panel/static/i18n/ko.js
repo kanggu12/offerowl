@@ -361,6 +361,11 @@ CATALOGS.ko = {
   "{n} question added.": "문항 {n}개를 넣었습니다.", "{n} questions added.": "문항 {n}개를 넣었습니다.",
   "No question was found in it. Paste the form's questions as they appear.": "문항을 찾지 못했습니다. 지원서 화면의 문항을 그대로 붙여 넣으세요.",
   "Questions a posting lists come in with it. Paste the rest from the form: each limit is read too. Each answer is written from your facts and checked like every sentence.": "공고에 적힌 문항은 공고와 함께 들어옵니다. 나머지는 지원서 화면에서 붙여 넣으세요. 글자 제한도 함께 읽습니다. 답은 내 사실로 쓰고 다른 문장처럼 검사합니다.",
+  // lists read in parts: the jobs beside the one open, the facts a page at a time, the scripts beside the one read
+  "Pick a job to see its fit.": "공고를 고르면 맞춤도가 보입니다.", "This job": "이 공고", "All {n}": "전체 {n}", "No line of this kind.": "이 종류의 줄이 없습니다.",
+  "{n} source": "근거 {n}개", "{n} sources": "근거 {n}개", "Search your facts": "사실 검색", "All kinds": "모든 종류", "{from}–{to} of {n}": "{n}개 중 {from}–{to}",
+  "No fact matches.": "맞는 사실이 없습니다.", "Previous": "이전", "Make the PDFs to export them.": "PDF를 만들면 내보낼 수 있습니다.",
+  "Every sentence needs evidence before export.": "모든 문장에 근거가 있어야 내보낼 수 있습니다.", "Add a next step": "다음 할 일 적기", "Nothing here yet.": "아직 없습니다.",
   // times
   "just now": "방금", "{n} min ago": "{n}분 전", "{n} h ago": "{n}시간 전", "{n} d ago": "{n}일 전",
 };

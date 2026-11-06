@@ -150,7 +150,7 @@ function paneKey(name) {                                                        
     S.facts.counts, S.due, task("autopilot").state, (task("autopilot").steps || []).map((s) => s.state).join()]);
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel)]);
-  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.jobOpen, UI.adding, UI.trackMode,
+  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.jobOpen, UI.adding, UI.trackMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
     UI.docsVer, S.materials, S.photo, S.engine, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
     UI.sending, UI.view === "make" && task("autopilot").state === "running" ? Math.floor(Date.now() / 5000) : 0]);   // the run's clock ticks on the make view
 }

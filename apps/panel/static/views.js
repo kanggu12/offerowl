@@ -32,15 +32,41 @@ function viewProfile(host) {                                                    
         h("span", {}, h("b", { text: m.name }), " ", h("span", { class: "hint", text: materialState(m) })),
         h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/materials/remove", { id: m.id }, t("Removed. Undo brings it back.")), text: t("Remove") })))) : null,
       task("ingest").state === "error" ? band(task("ingest").error.code, { retry: () => act("/api/v1/materials/read", { ids: S.materials.map((m) => m.id) }) }) : null)),
-    h("section", { class: "paper", "aria-label": t("Facts") },
-      h("div", { style: "padding:14px 20px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center" },
-        h("div", { class: "seg", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
-          h("button", { "aria-pressed": UI.filter === k ? "true" : "false", onclick: () => { UI.filter = k; render(); } }, t(w), " ", h("span", { class: "chip count", text: String(n) })))),
-        h("span", { class: "spacer", style: "flex:1" }),
-        h("button", { class: "btn", "aria-expanded": UI.factAdd ? "true" : "false", onclick: () => { UI.factAdd = !UI.factAdd; render(); }, text: UI.factAdd ? t("Close the form") : t("Add a fact") }),
-        c.to_confirm ? h("button", { class: "btn primary", onclick: () => act("/api/v1/facts/keep-all", {}, t("Kept. Undo takes them back.")), text: t("Keep the remaining {n}", { n: c.to_confirm }) }) : null),
-      UI.factAdd ? factForm() : null,
-      h("div", { class: "notebook rows" }, rows.length ? rows.map(factRow) : h("p", { class: "empty", text: UI.filter === "todo" ? t("Nothing left to confirm.") : t("No facts here yet.") })))));
+    factsSheet(rows, c)));
+}
+const FACT_PAGE = 25;                                                               // rows on one page of facts: a long list reads in pages, never as one scroll
+function factsSheet(rows, c) {                                                      // the facts: their state, a search, the kinds, one page of rows
+  const q = String(UI.factQuery || "").trim().toLowerCase();                        // the words searched for
+  const words = (r) => { const v = { ...r, ...(r.edit || {}) }; return [v.title, v.org, v.period, v.statement, r.quote].filter(Boolean).join(" ").toLowerCase(); };  // what a search reads
+  const byKind = {};                                                                // how many of each kind the state filter leaves
+  for (const r of rows) byKind[r.kind] = (byKind[r.kind] || 0) + 1;                 // counted
+  const kind = byKind[UI.factKind] ? UI.factKind : "";                              // a kind no longer here shows them all
+  const found = rows.filter((r) => (!kind || r.kind === kind) && (!q || words(r).includes(q)));   // the kind and the search
+  const pages = Math.max(1, Math.ceil(found.length / FACT_PAGE));                   // how many pages
+  const page = Math.min(UI.factPage || 0, pages - 1);                               // the page shown, within range
+  const shown = found.slice(page * FACT_PAGE, (page + 1) * FACT_PAGE);              // its rows
+  const turn = (p) => { UI.factPage = p; render(); requestAnimationFrame(() => { const s = $("canvas").querySelector(".facts-sheet"); if (s) s.scrollIntoView({ block: "start" }); }); };  // a page, read from its top
+  return h("section", { class: "paper facts-sheet", "aria-label": t("Facts") },
+    h("div", { class: "facts-tools" },
+      h("div", { class: "seg", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
+        h("button", { "aria-pressed": UI.filter === k ? "true" : "false", onclick: () => { UI.filter = k; UI.factPage = 0; render(); } }, t(w), " ", h("span", { class: "chip count", text: String(n) })))),
+      h("span", { class: "grow" }),
+      h("button", { class: "btn", "aria-expanded": UI.factAdd ? "true" : "false", onclick: () => { UI.factAdd = !UI.factAdd; render(); }, text: UI.factAdd ? t("Close the form") : t("Add a fact") }),
+      c.to_confirm ? h("button", { class: "btn primary", onclick: () => act("/api/v1/facts/keep-all", {}, t("Kept. Undo takes them back.")), text: t("Keep the remaining {n}", { n: c.to_confirm }) }) : null),
+    rows.length > FACT_PAGE || q || kind ? h("div", { class: "facts-tools" },              // a search and the kinds, once there are more facts than one page holds
+      h("input", { class: "input fq", type: "search", "data-key": "fq", value: UI.factQuery || "", placeholder: t("Search your facts"), "aria-label": t("Search your facts"),
+        oninput: (e) => { UI.factQuery = e.target.value; UI.factPage = 0; render(); } }),
+      h("select", { class: "input fk", "aria-label": t("Kind"), onchange: (e) => { UI.factKind = e.target.value; UI.factPage = 0; render(); } },
+        h("option", { value: "", text: t("All kinds") }),
+        Object.keys(byKind).map((k) => h("option", { value: k, selected: kind === k || null, text: `${t(KIND[k] || "Other")} ${byKind[k]}` }))),
+      h("span", { class: "hint", text: found.length ? t("{from}–{to} of {n}", { from: page * FACT_PAGE + 1, to: page * FACT_PAGE + shown.length, n: found.length }) : "" })) : null,
+    UI.factAdd ? factForm() : null,
+    h("div", { class: "factlist" }, shown.length ? shown.map(factRow)                 // one page of rows
+      : h("p", { class: "empty", text: q || kind ? t("No fact matches.") : UI.filter === "todo" ? t("Nothing left to confirm.") : t("No facts here yet.") })),
+    pages > 1 ? h("div", { class: "pager" },                                          // the pages
+      h("button", { class: "btn sm", disabled: page === 0 || null, onclick: () => turn(page - 1), text: t("Previous") }),
+      h("span", { class: "hint", text: t("Page {n} of {m}", { n: page + 1, m: pages }) }),
+      h("button", { class: "btn sm", disabled: page >= pages - 1 || null, onclick: () => turn(page + 1), text: t("Next") })) : null);
 }
 function factForm() {                                                              // a fact typed by the person: its own evidence, kept at once
   const kinds = ["role", "project", "education", "skill", "certificate", "award", "paper", "patent", "other"];  // the kinds the profile knows
@@ -92,16 +118,26 @@ function factRow(r) {                                                           
     h("label", { class: "field" }, h("span", { text: t("What it says") }), h("textarea", { "data-key": "f-statement", rows: 3 }, v.statement || "")),
     h("div", { class: "acts" }, h("button", { class: "btn primary small", onclick: () => saveFact(r.cid), text: t("Save") }),
       h("button", { class: "btn small", onclick: () => { UI.factEdit = null; forget("f-"); render(); }, text: t("Cancel") })))
-    : [h("div", { class: "head" }, h("b", { text: v.title || v.statement || "" }), r.edited ? h("span", { class: "chip", text: t("Edited") }) : null),
-      (v.org || v.period) ? h("div", { class: "meta", text: [v.org, v.period].filter(Boolean).join(" · ") }) : null,
-      v.statement && v.statement !== v.title ? h("p", {}, marks(v.statement, "hl")) : null,
-      r.quote ? h("div", { class: "note" }, h("q", { text: r.quote.replace(/==/g, "") }), h("span", { class: "from", text: r.source && r.source.name ? t("From {file}", { file: r.source.name }) : t("Typed by you") })) : null];
-  return h("article", { class: "fact" + (dropped ? " dropped" : ""), "aria-label": `${t(KIND[r.kind] || "Other")}: ${v.title || ""}` },
-    h("span", { class: "kind", text: t(KIND[r.kind] || "Other") }), body,
+    : null;
+  const open = !editing && UI.factOpen === r.cid;                                   // its words and source shown
+  const plain = (x) => String(x || "").replace(/==/g, "").replace(/…$/, "").trim(); // a text without marks, for comparing
+  const quoteSays = r.quote && !plain(v.statement).includes(plain(r.quote)) ? r.quote : null;   // the source's words, when they say more than the fact
+  const from = r.source && r.source.name ? t("From {file}", { file: r.source.name }) : t("Typed by you");   // where it came from
+  return h("article", { class: "fact" + (dropped ? " dropped" : "") + (open || editing ? " open" : ""), "aria-label": `${t(KIND[r.kind] || "Other")}: ${v.title || ""}` },
+    h("button", { class: "fact-row", type: "button", "aria-expanded": open ? "true" : "false", disabled: editing || null,   // the row opens its words
+      onclick: () => { UI.factOpen = open ? null : r.cid; render(); } },
+      h("span", { class: "kind", text: t(KIND[r.kind] || "Other") }),
+      h("span", { class: "fact-main" }, h("b", { class: "fact-t", text: plain(v.title || v.statement) }),
+        (v.org || v.period) ? h("span", { class: "meta", text: [v.org, v.period].filter(Boolean).join(" · ") }) : null),
+      r.edited ? h("span", { class: "chip", text: t("Edited") }) : null),
     editing ? null : h("div", { class: "acts" },
       h("button", { class: "btn small", "aria-pressed": kept ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: kept ? "reset" : "keep" }), text: kept ? t("Kept") : t("Keep") }),
       h("button", { class: "btn small", onclick: () => { UI.factEdit = r.cid; render(); }, text: t("Edit") }),
-      h("button", { class: "btn small" + (dropped ? "" : " danger"), "aria-pressed": dropped ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: dropped ? "reset" : "drop" }), text: dropped ? t("Dropped") : t("Drop") })));
+      h("button", { class: "btn small" + (dropped ? "" : " danger"), "aria-pressed": dropped ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: dropped ? "reset" : "drop" }), text: dropped ? t("Dropped") : t("Drop") })),
+    editing ? h("div", { class: "fact-body" }, body)                                 // the edit form under its row
+      : open ? h("div", { class: "fact-body" },                                     // its words, and the source's when they say more
+        v.statement && plain(v.statement) !== plain(v.title) ? h("p", {}, marks(v.statement, "hl")) : null,
+        quoteSays ? h("div", { class: "note" }, h("q", { text: plain(quoteSays) }), h("span", { class: "from", text: from })) : h("span", { class: "hint", text: from })) : null);
 }
 function saveFact(cid) {                                                            // the edit form's fields to the server
   const val = (k) => (document.querySelector(`[data-key="f-${k}"]`) || {}).value;  // one field's value
@@ -121,14 +157,14 @@ function viewJobs(host) {                                                       
   const open = jobs.find((j) => j.id === (UI.jobOpen || S.job)) || null;            // the detail shown
   fill(host,
     h("div", { class: "viewhead" }, h("h1", { text: t("Jobs") }), h("span", { class: "sub", text: t("Paste a posting to see how your profile fits it") }),
-      h("span", { class: "spacer", style: "flex:1" }), h("button", { class: "btn" + (jobs.length ? "" : " primary"), onclick: () => { UI.adding = !UI.adding; render(); }, text: UI.adding ? t("Close the form") : t("Add a job") })),
+      h("span", { class: "grow" }), jobs.length ? h("button", { class: "btn", onclick: () => { UI.adding = !UI.adding; render(); }, text: UI.adding ? t("Close the form") : t("Add a job") }) : null),
     (UI.adding || !jobs.length) ? jobForm() : null,
-    jobs.length ? h("div", { class: "jobgrid" }, jobs.map((j) => h("button", { class: "jobcard glass", "aria-current": open && open.id === j.id ? "true" : "false",
-      onclick: () => { UI.jobOpen = j.id; act("/api/v1/jobs/select", { job: j.id }); } },
-      open && open.id === j.id ? h("span", { class: "ribbon", "aria-hidden": "true" }) : null,
-      h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
-      h("span", { class: "fitcount" }, h("span", { class: "chip", text: t("Fit {n}", { n: j.fit.score }) }), pill(stageCls(j.stage), t(STAGE[j.stage] || "Preparing")))))) : null,
-    open ? jobDetail(open) : null);
+    jobs.length ? h("div", { class: "jobsplit" },                                     // the jobs on the left, the one open on the right
+      h("nav", { class: "joblist paper", "aria-label": t("Jobs") }, jobs.map((j) => h("button", { class: "jobrow", "aria-current": open && open.id === j.id ? "true" : "false",
+        onclick: () => { UI.jobOpen = j.id; UI.lineOpen = null; act("/api/v1/jobs/select", { job: j.id }); } },
+        h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+        h("span", { class: "fitcount" }, h("span", { class: "chip", text: t("Fit {n}", { n: j.fit.score }) }), pill(stageCls(j.stage), t(STAGE[j.stage] || "Preparing")))))),
+      open ? jobDetail(open) : h("div", { class: "empty glass" }, h("p", { text: t("Pick a job to see its fit.") }))) : null);
 }
 const WHERE = { skills: "Skills", summary: "Overview", strengths: "Strengths", education: "Education", lists: "Lists" };  // the profile's parts a fit line may cite
 function stageCls(stage) { return { preparing: "off", submitted: "pc", interview: "warn", result: "ok" }[stage] || "off"; }  // a stage's lamp
@@ -174,7 +210,7 @@ function answerRow(j, q) {                                                      
     oninput: (e) => { counter.textContent = `${qCount(e.target.value, q.unit)} / ${q.limit} ${qUnit(q)}`; counter.classList.toggle("bad", qCount(e.target.value, q.unit) > q.limit); },   // the count as it is typed
     onchange: (e) => act("/api/v1/jobs/questions/edit", { job: j.id, id: q.id, answer: e.target.value }).then(() => forget(key)) });   // saved and checked when the box is left
   box.value = UI.typed[key] !== undefined ? UI.typed[key] : q.answer || "";         // the words survive a redraw
-  return h("article", { class: "qa well" },
+  return h("article", { class: "qa" },
     h("div", { class: "qa-head" }, h("b", { text: q.text }), counter, limitPick,
       h("button", { class: "btn icon sm quiet", "aria-label": t("Remove the question"), title: t("Remove the question"), onclick: () => saveQuestions(j, (j.questions || []).filter((x) => x.id !== q.id)) }, icon("close", 15))),
     box,
@@ -195,8 +231,8 @@ function questionsCard(j) {                                                     
         ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); questionsFromFile(j.id, f); } } })),   // a screenshot dropped on the box
     h("div", { class: "qa-keys" }, h("button", { class: "btn", type: "submit" }, icon("check"), t("Read the questions")),
       h("button", { class: "btn", type: "button", onclick: () => { UI.formFor = j.id; $("formpick").click(); } }, icon("upload"), t("From a screenshot or a file"))));
-  return h("section", { class: "qcard well", "aria-label": t("Application questions") },
-    h("div", { class: "card-h" }, h("h3", { text: t("Application questions") }), sentLine(agentOn()),
+  return h("section", { class: "qcard", "aria-label": t("Application questions") },   // inside the job's tab: no box of its own
+    h("div", { class: "card-h" }, sentLine(agentOn()),
       busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),
     h("p", { class: "hint", text: t("Questions a posting lists come in with it. Paste the rest from the form: each limit is read too. Each answer is written from your facts and checked like every sentence.") }),
     qs.map((q) => answerRow(j, q)), add,
@@ -206,50 +242,77 @@ function questionsCard(j) {                                                     
       qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: async () => { const r = await act("/api/v1/jobs/questions/export", { job: j.id }); if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] })); } }, icon("download"), t("Save to the Desktop")) : null) : null,
     tk.state === "error" ? band(tk.error.code, { retry: () => act("/api/v1/jobs/questions/write", { job: j.id }) }) : null);
 }
-function jobDetail(j) {                                                             // one job: its fit line by line, the gaps, and the tailor action
+function jobDetail(j) {                                                             // one job: its head, then its fit, its documents or its questions, one at a time
   const f = fitOf(j.id);                                                            // its fit
   const tk = task("tailor:" + j.id);                                                // the tailor task
+  const run = task("autopilot").state === "running";                                // a whole run goes now
+  const tab = ["fit", "docs", "questions"].includes(UI.jobTab) ? UI.jobTab : "fit";  // the part shown
+  const tabs = h("div", { class: "tabs", role: "tablist", "aria-label": t("This job") }, [["fit", "Fit", f ? f.lines.length : 0], ["docs", "Documents", 0],
+    ["questions", "Application questions", (j.questions || []).length]].map(([k, w, n]) =>
+    h("button", { role: "tab", "aria-selected": tab === k ? "true" : "false", onclick: () => { UI.jobTab = k; render(); } }, t(w), n ? h("span", { class: "chip count", text: String(n) }) : null)));
+  return h("section", { class: "jobdetail paper", "aria-label": t("Fit to {job}", { job: j.company || j.id }) },
+    h("header", { class: "jd-head" },
+      h("div", { class: "jd-title" }, h("h2", { text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null),
+      h("div", { class: "jd-score", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, h("span", { class: "hint", text: t("Fit") }),
+        h("b", { text: String(f ? f.score : "…") }), h("small", { text: "/ 100" })),
+      h("span", { class: "grow" }),
+      h("div", { class: "jd-acts" },
+        h("button", { class: "btn primary", "data-act": "job-make", disabled: tk.state === "running" || j.locked || run || null, onclick: () => makeForJob(j.id),
+          text: run ? t("A run is going") : t("Make this job's documents") }),
+        h("button", { class: "btn quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") }))),
+    tabs,
+    h("div", { class: "jd-body", role: "tabpanel" }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : questionsCard(j)));
+}
+function fitPart(j, f) {                                                            // the posting line by line: a row each, its evidence when opened
+  if (!f) return h("p", { class: "hint", text: t("Working out the fit…") });        // loading
+  if (!f.lines.length) return h("p", { class: "hint", text: t("Offerowl found no duty or requirement lines in this posting. Paste the part with the duties and requirements.") });
+  const want = ["strong", "weak", "none"].includes(UI.fitFilter) ? UI.fitFilter : "all";   // the rating shown
+  const lines = f.lines.map((ln, i) => ({ ln, i })).filter(({ ln }) => want === "all" || ln.rating === want);   // the lines of that rating, with their place
+  const groups = [];                                                                // the posting's own sections, in its order
+  for (const x of lines) { const g = groups[groups.length - 1]; if (g && g.sec === (x.ln.section || "")) g.items.push(x); else groups.push({ sec: x.ln.section || "", items: [x] }); }
+  return h("div", { class: "fitpart" },
+    h("div", { class: "fit-tools" },
+      h("div", { class: "seg", "aria-label": t("Show") }, [["all", t("All {n}", { n: f.lines.length })], ...["strong", "weak", "none"].map((k) => [k, t(RATING_COUNT[k], { n: f.counts[k] })])].map(([k, w]) =>
+        h("button", { "aria-pressed": want === k ? "true" : "false", onclick: () => { UI.fitFilter = k; render(); } }, k !== "all" ? h("span", { class: "lit " + RATING_CLS[k], "aria-hidden": "true" }) : null, w))),
+      h("p", { class: "hint", text: t("Each line of the posting, rated by the evidence in your profile. Worked out on this PC by words; no agent is asked.") })),
+    groups.map((g) => h("section", { class: "fl-group", "aria-label": g.sec || t("The posting, line by line") },
+      g.sec ? h("h3", { class: "fl-sec", text: g.sec }) : null,
+      h("ul", { class: "fl-rows" }, g.items.map(({ ln, i }) => fitLine(j, ln, i))))),
+    lines.length ? null : h("p", { class: "hint", text: t("No line of this kind.") }),
+    f.gaps.length && want !== "strong" ? h("div", { class: "band", style: "display:grid" }, h("b", { text: t("Gaps") }),
+      h("ul", { style: "margin:0;padding-left:18px" }, f.gaps.map((g) => h("li", { text: g }))),
+      h("span", { class: "hint", text: t("Add a fact to your profile if you have done this; the documents never claim what the evidence does not hold.") })) : null);
+}
+function fitLine(j, ln, i) {                                                        // one line of the posting: its rating and words; its evidence when opened
+  const key = `${j.id}|${i}`, open = UI.lineOpen === key;                          // which line is open
+  const n = ln.evidence.length;                                                     // how much evidence speaks to it
+  return h("li", { class: "fl" + (open ? " open" : "") },
+    h("button", { class: "fl-row", type: "button", "aria-expanded": open ? "true" : "false", onclick: () => { UI.lineOpen = open ? null : key; render(); } },
+      pill(RATING_CLS[ln.rating], t(RATING[ln.rating])), h("span", { class: "fl-txt", text: ln.text }),
+      h("span", { class: "fl-n", text: n ? tn(n, "{n} source", "{n} sources") : t("No evidence") })),
+    open ? h("div", { class: "fl-ev" }, n ? ln.evidence.slice(0, 3).map((e) => h("div", { class: "note" }, h("q", { text: e.quote }),
+      h("span", { class: "from", text: [WHERE[e.where] ? t(WHERE[e.where]) : e.where, e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(" · ") })))
+      : h("p", { class: "hint", text: t("No evidence in your profile covers this line.") }),
+      ln.missing && ln.missing.length ? h("p", { class: "hint", text: t("Not shown anywhere: {words}", { words: ln.missing.join(", ") }) }) : null) : null);
+}
+function docsPart(j, tk) {                                                          // this job's resume, cover letter and interview kit
   const parts = tk.parts || {};                                                     // each document's state
-  const partView = (k, w) => {                                                      // one document's state in the tailor card
+  const partView = (k, w) => {                                                      // one document's state
     const st = parts[k] || (tk.state ? "waiting" : "");                             // its state
     const lamp = { done: ["ok", "Done"], drafted: ["ok", "Drafted"], running: ["busy", "Working"], waiting: ["off", "Waiting"], needs_agent: ["ai", "Needs the agent"],
       failed: ["bad", "Not made"], blocked: ["bad", "Blocked"], skipped: ["off", "Left out"], unavailable: ["off", "Not in this copy"] }[st];
-    return h("div", { class: "part well" }, h("b", { text: t(w) }), lamp ? pill(lamp[0], t(lamp[1])) : pill("off", t("Not started")));
+    return h("div", { class: "part" }, h("b", { text: t(w) }), lamp ? pill(lamp[0], t(lamp[1])) : pill("off", t("Not started")));
   };
   const busy = tk.state === "running";                                              // tailoring now
-  return h("section", { class: "paper", style: "padding:20px;display:grid;gap:18px", "aria-label": t("Fit to {job}", { job: j.company || j.id }) },
-    h("div", { class: "fitrow" },
-      h("div", {}, h("div", { class: "hint", text: t("Fit") }), h("span", { class: "num", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, String(f ? f.score : "…"), h("small", { text: " / 100" }))),
-      f ? h("div", { class: "fitcount" }, ["strong", "weak", "none"].map((k) => h("span", { class: "pill " + RATING_CLS[k], text: t(RATING_COUNT[k], { n: f.counts[k] }) }))) : null,
-      h("p", { class: "hint", style: "flex:1 1 220px", text: t("Each line of the posting, rated by the evidence in your profile. Worked out on this PC by words; no agent is asked.") })),
-    h("div", { class: "tailor well" },
-      h("div", { class: "card-h" }, h("h3", { text: t("This job's resume, cover letter and interview scripts") }), sentLine(agentOn())),
-      h("p", { class: "hint", text: S.agent.state === "ready" ? t("The AI writes your resume for this job, the cover letter and ten interview scripts, makes the PDFs and saves them to your Desktop. Every sentence is checked against your files.")
-        : t("Without an agent the resume is ordered by the fit and the interview questions are listed; the cover letter needs the agent.") }),
-      h("div", { class: "parts" }, partView("resume", "Resume"), partView("cover", "Cover letter"), partView("interview", "Interview kit")),
-      busy ? h("p", { class: "hint", role: "status", text: t(STEP_WORDS[tk.step] || "Working") }) : null,
-      h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
-        h("button", { class: "btn primary", "data-act": "job-make", disabled: busy || j.locked || task("autopilot").state === "running" || null, onclick: () => makeForJob(j.id),
-          text: task("autopilot").state === "running" ? t("A run is going") : t("Make this job's documents") }),
-        tk.state === "done" ? [h("button", { class: "btn", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("Open the resume") }),
-          h("button", { class: "btn", onclick: () => go("interview"), text: t("Open the interview") })] : null),
-      tk.state === "error" ? band(tk.error.code, { retry: () => tailorJob(j.id) }) : null,
-      tk.state === "done" && tk.result && (tk.result.stopped || []).length ? band("agent_stopped", { retry: () => tailorJob(j.id) }) : null),  // part of it did not come back: the same band, with a retry
-    questionsCard(j),                                                               // the application's own questions, answered within their limits
-    f && f.lines.length ? h("div", {}, h("h3", { style: "margin-bottom:6px", text: t("The posting, line by line") }),
-      h("div", { class: "lines rows" }, f.lines.map((ln) => h("div", { class: "line" },
-        h("div", { style: "display:grid;gap:4px" }, pill(RATING_CLS[ln.rating], t(RATING[ln.rating])), ln.section ? h("span", { class: "sec", text: ln.section }) : null),
-        h("div", { class: "txt", text: ln.text }),
-        h("div", { class: "evs" }, ln.evidence.length ? ln.evidence.slice(0, 2).map((e) => h("div", { class: "note" }, h("q", { text: e.quote }),
-          h("span", { class: "from", text: [WHERE[e.where] ? t(WHERE[e.where]) : e.where, e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(" · ") })))
-          : h("span", { class: "hint", text: t("No evidence in your profile covers this line.") }),
-          ln.missing && ln.missing.length ? h("span", { class: "hint", text: t("Not shown anywhere: {words}", { words: ln.missing.join(", ") }) }) : null))))) :
-      f ? h("p", { class: "hint", text: t("Offerowl found no duty or requirement lines in this posting. Paste the part with the duties and requirements.") }) : null,
-    f && f.gaps.length ? h("div", { class: "band", style: "display:grid" }, h("b", { text: t("Gaps") }),
-      h("ul", { style: "margin:0;padding-left:18px" }, f.gaps.map((g) => h("li", { text: g }))),
-      h("span", { class: "hint", text: t("Add a fact to your profile if you have done this; the documents never claim what the evidence does not hold.") })) : null,
-    h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
-      h("button", { class: "btn quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));
+  return h("div", { class: "tailor" },
+    h("div", { class: "card-h" }, h("p", { class: "hint", text: S.agent.state === "ready" ? t("The AI writes your resume for this job, the cover letter and ten interview scripts, makes the PDFs and saves them to your Desktop. Every sentence is checked against your files.")
+      : t("Without an agent the resume is ordered by the fit and the interview questions are listed; the cover letter needs the agent.") }), sentLine(agentOn())),
+    h("div", { class: "parts" }, partView("resume", "Resume"), partView("cover", "Cover letter"), partView("interview", "Interview kit")),
+    busy ? h("p", { class: "hint", role: "status", text: t(STEP_WORDS[tk.step] || "Working") }) : null,
+    tk.state === "done" ? h("div", { class: "qa-keys" }, h("button", { class: "btn", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("Open the resume") }),
+      h("button", { class: "btn", onclick: () => go("interview"), text: t("Open the interview") })) : null,
+    tk.state === "error" ? band(tk.error.code, { retry: () => tailorJob(j.id) }) : null,
+    tk.state === "done" && tk.result && (tk.result.stopped || []).length ? band("agent_stopped", { retry: () => tailorJob(j.id) }) : null);  // part of it did not come back: the same band, with a retry
 }
 const STEP_WORDS = { queued: "Starting", writing_resume: "Writing the resume from your evidence", drawing_figures: "Drawing the figures from your evidence", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
   typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", typesetting_cover: "Typesetting the cover letter", interview_kit: "Making the interview questions" };
@@ -269,7 +332,7 @@ function speech(text) {                                                         
     const out = [];                                                                 // nodes
     part.split(/(\s\/\s|==[^=]+==|\*\*[^*]+\*\*)/).forEach((p) => {                  // breath, key phrase, stress
       if (p === " / ") out.push(" ", h("span", { class: "br", "aria-hidden": "true", text: "/" }), " ");  // a short breath: a faint slash
-      else if (/^==[^=]+==$/.test(p)) out.push(h("mark", { class: "hl", text: p.slice(2, -2) }));   // the key phrase
+      else if (/^==[^=]+==$/.test(p)) out.push(h("mark", { class: "hl" }, thought(p.slice(2, -2))));   // the key phrase: its stress and breaths drawn too, never its marks
       else if (/^\*\*[^*]+\*\*$/.test(p)) out.push(h("strong", { text: p.slice(2, -2) }));         // stress
       else if (p) out.push(document.createTextNode(p));                             // plain words
     });
@@ -301,7 +364,7 @@ function viewInterview(host) {                                                  
   fill(host, head,
     h("p", { class: "hint", text: t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts }) +
       (b.counts.drafted ? " " + t("{n} of them are drafts by the agent: read them before you use them.", { n: b.counts.drafted }) : "") }),
-    S.agent.state === "ready" && b.counts.uncovered > 0 && !j.locked ? h("div", { class: "well", style: "display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px" },
+    S.agent.state === "ready" && b.counts.uncovered > 0 && !j.locked ? h("div", { class: "band info" },
       h("button", { class: "btn primary", disabled: writing || null, onclick: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }), text: writing ? t("Writing…") : t("Write 10 more scripts") }),
       writing ? h("span", { class: "hint", role: "status", text: t("{done} of {total} written. The search view shows each one as it is finished.", { done: tk.done || 0, total: tk.total || 0 }) })
         : h("span", { class: "hint", text: t("The likeliest questions come first. It takes the agent about ten minutes.") })) : null,
@@ -312,14 +375,24 @@ function viewInterview(host) {                                                  
       h("ol", {}, c.questions.slice(0, 8).map((q) => h("li", {}, h("span", { class: "pill " + (RATING_CLS[q.coverage] || "off") }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
         h("span", { text: (docLang() === "en" ? q.ask_en : q.ask_ko) || q.text })))),
       c.questions.length > 8 ? h("span", { class: "hint", text: t("and {n} more in the search view", { n: c.questions.length - 8 }) }) : null))),
-    b.scripts.length ? h("h2", { style: "font-size:var(--fs-lg);margin-top:6px", text: t("Script cards") }) : null,
-    b.scripts.length ? h("div", { class: "scripts" }, b.scripts.slice(0, 12).map((s) => h("article", { class: "script paper", "aria-label": s.title_en || s.title_ko },
+    b.scripts.length ? scriptsPart(b.scripts) :
+      h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Write scripts to let the agent answer the likeliest questions first.") : t("Scripts are written by the agent. Turn it on to draft them.") })));
+}
+function scriptsPart(list) {                                                        // the scripts: every title on the left, the one open read on the right
+  const at = Math.min(Math.max(0, UI.scriptOpen || 0), list.length - 1);            // the open one, within range
+  const s = list[at];                                                               // its scenes
+  return h("section", { class: "scripts", "aria-label": t("Script cards") },
+    h("h2", { class: "scripts-h", text: t("Script cards") }),
+    h("nav", { class: "scriptlist paper", "aria-label": t("Script cards") }, list.map((x, i) => h("button", { class: "scriptrow", "aria-current": i === at ? "true" : "false",
+      onclick: () => { UI.scriptOpen = i; render(); } },
+      h("b", { text: x.title_en || x.title_ko }), x.title_en && x.title_ko ? h("span", { class: "ro", text: x.title_ko }) : null,
+      x.draft ? h("span", { class: "chip ai", text: t("Draft by the agent") }) : null))),
+    h("article", { class: "script paper", "aria-label": s.title_en || s.title_ko },
       h("div", {}, h("div", { class: "t-en", text: s.title_en || s.title_ko }), s.title_en && s.title_ko ? h("div", { class: "t-ko", text: s.title_ko }) : null,
         s.draft ? h("span", { class: "chip ai", text: t("Draft by the agent") }) : null),
       s.key ? h("p", { class: "key" }, h("b", { text: t("Key") + " " }), speech(s.key)) : null,
       s.turns.map((tn) => h("div", { class: "turn " + tn.who }, h("span", { class: "who", text: tn.who === "me" ? t("You") : t("Interviewer") }),
-        h("span", { class: "en" }, speech(tn.en)), tn.ko ? h("span", { class: "ko", text: tn.ko.replace(/\*\*|==/g, "") }) : null))))) :
-      h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Write scripts to let the agent answer the likeliest questions first.") : t("Scripts are written by the agent. Turn it on to draft them.") })));
+        h("span", { class: "en" }, speech(tn.en)), tn.ko ? h("span", { class: "ko", text: tn.ko.replace(/\*\*|==/g, "") }) : null))));
 }
 async function openKit(jid, hash) {                                                 // the kit's own page, started when nothing answers there
   const r = await act("/api/v1/interview/start", { job: jid });                     // started (or already up)
@@ -347,11 +420,12 @@ function trackBoard(jobs) {                                                     
       h("div", { class: "card-h" }, h("h3", { text: t(STAGE[st]) }), h("span", { class: "chip count", text: String(jobs.filter((j) => j.stage === st).length) })),
       jobs.filter((j) => j.stage === st).map((j) => h("article", { class: "tcard paper", draggable: "true", "data-job": j.id, "aria-label": j.company || j.role || j.id,
         ondragstart: (e) => e.dataTransfer.setData("text/plain", j.id) },
-        h("span", { class: "co", text: j.company || j.role || j.id }),
-        h("span", { class: "when", text: t("Since {date}", { date: (j.dates || {})[st] || j.created || "" }) }),
-        h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `b-${j.id}-next`, value: j.next || "",
-          oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) })),
-        st !== "result" ? h("button", { class: "btn small", onclick: () => act("/api/v1/tracker/next", { job: j.id }), text: t("Move to {stage}", { stage: t(STAGE[S.stages[S.stages.indexOf(st) + 1]]) }) }) : null)));
+        h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+        h("input", { class: "tnext", "data-key": `b-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"), "aria-label": t("Next step"),   // written in place, a box only while it is typed in
+          oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }),
+        h("div", { class: "tfoot" }, h("span", { class: "when", text: t("Since {date}", { date: (j.dates || {})[st] || j.created || "" }) }),
+          st !== "result" ? h("button", { class: "btn small", onclick: () => act("/api/v1/tracker/next", { job: j.id }), text: t("Move to {stage}", { stage: t(STAGE[S.stages[S.stages.indexOf(st) + 1]]) }) }) : null))),
+      jobs.some((j) => j.stage === st) ? null : h("p", { class: "hint col-empty", text: t("Nothing here yet.") }));   // an empty stage says so
     col.addEventListener("dragover", (e) => { e.preventDefault(); col.classList.add("over"); });      // a card held over it
     col.addEventListener("dragleave", () => col.classList.remove("over"));          // moved away
     col.addEventListener("drop", (e) => { e.preventDefault(); col.classList.remove("over"); act("/api/v1/tracker/edit", { job: e.dataTransfer.getData("text/plain"), stage: st }); });  // dropped

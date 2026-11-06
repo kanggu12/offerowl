@@ -15,7 +15,9 @@ cover letter and an interview kit from them.
   documents to it; the agent's panel (the account, the model, the day's requests, their time and tokens); the resume written from your facts,
   per job or in general; evidence on click; typing over a sentence on the canvas, or one press to make it shorter, plainer or lead with its
   result; slides as they will print, without a PDF; a job added from one box (its posting or a link) and its fit; interview studio;
-  tracker. Rows and columns line up, and what changes moves once (the menu's Motion turns it off).
+  tracker. Long lists read in parts: the jobs beside the one open, with its fit, documents and questions in tabs; the facts a
+  page at a time, with a search and their kinds; the interview's scripts beside the one read. Every key, field and card takes
+  its size from one scale. Rows and columns line up, and what changes moves once (the menu's Motion turns it off).
 - **Documents:** resume in Korean and English (DOCX, PDF, and plain words for job sites), deck with a library of figures drawn from data and a cover drafted from the
   evidence, cover letter, interview kit with a question map that also holds the scenario and technical questions the agent expects, dialogue
   scripts written from the passages that share a question's rare words and using the resume's English names, audits, search, spoken practice

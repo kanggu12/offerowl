@@ -241,7 +241,9 @@ def main() -> int:  # 0 only when nothing was found
             w.shoot("jobs_fit")  # the fit line by line
             page.click("[data-act=job-make]"); w.settle()  # the job's documents, by one run followed on Make
             w.wait("S.tasks.autopilot && S.tasks.autopilot.state !== 'running'", 300)  # it ends (the writing needs the agent)
-            page.evaluate("go('jobs')"); w.settle(600); w.shoot("jobs_tailored")  # the three parts' states
+            page.evaluate("go('jobs'); UI.jobTab = 'docs'; render()"); w.settle(600); w.shoot("jobs_tailored")  # the three parts' states, on the job's Documents tab
+            page.evaluate("UI.jobTab = 'fit'; UI.lineOpen = S.job + '|0'; render()"); w.settle(); w.shoot("jobs_line_open")  # a line of the posting opened on its evidence
+            page.evaluate("UI.lineOpen = null; render()")  # closed
             page.evaluate("UI.doc = 'resume'; go('documents')"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")  # the resume for the job
             w.shoot("documents_for_job")  # ordered for the job
             page.evaluate("UI.doc = 'cover'; render()"); w.settle(800)  # the cover letter's tab
@@ -351,7 +353,7 @@ def main() -> int:  # 0 only when nothing was found
                                                                                        {"text": "Describe a system you built and what it changed.", "limit": 80, "unit": "words"}]})  # two questions
             w.api("/api/v1/jobs/questions/write", {"job": page.evaluate("S.job")})  # answered by the stand-in
             w.wait("task('answers:' + S.job).state && task('answers:' + S.job).state !== 'running'", 60)  # written
-            page.evaluate("go('jobs'); refresh()"); w.settle(800)  # the job's card
+            page.evaluate("go('jobs'); UI.jobTab = 'questions'; refresh()"); w.settle(800)  # the job's questions tab
             w.shoot("jobs_questions", scroll=".qcard")  # the questions, their answers, lengths and facts
             w.api("/api/v1/settings", {"style": "default"})  # the shipped rules again for the rest of the walk
 

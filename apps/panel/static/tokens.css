@@ -23,7 +23,13 @@
   --lh: 1.6; --lh-tight: 1.3;                                                        /* body and headings */
   /* space and shape: sheets and cards have square corners, keys a small round, lamps a full one */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px;
-  --r-sm: 5px; --r-md: 5px; --r-lg: 2px; --r-xl: 2px; --r-pill: 999px;
+  --r-sm: 5px; --r-md: 5px; --r-lg: 2px; --r-xl: 2px; --r-pill: 999px; --r-chip: 3px;
+  /* the sizes every part takes, so a row's keys, fields and choices stand at one height and every card has the same room:
+     three control heights, three paddings and five gaps, all on the 4 px grid */
+  --ctl-h: 36px; --ctl-h-sm: 28px; --ctl-h-lg: 44px;                                  /* a key, field or choice; a key inside a row; the one large key */
+  --ctl-px: 14px; --ctl-px-sm: 10px;                                                  /* the room beside a key's words */
+  --pad-l: 20px; --pad-m: 16px; --pad-s: 12px;                                        /* a section's sheet, a card, a row or a note */
+  --gap-xs: 4px; --gap-s: 8px; --gap-m: 12px; --gap-l: 16px; --gap-xl: 24px;          /* inside a key, between keys, between cards, between sections, between regions */
   /* motion: calm and short; the menu's Motion turns it off (theme.js, motion.js) */
   --ease: cubic-bezier(.22, .61, .36, 1); --t-fast: 120ms; --t-mid: 200ms; --t-slow: 320ms;
   /* layout: the page's width, the bar, the rail of cards and the sheet's margin column */
