@@ -107,7 +107,9 @@
       if (ea === eb || ea.contains(eb) || eb.contains(ea)) continue;                // one element's own lines
       // the shared rectangle's width and height
       const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-      if (w > 2 && h > 2) out.overlap.push({ a: desc(ea), b: desc(eb), w: Math.round(w), h: Math.round(h) });  // more than a touching edge
+      const shared = { left: Math.max(a.left, b.left), right: Math.min(a.right, b.right), top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) };  // where they meet
+      if (w > 2 && h > 2 && !covered(shared, ea) && !covered(shared, eb))           // an opaque layer over the meeting place (an open menu) hides one of them there
+        out.overlap.push({ a: desc(ea), b: desc(eb), w: Math.round(w), h: Math.round(h) });  // more than a touching edge
     }
   }
   // contrast: each element that holds text, against the colours behind it

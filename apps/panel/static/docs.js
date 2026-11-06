@@ -317,7 +317,7 @@ function figureBand(m) {                                                        
 function drawFigures(jid) { return act("/api/v1/jobs/figures", { job: jid, lang: docLang() }); }  // the task starts; the band follows it
 function select(sid) {                                                              // a sentence opens its evidence
   UI.sel = sid; UI.editing = false; UI.tab = "evidence"; forget("sentence-edit");    // the inspector shows it
-  if (window.matchMedia("(max-width: 1279px)").matches) UI.drawer = true;           // the drawer opens on narrow windows
+  if (window.matchMedia("(max-width: 1000px)").matches) UI.drawer = true;           // the drawer opens where the rail sits under the page
   render();                                                                         // drawn
 }
 function selectNextBad() {                                                          // the first sentence without evidence

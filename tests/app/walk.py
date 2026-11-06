@@ -1,7 +1,7 @@
-"""A browser walk through the panel on the fictional example: the first run (timed to the first resume), the workspace
+"""A browser walk through the panel on the fictional example: the make view and the example person (timed to the first resume), the workspace
 with the evidence of a sentence, an edit the evidence does not cover, the profile, a job with its fit, tailoring, the
 interview studio, the tracker with reminders, every inspector tab and the menu, then the agent's own states through
-the stand-in. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
+the stand-in, the agent's panel, and a whole automatic run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
 dark, Korean and English, and kept as a screenshot.
 
     python3 tests/app/walk.py --out DIR [--render] [--keep] [--only STATE,...]
@@ -10,7 +10,7 @@ The panel runs on a free port with a workspace of its own in a temporary folder,
 stand-in (apps/api/standin.py) with a fictional account, the agent off (backend none) until the walk turns it on, and
 no network. --render also makes the typeset PDFs (the heavy part: it renders in the container).
 The last lines are the first-run time and the verdict:
-  "first run: N s from the welcome to the first resume preview (backend none)"
+  "first run: N s from the page to the example's resume (backend none)"
   "walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0"
 Exit 0 when every measure is zero and the page raised no error.
 """
@@ -152,6 +152,7 @@ def main() -> int:  # 0 only when nothing was found
     home, bin_ = fake_home(tmp)  # the fictional login and the stand-in CLI
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}",  # the fake claude is found first
            "OFFEROWL_DESKTOP": str(tmp / "Desktop"), "OFFEROWL_INTERVIEW_PORT": str(free_port()),  # exports and the kit's own port
+           "OFFEROWL_LLM_LOG": str(tmp / "calls.jsonl"),  # the agent's panel counts this walk's calls only
            "OFFEROWL_CPUS": os.environ.get("OFFEROWL_CPUS", "4"), "PYTHONDONTWRITEBYTECODE": "1"}  # the panel's world
     env.pop("OFFEROWL_PANEL_AGENT", None)  # the agent goes through the fake claude, not the shortcut
     env.pop("OFFEROWL_PANEL_BACKEND", None)  # the walk chooses the backend through the settings, as a person does
@@ -180,33 +181,17 @@ def main() -> int:  # 0 only when nothing was found
                 raise SystemExit("the audit missed a planted defect: " + json.dumps(planted))  # a blind measure proves nothing
             w = Walk(page, a.out, {x for x in a.only.split(",") if x})  # the measuring helper
 
-            # ---- the first run, timed: welcome, language, the AI (off), files (the example), the first resume
+            # ---- the first look, timed: the make view, then the example person's resume (no AI)
             t0 = time.time()  # the clock starts at the page's load
             page.goto(base + "?lang=ko")  # the panel, in Korean first
-            w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && !document.getElementById('onboard').hidden")  # the welcome
-            page.click("[data-ob=start]")  # Start
-            page.wait_for_selector("[data-ob=lang-ko]")  # the language step
-            page.click("[data-ob=lang-ko]")  # Korean
-            page.click("[data-ob=next]")  # Next
-            page.wait_for_selector("[data-ob=no-agent]")  # the agent step: off, so "continue without AI"
-            page.click("[data-ob=no-agent]")  # on
-            page.wait_for_selector(".drop")  # the files step
-            page.set_input_files("#filepick", str(SAMPLE))  # the example profile, as a file picked
-            page.wait_for_selector("[data-ob=show-resume]:not([disabled])", timeout=60000)  # read, facts found
-            page.click("[data-ob=show-resume]")  # keep all and show my resume
-            w.wait("document.getElementById('canvas').dataset.ready === 'resume' && document.getElementById('onboard').hidden && S.onboarding.done", 60)  # the first resume, in view
-            first_run = time.time() - t0  # seconds from the welcome to the preview
-            print(f"first run: {first_run:.1f} s to the first resume preview", flush=True)  # for the log
-
-            # ---- now every state of the first run, measured (a reset of the tour shows each step again)
-            w.api("/api/v1/onboarding", {"step": "welcome", "done": False})  # the tour from the start (the facts stay)
-            w.wait("!document.getElementById('onboard').hidden")  # the tour is back
-            w.shoot("first_welcome")  # the welcome
-            w.click("[data-ob=start]"); w.shoot("first_language")  # the language
-            w.click("[data-ob=next]"); w.shoot("first_agent_off")  # the agent, off
-            w.click("[data-ob=no-agent]"); w.shoot("first_files_found")  # the files, read: 31 facts found
-            w.click("[data-ob=show-resume]", 900)  # into the workspace
-            w.wait("document.getElementById('canvas').dataset.ready === 'resume' && document.getElementById('onboard').hidden && S.onboarding.done")  # the resume again
+            w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')")  # the make view
+            page.click("button:has-text('예시 인물로 보기')")  # See an example person
+            w.wait("document.getElementById('canvas').dataset.ready === 'resume'", 60)  # the example's resume, in view
+            first_run = time.time() - t0  # seconds from the page to the resume
+            print(f"first run: {first_run:.1f} s to the example's resume", flush=True)  # for the log
+            page.evaluate("go('make')"); w.settle(600)  # back to making, with the example's facts kept
+            w.shoot("make_with_example")  # the three columns before any run
+            page.evaluate("go('documents')"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")  # the resume again
             w.shoot("documents_resume")  # the workspace with the live resume
 
             # ---- evidence on click, an edit outside the evidence, undo
@@ -345,6 +330,17 @@ def main() -> int:  # 0 only when nothing was found
             page.evaluate("render()"); w.settle(1200)  # drawn again
             w.shoot("resume_tables", drawer=True)  # its head and its parts
             w.api("/api/v1/settings", {"form": "detailed"})  # as it was
+
+            # ---- the agent's panel from the bar, then a whole run from a dropped file
+            page.evaluate("go('make'); UI.agentPop = false; render()"); w.settle()  # the make view
+            page.click(".barchip"); w.settle()  # the agent's lamp opens its panel
+            w.shoot("agent_panel")  # who, the model, what it takes on, the day's calls
+            page.keyboard.press("Escape"); w.settle()  # closed
+            page.set_input_files("#filepick", str(NOTES))  # notes, as if dropped: the run starts
+            w.wait("S.tasks.autopilot && ((S.tasks.autopilot.steps || []).some((s) => s.id === 'typeset' && s.state === 'running') || S.tasks.autopilot.state !== 'running')", 300)  # at the PDFs
+            w.shoot("make_running")  # the steps as they go
+            w.wait("S.tasks.autopilot && S.tasks.autopilot.state !== 'running'", 900)  # the run ended
+            w.settle(1200); w.shoot("make_done")  # the documents with their first pages
             browser.close()  # the browser ends before the panel
     finally:  # always, even after a failure
         srv.terminate()  # the panel stops
@@ -360,7 +356,7 @@ def main() -> int:  # 0 only when nothing was found
         print("page errors:", errors[:5])  # the first few, for a look
     states = len({r["state"] for r in report})  # each state once
     if first_run is not None:  # the timed path ran
-        print(f"first run: {first_run:.1f} s from the welcome to the first resume preview (backend none)")  # the timed first run
+        print(f"first run: {first_run:.1f} s from the page to the example's resume (backend none)")  # the timed first run
     # the verdict line the docstring promises
     print(f"walk: {states} states x {len(LANGS) * len(THEMES) * len(VIEWS)} views, " + ", ".join(f"{k} {v}" for k, v in totals.items()) +
           (f", page errors {len(errors)}" if errors else ""))  # named only when there were any
