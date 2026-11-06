@@ -47,6 +47,8 @@ jobs:
           version="${TAG#v}"
           have="$(python3 -c "import pathlib, re; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', pathlib.Path('deploy/python/offerowl/__init__.py').read_text()).group(1))")"
           if [ "$version" != "$have" ]; then echo "the tag says $version, the package says $have"; exit 1; fi
+      - name: The release has its notes in CHANGELOG.md (a version with no section stops here, before anything is built)
+        run: python3 .github/release_notes.py "$TAG" > /dev/null
       - name: Syntax and lint
         run: python3 tests/cli/lint.py --require-tools
       - name: CLI tests
@@ -175,10 +177,12 @@ jobs:
             dist/offerowl-${{ steps.v.outputs.version }}-py3-none-any.whl
             dist/offerowl-${{ steps.v.outputs.version }}.tar.gz
             dist/app/Offerowl-*
+      - name: The release notes, from this version's section of CHANGELOG.md
+        run: python3 .github/release_notes.py "${GITHUB_REF_NAME}" > release-notes.md
       - name: GitHub release
         uses: softprops/action-gh-release@v3
         with:
-          generate_release_notes: true
+          body_path: release-notes.md
           prerelease: ${{ steps.v.outputs.prerelease == 'true' }}
           files: |
             dist/offerowl-${{ steps.v.outputs.version }}.tgz

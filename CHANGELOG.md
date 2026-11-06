@@ -1,11 +1,14 @@
 # Changelog
 
-Notable changes, newest first. Versions follow [semantic versioning](https://semver.org).
+What changed in each release of Offerowl. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
+versions follow [Semantic Versioning](https://semver.org/). Each release's section here is its release notes.
 
-## Unreleased
+## [Unreleased]
 
 The first release. Offerowl reads your files, keeps the facts you confirm and, for each job, makes a resume, a 16:9 portfolio deck, a
 cover letter and an interview kit from them.
+
+### Added
 
 - **Panel:** Make, where files or a folder dropped on the page (or a pasted path) start one run that reads them, keeps the facts, writes,
   translates, typesets, checks and copies the PDFs to the Desktop with nothing to click, and a posting given with them or later tailors the
@@ -43,3 +46,5 @@ cover letter and an interview kit from them.
   are translated cell by cell, and the place and the personal line too. An English edition that prints Korean other than your name fails
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
+
+[Unreleased]: https://github.com/kanggu12/offerowl/commits/main

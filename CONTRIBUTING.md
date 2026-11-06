@@ -8,6 +8,7 @@ fictional people, and the panel runs in a headless browser. This page takes you 
 - [Set up](#set-up)
 - [Run the tests](#run-the-tests)
 - [Make a change](#make-a-change)
+- [Release a version](#release-a-version)
 - [Recipes](#recipes): a colour set, a resume form, a figure, a check, an AI backend, a language, a decision model
 - [Report a bug](#report-a-bug)
 
@@ -119,6 +120,25 @@ defects, not bad design.
   decoration ([docs/APP.md](docs/APP.md#the-design-system), [docs/VISUALS.md](docs/VISUALS.md)).
 - **Pictures come from data.** To change a number or a diagram, run `python3 tools/measure.py`, then `python3 docs/assets/build.py --check DIR`.
 - **Small pull requests.** One purpose each, in plain English, with the tests you ran.
+
+## Release a version
+
+Versions follow [Semantic Versioning](https://semver.org/), and [CHANGELOG.md](CHANGELOG.md) holds each release's notes in
+the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+- **Which number.** A fix is a patch (0.1.1). A new feature that leaves profiles, settings and the API as they were is a
+  minor (0.2.0). A change that asks people to change a profile, a setting or a call is a major. Before 1.0.0 a minor may
+  also break something, and its notes say what.
+- **One place.** The version is written once, in `deploy/python/offerowl/__init__.py`. `package.json`, the chart and the
+  image follow it, and `tests/packaging` fails when one does not.
+- **The steps.**
+  1. Move what is under `## [Unreleased]` into a new `## [x.y.z] - YYYY-MM-DD` section, under `### Added`, `### Changed`,
+     `### Fixed` or `### Removed`. Leave `## [Unreleased]` empty above it, and give each its link at the end of the file.
+  2. Write `x.y.z` in `deploy/python/offerowl/__init__.py` and `package.json`, and commit.
+  3. Push the tag `vx.y.z`. `.github/workflows/release.yml` checks that the tag, the package and the notes agree before it
+     builds anything, then publishes the section as the release's notes.
+- **A trial run.** A tag such as `v0.1.0-rc.1` goes through the same steps as a pre-release, with its version's notes or,
+  before they are written, the Unreleased ones.
 
 ## Recipes
 
