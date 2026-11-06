@@ -45,6 +45,17 @@ def data_dir() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "offerowl"  # Linux: the XDG rule
 
 
+
+def merge_requests(old: tuple | None, new: tuple) -> tuple:
+    """Two requests that wait for the same run: the files of both, in order, and the newer posting and choices (the older
+    posting when the newer has none). Fields: mids, paths, posting, url, again, theme, pages, job."""
+    if not old:  # nothing waited
+        return new
+    mids = list(old[0]) + [m for m in new[0] if m not in old[0]]  # the files the page sent, both times
+    paths = list(old[1]) + [p for p in new[1] if p not in old[1]]  # the files under the paths, both times
+    posting, url = (new[2], new[3]) if (new[2].strip() or new[3].strip()) else (old[2], old[3])  # the newer posting, else the older
+    return (mids, paths, posting, url, new[4] or old[4], new[5], new[6], new[7] or old[7])  # the newer choices
+
 class Api:
     """Everything one running Offerowl holds: the settings, the workspace, the facts, the agent card and the tasks."""
 
@@ -223,8 +234,17 @@ class Api:
         the panel is, so the first resume a person sees is one they can read."""
         example = EXAMPLE_EN if lang == "en" else EXAMPLE  # by the page's language
         rec = self.ws.add_material(example.name, example.read_bytes())  # kept in sources/ like a picked file
+        self.ws.update_material(rec["id"], example=True)  # marked: a run on the person's own files takes it out first
         self.tasks.ingest([rec["id"]])  # read as a profile file: no agent
         return rec  # its record
+
+    def drop_example(self) -> int:
+        """Take the fictional example out before a person's own files are read: its file, its facts and the details it
+        filled in (remove_material). Returns how many example files went."""
+        gone = [m["id"] for m in self.ws.materials() if m.get("example")]  # the example's files still listed
+        for mid in gone:  # each, with one undo step each
+            self.remove_material(mid)
+        return len(gone)
 
     def fact(self, req: dict) -> None:
         """Keep, drop, edit or put back one fact."""
@@ -271,8 +291,17 @@ class Api:
 
     def remove_material(self, mid: str) -> None:
         """Take a material and every fact read from it out (the file stays until the workspace is cleaned)."""
+        example = any(m.get("id") == mid and m.get("example") for m in self.ws.materials())  # the fictional example
         with self.ws.change({"code": "undo_remove_material"}, FACT_FILES):  # one undo brings it all back
             self.ws.update_material(mid, removed=True)  # hidden
+            if example:  # its name, email and phone leave with it, unless the person changed them since
+                from .facts import details_from  # the fields a profile file fills in
+                det = self.facts.details()  # what "Your details" holds
+                for doc in (EXAMPLE, EXAMPLE_EN):  # either language of the example
+                    for k, v in details_from(json.loads(doc.read_text(encoding="utf-8"))).items():  # each field it fills
+                        if v and det.get(k) == v:  # still the example's
+                            det.pop(k)  # empty again
+                write_json(self.ws.path("profile", "details.json"), det)  # saved
             kept = [c for c in self.facts.candidates() if (c.get("source") or {}).get("material") != mid]  # its facts go
             # was this material an imported profile file?
             if any((c.get("source") or {}).get("material") == mid and c.get("origin") == "profile" for c in self.facts.candidates()):
@@ -283,8 +312,9 @@ class Api:
 
     # ------------------------------------------------------------------ jobs
 
-    def add_job(self, req: dict) -> str:
-        """A job from a pasted posting or a link: its folder, the posting, its card on the board. Returns its id."""
+    def add_job(self, req: dict, select: bool = True) -> str:
+        """A job from a pasted posting or a link: its folder, the posting, its card on the board. Returns its id. With
+        select False (a run adds it) the job in view stays as it is."""
         posting = str(req.get("posting") or "").strip()  # the posting
         url = str(req.get("url") or "").strip()  # or the link it lives at
         if not posting and url:  # a link alone: fetch the page's text once
@@ -306,7 +336,8 @@ class Api:
             self.ws.save_job({"id": jid, "company": company, "role": role, "created": today(), "seq": n,  # its card, first column
                               "stage": "preparing", "dates": {"preparing": today()}, "next": "", "result": "",
                               **({"url": url[:2000]} if url else {})})  # where it was read from
-        self.ws.set_prefs(job=jid)  # in view
+        if select:  # the person added it: in view
+            self.ws.set_prefs(job=jid)
         return jid  # the route starts its analysis
 
     def agent_calls(self) -> dict:
@@ -325,20 +356,27 @@ class Api:
         posting, url = str(req.get("posting") or "")[:20000], str(req.get("url") or "")[:2000]  # the posting, if any
         with_job = bool(posting.strip() or url.strip())  # a posting turns on the job's steps
         again = self.need_job({"job": req["again"]}) if req.get("again") else ""  # one edition's PDFs once more
+        job = self.need_job({"job": req["job"]}) if req.get("job") else ""  # a job already added: its documents from the facts kept
+        if job and not self.facts.profile().get("roles"):  # nothing to tailor yet
+            raise ValueError("no_files")
         theme = req.get("theme") if req.get("theme") in THEMES else "navy"  # the colour the person picked on the canvas
         pages = max(1, min(6, int(req.get("max_pages") or 3))) if str(req.get("max_pages") or "3").isdigit() else 3  # the page limit, bounded
-        if not again and not mids and not paths and not (with_job and self.facts.profile().get("roles")):  # nothing to read, and no career kept to tailor
+        if not again and not job and not mids and not paths and not (with_job and self.facts.profile().get("roles")):  # nothing to read, and no career kept to tailor
             raise ValueError("no_files")
-        files, skipped = AP.collect(paths)  # what the paths hold, for the estimate
+        files, skipped = AP.collect(paths)  # what the paths hold (walked once: the run reads this list)
+        paths = [str(f) for f in files] or paths  # the files themselves, so the run does not walk the folders again (none found: the run says why)
         est = AP.estimate(len(mids) + len(files), with_job)  # calls and minutes
         said = {"task": "autopilot", "files": len(mids) + len(files), "skipped": skipped[:20], "estimate": est}  # the answer's facts
-        with self.tasks.state_lock:  # read together with the chain's ending (autopilot.chain)
-            if (self.tasks.tasks.get("autopilot") or {}).get("state") == "running":  # a run in progress: this one follows it
-                self.tasks.autopilot_next = (mids, paths, posting, url, again, theme, pages)  # the latest request waits
-                return {"started": False, "queued": True, **said}
-        self.tasks.autopilot_stop.clear()  # a new run
-        started = self.tasks.start("autopilot", AP.chain, self, mids, paths, posting, url, again, theme, pages)  # in the background
-        return {"started": started, "queued": False, **said}
+        req_now = (mids, paths, posting, url, again, theme, pages, job)  # this request
+        for _ in range(3):  # a run that ends between the look and the start: look again
+            with self.tasks.state_lock:  # read together with the chain's ending (autopilot.chain)
+                if (self.tasks.tasks.get("autopilot") or {}).get("state") == "running":  # a run in progress: this one follows it
+                    self.tasks.autopilot_next = merge_requests(self.tasks.autopilot_next, req_now)  # with anything already waiting
+                    return {"started": False, "queued": True, **said}
+            self.tasks.autopilot_stop.clear()  # a new run
+            if self.tasks.start("autopilot", AP.chain, self, *req_now):  # in the background
+                return {"started": True, "queued": False, **said}
+        return {"started": False, "queued": False, **said}  # never seen: the page says it did not start
 
     def job_in(self, req: dict) -> str | None:
         """The job a request names, or None when it names none (the general edition)."""

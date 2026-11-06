@@ -17,6 +17,7 @@ import os  # the home folder
 import re  # paths written the Windows way
 import sys  # the platform
 import time  # the clock of each step
+from collections import Counter  # the address a person's files write most
 from pathlib import Path  # paths
 
 from .drafts import GENERAL as GENERAL_EDITION  # the edition with no job
@@ -25,12 +26,20 @@ from .tasks import log  # the panel's log
 # Files the readers turn into text: documents, slides, notes, a profile, and pictures of documents (through OCR)
 READABLE = {".pdf", ".docx", ".pptx", ".txt", ".md", ".json", ".csv", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 # Folders that hold no one's career: code dependencies, version control, caches, build output
-SKIP_DIRS = {"node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches"}
+SKIP_DIRS = {"node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches",
+             # and the folders a system keeps for its programs: a home folder pasted whole must not send their settings to the agent
+             "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)",
+             "windows", "$recycle.bin", "system volume information"}
 MAX_FILES = 80  # files one run reads: a career's documents fit, a whole drive does not
+MAX_SEEN = 4000  # files looked at under the paths of one run: a career's folders hold far fewer, and a whole drive stops here
+RANK = {".pdf": 0, ".docx": 0, ".pptx": 0, ".md": 1, ".txt": 1, ".json": 1, ".yaml": 2, ".yml": 2, ".csv": 2}  # documents first, then notes; pictures last
 MAX_FILE_BYTES = 60_000_000  # bytes of one file, the same cap as an upload
 SCRIPTS = 10  # interview scripts one run writes for a posting: the likeliest questions
 LANGS = ("ko", "en")  # both editions: a Korean resume and an English one
 EMAIL = re.compile(r"(?<![\w.+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")  # an address as written
+NOT_A_PERSON = re.compile(r"^(?:git|noreply|no-reply|donotreply|do-not-reply)@|@(?:[\w-]+\.)*(?:github\.com|gitlab\.com|bitbucket\.org)$"
+                          r"|\.(?:png|jpe?g|gif|svg|webp|pdf|md|txt|json)$", re.I)  # a clone address, a robot's, or a picture's name (logo@2x.png)
+HEAD = 1500  # characters at the start of a file: where a resume writes its owner's name and contact
 PHONE = re.compile(r"(?<![\d+])(?:\+82[-.\s]?1[016789]|01[016789])[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)")  # a mobile number as Korean resumes write it
 NAME_PROMPT = """The text below is the start of each of a person's career documents (a resume, notes, a portfolio).
 
@@ -62,8 +71,10 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
     """The readable files under the paths the person gave, in a stable order, and what was left out and why. A folder
     is walked with its subfolders, past hidden folders and the folders that hold code or caches."""
     files, skipped, seen = [], [], set()  # results, notes, files already taken
+    looked = [0]  # files looked at: the walk stops at MAX_SEEN
 
     def take(p: Path) -> None:  # one file, if it is readable and not too large
+        looked[0] += 1  # one more looked at
         if p.suffix.lower() not in READABLE:  # not a kind the readers know
             return
         try:
@@ -87,16 +98,47 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
             take(p)
         elif p.is_dir():  # a folder: everything under it
             for root, dirs, names in os.walk(p):  # top down, so folders can be pruned
-                dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS)  # past hidden and code folders
+                dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS)  # past hidden, code and system folders
                 for n in sorted(names):  # files in name order
+                    if looked[0] >= MAX_SEEN:  # a whole drive: what was found so far is enough
+                        break
                     if not n.startswith(("~$", ".")):  # Office lock files and hidden files
                         take(Path(root) / n)
+                if looked[0] >= MAX_SEEN:  # and no other folder either
+                    dirs[:] = []  # no deeper
+                    break  # and no further
         else:  # nothing there
             skipped.append({"path": str(text).strip(), "why": "not_found"})
-    if len(files) > MAX_FILES:  # a whole drive: the first ones in order, and the rest said
+        if looked[0] >= MAX_SEEN:  # the paths after this one are not walked either
+            skipped.append({"path": str(text).strip(), "why": "too_many"})
+            break
+    if len(files) > MAX_FILES:  # more than a run reads: documents before notes before pictures, each kind in walk order
+        best = sorted(range(len(files)), key=lambda i: (RANK.get(files[i].suffix.lower(), 3), i))[:MAX_FILES]  # the ones to read
         skipped.append({"path": f"{len(files) - MAX_FILES} more", "why": "too_many"})
-        files = files[:MAX_FILES]
+        files = [files[i] for i in sorted(best)]  # back in walk order
     return files, skipped
+
+
+def pick_contact(texts: list[str], rx: re.Pattern, key: str) -> str:
+    """The email or the phone a person's files write most, read from the start of each file (where a resume writes its
+    owner's) and, when no start has one, from the whole text. A clone address, a robot's address or a picture's name is
+    never taken. Ties go to the one written first. Returns it as first written, or ""."""
+    def found(parts):  # the values in these texts, in order
+        out = []
+        for x in parts:  # each text
+            for m in rx.finditer(re.sub(r"\s+", " ", x)):  # each match, however the line was wrapped
+                v = m.group(0).strip()  # as written
+                if key == "email" and NOT_A_PERSON.search(v):  # git@github.com, noreply@..., logo@2x.png
+                    continue
+                out.append(v)
+        return out
+    got = found([x[:HEAD] for x in texts]) or found(texts)  # the starts first
+    if not got:
+        return ""
+    norm = (lambda v: re.sub(r"\D", "", v)) if key == "phone" else str.lower  # 010-1234-5678 and 01012345678 are one number
+    counts = Counter(norm(v) for v in got)  # how often each is written
+    best = max(counts.values())  # the most
+    return next(v for v in got if counts[norm(v)] == best)  # the first of the most written, as written
 
 
 def estimate(n_files: int, with_job: bool) -> dict:
@@ -125,21 +167,22 @@ def keep_run(ws, end: dict) -> None:
     f.write_text(json.dumps([rec] + runs(ws)[: RUNS_KEPT - 1], ensure_ascii=False, indent=1), encoding="utf-8")  # newest first
 
 
-def chain(api, mids: list[str], paths: list[str], posting: str, url: str, again: str = "", theme: str = "navy", max_pages: int = 3) -> None:
+def chain(api, mids: list[str], paths: list[str], posting: str, url: str, again: str = "", theme: str = "navy", max_pages: int = 3, job: str = "") -> None:
     """The task: one run, then the one asked for while it ran (a posting pasted during the reading, say). The ending and
     the start of the next run are written in one step under the tasks' lock, so a request that arrives meanwhile is
     either queued here or starts a task of its own, never both and never lost."""
     t = api.tasks  # the panel's tasks
-    args = (mids, paths, posting, url, again, theme, max_pages)  # this run
+    args = (mids, paths, posting, url, again, theme, max_pages, job)  # this run
     while True:
         end = Run(api).go(*args)  # the steps as it goes; how it ended
         keep_run(api.ws, end)  # listed on the page
         with t.state_lock:  # the end and the next start together
             nxt, t.autopilot_next = t.autopilot_next, None  # what was asked meanwhile
             rec = t.tasks.setdefault("autopilot", {})  # this task's record
-            if not nxt or t.autopilot_stop.is_set():  # nothing waiting, or the person stopped it all
+            if not nxt:  # nothing waiting (a stop empties what waited: see routes.py)
                 rec.update(end, step="", t=time.time())  # done or error, for the page
                 return
+            t.autopilot_stop.clear()  # asked after the stop, so it runs
             rec.update(state="running", step="queued", result=None, error=None, problems=[], steps=[], t=time.time())  # the next run on the same card
         args = nxt  # and on
 
@@ -152,10 +195,11 @@ class Run:
         self.steps = []  # [{id, state, detail}] in order
         self.problems = []  # steps that failed, with their reason
 
-    def plan(self, with_job: bool, fresh: bool = True, again: bool = False) -> None:
+    def plan(self, with_job: bool, fresh: bool = True, again: bool = False, analyze: bool = True) -> None:
         """The steps this run will take. Without new files (fresh False) a posting is tailored from the facts already kept;
-        again makes one edition's PDFs once more (after the person filled in a missing name, say)."""
-        ids = ["typeset", "export"] if again else (["collect", "read", "keep", "contact"] if fresh else []) + (["analyze"] if with_job else []) + \
+        again makes one edition's PDFs once more (after the person filled in a missing name, say); a job already added and
+        read (analyze False) goes straight to the writing."""
+        ids = ["typeset", "export"] if again else (["collect", "read", "keep", "contact"] if fresh else []) + (["analyze"] if with_job and analyze else []) + \
             ["write", "english", "figures", "typeset"] + (["interview"] if with_job else []) + ["export"]
         self.steps = [{"id": s, "state": "waiting", "detail": ""} for s in ids]  # all waiting
         self.show(started=time.time())  # the page's clock counts from here
@@ -175,8 +219,16 @@ class Run:
 
     def task_result(self, key: str, fn) -> dict:
         """Run a step that reports through its own task record, and read how it ended: {state: done} or {state: <error code>}."""
+        for _ in range(1800):  # the same task started from the page (its own button): this step waits for it, up to 15 minutes
+            if (self.t.state().get(key) or {}).get("state") != "running":  # free
+                break
+            time.sleep(0.5)  # and again
         self.t._set(key, state="running", error=None)  # an earlier run's ending must not be read as this one's
-        fn()  # the step
+        try:
+            fn()  # the step
+        except Exception as exc:  # a bug in the step: its key must not stay running, or its button refuses until a restart
+            self.t._set(key, state="error", error={"code": "unexpected", "detail": type(exc).__name__})
+            raise  # the caller says which step failed
         got = self.t.state().get(key) or {}  # how it ended
         return {"state": "done"} if got.get("state") in ("done", "running") else {"state": (got.get("error") or {}).get("code") or "failed"}  # running: it set nothing, which counts as done
 
@@ -196,9 +248,10 @@ class Run:
         flat = re.sub(r"\s+", " ", "\n".join(texts))  # one line, to find a name however it was wrapped
         found = {}  # field -> value
         for key, rx in (("email", EMAIL), ("phone", PHONE)):  # by their shape
-            m = rx.search(flat) if not have(key) else None  # the first one: a resume puts the person's own first
-            if m:
-                found[key] = m.group(0).strip()  # as written
+            if not have(key):  # only what the person left empty
+                got = pick_contact(texts, rx, key)  # the one a person's own files write most
+                if got:
+                    found[key] = got
         if not have("name") and texts and t.backend() != "none":  # the name needs a reader
             head = "\n\n".join(x.strip()[:1500] for x in texts)[:6000]  # the start of each file: where a name is written
             try:
@@ -220,6 +273,7 @@ class Run:
         api, t = self.api, self.t  # short names
         # 1. the files: the ones the page uploaded, and the ones under the paths
         self.step("collect", "running")
+        api.drop_example()  # the fictional example leaves first: its facts and details must not mix with the person's own
         files, skipped = collect(paths)  # the files under the paths
         for f in files:  # each into the workspace's sources, as an upload would be
             try:
@@ -232,14 +286,18 @@ class Run:
             return {"state": "error", "error": {"code": "no_files"}, "skipped": skipped}
         self.step("collect", "done", str(len(mids)))
         self.show(skipped=skipped)
+        if self.stopped():  # the person stopped it: the files stay listed, unread
+            return None
         # 2. reading: the agent finds fact candidates, each with a quote that must be in its file
         self.step("read", "running", str(len(mids)))
-        t._ingest(mids)  # the panel's own reading task
+        self.task_result("ingest", lambda: t._ingest(mids, stop=self.stopped))  # the panel's own reading, shown as reading on every view
         got = t.state().get("ingest") or {}  # how it ended
         if (got.get("error") or {}).get("code") == "agent_unavailable":  # no agent: nothing more can be written
             self.step("read", "failed", "agent_unavailable")
             return {"state": "error", "error": {"code": "agent_unavailable"}}
         self.step("read", "done" if got.get("state") == "done" else "failed", str(got.get("added", 0)) if got.get("state") == "done" else (got.get("error") or {}).get("code", ""))
+        if self.stopped():  # stopped while it read: what was read waits in the profile to be confirmed by hand
+            return None
         # 3. keeping: every fact whose quote checked out
         self.step("keep", "running")
         kept = api.keep_all()  # the panel's own "keep all"
@@ -249,34 +307,35 @@ class Run:
         self.step("keep", "done", str(kept))
         return None
 
-    def go(self, mids: list[str], paths: list[str], posting: str, url: str, again: str = "", theme: str = "navy", max_pages: int = 3) -> dict:
+    def go(self, mids: list[str], paths: list[str], posting: str, url: str, again: str = "", theme: str = "navy", max_pages: int = 3, job: str = "") -> dict:
         """The whole run. Each step's own task keeps its details; this one keeps the order and the summary. Returns how
         it ended ({state, result} or {state, error}); the caller writes it, together with the next run's start."""
         api, t = self.api, self.t  # short names
         if again:  # one edition's PDFs once more
             return self.again(again, theme, max_pages)
-        with_job = bool(posting.strip() or url.strip())  # a posting turns on the job's steps
+        with_job = bool(job or posting.strip() or url.strip())  # a posting, or a job already added, turns on the job's steps
         fresh = bool(mids or paths)  # new files to read; without them the facts already kept are tailored to the posting
-        self.plan(with_job, fresh)
+        self.plan(with_job, fresh, analyze=not job)
         t0 = time.time()  # the run's clock
         if fresh:  # 1 to 3: the files read and their facts kept
             end = self.read_files(mids, paths)  # how the run ends early, if it does
             if end:  # nothing can be written
                 return end
-            self.step("contact", "running")  # 4. the name, email and phone
-            try:
-                got = self.find_contact(mids)  # the fields filled
-                self.step("contact", "done", str(len(got)))
-            except Exception as exc:  # noqa: BLE001  a missing name is said at the PDFs, with a field to fill
-                log.exception("autopilot contact failed")
-                self.step("contact", "failed", type(exc).__name__)
+            if not self.stopped():  # 4. the name, email and phone
+                self.step("contact", "running")
+                try:
+                    got = self.find_contact(mids)  # the fields filled
+                    self.step("contact", "done", str(len(got)))
+                except Exception as exc:  # noqa: BLE001  a missing name is said at the PDFs, with a field to fill
+                    log.exception("autopilot contact failed")
+                    self.step("contact", "failed", type(exc).__name__)
         elif not api.facts.profile().get("roles"):  # a posting alone, and no job kept yet to tailor
             return {"state": "error", "error": {"code": "no_roles"}}
-        jid = GENERAL_EDITION  # the edition with no job, unless a posting came
-        if with_job and not self.stopped():  # 4. the posting: its card, then the agent's reading of it
+        jid = job or GENERAL_EDITION  # the job asked for, else the edition with no job, unless a posting came
+        if with_job and not job and not self.stopped():  # 4. the posting: its card, then the agent's reading of it
             self.step("analyze", "running")
             try:
-                jid = api.add_job({"posting": posting, "url": url})  # its folder and card
+                jid = api.add_job({"posting": posting, "url": url}, select=False)  # its folder and card; the job in view stays, so an edit in progress lands where it began
                 t._analyze(jid)  # what the posting asks for, by the agent
                 self.step("analyze", "done")
             except ValueError as exc:  # a link that did not open, or an empty posting
@@ -294,23 +353,23 @@ class Run:
             except Exception as exc:  # noqa: BLE001  one step's failure leaves the others to run
                 log.exception("autopilot step %s failed", sid)
                 self.step(sid, "failed", type(exc).__name__)
-        if not self.stopped():  # 8. typesetting, both languages; the letter with them when there is a posting
-            self.typeset(jid, with_job, theme, max_pages)
+        made = self.typeset(jid, with_job, theme, max_pages) if not self.stopped() else []  # 8. typesetting, both languages; the letter with them when there is a posting
         if with_job and jid != GENERAL_EDITION and not self.stopped():  # 9. the interview kit: its question map and the first scripts
             self.step("interview", "running")
             try:
                 t.ensure_kit(jid, "ko")  # the question map
-                n, stopped = t._draft_scenes(jid, SCRIPTS)  # the likeliest questions first
+                n, stopped = t._draft_scenes(jid, SCRIPTS, cancel=self.stopped)  # the likeliest questions first; a stop ends it after the scripts in progress
                 t.ensure_kit(jid, "ko")  # the map sees the drafts
                 self.step("interview", "done" if n and not stopped else "failed", str(n))
             except Exception as exc:  # noqa: BLE001
                 log.exception("autopilot interview failed")
                 self.step("interview", "failed", type(exc).__name__)
-        written = self.export(jid) if not self.stopped() else []  # 10. the Desktop
-        return self.ending(jid, written, t0)
+        written = self.export(jid, made) if not self.stopped() else []  # 10. the Desktop
+        return self.ending(jid, written, t0, made)
 
-    def typeset(self, jid: str, with_cover: bool, theme: str, max_pages: int) -> None:
-        """Step 8: both languages typeset by the panel's own build; a reason per language that failed."""
+    def typeset(self, jid: str, with_cover: bool, theme: str, max_pages: int) -> list[str]:
+        """Step 8: both languages typeset by the panel's own build; a reason per language that failed. Returns the
+        languages made by this run: only those are copied and shown, never an older edition left in the folder."""
         self.step("typeset", "running")
         made = []  # the languages made
         for lang in LANGS:  # Korean, then English
@@ -324,12 +383,13 @@ class Run:
                 log.exception("autopilot typeset %s failed", lang)
                 self.problems.append({"step": "typeset", "why": type(exc).__name__, "lang": lang})
         self.step("typeset", "done" if made else "failed", ", ".join(made) if made else next((p["why"] for p in self.problems if p["step"] == "typeset"), ""))
+        return made  # for the copies and the tiles
 
-    def export(self, jid: str) -> list[str]:
-        """Step 10: the editions made, copied to the Desktop under readable names."""
+    def export(self, jid: str, langs: list[str]) -> list[str]:
+        """Step 10: the editions this run made, copied to the Desktop under readable names."""
         self.step("export", "running")
         written = []  # the names
-        for lang in LANGS:  # each edition that was made
+        for lang in langs:  # each edition made by this run
             try:
                 written += self.t.export(jid, lang)  # readable names, never overwriting
             except Exception as exc:  # noqa: BLE001  an edition that was not made has nothing to copy
@@ -337,19 +397,19 @@ class Run:
         self.step("export", "done" if written else "failed", str(len(written)))
         return written
 
-    def ending(self, jid: str, written: list[str], t0: float) -> dict:
-        """How the run ended, for the chain to write: the job, the files, the time and what went wrong."""
+    def ending(self, jid: str, written: list[str], t0: float, made: list[str] | None = None) -> dict:
+        """How the run ended, for the chain to write: the job, the editions it made, the files, the time and what went wrong."""
         for s in self.steps:  # what never ran because the person stopped it
             if s["state"] == "waiting":
                 s["state"] = "skipped"
         self.show(step="")  # the steps as they ended
-        return {"state": "done", "result": {"job": jid, "files": written, "seconds": round(time.time() - t0), "stopped": self.stopped(),
+        return {"state": "done", "result": {"job": jid, "langs": list(made or []), "files": written, "seconds": round(time.time() - t0), "stopped": self.stopped(),
                                             "problems": self.problems[:12]}}
 
     def again(self, jid: str, theme: str, max_pages: int) -> dict:
         """One edition's PDFs once more, and their copies on the Desktop (the person filled in what was missing)."""
         self.plan(False, again=True)
         t0 = time.time()  # the run's clock
-        self.typeset(jid, jid != GENERAL_EDITION, theme, max_pages)  # the letter too, for a job
-        written = self.export(jid) if not self.stopped() else []
-        return self.ending(jid, written, t0)
+        made = self.typeset(jid, jid != GENERAL_EDITION, theme, max_pages)  # the letter too, for a job
+        written = self.export(jid, made) if not self.stopped() else []
+        return self.ending(jid, written, t0, made)

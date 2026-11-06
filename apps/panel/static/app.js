@@ -46,7 +46,7 @@ function runChip() {                                                            
   const r = task("autopilot");                                                      // the run
   if (r.state !== "running" || UI.view === "make") return null;                     // only while it runs, and where its sheet is not in view
   const steps = r.steps || [], done = steps.filter((s) => s.state === "done").length;  // how far
-  return h("button", { class: "barchip", onclick: () => go("make"), title: t("Automatic run") },
+  return h("button", { class: "barchip", onclick: () => go("make"), title: t("This run") },
     h("span", { class: "lit busy", "aria-hidden": "true" }), h("span", { class: "barchip-w", text: t("Making {done} / {total}", { done, total: steps.length || "…" }) }));
 }
 function viewCount(k) {                                                             // [number, words, chip colour] beside a view's name, or null
@@ -110,23 +110,22 @@ function agentPanel() {                                                         
     h("span", { class: "mail", text: a.email || t("This PC's sign-in") }), h("span", { class: "how", text: [a.plan, a.backend === "codex" ? "Codex CLI" : a.backend === "openai-compat" ? t("Local model") : "Claude Code CLI"].filter(Boolean).join(" · ") })) : null;
   const help = a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code."), " ",
     h("a", { href: "https://code.claude.com/docs/en/setup", target: "_blank", rel: "noopener", text: t("How to get Claude Code") })) : null;
-  const jobs = h("div", { class: "agent-jobs" }, [[t("Reads"), t("your files"), 3], [t("Writes"), t("the documents"), 3], [t("Sends"), t("file text, posting"), 2]].map(([k, v, n]) =>  // what it takes on, in Sidenote's three-step scale
-    h("div", { class: "scale" }, h("span", { class: "k", text: k }), h("span", { class: "steps3", "aria-hidden": "true" }, [0, 1, 2].map((i) => h("i", { class: i < n ? "on" : null }))), h("b", { text: v }))));
-  const bars = (c.recent || []).length ? h("div", { class: "callbars", role: "img", "aria-label": t("The last calls' times") },
+  const jobs = h("div", { class: "agent-jobs" }, facts([[t("Reads"), t("the files you add")], [t("Writes"), t("every document")], [t("Sends"), t("file text and postings")]], true));   // what it takes on and what leaves the PC
+  const bars = (c.recent || []).length ? h("div", { class: "callbars", role: "img", "aria-label": t("How long the last requests took") },
     (c.recent || []).map((s) => h("i", { style: `height:${Math.max(8, Math.min(100, Math.round((100 * s) / Math.max(...c.recent, 1))))}%`, title: `${s} s` }))) : null;
   const usage = c.calls ? h("div", { class: "usage" },
     h("div", { class: "usage-top" },
-      h("span", { class: "stat" }, h("b", { text: String(c.calls) }), h("span", { class: "k", text: t("Calls today") })),
-      h("span", { class: "stat" }, h("b", { text: c.median != null ? `${c.median} s` : "-" }), h("span", { class: "k", text: t("Median time") })),
+      h("span", { class: "stat" }, h("b", { text: String(c.calls) }), h("span", { class: "k", text: t("Requests today") })),
+      h("span", { class: "stat" }, h("b", { text: c.median != null ? `${c.median} s` : "-" }), h("span", { class: "k", text: t("Usual time") })),
       h("span", { class: "stat" }, h("b", { text: kilo(c.tok_in) }), h("span", { class: "k", text: t("Tokens in") })),
       h("span", { class: "stat" }, h("b", { text: kilo(c.tok_out) }), h("span", { class: "k", text: t("Tokens out") }))),
     bars,
-    h("p", { class: "usage-sub" }, h("span", { text: t("Counted on this PC from Offerowl's own calls") }))) : h("p", { class: "usage-none", style: "margin-top:10px", text: t("No calls yet today") });
+    h("p", { class: "usage-sub" }, h("span", { text: t("Only Offerowl's own requests, counted on this PC") }))) : h("p", { class: "usage-none", style: "margin-top:10px", text: t("No requests yet today") });
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
     h("div", { class: "src", "data-state": lamp[0] },
       h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),
       who, help,
-      a.state === "ready" ? facts([[t("Model"), c.model || t("Its default")], [t("Sign-in"), t("This PC's")]]) : null,
+      a.state === "ready" ? facts([[t("Model"), c.model || t("Its default")]], true) : null,
       a.state === "ready" ? jobs : null,
       usage));
 }
@@ -152,6 +151,7 @@ function drawPane(el, name, fn) {                                               
   const key = paneKey(name);                                                        // what it would show
   if (el._key === key) return;                                                      // the same: typing and focus stay
   if (UI.inplace && el.id === "canvas") return;                                     // a sentence is being typed on the page: drawn again when it ends
+  if (UI.composing && el.contains(document.activeElement)) return;                  // a Korean syllable is being put together here: a new box would break it
   const focus = document.activeElement && el.contains(document.activeElement) ? keyOf(document.activeElement) : null;  // where the keyboard was
   const scroll = el.scrollTop;                                                      // where a scrolling pane was
   fn(el);                                                                           // drawn
@@ -219,6 +219,8 @@ document.addEventListener("drop", async (e) => {                                
   makeFrom({ files: await droppedFiles(e.dataTransfer) });                          // folders walked, then the run
 });
 
+document.addEventListener("compositionstart", () => { UI.composing = true; }, true);   // an input method starts a syllable
+document.addEventListener("compositionend", () => { UI.composing = false; setTimeout(render, 0); }, true);   // done: what waited is drawn
 function redrawAll() { for (const id of ["top", "canvas", "inspector"]) $(id)._key = null; render(); }  // every pane again (a new size or look)
 setInterval(() => { if (S && task("autopilot").state === "running" && UI.view === "make") drawPane($("canvas"), "canvas", viewMake); }, 5000);   // the run's clock moves between polls
 refresh();                                                                          // the first state, then polling

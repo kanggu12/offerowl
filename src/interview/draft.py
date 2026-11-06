@@ -176,7 +176,7 @@ def wrong_claims(verify, source, res):
     return [x for x in found if isinstance(x, dict) and squeeze(x.get("quote")) and squeeze(x.get("quote")) in squeeze(plain)], around
 
 
-def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=None, jobs=1, progress=None, verify=None):
+def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=None, jobs=1, progress=None, verify=None, cancel=None):
     """Draft scenes; print one line per skipped or rejected entry and the summary. Exit 1 when the model stopped. jobs:
     how many scenes at a time. progress(done, total) is called as each scene is finished. verify: the second reading,
     which defaults to the real model's and is off with a stand-in writer, unless a test passes its own."""
@@ -236,7 +236,7 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
 
     def write(job_entry):  # one scene, in a worker
         entry, letter, sid = job_entry  # which question
-        if stop.is_set():  # the model stopped for another scene
+        if stop.is_set() or (cancel and cancel()):  # the model stopped for another scene, or the person stopped the run
             return  # not asked again
         ev_text = source.collect(entry)  # computed once: the prompt and the claim check both use it
         # the writing rules with this entry's question, source, evidence and wording rules filled in

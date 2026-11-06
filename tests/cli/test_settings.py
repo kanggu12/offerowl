@@ -213,6 +213,24 @@ class ClaudeJsonResultTest(unittest.TestCase):
                 llm._claude("q", None, 10)
         self.assertIn("usage limit reached", str(cm.exception))
 
+    def test_verbose_settings_print_every_message_and_the_result_is_read(self):
+        """With verbose on in the person's own Claude Code settings, --output-format json prints every message: the
+        result is the last one, and its text is the answer."""
+        msgs = [{"type": "system", "subtype": "init", "model": "claude-opus-5-5"},  # the session's start
+                {"type": "assistant", "message": {"content": [{"type": "text", "text": "the answer"}]}},  # the reply as a message
+                {"type": "result", "is_error": False, "result": "the answer", "usage": {"input_tokens": 5, "output_tokens": 2},
+                 "modelUsage": {"claude-opus-5-5": {}}}]  # and the result, last
+        with mock.patch.object(llm, "_is_shim", lambda _: False), mock.patch.object(llm, "_run", self.result(msgs)):
+            self.assertEqual("the answer", llm._claude("q", None, 10))  # the text alone, not the array
+        self.assertEqual((5, 2), (llm.USAGE.last["tok_in"], llm.USAGE.last["tok_out"]))  # its usage is logged too
+
+    def test_an_error_result_with_no_text_is_a_failed_call(self):
+        payload = {"type": "result", "subtype": "error_during_execution", "is_error": True}  # a run that failed, with no result text
+        with mock.patch.object(llm, "_is_shim", lambda _: False), mock.patch.object(llm, "_run", self.result(payload)):
+            with self.assertRaises(llm.CallFailed) as cm:  # never passed on as the answer
+                llm._claude("q", None, 10)
+        self.assertIn("error_during_execution", str(cm.exception))
+
     def test_a_cli_that_prints_text_still_works(self):
         plain = lambda cmd, text_in, timeout, cwd=None: subprocess.CompletedProcess(cmd, 0, "plain words\n", "")  # noqa: E731  an older CLI
         with mock.patch.object(llm, "_is_shim", lambda _: False), mock.patch.object(llm, "_run", plain):

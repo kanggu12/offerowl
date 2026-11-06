@@ -151,7 +151,9 @@ class Router:
         if path == "/api/v1/autopilot":  # files or folders in, finished documents out
             return a.autopilot(req)  # the run's key, the files it found and its estimate
         if path == "/api/v1/autopilot/stop":  # the person stops a run; the step in progress finishes first
-            t.autopilot_stop.set()
+            with t.state_lock:  # together with the chain's look at what waits
+                t.autopilot_next = None  # a stop is for everything asked so far: what waited goes too
+                t.autopilot_stop.set()
             return None  # the new state is the whole answer
         if path == "/api/v1/materials/read":  # read the listed materials
             return {"started": t.ingest([str(x) for x in req.get("ids") or []])}  # False when a reading already runs

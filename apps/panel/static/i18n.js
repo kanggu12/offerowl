@@ -28,7 +28,9 @@ function particle(word, pair) {                                                 
   const last = String(word || "").replace(/['"’”]$/, "").replace(/\s*\([^()]*\)\s*$/, "").trim().slice(-1);
   const code = last.charCodeAt(0);                                                  // its code point
   if (!last || code < 0xac00 || code > 0xd7a3) return withFinal;                    // not Hangul: the first form
-  return (code - 0xac00) % 28 ? withFinal : withoutFinal;                           // a final consonant or not
+  const final = (code - 0xac00) % 28;                                               // its final consonant, 0 for none
+  if (final === 8 && withFinal === "으로") return withoutFinal;                      // a final ㄹ takes 로: 제출로, 서울로
+  return final ? withFinal : withoutFinal;                                          // a final consonant or not
 }
 function t(text, vars) {                                                            // one translated string
   const table = LANG === "en" ? null : CATALOGS[LANG];                              // English needs no table

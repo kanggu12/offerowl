@@ -253,10 +253,11 @@ class Partial(Exception):
         self.kept, self.dropped, self.asked = kept, dropped, asked
 
 
-def extract(paths, backend=None, texts=None):
+def extract(paths, backend=None, texts=None, stop=None):
     """Extracts candidates from the files and returns (kept, dropped). When the response for one piece is wrong, it moves on to
     the next piece and records the reason in dropped (one malformed response must not lose the earlier results). When there
-    is no LLM at all, LLMUnavailable is raised unchanged"""
+    is no LLM at all, LLMUnavailable is raised unchanged. stop() true before a piece ends it with Partial("stopped"): the
+    person asked, and what was read so far is kept"""
     kept, dropped, asked = [], [], 0  # asked: the number of pieces that got an answer
     texts = texts if texts is not None else {}
     for path in paths:
@@ -266,6 +267,8 @@ def extract(paths, backend=None, texts=None):
             continue
         parts = chunks(text)
         for n, (start, piece) in enumerate(parts, 1):
+            if stop and stop():  # the person stopped it: no more pieces are sent
+                raise Partial("stopped", dedupe(kept), dropped, asked)
             prompt = PROMPT.format(name=path.name, part=n, parts=len(parts), text=piece, kinds="|".join(KINDS))
             try:
                 data = llm.run("ingest", prompt, system=SYSTEM, want_json=True, required=("facts",), backend=backend, timeout=600,

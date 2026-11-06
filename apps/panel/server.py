@@ -67,7 +67,7 @@ class Handler(ApiHandler):
             return True  # answered
         m = re.fullmatch(r"/brand/(icon|logo-light|logo-dark)\.svg", path)  # the wordmark and the icon
         if m and (ROOT / "docs" / "assets" / f"{m.group(1)}.svg").is_file():  # a copy without docs answers 404
-            self.send(200, (ROOT / "docs" / "assets" / f"{m.group(1)}.svg").read_bytes(), "image/svg+xml", cache=True)  # cached: they never change
+            self.send(200, (ROOT / "docs" / "assets" / f"{m.group(1)}.svg").read_bytes(), "image/svg+xml")  # not kept by the browser: a new version's logo shows at once
             return True  # answered
         m = re.fullmatch(r"/doc/([0-9A-Za-z가-힣%-]+)/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|deck\.pdf|cover\.pdf)", path)  # the earlier file paths
         if m:  # the same files the API serves under /api/v1/jobs/<job>/files/

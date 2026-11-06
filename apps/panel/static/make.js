@@ -2,11 +2,12 @@
 // may give a posting (a link or its text). The run (apps/api/autopilot.py) reads them, keeps the facts whose quotes are
 // found, writes, translates, typesets and puts the PDFs on the Desktop, with nothing to click in between. A posting
 // given later is tailored from the facts already kept. The view is the work itself, in three columns read from left to
-// right: your files go in, the owl (the AI agent) works on them, your documents come out.
+// right: your files go in, the progress of the run, your documents come out.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
 const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|webp)$/i;   // what the readers take: the server's own list
-const SKIP_DIRS = new Set(["node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches"]);  // folders that hold no career
+const SKIP_DIRS = new Set(["node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches",  // folders that hold no career
+  "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)", "windows", "$recycle.bin", "system volume information"]);  // and a system's own, as the server skips them
 const MAX_FILES = 80;                                                               // files one run reads, as the server caps it
 const MAX_BYTES = 60 * 1024 * 1024;                                                 // one file's bytes, as an upload is capped
 const PATHLIKE = /^\s*("?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/)[^\n]*\1\s*$/;              // a line that is a path: C:\..., \\wsl..., /..., ~/...
@@ -20,20 +21,31 @@ function wanted(f) {                                                            
 async function droppedFiles(dt) {                                                   // the files of a drop, with every file inside a dropped folder
   const entries = [...(dt.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);  // files and folders
   if (!entries.length) return [...dt.files];                                        // a browser without folders: the files as they are
-  const out = [];                                                                   // what is found
+  const out = [];                                                                   // the readable files found
+  let more = 0;                                                                     // readable files past the cap: only counted
   const walk = async (e, path, depth) => {                                          // one entry, and what is under it
-    if (out.length >= MAX_FILES * 2 || depth > 12) return;                          // enough, or a folder too deep to be a career's
-    if (e.isFile) { const f = await new Promise((ok) => e.file(ok, () => ok(null))); if (f) { f._path = path + f.name; out.push(f); } return; }  // a file, with its folders
-    if (!e.isDirectory || e.name.startsWith(".") || SKIP_DIRS.has(e.name.toLowerCase())) return;   // hidden and code folders are skipped
+    if (depth > 12) return;                                                         // a folder too deep to be a career's
+    if (e.isFile) {                                                                 // a file
+      if (!READABLE.test(e.name) || e.name.startsWith(".") || e.name.startsWith("~$")) return;   // not a kind the readers know: never counted
+      if (out.length >= MAX_FILES) { more++; return; }                              // enough: the rest are counted for the note
+      const f = await new Promise((ok) => e.file(ok, () => ok(null)));              // the file itself
+      if (f) { f._path = path + f.name; if (wanted(f)) out.push(f); }               // with its folders, when its size is one an upload takes
+      return;
+    }
+    if (!e.isDirectory || e.name.startsWith(".") || SKIP_DIRS.has(e.name.toLowerCase())) return;   // hidden, code and system folders are skipped
     const reader = e.createReader();                                                // the folder's list comes in batches
+    const all = [];                                                                 // the whole list, to read in name order
     for (;;) {                                                                      // until a batch is empty
       const batch = await new Promise((ok) => reader.readEntries(ok, () => ok([])));  // the next batch
       if (!batch.length) break;                                                     // the folder is read
-      for (const x of batch) await walk(x, path + e.name + "/", depth + 1);         // each, in turn
+      all.push(...batch);                                                           // kept
     }
+    all.sort((a, b) => a.name.localeCompare(b.name));                               // the same order every time, as the server walks
+    for (const x of all) await walk(x, path + e.name + "/", depth + 1);             // each, in turn
   };
   for (const e of entries) await walk(e, "", 0);                                    // each dropped thing
-  return out;                                                                       // filtered by makeFrom
+  out.more = more;                                                                  // said with the start
+  return out;                                                                       // filtered again by makeFrom
 }
 async function sendFiles(files) {                                                   // the files into the workspace, one request each; their ids
   const ids = [];                                                                   // the new materials
@@ -57,7 +69,7 @@ function postingParts(text) {                                                   
 async function makeFrom({ files = [], paths = [], posting } = {}) {                 // one run from what the person gave
   if (UI.sending) { toast(t("Wait until the files are sent.")); return; }           // one send at a time
   const take = files.filter(wanted).slice(0, MAX_FILES);                            // the files worth reading
-  const left = files.length - take.length;                                          // the ones skipped
+  const left = files.length - take.length + (files.more || 0);                      // the ones skipped, and the readable ones past the cap
   const given = posting === undefined ? (UI.typed["mk-posting"] || "") : posting;   // a posting typed in its box goes with the files
   if (!take.length && !paths.length && !given.trim()) {                             // nothing to read
     toast(files.length ? t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") : t("Drop files or folders, or paste their paths."));
@@ -71,14 +83,18 @@ async function makeFrom({ files = [], paths = [], posting } = {}) {             
   if (typing && typing.dataset && /^mk-/.test(typing.dataset.key || "")) typing.blur();   // or its words would come back with the redraw
   forget("mk-");                                                                    // the boxes are empty again
   UI.lastStart = { files: r.files, skipped: left + (r.skipped || []).length };      // what the sheet says about this start
-  toast(r.queued ? t("It starts when the run in progress ends.") : t("Started. About {m} min, nothing to click until it ends.", { m: r.estimate.minutes }));
+  toast(r.queued ? t("It starts when the run in progress ends.") : r.started ? t("Started. About {m} min, nothing to click until it ends.", { m: r.estimate.minutes }) : t("It did not start. Try again."));
   $("canvas")._key = null; render();                                                // the boxes empty on screen
 }
 function problemWords(code) {                                                       // one step's reason in words (an error code, or a count)
   if (!code || /^\d+$/.test(code)) return "";                                      // nothing to say
   if (["no_files", "agent_unavailable", "no_roles"].includes(code)) return runError(code).short;   // the run's own reasons
+  const STEP = { failed: t("The agent stopped part way."), agent_stopped: t("The agent stopped part way."), needs_agent: t("No AI agent"),   // the steps' own codes
+    needs_draft: t("Needs the resume first"), not_written: t("Not written"), bad_link: t("The link did not open"), unreachable: t("The link did not open"),
+    not_text: t("The link did not open"), too_large: t("The link did not open"), empty: t("The posting is too short"), posting: t("The posting is too short") };
+  if (STEP[code]) return STEP[code];                                                // said plainly
   const info = errorInfo(code);                                                     // the panel's reasons (name_missing, renderer_missing ...)
-  return info === errorInfo("unexpected") && code !== "unexpected" ? t("Did not work") : info.msg;   // a known one in words, else plainly
+  return info.msg === errorInfo("unexpected").msg && code !== "unexpected" ? t("Did not work") : info.msg;   // a known one in words, else plainly (errorInfo makes a new object each time: compare the words)
 }
 function runError(code) {                                                           // why a run stopped, in words, and the one fix
   const E = {
@@ -89,16 +105,16 @@ function runError(code) {                                                       
   return E[code] || { short: t("Stopped"), msg: errorInfo("unexpected").msg };       // anything else: the general words
 }
 
-// ---------------------------------------------------------------- the view: files in, the owl at work, documents out
+// ---------------------------------------------------------------- the view: files in, the progress, documents out
 
-const RUN_STEPS = { collect: "Gather", read: "Read", keep: "Keep facts", contact: "Name and contact", analyze: "Read the posting", write: "Write", english: "English edition",  // a run's steps, in the person's words
-  figures: "Figures", typeset: "PDFs", interview: "Interview scripts", export: "To the Desktop" };
+const RUN_STEPS = { collect: "Find the files", read: "Read the files", keep: "Sort the career facts", contact: "Find the name and contact", analyze: "Read the posting",  // a run's steps, in the person's words
+  write: "Write the resume", english: "Make the English edition", figures: "Draw the figures", typeset: "Make the PDFs", interview: "Write interview scripts", export: "Save to the Desktop" };
 function viewMake(host) {                                                           // the three columns
   const r = task("autopilot"), runs = (S.runs || []).filter((x) => x.state === "done");  // the run, the ones that finished
   fill(host, h("div", { class: "flow" },
-    h("div", { class: "flow-col" }, colHead(1, t("Your files"), t("It starts the moment they land")), inCard(r.state === "running"), materialsCard()),
-    h("div", { class: "flow-col" }, colHead(2, t("The owl at work"), t("Your AI agent reads and writes")), agentPanel(), runPanel(r)),
-    h("div", { class: "flow-col" }, colHead(3, t("Your documents"), t("PDFs on your Desktop")), runs.length ? resultCard(runs[0]) : emptyOut(), runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null)));
+    h("div", { class: "flow-col" }, colHead(1, t("Add your files"), t("It starts as soon as they are in")), inCard(r.state === "running"), materialsCard()),
+    h("div", { class: "flow-col" }, colHead(2, t("Progress"), t("The AI reads your files and writes your documents")), agentPanel(), runPanel(r)),
+    h("div", { class: "flow-col" }, colHead(3, t("Finished documents"), t("Also saved to your Desktop as PDFs")), runs.length ? resultCard(runs[0]) : emptyOut(), runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null)));
 }
 function colHead(n, title, sub) {                                                   // a column's number, name and one line
   return h("div", { class: "colhead" }, h("span", { class: "colno", "aria-hidden": "true", text: String(n) }), h("div", {}, h("h2", { text: title }), h("p", { text: sub })));
@@ -124,7 +140,7 @@ function inCard(running) {                                                      
     return false;                                                                   // words: typed into the box as usual
   });
   const career = S.facts.counts.kept > 0;                                           // a career is kept: a posting alone can be tailored
-  const sendPosting = () => { const p = String(UI.typed["mk-posting"] || "").trim(); if (!p) return; if (career) makeFrom({ posting: p }); else toast(t("Kept. It goes with the files you drop next.")); };
+  const sendPosting = () => { const p = String(UI.typed["mk-posting"] || "").trim(); if (!p) return; if (career) makeFrom({ posting: p }); else toast(t("Kept. It is used with the next files you add.")); };
   const posting = field("mk-posting", t("A posting to apply to: its link or its text (optional)"), sendPosting, (text) => {   // a pasted link starts at once
     if (career && /^https?:\/\/\S+$/.test(text.trim())) { UI.typed["mk-posting"] = text.trim(); sendPosting(); return true; }
     return false;                                                                   // text: the person sends it when it is all there
@@ -132,9 +148,8 @@ function inCard(running) {                                                      
   return h("section", { class: "card make-in", "aria-label": t("Add files or folders") }, zone,
     h("label", { class: "mk-label", text: t("Path") }), paths,
     h("label", { class: "mk-label", text: t("Posting") }), posting,
-    h("p", { class: "hint", style: "margin-top:6px", text: career ? t("With a posting: the resume tailored to it, a cover letter and interview scripts.") : t("Optional. It goes with the files you drop.") }),
-    h("div", { class: "sentrow" }, sentLine(true), h("span", { class: "hint", text: t("The text of your files and the posting go to your AI agent.") })),
-    h("button", { class: "btn sm ghost", style: "justify-self:start", disabled: running || null, onclick: seeExample }, icon("person"), t("See an example person")));
+    h("p", { class: "hint", style: "margin-top:6px", text: career ? t("With a posting: the resume tailored to it, a cover letter and interview scripts.") : t("Optional. Add one and the documents are made for that job.") }),
+    h("div", { class: "sentrow" }, sentLine(true), h("span", { class: "hint", text: t("The text of your files and the posting go to your AI agent.") })));
 }
 async function seeExample() {                                                       // the fictional person, read and kept, then their resume
   if (!(await act("/api/v1/example", { lang: LANG }))) return;                      // read as a profile file: no agent
@@ -158,25 +173,33 @@ function materialsCard() {                                                      
   const mats = (S.materials || []).filter((m) => !m.removed);                       // the files kept
   const c = S.facts.counts;                                                         // the facts
   return h("section", { class: "card", "aria-label": t("Files read") },
-    h("h2", {}, icon("file"), t("Files read"), h("span", { class: "n", text: String(mats.length) })),
+    h("h2", {}, icon("file"), t("Files added"), h("span", { class: "n", text: String(mats.length) })),
     mats.length ? h("ul", { class: "matlist" }, mats.slice(0, 8).map((m) => h("li", {}, h("span", { class: "nm", text: m.name, title: m.name }),
       m.state === "reading" ? pill("busy", t("Reading")) : h("span", { class: "chip" + (m.state === "done" ? " ok" : ""), text: materialState(m) }))),
       mats.length > 8 ? h("li", { class: "more" }, h("button", { class: "btn sm ghost", onclick: () => go("profile"), text: t("{n} more in your profile", { n: mats.length - 8 }) })) : null)
       : h("p", { class: "usage-none", text: t("Nothing read yet.") }),
-    c.kept ? h("p", { class: "usage-sub" }, h("span", { text: t("{n} facts kept, each with the words of its file", { n: c.kept }) }), h("button", { class: "btn sm", onclick: () => go("profile"), text: t("Profile") })) : null);
+    c.kept ? h("p", { class: "usage-sub" }, h("span", { text: t("{n} career facts found, each with its source", { n: c.kept }) }), h("button", { class: "btn sm", onclick: () => go("profile"), text: t("Profile") })) : null);
 }
 function runPanel(r) {                                                              // the run as it goes: its steps, its clock, its stop
   const steps = r.steps || [];                                                      // its steps
   const running = r.state === "running";                                            // in progress
   const done = steps.filter((s) => s.state === "done").length;                      // finished steps
   const err = r.state === "error" ? runError((r.error || {}).code) : null;          // why it stopped
-  const lamp = running ? ["busy", t("Working")] : err ? ["bad", t("Stopped")] : steps.length ? ["ok", t("Done")] : ["off", t("Waiting")];
+  const halted = !running && (r.result || {}).stopped;                              // the person stopped it
+  const lamp = running ? ["busy", t("Working")] : err ? ["bad", t("Stopped")] : halted ? ["warn", t("Stopped")] : steps.length ? ["ok", t("Done")] : ["off", t("Waiting")];
   const stop = running ? h("button", { class: "btn sm", onclick: () => act("/api/v1/autopilot/stop", {}, t("It stops after the step in progress.")) }, icon("stop"), t("Stop")) : null;
   const word = { running: t("Working"), done: t("Done"), failed: t("Did not work"), skipped: t("Skipped"), waiting: t("Waiting") };   // a step's state
-  const detail = (s) => (s.state === "done" && /^\d+$/.test(s.detail || "") ? s.detail : s.state === "failed" && s.detail ? problemWords(s.detail) || runError(s.detail).short : "");  // its number or reason
+  const unit = { collect: "{n} files", read: "{n} facts", keep: "{n} facts", contact: "{n} filled", interview: "{n} scripts", export: "{n} files" };   // what a step's number counts
+  const detail = (s) => {                                                           // its number with what it counts, or why it stopped
+    if (s.state === "failed") return s.detail ? problemWords(s.detail) || runError(s.detail).short : "";   // the reason
+    if (s.state !== "done" || !/^\d+$/.test(s.detail || "")) return "";             // no number to show
+    const n = Number(s.detail);                                                     // the number
+    if (s.id === "contact" && !n) return "";                                        // nothing new to fill in: no zero to puzzle over
+    return unit[s.id] ? t(unit[s.id], { n }) : String(n);                            // with its unit
+  };
   const lampOf = { running: "busy", done: "ok", failed: "bad", skipped: "skip", waiting: "" };   // its lamp
   const pct = steps.length ? Math.round((100 * done) / steps.length) : 0;           // how far
-  const head = h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("make"), h("span", { text: t("Automatic run") })), pill(lamp[0], lamp[1]), stop);
+  const head = h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("make"), h("span", { text: t("This run") })), pill(lamp[0], lamp[1]), stop);
   if (!steps.length && !err) return h("section", { class: "card conn", "aria-label": t("Automatic run") }, h("div", { class: "src", "data-state": lamp[0] }, head,
     h("p", { class: "usage-none", style: "margin-top:8px", text: t("Drop files and the run shows here, step by step.") })));
   const secs = running ? Date.now() / 1000 - (r.started || r.t || Date.now() / 1000) : (r.result || {}).seconds || 0;   // its time
@@ -189,13 +212,14 @@ function runPanel(r) {                                                          
       h("span", { class: "stat" }, h("b", { text: clock(secs) }), h("span", { class: "k", text: t("Time") })),
       h("span", { class: "stat" }, h("b", { text: `${done} / ${steps.length}` }), h("span", { class: "k", text: t("Steps") })),
       h("span", { class: "stat" }, h("b", { text: String(((r.result || {}).files || []).length) }), h("span", { class: "k", text: t("On the Desktop") }))),
-      h("p", { class: "usage-sub" }, h("span", { text: running ? t("Nothing to click until it ends") : t("Ended") })))));
+      h("p", { class: "usage-sub" }, h("span", { text: running ? t("It finishes on its own; nothing to click") : halted ? t("Stopped. What was read waits in your profile.") : t("Ended") })))));
 }
 function docTiles(run) {                                                            // a tile per document the run made, with its first page
   const general = run.job === "-general";                                           // no posting
   const j = general ? S.general : (S.jobs || []).find((x) => x.id === run.job);     // the edition it made
   const tiles = [];                                                                 // [href, picture, what, language]
-  for (const lang of ["ko", "en"]) {                                                // both editions
+  const made = Array.isArray(run.langs) ? run.langs : ["ko", "en"];                // the editions this run made (an older record lists none: both)
+  for (const lang of made) {                                                        // each one made
     const b = j && j.builds && j.builds[lang];                                      // its record
     if (!b) continue;                                                               // not made
     const p = b.previews || {}, base = `/api/v1/jobs/${enc(run.job)}/files/${lang}/`, v = `?v=${enc(b.at || "")}`;   // its files, and a stamp so a new run's pictures show
@@ -240,7 +264,7 @@ function resultCard(run) {                                                      
         h("span", { class: "thumb" }, icon("chat", 34)), h("b", { text: t("Interview scripts") }), h("span", { class: "sub", text: t("Search and practice") })) : null)
       : h("p", { class: "usage-none", text: t("No PDF was made.") }),
     probs.length && !needs.length ? h("ul", { class: "problist" }, probs.map((p) => h("li", { class: "lit bad", text: [t(RUN_STEPS[p.step] || p.step), p.lang ? (p.lang === "ko" ? t("Korean") : t("English")) : "", problemWords(p.why)].filter(Boolean).join(" · ") }))) : null,
-    h("div", { class: "usage-sub" }, h("span", { text: files.length ? t("{n} files on your Desktop", { n: files.length }) : t("Nothing was copied.") }),
+    h("div", { class: "usage-sub" }, h("span", { text: files.length ? t("{n} files saved to your Desktop", { n: files.length }) : t("Nothing was copied.") }),
       files.length ? h("button", { class: "btn sm", onclick: openDesktop }, icon("folder"), t("Open the Desktop folder")) : null),
     h("div", { class: "nextkeys" }, h("button", { class: "btn", onclick: () => { if (!general) act("/api/v1/jobs/select", { job: run.job }); go("documents"); } }, icon("file"), t("Read and change the documents"))));
 }
@@ -249,7 +273,8 @@ function emptyOut() {                                                           
     h("h2", {}, icon("file"), t("Nothing made yet")),
     h("div", { class: "tiles ghost" }, [["file", "Resume"], ["desktop", "Portfolio"], ["send", "Cover letter"], ["chat", "Interview scripts"]].map(([ic, w]) =>
       h("div", { class: "tile" }, h("span", { class: "thumb" }, icon(ic, 28)), h("b", { text: t(w) })))),
-    h("p", { class: "usage-none", text: t("A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.") }));
+    h("p", { class: "usage-none", text: t("A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.") }),
+    h("div", { class: "nextkeys" }, h("button", { class: "btn", "data-act": "example", disabled: task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // what comes out, before any file of one's own; not while a run reads the person's own
 }
 function olderRuns(runs) {                                                          // the runs before, one line each
   return h("section", { class: "card", "aria-label": t("Earlier runs") },

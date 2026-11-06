@@ -218,7 +218,9 @@ def editions(tasks, job: str) -> dict:
         b = read_json(tasks.build_dir(job, lang) / "build.json", None)  # its record
         if isinstance(b, dict):  # made once
             prev = tasks.build_dir(job, lang) / "preview"  # its pictures
-            b["previews"] = {k: len(list(prev.glob(f"{k}-*.png"))) if prev.is_dir() else 0 for k in ("r", "d", "c")}  # pages per document
+            pdfs = {"r": "resume.pdf", "d": "deck.pdf", "c": "cover.pdf"}  # each document's file
+            b["previews"] = {k: len(list(prev.glob(f"{k}-*.png"))) if prev.is_dir() and (tasks.build_dir(job, lang) / f).is_file() else 0  # pages per document,
+                             for k, f in pdfs.items()}  # and none for a document whose PDF is gone (a letter that failed this time)
             out[lang] = b  # shown in the inspector and the print view
     return out  # {} before the first one
 

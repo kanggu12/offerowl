@@ -1,7 +1,7 @@
 /* Offerowl's design tokens, shared by the components (components.css) and the layout (app.css).
    The look of the parts is the Classic panel of Sidenote, the author's other tool: its colours, keys, switches, lamps
-   and cards were read from that panel as it renders, in both themes. The page's own layout is Offerowl's: files in,
-   the owl at work, documents out.
+   and cards were read from that panel as it renders, in both themes. The page's own layout is Offerowl's: add your
+   files, the progress, the finished documents.
    Colour carries meaning only, the same in the app and in the pictures (docs/VISUALS.md):
      blue    stays on this PC          orange  sent to the AI agent
      yellow  evidence (the highlighter) red     stopped by a check, and the notebook's margin
@@ -65,7 +65,6 @@
   --blue: #1a56c4; --blue-soft: #e8effb; --orange: #b3400a; --orange-soft: #fbece3;  /* meaning colours, with their pale fills */
   --red: #cc1e54; --red-soft: #fce8ee; --green: #007a5a; --green-soft: #e3f3ec; --amber: #846726; --amber-soft: #fcf4da;
   --off: #868686;                                                                    /* an unlit lamp */
-  --margin: #e8453f;                                                                 /* the notebook's red margin */
   --hl: rgba(242, 199, 68, .4); --hl-strong: rgba(242, 199, 68, .62); --hl-line: #ecb22e;   /* the highlighter */
   --focus: #1d1c1d;                                                                  /* the focus ring: the pen */
   --primary: #1d1c1d; --primary-ink: #ffffff;                                        /* the one main button per view */
@@ -99,7 +98,6 @@
   --blue: #a3c5fb; --blue-soft: rgba(138, 180, 248, .14); --orange: #f5a262; --orange-soft: rgba(245, 162, 98, .14);
   --red: #eb6a92; --red-soft: #32262c; --green: #2eb67d; --green-soft: rgba(46, 182, 125, .13); --amber: #ecb22e; --amber-soft: #322d22;
   --off: #818385;
-  --margin: #d92b2b;
   --hl: rgba(232, 145, 45, .4); --hl-strong: rgba(236, 178, 46, .62); --hl-line: #f2c744;
   --focus: #e3e4e5;
   --primary: #e3e4e5; --primary-ink: #161719;

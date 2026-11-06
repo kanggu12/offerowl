@@ -7,10 +7,12 @@
 //   paths      file paths or commands on screen (the panel promises neither); the person's own file names are allowed
 //   contrast   text under 4.5:1 against what is behind it (3:1 for large text), glass composited over the desk; the
 //              document's own print colours (inside .sheet) and disabled keys are left to their own checks (WCAG exempts them)
+//   align      rows and columns: keys, fields and menus side by side in one line that differ in height or sit off each
+//              other's middle, and cards of one kind that share a row but end at different heights
 // Text under a fixed or sticky bar (the bar at a phone's foot, the top bar, the first run's cover) is hidden by it, not
 // overlapping it, so it is left out of the overlap count. The argument lists the names the person gave their files.
 (allowedNames) => {                                                                 // page.evaluate passes the allowed names in
-  const out = { overflow: [], truncated: [], overlap: [], markup: [], paths: [], contrast: [], texts: 0 };  // findings and how much was looked at
+  const out = { overflow: [], truncated: [], overlap: [], markup: [], paths: [], contrast: [], align: [], texts: 0 };  // findings and how much was looked at
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;  // the window
   const desc = (el) => {                                                            // a short name for an element
     // the id and the first two classes (an SVG's className is not a string)
@@ -149,6 +151,35 @@
     const size = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700;       // large text needs less
     const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;                   // WCAG AA
     if (ratio < need - 0.02) out.contrast.push({ el: desc(el), ratio: Math.round(ratio * 100) / 100, need });  // too faint
+  }
+  // align: the keys and fields that stand side by side in one line, one height and one middle
+  const CONTROL = "button, a.btn, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, .barchip, .seg";
+  const lineUp = new Map();                                                         // parent -> its controls
+  for (const el of document.querySelectorAll(CONTROL)) {
+    if (!visible(el) || el.closest(".seg") && !el.matches(".seg") || el.closest(".sheet, .sendbox, .stepper, .callbars, .notebook")) continue;  // a choice inside its group, a key inside its field, the document itself
+    if (getComputedStyle(el).position === "absolute" || getComputedStyle(el).position === "fixed") continue;   // placed on its own
+    const p = el.parentElement; if (!lineUp.has(p)) lineUp.set(p, []); lineUp.get(p).push(el);
+  }
+  for (const [p, els] of lineUp) {
+    if (els.length < 2 || !/flex|grid/.test(getComputedStyle(p).display)) continue;  // controls laid out side by side
+    const rs = els.map((e) => [e, e.getBoundingClientRect()]);
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+      const [ea, a] = rs[i], [eb, b] = rs[j];
+      if (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) < Math.min(a.height, b.height) / 2) continue;   // not on one line
+      if (Math.abs(a.height - b.height) > 1.5) out.align.push({ what: "keys of different heights in one line", a: desc(ea), b: desc(eb), px: Math.round(Math.abs(a.height - b.height)) });
+      else if (Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) > 1.5) out.align.push({ what: "keys off each other's middle", a: desc(ea), b: desc(eb) });
+    }
+  }
+  // align: cards of one kind that share a row end together
+  for (const sel of [".flow-col > .card", ".tiles > .tile", ".board > .col", ".qboard > .qcol", ".scripts > .script", ".jobgrid > .jobcard", ".parts > *", ".board .tcard"]) {
+    const rs = [...document.querySelectorAll(sel)].filter(visible).map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height > 0);
+    const rows = [];                                                                // cards grouped by their top
+    for (const x of rs) { const row = rows.find((g) => Math.abs(g[0][1].top - x[1].top) <= 1.5); if (row) row.push(x); else rows.push([x]); }
+    for (const row of rows) {
+      if (row.length < 2) continue;                                                 // alone on its row
+      const lo = Math.min(...row.map(([, r]) => r.bottom)), hi = Math.max(...row.map(([, r]) => r.bottom));
+      if (hi - lo > 1.5) out.align.push({ what: "cards in one row end at different heights", sel, px: Math.round(hi - lo), a: desc(row[0][0]) });
+    }
   }
   let text = document.body.innerText;                                               // what a person reads
   for (const f of document.querySelectorAll("textarea")) if (f.textContent) text = text.split(f.textContent).join(" ");  // the words being edited are the person's own, marks included

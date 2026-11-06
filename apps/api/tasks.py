@@ -267,7 +267,7 @@ class Tasks:
         """Read the listed materials and add the facts found (task "ingest")."""
         return self.start("ingest", self._ingest, list(mids))  # a copy of the ids: the caller's list may change
 
-    def _ingest(self, mids: list[str]) -> None:
+    def _ingest(self, mids: list[str], stop=None) -> None:
         import ingest  # src/ingest.py
         recs = {m["id"]: m for m in self.ws.materials() if m["id"] in mids}  # the materials asked for
         profiles = [m for m in recs.values() if m["kind"] == "profile"]  # Offerowl profile files
@@ -298,15 +298,17 @@ class Tasks:
                 paths.append(p)  # to the agent
             else:
                 self.ws.update_material(m["id"], state="no_text")  # nothing to read in it
+        asked_stop = stop  # the person's stop, from a run (autopilot.py)
         kept, dropped, stop = [], [], None  # facts found, facts without a quote, why the agent stopped
         if paths:  # no file with text: no model call
             self._set("ingest", step="asking_agent", files=len(paths))  # the pill says the agent is reading
             with self.model_lock:  # one model task at a time
                 backend = self.backend()  # which agent
                 try:
-                    kept, dropped = ingest.extract(paths, backend=backend, texts=texts)  # quotes checked against the text
-                except ingest.Partial as exc:  # the agent stopped part way, or was never there
-                    kept, dropped, stop = exc.kept, exc.dropped, ("agent_unavailable" if not exc.asked else "agent_stopped")  # none asked: no agent; some asked: it stopped
+                    kept, dropped = ingest.extract(paths, backend=backend, texts=texts, stop=asked_stop)  # quotes checked against the text
+                except ingest.Partial as exc:  # the agent stopped part way, or was never there, or the person stopped it
+                    kept, dropped = exc.kept, exc.dropped  # what was read so far stays
+                    stop = "stopped" if str(exc) == "stopped" else ("agent_unavailable" if not exc.asked else "agent_stopped")  # none asked: no agent; some asked: it stopped
                     log.info("ingest stopped: %s", exc)  # the reason for the log
         name_of = {str(self.ws.material_path(m)): (m["id"], m["name"]) for m in files}  # file -> material
         new = self.facts.ingest_candidates(kept, lambda f: name_of.get(f, ("", "")))  # panel candidates
@@ -324,7 +326,7 @@ class Tasks:
                 state = "done" if not stop or n else ("needs_agent" if stop == "agent_unavailable" else "stopped")  # the file's own outcome
                 self.ws.update_material(m["id"], state=state, facts=n)  # shown on its row
             self.facts.rebuild()  # the profile follows the facts
-        if stop:  # an agent problem is the task's error
+        if stop and stop != "stopped":  # an agent problem is the task's error; a stop the person asked for is not
             errors.append(stop)  # kept for the error band
         self._set("ingest", state="error" if errors else "done", step="", added=count,  # the task's end and how many facts came in
                   error={"code": errors[0]} if errors else None)  # the error band's code
@@ -1053,7 +1055,7 @@ class Tasks:
         self.ensure_kit(job_id, lang)  # the map again: it now sees these drafts
         self._set(key, state="done", step="", result={"drafted": drafted, "stopped": stopped})  # what the page says at the end
 
-    def _draft_scenes(self, job_id: str, limit: int = 5, progress=None) -> tuple[int, bool]:
+    def _draft_scenes(self, job_id: str, limit: int = 5, progress=None, cancel=None) -> tuple[int, bool]:
         """New scripts for the likeliest questions no scene covers, through src/interview/draft.py (checked in strict mode).
         Returns (how many passed, whether the agent stopped)."""
         from interview import draft as ivdraft  # the scene writer
@@ -1070,7 +1072,7 @@ class Tasks:
                     log.info("expected questions for %s: %s", job_id, why)  # for the log
                 write_json(job.out_dir() / "plan.json", {"job": job.name, "questions": ivplan.build(job)})  # the map with them
                 jobs = 1 if backend == "openai-compat" else SCRIPT_WORKERS  # a local model answers one at a time; a CLI agent can take a few
-                stopped = ivdraft.main(job, limit=limit, backend=backend, jobs=jobs, progress=progress) == 1  # writes drafts/drafts-<n>.md and .rejected.md; 1 when the model stopped
+                stopped = ivdraft.main(job, limit=limit, backend=backend, jobs=jobs, progress=progress, cancel=cancel) == 1  # writes drafts/drafts-<n>.md and .rejected.md; 1 when the model stopped
             except (SystemExit, Exception) as exc:  # a scene did not parse, or a bug
                 log.info("drafting scenes for %s stopped: %s", job_id, exc)  # for the log
                 stopped = True  # said on the page

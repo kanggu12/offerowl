@@ -61,6 +61,46 @@ class Collect(unittest.TestCase):
         self.assertEqual(AP.MAX_FILES, len(files))  # the cap
         self.assertEqual("too_many", skipped[-1]["why"])  # and the rest said
 
+    def test_a_home_folder_pasted_whole_skips_the_systems_own_folders(self):
+        """C:\\Users\\<name> holds AppData: its settings and tokens must not go to the agent."""
+        home = self.tmp / "home"  # a home folder
+        (home / "AppData" / "Roaming" / "app").mkdir(parents=True)  # a program's settings
+        (home / "AppData" / "Roaming" / "app" / "settings.json").write_text('{"token": "x"}', encoding="utf-8")
+        (home / "Library" / "Preferences").mkdir(parents=True)  # the same on a Mac
+        (home / "Library" / "Preferences" / "a.json").write_text("{}", encoding="utf-8")
+        (home / "Documents").mkdir()  # where a career is
+        (home / "Documents" / "resume.pdf").write_bytes(b"%PDF-1.4 x")
+        files, _ = AP.collect([str(home)])
+        self.assertEqual(["resume.pdf"], [p.name for p in files])  # the document alone
+
+    def test_past_the_cap_documents_come_first(self):
+        d = self.tmp / "mixed"  # pictures first in name order, then a note and a PDF
+        d.mkdir()
+        for n in ("a.png", "b.png", "c.png", "d.txt", "e.pdf"):
+            (d / n).write_bytes(b"x")
+        with mock.patch.object(AP, "MAX_FILES", 3):  # a small cap
+            files, skipped = AP.collect([str(d)])
+        self.assertEqual(["a.png", "d.txt", "e.pdf"], [p.name for p in files])  # the PDF and the note kept, in walk order
+        self.assertEqual("too_many", skipped[-1]["why"])
+
+    def test_the_walk_stops_on_a_whole_drive(self):
+        d = self.tmp / "drive"  # more files than are ever looked at
+        d.mkdir()
+        for n in range(12):
+            (d / f"n{n:02d}.txt").write_text("x", encoding="utf-8")
+        with mock.patch.object(AP, "MAX_SEEN", 5):  # a small limit
+            files, skipped = AP.collect([str(d)])
+        self.assertEqual(5, len(files))  # it stopped looking
+        self.assertIn("too_many", [s["why"] for s in skipped])  # and said so
+
+    def test_the_owners_contact_not_a_clone_address_a_picture_or_a_referee(self):
+        readme = "# tools\ngit clone git@github.com:someone/tools.git\n![logo](logo@2x.png)\n"  # a README read first
+        resume = "한서윤\nseoyun.han@example.com | 010-1234-5678\n결제 플랫폼 백엔드 엔지니어\n"  # the resume's top
+        letter = "추천인 김민수 010-9999-0000\n한서윤 드림, 010-1234-5678\n"  # a referee's number, and hers again
+        self.assertEqual("seoyun.han@example.com", AP.pick_contact([readme, resume, letter], AP.EMAIL, "email"))
+        self.assertEqual("010-1234-5678", AP.pick_contact([readme, letter, resume], AP.PHONE, "phone"))  # written most, wherever it came first
+        self.assertEqual("", AP.pick_contact([readme], AP.EMAIL, "email"))  # nothing that is a person's
+
     def test_paths_written_the_windows_way(self):
         self.assertEqual(pathlib.Path("/root/x/y"), AP.local_path(r"\\wsl.localhost\Ubuntu-22.04\root\x\y"))  # into the Linux side
         if pathlib.Path("/mnt/c").is_dir() and sys.platform != "win32":  # under WSL
@@ -204,6 +244,163 @@ class Run(unittest.TestCase):
         self.assertNotEqual("-general", runs[0]["job"])  # the posting's
         self.assertEqual("-general", runs[1]["job"])  # then the general edition
         self.assertTrue(runs[0]["files"] and runs[1]["files"])  # each put files on the Desktop
+
+    def test_a_job_already_added_gets_its_documents(self):
+        """The Jobs view's key: a job added and read earlier, written, typeset and given its scripts, with no posting step."""
+        self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})  # a career first
+        self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
+        jid = self.c.post("/api/v1/jobs", {"posting": POSTING})["job"]  # added in the Jobs view
+        self.c.wait(f"analyze:{jid}", 120)  # read there
+        self.built.clear()  # count this run's typesetting alone
+        self.c.post("/api/v1/autopilot", {"job": jid})  # its documents
+        rec = self.c.wait("autopilot", 600)
+        self.assertEqual("done", rec["state"], rec)
+        self.assertEqual(["write", "english", "figures", "typeset", "interview", "export"], [s["id"] for s in rec["steps"]])  # no reading, no posting step
+        self.assertEqual(jid, rec["result"]["job"])  # that job, not a new one
+        self.assertEqual([(jid, "ko"), (jid, "en")], self.built)  # both languages
+
+    def test_the_example_leaves_before_the_persons_own_files(self):
+        """Seen the example first, then dropped one's own folder: nothing of the fictional person stays in the documents."""
+        self.c.post("/api/v1/example", {"lang": "ko"})  # "Try an example"
+        self.c.wait("ingest", 60)  # read as a profile file
+        self.c.post("/api/v1/facts/keep-all", {})  # kept, as the example does
+        self.assertEqual("seoyun@example.com", self.c.api.facts.details().get("email"))  # the example filled "Your details"
+        self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})  # then the person's own folder
+        self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
+        self.assertEqual("seoyun.han@example.com", self.c.api.facts.details().get("email"))  # the address of the person's own files
+        names = {m["name"] for m in self.c.get("/api/v1/state")["materials"]}  # the files listed
+        self.assertEqual({"notes.md", "summary.txt"}, names)  # the example's file is gone
+        self.assertFalse([c for c in self.c.api.facts.candidates() if c.get("origin") == "profile"])  # and its facts
+
+    def test_a_stop_while_the_files_are_collected_reads_nothing(self):
+        real, calls = AP.collect, []  # the walk, and the times it was asked
+
+        def collect_then_stop(paths):  # the person presses Stop as the run takes the files
+            calls.append(paths)
+            if len(calls) == 2:  # the run's own call (the first is the request's)
+                self.c.post("/api/v1/autopilot/stop", {})
+            return real(paths)
+        with mock.patch.object(AP, "collect", side_effect=collect_then_stop):
+            self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})
+            rec = self.c.wait("autopilot", 600)
+        st = self.steps(rec)
+        self.assertEqual(("done", "skipped", "skipped", "skipped"), (st["collect"], st["read"], st["keep"], st["contact"]), rec)  # nothing read or kept
+        self.assertTrue(rec["result"]["stopped"])  # said as stopped
+        self.assertEqual([], rec["result"]["files"])  # nothing on the Desktop
+        self.assertFalse(self.c.api.facts.details().get("email"))  # "Your details" untouched
+        self.assertEqual([], self.built)  # nothing typeset
+
+    def test_a_request_after_a_stop_still_runs(self):
+        """Stop, then drop the right files while the stopped run finishes its step: the new files are read."""
+        import threading
+        f = career_folder(self.tmp)
+        real, go_on, inside = self.c.api.tasks._write, threading.Event(), threading.Event()
+
+        def slow_write(*a, **kw):  # the first run waits inside its writing
+            inside.set()
+            go_on.wait(60)
+            return real(*a, **kw)
+        with mock.patch.object(self.c.api.tasks, "_write", side_effect=slow_write):
+            self.c.post("/api/v1/autopilot", {"paths": [str(f)]})  # the first run
+            self.assertTrue(inside.wait(60))
+            self.c.post("/api/v1/autopilot/stop", {})  # stopped
+            got = self.c.post("/api/v1/autopilot", {"posting": POSTING})  # then a posting, after the stop
+            self.assertTrue(got["queued"])
+            go_on.set()
+            rec = self.c.wait("autopilot", 600)
+        self.assertEqual("done", rec["state"], rec)
+        self.assertFalse(rec["result"]["stopped"])  # the second run was not stopped
+        self.assertIn("analyze", [s["id"] for s in rec["steps"]])  # it is the posting's
+        runs = self.c.get("/api/v1/state")["runs"]
+        self.assertEqual([False, True], [bool(r.get("stopped")) for r in runs[:2]])  # the posting's run, then the stopped one
+
+    def test_a_stop_takes_what_waited_with_it(self):
+        import threading
+        real, go_on, inside = self.c.api.tasks._write, threading.Event(), threading.Event()
+
+        def slow_write(*a, **kw):
+            inside.set()
+            go_on.wait(60)
+            return real(*a, **kw)
+        with mock.patch.object(self.c.api.tasks, "_write", side_effect=slow_write):
+            self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})
+            self.assertTrue(inside.wait(60))
+            self.assertTrue(self.c.post("/api/v1/autopilot", {"posting": POSTING})["queued"])  # waits
+            self.c.post("/api/v1/autopilot/stop", {})  # then Stop: for everything asked so far
+            go_on.set()
+            rec = self.c.wait("autopilot", 600)
+        self.assertTrue(rec["result"]["stopped"])  # the first run, stopped
+        self.assertEqual(1, len(self.c.get("/api/v1/state")["runs"]))  # and the posting never ran
+
+    def test_two_drops_during_a_run_are_both_read(self):
+        import threading
+        a, b = self.tmp / "a", self.tmp / "b"  # two folders, dropped one after the other
+        a.mkdir(); b.mkdir()
+        text = NOTES.read_text(encoding="utf-8")
+        (a / "first.md").write_text(text, encoding="utf-8")
+        (b / "second.md").write_text(text, encoding="utf-8")
+        real, go_on, inside = self.c.api.tasks._write, threading.Event(), threading.Event()
+
+        def slow_write(*args, **kw):
+            inside.set()
+            go_on.wait(60)
+            return real(*args, **kw)
+        with mock.patch.object(self.c.api.tasks, "_write", side_effect=slow_write):
+            self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})  # the first run
+            self.assertTrue(inside.wait(60))
+            self.c.post("/api/v1/autopilot", {"paths": [str(a)]})  # one folder
+            self.c.post("/api/v1/autopilot", {"paths": [str(b)]})  # and another, before the first run ends
+            go_on.set()
+            self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
+        names = {m["name"] for m in self.c.get("/api/v1/state")["materials"]}
+        self.assertTrue({"first.md", "second.md"} <= names, names)  # both read
+
+    def test_a_job_the_run_adds_is_not_put_in_view(self):
+        """An edit in progress on one job must not land on the job a run adds meanwhile."""
+        self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})
+        self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
+        mine = self.c.post("/api/v1/jobs", {"posting": POSTING, "company": "Mine"})["job"]  # added by the person: in view
+        self.c.wait(f"analyze:{mine}", 120)
+        self.c.post("/api/v1/autopilot", {"posting": POSTING.replace("백엔드", "플랫폼")})  # a run adds another
+        rec = self.c.wait("autopilot", 600)
+        self.assertNotEqual(mine, rec["result"]["job"])  # a job of its own
+        self.assertEqual(mine, self.c.get("/api/v1/state")["job"])  # the one in view stays
+
+    def test_only_the_editions_this_run_made_are_copied(self):
+        """English fails this time: the Desktop gets the Korean files alone, never the English of an earlier run."""
+        self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})  # both editions, once
+        self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
+        made = self.c.api.tasks._build.side_effect  # the stand-in
+
+        def english_fails(job_id, lang, *a, **kw):  # the English edition stops early, its old files left in place
+            if lang == "en":
+                self.c.api.tasks._set(f"build:{job_id}", state="error", error={"code": "needs_translation"})
+                return
+            made(job_id, lang, *a, **kw)
+        self.c.api.tasks._build.side_effect = english_fails
+        self.c.post("/api/v1/autopilot", {"again": "-general"})
+        rec = self.c.wait("autopilot", 600)
+        self.assertEqual(["ko"], rec["result"]["langs"])  # what this run made
+        self.assertTrue(rec["result"]["files"])
+        self.assertFalse([n for n in rec["result"]["files"] if "Resume" in n or "Portfolio" in n], rec["result"]["files"])  # no English file
+
+    def test_a_letter_that_failed_shows_no_tile(self):
+        """The letter's picture from an earlier build stays in preview/, but its PDF is gone: no tile that leads nowhere."""
+        from apps.api import documents  # the editions in the state
+        d = self.c.api.tasks.build_dir("-general", "ko")  # an edition
+        (d / "preview").mkdir(parents=True)
+        (d / "build.json").write_text("{}", encoding="utf-8")
+        for f in ("resume.pdf", "preview/r-1.png", "preview/c-1.png"):  # the resume, and an old letter's picture
+            (d / f).write_bytes(b"x")
+        prev = documents.editions(self.c.api.tasks, "-general")["ko"]["previews"]
+        self.assertEqual((1, 0), (prev["r"], prev["c"]))  # the resume's page, and no letter
+
+    def test_a_step_that_raises_leaves_no_task_running(self):
+        """A bug inside the typesetting must not leave its key running, or its button refuses until a restart."""
+        self.c.api.tasks._build.side_effect = RuntimeError("pdftoppm missing")  # the build breaks
+        self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})
+        self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
+        self.assertEqual("error", self.c.api.tasks.state()["build:-general"]["state"])  # free again
 
     def test_a_posting_alone_with_no_career_is_refused(self):
         with self.assertRaises(Exception):  # nothing kept yet: there is nothing to tailor

@@ -17,6 +17,7 @@ function viewProfile(host) {                                                    
   fill(host,
     h("div", { class: "viewhead" }, h("h1", { text: t("Profile") }),
       h("span", { class: "sub", text: t("{kept} kept, {todo} to confirm, {dropped} dropped", { kept: c.kept, todo: c.to_confirm, dropped: c.dropped }) })),
+    h("div", { class: "split" }, h("div", { class: "split-side" },                    // details and files beside the facts on a wide screen
     h("section", { class: "paper", style: "padding:18px 20px", "aria-label": t("Your details") },
       h("div", { class: "card-h", style: "margin-bottom:12px" }, h("h3", { text: t("Your details") }), sentLine(false)),
       h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
@@ -29,7 +30,7 @@ function viewProfile(host) {                                                    
       S.materials.length ? h("div", { class: "rows" }, S.materials.map((m) => h("div", { class: "ob-file" },
         h("span", {}, h("b", { text: m.name }), " ", h("span", { class: "hint", text: materialState(m) })),
         h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/materials/remove", { id: m.id }, t("Removed. Undo brings it back.")), text: t("Remove") })))) : null,
-      task("ingest").state === "error" ? band(task("ingest").error.code, { retry: () => act("/api/v1/materials/read", { ids: S.materials.map((m) => m.id) }) }) : null),
+      task("ingest").state === "error" ? band(task("ingest").error.code, { retry: () => act("/api/v1/materials/read", { ids: S.materials.map((m) => m.id) }) }) : null)),
     h("section", { class: "paper", "aria-label": t("Facts") },
       h("div", { style: "padding:14px 20px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center" },
         h("div", { class: "seg", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
@@ -38,7 +39,7 @@ function viewProfile(host) {                                                    
         h("button", { class: "btn", "aria-expanded": UI.factAdd ? "true" : "false", onclick: () => { UI.factAdd = !UI.factAdd; render(); }, text: UI.factAdd ? t("Close the form") : t("Add a fact") }),
         c.to_confirm ? h("button", { class: "btn primary", onclick: () => act("/api/v1/facts/keep-all", {}, t("Kept. Undo takes them back.")), text: t("Keep the remaining {n}", { n: c.to_confirm }) }) : null),
       UI.factAdd ? factForm() : null,
-      h("div", { class: "notebook rows" }, rows.length ? rows.map(factRow) : h("p", { class: "empty", text: UI.filter === "todo" ? t("Nothing left to confirm.") : t("No facts here yet.") }))));
+      h("div", { class: "notebook rows" }, rows.length ? rows.map(factRow) : h("p", { class: "empty", text: UI.filter === "todo" ? t("Nothing left to confirm.") : t("No facts here yet.") })))));
 }
 function factForm() {                                                              // a fact typed by the person: its own evidence, kept at once
   const kinds = ["role", "project", "education", "skill", "certificate", "award", "paper", "patent", "other"];  // the kinds the profile knows
@@ -65,10 +66,10 @@ function dropZone(reading) {                                                    
     h("span", { class: "hint", text: t("PDF, Word, PowerPoint, pictures of pages, text, or an Offerowl profile") }),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
       h("button", { class: "btn primary", disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
-      h("button", { class: "btn quiet", disabled: reading || null, onclick: () => act("/api/v1/example", { lang: LANG }), text: t("Try with an example person") })));
+      h("button", { class: "btn quiet", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample, text: t("Try an example") })));   // not while a run reads the person's own
   z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("over"); });   // a file held over it
   z.addEventListener("dragleave", () => z.classList.remove("over"));                // moved away
-  z.addEventListener("drop", (e) => { e.preventDefault(); z.classList.remove("over"); if (e.dataTransfer.files.length) upload([...e.dataTransfer.files]); });  // dropped
+  z.addEventListener("drop", async (e) => { e.preventDefault(); z.classList.remove("over"); makeFrom({ files: await droppedFiles(e.dataTransfer) }); });  // dropped: one run, as on Make
   return z;                                                                         // in the view
 }
 function factRow(r) {                                                               // one fact on the notebook page
@@ -133,6 +134,10 @@ function jobForm() {                                                            
     h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the job") })));
   return form;                                                                      // in the view
 }
+async function makeForJob(jid) {                                                    // the automatic run for a job already added, followed on Make
+  const r = await act("/api/v1/autopilot", { job: jid, theme: UI.theme, max_pages: UI.maxPages });  // its documents from the facts kept
+  if (r) { toast(t("Started. About {m} min, nothing to click until it ends.", { m: r.estimate.minutes })); go("make"); }  // where the run shows
+}
 async function addJob(form) {                                                       // the form to the server
   const v = (n) => form.elements[n].value.trim();                                   // one field
   const r = await act("/api/v1/jobs", { posting: v("posting"), url: v("url"), company: v("company"), role: v("role") }, t("Added. Its fit is below."));
@@ -155,13 +160,14 @@ function jobDetail(j) {                                                         
       f ? h("div", { class: "fitcount" }, ["strong", "weak", "none"].map((k) => h("span", { class: "pill " + RATING_CLS[k], text: t(RATING_COUNT[k], { n: f.counts[k] }) }))) : null,
       h("p", { class: "hint", style: "flex:1 1 220px", text: t("Each line of the posting, rated by the evidence in your profile. Worked out on this PC by words; no agent is asked.") })),
     h("div", { class: "tailor well" },
-      h("div", { class: "card-h" }, h("h3", { text: t("Tailor the resume, the cover letter and the interview kit") }), sentLine(agentOn())),
-      h("p", { class: "hint", text: S.agent.state === "ready" ? t("The agent orders your resume for this job, writes the cover letter and drafts a few interview scripts. Every sentence is checked against your evidence.")
+      h("div", { class: "card-h" }, h("h3", { text: t("This job's resume, cover letter and interview scripts") }), sentLine(agentOn())),
+      h("p", { class: "hint", text: S.agent.state === "ready" ? t("The AI writes your resume for this job, the cover letter and ten interview scripts, makes the PDFs and saves them to your Desktop. Every sentence is checked against your files.")
         : t("Without an agent the resume is ordered by the fit and the interview questions are listed; the cover letter needs the agent.") }),
       h("div", { class: "parts" }, partView("resume", "Resume"), partView("cover", "Cover letter"), partView("interview", "Interview kit")),
       busy ? h("p", { class: "hint", role: "status", text: t(STEP_WORDS[tk.step] || "Working") }) : null,
       h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
-        h("button", { class: "btn primary", disabled: busy || j.locked || null, onclick: () => tailorJob(j.id), text: busy ? t("Tailoring…") : t("Tailor all three") }),
+        h("button", { class: "btn primary", disabled: busy || j.locked || task("autopilot").state === "running" || null, onclick: () => makeForJob(j.id),
+          text: task("autopilot").state === "running" ? t("A run is going") : t("Make this job's documents") }),
         tk.state === "done" ? [h("button", { class: "btn", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("Open the resume") }),
           h("button", { class: "btn", onclick: () => go("interview"), text: t("Open the interview") })] : null),
       tk.state === "error" ? band(tk.error.code, { retry: () => tailorJob(j.id) }) : null,

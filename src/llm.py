@@ -336,10 +336,16 @@ def _claude(prompt: str, system: str | None, timeout: int) -> str:
         ev = json.loads(r.stdout)  # the result object
     except ValueError:  # plain text, from a CLI without the JSON form
         return r.stdout.strip()
-    if not isinstance(ev, dict) or "result" not in ev:  # not the result object
+    if isinstance(ev, list):  # verbose on (a flag, or the person's own settings): every message, the result last
+        ev = next((m for m in reversed(ev) if isinstance(m, dict) and m.get("type") == "result"), None)  # the result object
+        if ev is None:  # a list with no result in it
+            raise CallFailed(t("claude_failed", code=r.returncode, err="no result in the answer"))
+    if not isinstance(ev, dict):  # not the result object
         return r.stdout.strip()
-    if ev.get("is_error"):  # a refusal or a limit, said in the result
-        raise CallFailed(t("claude_failed", code=r.returncode, err=str(ev.get("result") or "")[:200]))
+    if ev.get("is_error"):  # a refusal, a limit or a run that failed, said in the result (which may have no text)
+        raise CallFailed(t("claude_failed", code=r.returncode, err=str(ev.get("result") or ev.get("subtype") or "")[:200]))
+    if "result" not in ev:  # some other object
+        return r.stdout.strip()
     u = ev.get("usage") if isinstance(ev.get("usage"), dict) else {}  # tokens of this call
     models = list((ev.get("modelUsage") or {}).keys()) if isinstance(ev.get("modelUsage"), dict) else []  # the model or models it ran on
     USAGE.last = {"tok_in": int(u.get("input_tokens") or 0) + int(u.get("cache_read_input_tokens") or 0) + int(u.get("cache_creation_input_tokens") or 0),  # everything it read

@@ -11,7 +11,7 @@ stand-in (apps/api/standin.py) with a fictional account, the agent off (backend 
 no network. --render also makes the typeset PDFs (the heavy part: it renders in the container).
 The last lines are the first-run time and the verdict:
   "first run: N s from the page to the example's resume (backend none)"
-  "walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0"
+  "walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0, align 0"
 Exit 0 when every measure is zero and the page raised no error.
 """
 import argparse  # the command line
@@ -38,7 +38,7 @@ VIEWS = [(2560, 1440), (1440, 900), (390, 844)]  # the window sizes measured: a 
 THEMES = ("light", "dark")  # both looks are measured
 LANGS = ("ko", "en")  # both languages are measured
 NAMES = [SAMPLE.name, NOTES.name]  # the person's own file names, allowed on screen
-KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast")  # what the audit counts
+KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast", "align")  # what the audit counts
 
 
 def free_port() -> int:
@@ -66,6 +66,8 @@ PLANTED = """<!doctype html><meta charset=utf-8><body style="margin:0;font:13px 
 <div style="position:relative;height:30px"><span style="position:absolute;left:0">overlapping words</span><span style="position:absolute;left:10px">here too</span></div>
 <p>a raw ==mark== left in</p><p>saved in /root/secret/folder by python3 tool.py</p>
 <p style="color:#bbbbbb">pale grey words on white</p>
+<div style="display:flex;gap:8px;align-items:flex-start"><button style="height:30px">one</button><button style="height:40px">two</button></div>
+<div class="tiles" style="display:grid;grid-template-columns:1fr 1fr;align-items:start"><div class="tile" style="height:50px">a</div><div class="tile" style="height:80px">b</div></div>
 <div style="position:fixed;left:0;right:0;bottom:0;height:40px;background:#fff">a bar at the foot</div></body>"""  # one defect of each kind, and a bar that must not count
 
 
@@ -185,7 +187,7 @@ def main() -> int:  # 0 only when nothing was found
             t0 = time.time()  # the clock starts at the page's load
             page.goto(base + "?lang=ko")  # the panel, in Korean first
             w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')")  # the make view
-            page.click("button:has-text('예시 인물로 보기')")  # See an example person
+            page.click("[data-act=example]")  # Try an example
             w.wait("document.getElementById('canvas').dataset.ready === 'resume'", 60)  # the example's resume, in view
             first_run = time.time() - t0  # seconds from the page to the resume
             print(f"first run: {first_run:.1f} s to the example's resume", flush=True)  # for the log
