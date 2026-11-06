@@ -27,8 +27,9 @@ In this guide:
 
 ## 1. Start Offerowl
 
-[INSTALL.md](INSTALL.md) has the four ways to run it. The panel is the same in all of them, at <http://127.0.0.1:8797>. With the
-desktop app it opens by itself, and an icon by the clock opens it again or quits.
+[INSTALL.md](INSTALL.md) has the four ways to run it. The panel is the same in all of them. With the
+desktop app it opens by itself, and an icon by the clock opens it again or quits. Run any other way, `offerowl open` brings it
+up in your browser.
 
 ## 2. Make: your files in, your documents out
 

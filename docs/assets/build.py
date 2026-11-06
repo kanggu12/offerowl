@@ -419,7 +419,7 @@ def diagram_ways() -> Fig:
                                                     ("AI backend", "Claude Code or Codex on this PC, or a local model"), ("Typesetting", "your own Chrome or Edge")]),
             ("Docker", "deploy/docker", [("One container", "panel, engine, interview view"), ("Typesetting", "LibreOffice and Chromium inside"),
                                         ("AI backend", "a local model server, or none"), ("Your files", "a volume")]),
-            ("Kubernetes", "deploy/helm/offerowl", [("One pod", "the same image as Docker"), ("Port-forward", "the panel on 127.0.0.1"),
+            ("Kubernetes", "deploy/helm/offerowl", [("One pod", "the same image as Docker"), ("Port-forward", "the panel on this PC"),
                                                    ("AI backend", "a model server in the cluster, or none"), ("Your files", "a volume claim")]),
             ("Python package", "pyproject.toml", [("offerowl", "every command and the panel"), ("Typesetting", "Docker, or the PC's own browser"),
                                                ("AI backend", "Claude Code, Codex or a local model"), ("Your files", "the data folder")])]

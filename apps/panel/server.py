@@ -122,8 +122,12 @@ def main(argv: list | None = None) -> int:  # the command line; argv lets a call
     url = f"http://127.0.0.1:{srv.server_address[1]}/"  # its address
     print(url, flush=True)  # for whoever started it
     if a.open:  # --open was given
-        import webbrowser  # only when asked
-        webbrowser.open(url)  # the system's default browser
+        import threading  # the browser is asked once the server below is serving
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))  # the engine's flat modules
+        from open_page import open_page  # never a terminal browser, which waited here before the server served (w3m under WSL)
+        later = threading.Timer(0.3, open_page, args=(url,))  # a moment after serve_forever starts
+        later.daemon = True  # never holds up the exit
+        later.start()  # the page opens in the browser, or the printed address is the way in
     try:  # Ctrl+C ends it quietly
         srv.serve_forever()  # until stopped
     except KeyboardInterrupt:  # Ctrl+C in the terminal

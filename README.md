@@ -36,14 +36,16 @@ Four steps from download to PDFs:
 | AI | none, to typeset a profile file you already have | Claude Code with your sign-in; Codex, or a local model with an OpenAI-compatible address, works too |
 | Network | only to download, and to reach your AI agent | |
 
-Rather run it as a container, on a cluster or from Python? The same panel opens at <http://127.0.0.1:8797>:
+Rather run it as a container, on a cluster or from Python? Each runs the same panel, and `offerowl open` brings it up in your
+browser:
 
 ```bash
 # Docker
 git clone https://github.com/kanggu12/offerowl && cd offerowl
 docker compose -f deploy/docker/compose.yaml up -d --build
+./offerowl open
 
-# Kubernetes (Helm 3)
+# Kubernetes (Helm 3): its notes say how to reach the panel
 helm install offerowl oci://ghcr.io/kanggu12/charts/offerowl --namespace offerowl --create-namespace
 kubectl --namespace offerowl port-forward svc/offerowl 8797:8797 8796:8796
 
@@ -161,7 +163,7 @@ A drafted sentence then goes this way:
   <img alt="Four ways to run Offerowl. The app is one file that starts the panel and its server on your PC and typesets with the browser you already have. The container runs the panel, the engine, the interview view and the typesetting tools together, with a volume for your files. The Helm chart runs the same in one pod with a volume claim, reached by a port-forward. The Python package gives the offerowl command and the panel, and typesets with Docker or with the browser already on your PC" src="docs/assets/diagram-ways-light.svg" width="100%">
 </picture>
 
-They all open the same panel at <http://127.0.0.1:8797>; the commands are in the [Quick start](#quick-start). The Docker
+They all run the same panel, and the commands are in the [Quick start](#quick-start). The Docker
 image brings the typesetting tools and keeps your files in a volume. The Helm chart runs one pod with a volume claim and a
 NetworkPolicy, under the restricted Pod Security level. With the Python package, `offerowl doctor` says what the PC has and
 how to fix what is missing.
@@ -172,7 +174,7 @@ how to fix what is missing.
 | To | The app | Docker | Python |
 |:---|:---|:---|:---|
 | Start | double-click the file | `docker compose -f deploy/docker/compose.yaml up -d` | `offerowl panel --open` |
-| Open the panel again | the icon in the tray or the menu bar | <http://127.0.0.1:8797> | <http://127.0.0.1:8797> |
+| Open the panel again | the icon in the tray or the menu bar | `./offerowl open` | `offerowl open` |
 | Stop | **Quit** in the icon's menu | `docker compose -f deploy/docker/compose.yaml down` | Ctrl+C |
 | Check that it works | `--check` | `docker compose -f deploy/docker/compose.yaml exec app offerowl-doctor` | `offerowl doctor` |
 | Update | start the new file instead | `git pull`, then `up -d --build` | `pipx install --force` the new wheel |

@@ -7,7 +7,8 @@
 
 init, ingest, draft, build, selftest and llm live in src/resume.py and are called as functions from here.
 cover, interview, panel, api and doctor are separate programs: this launcher runs one when its file exists and says
-"not installed" when it does not. On Windows start it with `python offerowl`.
+"not installed" when it does not. open is here: it finds the panel that runs on this PC and shows it in the browser.
+On Windows start it with `python offerowl`.
 """
 import difflib  # "did you mean" for a mistyped command
 import pathlib  # paths
@@ -28,7 +29,7 @@ COMPONENTS = {
     "doctor": "src/doctor.py",  # checks what Offerowl needs on this PC (docs/INSTALL.md)
 }
 DATA_COMMANDS = ("import", "export")  # JSON Resume in and out, served by src/write_jsonresume.py
-ORDER = ["init", "ingest", "draft", "build", "cover", "interview", "panel", "api", "import", "export", "selftest", "llm", "doctor"]  # the order of a first application
+ORDER = ["init", "ingest", "draft", "build", "cover", "interview", "panel", "open", "api", "import", "export", "selftest", "llm", "doctor"]  # the order of a first application
 NOT_INSTALLED_EXIT = 3  # a distinct exit code, so that scripts can tell "not there" from "failed"
 
 # Messages of the launcher itself, in both languages (tests/cli checks that the keys and placeholders match).
@@ -40,6 +41,10 @@ MSG = {
         "cmd_cover": "Build a cover letter from a profile and a job posting",
         "cmd_interview": "Prepare the interview kit: question map, scenes, audits, search view",
         "cmd_panel": "Open the local web panel",
+        "cmd_open": "Show the panel that runs on this PC in your browser, and print its address",
+        "open_port": "the panel's port (default 8797, or OFFEROWL_PANEL_PORT)",
+        "open_at": "Offerowl's panel: {url}",
+        "open_none": "offerowl open: no Offerowl panel answers on port {port}. Start the app, run `offerowl panel --open`, or start the container.",
         "cmd_api": "Call Offerowl's API: serve it alone, or one endpoint from the shell",
         "cmd_doctor": "Check what Offerowl needs on this PC and what to do about what is missing",
         "cmd_import": "Read a JSON Resume file into a new profile",
@@ -62,6 +67,10 @@ MSG = {
         "cmd_cover": "프로필과 채용 공고로 자기소개서를 만든다",
         "cmd_interview": "면접 자료를 준비한다: 질문 지도, 장면, 점검, 검색 화면",
         "cmd_panel": "로컬 웹 패널을 연다",
+        "cmd_open": "이 PC에서 돌고 있는 패널을 브라우저로 열고 주소를 찍는다",
+        "open_port": "패널 포트(기본 8797, 또는 OFFEROWL_PANEL_PORT)",
+        "open_at": "Offerowl 패널: {url}",
+        "open_none": "offerowl open: {port} 포트에서 답하는 Offerowl 패널이 없다. 앱을 켜거나 `offerowl panel --open`을 실행하거나 컨테이너를 띄운다.",
         "cmd_api": "Offerowl API를 따로 띄우거나 명령줄에서 한 번 부른다",
         "cmd_doctor": "이 PC에서 Offerowl에 필요한 것을 점검하고, 빠진 것은 어떻게 할지 알려 준다",
         "cmd_import": "JSON Resume 파일을 새 프로필로 읽는다",
@@ -124,6 +133,34 @@ def run_component(name: str, rest: list) -> int:
     return 0  # it returned instead of calling sys.exit
 
 
+def open_panel(rest: list) -> int:
+    """`offerowl open [--port N]`: the panel that runs on this PC, however it was started (the app, a container, a
+    port-forward or `offerowl panel`), shown in the browser. Its address is printed first, so a computer without a screen
+    still has the way in. Exit 1 when no Offerowl panel answers on that port"""
+    import argparse  # this command's one option
+    import json  # the panel's health answer
+    import os  # the port setting
+    import urllib.request  # asks the panel
+    import open_page  # src/open_page.py: never a terminal browser, never a wait
+    ap = argparse.ArgumentParser(prog="offerowl open", description=t("cmd_open"))  # `offerowl open --help`
+    ap.add_argument("--port", type=int, default=int(os.environ.get("OFFEROWL_PANEL_PORT") or 8797), help=t("open_port"))  # where it listens
+    a = ap.parse_args(rest)  # exits with a usage line on a bad option
+    url = f"http://127.0.0.1:{a.port}/"  # the panel answers on this PC only
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # a proxy setting must not carry a local address away
+    try:  # is it Offerowl that answers there
+        with direct.open(url + "health", timeout=3) as r:  # the panel's own health answer
+            body = json.load(r)  # {"ok": true, "app": "offerowl", ...}
+        ours = isinstance(body, dict) and body.get("app") == "offerowl"  # another program on that port is not ours
+    except (OSError, ValueError):  # nothing listens, or it is not a JSON answer
+        ours = False  # the message below says how to start one
+    if not ours:  # nothing to show
+        print(t("open_none", port=a.port), file=sys.stderr)  # stderr: stdout stays the address only
+        return 1
+    print(t("open_at", url=url), flush=True)  # the way in, also with no screen
+    open_page.open_page(url)  # the browser, when there is one
+    return 0
+
+
 def main(argv: list | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)  # tests pass their own list
     if args[:1] == ["help"] and len(args) > 1:  # `offerowl help init` means `offerowl init --help`
@@ -137,6 +174,8 @@ def main(argv: list | None = None) -> int:
         return write_jsonresume.main([name] + rest)  # the module parses its own arguments
     if name in resume.COMMANDS:  # the six commands that exist as functions
         return resume.main([name] + rest)
+    if name == "open":  # a few lines here, no separate program
+        return open_panel(rest)
     if name in COMPONENTS:  # the three that arrive later
         return run_component(name, rest)
     guess = difflib.get_close_matches(name, ORDER, n=1)  # a typo is the usual reason for an unknown command

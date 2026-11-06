@@ -59,6 +59,7 @@ docker compose up -d ui                   # (optional) review screen at http://1
 | `cover ...` | Builds a cover letter from a profile and a job posting | see `offerowl cover --help` |
 | `interview ...` | Prepares the interview kit: question map, scenes, audits, search view | see `offerowl interview --help` |
 | `panel` | Opens the local web panel | see `offerowl panel --help` |
+| `open [--port N]` | Brings up the panel that runs on this PC (the app, a container, a port-forward or `panel`) in your browser, and prints its address; on a computer with no screen the address is the way in | a running panel |
 | `selftest [--if-changed]` | Builds the fictional example end to end and checks it | Docker |
 | `llm [--list \| --probe <backend>]` | Shows which AI backend is in use and why; `--probe` makes one tiny test call | nothing |
 

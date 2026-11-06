@@ -1,7 +1,7 @@
 # Installing Offerowl
 
-Offerowl runs on your own PC, in one of four ways. Pick the one that fits you; they all open the same panel at
-<http://127.0.0.1:8797>.
+Offerowl runs on your own PC, in one of four ways. Pick the one that fits you; they all run the same panel, and
+`offerowl open` brings it up in your browser.
 
 | Way | For | You need | Section |
 |---|---|---|---|
@@ -107,9 +107,11 @@ From a checkout of the repository:
 
 ```bash
 docker compose -f deploy/docker/compose.yaml up -d --build
+./offerowl open        # the panel, in your browser (python3; on Windows `python offerowl open`)
 ```
 
-Open <http://127.0.0.1:8797>. The first build downloads the tools and takes several minutes; after that it starts in seconds.
+The first build downloads the tools and takes several minutes; after that it starts in seconds. `./offerowl open` says so when
+the panel is not up yet.
 To run a published image instead of building one, name it (use a version from the Releases page):
 
 ```bash
@@ -174,7 +176,8 @@ port number on both sides (the panel answers only requests addressed to its own 
 kubectl --namespace offerowl port-forward svc/offerowl 8797:8797 8796:8796
 ```
 
-and open <http://127.0.0.1:8797>. The second port is the search view that **Interview** opens in the panel. `helm test offerowl
+and open the panel with `offerowl open`, or the address Helm's notes print. The second port is the search view that
+**Interview** opens in the panel. `helm test offerowl
 --namespace offerowl` asks the panel's health check through the Service.
 
 Put your settings in a file and pass it with `-f`. Every value is described in `deploy/helm/offerowl/values.yaml`:
@@ -228,7 +231,7 @@ Then:
 
 ```bash
 offerowl doctor            # what is missing and how to fix it
-offerowl panel --open      # the panel at http://127.0.0.1:8797
+offerowl panel --open      # starts the panel and brings it up in your browser
 offerowl --help            # every command
 ```
 
