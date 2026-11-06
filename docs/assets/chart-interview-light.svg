@@ -1,41 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="860" height="300" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="The example interview kit: search finds the right scene first 15 of 15 times and in the top three 15 of 15; cards with no defects 18 of 18 at 2560 by 1300, 18 of 18 at 1440 by 900, 18 of 18 at 390 by 844; the audit finds 2 of the answer key&#x27;s 3 findings by rules alone, with 25 lines flagged to read, and 3 of 3 with the AI consistency pass, with 26 flagged">
-<rect x="0" y="0" width="860" height="300" rx="12" fill="#ffffff"/>
-<text x="24.0" y="38.0" font-size="20" font-weight="700" fill="#1f2328" data-box="24.0,836.0">The example interview kit, measured</text>
-<text x="24.0" y="62.0" font-size="13.5" fill="#59636e" data-box="24.0,836.0">The fictional kit in examples/interview: 15 scenes and a map of 66 likely questions. Search and cards measured in Chrome.</text>
-<text x="24.0" y="81.0" font-size="13.5" fill="#59636e" data-box="24.0,836.0">The audits are scored against the kit&#x27;s answer key; a flag is a line for you to read, and most flags are not findings.</text>
-<text x="24.0" y="118.0" font-size="13" font-weight="600" fill="#1f2328" data-box="24.0,278.0">Search finds the scene</text>
-<text x="24.0" y="150.0" font-size="12.5" fill="#1f2328" data-box="24.0,218.0">first card</text>
-<text x="278.0" y="150.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="218.0,278.0">15 of 15</text>
-<rect x="24.0" y="158.0" width="254.0" height="10.0" rx="4" fill="#eef1f4"/>
-<path d="M28.0,158.0 H274.0 Q278.0,158.0 278.0,162.0 V164.0 Q278.0,168.0 274.0,168.0 H28.0 Q24.0,168.0 24.0,164.0 V162.0 Q24.0,158.0 28.0,158.0 Z" fill="#2a78d6"/>
-<text x="24.0" y="194.0" font-size="12.5" fill="#1f2328" data-box="24.0,218.0">in the top three</text>
-<text x="278.0" y="194.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="218.0,278.0">15 of 15</text>
-<rect x="24.0" y="202.0" width="254.0" height="10.0" rx="4" fill="#eef1f4"/>
-<path d="M28.0,202.0 H274.0 Q278.0,202.0 278.0,206.0 V208.0 Q278.0,212.0 274.0,212.0 H28.0 Q24.0,212.0 24.0,208.0 V206.0 Q24.0,202.0 28.0,202.0 Z" fill="#2a78d6"/>
-<text x="303.0" y="118.0" font-size="13" font-weight="600" fill="#1f2328" data-box="303.0,557.0">Cards with no defects</text>
-<text x="303.0" y="150.0" font-size="12.5" fill="#1f2328" data-box="303.0,497.0">2560 x 1300</text>
-<text x="557.0" y="150.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="497.0,557.0">18 of 18</text>
-<rect x="303.0" y="158.0" width="254.0" height="10.0" rx="4" fill="#eef1f4"/>
-<path d="M307.0,158.0 H553.0 Q557.0,158.0 557.0,162.0 V164.0 Q557.0,168.0 553.0,168.0 H307.0 Q303.0,168.0 303.0,164.0 V162.0 Q303.0,158.0 307.0,158.0 Z" fill="#2a78d6"/>
-<text x="303.0" y="194.0" font-size="12.5" fill="#1f2328" data-box="303.0,497.0">1440 x 900</text>
-<text x="557.0" y="194.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="497.0,557.0">18 of 18</text>
-<rect x="303.0" y="202.0" width="254.0" height="10.0" rx="4" fill="#eef1f4"/>
-<path d="M307.0,202.0 H553.0 Q557.0,202.0 557.0,206.0 V208.0 Q557.0,212.0 553.0,212.0 H307.0 Q303.0,212.0 303.0,208.0 V206.0 Q303.0,202.0 307.0,202.0 Z" fill="#2a78d6"/>
-<text x="303.0" y="238.0" font-size="12.5" fill="#1f2328" data-box="303.0,497.0">390 x 844</text>
-<text x="557.0" y="238.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="497.0,557.0">18 of 18</text>
-<rect x="303.0" y="246.0" width="254.0" height="10.0" rx="4" fill="#eef1f4"/>
-<path d="M307.0,246.0 H553.0 Q557.0,246.0 557.0,250.0 V252.0 Q557.0,256.0 553.0,256.0 H307.0 Q303.0,256.0 303.0,252.0 V250.0 Q303.0,246.0 307.0,246.0 Z" fill="#2a78d6"/>
-<text x="582.0" y="118.0" font-size="13" font-weight="600" fill="#1f2328" data-box="582.0,836.0">Audit against the answer key</text>
-<text x="582.0" y="150.0" font-size="12.5" fill="#1f2328" data-box="582.0,776.0">rules alone, 25 flags</text>
-<text x="836.0" y="150.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="776.0,836.0">2 of 3</text>
-<rect x="582.0" y="158.0" width="254.0" height="10.0" rx="4" fill="#eef1f4"/>
-<path d="M586.0,158.0 H747.3 Q751.3,158.0 751.3,162.0 V164.0 Q751.3,168.0 747.3,168.0 H586.0 Q582.0,168.0 582.0,164.0 V162.0 Q582.0,158.0 586.0,158.0 Z" fill="#2a78d6"/>
-<text x="582.0" y="194.0" font-size="12.5" fill="#1f2328" data-box="582.0,776.0">with the AI pass, 26 flags</text>
-<text x="836.0" y="194.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="end" data-box="776.0,836.0">3 of 3</text>
-<rect x="582.0" y="202.0" width="254.0" height="10.0" rx="4" fill="#eef1f4"/>
-<path d="M586.0,202.0 H832.0 Q836.0,202.0 836.0,206.0 V208.0 Q836.0,212.0 832.0,212.0 H586.0 Q582.0,212.0 582.0,208.0 V206.0 Q582.0,202.0 586.0,202.0 Z" fill="#eb6834"/>
-<rect x="24.0" y="273.0" width="12.0" height="12.0" rx="3" fill="#2a78d6"/>
-<text x="42.0" y="283.0" font-size="12" fill="#59636e" data-box="42.0,836.0">measured on your PC, no AI</text>
-<rect x="222.4" y="273.0" width="12.0" height="12.0" rx="3" fill="#eb6834"/>
-<text x="240.4" y="283.0" font-size="12" fill="#59636e" data-box="240.4,836.0">with the AI backend (recorded answers)</text>
+<rect x="0" y="0" width="860" height="300" rx="6" fill="#ffffff"/>
+<text x="24.0" y="38.0" font-size="20" font-weight="700" fill="#1b2e4b" data-box="24.0,836.0">The example interview kit, measured</text>
+<text x="24.0" y="62.0" font-size="13.5" fill="#566175" data-box="24.0,836.0">The fictional kit in examples/interview: 15 scenes and a map of 66 likely questions. Search and cards measured in Chrome.</text>
+<text x="24.0" y="81.0" font-size="13.5" fill="#566175" data-box="24.0,836.0">The audits are scored against the kit&#x27;s answer key; a flag is a line for you to read, and most flags are not findings.</text>
+<text x="24.0" y="118.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,278.0">Search finds the scene</text>
+<text x="24.0" y="150.0" font-size="12.5" fill="#1b2e4b" data-box="24.0,218.0">first card</text>
+<text x="278.0" y="150.0" font-size="12.5" font-weight="600" fill="#1b2e4b" text-anchor="end" data-box="218.0,278.0">15 of 15</text>
+<rect x="24.0" y="158.0" width="254.0" height="10.0" rx="4" fill="#eef3f9"/>
+<path d="M28.0,158.0 H274.0 Q278.0,158.0 278.0,162.0 V164.0 Q278.0,168.0 274.0,168.0 H28.0 Q24.0,168.0 24.0,164.0 V162.0 Q24.0,158.0 28.0,158.0 Z" fill="#2f6eba"/>
+<text x="24.0" y="194.0" font-size="12.5" fill="#1b2e4b" data-box="24.0,218.0">in the top three</text>
+<text x="278.0" y="194.0" font-size="12.5" font-weight="600" fill="#1b2e4b" text-anchor="end" data-box="218.0,278.0">15 of 15</text>
+<rect x="24.0" y="202.0" width="254.0" height="10.0" rx="4" fill="#eef3f9"/>
+<path d="M28.0,202.0 H274.0 Q278.0,202.0 278.0,206.0 V208.0 Q278.0,212.0 274.0,212.0 H28.0 Q24.0,212.0 24.0,208.0 V206.0 Q24.0,202.0 28.0,202.0 Z" fill="#2f6eba"/>
+<text x="303.0" y="118.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="303.0,557.0">Cards with no defects</text>
+<text x="303.0" y="150.0" font-size="12.5" fill="#1b2e4b" data-box="303.0,497.0">2560 x 1300</text>
+<text x="557.0" y="150.0" font-size="12.5" font-weight="600" fill="#1b2e4b" text-anchor="end" data-box="497.0,557.0">18 of 18</text>
+<rect x="303.0" y="158.0" width="254.0" height="10.0" rx="4" fill="#eef3f9"/>
+<path d="M307.0,158.0 H553.0 Q557.0,158.0 557.0,162.0 V164.0 Q557.0,168.0 553.0,168.0 H307.0 Q303.0,168.0 303.0,164.0 V162.0 Q303.0,158.0 307.0,158.0 Z" fill="#2f6eba"/>
+<text x="303.0" y="194.0" font-size="12.5" fill="#1b2e4b" data-box="303.0,497.0">1440 x 900</text>
+<text x="557.0" y="194.0" font-size="12.5" font-weight="600" fill="#1b2e4b" text-anchor="end" data-box="497.0,557.0">18 of 18</text>
+<rect x="303.0" y="202.0" width="254.0" height="10.0" rx="4" fill="#eef3f9"/>
+<path d="M307.0,202.0 H553.0 Q557.0,202.0 557.0,206.0 V208.0 Q557.0,212.0 553.0,212.0 H307.0 Q303.0,212.0 303.0,208.0 V206.0 Q303.0,202.0 307.0,202.0 Z" fill="#2f6eba"/>
+<text x="303.0" y="238.0" font-size="12.5" fill="#1b2e4b" data-box="303.0,497.0">390 x 844</text>
+<text x="557.0" y="238.0" font-size="12.5" font-weight="600" fill="#1b2e4b" text-anchor="end" data-box="497.0,557.0">18 of 18</text>
+<rect x="303.0" y="246.0" width="254.0" height="10.0" rx="4" fill="#eef3f9"/>
+<path d="M307.0,246.0 H553.0 Q557.0,246.0 557.0,250.0 V252.0 Q557.0,256.0 553.0,256.0 H307.0 Q303.0,256.0 303.0,252.0 V250.0 Q303.0,246.0 307.0,246.0 Z" fill="#2f6eba"/>
+<text x="582.0" y="118.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="582.0,836.0">Audit against the answer key</text>
+<text x="582.0" y="150.0" font-size="12.5" fill="#1b2e4b" data-box="582.0,776.0">rules alone, 25 flags</text>
+<text x="836.0" y="150.0" font-size="12.5" font-weight="600" fill="#1b2e4b" text-anchor="end" data-box="776.0,836.0">2 of 3</text>
+<rect x="582.0" y="158.0" width="254.0" height="10.0" rx="4" fill="#eef3f9"/>
+<path d="M586.0,158.0 H747.3 Q751.3,158.0 751.3,162.0 V164.0 Q751.3,168.0 747.3,168.0 H586.0 Q582.0,168.0 582.0,164.0 V162.0 Q582.0,158.0 586.0,158.0 Z" fill="#2f6eba"/>
+<text x="582.0" y="194.0" font-size="12.5" fill="#1b2e4b" data-box="582.0,776.0">with the AI pass, 26 flags</text>
+<text x="836.0" y="194.0" font-size="12.5" font-weight="600" fill="#1b2e4b" text-anchor="end" data-box="776.0,836.0">3 of 3</text>
+<rect x="582.0" y="202.0" width="254.0" height="10.0" rx="4" fill="#eef3f9"/>
+<path d="M586.0,202.0 H832.0 Q836.0,202.0 836.0,206.0 V208.0 Q836.0,212.0 832.0,212.0 H586.0 Q582.0,212.0 582.0,208.0 V206.0 Q582.0,202.0 586.0,202.0 Z" fill="#d9622b"/>
+<rect x="24.0" y="273.0" width="12.0" height="12.0" rx="3" fill="#2f6eba"/>
+<text x="42.0" y="283.0" font-size="12" fill="#566175" data-box="42.0,836.0">measured on your PC, no AI</text>
+<rect x="222.4" y="273.0" width="12.0" height="12.0" rx="3" fill="#d9622b"/>
+<text x="240.4" y="283.0" font-size="12" fill="#566175" data-box="240.4,836.0">with the AI backend (recorded answers)</text>
 </svg>

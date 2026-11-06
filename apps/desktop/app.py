@@ -421,24 +421,29 @@ def open_folder(path: Path) -> None:  # for the tray's data folder item
         subprocess.Popen(["xdg-open", str(path)])  # not waited on, so the menu never freezes
 
 
-def tray_image():  # drawn in code, so no image file has to ship
-    """The icon in the notification area: the app icon of docs/assets/icon.svg drawn small (paper, the owl's
-    highlighter band and two eyes)."""
+def tray_image(size: int = 64):  # drawn in code, so no image file has to ship
+    """The app's mark of docs/assets/icon.svg, drawn at `size` pixels: an envelope (the offer) whose flap is an owl's brow,
+    two ear tufts and two amber eyes. Used by the icon by the clock and, large, by the Windows and macOS app icons."""
     from PIL import Image, ImageDraw  # only with the tray
-    ink, paper, mark = (26, 30, 40, 255), (250, 250, 247, 255), (232, 200, 64, 255)  # ink, paper and highlighter, as icon.svg has them
-    big = 256  # drawn big, shrunk smooth
-    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))  # transparent, so only the icon's shape shows
+    navy, paper, amber = (27, 46, 75, 255), (255, 255, 255, 255), (242, 199, 68, 255)  # owl navy, paper and lamp amber, as icon.svg has them
+    big = max(256, size * 4)  # drawn large, shrunk smooth
+    u = big / 64.0  # one unit of the 64-unit mark
+    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))  # transparent, so only the mark's shape shows
     d = ImageDraw.Draw(img)  # draws onto the image in place
-    u = big / 64.0  # one unit of the 64-unit icon
-    # the paper card with its ink outline
-    d.rounded_rectangle([2.5 * u, 2.5 * u, 61.5 * u, 61.5 * u], radius=13 * u, fill=paper, outline=ink, width=int(4 * u))
-    d.polygon([(8.8 * u, 34 * u), (54.8 * u, 34 * u), (51.6 * u, 49 * u), (5.6 * u, 49 * u)], fill=mark)  # the highlighter
-    d.polygon([(8.7 * u, 35.3 * u), (11.3 * u, 20.3 * u), (19.6 * u, 31 * u)], fill=ink)  # the ears
-    d.polygon([(55.3 * u, 35.3 * u), (52.7 * u, 20.3 * u), (44.4 * u, 31 * u)], fill=ink)  # the right ear, mirroring the left one
-    for cx in (19.6, 44.4):  # the eyes
-        d.ellipse([(cx - 11.5) * u, 29.8 * u, (cx + 11.5) * u, 51.5 * u], fill=ink)  # the dark ring of each eye
-        d.ellipse([(cx - 5.2) * u, 34.6 * u, (cx + 5.2) * u, 46.7 * u], fill=mark)  # the pupil, in the highlighter colour
-    return img.resize((64, 64), Image.LANCZOS)  # tray icons are small; LANCZOS keeps the edges smooth
+    P = lambda pts: [(x * u, y * u) for x, y in pts]  # noqa: E731  the mark's units to pixels
+    d.polygon(P([(9.5, 17.5), (13.2, 4.8), (23.5, 13)]), fill=navy)  # the left ear tuft
+    d.polygon(P([(54.5, 17.5), (50.8, 4.8), (40.5, 13)]), fill=navy)  # the right one
+    d.rounded_rectangle([7 * u, 11 * u, 57 * u, 57 * u], radius=10.5 * u, fill=navy)  # the envelope's body, the owl's head
+    brow = P([(13.5, 19), (29.4, 29.6), (32, 31), (34.6, 29.6), (50.5, 19)])  # the flap: the brow, softened at its point
+    w = 4.2 * u  # its stroke
+    d.line(brow, fill=paper, width=int(round(w)), joint="curve")  # drawn as one line
+    for x, y in (brow[0], brow[-1]):  # round ends, as the SVG's stroke-linecap
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=paper)
+    for cx in (20.6, 43.4):  # the eyes
+        d.ellipse([(cx - 7.6) * u, 31 * u, (cx + 7.6) * u, 46.2 * u], fill=amber)  # lamp amber
+    for cx in (21.8, 42.2):  # the pupils, looking a little up and in
+        d.ellipse([(cx - 3) * u, 34.6 * u, (cx + 3) * u, 40.6 * u], fill=navy)
+    return img.resize((size, size), Image.LANCZOS)  # LANCZOS keeps the edges smooth
 
 
 # Where the agents' installers and the usual version managers put their programs, for a login shell that gives no answer

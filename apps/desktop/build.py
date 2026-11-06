@@ -80,8 +80,7 @@ def icon(path: Path) -> Path:  # Windows wants an .ico for the exe
     """The app's icon at the sizes Windows asks an .ico for (the tray icon's drawing, large)."""
     sys.path.insert(0, str(ROOT / "apps"))  # makes desktop.app importable from the checkout
     from desktop.app import tray_image  # the same drawing
-    from PIL import Image  # Pillow writes the .ico
-    img = tray_image().resize((256, 256), Image.LANCZOS)  # upscaled to the largest size an .ico holds
+    img = tray_image(256)  # drawn at the largest size an .ico holds
     img.save(path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])  # each size Windows may pick
     return path  # main() passes it to --icon
 
@@ -106,8 +105,7 @@ def mac_bundle(exe: Path, machine: str, version: str, out: Path, work: Path) -> 
     try:  # the picture is a nicety: a bundle without it still starts
         sys.path.insert(0, str(ROOT / "apps"))  # makes desktop.app importable from the checkout
         from desktop.app import tray_image  # the same drawing as the Windows icon
-        from PIL import Image  # Pillow writes .icns on every system
-        tray_image().convert("RGBA").resize((512, 512), Image.LANCZOS).save(root / "Contents" / "Resources" / "offerowl.icns")  # large enough for Finder
+        tray_image(512).save(root / "Contents" / "Resources" / "offerowl.icns")  # drawn large enough for Finder
     except (ImportError, OSError, ValueError) as exc:  # no Pillow
         print(f"no icon in the bundle: {exc}")  # said in the build's log
     if sys.platform == "darwin":  # the signature macOS on Apple silicon needs before it starts anything, with no developer account

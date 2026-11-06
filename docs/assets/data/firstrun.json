@@ -1,24 +1,19 @@
 {
  "meta": {
   "schema": "offerowl-measure/0.1",
-  "date": "2026-11-05",
+  "date": "2026-11-06",
   "machine": "Linux x86_64, 32 CPUs, Python 3.10.12",
   "backend": "none"
  },
  "runs": [
-  1.82,
-  1.84,
-  1.85
+  10.34,
+  10.29,
+  9.31
  ],
- "median": 1.8,
- "actions": 5,
- "steps": 5,
- "counts": {
-  "sentences": 40,
-  "unsupported": 0,
-  "edited": 0,
-  "locked": 0
- },
+ "median": 10.3,
+ "actions": 1,
+ "files": 5,
+ "state": "done",
  "facts": {
   "found": 31,
   "kept": 31,

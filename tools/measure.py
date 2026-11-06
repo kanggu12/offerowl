@@ -7,7 +7,7 @@ interview kit of examples/interview/, and writes one JSON file per part to docs/
 
   drafts.json      the fact check on drafted text: per task, the sentences drafted, kept, rewritten and dropped, and why
   evidence.json    printed sentences that cite their evidence
-  firstrun.json    the panel's first run, timed from the welcome to the first resume preview, with no AI
+  firstrun.json    the panel's first run, timed from the page's load to the PDFs on the Desktop, with one file dropped and no AI
   build.json       the documents one profile makes, and the time to typeset each
   interview.json   the example kit: search hit rate, card defects, scene checks, audits against the answer key
 
@@ -449,13 +449,15 @@ def free_port() -> int:
 
 
 def first_run_once(pw) -> dict:
-    """One timed first run in a fresh data folder: welcome, language, no AI, the example's file, the first resume."""
+    """One timed first run in a fresh data folder: the panel opens, the example's file is dropped, and the run makes the
+    PDFs and copies them to the Desktop, with no AI. Timed from the page's load to the run's end."""
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-measure-panel-"))  # a fresh data folder and home: a true first run
     data, home = tmp / "data", tmp / "home"  # the panel's folder; a home with no agent login in it
     data.mkdir(parents=True)  # made before the server starts, so the setting below is read
     home.mkdir()  # nothing in it: no agent signs in
     (data / "settings.json").write_text(json.dumps({"backend": "none"}), encoding="utf-8")  # the AI off, as the measured claim says
-    env = {**os.environ, "HOME": str(home), "OFFEROWL_INTERVIEW_PORT": str(free_port()), "PYTHONDONTWRITEBYTECODE": "1"}  # the panel's world
+    env = {**os.environ, "HOME": str(home), "OFFEROWL_INTERVIEW_PORT": str(free_port()), "PYTHONDONTWRITEBYTECODE": "1",  # the panel's world
+           "OFFEROWL_DESKTOP": str(tmp / "Desktop")}  # the run's PDFs land here, never on the person's own Desktop
     for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_LLM"):  # nothing from the caller's shell may turn an agent on
         env.pop(k, None)
     srv = subprocess.Popen([sys.executable, str(ROOT / "apps" / "panel" / "server.py"), "--port", "0", "--data", str(data)],
@@ -466,33 +468,17 @@ def first_run_once(pw) -> dict:
         ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR",  # a laptop window, a Korean browser
                                   bypass_csp=True)  # the waits evaluate their conditions; the panel itself allows no eval
         page = ctx.new_page()  # one tab
-        actions = 0  # clicks and file picks a person makes
-
-        def click(sel):  # one click, counted
-            nonlocal actions
-            page.click(sel)
-            actions += 1
-
         t0 = time.time()  # the clock starts at the page's load
-        page.goto(base + "?lang=ko")  # the panel opens
-        page.wait_for_selector("[data-ob=start]")  # the welcome
-        click("[data-ob=start]")  # Start
-        page.wait_for_selector("[data-ob=next]")  # the language step
-        click("[data-ob=next]")  # the browser's language is already chosen: Next
-        page.wait_for_selector("[data-ob=no-agent]")  # the AI step, off
-        click("[data-ob=no-agent]")  # Continue without AI
-        page.wait_for_selector(".drop")  # the files step
-        page.set_input_files("#filepick", str(EXAMPLE))  # the example's file, as if dropped
-        actions += 1  # a drop is one action
-        page.wait_for_selector("[data-ob=show-resume]:not([disabled])", timeout=60000)  # read, facts found
-        click("[data-ob=show-resume]")  # Keep all and show my resume
-        page.wait_for_function("document.getElementById('canvas').dataset.ready === 'resume' && document.getElementById('onboard').hidden",
-                               timeout=60000, polling=50)  # the first resume, on the canvas
-        seconds = time.time() - t0  # from the welcome to the preview
-        counts = page.evaluate("resumeModel() ? resumeModel().counts : null")  # the canvas's own sentence counts
+        page.goto(base + "?lang=ko")  # the panel opens on making
+        page.wait_for_selector(".make-in .drop")  # the place to drop files
+        page.set_input_files("#filepick", str(EXAMPLE))  # the example's file, as if dropped: the one action
+        page.wait_for_function("S && (S.runs || []).length > 0 && S.tasks.autopilot && S.tasks.autopilot.state !== 'running'",
+                               timeout=600000, polling=100)  # the run ended
+        seconds = time.time() - t0  # from the page's load to the PDFs on the Desktop
+        run = page.evaluate("S.runs[0]")  # what it made
         facts = page.evaluate("S.facts && S.facts.counts ? S.facts.counts : null")  # the facts the file gave
         browser.close()
-        return {"seconds": round(seconds, 2), "actions": actions, "counts": counts, "facts": facts}
+        return {"seconds": round(seconds, 2), "actions": 1, "files": len(run.get("files") or []), "state": run.get("state"), "facts": facts}
     finally:
         srv.terminate()  # the panel stops
         srv.wait(10)
@@ -509,7 +495,7 @@ def part_firstrun() -> None:
             runs.append(first_run_once(pw))
     secs = [r["seconds"] for r in runs]  # the timings
     save("firstrun", {"meta": meta(backend="none"), "runs": secs, "median": round(statistics.median(secs), 1),  # the number the stats strip shows
-                      "actions": runs[0]["actions"], "steps": 5, "counts": runs[0]["counts"], "facts": runs[0]["facts"]})  # five steps of the first-run card
+                      "actions": runs[0]["actions"], "files": runs[0]["files"], "state": runs[0]["state"], "facts": runs[0]["facts"]})  # one drop, the PDFs it put on the Desktop
     say(f"firstrun: median {statistics.median(secs):.1f} s over {len(secs)} runs, {runs[0]['actions']} actions")
 
 

@@ -6,8 +6,9 @@
                                                 leaves its box or overlaps other text (needs Playwright with Chromium)
 
 The numbers come from tools/measure.py, which writes docs/assets/data/*.json; nothing here is typed by hand. The house
-style: text stays text, boxes have rounded corners, a pale fill and a thin border, a bold
-title over gray lines, arrows carry short labels, and colour means one thing everywhere:
+style is the look of the documents Offerowl makes: owl navy for titles, the resume's pale blue band for boxes with its
+blue-gray rule, nearly square corners, Pretendard throughout, numbers on the resume's straight amber highlight, arrows
+with short labels, and colour that means one thing everywhere:
 
   blue    stays on your PC              orange  sent to the AI backend
   yellow  the evidence (the highlighter) red    stopped by a check
@@ -34,19 +35,20 @@ DATA = HERE / "data"  # tools/measure.py writes here
 FONTS = ROOT / "fonts"  # Pretendard, which the documents use too
 
 SANS = "Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"  # labels
-DISPLAY = "'Instrument Sans', " + SANS  # display numbers, with the label stack behind it
+DISPLAY = SANS  # display numbers: Pretendard too, the brand's one typeface
 MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"  # file and module names
 SPARE = 1.08  # room kept for fonts wider than Pretendard (Segoe UI, Noto Sans)
 
-# The two themes: GitHub's page colours, so the pictures sit on the page, and the meaning colours. The red and the
-# orange were checked apart for colour-blind readers in both themes; every use also has a word beside it.
+# The two themes: the colours of the resume Offerowl prints (owl navy, its pale blue band and blue-gray rule, the amber of
+# its highlight), and the meaning colours. The red and the orange were checked apart for colour-blind readers in both
+# themes; every use also has a word beside it.
 THEMES = {
-    "light": {"bg": "#ffffff", "ink": "#1f2328", "muted": "#59636e", "box": "#f6f8fa", "line": "#d1d9e0", "arrow": "#818b98",
-              "grid": "#eef1f4", "gray": "#8c959f", "blue": "#2a78d6", "orange": "#eb6834", "red": "#c8102e",
-              "redsoft": "#f0a7b3", "gold": "#bf8700", "hl": "rgba(242,199,68,.62)", "hlsoft": "rgba(242,199,68,.30)"},
-    "dark": {"bg": "#0d1117", "ink": "#f0f6fc", "muted": "#9198a1", "box": "#151b23", "line": "#3d444d", "arrow": "#656c76",
-             "grid": "#1f242c", "gray": "#6e7681", "blue": "#3987e5", "orange": "#d95926", "red": "#ff8a8a",
-             "redsoft": "#7d3b3f", "gold": "#d4a72c", "hl": "rgba(236,178,46,.78)", "hlsoft": "rgba(236,178,46,.34)"},
+    "light": {"bg": "#ffffff", "ink": "#1b2e4b", "muted": "#566175", "box": "#eef3f9", "line": "#c9d4e3", "arrow": "#7f8ca1",
+              "grid": "#eef3f9", "gray": "#8d98ab", "blue": "#2f6eba", "orange": "#d9622b", "red": "#c8102e",
+              "redsoft": "#f0a7b3", "gold": "#b7860b", "hl": "#f6d35b", "hlsoft": "rgba(246,211,91,.45)"},
+    "dark": {"bg": "#111722", "ink": "#e8edf5", "muted": "#a3afc2", "box": "#18212f", "line": "#34435c", "arrow": "#6f7d95",
+             "grid": "#1c2636", "gray": "#6f7c91", "blue": "#6fa3e8", "orange": "#e8834f", "red": "#ff8a8a",
+             "redsoft": "#7d3b3f", "gold": "#d4a72c", "hl": "rgba(242,199,68,.8)", "hlsoft": "rgba(242,199,68,.34)"},
 }
 
 
@@ -128,14 +130,14 @@ class Fig:
         return w
 
     def hl(self, x, y, w, h=15):
-        """The highlighter stroke under a number or a word: a slanted, rounded band."""
+        """The highlight under a number or a word: a straight band, as the resume prints its result phrases."""
         self.items.append(("hl", dict(x=x, y=y, w=w, h=h)))
 
     # composite parts
     def box(self, x, y, w, h, title, lines=(), color=None, size=15, sub=12.5, mono_title=False, wrap_lines=True, hl_title=False):
         """A rounded box with a bold title and gray lines under it, centred as a block. color names a meaning colour
         for a 2 px border; without it the border is the thin gray line. Returns the box's edges as a dict."""
-        self.rect(x, y, w, h, fill="box", stroke=color or "line", sw=2 if color else 1, rx=10)
+        self.rect(x, y, w, h, fill="box", stroke=color or "line", sw=2 if color else 1, rx=4)
         inner = (x + 14, x + w - 14)  # the text's room inside the box
         body = []  # the gray lines, wrapped to the box
         for ln in lines:
@@ -197,7 +199,7 @@ class Fig:
                f'width="{self.w + 2 * p:g}" height="{self.h + 2 * p:g}" font-family="{escape(SANS, quote=True)}" role="img" '
                f'aria-label="{escape(self.label, quote=True)}">']
         if self.bg:  # charts sit on a card of the page's own colour
-            out.append(f'<rect x="{-p:g}" y="{-p:g}" width="{self.w + 2 * p:g}" height="{self.h + 2 * p:g}" rx="12" fill="{T["bg"]}"/>')
+            out.append(f'<rect x="{-p:g}" y="{-p:g}" width="{self.w + 2 * p:g}" height="{self.h + 2 * p:g}" rx="6" fill="{T["bg"]}"/>')
         for kind, a in self.items:
             if kind == "rect":
                 dash = f' stroke-dasharray="{a["dash"]}"' if a["dash"] else ""
@@ -208,9 +210,8 @@ class Fig:
                 dash = f' stroke-dasharray="{a["dash"]}"' if a["dash"] else ""
                 stroke = f' stroke="{col(a["stroke"])}" stroke-width="{a["sw"]:g}"' if a["stroke"] else ""
                 out.append(f'<path d="{a["d"]}" fill="{col(a["fill"])}"{stroke}{dash}{(" " + a["extra"]) if a["extra"] else ""}/>')
-            elif kind == "hl":  # the highlighter: the same slant and rounding as the stats
-                out.append(f'<rect x="{a["x"]:.1f}" y="{a["y"]:.1f}" width="{a["w"]:.1f}" height="{a["h"]:.1f}" rx="4" fill="{T["hl"]}" '
-                           f'transform="skewX(-12) translate({math.tan(math.radians(12)) * (a["y"] + a["h"] / 2):.1f} 0)"/>')
+            elif kind == "hl":  # the highlight: straight and nearly square, as on the printed resume
+                out.append(f'<rect x="{a["x"]:.1f}" y="{a["y"]:.1f}" width="{a["w"]:.1f}" height="{a["h"]:.1f}" rx="1.5" fill="{T["hl"]}"/>')
             elif kind == "text":
                 fam = "" if a["family"] == SANS else f' font-family="{escape(a["family"], quote=True)}"'  # the root's family is the default
                 weight = f' font-weight="{a["weight"]}"' if a["weight"] != 400 else ""
@@ -242,12 +243,12 @@ LEGEND_STOP = ("red", "stopped by a check", "box")
 def diagram_pieces() -> Fig:
     """Your files and the panel; the Offerowl server; the one AI backend; the documents."""
     f = Fig(900, 392, "Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, "
-                      "keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from "
+                      "keeps the facts their quotes back, plans each job, has the one AI backend you chose write from "
                       "that evidence, typesets and checks. It sends the AI backend the text of the files you add, the posting and the evidence of the part being written, and gives "
                       "back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC")
     f.box(0, 18, 170, 92, "Your files", ["old resumes, portfolios, notes, reports"])
-    f.box(0, 214, 170, 112, "Panel", ["in your browser: confirm facts, add a job, edit any sentence"])
-    steps = ["reads your files", "keeps confirmed facts", "plans each job", "writes from evidence", "typesets", "checks every page"]
+    f.box(0, 214, 170, 112, "Panel", ["in your browser: follow the run, change any sentence"])
+    steps = ["reads your files", "keeps facts with quotes", "plans each job", "writes from evidence", "typesets", "checks every page"]
     f.box(250, 18, 200, 308, "Offerowl server", steps, color="blue", wrap_lines=False)  # the steps, one gray line each
     f.box(530, 120, 170, 112, "AI backend", ["the one you choose: Claude Code, Codex or a local model"], color="orange")
     outs = [("Resume", "Korean, English"), ("Portfolio deck", "16:9 slides"), ("Cover letter", "one page"), ("Interview kit", "questions, scripts")]
@@ -473,7 +474,7 @@ def stats() -> Fig:
     cols = [(str(B["kinds"]), "documents from one profile", ["resume, deck, cover letter,", f"interview kit: {B['seconds']:.0f} s to typeset"]),
             (f"{share}%", "sentences with evidence", [f"{E['with_evidence']} of {E['printed']} printed; the", f"other {E['printed'] - E['with_evidence']} frame the letter"]),
             (str(D["stopped"]), "texts the check stopped", [f"of {drafted} drafted: a name or", "number the evidence lacks"]),
-            (f"{R['median']:.1f} s", "to the first resume", [f"{R['actions']} actions from the welcome,", "no terminal and no AI"])]
+            (f"{R['median']:.0f} s", "from one file to the PDFs", [f"{R['files']} files on the Desktop after", "one drop, with no AI"])]
     label = "; ".join(f"{n} {l}" for n, l, _ in cols)  # the strip's accessible name
     f = Fig(900, 150, label, pad=0)
     for c, (n, head, lines) in enumerate(cols):

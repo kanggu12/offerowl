@@ -1,25 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 150" width="900" height="150" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="4 documents from one profile; 99% sentences with evidence; 23 texts the check stopped; 1.8 s to the first resume">
-<rect x="-2.0" y="46.0" width="30.3" height="15.0" rx="4" fill="rgba(242,199,68,.62)" transform="skewX(-12) translate(11.4 0)"/>
-<text x="0.0" y="58.0" font-size="40" font-weight="700" font-family="&#x27;Instrument Sans&#x27;, Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" fill="#1f2328" data-box="-2.0,213.0">4</text>
-<text x="0.0" y="92.0" font-size="13" font-weight="600" fill="#1f2328" data-box="-2.0,213.0">documents from one profile</text>
-<text x="0.0" y="114.0" font-size="12.5" fill="#59636e" data-box="-2.0,213.0">resume, deck, cover letter,</text>
-<text x="0.0" y="132.0" font-size="12.5" fill="#59636e" data-box="-2.0,213.0">interview kit: 13 s to typeset</text>
-<rect x="243.0" y="46.0" width="93.8" height="15.0" rx="4" fill="rgba(242,199,68,.62)" transform="skewX(-12) translate(11.4 0)"/>
-<text x="245.0" y="58.0" font-size="40" font-weight="700" font-family="&#x27;Instrument Sans&#x27;, Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" fill="#1f2328" data-box="243.0,438.0">99%</text>
-<text x="245.0" y="92.0" font-size="13" font-weight="600" fill="#1f2328" data-box="243.0,438.0">sentences with evidence</text>
-<text x="245.0" y="114.0" font-size="12.5" fill="#59636e" data-box="243.0,438.0">190 of 192 printed; the</text>
-<text x="245.0" y="132.0" font-size="12.5" fill="#59636e" data-box="243.0,438.0">other 2 frame the letter</text>
-<path d="M225,8 V142" fill="none" stroke="#d1d9e0" stroke-width="1"/>
-<rect x="468.0" y="46.0" width="54.0" height="15.0" rx="4" fill="rgba(242,199,68,.62)" transform="skewX(-12) translate(11.4 0)"/>
-<text x="470.0" y="58.0" font-size="40" font-weight="700" font-family="&#x27;Instrument Sans&#x27;, Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" fill="#1f2328" data-box="468.0,663.0">23</text>
-<text x="470.0" y="92.0" font-size="13" font-weight="600" fill="#1f2328" data-box="468.0,663.0">texts the check stopped</text>
-<text x="470.0" y="114.0" font-size="12.5" fill="#59636e" data-box="468.0,663.0">of 208 drafted: a name or</text>
-<text x="470.0" y="132.0" font-size="12.5" fill="#59636e" data-box="468.0,663.0">number the evidence lacks</text>
-<path d="M450,8 V142" fill="none" stroke="#d1d9e0" stroke-width="1"/>
-<rect x="693.0" y="46.0" width="87.9" height="15.0" rx="4" fill="rgba(242,199,68,.62)" transform="skewX(-12) translate(11.4 0)"/>
-<text x="695.0" y="58.0" font-size="40" font-weight="700" font-family="&#x27;Instrument Sans&#x27;, Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" fill="#1f2328" data-box="693.0,888.0">1.8 s</text>
-<text x="695.0" y="92.0" font-size="13" font-weight="600" fill="#1f2328" data-box="693.0,888.0">to the first resume</text>
-<text x="695.0" y="114.0" font-size="12.5" fill="#59636e" data-box="693.0,888.0">5 actions from the welcome,</text>
-<text x="695.0" y="132.0" font-size="12.5" fill="#59636e" data-box="693.0,888.0">no terminal and no AI</text>
-<path d="M675,8 V142" fill="none" stroke="#d1d9e0" stroke-width="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 150" width="900" height="150" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="4 documents from one profile; 99% sentences with evidence; 23 texts the check stopped; 10 s from one file to the PDFs">
+<rect x="-2.0" y="46.0" width="30.3" height="15.0" rx="1.5" fill="#f6d35b"/>
+<text x="0.0" y="58.0" font-size="40" font-weight="700" fill="#1b2e4b" data-box="-2.0,213.0">4</text>
+<text x="0.0" y="92.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="-2.0,213.0">documents from one profile</text>
+<text x="0.0" y="114.0" font-size="12.5" fill="#566175" data-box="-2.0,213.0">resume, deck, cover letter,</text>
+<text x="0.0" y="132.0" font-size="12.5" fill="#566175" data-box="-2.0,213.0">interview kit: 13 s to typeset</text>
+<rect x="243.0" y="46.0" width="93.8" height="15.0" rx="1.5" fill="#f6d35b"/>
+<text x="245.0" y="58.0" font-size="40" font-weight="700" fill="#1b2e4b" data-box="243.0,438.0">99%</text>
+<text x="245.0" y="92.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="243.0,438.0">sentences with evidence</text>
+<text x="245.0" y="114.0" font-size="12.5" fill="#566175" data-box="243.0,438.0">190 of 192 printed; the</text>
+<text x="245.0" y="132.0" font-size="12.5" fill="#566175" data-box="243.0,438.0">other 2 frame the letter</text>
+<path d="M225,8 V142" fill="none" stroke="#c9d4e3" stroke-width="1"/>
+<rect x="468.0" y="46.0" width="54.0" height="15.0" rx="1.5" fill="#f6d35b"/>
+<text x="470.0" y="58.0" font-size="40" font-weight="700" fill="#1b2e4b" data-box="468.0,663.0">23</text>
+<text x="470.0" y="92.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="468.0,663.0">texts the check stopped</text>
+<text x="470.0" y="114.0" font-size="12.5" fill="#566175" data-box="468.0,663.0">of 208 drafted: a name or</text>
+<text x="470.0" y="132.0" font-size="12.5" fill="#566175" data-box="468.0,663.0">number the evidence lacks</text>
+<path d="M450,8 V142" fill="none" stroke="#c9d4e3" stroke-width="1"/>
+<rect x="693.0" y="46.0" width="79.9" height="15.0" rx="1.5" fill="#f6d35b"/>
+<text x="695.0" y="58.0" font-size="40" font-weight="700" fill="#1b2e4b" data-box="693.0,888.0">10 s</text>
+<text x="695.0" y="92.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="693.0,888.0">from one file to the PDFs</text>
+<text x="695.0" y="114.0" font-size="12.5" fill="#566175" data-box="693.0,888.0">5 files on the Desktop after</text>
+<text x="695.0" y="132.0" font-size="12.5" fill="#566175" data-box="693.0,888.0">one drop, with no AI</text>
+<path d="M675,8 V142" fill="none" stroke="#c9d4e3" stroke-width="1"/>
 </svg>
