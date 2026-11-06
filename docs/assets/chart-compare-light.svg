@@ -1,140 +1,144 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 528" width="860" height="528" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="What each kind of tool covers. Resume and cover letter from one profile: Offerowl yes, Job search agents yes, Resume tailoring yes, Resume suites yes, Interview practice apps no; A portfolio deck from the same profile: Offerowl yes, Job search agents no, Resume tailoring no, Resume suites no, Interview practice apps no; Interview scripts from your documents: Offerowl yes, Job search agents partly, Resume tailoring partly, Resume suites partly, Interview practice apps no; Each sentence linked to its evidence: Offerowl yes, Job search agents partly, Resume tailoring yes, Resume suites partly, Interview practice apps no; Facts checked against their source: Offerowl yes, Job search agents partly, Resume tailoring yes, Resume suites partly, Interview practice apps no; Numbers and names checked first: Offerowl yes, Job search agents yes, Resume tailoring yes, Resume suites partly, Interview practice apps no; An audit across resume, deck and answers: Offerowl yes, Job search agents partly, Resume tailoring no, Resume suites no, Interview practice apps no; Useful with no AI at all: Offerowl yes, Job search agents partly, Resume tailoring partly, Resume suites yes, Interview practice apps no; No terminal needed: Offerowl yes, Job search agents no, Resume tailoring no, Resume suites partly, Interview practice apps partly; Container and Helm chart: Offerowl yes, Job search agents partly, Resume tailoring partly, Resume suites partly, Interview practice apps no; Deep spoken practice: Offerowl partly, Job search agents partly, Resume tailoring no, Resume suites partly, Interview practice apps yes; Help during a live interview: Offerowl no, Job search agents no, Resume tailoring no, Resume suites no, Interview practice apps yes; Many resume templates: Offerowl partly, Job search agents partly, Resume tailoring yes, Resume suites yes, Interview practice apps no; Finds and scores jobs for you: Offerowl no, Job search agents yes, Resume tailoring partly, Resume suites partly, Interview practice apps no">
-<rect x="0" y="0" width="860" height="528" rx="6" fill="#ffffff"/>
-<text x="24.0" y="38.0" font-size="20" font-weight="700" fill="#1b2e4b" data-box="24.0,836.0">What each kind of tool covers</text>
-<rect x="330.0" y="54.0" width="102.0" height="424.0" rx="8" fill="rgba(246,211,91,.45)"/>
-<text x="381.0" y="72.0" font-size="12" font-weight="700" fill="#1b2e4b" text-anchor="middle" data-box="330.0,432.0">Offerowl</text>
-<text x="483.0" y="72.0" font-size="12" font-weight="600" fill="#1b2e4b" text-anchor="middle" data-box="432.0,534.0">Job search</text>
-<text x="483.0" y="87.0" font-size="12" font-weight="600" fill="#1b2e4b" text-anchor="middle" data-box="432.0,534.0">agents</text>
-<text x="585.0" y="72.0" font-size="12" font-weight="600" fill="#1b2e4b" text-anchor="middle" data-box="534.0,636.0">Resume</text>
-<text x="585.0" y="87.0" font-size="12" font-weight="600" fill="#1b2e4b" text-anchor="middle" data-box="534.0,636.0">tailoring</text>
-<text x="687.0" y="72.0" font-size="12" font-weight="600" fill="#1b2e4b" text-anchor="middle" data-box="636.0,738.0">Resume suites</text>
-<text x="789.0" y="72.0" font-size="12" font-weight="600" fill="#1b2e4b" text-anchor="middle" data-box="738.0,840.0">Interview</text>
-<text x="789.0" y="87.0" font-size="12" font-weight="600" fill="#1b2e4b" text-anchor="middle" data-box="738.0,840.0">practice apps</text>
-<text x="24.0" y="118.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Resume and cover letter from one profile</text>
-<path d="M374.0,114 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,114 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M578.0,114 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M680.0,114 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M782.0,114 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,127 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="145.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">A portfolio deck from the same profile</text>
-<path d="M374.0,141 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,141 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M578.0,141 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M680.0,141 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M782.0,141 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,154 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="172.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Interview scripts from your documents</text>
-<path d="M374.0,168 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,168 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M483.0,161 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M578.0,168 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M585.0,161 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M680.0,168 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M687.0,161 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M782.0,168 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,181 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="199.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Each sentence linked to its evidence</text>
-<path d="M374.0,195 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,195 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M483.0,188 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M578.0,195 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M680.0,195 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M687.0,188 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M782.0,195 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,208 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="226.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Facts checked against their source</text>
-<path d="M374.0,222 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,222 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M483.0,215 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M578.0,222 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M680.0,222 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M687.0,215 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M782.0,222 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,235 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="253.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Numbers and names checked first</text>
-<path d="M374.0,249 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,249 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M578.0,249 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M680.0,249 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M687.0,242 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M782.0,249 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,262 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="280.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">An audit across resume, deck and answers</text>
-<path d="M374.0,276 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,276 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M483.0,269 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M578.0,276 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M680.0,276 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M782.0,276 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,289 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="307.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Useful with no AI at all</text>
-<path d="M374.0,303 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,303 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M483.0,296 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M578.0,303 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M585.0,296 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M680.0,303 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M782.0,303 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,316 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="334.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">No terminal needed</text>
-<path d="M374.0,330 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,330 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M578.0,330 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M680.0,330 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M687.0,323 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M782.0,330 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M789.0,323 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M24,343 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="361.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Container and Helm chart</text>
-<path d="M374.0,357 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M476.0,357 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M483.0,350 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M578.0,357 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M585.0,350 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M680.0,357 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M687.0,350 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M782.0,357 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,370 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="388.0" font-size="13" fill="#1b2e4b" data-box="24.0,324.0">Deep spoken practice</text>
-<path d="M374.0,384 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M381.0,377 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M476.0,384 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M483.0,377 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M578.0,384 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M680.0,384 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M687.0,377 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M782.0,384 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M24,397 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="415.0" font-size="13" fill="#1b2e4b" data-box="24.0,324.0">Help during a live interview</text>
-<path d="M374.0,411 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M476.0,411 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M578.0,411 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M680.0,411 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M782.0,411 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M24,424 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="442.0" font-size="13" fill="#1b2e4b" data-box="24.0,324.0">Many resume templates</text>
-<path d="M374.0,438 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M381.0,431 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M476.0,438 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M483.0,431 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M578.0,438 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M680.0,438 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M782.0,438 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,451 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
-<text x="24.0" y="469.0" font-size="13" fill="#1b2e4b" data-box="24.0,324.0">Finds and scores jobs for you</text>
-<path d="M374.0,465 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M476.0,465 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<path d="M578.0,465 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M585.0,458 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M680.0,465 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M687.0,458 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<path d="M782.0,465 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<path d="M24,496 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
-<text x="42.0" y="500.0" font-size="12" fill="#566175" data-box="42.0,224.0">yes</text>
-<path d="M84,496 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" fill="none" stroke="#566175" stroke-width="1.5"/>
-<path d="M90,490 a6,6 0 0,0 0,12 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
-<text x="102.0" y="500.0" font-size="12" fill="#566175" data-box="102.0,284.0">partly, or less of it</text>
-<path d="M232,496 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
-<text x="250.0" y="500.0" font-size="12" fill="#566175" data-box="250.0,432.0">no</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 544" width="860" height="544" font-family="Pretendard, -apple-system, BlinkMacSystemFont, &#x27;Segoe UI&#x27;, &#x27;Noto Sans&#x27;, Helvetica, Arial, sans-serif" role="img" aria-label="What each kind of tool covers. Resume and cover letter from one profile: Offerowl yes, Job search agents yes, Resume tailoring yes, Resume suites yes, Interview practice apps no; A portfolio deck from the same profile: Offerowl yes, Job search agents no, Resume tailoring no, Resume suites no, Interview practice apps no; Interview scripts from your documents: Offerowl yes, Job search agents partly, Resume tailoring partly, Resume suites partly, Interview practice apps no; Each sentence linked to its evidence: Offerowl yes, Job search agents partly, Resume tailoring yes, Resume suites partly, Interview practice apps no; Facts checked against their source: Offerowl yes, Job search agents partly, Resume tailoring yes, Resume suites partly, Interview practice apps no; Numbers and names checked first: Offerowl yes, Job search agents yes, Resume tailoring yes, Resume suites partly, Interview practice apps no; An audit across resume, deck and answers: Offerowl yes, Job search agents partly, Resume tailoring no, Resume suites no, Interview practice apps no; Useful with no AI at all: Offerowl yes, Job search agents partly, Resume tailoring partly, Resume suites yes, Interview practice apps no; No terminal needed: Offerowl yes, Job search agents no, Resume tailoring no, Resume suites partly, Interview practice apps partly; Container and Helm chart: Offerowl yes, Job search agents partly, Resume tailoring partly, Resume suites partly, Interview practice apps no; Deep spoken practice: Offerowl partly, Job search agents partly, Resume tailoring no, Resume suites partly, Interview practice apps yes; Help during a live interview: Offerowl no, Job search agents no, Resume tailoring no, Resume suites no, Interview practice apps yes; Many resume templates: Offerowl partly, Job search agents partly, Resume tailoring yes, Resume suites yes, Interview practice apps no; Finds and scores jobs for you: Offerowl no, Job search agents yes, Resume tailoring partly, Resume suites partly, Interview practice apps no">
+<rect x="0" y="0" width="860" height="544" rx="6" fill="#ffffff"/>
+<rect x="24.0" y="23.7" width="4.0" height="20.1" rx="0" fill="#2f6eba"/>
+<text x="38.0" y="40.0" font-size="19" font-weight="700" fill="#1b2e4b" data-box="38.0,836.0">What each kind of tool covers</text>
+<path d="M24,52.5 H836" fill="none" stroke="#c9d4e3" stroke-width="1"/>
+<rect x="24.0" y="62.0" width="812.0" height="46.0" rx="2" fill="#1b2e4b"/>
+<rect x="330.0" y="108.0" width="102.0" height="386.0" rx="0" fill="rgba(246,211,91,.45)"/>
+<text x="36.0" y="90.0" font-size="12" font-weight="600" fill="#ffffff" data-box="36.0,324.0">What it does</text>
+<text x="381.0" y="89.0" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle" data-box="330.0,432.0">Offerowl</text>
+<text x="483.0" y="81.0" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle" data-box="432.0,534.0">Job search</text>
+<text x="483.0" y="96.0" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle" data-box="432.0,534.0">agents</text>
+<text x="585.0" y="81.0" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle" data-box="534.0,636.0">Resume</text>
+<text x="585.0" y="96.0" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle" data-box="534.0,636.0">tailoring</text>
+<text x="687.0" y="89.0" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle" data-box="636.0,738.0">Resume suites</text>
+<text x="789.0" y="81.0" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle" data-box="738.0,840.0">Interview</text>
+<text x="789.0" y="96.0" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle" data-box="738.0,840.0">practice apps</text>
+<text x="24.0" y="134.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Resume and cover letter from one profile</text>
+<path d="M374.0,130 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,130 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M578.0,130 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M680.0,130 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M782.0,130 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,143 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="161.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">A portfolio deck from the same profile</text>
+<path d="M374.0,157 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,157 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M578.0,157 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M680.0,157 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M782.0,157 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,170 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="188.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Interview scripts from your documents</text>
+<path d="M374.0,184 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,184 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M483.0,177 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M578.0,184 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M585.0,177 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M680.0,184 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M687.0,177 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M782.0,184 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,197 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="215.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Each sentence linked to its evidence</text>
+<path d="M374.0,211 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,211 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M483.0,204 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M578.0,211 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M680.0,211 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M687.0,204 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M782.0,211 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,224 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="242.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Facts checked against their source</text>
+<path d="M374.0,238 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,238 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M483.0,231 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M578.0,238 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M680.0,238 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M687.0,231 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M782.0,238 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,251 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="269.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Numbers and names checked first</text>
+<path d="M374.0,265 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,265 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M578.0,265 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M680.0,265 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M687.0,258 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M782.0,265 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,278 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="296.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">An audit across resume, deck and answers</text>
+<path d="M374.0,292 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,292 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M483.0,285 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M578.0,292 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M680.0,292 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M782.0,292 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,305 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="323.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Useful with no AI at all</text>
+<path d="M374.0,319 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,319 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M483.0,312 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M578.0,319 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M585.0,312 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M680.0,319 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M782.0,319 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,332 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="350.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">No terminal needed</text>
+<path d="M374.0,346 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,346 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M578.0,346 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M680.0,346 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M687.0,339 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M782.0,346 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M789.0,339 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M24,359 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="377.0" font-size="13" font-weight="600" fill="#1b2e4b" data-box="24.0,324.0">Container and Helm chart</text>
+<path d="M374.0,373 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M476.0,373 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M483.0,366 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M578.0,373 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M585.0,366 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M680.0,373 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M687.0,366 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M782.0,373 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,386 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="404.0" font-size="13" fill="#1b2e4b" data-box="24.0,324.0">Deep spoken practice</text>
+<path d="M374.0,400 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M381.0,393 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M476.0,400 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M483.0,393 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M578.0,400 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M680.0,400 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M687.0,393 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M782.0,400 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M24,413 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="431.0" font-size="13" fill="#1b2e4b" data-box="24.0,324.0">Help during a live interview</text>
+<path d="M374.0,427 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M476.0,427 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M578.0,427 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M680.0,427 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M782.0,427 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M24,440 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="458.0" font-size="13" fill="#1b2e4b" data-box="24.0,324.0">Many resume templates</text>
+<path d="M374.0,454 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M381.0,447 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M476.0,454 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M483.0,447 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M578.0,454 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M680.0,454 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M782.0,454 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,467 H836" fill="none" stroke="#eef3f9" stroke-width="1"/>
+<text x="24.0" y="485.0" font-size="13" fill="#1b2e4b" data-box="24.0,324.0">Finds and scores jobs for you</text>
+<path d="M374.0,481 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M476.0,481 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<path d="M578.0,481 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M585.0,474 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M680.0,481 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M687.0,474 a7,7 0 0,0 0,14 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<path d="M782.0,481 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<path d="M24,512 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" fill="#1b2e4b" stroke="#1b2e4b" stroke-width="1.5"/>
+<text x="42.0" y="516.0" font-size="12" fill="#566175" data-box="42.0,224.0">yes</text>
+<path d="M84,512 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" fill="none" stroke="#566175" stroke-width="1.5"/>
+<path d="M90,506 a6,6 0 0,0 0,12 Z" fill="#566175" stroke="#566175" stroke-width="0.5"/>
+<text x="102.0" y="516.0" font-size="12" fill="#566175" data-box="102.0,284.0">partly, or less of it</text>
+<path d="M232,512 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" fill="none" stroke="#c9d4e3" stroke-width="1.5"/>
+<text x="250.0" y="516.0" font-size="12" fill="#566175" data-box="250.0,432.0">no</text>
 </svg>

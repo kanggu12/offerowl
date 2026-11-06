@@ -1,33 +1,32 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
-    <img alt="Offerowl" src="docs/assets/logo-light.svg" width="360">
-  </picture>
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cover-dark.svg">
+  <img alt="offerowl. Your application, from the files you already have. 4 documents from one profile, in Korean and English; 190 of 192 printed sentences cite their evidence; 23 stopped by the fact check and written again; 10 seconds from one file to the PDFs, with no AI. Runs on: Windows, macOS, Linux; Also as: Docker, Helm, pip; Writes with: Claude Code, Codex, local; Documents in: Korean, English; License: MIT. Put in the files you already have. Get the application back. Old resumes, portfolios and notes go in. A resume, a portfolio deck, a cover letter and interview scripts come out, every sentence checked against your files. A run in four steps: 1, read: Your files, old resumes, notes, slides, pdf, word, powerpoint, photos, nothing to fill in; 2, keep: Your facts, each with its file&#x27;s words, in a folder on your pc, checked against the source; 3, write: Your documents, by the agent you already use, then typeset and checked, each sentence cites a fact; 4, send: Your Desktop, pdfs, and word when asked, byte for byte as checked, only what passed" src="docs/assets/cover-light.svg" width="100%">
+</picture>
 
-<p align="center">
-  <b>Put in the files you already have. Get the application back.</b><br>
-  Old resumes, portfolios and notes go in. Resumes in Korean and English, a portfolio deck, a cover letter and interview
-  scripts come out, every sentence checked against your files.
-</p>
+<sub>Drawn in the look of the deck Offerowl makes. The numbers are measured on the fictional example by `tools/measure.py`:
+drafts replay one recorded run of the AI backend, and the time is the panel's first run with one file and no AI.</sub>
 
-<p align="center">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-f2c744"></a>
-  <a href="#quick-start"><img alt="Runs on Windows, macOS and Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-1b2e4b"></a>
-  <a href="#other-ways-to-run-it"><img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-1b2e4b?logo=docker&logoColor=white"></a>
-  <a href="#other-ways-to-run-it"><img alt="Kubernetes with Helm" src="https://img.shields.io/badge/Kubernetes-Helm-1b2e4b?logo=helm&logoColor=white"></a>
-  <a href="#choosing-the-ai-backend"><img alt="AI: Claude Code, Codex or a local model" src="https://img.shields.io/badge/AI-Claude%20Code%20%7C%20Codex%20%7C%20local-1b2e4b"></a>
-  <a href="#what-comes-out"><img alt="Documents in Korean and English" src="https://img.shields.io/badge/documents-Korean%20%7C%20English-1b2e4b"></a>
-</p>
+Offerowl reads your old resumes, portfolios and notes, keeps every fact with the words of the file it came from, and makes
+your documents from those facts. Give it a posting and it tailors them to that job. It runs on your PC with the AI agent
+you already use, and the PDFs land on your Desktop.
 
-<p align="center">
-  <a href="#quick-start">Quick start</a> &nbsp;|&nbsp;
-  <a href="#why-offerowl">Why Offerowl</a> &nbsp;|&nbsp;
-  <a href="#what-comes-out">What comes out</a> &nbsp;|&nbsp;
-  <a href="#how-it-works">How it works</a> &nbsp;|&nbsp;
-  <a href="docs/README.md">User guide</a> &nbsp;|&nbsp;
-  <a href="CONTRIBUTING.md">Contributing</a>
-</p>
+## Start
+
+1. **Get the app** for [Windows](https://github.com/kanggu12/offerowl/releases/latest/download/Offerowl-windows-x64.exe),
+   [macOS on Apple silicon](https://github.com/kanggu12/offerowl/releases/latest/download/Offerowl-macos-arm64.zip),
+   [macOS on Intel](https://github.com/kanggu12/offerowl/releases/latest/download/Offerowl-macos-x64.zip) or
+   [Linux](https://github.com/kanggu12/offerowl/releases/latest/download/Offerowl-linux-x64), and open it. It is not signed
+   yet, so the system asks once: [what to choose on each system](docs/INSTALL.md#1-the-desktop-app). On macOS and Linux
+   it typesets with the Chrome, Edge or Chromium you have.
+2. **Sign in to [Claude Code](https://code.claude.com/docs/en/setup) once**, if you have not. Offerowl finds it and uses
+   that sign-in, so no API key is needed. Codex or a local model works too, and with none at all a profile file still
+   becomes PDFs.
+3. **Drop your files or a folder** on the page, as they are: PDF, Word, PowerPoint, text, photos of documents or a JSON
+   Resume. The run finds your name and contact in them too. Add a posting's link or text if you have one.
+4. **Take the PDFs from your Desktop.** The run reads, keeps the facts, writes, translates, typesets and checks on its own,
+   with nothing to click. A posting given later is tailored from the facts already kept.
+
+Docker, a Kubernetes cluster and Python work too: [other ways to run it](#other-ways-to-run-it).
 
 <p align="center">
   <picture>
@@ -36,55 +35,7 @@
   </picture>
 </p>
 
-Offerowl reads your old resumes, portfolios and notes, keeps every fact with the words of the file it came from, and makes
-your documents from those facts. Give it a posting and it tailors them to that job. It runs on your PC with the AI agent
-you already use, and the PDFs land on your Desktop.
-
-## Quick start
-
-| Your computer | What to do | What you install |
-|:---|:---|:---|
-| **Windows 10 or 11** | [Download the app and double-click it](docs/INSTALL.md#1-the-desktop-app) | Nothing |
-| **macOS**, Apple silicon or Intel | [Download the app and open it](docs/INSTALL.md#1-the-desktop-app) | Chrome or Edge, for the PDFs |
-| **Linux** | [Download the app and run it](docs/INSTALL.md#1-the-desktop-app) | Chrome or Chromium, for the PDFs |
-| **Any computer with Docker** | [`docker compose up`](docs/INSTALL.md#2-a-container-docker-compose) | Docker |
-| **A Kubernetes cluster** | [`helm install`](docs/INSTALL.md#3-a-kubernetes-cluster-helm) | The chart |
-| **Python 3.10 or newer** | [`pipx install`](docs/INSTALL.md#4-the-python-package) | The package |
-
-The app is `Offerowl-windows-x64.exe`, `Offerowl-macos-arm64.zip`, `Offerowl-macos-x64.zip` or `Offerowl-linux-x64` on the
-[latest release](https://github.com/kanggu12/offerowl/releases/latest). It is not signed yet, so the system asks once:
-[what to choose on each system](docs/INSTALL.md#1-the-desktop-app). Then:
-
-1. **Sign in to [Claude Code](https://code.claude.com/docs/en/setup) once**, if you have not. Offerowl finds it and uses
-   that sign-in. Codex or a local model works too.
-2. **Drop your files or a folder** on the page, or paste its path. Add a posting's link or text if you have one.
-3. **Take the PDFs from your Desktop.** The run reads, keeps the facts, writes, translates, typesets and checks on its own,
-   with nothing to click. A posting given later is tailored from the facts already kept.
-
-## Why Offerowl
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.svg">
-  <img alt="4 documents from one profile; 99% sentences with evidence; 23 texts the check stopped; 10 s from one file to the PDFs" src="docs/assets/stats-light.svg" width="100%">
-</picture>
-
-<sub>Measured on the fictional example by `tools/measure.py`, on one PC, typesetting in the container. Drafts replay one
-recorded run of the AI backend, so anyone can get the same counts. Timings change a little from run to run.</sub>
-
-- **Nothing to fill in.** Drop what you have, as it is: PDF, Word, PowerPoint, text, photos of documents, a JSON Resume, or a
-  folder of them. The run finds your name and contact in them too.
-- **Every sentence keeps its source.** A fact is kept only when its words are found in its file, and each sentence of a
-  document cites the facts it rests on. Click a sentence in the panel to see them.
-- **Checked before it comes out.** Every number, name and tool, and how strongly a sentence states your part, is held
-  against that evidence. A sentence that fails is rewritten once, then dropped.
-- **The whole application.** Resumes in three forms, a 16:9 portfolio deck, a cover letter for the posting, and interview
-  scripts in English with the Korean under each line.
-- **Uses the agent you already have.** Claude Code and Codex run through their own CLI and your sign-in, so no API key is
-  needed. A local model works too, and with none at all a profile file still becomes PDFs.
-- **On your PC.** Your files and documents stay in a folder of yours. The panel listens on 127.0.0.1 only, and Offerowl
-  sends no telemetry.
-
-## What comes out
+## What you get back
 
 <img alt="A resume page, two slides of a portfolio deck and a cover letter, made by Offerowl for the same fictional person" src="docs/assets/gallery.png">
 

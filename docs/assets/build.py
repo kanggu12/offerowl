@@ -6,13 +6,19 @@
                                                 leaves its box or overlaps other text (needs Playwright with Chromium)
 
 The numbers come from tools/measure.py, which writes docs/assets/data/*.json; nothing here is typed by hand. The house
-style is the look of the documents Offerowl makes: owl navy for titles, the resume's pale blue band for boxes with its
-blue-gray rule, nearly square corners, Pretendard throughout, numbers on the resume's straight amber highlight, arrows
-with short labels, and colour that means one thing everywhere:
+style is made of the parts of the documents Offerowl makes, so the docs look like the resume and the deck they describe:
 
-  blue    stays on your PC              orange  sent to the AI backend
-  yellow  the evidence (the highlighter) red    stopped by a check
-  gray    everything else
+  the README's first picture   the deck's cover: the name panel with four proof tiles, the contact panel, the headline,
+                               its line on the highlighter, and the path of a run drawn as the deck draws a career
+  a step of a diagram          the resume's project card: a title bar over the pale band
+  a finished document          a page with a folded corner
+  a chart's title              the resume's section title: a short blue bar, the title in navy, a thin rule
+  the comparison               the resume's table, its head on navy
+
+and a colour that means one thing everywhere, on a card's title bar, an arrow or a bar:
+
+  navy    stays on your PC              orange  sent to the AI backend
+  amber   the evidence (the highlighter) red    stopped by a check
 
 Text widths are measured with the Pretendard files in fonts/, the first font the pictures ask for, so the layout is the
 same on every machine. Every text keeps 8 percent of room to spare for the wider system fonts a viewer may fall back to.
@@ -45,11 +51,35 @@ SPARE = 1.08  # room kept for fonts wider than Pretendard (Segoe UI, Noto Sans)
 THEMES = {
     "light": {"bg": "#ffffff", "ink": "#1b2e4b", "muted": "#566175", "box": "#eef3f9", "line": "#c9d4e3", "arrow": "#7f8ca1",
               "grid": "#eef3f9", "gray": "#8d98ab", "blue": "#2f6eba", "orange": "#d9622b", "red": "#c8102e",
-              "redsoft": "#f0a7b3", "gold": "#b7860b", "hl": "#f6d35b", "hlsoft": "rgba(246,211,91,.45)"},
+              "redsoft": "#f0a7b3", "gold": "#b7860b", "hl": "#f6d35b", "hlsoft": "rgba(246,211,91,.45)",
+              # the deck's cover: its name panel, the rule and the tile notes on it, and its highlighter, as measured on a printed cover
+              "panel": "#14233a", "prule": "#394659", "ptext": "#ffffff", "pmuted": "#99a6bb", "hlpale": "#fff0a0",
+              # a card's title bar per meaning, with white words (amber takes navy words), each at 4.5:1 or more
+              "barpc": "#1b2e4b", "barai": "#b3400a", "barev": "#f2c744", "barstop": "#c8102e", "bartext": "#ffffff", "evtext": "#1b2e4b",
+              # a finished document's page and its fold; a chart's passing bars; a table's head; a section title's bar
+              "page": "#ffffff", "fold": "#dde5ef", "pass": "#1b2e4b", "head": "#1b2e4b", "headtext": "#ffffff", "secbar": "#2f6eba",
+              # the path of a run: its line runs from the colour set's pale step to navy, as the deck's career path does
+              "st0": "#94b5db", "st3": "#1b2e4b"},
     "dark": {"bg": "#111722", "ink": "#e8edf5", "muted": "#a3afc2", "box": "#18212f", "line": "#34435c", "arrow": "#6f7d95",
              "grid": "#1c2636", "gray": "#6f7c91", "blue": "#6fa3e8", "orange": "#e8834f", "red": "#ff8a8a",
-             "redsoft": "#7d3b3f", "gold": "#d4a72c", "hl": "rgba(242,199,68,.8)", "hlsoft": "rgba(242,199,68,.34)"},
+             "redsoft": "#7d3b3f", "gold": "#d4a72c", "hl": "rgba(242,199,68,.8)", "hlsoft": "rgba(242,199,68,.34)",
+             "panel": "#14233a", "prule": "#394659", "ptext": "#ffffff", "pmuted": "#99a6bb", "hlpale": "rgba(242,199,68,.3)",
+             "barpc": "#2a4a78", "barai": "#b3400a", "barev": "#f2c744", "barstop": "#c8102e", "bartext": "#ffffff", "evtext": "#1b2e4b",
+             "page": "#18212f", "fold": "#2a3547", "pass": "#7d9cc7", "head": "#2a4a78", "headtext": "#ffffff", "secbar": "#6fa3e8",
+             "st0": "#3a5378", "st3": "#9cbbe6"},
 }
+
+
+def mix(a: str, b: str, t: float) -> str:
+    """A colour between two hex colours: t 0 is a, 1 is b."""
+    pa, pb = [int(a[i:i + 2], 16) for i in (1, 3, 5)], [int(b[i:i + 2], 16) for i in (1, 3, 5)]  # their channels
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(pa, pb))  # the same step on each channel
+
+
+for _t in THEMES.values():  # the two stations between the ends of the path
+    _t["st1"], _t["st2"] = mix(_t["st0"], _t["st3"], 1 / 3), mix(_t["st0"], _t["st3"], 2 / 3)
+
+BAR = {"blue": "barpc", "orange": "barai", "gold": "barev", "red": "barstop"}  # a meaning colour to its title bar
 
 
 # measuring text
@@ -129,34 +159,75 @@ class Fig:
                                         family=MONO if mono else family, box=box)))
         return w
 
-    def hl(self, x, y, w, h=15):
+    def hl(self, x, y, w, h=15, fill="hl"):
         """The highlight under a number or a word: a straight band, as the resume prints its result phrases."""
-        self.items.append(("hl", dict(x=x, y=y, w=w, h=h)))
+        self.items.append(("hl", dict(x=x, y=y, w=w, h=h, fill=fill)))
+
+    def raw(self, svg: str):
+        """SVG as written, with {name} for a colour of the theme (the logo, a gradient)."""
+        self.items.append(("raw", dict(s=svg)))
 
     # composite parts
-    def box(self, x, y, w, h, title, lines=(), color=None, size=15, sub=12.5, mono_title=False, wrap_lines=True, hl_title=False):
-        """A rounded box with a bold title and gray lines under it, centred as a block. color names a meaning colour
-        for a 2 px border; without it the border is the thin gray line. Returns the box's edges as a dict."""
-        self.rect(x, y, w, h, fill="box", stroke=color or "line", sw=2 if color else 1, rx=4)
-        inner = (x + 14, x + w - 14)  # the text's room inside the box
-        body = []  # the gray lines, wrapped to the box
-        for ln in lines:
-            body += wrap(ln, sub, inner[1] - inner[0]) if wrap_lines else [ln]
+    def _stack(self, x, y, w, h, title, body, size, sub, mono_title, hl_title, inner):
+        """A title and gray lines centred as a block in a room; stops when the block does not fit its height."""
         gap1, gap = size * 1.27, sub * 1.4  # title to first line; line to line
         block = size * 0.72 + (gap1 + (len(body) - 1) * gap + sub * 0.22 if body else 0)  # cap of the title to the last line's foot
         ty = y + (h - block) / 2 + size * 0.72  # the title's baseline
         if hl_title:  # the title sits on the highlighter: it is evidence
-            self.hl(x + 12, ty - size * 0.22, width(title, size, 600, mono_title) / SPARE + 6, size * 0.42)
-        self.text(x + 14, ty, title, size=size, weight=600, fill="ink", box=inner, mono=mono_title)
+            self.hl(x + 10, ty - size * 0.22, width(title, size, 600, mono_title) / SPARE + 6, size * 0.42)
+        self.text(inner[0], ty, title, size=size, weight=600, fill="ink", box=inner, mono=mono_title)
         for i, ln in enumerate(body):  # the gray lines under it
-            self.text(x + 14, ty + gap1 + i * gap, ln, size=sub, fill="muted", box=inner)
-        if ty - size * 0.8 < y + 4 or (ty + gap1 + (len(body) - 1) * gap if body else ty) + 4 > y + h:  # the block must fit the box's height
+            self.text(inner[0], ty + gap1 + i * gap, ln, size=sub, fill="muted", box=inner)
+        if ty - size * 0.8 < y + 4 or (ty + gap1 + (len(body) - 1) * gap if body else ty) + 4 > y + h:  # the block must fit the room's height
             raise ValueError(f"box '{title}' is too short for its {len(body)} lines")
+
+    def box(self, x, y, w, h, title, lines=(), color=None, size=15, sub=12.5, mono_title=False, wrap_lines=True, hl_title=False):
+        """A step, as the resume prints a selected project: its title on a bar that carries the meaning colour (navy: stays
+        on your PC, orange: sent to the AI backend, amber: the evidence, red: stopped by a check) over the pale band with
+        gray lines. Without a meaning colour it is the band alone with a navy title, as the resume's overview cards.
+        Returns the box's edges as a dict."""
+        inner = (x + 12, x + w - 12)  # the text's room inside the box
+        body = []  # the gray lines, wrapped to the box
+        for ln in lines:
+            body += wrap(ln, sub, inner[1] - inner[0]) if wrap_lines else [ln]
+        self.rect(x, y, w, h, fill="box", stroke=None, rx=2)  # the band, with the documents' nearly square corners
+        if color:  # a card with a title bar
+            bar = round(size * 1.75)  # the bar's height: the title with room above and below
+            self.rect(x, y, w, bar, fill=BAR[color], stroke=None, rx=2)  # the bar, in the meaning colour
+            tsize = size - 1  # the title a step smaller, so the bar stays slim
+            self.text(inner[0], y + bar / 2 + tsize * 0.36, title, size=tsize, weight=600, fill="evtext" if color == "gold" else "bartext",
+                      box=inner, mono=mono_title)  # white on the bar, navy on amber
+            if body:  # the lines from the top of the band, as the resume's cards start under their head
+                gap = sub * 1.4  # line to line
+                by = y + bar + 12 + sub * 0.72  # the first line's baseline
+                for i, ln in enumerate(body):
+                    self.text(inner[0], by + i * gap, ln, size=sub, fill="muted", box=inner)
+                if by - sub * 0.72 < y + bar + 4 or by + (len(body) - 1) * gap + sub * 0.25 > y + h - 3:  # the lines must fit under the bar
+                    raise ValueError(f"box '{title}' is too short for its {len(body)} lines under the bar")
+        else:  # the band alone, the title in navy
+            self._stack(x, y, w, h, title, body, size, sub, mono_title, hl_title, inner)
         return {"x": x, "y": y, "w": w, "h": h, "l": x, "r": x + w, "t": y, "b": y + h, "cx": x + w / 2, "cy": y + h / 2}
+
+    def doc(self, x, y, w, h, title, lines=(), size=14, sub=12, mono_title=False):
+        """A finished document: a page with a thin rule and a folded corner, its name in navy and what it holds in gray."""
+        fold = 12  # the folded corner's size
+        self.path(f"M{x:.1f},{y:.1f} H{x + w - fold:.1f} L{x + w:.1f},{y + fold:.1f} V{y + h:.1f} H{x:.1f} Z", stroke="line", sw=1, fill="page")  # the page
+        self.path(f"M{x + w - fold:.1f},{y:.1f} V{y + fold:.1f} H{x + w:.1f} Z", stroke="line", sw=1, fill="fold", extra='stroke-linejoin="round"')  # its fold
+        inner = (x + 12, x + w - 14)  # the text's room on the page
+        body = [ln2 for ln in lines for ln2 in wrap(ln, sub, inner[1] - inner[0])]  # what it holds, wrapped
+        self._stack(x, y, w, h, title, body, size, sub, mono_title, False, inner)
+        return {"x": x, "y": y, "w": w, "h": h, "l": x, "r": x + w, "t": y, "b": y + h, "cx": x + w / 2, "cy": y + h / 2}
+
+    def section(self, x, y, title, right, size=19):
+        """A chart's title as the resume sets its section titles: a short blue bar, the title in navy, a thin rule under it."""
+        self.rect(x, y - size * 0.86, 4, size * 1.06, fill="secbar", stroke=None, rx=0)  # the bar beside the title
+        self.text(x + 14, y, title, size=size, weight=700, fill="ink", box=(x + 14, right))  # the title
+        self.path(f"M{x},{y + 12.5} H{right}", stroke="line", sw=1)  # the rule under it, the section's width
 
     def arrow(self, pts, color="arrow", label=None, label_xy=None, head=True, dash=None, label_anchor="middle", label_box=None):
         """A connector through points, with a head at the last point and a short label. The line stops where the head
         starts, so the tip is sharp."""
+        color = "arrow" if color == "blue" else color  # staying on your PC is the default: only what leaves it, and a stop, are coloured
         (x1, y1), (x2, y2) = pts[-2], pts[-1]  # the last segment points the head
         ang = math.atan2(y2 - y1, x2 - x1)  # its direction
         L = 9 if head else 0  # head length
@@ -173,20 +244,25 @@ class Fig:
             for i, ln in enumerate(lines):
                 self.text(lx, ly + i * 13, ln, size=12, fill="muted", anchor=label_anchor, box=label_box)
 
-    def legend(self, x, y, entries, right=None):
-        """Swatches and words in one row: (colour name, words, 'box' or 'bar'). Returns the row's end."""
+    def legend(self, x, y, entries, right=None, end=None):
+        """Swatches and words in one row: (colour name, words, kind). kind 'box' is a card's title bar, 'hl' a stroke of the
+        highlighter, 'doc' a page, anything else a chart's dot, as the deck marks its series. With end, the row ends there.
+        Returns the row's end."""
+        sw = {"box": 30, "hl": 30, "doc": 22}  # a swatch and its gap, by kind; a dot takes 16
+        if end is not None:  # right-aligned: start where the row's measured width ends at `end`
+            x = end - sum(sw.get(k, 16) + width(words, 12) + 20 for _, words, k in entries) + 20
         for color, words, kind in entries:
-            if kind == "box":  # a small box with the meaning border, as the diagrams draw it
-                self.rect(x, y, 22, 10, fill="box", stroke=color, sw=2, rx=3)
-                sw = 30
+            if kind == "box":  # a card's title bar
+                self.rect(x, y, 22, 10, fill=BAR.get(color, color), stroke=None, rx=2)
             elif kind == "hl":  # a stroke of the highlighter
                 self.hl(x, y + 1, 22, 9)
-                sw = 30
-            else:  # a filled bar swatch, as the charts draw it
-                self.rect(x, y - 1, 12, 12, fill=color, stroke=None, rx=3)
-                sw = 18
-            w = self.text(x + sw, y + 9, words, size=12, fill="muted", box=(x + sw, right or self.w))
-            x += sw + w + 20  # the next entry
+            elif kind == "doc":  # a small page
+                self.path(f"M{x},{y - 2} H{x + 8} L{x + 12},{y + 2} V{y + 12} H{x} Z", stroke="line", sw=1, fill="page")
+            else:  # a series of a chart
+                self.path(f"M{x},{y + 4.5} a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0", stroke=None, fill=color)
+            gap = sw.get(kind, 16)  # where its words start
+            w = self.text(x + gap, y + 9, words, size=12, fill="muted", box=(x + gap, right or end or self.w))
+            x += gap + w + 20  # the next entry
         return x
 
     # writing the SVG
@@ -211,7 +287,9 @@ class Fig:
                 stroke = f' stroke="{col(a["stroke"])}" stroke-width="{a["sw"]:g}"' if a["stroke"] else ""
                 out.append(f'<path d="{a["d"]}" fill="{col(a["fill"])}"{stroke}{dash}{(" " + a["extra"]) if a["extra"] else ""}/>')
             elif kind == "hl":  # the highlight: straight and nearly square, as on the printed resume
-                out.append(f'<rect x="{a["x"]:.1f}" y="{a["y"]:.1f}" width="{a["w"]:.1f}" height="{a["h"]:.1f}" rx="1.5" fill="{T["hl"]}"/>')
+                out.append(f'<rect x="{a["x"]:.1f}" y="{a["y"]:.1f}" width="{a["w"]:.1f}" height="{a["h"]:.1f}" rx="1.5" fill="{col(a["fill"])}"/>')
+            elif kind == "raw":  # SVG as written, its {colour} names filled in for this theme
+                out.append(re.sub(r"\{(\w+)\}", lambda m: T.get(m.group(1), m.group(0)), a["s"]))
             elif kind == "text":
                 fam = "" if a["family"] == SANS else f' font-family="{escape(a["family"], quote=True)}"'  # the root's family is the default
                 weight = f' font-weight="{a["weight"]}"' if a["weight"] != 400 else ""
@@ -234,7 +312,7 @@ class Fig:
 
 # the diagrams (no data)
 
-LEGEND_PC = ("blue", "stays on your PC", "box")  # the legend entries the diagrams share
+LEGEND_PC = ("blue", "stays on your PC", "box")  # the legend entries the diagrams share: a title bar of each meaning
 LEGEND_AI = ("orange", "sent to the AI backend", "box")
 LEGEND_EV = ("gold", "the evidence", "box")
 LEGEND_STOP = ("red", "stopped by a check", "box")
@@ -253,18 +331,18 @@ def diagram_pieces() -> Fig:
     f.box(530, 120, 170, 112, "AI backend", ["the one you choose: Claude Code, Codex or a local model"], color="orange")
     outs = [("Resume", "Korean, English"), ("Portfolio deck", "16:9 slides"), ("Cover letter", "one page"), ("Interview kit", "questions, scripts")]
     for i, (t, s) in enumerate(outs):  # the four documents, stacked on the right
-        f.box(770, 18 + i * 78, 130, 66, t, [s], size=14, sub=12)
+        f.doc(770, 18 + i * 78, 130, 66, t, [s], size=14, sub=12)  # a page each
     f.arrow([(170.5, 64), (249, 64)], color="blue", label="your files", label_xy=(210, 56), label_box=(173, 247))
     f.arrow([(170.5, 250), (249, 250)], color="blue", label="your edits", label_xy=(210, 242), label_box=(173, 247))
     f.arrow([(249.5, 292), (171.5, 292)], color="blue", label=["evidence of", "a sentence"], label_xy=(210, 309), label_box=(173, 247))
     f.arrow([(450.5, 152), (529, 152)], color="orange", label=["file text,", "evidence,", "the posting"], label_xy=(490, 113), label_box=(453, 527))
     f.arrow([(529.5, 200), (451.5, 200)], color="orange", label=["drafts", "citing it"], label_xy=(490, 217), label_box=(453, 527))
-    f.path("M450.5,51 H745 V285", stroke="blue", sw=1.6, extra='stroke-linejoin="round"')  # the trunk the four branches leave from
+    f.path("M450.5,51 H745 V285", stroke="arrow", sw=1.6, extra='stroke-linejoin="round"')  # the trunk the four branches leave from
     for i in range(4):  # the trunk to each document
         y = 18 + i * 78 + 33
         f.arrow([(745, y), (769, y)], color="blue")
     f.text(598, 43, "checked documents", size=12, anchor="middle", box=(455, 740))
-    f.legend(0, 368, [LEGEND_PC, LEGEND_AI])
+    f.legend(0, 368, [LEGEND_PC, LEGEND_AI], end=900)  # at the right, under the documents
     return f
 
 
@@ -282,7 +360,7 @@ def diagram_sentence() -> Fig:
     f.box(480, 162, 180, 64, "Stopped", ["one rewrite, else dropped"], color="red", size=14, sub=12)
     f.box(720, 270, 180, 92, "Render", ["DOCX and PDF from one layout"])
     f.box(480, 270, 180, 92, "Layout checks", ["page fill, line ends, overflow"])
-    f.box(240, 270, 180, 92, "Export", ["the PDF and DOCX you send"], color="blue")
+    f.doc(240, 270, 180, 92, "Export", ["the PDF and DOCX you send"], size=15, sub=12.5)  # the document that goes out
     f.arrow([(180.5, 70), (239, 70)], color="orange", label="sent", label_xy=(210, 62), label_box=(183, 237))
     f.arrow([(420.5, 70), (479, 70)], color="arrow", label="draft", label_xy=(450, 62), label_box=(423, 477))
     f.arrow([(660.5, 70), (719, 70)], color="arrow", label="passes", label_xy=(690, 62), label_box=(663, 717))
@@ -291,10 +369,9 @@ def diagram_sentence() -> Fig:
     f.arrow([(479.5, 316), (421, 316)], color="arrow", label="passes", label_xy=(450, 308), label_box=(423, 477))
     f.arrow([(570, 122.5), (570, 161)], color="red", label="fails", label_xy=(578, 146), label_anchor="start", label_box=(578, 660))
     f.arrow([(479.5, 194), (330, 194), (330, 123)], color="red", label="rewrite", label_xy=(338, 186), label_anchor="start", label_box=(338, 476))
-    f.legend(0, 270, [LEGEND_EV], right=200)  # the legend in the empty corner, one entry a line
-    f.legend(0, 292, [LEGEND_AI], right=200)
-    f.legend(0, 314, [LEGEND_STOP], right=200)
-    f.legend(0, 336, [LEGEND_PC], right=200)
+    f.legend(0, 282, [LEGEND_EV], right=200)  # the legend in the empty corner, one entry a line
+    f.legend(0, 304, [LEGEND_AI], right=200)
+    f.legend(0, 326, [LEGEND_STOP], right=200)
     return f
 
 
@@ -317,7 +394,7 @@ def diagram_interview() -> Fig:
     f.box(480, 204, 196, 140, "Audits", ["posting coverage: strong, weak or none", "consistency with what you sent"])
     f.box(736, 8, 164, 100, "Search view", ["a scene by keyword, on your PC"], color="blue", size=14, sub=12)
     f.box(736, 126, 164, 100, "Practice", ["timer, your voice, feedback on your facts"], size=14, sub=12)
-    f.box(736, 244, 164, 100, "Cue cards", ["one scene per card, to print"], size=14, sub=12)
+    f.doc(736, 244, 164, 100, "Cue cards", ["one scene per card, to print"], size=14, sub=12)  # printed pages
     for i in range(4):  # each input into the map
         y = 8 + i * 88 + 36
         f.arrow([(170.5, y), (229, y)], color="blue")
@@ -327,7 +404,7 @@ def diagram_interview() -> Fig:
     f.arrow([(676.5, 58), (735, 58)], color="blue")
     f.arrow([(676.5, 124), (706, 124), (706, 176), (735, 176)], color="arrow")
     f.arrow([(676.5, 150), (690, 150), (690, 294), (735, 294)], color="arrow")
-    f.legend(0, 372, [LEGEND_PC, LEGEND_AI, LEGEND_EV])
+    f.legend(0, 372, [LEGEND_PC, LEGEND_AI, LEGEND_EV], end=900)  # at the right
     return f
 
 
@@ -349,21 +426,22 @@ def diagram_ways() -> Fig:
     cw, gap = 210, 20  # column width and the space between columns
     for c, (title, code, parts) in enumerate(cols):
         x = c * (cw + gap)  # the column's left edge
-        f.text(x, 20, title, size=16, weight=600, fill="ink", box=(x, x + cw))
-        f.text(x, 42, code, size=12.5, fill="muted", mono=True, box=(x, x + cw))
+        f.path(f"M{x},1 H{x + cw}", stroke="ink", sw=2)  # the column's rule, as the deck's focus columns
+        f.text(x, 24, title, size=16, weight=700, fill="ink", box=(x, x + cw))
+        f.text(x, 44, code, size=12.5, fill="muted", mono=True, box=(x, x + cw))
         for i, (t, s) in enumerate(parts):  # the parts of this way, top to bottom
             y = 62 + i * 92  # each part's top
             color = "orange" if t == "AI backend" else ("blue" if i == 0 else None)  # the AI backend is the one part that may leave the PC
             f.box(x + 26, y, cw - 26, 80, t, [s], size=14, sub=12.5, color=color, mono_title=(t == "offerowl"))
             f.arrow([(x + 6, y + 40), (x + 25, y + 40)], color="arrow")
         f.path(f"M{x + 6},54 V{62 + 3 * 92 + 40}", stroke="arrow", sw=1.6)  # the spine the parts hang from
-    f.legend(0, 434, [("blue", "on your PC (or your server)", "box"), LEGEND_AI])
+    f.legend(0, 434, [("blue", "on your PC (or your server)", "box"), LEGEND_AI], end=900)  # at the right
     return f
 
 
 def diagram_modules() -> Fig:
     """The code as it is laid out today, grouped by the part of the pipeline each file serves."""
-    f = Fig(900, 616, "The modules. The desktop app starts the panel's server, which serves the page and Offerowl's one HTTP API; "
+    f = Fig(900, 608, "The modules. The desktop app starts the panel's server, which serves the page and Offerowl's one HTTP API; "
                       "the page only calls the API. The API and the offerowl command call the engine in src: ingest reads files "
                       "into fact candidates; the writing modules call the one AI backend through llm.py; the renderers typeset the "
                       "resume, the deck and the cover letter; the checks hold every sentence and page to its evidence and layout; "
@@ -377,27 +455,29 @@ def diagram_modules() -> Fig:
     for x in (108, 336, 564, 792):  # into each group of the engine
         f.arrow([(x, 96), (x, 119)], color="arrow")
     f.text(450, 90, "call the engine in src/", size=12, anchor="middle", box=(340, 560))
-    groups = [("INGEST", 0, ["ingest.py", "review.py", "probe_extract.py", "ocr_selfcheck.py"],
+    groups = [("Reading files", 0, ["ingest.py", "review.py", "probe_extract.py", "ocr_selfcheck.py"],
                ["files to fact candidates", "merge the facts you keep", "deck measurements", "scanned pages"]),
-              ("WRITE", 228, ["llm.py", "write_resume.py", "cover.py", "draft.py"],
+              ("Writing", 228, ["llm.py", "write_resume.py", "cover.py", "draft.py"],
                ["the one door to the AI", "resume parts", "cover letters", "fit, translation, figures"]),
-              ("RENDER", 456, ["layout.js", "resume_form.js", "deck_slides.js", "render_html/"],
+              ("Typesetting", 456, ["layout.js", "resume_form.js", "deck_slides.js", "render_html/"],
                ["resume and letter DOCX", "the resume's parts", "the 16:9 deck", "typeset with your browser"]),
-              ("CHECK", 684, ["factcheck.py", "check_documents.py", "check_render.py", "style/"],
+              ("Checking", 684, ["factcheck.py", "check_documents.py", "check_render.py", "style/"],
                ["numbers, names, claims", "resume and deck checks", "layout of the pages", "style packs"])]
     for name, x, files, notes in groups:  # four groups of the engine, side by side
-        f.rect(x, 120, 216, 330, fill=None, stroke="line", sw=1.5, rx=14, dash="5 5")
-        f.text(x + 14, 438, name, size=11, weight=600, fill="muted", box=(x + 14, x + 202))
+        f.path(f"M{x},120 H{x + 216}", stroke="ink", sw=2)  # the group's rule, as the deck's focus columns
+        f.text(x, 142, name, size=14, weight=700, fill="ink", box=(x, x + 216))  # its name, in words
         for i, (fn, note) in enumerate(zip(files, notes)):
             color = "orange" if fn == "llm.py" else "red" if fn == "factcheck.py" else None  # the door to the AI and the fact rules
-            f.box(x + 12, 132 + i * 72, 192, 62, fn, [note], size=13.5, sub=12.5, color=color, mono_title=True)
-    f.rect(0, 478, 544, 104, fill=None, stroke="line", sw=1.5, rx=14, dash="5 5")
-    f.text(14, 570, "INTERVIEW KIT, src/interview/", size=11, weight=600, fill="muted", box=(14, 530))
+            f.box(x, 154 + i * 72, 216, 62, fn, [note], size=13.5, sub=12.5, color=color, mono_title=True)
+    f.path("M0,478 H544", stroke="ink", sw=2)  # the interview kit's rule
+    f.text(0, 500, "Interview kit, src/interview/", size=14, weight=700, fill="ink", box=(0, 544))
     for i, (t, sub) in enumerate([("plan.py", "question map"), ("draft.py", "scenes"), ("audit.py", "audits"), ("server.py", "search, practice")]):
-        f.box(12 + i * 132, 490, 124, 62, t, [sub], size=13.5, sub=12.5, mono_title=True)
-    f.box(556, 478, 166, 104, "decide/", ["typed decisions: rules, the agent, small models"], size=13.5, sub=12.5, mono_title=True)
-    f.box(734, 478, 166, 104, "core/schema", ["the profile, job and document shapes"], size=13.5, sub=12.5, mono_title=True)
-    f.legend(0, 604, [LEGEND_AI, LEGEND_STOP])  # llm.py sends to the AI backend; factcheck.py holds the rules that stop a text
+        f.box(i * 140, 512, 124, 62, t, [sub], size=13.5, sub=12.5, mono_title=True)
+    f.path("M568,478 H900", stroke="ink", sw=2)  # the shared parts' rule, level with the kit's
+    f.text(568, 500, "Decisions and shapes", size=14, weight=700, fill="ink", box=(568, 900))
+    f.box(568, 512, 160, 62, "decide/", ["rules, the agent, small models"], size=13.5, sub=12.5, mono_title=True)
+    f.box(740, 512, 160, 62, "core/schema", ["profile, job and documents"], size=13.5, sub=12.5, mono_title=True)
+    f.legend(0, 596, [LEGEND_AI, LEGEND_STOP], end=900)  # llm.py sends to the AI backend; factcheck.py holds the rules that stop a text
     return f
 
 
@@ -466,28 +546,88 @@ def load(name: str) -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def stats() -> Fig:
-    """Four measured numbers on the highlighter."""
+LOGO = HERE / "logo-dark.svg"  # the lockup: the mark and the outlined wordmark, drawn once (docs/VISUALS.md)
+
+
+def lockup(f: Fig, x: float, y: float, height: float) -> float:
+    """The mark and the wordmark on the name panel, the wordmark white, as one group scaled to a height. Returns its width."""
+    svg = LOGO.read_text(encoding="utf-8")  # the lockup as drawn
+    vb = [float(v) for v in re.search(r'viewBox="([^"]+)"', svg).group(1).split()]  # its drawing area
+    mark = re.search(r"<g [^>]*>.*?</g>", svg, re.S).group(0)  # the envelope with its eyes
+    word = re.search(r"<path [^>]*/>", svg[svg.index(mark) + len(mark):]).group(0)  # the wordmark, outlined
+    word = re.sub(r'fill="[^"]*"', 'fill="{ptext}"', word)  # in the panel's text colour
+    k = height / vb[3]  # the scale to the height asked for
+    f.raw(f'<g transform="translate({x:.1f} {y:.1f}) scale({k:.4f})">{mark}{word}</g>')
+    return vb[2] * k
+
+
+def cover() -> Fig:
+    """The README's first picture, in the look of the cover of the deck Offerowl makes: the name panel with the lockup and
+    four measured proof tiles, the contact panel with where it runs, the headline and its line on the highlighter, and a
+    run drawn as the deck draws a career path, its stations pale to navy."""
     B, E, D, R = load("build"), load("evidence"), load("drafts"), load("firstrun")  # the measured parts
-    drafted = sum(t["drafted"] for t in D["tasks"])  # every drafted text, scenes once each
-    share = round(100 * E["with_evidence"] / E["printed"])  # printed sentences that cite evidence
-    cols = [(str(B["kinds"]), "documents from one profile", ["resume, deck, cover letter,", f"interview kit: {B['seconds']:.0f} s to typeset"]),
-            (f"{share}%", "sentences with evidence", [f"{E['with_evidence']} of {E['printed']} printed; the", f"other {E['printed'] - E['with_evidence']} frame the letter"]),
-            (str(D["stopped"]), "texts the check stopped", [f"of {drafted} drafted: a name or", "number the evidence lacks"]),
-            (f"{R['median']:.0f} s", "from one file to the PDFs", [f"{R['files']} files on the Desktop after", "one drop, with no AI"])]
-    label = "; ".join(f"{n} {l}" for n, l, _ in cols)  # the strip's accessible name
-    f = Fig(900, 150, label, pad=0)
-    for c, (n, head, lines) in enumerate(cols):
-        x = c * 225 + (0 if c == 0 else 20)  # the first column starts at the edge, the others after their rule
-        right = (c + 1) * 225 - 12  # the column's room
-        nw = width(n, 40, 700) / SPARE  # the number's own width, for the band under it
-        f.hl(x - 2, 46, nw + 4)
-        f.text(x, 58, n, size=40, weight=700, fill="ink", family=DISPLAY, box=(x - 2, right))
-        f.text(x, 92, head, size=13, weight=600, fill="ink", box=(x - 2, right))
-        for i, ln in enumerate(lines):
-            f.text(x, 114 + i * 18, ln, size=12.5, fill="muted", box=(x - 2, right))
-        if c:  # a rule between columns
-            f.path(f"M{c * 225},8 V142", stroke="line", sw=1)
+    W, PW, PH = 900, 540, 214  # the picture's width; the name panel's width and the panels' height, in the cover's proportions
+    gone = sum(t.get("dropped", 0) for t in D["tasks"])  # texts still failing after their rewrite
+    tiles = [(f"{B['kinds']} documents", ["from one profile, in", "Korean and English"]),  # the proof tiles: a value and its note
+             (f"{E['with_evidence']} of {E['printed']}", ["printed sentences", "cite their evidence"]),
+             (f"{D['stopped']} stopped", ["by the fact check", "and written again"] if not gone else ["by the fact check;", f"{gone} of them dropped"]),
+             (f"{R['median']:.0f} seconds", ["from one file to the", "PDFs, with no AI"])]
+    rows = [("Runs on", "Windows, macOS, Linux"), ("Also as", "Docker, Helm, pip"), ("Writes with", "Claude Code, Codex, local"),
+            ("Documents in", "Korean, English"), ("License", "MIT")]  # the contact panel: where it runs, as a person's details
+    stations = [("Read", "Your files", "Old resumes, notes, slides", "PDF, Word, PowerPoint, photos", "Nothing to fill in"),  # the path of a run
+                ("Keep", "Your facts", "Each with its file's words", "In a folder on your PC", "Checked against the source"),
+                ("Write", "Your documents", "By the agent you already use", "Then typeset and checked", "Each sentence cites a fact"),
+                ("Send", "Your Desktop", "PDFs, and Word when asked", "Byte for byte as checked", "Only what passed")]
+    head = "Put in the files you already have. Get the application back."  # the headline
+    lede = ["Old resumes, portfolios and notes go in. A resume, a portfolio deck, a cover letter and interview scripts come out,",
+            "every sentence checked against your files."]  # its line; the second sits on the highlighter
+    H = 478  # the picture's height
+    f = Fig(W, H, "", pad=1)
+    f.rect(0, 0, W, H, fill="bg", stroke="line", sw=1, rx=6)  # the slide
+    f.path(f"M0,6 Q0,0 6,0 H{PW} V{PH} H0 Z", stroke=None, fill="panel")  # the name panel, its outer corner rounded with the slide
+    f.path(f"M{PW},0 H{W - 6} Q{W},0 {W},6 V{PH} H{PW} Z", stroke=None, fill="box")  # the contact panel
+    lockup(f, 30, 26, 46)  # the mark and the wordmark, where the deck sets a name
+    f.text(32, 104, "Your application, from the files you already have", size=14.5, weight=600, fill="ptext", box=(32, PW - 32))  # the line under the name
+    f.path(f"M32,122 H{PW - 32}", stroke="prule", sw=1)  # the rule over the tiles
+    tw = (PW - 64) / 4  # a tile's width
+    for i, (value, note) in enumerate(tiles):  # the proof tiles, as the deck's cover sets them
+        x = 32 + i * tw + (10 if i else 0)  # the first starts at the edge, the others after their rule
+        if i:  # a rule between tiles
+            f.path(f"M{32 + i * tw:.1f},138 V196", stroke="prule", sw=1)
+        f.text(x, 154, value, size=15.5, weight=700, fill="ptext", box=(x, 32 + (i + 1) * tw - 4))
+        for j, ln in enumerate(note):
+            f.text(x, 174 + j * 16, ln, size=11, fill="pmuted", box=(x, 32 + (i + 1) * tw - 4))
+    gap = 25  # one contact row to the next
+    top = (PH - gap * (len(rows) - 1)) / 2 + 4  # the rows centred in the panel
+    for i, (k, v) in enumerate(rows):  # a bold label and its value, as the deck lists phone, mail and links
+        f.text(PW + 30, top + i * gap, k, size=12.5, weight=700, fill="ink", box=(PW + 30, PW + 124))
+        f.text(PW + 128, top + i * gap, v, size=12.5, fill="ink", box=(PW + 128, W - 20))
+    f.text(32, 256, head, size=22, weight=700, fill="ink", box=(32, W - 32))  # the headline
+    f.text(32, 285, lede[0], size=13.5, fill="muted", box=(32, W - 32))  # its line
+    lw = width(lede[1][:-1], 13.5) / SPARE  # the highlighted words' own width (the full stop stays off the band)
+    f.hl(31, 291, lw + 3, 18, fill="hlpale")  # the band behind them, as the deck's highlighter
+    f.text(32, 305, lede[1], size=13.5, fill="ink", box=(32, W - 32))  # the words, darker on the band
+    n = len(stations)  # the path's stations
+    cw = (W - 64) / n  # a station's column
+    cx = [32 + cw * (i + 0.5) for i in range(n)]  # each station's centre
+    f.raw(f'<defs><linearGradient id="run" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="{{st0}}"/>'
+          f'<stop offset="1" stop-color="{{st3}}"/></linearGradient></defs>'
+          f'<rect x="{cx[0]:.1f}" y="364.5" width="{cx[-1] - cx[0]:.1f}" height="3" rx="1.5" fill="url(#run)"/>')  # the line, pale to navy
+    for i, (phase, name, title, line, key) in enumerate(stations):  # each station, as the deck draws a role on its path
+        room = (cx[i] - cw / 2 + 6, cx[i] + cw / 2 - 6)  # the column's room
+        f.text(cx[i], 350, phase, size=12.5, weight=700, fill="blue", anchor="middle", box=room)
+        f.path(f"M{cx[i] - 8:.1f},366 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0", stroke=None, fill=f"st{i}")  # its dot, darker along the path
+        nw = width(name, 15, 700)  # the name's width, with its number before it
+        x0 = cx[i] - (nw + 26) / 2  # the number and the name centred together
+        f.path(f"M{x0:.1f},393 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0", stroke=None, fill="barev")  # the number on amber, as Make numbers its columns
+        f.text(x0 + 9, 397, str(i + 1), size=11.5, weight=700, fill="evtext", anchor="middle", box=(x0, x0 + 18))
+        f.text(x0 + 26, 398.5, name, size=15, weight=700, fill="ink", box=room)
+        f.text(cx[i], 421, title, size=12.5, fill="blue", anchor="middle", box=room)
+        f.text(cx[i], 439, line, size=12.5, fill="muted", anchor="middle", box=room)
+        f.text(cx[i], 457, key, size=12.5, weight=700, fill="ink", anchor="middle", box=room)
+    f.label = ("offerowl. Your application, from the files you already have. " + "; ".join(f"{v} {' '.join(n)}" for v, n in tiles) + ". "
+               + "; ".join(f"{k}: {v}" for k, v in rows) + f". {head} {' '.join(lede)} A run in four steps: "
+               + "; ".join(f"{i + 1}, {p.lower()}: {nm}, {t.lower()}, {ln.lower()}, {k.lower()}" for i, (p, nm, t, ln, k) in enumerate(stations)))
     return f
 
 
@@ -508,27 +648,27 @@ def chart_factcheck() -> Fig:
     """Per task: texts drafted, passed as written, and stopped (rewritten or dropped); and why the stopped ones were stopped."""
     D = load("drafts")
     T = {t["task"]: t for t in D["tasks"]}  # the tasks by name
-    f = Fig(860, 392, "", pad=0, bg=True)
-    f.text(24, 38, "The fact check stops what the evidence does not hold", size=20, weight=700, fill="ink", box=(24, 836))
+    f = Fig(860, 404, "", pad=0, bg=True)
+    f.section(24, 40, "The fact check stops what the evidence does not hold", 836)  # the resume's section title
     dates = sorted({t.get('recorded') for t in D['tapes'].values() if t.get('recorded')})  # the tapes may have been recorded on different days
     when = dates[0] if len(dates) == 1 else ', '.join(dates[:-1]) + ' and ' + dates[-1]  # each day once
     sub = (f"Drafts for the fictional example, written by the AI backend on {when} and replayed by tools/measure.py. "
            f"A text is a sentence, a title or a card line; a scene counts once.")
     for i, ln in enumerate(wrap(sub, 13.5, 812)):
-        f.text(24, 62 + i * 19, ln, size=13.5, fill="muted", box=(24, 836))
+        f.text(24, 74 + i * 19, ln, size=13.5, fill="muted", box=(24, 836))
     rows = [("resume", "Resume"), ("cover", "Cover letter"), ("interview", "Interview")]
     x0, bw = 24, 400  # the bars' left edge and full width
-    f.text(x0, 120, "What happened to each drafted text", size=13, weight=600, fill="ink", box=(x0, x0 + bw))
+    f.text(x0, 132, "What happened to each drafted text", size=13, weight=600, fill="ink", box=(x0, x0 + bw))
     for i, (key, name) in enumerate(rows):
         t = T[key]  # this task's counts
-        y = 140 + i * 72  # the row's top
+        y = 152 + i * 72  # the row's top
         unit = "scenes" if t["unit"] == "scenes" else "sentences" if key == "cover" else "texts"  # what was counted
         f.text(x0, y + 12, f"{name}, {t['drafted']} {unit}", size=12.5, weight=600, fill="ink", box=(x0, x0 + bw))
         gone = t.get("dropped", 0)  # still failing after the rewrite
         fixed = t["stopped"] - gone  # rewritten from the same evidence and passed
         if t["kept"] + t["stopped"] != t["drafted"]:  # a bar longer than its row is a wrong number, not a wrong drawing
             raise SystemExit(f"chart-factcheck: {key}: {t['kept']} kept + {t['stopped']} stopped is not {t['drafted']} drafted")
-        parts = [p for p in [(t["kept"], "gray"), (fixed, "red"), (gone, "redsoft")] if p[0] > 0]  # parts at zero draw nothing
+        parts = [p for p in [(t["kept"], "pass"), (fixed, "red"), (gone, "redsoft")] if p[0] > 0]  # parts at zero draw nothing
         x = x0
         for j, (n, color) in enumerate(parts):
             w = bw * n / max(1, t["drafted"]) - (2 if j < len(parts) - 1 else 0)  # a 2 px gap between parts
@@ -537,18 +677,18 @@ def chart_factcheck() -> Fig:
         words = f"{t['kept']} passed as written, {fixed} stopped and rewritten, {gone} dropped" if t["stopped"] else f"{t['kept']} passed as written, none stopped"
         f.text(x0, y + 54, words, size=12, fill="muted", box=(x0, x0 + bw))
     X, XR = 488, 836  # the second panel's edges
-    f.text(X, 120, f"Why the {D['stopped']} were stopped", size=13, weight=600, fill="ink", box=(X, XR))
+    f.text(X, 132, f"Why the {D['stopped']} were stopped", size=13, weight=600, fill="ink", box=(X, XR))
     reasons = [("name", "a name the cited evidence lacks"), ("number", "a number the cited evidence lacks"),
                ("tool", "a tool the profile does not show"), ("claim", "a claim stronger than the evidence"), ("style", "wording the style pack bans")]
     counts = {k: sum(t["reasons"].get(k, 0) for t in D["tasks"]) for k, _ in reasons}  # over every task
     top = max(1, max(counts.values()))  # the longest bar
     for i, (k, words) in enumerate(reasons):
-        y = 140 + i * 44
+        y = 152 + i * 44
         f.text(X, y + 12, words, size=12.5, fill="ink", box=(X, XR - 40))
         f.text(XR, y + 12, str(counts[k]), size=12.5, weight=600, fill="ink", anchor="end", box=(XR - 40, XR))
         bar(f, X, y + 20, (XR - X) * counts[k] / top, 10, "red", left_round=True)  # nothing at zero
-    f.legend(24, 366, [("gray", "passed as written", "bar"), ("red", "stopped, then rewritten from the same evidence", "bar"),
-                       ("redsoft", "stopped and dropped", "bar")], right=836)
+    f.legend(24, 378, [("pass", "passed as written", "dot"), ("red", "stopped, then rewritten from the same evidence", "dot"),
+                       ("redsoft", "stopped and dropped", "dot")], right=836)
     f.label = (f"Texts drafted for the fictional example, by task. Resume: {T['resume']['drafted']} texts, {T['resume']['kept']} passed as written, "
                f"{T['resume']['stopped'] - T['resume'].get('dropped', 0)} stopped and rewritten from the same evidence, {T['resume'].get('dropped', 0)} dropped. Cover letter: "
                f"{T['cover']['drafted']} sentences, {T['cover']['stopped']} stopped. Interview scenes: {T['interview']['drafted']}, "
@@ -588,13 +728,18 @@ def chart_compare() -> Fig:
     table = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in text.splitlines() if ln.startswith("|")]  # its rows and cells
     heads, rows = table[0], {r[0]: r[1:] for r in table[2:]}  # the column names, and the rows by their first cell
     kinds = [re.sub(r"\s*\(.*\)", "", h) for h in heads[1:]]  # the kinds of tool, without the examples
-    x0, cw, top, rh = 330, 102, 104, 27  # where the first column starts, a column's width, the first row, a row's height
+    x0, cw, top, rh = 330, 102, 120, 27  # where the first column starts, a column's width, the first row, a row's height
     f = Fig(860, top + rh * len(COMPARE) + 46, "", pad=0, bg=True)
-    f.text(24, 38, "What each kind of tool covers", size=20, weight=700, fill="ink", box=(24, 836))
-    f.rect(x0, 54, cw, top - 54 + rh * len(COMPARE) - 4, fill="hlsoft", rx=8)  # the band over Offerowl's column
+    f.section(24, 40, "What each kind of tool covers", 836)  # the resume's section title
+    f.rect(24, 62, 812, 46, fill="head", stroke=None, rx=2)  # the table's head on navy, as the resume's tables
+    f.rect(x0, 108, cw, top - 108 + rh * len(COMPARE) - 4, fill="hlsoft", rx=0)  # the band down Offerowl's column
+    f.text(36, 90, "What it does", size=12, weight=600, fill="headtext", box=(36, x0 - 6))  # the rows' head
     for c, name in enumerate(kinds):  # the column heads
-        for i, ln in enumerate(wrap(name, 12, cw - 8)):  # at most two lines
-            f.text(x0 + cw * c + cw / 2, 72 + i * 15, ln, size=12, weight=700 if c == 0 else 600, fill="ink", anchor="middle", box=(x0 + cw * c, x0 + cw * (c + 1)))
+        lines = wrap(name, 12, cw - 8)  # one or two lines
+        y0 = 89 if len(lines) == 1 else 81  # the first baseline: one line in the head's middle, two around it
+        for i, ln in enumerate(lines):  # centred in the head
+            f.text(x0 + cw * c + cw / 2, y0 + i * 15, ln, size=12, weight=700 if c == 0 else 600,
+                   fill="headtext", anchor="middle", box=(x0 + cw * c, x0 + cw * (c + 1)))
     words = []  # the picture's text, for its alt
     for r, (title, short) in enumerate(COMPARE):  # each row
         cells = rows[title]  # the table's cells
@@ -632,27 +777,27 @@ def chart_compare() -> Fig:
 def chart_interview() -> Fig:
     """The example interview kit: search hit rate, cards without defects at three window sizes, the audit against the key."""
     I, D = load("interview"), load("drafts")
-    f = Fig(860, 300, "", pad=0, bg=True)
-    f.text(24, 38, "The example interview kit, measured", size=20, weight=700, fill="ink", box=(24, 836))
+    f = Fig(860, 312, "", pad=0, bg=True)
+    f.section(24, 40, "The example interview kit, measured", 836)  # the resume's section title
     sub = (f"The fictional kit in examples/interview: {I['scenes']} scenes and a map of {I['plan']['questions']} likely questions. "
            f"Search and cards measured in Chrome. The audits are scored against the kit's answer key; a flag is a line for you to read, and most flags are not findings.")
     for i, ln in enumerate(wrap(sub, 13.5, 812)):
-        f.text(24, 62 + i * 19, ln, size=13.5, fill="muted", box=(24, 836))
-    panels = [("Search finds the scene", [("first card", I["eval"]["top1"], I["eval"]["n"], "blue"), ("in the top three", I["eval"]["top3"], I["eval"]["n"], "blue")]),
-              ("Cards with no defects", [(f"{c['w']} x {c['h']}", c["cards"] - c["bad"], c["cards"], "blue") for c in I["cards"]]),
-              ("Audit against the answer key", [(f"rules alone, {I['key']['flags']} flags", I["key"]["found"], I["key"]["key"], "blue"),
+        f.text(24, 74 + i * 19, ln, size=13.5, fill="muted", box=(24, 836))
+    panels = [("Search finds the scene", [("first card", I["eval"]["top1"], I["eval"]["n"], "pass"), ("in the top three", I["eval"]["top3"], I["eval"]["n"], "pass")]),
+              ("Cards with no defects", [(f"{c['w']} x {c['h']}", c["cards"] - c["bad"], c["cards"], "pass") for c in I["cards"]]),
+              ("Audit against the answer key", [(f"rules alone, {I['key']['flags']} flags", I["key"]["found"], I["key"]["key"], "pass"),
                                              (f"with the AI pass, {D['audit']['flags']} flags", D["audit"]["found"], D["audit"]["key"], "orange")])]
     pw, gap = 254, 25  # panel width and the space between panels
     for p, (title, rows) in enumerate(panels):
         x = 24 + p * (pw + gap)
-        f.text(x, 118, title, size=13, weight=600, fill="ink", box=(x, x + pw))
+        f.text(x, 130, title, size=13, weight=600, fill="ink", box=(x, x + pw))
         for i, (name, n, of, color) in enumerate(rows):
-            y = 138 + i * 44
+            y = 150 + i * 44
             f.text(x, y + 12, name, size=12.5, fill="ink", box=(x, x + pw - 60))
             f.text(x + pw, y + 12, f"{n} of {of}", size=12.5, weight=600, fill="ink", anchor="end", box=(x + pw - 60, x + pw))
             f.rect(x, y + 20, pw, 10, fill="grid", stroke=None, rx=4)  # the track: the whole
             bar(f, x, y + 20, pw * n / max(1, of), 10, color, left_round=True)  # the part found
-    f.legend(24, 274, [("blue", "measured on your PC, no AI", "bar"), ("orange", "with the AI backend (recorded answers)", "bar")], right=836)
+    f.legend(24, 286, [("pass", "measured on your PC, no AI", "dot"), ("orange", "with the AI backend (recorded answers)", "dot")], right=836)
     f.label = (f"The example interview kit: search finds the right scene first {I['eval']['top1']} of {I['eval']['n']} times and in the top three "
                f"{I['eval']['top3']} of {I['eval']['n']}; cards with no defects " + ", ".join(f"{c['cards'] - c['bad']} of {c['cards']} at {c['w']} by {c['h']}" for c in I["cards"])
                + f"; the audit finds {I['key']['found']} of the answer key's {I['key']['key']} findings by rules alone, with {I['key']['flags']} lines flagged to read, and "
@@ -661,7 +806,7 @@ def chart_interview() -> Fig:
 
 
 PICTURES = {  # every picture this script draws, in the order of the README
-    "stats": stats, "chart-factcheck": chart_factcheck, "chart-interview": chart_interview, "chart-compare": chart_compare,
+    "cover": cover, "chart-factcheck": chart_factcheck, "chart-interview": chart_interview, "chart-compare": chart_compare,
     "diagram-pieces": diagram_pieces, "diagram-sentence": diagram_sentence, "diagram-interview": diagram_interview,
     "diagram-ways": diagram_ways, "diagram-modules": diagram_modules,
 }
