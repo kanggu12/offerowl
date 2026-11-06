@@ -12,7 +12,7 @@ What is there, and what comes next. Plans change, and this page follows them. To
 | Portfolio deck, 16:9, with a library of figures drawn from data | Works; two looks, six colour sets |
 | Cover letter from the posting's duties | Works |
 | Interview kit: question map, scripts, audits, search, practice, cue cards | Works |
-| Panel: first run, three panes, the resume written from your facts, evidence on click, editing on the canvas, job fit, tracker | Works; measured in 32 states at 3 window sizes, light and dark, Korean and English |
+| Panel: one run from dropped files to PDFs on the Desktop, the agent's panel, the resume written from your facts, evidence on click, editing on the canvas, job fit, tracker | Works; every state measured at 3 window sizes, light and dark, Korean and English |
 | Drafting with a fact check, claim strength and style packs | Works |
 | JSON Resume in and out | Works |
 | Ways to run: the app, a container, a Helm chart, a Python package | Works; the app needs no Docker |

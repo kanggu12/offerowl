@@ -59,7 +59,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | Path | Answer |
 |---|---|
 | `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1}` |
-| `/api/v1/state` | Everything the panel draws: settings, the agent card, materials, facts, details, problems, jobs with their fit summary and editions, the job in view, tasks, the first run's step, undo, due reminders |
+| `/api/v1/state` | Everything the panel draws: settings, the agent card and the day's calls (`agent_calls`), materials, facts, details, problems, jobs with their fit summary and editions, the job in view, tasks, the finished runs (`runs`), undo, due reminders |
 | `/api/v1/agent?refresh=1` | The agent card, read again |
 | `/api/v1/profile` | `{profile, problems, schema}`: the profile built from the kept facts, what stops a resume, and its schema problems |
 | `/api/v1/facts` | Every fact with its state (kept, dropped, to confirm), its quote and the name of its file |
@@ -82,10 +82,12 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 
 | Path | Body | What it does |
 |---|---|---|
+| `/api/v1/autopilot` | `{ids, paths, posting, url, theme, max_pages}` or `{again: job}` | One run from files to finished documents (task `autopilot`, apps/api/autopilot.py): the uploaded `ids` and the files under `paths`, read, kept, written, translated, typeset, and copied to the Desktop; with a posting, its job, the cover letter and ten interview scripts. A posting alone tailors the facts already kept. `again` makes one edition's PDFs once more. While a run goes, a new one waits for it (`queued: true`). Answers the files found, those skipped and an estimate of calls and minutes |
+| `/api/v1/autopilot/stop` | `{}` | Stops the run after the step in progress, and drops a run that was waiting |
 | `/api/v1/materials` | the raw file, with `X-File-Name` | Keeps a file in the workspace. Then read it with `/materials/read` |
 | `/api/v1/materials/read` | `{ids: [...]}` | Reads the files (task `ingest`). A profile file is read as it is; any other file goes to the agent |
 | `/api/v1/materials/remove` | `{id}` | Takes a file and its facts out (undoable) |
-| `/api/v1/example` | `{}` | Adds the fictional example person and reads it: the first run's "Try with an example person" |
+| `/api/v1/example` | `{}` | Adds the fictional example person and reads it: Make's "See an example person", which then keeps its facts |
 | `/api/v1/facts/decide` | `{cid, action: keep\|drop\|edit\|reset, fields}` | One fact kept, dropped, edited or put back |
 | `/api/v1/facts/keep-all` | `{}` | Keeps every fact still to confirm |
 | `/api/v1/facts/add` | `{kind, org, period, title, statement}` | A fact typed by the person |
@@ -115,7 +117,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/translate` | `{job}` | The English profile for English editions (task `translate`, needs the agent). When the job's resume draft holds English, only what the draft does not hold is translated, and the profile is marked partial |
 | `/api/v1/engine/setup` | `{}` | Installs the typesetting libraries (task `setup`, the one step that uses the network) |
 | `/api/v1/settings` | `{lang, theme, backend, agent, llm_url, llm_model}` | The settings. `backend` is `auto`, `claude-code`, `codex`, `openai-compat` or `none`. `agent` is the switch: `off`, or `on` to go back to the backend chosen before. `OFFEROWL_LLM`, `OFFEROWL_LLM_URL` and `OFFEROWL_LLM_MODEL`, set when Offerowl starts, win over saved settings until the menu changes them |
-| `/api/v1/onboarding` | `{step, done}` | Where the first run stands: `welcome`, `language`, `agent`, `files`, `preview`. `done: false` shows the tour again |
+| `/api/v1/onboarding` | `{step, done}` | A record of where a first look stands, kept with the workspace for older pages |
 | `/api/v1/agent/login` | `{}` | Starts the agent CLI's own sign-in, which opens the browser |
 | `/api/v1/agent/refresh` | `{}` | Reads the agent card again now |
 | `/api/v1/open` | `{what: workspace\|desktop}` | Shows a folder in the file manager. The folder's path never reaches the page |

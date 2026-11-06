@@ -35,7 +35,7 @@ sends it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-pieces-dark.svg">
-  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend the text of the files you add, the posting and the evidence of the part being written, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="docs/assets/diagram-pieces-light.svg">
+  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts their quotes back, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend the text of the files you add, the posting and the evidence of the part being written, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="docs/assets/diagram-pieces-light.svg">
 </picture>
 
 Every drafted sentence takes the same path, and most contributions touch one box of it.

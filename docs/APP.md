@@ -56,35 +56,50 @@ Options of `apps/panel/server.py`:
   `server-console.log` (2 MB).
 - `app.lock`: one copy of the app at a time.
 
-## The first run
+## Make
 
-Five steps on one card, none of which asks for a path, a key or a command:
+The panel opens on Make, three columns read from left to right.
 
-1. **Welcome**: what Offerowl makes, and that it runs on this PC.
-2. **Language**: Korean or English, for the app and the documents at once.
-3. **The AI agent**: found by itself (Claude Code, else Codex). Signed in: one click, "Use Claude Code". Installed but
-   signed out: "Sign in", which opens the CLI's own sign-in page. Off or missing: "Continue without AI", and the page
-   says what still works without one.
-4. **Your files**: drop them or choose them, or "Try with an example person". The files are read at once and the card
-   says how many facts were found.
-5. **Your resume**: "Keep all and show my resume" keeps the facts (one undo takes them back) and opens the workspace
-   with the resume on the canvas. "Review them first" opens the profile instead.
+1. **Your files**: drop files or a folder anywhere on the page, choose them, or paste a path (Windows' `C:\...`, a
+   `\\wsl.localhost\...` path, or a Linux one; under WSL the server maps them). A folder is walked with its subfolders, past
+   hidden folders, code folders such as `node_modules`, Office lock files and kinds the readers do not know, up to 80 files
+   of 60 MB each. A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
+2. **The owl at work**: the agent's panel (below) and the run's steps: gather, read, keep the facts, the name and contact, the
+   posting, write, the English edition, figures, PDFs, the interview scripts and the Desktop. A step that fails leaves the
+   others to run; **Stop** ends the run after the step in progress.
+3. **Your documents**: a tile per PDF with its first page, in Korean and English, and for a posting the cover letter and the
+   interview scripts; the files copied to the Desktop and a key to open that folder; a line for anything that went wrong.
+   When a PDF waits for a name or an email the files do not write, the result asks for it and makes the PDFs again.
 
-The scripted first run with the fictional example and the agent off reaches the first resume preview in about two
-seconds (tests/app/walk.py prints the time). The menu's "Show the first-run tour" shows it again.
+The run is `apps/api/autopilot.py`, one task (`autopilot`) whose steps are the panel's own tasks, so a run makes exactly
+what the buttons would. A posting sent while a run goes waits and runs right after it, from the facts already kept. Each
+finished run is kept in `out/runs.json` and listed. The name, email and phone go to "Your details" only where it is
+empty: the email and phone by their shape, the name from one small question to the agent, kept only when the files write it.
+Under WSL the Desktop is the Windows one, and the folder opens in Explorer.
 
-## The workspace
+The scripted first look, "See an example person" with the agent off, reaches the example's resume in about two seconds
+(tests/app/walk.py prints the time); a dropped example file reaches its PDFs on the Desktop in about ten
+(`tools/measure.py --only firstrun`).
 
-One workspace with three panes.
+## The agent's panel
 
-- **Navigation** (left): Profile, Jobs, Documents, Interview and Tracker, each with its count (facts to confirm, jobs,
-  reminders due). Under it, the agent card: the agent in use, its sign-in, the account and plan as the CLI reports them, and one switch to use it
-  or not. Offerowl never opens a CLI's login files.
-- **Canvas** (middle): the view itself. On Documents it shows the document as it will print.
-- **Inspector** (right, on Documents only; the other views use the width themselves): Evidence, Fit, Style, Theme and History.
+The agent in use with a lamp and one switch; its sign-in, with the account and the plan as the CLI reports them; the model
+the last call ran on; what it takes on (reads your files, writes the documents, sends the files' text and the posting); and
+the day's calls: how many, their median time, the tokens they read and wrote, and a bar per recent call. The figures are
+read from `src/llm.py`'s call log (`output/_llm/calls.jsonl`, or `OFFEROWL_LLM_LOG`), which keeps sizes, times, tokens and
+the model of each call and never its text; Claude Code is asked for its JSON result to know them. Offerowl never opens a
+CLI's login files. The panel stands in the middle of Make, and the agent's lamp in the bar opens it from any view.
 
-Below 1280 pixels the inspector becomes a drawer ("Inspector" in the view's head). Below 860 pixels (a phone) the
-navigation moves to a bar at the foot, the inspector opens as a sheet from below, and the pages reflow to the width.
+## The other views
+
+- **The bar**: the wordmark, the views (Make, Profile, Jobs, Documents, Interview, Tracker, with a count where one asks for
+  attention), the job in view where a job matters, the run's lamp while a run goes, the agent's lamp, Undo and Settings
+  (theme, language, the agent, the workspace folder, backup and restore).
+- **Canvas**: the view itself. On Documents it shows the document as it will print.
+- **Inspector** (beside Documents only; the other views use the width themselves): Evidence, Fit, Style, Theme and History.
+
+Below 1100 pixels the inspector becomes a drawer ("Inspector" in the view's head). Below 860 pixels (a phone) the views take
+a row of their own under the wordmark, the inspector opens as a sheet from below, and the pages reflow to the width.
 
 ### Profile
 
@@ -93,7 +108,7 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
 - **Your files**: drop them or choose them, or try the example person. Each file shows its reading state and how many
   facts it gave, and "Remove" takes it and its facts out (undo brings them back). The panel says that the text of each
   file goes to the agent, and that a profile file is read without it.
-- **Facts**, on notebook paper with the kind of each fact in the red margin: To confirm, Kept, Dropped or All; per fact
+- **Facts**, on a sheet with the kind of each fact in a column of its own: To confirm, Kept, Dropped or All; per fact
   its title, company and period, what it says, and the source's own words with the file they came from; Keep, Edit and
   Drop. "Keep the remaining N" keeps the rest at once. "Add a fact" takes a fact in the person's own words, which is
   its own evidence. Only kept facts reach the profile.
@@ -176,7 +191,7 @@ navigation moves to a bar at the foot, the inspector opens as a sheet from below
 
 ### Everywhere
 
-- Korean and English, light and dark: in the bar, the menu and the first run; the browser keeps the choice.
+- Korean and English, light and dark: in Settings; the browser keeps the choice.
 - Autosave and undo: every change is saved at once, and "Saved" says so. Undo (the bar, Ctrl+Z outside a field, or the
   History tab) takes back the last change.
 - No file paths or commands on screen. Files are named by the name the person gave them.
@@ -219,18 +234,22 @@ python3 tests/app/walk.py --out <folder> [--render]  # the browser walk with scr
 python3 apps/desktop/app.py --check                  # the desktop app's own check
 ```
 
-- `test_panel.py`, with the agent off or the stand-in, and no model: the first run; the resume model and its schema;
+- `test_autopilot.py`: a folder and a posting give every document; a posting alone tailors what is kept; a posting sent
+  during a run follows it; the name and contact from the files, and a name the person typed stays; one edition's PDFs again;
+  a folder with nothing readable, no agent, and a stop; Windows paths and the WSL Desktop.
+- `test_panel.py`, with the agent off or the stand-in, and no model: the onboarding record; the resume model and its schema;
   the evidence of a sentence (file and quote); an edit with a number the evidence does not hold (marked, export
   refused, undone); locks and the history; a job's fit and its schema; tailoring (resume done, cover letter needs the
   agent, interview kit done); the interview board; a posting from a link on a local page, and links that are refused;
   the tracker, reminders, the timeline and the calendar file; the stand-in reading notes, analyzing the posting and
   regenerating a sentence through src/llm.py; the safety rules; the in-process client; the schemas against the
   examples and against planted problems; the Korean table.
-- `walk.py` drives Chromium. It times the first run (welcome, language, the agent off, the example's file, the first
-  resume), then measures 32 states (every step of the first run, the resume, a selected sentence, an edit and an
+- `walk.py` drives Chromium. It times the first look (the make view, then the example person's resume), then measures
+  every state (Make with the example, the resume, a selected sentence, an edit and an
   unsupported sentence, the profile, a fact being edited and one being typed in, the job form, the fit, the tailored job, the resume for
   the job, the cover letter without an agent, the typeset view without a PDF, the interview board and its scripts,
-  the tracker's board and timeline, each inspector tab, the menu, and the agent on through the stand-in) at 2560x1440,
+  the tracker's board and timeline, each inspector tab, the menu, the agent on through the stand-in, the agent's panel, and a
+  whole run from a dropped file: Make while it runs and when it is done) at 2560x1440,
   1440x900 and 390x844, light and dark, Korean and English, with `tests/app/audit.js`:
   - overflow: text outside its box, text cut by a box that does not scroll, a word broken across lines, the page
     wider than the window;
@@ -242,8 +261,8 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   - contrast: text under 4.5:1 (3:1 when large) against what is behind it, glass composited over the desk.
 
   The audit first runs on a page with one planted defect of each kind and stops when it misses one. The last lines
-  read `first run: N s from the welcome to the first resume preview (backend none)` and
-  `walk: 32 states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0`. It keeps
+  read `first run: N s from the page to the example's resume (backend none)` and
+  `walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0`. It keeps
   `report.json` and one screenshot per view in the output folder.
 - `--check` starts the server with the stand-in agent (`OFFEROWL_PANEL_AGENT=standin`) on a free port. It fetches
   `/health` and the page, adds a small text file, lets the stand-in read it through src/ingest.py, and stops. It prints
@@ -274,4 +293,4 @@ model (`OFFEROWL_LLM=none`): it installs the build tools, runs the panel's tests
 
 - The live canvas and the typeset PDF are two drawings. The PDF is the authority, and the canvas follows its layout.
 - The canvas edits Korean sentences of a Korean profile; an English edition of it is made by translating again.
-- The panel's language follows the browser until the first run's choice.
+- The panel's language follows the browser until one is chosen in Settings.

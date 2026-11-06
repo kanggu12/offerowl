@@ -7,7 +7,7 @@ This page says how Offerowl is built and why. To use it, read the [user guide](R
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagram-pieces-dark.svg">
-  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts you confirm with their evidence, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend the text of the files you add, the posting and the evidence of the part being written, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="assets/diagram-pieces-light.svg">
+  <img alt="Your files and the panel in your browser go to the Offerowl server on your PC. The server reads the files, keeps the facts their quotes back, plans each job, has the one AI backend you chose write from that evidence, typesets and checks. It sends the AI backend the text of the files you add, the posting and the evidence of the part being written, and gives back a resume, a portfolio deck, a cover letter and an interview kit, all on your PC" src="assets/diagram-pieces-light.svg">
 </picture>
 
 One local server does the work. The panel is a page in your browser that talks to it. The AI backend is a program or a
@@ -115,10 +115,10 @@ wherever `OFFEROWL_DATA_DIR` points):
    no model. So Offerowl stays useful with no AI at all, and its checks cannot be talked out of a result.
 4. **Local first.** Profiles, sources and outputs stay on the PC. The panel is open to that PC only, and with an agent on, every
    action that sends something says so.
-5. **No terminal for normal use.** The first run asks for no path, key or command. The command line stays for automation and
-   tests.
-6. **One design language.** Paper cards on a dotted desk, the red margin, the highlighter, glass status cards, Pretendard, light
-   and dark, Korean and English. Colour carries meaning: blue stays on this PC, orange goes to the AI backend, yellow is the
+5. **No terminal for normal use, and nothing to click in between.** Files or a folder are dropped, and one run makes every
+   document. Nothing asks for a key or a command. The command line stays for automation and tests.
+6. **One design language.** The owl-envelope mark in owl navy and lamp amber; paper sheets and glass cards on a dotted desk, the
+   highlighter, Pretendard, light and dark, Korean and English. Colour carries meaning: blue stays on this PC, orange goes to the AI backend, yellow is the
    evidence, red is stopped by a check.
 7. **Checks you can run.** Every claim in these docs about quality comes from a script: the tests, `tools/measure.py` for the
    pictures, and `tests/decide/evaluate.py` for [decision models](DECISIONS.md). Fictional people only, so anyone can run them.

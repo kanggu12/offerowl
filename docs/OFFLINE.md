@@ -29,8 +29,8 @@ Use `sha256sum -c SHA256SUMS` before you carry a release's files across.
 
 ## The app
 
-Copy the file and start it ([installing](INSTALL.md#1-the-desktop-app)). On the first run choose **Continue without AI**, or set **AI agent** to
-**Local model** in **Settings**.
+Copy the file and start it ([installing](INSTALL.md#1-the-desktop-app)). Turn the agent's switch off, or set **AI agent** to
+**Local model** in **Settings**. With no agent, a dropped Offerowl profile file still becomes PDFs.
 
 ## A container
 

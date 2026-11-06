@@ -1,11 +1,11 @@
 # User guide
 
-This guide takes you from the first start to a finished application, in the panel. The pictures show a fictional person.
+This guide takes you from your first files to a finished application, in the panel. The pictures show a fictional person.
 
 - [1. Start Offerowl](#1-start-offerowl)
-- [2. The first run](#2-the-first-run)
+- [2. Make: your files in, your documents out](#2-make-your-files-in-your-documents-out)
 - [3. Your profile](#3-your-profile)
-- [4. Add a job](#4-add-a-job)
+- [4. A job's fit](#4-a-jobs-fit)
 - [5. Your documents](#5-your-documents)
 - [6. Prepare for the interview](#6-prepare-for-the-interview)
 - [7. Keep track](#7-keep-track)
@@ -24,31 +24,40 @@ The other pages: [installing](INSTALL.md), [closed networks](OFFLINE.md), [the c
 [INSTALL.md](INSTALL.md) has the four ways to run it. The panel is the same in all of them, at <http://127.0.0.1:8797>. With the
 desktop app it opens by itself, and an icon by the clock opens it again or quits.
 
-## 2. The first run
+## 2. Make: your files in, your documents out
 
-Five steps on one card. None of them asks for a path, a key or a command.
+The panel opens on **Make**, three columns read from left to right: your files go in, the owl (your AI agent) works on them, your
+documents come out.
 
-<img alt="The first step of the first run: what Offerowl makes, and that it runs on this PC" src="assets/guide-first-welcome.png" width="560">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-dark.png">
+  <img alt="The make view before any run: on the left the place to drop files or a folder, a path box and a posting box; in the middle the Claude Code panel with the account, the model and the day's calls; on the right the four kinds of document a run makes" src="assets/guide-make-light.png">
+</picture>
 
-1. **Welcome.** What Offerowl makes.
-2. **Language.** Korean or English, for the app and the documents at once.
-3. **Your AI agent.** Offerowl looks for Claude Code, then Codex.
-   - Signed in: one click, **Use Claude Code**.
-   - Installed but signed out: **Sign in** opens the CLI's own sign-in page.
-   - Missing or off: **Continue without AI**, and the page says what still works.
+1. **Your files.** Drop old resumes, portfolios, reports, notes or pictures of pages (PDF, DOCX, PPTX, text, images) anywhere on
+   the page, or a whole folder: code folders such as `node_modules` and hidden folders are skipped. You can also paste a folder's or a
+   file's path, as Windows writes it (`C:\Users\...`) or as Linux does. A run starts the moment they land.
+2. **A posting, if you have one.** Paste its link or its text in the posting box before you drop the files, and the run makes the
+   documents for that job. Give it later and a second run tailors them from the facts already kept, without reading your files again.
+3. **The owl at work.** The middle column shows the agent's panel and the run's eleven steps: gather, read, keep the facts, the name
+   and contact, the posting, write, the English edition, figures, PDFs, the interview scripts and the Desktop. **Stop** ends it after the
+   step in progress.
 
-   <img alt="The agent step with no agent on: a button to continue without AI, and a list of what still works" src="assets/guide-first-agent.png" width="560">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-run.png">
+  <img alt="A run in progress: the steps done so far lit green, the PDFs being made, and the files read on the left with the facts each gave" src="assets/guide-make-run.png">
+</picture>
 
-4. **Your files.** Drop old resumes, portfolios, reports and notes (PDF, DOCX, PPTX, text), or choose **Try with an example
-   person**. A scanned PDF or a picture needs OCR, which comes with the container, or with Tesseract on your PC. The card says how many facts it found. A profile file is read without any AI. Other files need the agent. A JSON Resume file comes
-   in through `offerowl import`.
+4. **Your documents.** Each document comes out as a tile with its first page: the resume and the portfolio in Korean and English and,
+   for a posting, the cover letter and the interview scripts. A tile opens the PDF. The same files are copied to your Desktop under
+   readable names, never over a file already there.
 
-   <img alt="The files step after reading the example: 31 facts found, with a button to keep them all and show the resume" src="assets/guide-first-files.png" width="560">
+The facts a run keeps are the ones whose quotes are found in their files. The name, email and phone come from the top of your old
+resume: the email and the phone by their shape, the name as the files write it. When the files do not write one of them, the result
+asks for it in one line and makes the PDFs again.
 
-5. **Your resume.** **Keep all and show my resume** keeps the facts (one undo takes them back) and opens your resume. **Review them
-   first** opens the facts one by one.
-
-**Show the first-run tour**, in the menu at the top right, shows these steps again.
+With no agent, a run still reads an Offerowl profile file and makes its PDFs. **See an example person** shows the whole panel with the
+fictional person in `examples/`, with no agent.
 
 ## 3. Your profile
 
@@ -64,9 +73,10 @@ Everything Offerowl writes comes from here.
 Only kept facts reach your documents. A fact that the source does not really say never gets this far: a candidate whose quote is not
 in its file is dropped when the file is read.
 
-## 4. Add a job
+## 4. A job's fit
 
-Open **Jobs**, paste the posting or give its link, and add it. You see at once how your profile fits, worked out on your PC.
+A posting given on **Make** becomes a job. **Jobs** lists them and takes more, pasted or by link; you see at once how your profile fits,
+worked out on your PC.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-job-fit-dark.png">
@@ -78,28 +88,19 @@ Open **Jobs**, paste the posting or give its link, and add it. You see at once h
   person would: on the [measured sets](DECISIONS.md), words alone matched a reviewed cover plan on 53% of English lines, and the agent that
   plans the cover letter on 87%. In Korean both reached 79%.
 - **Tailor all three** orders the resume for the job, writes its sentences and the cover letter for that posting (these need the agent) and
-  makes the interview kit's question map. Each part shows its own state.
+  makes the interview kit's question map. A run from **Make** does the same, and makes the PDFs too.
 
 ## 5. Your documents
 
-Open **Documents**. The canvas shows the document as it will print. At first the resume is the sentences of the facts you kept, in your own
-words. With an agent on, **Write the resume** writes all of it from those facts: a headline, an introduction, your projects, your strengths, the
-about-me and the motivation. Every sentence cites its evidence, a check stops what the evidence does not back, and the agent gets one try to
-fix it before the sentence is dropped. With no job in view it writes your general resume, and a job with no draft of its own uses that one.
-If you change a fact afterwards, the canvas says so and marks the sentences that rested on it.
+Open **Documents** to read and change what a run made. The canvas shows the document as it will print, and the inspector beside it shows
+where each sentence came from. Every sentence cites its evidence, a check stops what the evidence does not back, and the agent gets one
+try to fix it before the sentence is dropped. If you change a fact afterwards, the canvas says so and marks the sentences that rested on it.
+With an agent on, **Write the resume** writes it again from your facts, and on the **Portfolio deck** tab **Draw the figures** draws the
+slides' figures from each project's evidence; a figure that says what the evidence does not is left out.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-write-offer-dark.png">
-  <img alt="The Documents view with an agent on: above the resume, a band offers Write the resume, marked in orange as sent to the agent" src="assets/guide-write-offer-light.png">
-</picture>
-
-The deck uses the same sentences: a slide for each printed project, with what you were responsible for on top and what you did and what came of
-it as cards. On the **Portfolio deck** tab, **Draw the figures** has the agent draw figures for those slides from each project's evidence, and a
-figure that says what the evidence does not is left out. Drawing again replaces the figures today's checks turn down and keeps the rest.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">
-  <img alt="A resume on the canvas with one sentence selected, and the inspector on the right showing the source's own words" src="assets/screenshot-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-documents-dark.png">
+  <img alt="A resume on the canvas with one sentence selected, and the inspector beside it showing the source's own words" src="assets/guide-documents-light.png">
 </picture>
 
 **Click any sentence** of the resume or the letter to see its evidence on the right: the source's own words, the project and the file.
@@ -120,12 +121,7 @@ The inspector, which only Documents has, also holds **Fit** for the job in view,
 
 The deck's tab shows the slides as they will print, and follows your changes without a PDF.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-deck-live-dark.png">
-  <img alt="The portfolio deck's tab in the panel: the cover slide with its proof tiles, headline, career path and focus columns, written by the agent for the fictional example person" src="assets/guide-deck-live-light.png">
-</picture>
-
-**Make PDFs** typesets the resume and the deck, and the cover letter when one is written. It asks no agent, so the letter stays as it
+After a change, **Make PDFs** typesets the resume and the deck again, and the cover letter when one is written. It asks no agent, so the letter stays as it
 is. It needs no job: with none in view you get a general edition of your resume and deck. **Typeset PDF** then shows the pages as they
 came out, and **Export to Desktop** copies the PDFs and the Word files, with the resume also in plain words: a one-column Word file and a text file, for a job site that reads a file by itself or asks you to paste. **Lock when submitted** keeps exact copies with their hashes, so
 you can always see what you sent.
@@ -140,7 +136,7 @@ for whether a script answers each question.
   <img alt="The question board: columns of likely questions from posting lines, resume lines and terms, each with a coloured lamp" src="assets/guide-interview-board-light.png">
 </picture>
 
-With an agent on, **Tailor all three** writes the first five scripts, and **Write 10 more scripts** goes on from there, the likeliest
+A run from **Make** with a posting writes the first ten scripts, and **Write 10 more scripts** goes on from there, the likeliest
 questions first: behavioral and company questions, then what the agent expects this job to ask about the work itself, then the lines of your
 posting, resume and deck. Each script joins the search view and practice as soon as it is written. Below the board are the script cards: English
 first, the translation under it, the interviewer dimmed. Each answer marks breaths, sentence ends, stress and one key phrase. Read a draft
@@ -160,16 +156,21 @@ resume and portfolio ([INTERVIEW.md](INTERVIEW.md)).
 <img alt="The tracker: a board of four columns, a card with its next step, and a reminder that is due" src="assets/guide-tracker.png">
 
 Drag a card across the four columns, or use its **Move to** key. Each card has its next step. **Timeline** lists every dated step.
-Reminders show in a band and in the navigation's count, and **Add them to your calendar** saves a file your calendar can read.
+Reminders show in a band and as a count beside **Tracker** in the bar, and **Add them to your calendar** saves a file your calendar can read.
 
 ## 8. The AI agent
 
-The card under the navigation shows the agent in use, its sign-in and one switch.
+The agent's panel stands in the middle of **Make**, and its lamp in the bar opens it from any view. It shows
+the agent in use, its sign-in with the account and the plan, the model the last call ran on, what it takes on, one switch, and the day's
+calls: how many, their median time, and the tokens they read and wrote, with a bar for each recent call. These figures are counted on your
+PC from Offerowl's own calls (the CLI's JSON result); Offerowl never opens the CLI's login files.
+
+<img alt="The agent's panel: Claude Code ready, its account and plan, the model, the three things it takes on, and the day's calls with their median time, tokens and a bar per call" src="assets/guide-agent.png" width="420">
 
 | You want | Do this |
 |:---|:---|
-| Claude Code | Install it from [its page](https://code.claude.com/docs/en/setup), then press **Sign in** on the agent card, which opens its own sign-in in your browser, and turn the switch on |
-| Codex | Install it, press **Sign in** on the agent card, and turn the switch on |
+| Claude Code | Install it from [its page](https://code.claude.com/docs/en/setup), then press **Sign in** on the agent's panel, which opens its own sign-in in your browser, and turn the switch on |
+| Codex | Install it, press **Sign in** on the agent's panel, and turn the switch on |
 | A local model | Start Ollama, vLLM or LM Studio. In **Settings**, set **AI agent** to **Local model** and type the server's address. `OFFEROWL_LLM=openai-compat` and `OFFEROWL_LLM_URL`, set before starting, do the same and win over a saved choice ([USAGE.md](USAGE.md#the-ai-backend)) |
 | No AI | Leave the switch off. You still get the canvas, the fit by words, typesetting, every check, search, practice and the tracker |
 
@@ -198,16 +199,17 @@ added, so keep it as you would the files themselves, and restore only one you ma
 
 | Key | What it does |
 |:---|:---|
-| Alt+1 to Alt+5 | Profile, Jobs, Documents, Interview, Tracker |
+| Alt+1 to Alt+6 | Make, Profile, Jobs, Documents, Interview, Tracker |
 | Enter or Space | Open a sentence's evidence |
 | Arrows | Move between the inspector's tabs |
 | Escape | Close what is open |
 | Ctrl+Z, outside a field | Undo |
 
-The panel runs from a phone to a 2560-pixel screen. Below 1280 pixels the inspector becomes a drawer, and on a phone the navigation moves to
-a bar at the foot. It works with a keyboard and a screen reader, in Korean and English, light and dark.
+The panel runs from a phone to a 2560-pixel screen. Make's three columns become two below 1280 pixels and one on a phone, the inspector
+becomes a drawer below 1100, and on a phone the views take a row of their own under the wordmark. It works with a keyboard and a screen
+reader, in Korean and English, light and dark.
 
-<img alt="The resume on a phone: the page reflows to the width, with a navigation bar at the foot" src="assets/guide-phone.png" width="280">
+<img alt="Make on a phone: the views on a row under the wordmark, and the place to drop files" src="assets/guide-phone.png" width="280">
 
 ## 11. Troubleshooting
 
@@ -217,7 +219,9 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 | What you see | What to do |
 |:---|:---|
 | **Make PDFs** says typesetting is missing | The app needs Chrome or Edge. The Python package needs Docker, or `OFFEROWL_RENDERER=html` with a browser and Node.js |
-| No agent is found | Install it, start Offerowl again, and press **Sign in** on the agent card |
+| No agent is found | Install it, start Offerowl again, and press **Sign in** on the agent's panel |
+| A run says no job was found | The files hold no job you held. Add an old resume or notes about your work |
+| The result asks for your name or email | The files do not write it. Type it there and the PDFs are made again |
 | The cover letter says it needs the agent | Turn the agent on: a letter is written, not assembled |
 | "Port in use" | Another program holds 8797 or 8796. Stop it, or use `--port N` and `OFFEROWL_INTERVIEW_PORT` |
 | The panel answers 403 | The address bar must say `127.0.0.1` or `localhost`, and the panel's own port |
