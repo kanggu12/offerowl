@@ -4,6 +4,11 @@ The interview kit turns a job's scene files into a search view of your own scrip
 rely on them, and lets you practise them aloud. The code is the `src/interview/` package; the commands run through
 `src/interview/cli.py`.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagram-interview-dark.svg">
+  <img alt="The interview kit. The posting, the resume and the portfolio you sent, and your confirmed facts, give the question map: questions for each posting line, resume line, portfolio page and term, plus behavioral, company and opening questions. Each question gets a scene, a short dialogue in English with the Korean translation under each line and speech marks, drafted by the AI backend from your evidence and checked. Audits rate how well the scenes cover the posting and compare them with what you sent. The search view finds a scene by keyword on your PC, practice mode asks the questions and gives feedback, and cue cards print the scenes" src="assets/diagram-interview-light.svg" width="100%">
+</picture>
+
 ```bash
 python3 src/interview/cli.py serve --job <workspace>/jobs/<job>          # the search view on http://127.0.0.1:8796
 python3 src/interview/cli.py check --job <workspace>/jobs/<job>          # scene checks
@@ -131,6 +136,11 @@ that places short answers in stacks and long ones across several columns, and th
 It ranks by keywords (BM25 over the title, key line, phrasings and text, with Korean particles stripped and synonym
 groups) in the browser, so it needs no model. Term entries come first for a "What is X?" question and step back for a
 scenario question. Edits to the scene files show on the next page load.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-interview-dark.png">
+  <img alt="The kit's search view after typing a word from a question: the English script first with speech marks, stress and one key phrase, and the Korean translation in a note box under it" src="assets/screenshot-interview-light.png" width="100%">
+</picture>
 
 The similarity model is optional and off by default: `serve --model <bge-m3 folder>` (`tokenizer.json`,
 `onnx/model_int8.onnx`; needs numpy, onnxruntime and tokenizers) shows a switch on the page that loads the model and

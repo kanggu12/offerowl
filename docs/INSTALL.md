@@ -10,6 +10,11 @@ Offerowl runs on your own PC, in one of four ways. Pick the one that fits you; t
 | A Helm chart | a Kubernetes cluster | Kubernetes 1.25 or newer, Helm 3.8 or newer | [3](#3-a-kubernetes-cluster-helm) |
 | A Python package | the command line, scripts, working on the code | Python 3.10 or newer | [4](#4-the-python-package) |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagram-ways-dark.svg">
+  <img alt="Four ways to run Offerowl. The app is one file that starts the panel and its server on your PC and typesets with the browser you already have. The container runs the panel, the engine, the interview view and the typesetting tools together, with a volume for your files. The Helm chart runs the same in one pod with a volume claim, reached by a port-forward. The Python package gives the offerowl command and the panel, and typesets with Docker or with the browser already on your PC" src="assets/diagram-ways-light.svg" width="100%">
+</picture>
+
 On a network with no route to the internet, see [closed networks](OFFLINE.md).
 
 Whichever you pick, run the doctor once. It checks what Offerowl needs and says, for each thing that is missing, what to

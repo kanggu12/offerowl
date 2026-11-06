@@ -4,6 +4,11 @@ A profile in the ledger form ([profile.schema.md](profile.schema.md)) holds fact
 the resume prints from those facts, the checks every drafted sentence passes, the style packs that carry a person's
 writing rules, the claim-strength check, how the cover letter uses them, and JSON Resume import and export.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagram-sentence-dark.svg">
+  <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported" src="assets/diagram-sentence-light.svg" width="100%">
+</picture>
+
 ## The drafting step
 
 ```bash

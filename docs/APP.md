@@ -60,24 +60,33 @@ Options of `apps/panel/server.py`:
 
 The panel opens on Make, three columns read from left to right.
 
-1. **Your files**: drop files or a folder anywhere on the page, choose them, or paste a path (Windows' `C:\...`, a
+1. **Add your files**: drop files or a folder anywhere on the page, choose them, or paste a path (Windows' `C:\...`, a
    `\\wsl.localhost\...` path, or a Linux one; under WSL the server maps them). A folder is walked with its subfolders, past
-   hidden folders, code folders such as `node_modules`, Office lock files and kinds the readers do not know, up to 80 files
-   of 60 MB each. A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
-2. **The owl at work**: the agent's panel (below) and the run's steps: gather, read, keep the facts, the name and contact, the
-   posting, write, the English edition, figures, PDFs, the interview scripts and the Desktop. A step that fails leaves the
-   others to run; **Stop** ends the run after the step in progress.
-3. **Your documents**: a tile per PDF with its first page, in Korean and English, and for a posting the cover letter and the
+   hidden folders, code folders such as `node_modules`, the system's own folders (`AppData`, `Library`, `Program Files` and the
+   like), Office lock files and kinds the readers do not know. It reads up to 80 files of 60 MB each, documents first, then
+   notes, then pictures, and stops looking after 4,000 files. A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
+2. **Progress**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
+   contact, read the posting, write the resume, make the English edition, draw the figures, make the PDFs, write interview scripts
+   and save to the Desktop. A step that fails leaves the
+   others to run; **Stop** ends the run after the step in progress, checked between every step and between the pieces the agent
+   reads, and the run then says Stopped. What was read waits in the profile, unkept.
+3. **Finished documents**: a tile per PDF with its first page, in Korean and English, and for a posting the cover letter and the
    interview scripts; the files copied to the Desktop and a key to open that folder; a line for anything that went wrong.
+   Only the editions this run made are copied and shown: an English edition that failed this time never stands in with an
+   older one.
    When a PDF waits for a name or an email the files do not write, the result asks for it and makes the PDFs again.
 
 The run is `apps/api/autopilot.py`, one task (`autopilot`) whose steps are the panel's own tasks, so a run makes exactly
-what the buttons would. A posting sent while a run goes waits and runs right after it, from the facts already kept. Each
+what the buttons would. Files or a posting sent while a run goes wait and run right after it, from the facts already kept;
+several sent meanwhile are read together, and Stop drops what waited. A job a run adds is not put in view, so an edit in
+progress stays on its own job. Each
 finished run is kept in `out/runs.json` and listed. The name, email and phone go to "Your details" only where it is
-empty: the email and phone by their shape, the name from one small question to the agent, kept only when the files write it.
+empty: the email and phone by their shape, the one the starts of the files write most (never a clone address, a robot's
+address or a picture's name), the name from one small question to the agent, kept only when the files write it. "Try an
+example" leaves first when the person's own files come, with its facts and the details it filled in.
 Under WSL the Desktop is the Windows one, and the folder opens in Explorer.
 
-The scripted first look, "See an example person" with the agent off, reaches the example's resume in about two seconds
+The scripted first look, "Try an example" with the agent off, reaches the example's resume in about two seconds
 (tests/app/walk.py prints the time); a dropped example file reaches its PDFs on the Desktop in about ten
 (`tools/measure.py --only firstrun`).
 
@@ -85,7 +94,7 @@ The scripted first look, "See an example person" with the agent off, reaches the
 
 The agent in use with a lamp and one switch; its sign-in, with the account and the plan as the CLI reports them; the model
 the last call ran on; what it takes on (reads your files, writes the documents, sends the files' text and the posting); and
-the day's calls: how many, their median time, the tokens they read and wrote, and a bar per recent call. The figures are
+the day's requests: how many, how long they usually took, the tokens they read and wrote, and a bar per recent request. The figures are
 read from `src/llm.py`'s call log (`output/_llm/calls.jsonl`, or `OFFEROWL_LLM_LOG`), which keeps sizes, times, tokens and
 the model of each call and never its text; Claude Code is asked for its JSON result to know them. Offerowl never opens a
 CLI's login files. The panel stands in the middle of Make, and the agent's lamp in the bar opens it from any view.

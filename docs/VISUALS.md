@@ -6,11 +6,11 @@ The brand, and the pictures of the README and the docs.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand-dark.svg">
-  <img alt="The Offerowl mark at three sizes, its lockup with the wordmark, and its four colours: owl navy, lamp amber, ink and paper" src="assets/brand-light.svg">
+  <img alt="The Offerowl mark at three sizes, its lockup with the wordmark, and its four colours: navy, amber, ink and paper" src="assets/brand-light.svg">
 </picture>
 
-- **The mark** is an owl that is also an envelope: the envelope is the offer, its flap is the owl's brow, and two amber eyes look
-  out under it. It is five shapes on a 64-unit grid, so it still reads as an owl at 16 pixels, in a browser tab or by the clock.
+- **The mark** is an envelope with two ear tufts and two amber eyes under its flap: the envelope is the offer. It is five shapes
+  on a 64-unit grid, so it still reads at 16 pixels, in a browser tab or by the clock.
 - **The wordmark** is `offerowl` in lowercase, in Pretendard at a weight of 780 with tracking of minus two percent, outlined so it
   needs no font. Beside the mark, the mark's body sits on the baseline and its ear tufts reach the height of the `f` and the `l`.
   In a sentence the name is written Offerowl.
@@ -18,8 +18,8 @@ The brand, and the pictures of the README and the docs.
 
   | Name | Light | Dark | Where |
   |:---|:---|:---|:---|
-  | Owl navy | `#1B2E4B` | `#2A4A78` | the mark, and the resume's own colour (its default theme) |
-  | Lamp amber | `#F2C744` | `#F2C744` | the eyes, the evidence highlighter, the step numbers on Make |
+  | Navy | `#1B2E4B` | `#2A4A78` | the mark, and the resume's own colour (its default theme) |
+  | Amber | `#F2C744` | `#F2C744` | the eyes, the evidence highlighter, the column numbers on Make |
   | Ink | `#1D1C1D` | `#E3E4E5` | the wordmark and the text |
   | Paper | `#FFFFFF` | `#E9EEF6` | the brow |
 
@@ -31,7 +31,7 @@ The brand, and the pictures of the README and the docs.
   mark, stretch it, or set the wordmark in another typeface.
 
 The panel's parts (keys, switches, status lamps, cards and the menu) share the look of Sidenote's Classic panel, the author's other
-tool, read from that panel as it renders. Its layout is Offerowl's own: files in, the owl at work, documents out.
+tool, read from that panel as it renders. Its layout is Offerowl's own: add your files, the progress, the finished documents.
 
 ## The house style of the pictures
 
@@ -46,7 +46,7 @@ The pictures look like the documents Offerowl makes.
 - **Type:** Pretendard or the system sans, sizes between 12 and 40 pixels.
 - **Shapes:**
   - Boxes in the resume's pale blue band with its blue-gray rule, and nearly square corners.
-  - Titles in owl navy, with gray description lines under them.
+  - Titles in navy, with gray description lines under them.
   - Arrows with short labels.
 - **Color carries meaning, with a legend:**
   - Blue means it stays on your PC.
@@ -64,6 +64,9 @@ The pictures look like the documents Offerowl makes.
     `measure.py --record` records them again. A replay reports how many prompts still match the recording.
 - **Screenshots** show the fictional person only, taken from the running panel with a stand-in agent. The agent panel's figures in
   them come from a demo call log, as a person's day of use would leave.
+- **Composed pictures** (the README's first picture and the guide's banner) set those screenshots and the example's pages on the
+  navy, with rounded corners and a soft shadow, and number the views on amber circles as Make numbers its columns. They hold no
+  words of their own beyond a short caption.
 
 ## The set
 
@@ -79,15 +82,17 @@ The pictures look like the documents Offerowl makes.
 | `diagram-modules` | The code as it is laid out: the programs a person starts, the engine by the part of the pipeline it serves, the interview kit | none |
 | `chart-compare` | What each kind of tool covers, read from the comparison table in the README, so the two cannot differ | `README.md` |
 | `chart-interview` | Search hit rate (first, top three) and card defects at two screen sizes for the example's interview kit | measure.py |
-| `screenshot-light.png`, `screenshot-dark.png` | Make after a run: the files read, the agent's panel and the run's steps, the documents as tiles | the panel, scripted |
+| `hero-light.png`, `hero-dark.png` | The README's first picture: four views of the panel (Make, Documents, a job, Interview) on the brand's navy, each with a numbered caption | the screenshots below, composed |
+| `banner.png` | The user guide's banner: the lockup and the line on the navy, with three of the example's pages | the lockup and `gallery.png`, composed |
+| `screenshot-light.png`, `screenshot-dark.png` | Make after a run: the files added, the agent's panel and the run's steps, the documents as tiles | the panel, scripted |
 | `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, a job's fit, the interview board, the tracker, the inspector's theme tab, a phone | the panel, scripted |
 | `screenshot-interview-*.png` | The interview kit's search view | the kit's page, scripted |
 
 ## Where they go
 
-- **README:** the lockup and the pitch; the Make screenshot; three steps; `stats`; what comes out (`gallery.png`, `forms.png`);
+- **README:** the lockup, the pitch, the badges and the links; the four views (`hero`); the quick start; `stats`; what comes out (`gallery.png`, `forms.png`);
   every sentence keeps its source (`chart-factcheck`, the documents screenshot); the interview scripts (`diagram-interview`, the
   search view, `chart-interview`); how it works (`diagram-pieces`, `diagram-sentence`); other ways to run it (`diagram-ways`); the
   comparison (`chart-compare` and its table).
 - **docs/ARCHITECTURE.md:** `diagram-pieces`, `diagram-sentence` and `diagram-modules`.
-- **User guide:** a screenshot of each view.
+- **User guide:** the banner, then a screenshot of each view.

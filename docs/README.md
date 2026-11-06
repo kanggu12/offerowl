@@ -1,23 +1,29 @@
+<p align="center">
+  <img alt="Offerowl: put in the files you already have, get the application back. Beside the words, a resume page, a portfolio slide and a cover letter made for a fictional person" src="assets/banner.png" width="100%">
+</p>
+
 # User guide
 
 This guide takes you from your first files to a finished application, in the panel. The pictures show a fictional person.
 
-- [1. Start Offerowl](#1-start-offerowl)
-- [2. Make: your files in, your documents out](#2-make-your-files-in-your-documents-out)
-- [3. Your profile](#3-your-profile)
-- [4. A job's fit](#4-a-jobs-fit)
-- [5. Your documents](#5-your-documents)
-- [6. Prepare for the interview](#6-prepare-for-the-interview)
-- [7. Keep track](#7-keep-track)
-- [8. The AI agent](#8-the-ai-agent)
-- [9. Your files](#9-your-files)
-- [10. Keys, screens and languages](#10-keys-screens-and-languages)
-- [11. Troubleshooting](#11-troubleshooting)
-- [12. Security and privacy](#12-security-and-privacy)
+In this guide:
 
-The other pages: [installing](INSTALL.md), [closed networks](OFFLINE.md), [the command line](USAGE.md), [the architecture](ARCHITECTURE.md), and the details of
-[the interview kit](INTERVIEW.md), [the deck](DECK.md), [cover letters](COVER.md), [drafting](WRITING.md) and
-[the panel](APP.md).
+- Getting started: [1. Start Offerowl](#1-start-offerowl), [2. Make: your files in, your documents out](#2-make-your-files-in-your-documents-out)
+- Your material: [3. Your profile](#3-your-profile), [4. A job's fit](#4-a-jobs-fit), [5. Your documents](#5-your-documents)
+- After you apply: [6. Prepare for the interview](#6-prepare-for-the-interview), [7. Keep track](#7-keep-track)
+- Looking after it: [8. The AI agent](#8-the-ai-agent), [9. Your files](#9-your-files),
+  [10. Keys, screens and languages](#10-keys-screens-and-languages), [11. Troubleshooting](#11-troubleshooting),
+  [12. Security and privacy](#12-security-and-privacy)
+
+| More guides | For |
+|:---|:---|
+| [Installing](INSTALL.md) | Each way to run it, the doctor, updating and removing |
+| [Closed networks](OFFLINE.md) | What to carry to a PC or cluster with no internet, and what cannot work there |
+| [The command line](USAGE.md) | Every command, for scripts and automation |
+| [The interview kit](INTERVIEW.md) | The question map, the scripts, search, practice and cue cards |
+| [The portfolio deck](DECK.md) and [cover letters](COVER.md) | The deck's slides and figures, and how a letter answers a posting |
+| [The panel and the app](APP.md) | Every view of the panel, the desktop app and its one-file build |
+| [Architecture](ARCHITECTURE.md) and [drafting](WRITING.md) | How Offerowl is built, and how each sentence is written from evidence |
 
 ## 1. Start Offerowl
 
@@ -26,8 +32,8 @@ desktop app it opens by itself, and an icon by the clock opens it again or quits
 
 ## 2. Make: your files in, your documents out
 
-The panel opens on **Make**, three columns read from left to right: your files go in, the owl (your AI agent) works on them, your
-documents come out.
+The panel opens on **Make**, three columns read from left to right: **Add your files**, **Progress** (your AI agent reads them and
+writes) and **Finished documents**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-dark.png">
@@ -35,13 +41,15 @@ documents come out.
 </picture>
 
 1. **Your files.** Drop old resumes, portfolios, reports, notes or pictures of pages (PDF, DOCX, PPTX, text, images) anywhere on
-   the page, or a whole folder: code folders such as `node_modules` and hidden folders are skipped. You can also paste a folder's or a
+   the page, or a whole folder: hidden folders, code folders such as `node_modules` and the system's own folders such as `AppData`
+   and `Library` are skipped, so a whole home folder can be pasted. You can also paste a folder's or a
    file's path, as Windows writes it (`C:\Users\...`) or as Linux does. A run starts the moment they land.
 2. **A posting, if you have one.** Paste its link or its text in the posting box before you drop the files, and the run makes the
    documents for that job. Give it later and a second run tailors them from the facts already kept, without reading your files again.
-3. **The owl at work.** The middle column shows the agent's panel and the run's eleven steps: gather, read, keep the facts, the name
-   and contact, the posting, write, the English edition, figures, PDFs, the interview scripts and the Desktop. **Stop** ends it after the
-   step in progress.
+3. **Progress.** The middle column shows the agent's panel and the run's eleven steps: find the files, read them, sort the career
+   facts, find the name and contact, read the posting, write the resume, make the English edition, draw the figures, make the PDFs,
+   write interview scripts and save to the Desktop. **Stop** ends it after the step in progress; what was read by then waits in your
+   profile for you to confirm, and nothing is kept for you. Files dropped while a run goes wait for it and are read right after.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-run.png">
@@ -56,14 +64,15 @@ The facts a run keeps are the ones whose quotes are found in their files. The na
 resume: the email and the phone by their shape, the name as the files write it. When the files do not write one of them, the result
 asks for it in one line and makes the PDFs again.
 
-With no agent, a run still reads an Offerowl profile file and makes its PDFs. **See an example person** shows the whole panel with the
-fictional person in `examples/`, with no agent.
+With no agent, a run still reads an Offerowl profile file and makes its PDFs. **Try an example** shows the whole panel with the
+fictional person in `examples/`, with no agent. When you then drop your own files, the example leaves first, with its facts and the
+name and contact it filled in.
 
 ## 3. Your profile
 
 Everything Offerowl writes comes from here.
 
-<img alt="The profile: your details, your files, and the kept facts on notebook paper, each with the source's own words and buttons to edit or drop it" src="assets/guide-profile.png">
+<img alt="The profile: your details and your files on the left, and the kept facts on the right, each with the source's own words and buttons to keep, edit or drop it" src="assets/guide-profile.png">
 
 - **Your details**: name, contact, headline and introduction, saved as you type.
 - **Your files**: each shows how many facts it gave. **Remove** takes it and its facts out, and undo brings them back.
@@ -162,8 +171,8 @@ Reminders show in a band and as a count beside **Tracker** in the bar, and **Add
 
 The agent's panel stands in the middle of **Make**, and its lamp in the bar opens it from any view. It shows
 the agent in use, its sign-in with the account and the plan, the model the last call ran on, what it takes on, one switch, and the day's
-calls: how many, their median time, and the tokens they read and wrote, with a bar for each recent call. These figures are counted on your
-PC from Offerowl's own calls (the CLI's JSON result); Offerowl never opens the CLI's login files.
+requests: how many, how long they usually took, and the tokens they read and wrote, with a bar for each recent request. These figures
+are counted on your PC from Offerowl's own requests (the CLI's JSON result); Offerowl never opens the CLI's login files.
 
 <img alt="The agent's panel: Claude Code ready, its account and plan, the model, the three things it takes on, and the day's calls with their median time, tokens and a bar per call" src="assets/guide-agent.png" width="420">
 

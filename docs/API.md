@@ -82,12 +82,12 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 
 | Path | Body | What it does |
 |---|---|---|
-| `/api/v1/autopilot` | `{ids, paths, posting, url, theme, max_pages}` or `{again: job}` | One run from files to finished documents (task `autopilot`, apps/api/autopilot.py): the uploaded `ids` and the files under `paths`, read, kept, written, translated, typeset, and copied to the Desktop; with a posting, its job, the cover letter and ten interview scripts. A posting alone tailors the facts already kept. `again` makes one edition's PDFs once more. While a run goes, a new one waits for it (`queued: true`). Answers the files found, those skipped and an estimate of calls and minutes |
-| `/api/v1/autopilot/stop` | `{}` | Stops the run after the step in progress, and drops a run that was waiting |
+| `/api/v1/autopilot` | `{ids, paths, posting, url, theme, max_pages}` or `{again: job}` | One run from files to finished documents (task `autopilot`, apps/api/autopilot.py): the uploaded `ids` and the files under `paths`, read, kept, written, translated, typeset, and copied to the Desktop; with a posting, its job, the cover letter and ten interview scripts. A posting alone tailors the facts already kept. `again` makes one edition's PDFs once more; `job` makes the documents of a job already added. While a run goes, a new one waits for it (`queued: true`), and several that wait are merged (their files together, the newer posting). Answers the files found, those skipped and an estimate of calls and minutes. The finished run's `result` names the editions it made (`langs`), the files on the Desktop and `stopped` |
+| `/api/v1/autopilot/stop` | `{}` | Stops the run after the step in progress (checked between steps and between the pieces the agent reads), and drops what was waiting. A request sent after the stop runs |
 | `/api/v1/materials` | the raw file, with `X-File-Name` | Keeps a file in the workspace. Then read it with `/materials/read` |
 | `/api/v1/materials/read` | `{ids: [...]}` | Reads the files (task `ingest`). A profile file is read as it is; any other file goes to the agent |
 | `/api/v1/materials/remove` | `{id}` | Takes a file and its facts out (undoable) |
-| `/api/v1/example` | `{}` | Adds the fictional example person and reads it: Make's "See an example person", which then keeps its facts |
+| `/api/v1/example` | `{}` | Adds the fictional example person and reads it: Make's "Try an example", which then keeps its facts |
 | `/api/v1/facts/decide` | `{cid, action: keep\|drop\|edit\|reset, fields}` | One fact kept, dropped, edited or put back |
 | `/api/v1/facts/keep-all` | `{}` | Keeps every fact still to confirm |
 | `/api/v1/facts/add` | `{kind, org, period, title, statement}` | A fact typed by the person |

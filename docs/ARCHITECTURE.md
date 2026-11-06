@@ -117,7 +117,7 @@ wherever `OFFEROWL_DATA_DIR` points):
    action that sends something says so.
 5. **No terminal for normal use, and nothing to click in between.** Files or a folder are dropped, and one run makes every
    document. Nothing asks for a key or a command. The command line stays for automation and tests.
-6. **One design language.** The owl-envelope mark in owl navy and lamp amber; paper sheets and glass cards on a dotted desk, the
+6. **One design language.** The envelope mark in navy and amber; paper sheets and glass cards on a dotted desk, the
    highlighter, Pretendard, light and dark, Korean and English. Colour carries meaning: blue stays on this PC, orange goes to the AI backend, yellow is the
    evidence, red is stopped by a check.
 7. **Checks you can run.** Every claim in these docs about quality comes from a script: the tests, `tools/measure.py` for the
