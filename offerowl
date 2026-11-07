@@ -25,7 +25,7 @@ COMPONENTS = {
     "cover": "src/cover.py",
     "interview": "src/interview/cli.py",
     "panel": "apps/panel/server.py",
-    "api": "apps/api/__main__.py",  # the HTTP API alone, or one call from the shell (docs/API.md)
+    "api": "apps/api/__main__.py",  # the HTTP API alone, or one call from the shell (docs/ARCHITECTURE.md)
     "doctor": "src/doctor.py",  # checks what Offerowl needs on this PC (docs/INSTALL.md)
 }
 DATA_COMMANDS = ("import", "export")  # JSON Resume in and out, served by src/write_jsonresume.py

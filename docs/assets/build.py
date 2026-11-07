@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the pictures of Offerowl's docs from docs/assets/data, each in a light and a dark copy (docs/VISUALS.md).
+"""Draw the pictures of Offerowl's docs from docs/assets/data, each in a light and a dark copy (CONTRIBUTING.md).
 
     python3 docs/assets/build.py                every SVG, light and dark, into docs/assets/
     python3 docs/assets/build.py --check DIR    also render each SVG to DIR/<name>.png in Chrome and measure text that
@@ -546,91 +546,6 @@ def load(name: str) -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-LOGO = HERE / "logo-dark.svg"  # the lockup: the mark and the outlined wordmark, drawn once (docs/VISUALS.md)
-
-
-def lockup(f: Fig, x: float, y: float, height: float) -> float:
-    """The mark and the wordmark on the name panel, the wordmark white, as one group scaled to a height. Returns its width."""
-    svg = LOGO.read_text(encoding="utf-8")  # the lockup as drawn
-    vb = [float(v) for v in re.search(r'viewBox="([^"]+)"', svg).group(1).split()]  # its drawing area
-    mark = re.search(r"<g [^>]*>.*?</g>", svg, re.S).group(0)  # the envelope with its eyes
-    word = re.search(r"<path [^>]*/>", svg[svg.index(mark) + len(mark):]).group(0)  # the wordmark, outlined
-    word = re.sub(r'fill="[^"]*"', 'fill="{ptext}"', word)  # in the panel's text colour
-    k = height / vb[3]  # the scale to the height asked for
-    f.raw(f'<g transform="translate({x:.1f} {y:.1f}) scale({k:.4f})">{mark}{word}</g>')
-    return vb[2] * k
-
-
-def cover() -> Fig:
-    """The README's first picture, in the look of the cover of the deck Offerowl makes: the name panel with the lockup and
-    four measured proof tiles, the contact panel with where it runs, the headline and its line on the highlighter, and a
-    run drawn as the deck draws a career path, its stations pale to navy."""
-    B, E, D, R = load("build"), load("evidence"), load("drafts"), load("firstrun")  # the measured parts
-    W, PW, PH = 900, 540, 214  # the picture's width; the name panel's width and the panels' height, in the cover's proportions
-    gone = sum(t.get("dropped", 0) for t in D["tasks"])  # texts still failing after their rewrite
-    tiles = [(f"{B['kinds']} documents", ["from one profile, in", "Korean and English"]),  # the proof tiles: a value and its note
-             (f"{E['with_evidence']} of {E['printed']}", ["printed sentences", "cite their evidence"]),
-             (f"{D['stopped']} stopped", ["by the fact check", "and written again"] if not gone else ["by the fact check;", f"{gone} of them dropped"]),
-             (f"{R['median']:.0f} seconds", ["from one file to the", "PDFs, with no AI"])]
-    rows = [("Runs on", "Windows, macOS, Linux"), ("Also as", "Docker, Helm, pip"), ("Writes with", "Claude Code, Codex, local"),
-            ("Documents in", "Korean, English"), ("License", "MIT")]  # the contact panel: where it runs, as a person's details
-    stations = [("Read", "Your files", "Old resumes, notes, slides", "PDF, Word, PowerPoint, photos", "Nothing to fill in"),  # the path of a run
-                ("Keep", "Your facts", "Each with its file's words", "In a folder on your PC", "Checked against the source"),
-                ("Write", "Your documents", "By the agent you already use", "Then typeset and checked", "Each sentence cites a fact"),
-                ("Send", "Your Desktop", "PDFs, and Word when asked", "Byte for byte as checked", "Only what passed")]
-    head = "Put in the files you already have. Get the application back."  # the headline
-    lede = ["Old resumes, portfolios and notes go in. A resume, a portfolio deck, a cover letter and interview scripts come out,",
-            "every sentence checked against your files."]  # its line; the second sits on the highlighter
-    H = 478  # the picture's height
-    f = Fig(W, H, "", pad=1)
-    f.rect(0, 0, W, H, fill="bg", stroke="line", sw=1, rx=6)  # the slide
-    f.path(f"M0,6 Q0,0 6,0 H{PW} V{PH} H0 Z", stroke=None, fill="panel")  # the name panel, its outer corner rounded with the slide
-    f.path(f"M{PW},0 H{W - 6} Q{W},0 {W},6 V{PH} H{PW} Z", stroke=None, fill="box")  # the contact panel
-    lockup(f, 30, 26, 46)  # the mark and the wordmark, where the deck sets a name
-    f.text(32, 104, "Your application, from the files you already have", size=14.5, weight=600, fill="ptext", box=(32, PW - 32))  # the line under the name
-    f.path(f"M32,122 H{PW - 32}", stroke="prule", sw=1)  # the rule over the tiles
-    tw = (PW - 64) / 4  # a tile's width
-    for i, (value, note) in enumerate(tiles):  # the proof tiles, as the deck's cover sets them
-        x = 32 + i * tw + (10 if i else 0)  # the first starts at the edge, the others after their rule
-        if i:  # a rule between tiles
-            f.path(f"M{32 + i * tw:.1f},138 V196", stroke="prule", sw=1)
-        f.text(x, 154, value, size=15.5, weight=700, fill="ptext", box=(x, 32 + (i + 1) * tw - 4))
-        for j, ln in enumerate(note):
-            f.text(x, 174 + j * 16, ln, size=11, fill="pmuted", box=(x, 32 + (i + 1) * tw - 4))
-    gap = 25  # one contact row to the next
-    top = (PH - gap * (len(rows) - 1)) / 2 + 4  # the rows centred in the panel
-    for i, (k, v) in enumerate(rows):  # a bold label and its value, as the deck lists phone, mail and links
-        f.text(PW + 30, top + i * gap, k, size=12.5, weight=700, fill="ink", box=(PW + 30, PW + 124))
-        f.text(PW + 128, top + i * gap, v, size=12.5, fill="ink", box=(PW + 128, W - 20))
-    f.text(32, 256, head, size=22, weight=700, fill="ink", box=(32, W - 32))  # the headline
-    f.text(32, 285, lede[0], size=13.5, fill="muted", box=(32, W - 32))  # its line
-    lw = width(lede[1][:-1], 13.5) / SPARE  # the highlighted words' own width (the full stop stays off the band)
-    f.hl(31, 291, lw + 3, 18, fill="hlpale")  # the band behind them, as the deck's highlighter
-    f.text(32, 305, lede[1], size=13.5, fill="ink", box=(32, W - 32))  # the words, darker on the band
-    n = len(stations)  # the path's stations
-    cw = (W - 64) / n  # a station's column
-    cx = [32 + cw * (i + 0.5) for i in range(n)]  # each station's centre
-    f.raw(f'<defs><linearGradient id="run" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="{{st0}}"/>'
-          f'<stop offset="1" stop-color="{{st3}}"/></linearGradient></defs>'
-          f'<rect x="{cx[0]:.1f}" y="364.5" width="{cx[-1] - cx[0]:.1f}" height="3" rx="1.5" fill="url(#run)"/>')  # the line, pale to navy
-    for i, (phase, name, title, line, key) in enumerate(stations):  # each station, as the deck draws a role on its path
-        room = (cx[i] - cw / 2 + 6, cx[i] + cw / 2 - 6)  # the column's room
-        f.text(cx[i], 350, phase, size=12.5, weight=700, fill="blue", anchor="middle", box=room)
-        f.path(f"M{cx[i] - 8:.1f},366 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0", stroke=None, fill=f"st{i}")  # its dot, darker along the path
-        nw = width(name, 15, 700)  # the name's width, with its number before it
-        x0 = cx[i] - (nw + 26) / 2  # the number and the name centred together
-        f.path(f"M{x0:.1f},393 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0", stroke=None, fill="barev")  # the number on amber, as Make numbers its columns
-        f.text(x0 + 9, 397, str(i + 1), size=11.5, weight=700, fill="evtext", anchor="middle", box=(x0, x0 + 18))
-        f.text(x0 + 26, 398.5, name, size=15, weight=700, fill="ink", box=room)
-        f.text(cx[i], 421, title, size=12.5, fill="blue", anchor="middle", box=room)
-        f.text(cx[i], 439, line, size=12.5, fill="muted", anchor="middle", box=room)
-        f.text(cx[i], 457, key, size=12.5, weight=700, fill="ink", anchor="middle", box=room)
-    f.label = ("offerowl. Your application, from the files you already have. " + "; ".join(f"{v} {' '.join(n)}" for v, n in tiles) + ". "
-               + "; ".join(f"{k}: {v}" for k, v in rows) + f". {head} {' '.join(lede)} A run in four steps: "
-               + "; ".join(f"{i + 1}, {p}: {nm}, {t}, {ln}, {k}" for i, (p, nm, t, ln, k) in enumerate(stations)))  # as printed: PDF, Word and PC keep their capitals
-    return f
-
-
 def bar(f: Fig, x, y, w, h, color, left_round=False):
     """A bar from a baseline at x, with a 4 px rounded data end on the right (square at the baseline)."""
     if w <= 0:
@@ -714,99 +629,8 @@ COMPARE = [  # the README table's rows this chart shows, with the words it has r
 ]
 
 
-def compare_mark(cell: str) -> int:
-    """2 for a full mark, 1 for a partial one, 0 for none, from the words of the README table's cell."""
-    w = cell.strip().lower()  # the cell
-    if re.match(r"(\d+ to\b|both\b)", w) or w == "yes" or w.startswith("yes,"):  # a plain yes, every option, or a count of many
-        return 2
-    return 0 if w == "no" or w.startswith("no,") else 1  # no, or something between
-
-
-def chart_compare() -> Fig:
-    """The README's comparison table as a chart, read from the table itself, so the two cannot differ."""
-    text = (ROOT / "README.md").read_text(encoding="utf-8").partition("## How it compares")[2]  # the section
-    table = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in text.splitlines() if ln.startswith("|")]  # its rows and cells
-    heads, rows = table[0], {r[0]: r[1:] for r in table[2:]}  # the column names, and the rows by their first cell
-    kinds = [re.sub(r"\s*\(.*\)", "", h) for h in heads[1:]]  # the kinds of tool, without the examples
-    x0, cw, top, rh = 330, 102, 120, 27  # where the first column starts, a column's width, the first row, a row's height
-    f = Fig(860, top + rh * len(COMPARE) + 46, "", pad=0, bg=True)
-    f.section(24, 40, "What each kind of tool covers", 836)  # the resume's section title
-    f.rect(24, 62, 812, 46, fill="head", stroke=None, rx=2)  # the table's head on navy, as the resume's tables
-    f.rect(x0, 108, cw, top - 108 + rh * len(COMPARE) - 4, fill="hlsoft", rx=0)  # the band down Offerowl's column
-    f.text(36, 90, "What it does", size=12, weight=600, fill="headtext", box=(36, x0 - 6))  # the rows' head
-    for c, name in enumerate(kinds):  # the column heads
-        lines = wrap(name, 12, cw - 8)  # one or two lines
-        y0 = 89 if len(lines) == 1 else 81  # the first baseline: one line in the head's middle, two around it
-        for i, ln in enumerate(lines):  # centred in the head
-            f.text(x0 + cw * c + cw / 2, y0 + i * 15, ln, size=12, weight=700 if c == 0 else 600,
-                   fill="headtext", anchor="middle", box=(x0 + cw * c, x0 + cw * (c + 1)))
-    words = []  # the picture's text, for its alt
-    for r, (title, short) in enumerate(COMPARE):  # each row
-        cells = rows[title]  # the table's cells
-        y = top + rh * r  # its top
-        if r:  # a rule between rows
-            f.path(f"M24,{y - 4} H836", stroke="grid", sw=1)
-        f.text(24, y + 14, short, size=13, weight=600 if r < len(COMPARE) - 4 else 400, fill="ink", box=(24, x0 - 6))
-        marks = [compare_mark(c) for c in cells]  # one mark per kind
-        for c, m in enumerate(marks):  # each kind's mark
-            cx, cy = x0 + cw * c + cw / 2, y + 10  # its center
-            circle = f"M{cx - 7:.1f},{cy} a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0"  # the whole circle
-            if m == 2:  # a full mark
-                f.path(circle, stroke="ink", sw=1.5, fill="ink")
-            elif m == 1:  # the left half filled
-                f.path(circle, stroke="muted", sw=1.5)
-                f.path(f"M{cx},{cy - 7} a7,7 0 0,0 0,14 Z", stroke="muted", sw=0.5, fill="muted")
-            else:  # an empty ring
-                f.path(circle, stroke="line", sw=1.5)
-        words.append(f"{short}: " + ", ".join(f"{k} {'yes' if m == 2 else 'partly' if m == 1 else 'no'}" for k, m in zip(kinds, marks)))
-    y = top + rh * len(COMPARE) + 12  # the key's line
-    for x, m, word in ((24, 2, "yes"), (84, 1, "partly, or less of it"), (232, 0, "no")):  # one mark of each kind
-        circle = f"M{x},{y + 2} a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0"  # its circle
-        if m == 2:
-            f.path(circle, stroke="ink", sw=1.5, fill="ink")
-        elif m == 1:
-            f.path(circle, stroke="muted", sw=1.5)
-            f.path(f"M{x + 6},{y - 4} a6,6 0 0,0 0,12 Z", stroke="muted", sw=0.5, fill="muted")
-        else:
-            f.path(circle, stroke="line", sw=1.5)
-        f.text(x + 18, y + 6, word, size=12, fill="muted", box=(x + 18, x + 200))
-    f.label = "What each kind of tool covers. " + "; ".join(words)
-    return f
-
-
-def chart_interview() -> Fig:
-    """The example interview kit: search hit rate, cards without defects at three window sizes, the audit against the key."""
-    I, D = load("interview"), load("drafts")
-    f = Fig(860, 312, "", pad=0, bg=True)
-    f.section(24, 40, "The example interview kit, measured", 836)  # the resume's section title
-    sub = (f"The fictional kit in examples/interview: {I['scenes']} scenes and a map of {I['plan']['questions']} likely questions. "
-           f"Search and cards measured in Chrome. The audits are scored against the kit's answer key; a flag is a line for you to read, and most flags are not findings.")
-    for i, ln in enumerate(wrap(sub, 13.5, 812)):
-        f.text(24, 74 + i * 19, ln, size=13.5, fill="muted", box=(24, 836))
-    panels = [("Search finds the scene", [("first card", I["eval"]["top1"], I["eval"]["n"], "pass"), ("in the top three", I["eval"]["top3"], I["eval"]["n"], "pass")]),
-              ("Cards with no defects", [(f"{c['w']} x {c['h']}", c["cards"] - c["bad"], c["cards"], "pass") for c in I["cards"]]),
-              ("Audit against the answer key", [(f"rules alone, {I['key']['flags']} flags", I["key"]["found"], I["key"]["key"], "pass"),
-                                             (f"with the AI pass, {D['audit']['flags']} flags", D["audit"]["found"], D["audit"]["key"], "orange")])]
-    pw, gap = 254, 25  # panel width and the space between panels
-    for p, (title, rows) in enumerate(panels):
-        x = 24 + p * (pw + gap)
-        f.text(x, 130, title, size=13, weight=600, fill="ink", box=(x, x + pw))
-        for i, (name, n, of, color) in enumerate(rows):
-            y = 150 + i * 44
-            f.text(x, y + 12, name, size=12.5, fill="ink", box=(x, x + pw - 60))
-            f.text(x + pw, y + 12, f"{n} of {of}", size=12.5, weight=600, fill="ink", anchor="end", box=(x + pw - 60, x + pw))
-            f.rect(x, y + 20, pw, 10, fill="grid", stroke=None, rx=4)  # the track: the whole
-            bar(f, x, y + 20, pw * n / max(1, of), 10, color, left_round=True)  # the part found
-    f.legend(24, 286, [("pass", "measured on your PC, no AI", "dot"), ("orange", "with the AI backend (recorded answers)", "dot")], right=836)
-    f.label = (f"The example interview kit: search finds the right scene first {I['eval']['top1']} of {I['eval']['n']} times and in the top three "
-               f"{I['eval']['top3']} of {I['eval']['n']}; cards with no defects " + ", ".join(f"{c['cards'] - c['bad']} of {c['cards']} at {c['w']} by {c['h']}" for c in I["cards"])
-               + f"; the audit finds {I['key']['found']} of the answer key's {I['key']['key']} findings by rules alone, with {I['key']['flags']} lines flagged to read, and "
-               f"{D['audit']['found']} of {D['audit']['key']} with the AI consistency pass, with {D['audit']['flags']} flagged")
-    return f
-
-
 PICTURES = {  # every picture this script draws, in the order of the README
-    "cover": cover, "chart-factcheck": chart_factcheck, "chart-interview": chart_interview, "chart-compare": chart_compare,
+    "chart-factcheck": chart_factcheck,
     "diagram-pieces": diagram_pieces, "diagram-sentence": diagram_sentence, "diagram-interview": diagram_interview,
     "diagram-ways": diagram_ways, "diagram-modules": diagram_modules,
 }

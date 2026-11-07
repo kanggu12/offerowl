@@ -31,7 +31,7 @@ do about it ([5](#5-the-doctor)).
   works this way where Docker is installed (Docker Desktop on Windows and macOS, with WSL 2 on Windows; Docker Engine on
   Linux). The first build of that image takes several minutes.
 
-`OFFEROWL_RENDERER=html` or `container` chooses one of them. Both give the same pages and the same lines ([how they compare](RENDER.md)).
+`OFFEROWL_RENDERER=html` or `container` chooses one of them. Both give the same pages and the same lines ([how they compare](ARCHITECTURE.md#the-renderer)).
 
 The Python package installs the typesetting libraries once, with the network (section 4 shows how). Without a way to typeset, the
 panel starts and you can add material, confirm facts and add jobs, but "Make PDFs" says that typesetting is missing.
@@ -177,7 +177,7 @@ kubectl --namespace offerowl port-forward svc/offerowl 8797:8797 8796:8796
 ```
 
 and open the panel with `offerowl open`, or the address Helm's notes print. The second port is the search view that
-**Interview** opens in the panel. `helm test offerowl
+an application's **Interview** tab opens. `helm test offerowl
 --namespace offerowl` asks the panel's health check through the Service.
 
 Put your settings in a file and pass it with `-f`. Every value is described in `deploy/helm/offerowl/values.yaml`:

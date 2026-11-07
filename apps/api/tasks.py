@@ -585,7 +585,7 @@ class Tasks:
         if not (ROOT / "node_modules" / "docx").is_dir():  # the resume writer's library
             return "engine_not_ready"  # the fix button installs them
         if not Path("/.dockerenv").exists() and not shutil.which("docker"):  # no container runtime on this PC
-            try:  # the browser renderer may still typeset here (docs/RENDER.md)
+            try:  # the browser renderer may still typeset here (docs/ARCHITECTURE.md)
                 import resume  # the renderer switch lives in src/resume.py
                 rep = resume.renderers()  # which renderers this PC can run
                 if rep["html"]["ok"]:  # this PC's own Chrome or Edge can typeset

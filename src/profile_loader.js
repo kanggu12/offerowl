@@ -3,7 +3,7 @@
 // one module, so the three documents cannot drift apart on names, periods, tenure or logos.
 //
 // It accepts two shapes of the same schema (resume-profile/0.1):
-//   1. the plain fields (docs/profile.schema.md "Profile fields": roles[].org, start, end, projects[].summary ...);
+//   1. the plain fields (docs/DOCUMENTS.md "Profile fields": roles[].org, start, end, projects[].summary ...);
 //   2. the ledger form (roles[].career.{start, end, ko, en}, education[].{ko, en}, service.{ko, en},
 //      sections[].body_md). The loader turns it into plain fields.
 // Any text field may be a language pair { ko, en }; the loader picks the build language and stops when it is missing.

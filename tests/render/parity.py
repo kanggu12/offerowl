@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Parity gate of the browser renderer (docs/RENDER.md): build the fictional examples with both renderers and compare
+"""Parity gate of the browser renderer (docs/ARCHITECTURE.md): build the fictional examples with both renderers and compare
 every page.
 
   python3 tests/render/parity.py [--container] [--typesetter-only] [--md FILE] [--keep]
@@ -38,7 +38,7 @@ RESUMES = [
     ("sample_full_en", EX / "sample_full_en.json", EX / "job_full_en.json"),
     ("export_shape", ROOT / "tests" / "parts" / "fixtures" / "export_shape.json", None),
 ]
-# (name, profile, cover file, job file): the example letters of docs/COVER.md.
+# (name, profile, cover file, job file): the example letters of docs/DOCUMENTS.md.
 COVERS = [
     ("cover_ko", EX / "sample_ko.json", EX / "cover" / "cover_ko.json", EX / "cover" / "job_ko.json"),
     ("cover_en", EX / "sample_ko.json", EX / "cover" / "cover_en.json", EX / "cover" / "job_en.json"),

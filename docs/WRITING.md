@@ -1,6 +1,6 @@
 # Writing: drafts from evidence
 
-A profile in the ledger form ([profile.schema.md](profile.schema.md)) holds facts, not resume sentences. This page describes the step that writes every part
+A profile in the ledger form ([The profile format](DOCUMENTS.md#the-profile-format)) holds facts, not resume sentences. This page describes the step that writes every part
 the resume prints from those facts, the checks every drafted sentence passes, the style packs that carry a person's
 writing rules, the claim-strength check, how the cover letter uses them, and JSON Resume import and export.
 

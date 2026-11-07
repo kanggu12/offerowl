@@ -26,7 +26,7 @@ for (const lang of ["ko", "en"]) for (const [type, f] of Object.entries(G[lang])
     const vb = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);       // the canvas the deck places
     ok(`${where} canvas`, vb && +vb[1] === W && +vb[2] <= H && +vb[2] > 40, vb ? vb.slice(1).join("x") : "no viewBox");   // full width, no taller than the frame, not collapsed
     ok(`${where} values`, !/NaN|undefined|Infinity|\[object/.test(svg));   // broken data shows up as these words in the markup
-    ok(`${where} described`, /role="img"[^>]*aria-label="[^"]+"/.test(svg) && new RegExp(`data-figure="${type}`).test(svg));   // a label for readers (docs/VISUALS.md), the template named
+    ok(`${where} described`, /role="img"[^>]*aria-label="[^"]+"/.test(svg) && new RegExp(`data-figure="${type}`).test(svg));   // a label for readers (CONTRIBUTING.md), the template named
     const issues = CH.audit(svg);                                 // the static layout audit
     ok(`${where} audit`, !issues.length, issues.slice(0, 3).join("; "));   // no text outside, over text or across a box edge
     ok(`${where} nothing cut`, !cut.length, cut.slice(0, 2).join("; "));   // the fixture data fits without shortening
@@ -111,7 +111,7 @@ throws("panels do not nest", () => CH.check({ type: "panels", panels: [{ figure:
 throws("panel figures are checked", () => CH.check({ type: "panels", panels: [{ figure: { type: "bars", rows: [] } }] }, "f"), "rows is empty");   // a panel's figure gets its own type's checks
 throws("unknown types stop", () => CH.check({ type: "pie" }, "f"), "unknown figure type");   // a type the library cannot draw
 
-// The catalog the drafting step and docs/DECK.md use covers every template, and every example shape parses
+// The catalog the drafting step and docs/DOCUMENTS.md use covers every template, and every example shape parses
 ok("catalog covers every template", Object.keys(CH.TEMPLATES).every(t => CH.CATALOG[t]) && Object.keys(CH.CATALOG).every(t => CH.TEMPLATES[t]));
 ok("catalog shapes are JSON", Object.values(CH.CATALOG).every(c => { try { JSON.parse(c.shape); return true; } catch { return false; } }));   // the prompt shows these shapes, so they must parse
 

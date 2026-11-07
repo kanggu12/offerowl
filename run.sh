@@ -11,7 +11,7 @@
 #   OFFEROWL_MEM=4g      memory cap of the container
 #   OFFEROWL_ASSETS=DIR  mount DIR read-only at /offerowl-assets (your own logos and screenshots); no mount when unset
 #   OFFEROWL_THEME, OFFEROWL_THEME_FILE, OFFEROWL_FRESH, OFFEROWL_NOLOGOS, OFFEROWL_PROFILE, OFFEROWL_LANG,
-#   OFFEROWL_RENDERER    handed on to the scripts inside the container (see docs/USAGE.md and docs/RENDER.md)
+#   OFFEROWL_RENDERER    handed on to the scripts inside the container (see docs/USAGE.md and docs/ARCHITECTURE.md)
 # The container is the `container` renderer. The `html` renderer (OFFEROWL_RENDERER=html) typesets on the host with the
 # PC's own Chrome or Edge and does not use this script; inside the container the same setting makes src/resume.py print
 # with the container's Chromium instead of LibreOffice.

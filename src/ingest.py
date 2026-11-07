@@ -5,7 +5,7 @@
 Turns the files in a folder (md, txt, pdf, docx, pptx, images; scanned PDFs and images go through tesseract OCR) into
 text and asks the LLM (src/llm.py) for fact candidates piece by piece. Every candidate comes with a verbatim quote, which
 is checked against the real source text, and a candidate whose quote is not there is dropped (the first guard against
-invented facts). A person confirms the remaining candidates before they move into the profile (docs/profile.schema.md).
+invented facts). A person confirms the remaining candidates before they move into the profile (docs/DOCUMENTS.md).
 This script never edits the profile.
 
   OFFEROWL_LLM=claude-code python3 src/ingest.py <folder or file> ...   # output/_ingest/candidates.json

@@ -3,7 +3,7 @@
 """JSON Resume interop: move a resume in and out of Offerowl (docs/WRITING.md).
 
 JSON Resume (https://jsonresume.org/schema, v1.0.0) is the open format many resume tools read and write. `import` turns
-one into an Offerowl profile (resume-profile/0.1, the fields of docs/profile.schema.md); `export` turns a profile
+one into an Offerowl profile (resume-profile/0.1, the fields of docs/DOCUMENTS.md); `export` turns a profile
 into one, in Korean or English. What has no place on the other side is kept, not dropped: JSON Resume parts that Offerowl
 does not use (volunteer work, interests, references, meta and any unknown keys) travel in the profile under
 "_jsonresume" and come back on export, so a round trip loses nothing.

@@ -1304,7 +1304,7 @@ function check(fig, where) {
   });
 }
 
-// What each template is for and the shape of its data. The drafting step (src/figure_draft.py) puts this in its prompt, docs/DECK.md lists it
+// What each template is for and the shape of its data. The drafting step (src/figure_draft.py) puts this in its prompt, docs/DOCUMENTS.md lists it
 const CATALOG = {
   // Steps snake onto a second row past five, so up to eight read well
   pipeline: { use: "a process or path in 3 to 8 steps", shape: '{"type":"pipeline","steps":[["title","short note","kind"]],"groups":[["band label",0,1]]}' },

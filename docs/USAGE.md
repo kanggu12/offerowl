@@ -45,7 +45,7 @@ docker compose up -d ui                   # (optional) review screen at http://1
   the reason is written to `output/_draft/`.
 - A check result has two kinds of finding. "Things to polish" (a lone word on a line, an almost empty last page) go away
   when you tighten the text. "Defects" (a missing project, overflow, a broken figure) have to be fixed.
-- The fields of a profile are described in [profile.schema.md](profile.schema.md). The example is `examples/sample_ko.json`.
+- The fields of a profile are described in [The profile format](DOCUMENTS.md#the-profile-format). The example is `examples/sample_ko.json`.
 - `docker compose down` stops the review screen. It listens on 127.0.0.1 only and never restarts by itself.
 
 ## Commands

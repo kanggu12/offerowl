@@ -1,4 +1,4 @@
-// A career-description resume from one profile file (docs/profile.schema.md, "Profile fields").
+// A career-description resume from one profile file (docs/DOCUMENTS.md, "Profile fields").
 // It uses the layout functions of layout.js, the themes and the job's two-layer options, and it draws these
 // parts: overview timeline and hierarchy figures, overview cards, selected project cards, a career summary with logos,
 // place, department and tenure, an education table with logos, core competencies with their evidence projects, the skills

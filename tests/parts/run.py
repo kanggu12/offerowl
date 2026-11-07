@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Parts test: builds the fictional full example (examples/sample_full_ko.json, sample_full_en.json with the chapter
-deck) and the ledger-form fixture, then checks that every part docs/PARTS.md lists is there and nothing leaks.
+deck) and the ledger-form fixture, then checks that every part docs/DOCUMENTS.md lists is there and nothing leaks.
 
   python3 tests/parts/run.py            build (heavy: LibreOffice and Chromium in the render container) and check
   python3 tests/parts/run.py --no-build check the outputs already in output/

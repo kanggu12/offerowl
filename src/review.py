@@ -3,7 +3,7 @@
 (src/ui/server.py) and the tests (tests/) call it.
 
 When a person accepts a candidate (the kept ones from src/ingest.py), it moves to the profile field that fits its kind
-(the fields of docs/profile.schema.md). Every moved item carries the candidate id (cid, a hash made from
+(the fields of docs/DOCUMENTS.md). Every moved item carries the candidate id (cid, a hash made from
 the content), so undoing a candidate removes only what it added. Fields and items a person edited are kept.
 The candidate id comes from the content, not from the position in the candidate list. When the extraction runs again
 and the order changes, the added marks and the removals still point at the right candidates (ids tied to list

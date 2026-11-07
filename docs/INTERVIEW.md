@@ -32,7 +32,7 @@ else uses the Python standard library.
 ## The workspace
 
 ```
-profile/profile.json          confirmed facts (docs/profile.schema.md)
+profile/profile.json          confirmed facts (docs/DOCUMENTS.md)
 stories.md                    behavioral stories, shared by every job
 style/<name>.json             style packs
 jobs/<job>/posting.md         the posting

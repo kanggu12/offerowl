@@ -11,7 +11,7 @@
 // logo, deck (false keeps a project off the deck), slide (true gives a project a slide without a figure),
 // pages [{ lede, figure, figures, cards }] (a project over several slides, titled (1/2), (2/2)), and the top-level chapters
 // [{ key, kind: "research", name, enName, title, start, end, place, funder, lead, stack, logo, timeline, projects }] for chapters
-// that are not companies (they follow the company chapters). docs/DECK.md has the details
+// that are not companies (they follow the company chapters). docs/DOCUMENTS.md has the details
 const fs = require("fs");                          // files
 const path = require("path");                      // paths
 const { Deck, h } = require("./portfolio/deck");   // the slide frame and HTML helpers

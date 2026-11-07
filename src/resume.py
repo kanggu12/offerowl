@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """The commands that turn a profile into documents. Runs on the host. Typesetting runs in one of two renderers, chosen
 with OFFEROWL_RENDERER: `container` (the default) runs LibreOffice and Chromium in the render container (./run.sh);
-`html` runs on the host with the Edge or Chrome already installed and needs no Docker (src/render_html, docs/RENDER.md).
+`html` runs on the host with the Edge or Chrome already installed and needs no Docker (src/render_html, docs/ARCHITECTURE.md).
 The AI backends are CLIs that live on the host.
 
 People call these through the launcher (`./offerowl <command>`); `python3 src/resume.py <command>` still works.

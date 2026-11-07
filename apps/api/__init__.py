@@ -1,7 +1,7 @@
 """Offerowl's one HTTP API: the panel uses it, the command line can wrap it, and the panel never shells out.
 
     app.py       the API object: settings, workspace, facts, the agent card, tasks, and every action
-    routes.py    every endpoint in one table, without HTTP (docs/API.md lists them)
+    routes.py    every endpoint in one table, without HTTP (docs/ARCHITECTURE.md lists them)
     web.py       the table behind HTTP with the safety rules (Host, Origin, body types)
     client.py    the same table called in this process, for the command line and scripts
     documents.py the canvas's documents; evidence.py the resume model with each sentence's evidence

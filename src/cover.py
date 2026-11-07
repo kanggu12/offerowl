@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Cover letters: plan, draft, build and check (docs/COVER.md).
+"""Cover letters: plan, draft, build and check (docs/DOCUMENTS.md).
 
 A cover letter answers the lines of one job posting, in the posting's order, with facts from the person's profile. It
 repeats no sentence of the resume, carries no numbers unless the style pack allows them, and fits one page.
@@ -2029,7 +2029,7 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
     for f in (pdf, docx):  # both results
         f.unlink(missing_ok=True)  # a failed build must not leave an old file that looks fresh
     import resume  # the renderer switch (OFFEROWL_RENDERER) lives there
-    if resume.renderer() == "html":  # the PC's own Chrome or Edge, no Docker (docs/RENDER.md)
+    if resume.renderer() == "html":  # the PC's own Chrome or Edge, no Docker (docs/ARCHITECTURE.md)
         RH = resume.html_renderer()  # src/render_html/render.py
         def write(level):  # the DOCX at one density level, with the same writer the container runs
             w = subprocess.run([resume.node(), "src/cover_form.js", stage(profile_path), stage(cover_path),

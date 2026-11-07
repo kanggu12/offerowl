@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Tests of the browser renderer (src/render_html, docs/RENDER.md).
+"""Tests of the browser renderer (src/render_html, docs/ARCHITECTURE.md).
 
   python3 -m unittest tests/render/test_render.py -v
 

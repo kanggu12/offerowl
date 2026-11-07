@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Compare two PDFs of one document page by page: the container's (LibreOffice or its Chromium) and the browser
-renderer's. This is the parity gate of docs/RENDER.md.
+renderer's. This is the parity gate of docs/ARCHITECTURE.md.
 
 Per page it measures:
   - pixels: the share of pixels whose grey value differs by more than 40 (of 255) at 60 dpi, the metric the parts test

@@ -1,6 +1,6 @@
 """Every endpoint of Offerowl's API in one table, with no HTTP in it: handle(method, path, query, body) returns
 (status, answer, content type). The panel's server and `python3 -m apps.api` put it behind HTTP with the safety rules
-of web.py; the command line can call it in this process (client.py). docs/API.md lists the same table in words.
+of web.py; the command line can call it in this process (client.py). docs/ARCHITECTURE.md lists the same table in words.
 
 Writes answer {"ok": true, ...} with the whole new state under "state" (the panel redraws from it), unless the query
 has state=0. Errors answer {"error": code, "what": detail}: 400 for a refused request, 404 for an unknown path or

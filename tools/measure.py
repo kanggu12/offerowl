@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure Offerowl on the public fictional example and write the numbers behind the pictures in the docs.
 
-Every number in the README's pictures comes from this script (docs/VISUALS.md, "Real numbers only"). It runs the
+Every number in the README's pictures comes from this script (CONTRIBUTING.md, "Real numbers only"). It runs the
 engine on the fictional person of examples/sample_ko.json, the fictional posting of examples/cover/ and the fictional
 interview kit of examples/interview/, and writes one JSON file per part to docs/assets/data/:
 

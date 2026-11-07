@@ -2,7 +2,7 @@
 
 Offerowl's panel is the product: a local web page for people who never open a terminal. The desktop app starts it,
 opens it in the browser and keeps it running. Everything the panel does goes through Offerowl's one HTTP API
-(docs/API.md); the page never runs a command. The [user guide](README.md) walks through the panel with pictures; this
+(docs/ARCHITECTURE.md); the page never runs a command. The [user guide](README.md) walks through the panel with pictures; this
 page is the reference.
 
 ## Start it
@@ -12,7 +12,7 @@ page is the reference.
 | The panel, from a checkout | `python3 apps/panel/server.py --open` (or `./offerowl panel --open`) | http://127.0.0.1:8797 |
 | The desktop app, from a checkout | `python3 apps/desktop/app.py` | the same panel, opened for you, with an icon in the notification area |
 | The desktop app, built | `Offerowl.exe` (Windows), `Offerowl.app` (macOS), `Offerowl` (Linux) | the same |
-| The API alone, or one call | `python3 -m apps.api serve`, `python3 -m apps.api get /api/v1/state` | docs/API.md |
+| The API alone, or one call | `python3 -m apps.api serve`, `python3 -m apps.api get /api/v1/state` | docs/ARCHITECTURE.md |
 | The fact review screen alone | `python3 src/ui/server.py`, or `docker compose up -d ui` | http://127.0.0.1:8798, on the profile |
 
 The panel needs Python 3.10 or newer and nothing else to run. The built app carries its own Python. Typeset PDFs ("Make
@@ -101,14 +101,15 @@ CLI's login files. The panel stands in the middle of Make, and the agent's lamp 
 
 ## The other views
 
-- **The bar**: the wordmark, the views (Make, Profile, Jobs, Documents, Interview, Tracker, with a count where one asks for
-  attention), the job in view where a job matters, the run's lamp while a run goes, the agent's lamp, Undo and Settings
+- **The bar**: the wordmark, the views (Make, Profile, Applications, Documents, with a count where one asks for
+  attention), the job in view on Documents, the run's lamp while a run goes, the agent's lamp, Undo and Settings
   (theme, language, the agent, the workspace folder, backup and restore).
 - **Canvas**: the view itself. On Documents it shows the document as it will print.
 - **Inspector** (beside Documents only; the other views use the width themselves): Evidence, Fit, Style, Theme and History.
 
-Below 1100 pixels the inspector becomes a drawer ("Inspector" in the view's head). Below 860 pixels (a phone) the views take
-a row of their own under the wordmark, the inspector opens as a sheet from below, and the pages reflow to the width.
+Where the window is narrow the bar takes a second row rather than squeezing the views. Below 1100 pixels the inspector becomes a
+drawer ("Inspector" in the view's head). Below 860 pixels (a phone) the four views stand two by two under the wordmark, the bar
+scrolls away with the page, the inspector opens as a sheet from below, and the pages reflow to the width.
 
 ### Profile
 
@@ -160,14 +161,19 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
 - A sentence without evidence has a red wave under it, the toolbar counts it, a band offers "Show the first one", and
   the export and the lock are refused until it is fixed.
 
-### Jobs
+### Applications
+
+An application is one job with everything it asks for, in tabs: Fit, Documents, Application questions, Interview and
+Progress. The list of applications stands beside the one open; **Board** shows every application by stage and **Timeline**
+every dated step.
 
 - One box takes the posting's text or its link (the page is fetched once and only its text is kept). The company, the role
   and any application questions the posting lists are read from it.
-- The fit, worked out on this PC by words with src/cover.py's plan: a score out of 100 on the highlighter, the
-  counts of strong, weak and none, then each line of the posting with its rating, its section, the evidence that
-  covers it (quote, project, file) and the tools it names that the profile never shows. The gaps are listed under it.
-- **Make this job's documents**: the run of Make for this job (no posting step): the resume written and ordered for it, the
+- **Fit**, worked out on this PC by words with src/cover.py's plan: a score out of 100 beside the application's name, the
+  ratings as a choice that shows one kind at a time, then each line of the posting as a row under its section, with its
+  rating and how many sources cover it. A row opens on that evidence (quote, project, file) and the tools the line names
+  that the profile never shows. The gaps are listed under the lines.
+- **Make this job's documents**, beside its name, and **Documents**, the tab of its parts: the run of Make for this job (no posting step): the resume written and ordered for it, the
   English edition, the figures, the cover letter, the PDFs on the Desktop and the first interview scripts. Each part shows its own state.
 - **Application questions** (`apps/api/answers.py`): the form's questions with their limits (characters with spaces, or
   words), read from the posting, pasted as the form shows them, or read from a screenshot, a PDF or a saved page; a limit is
@@ -177,11 +183,11 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
   checked the same way. Copy one, copy all, or save them as one text file (never while one has a problem); a run for the job
   answers them as its own step.
 
-### Interview
+### An application's interview
 
-- The question board: the question map by category (posting lines, resume lines, terms, behavioral, company, opening),
+- The question board, on the application's Interview tab: the question map by category (posting lines, resume lines, terms, behavioral, company, opening),
   each question with a lamp for whether a script answers it.
-- The script cards: English first with the translation below, the key line, the interviewer dimmed, and the speech
+- The scripts, listed beside the one read: English first with the translation below, the key line, the interviewer dimmed, and the speech
   marks drawn as the interview view draws them (a faint slash for a breath, a new line for a sentence end, stress in
   bold, the key phrase on the highlighter).
 - "Open the search view", "Practice" (the kit's practice mode at `#practice`) and "Cue cards to print" open the kit's
@@ -190,10 +196,11 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
   a file with no scene is refused, a name already there gets a number, and files named `deep…`, `terms…` or `notes…` keep
   those roles in kit.json.
 
-### Tracker
+### Progress, the board and the timeline
 
-- A board of four columns (preparing, submitted, interview, result). Drag a card, or use its "Move to" key, which names
-  the next column. Each card has its next step, saved as you type.
+- An application's Progress tab: its stage (one of four, chosen in place), its next step saved as you type, and its reminders.
+- The board (Applications, Board): four columns (preparing, submitted, interview, result). Drag a card, or use its "Move to" key,
+  which names the next column; a card's name opens its application. Each card has its next step, saved as you type.
 - A timeline of every dated step and reminder, oldest first.
 - Reminders: a day (and a time) and a few words on a job. Due ones show in a band and in the navigation's count; with
   the person's permission the browser shows them as notifications on this PC; "Add them to your calendar" saves an
@@ -225,7 +232,7 @@ a row of their own under the wordmark, the inspector opens as a sheet from below
 
 `apps/panel/static/tokens.css` holds the design tokens for both looks: the dotted desk, opaque paper for
 everything that is read, glass for status, neumorphic keys (raised, pressed when held), the highlighter, the amber
-bookmark on what is open, Pretendard. Colour carries meaning only, as in docs/VISUALS.md: blue stays on this PC,
+bookmark on what is open, Pretendard. Colour carries meaning only, as in CONTRIBUTING.md: blue stays on this PC,
 orange is sent to the agent, yellow is the evidence, red is stopped by a check, green is ready or done. `components.css` builds the parts from them: keys, lamps (a dot and a word), toggles, chips,
 segmented choices, tabs, fields, glass cards, paper, the note box, the drop zone, the ribbon, the number on a
 highlighter stroke, bands and the toast. There are no coloured stripes on card edges, no icon tiles before titles and
@@ -245,7 +252,7 @@ no cards inside cards; the few icons sit on keys that also have a label.
   when what it shows is new. Motion is on by default; the menu's Motion turns it off, or **Auto** follows the system's
   request for less.
 - Everything works with the keyboard: Tab order follows the page, arrows move between the inspector's tabs, Enter or
-  Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+5 open the views, Ctrl+Z undoes.
+  Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+4 open the views, Ctrl+Z undoes.
 - Screen readers get names for the panes, the tabs, every key with an icon, the lamps and the state of each sentence;
   a skip link leads to the document.
 - Contrast is measured in both looks (tests/app/audit.js): 4.5:1 for text, 3:1 for large text.
@@ -253,7 +260,7 @@ no cards inside cards; the few icons sit on keys that also have a label.
 
 ## Safety
 
-The API's rules (docs/API.md): 127.0.0.1 only; a Host header that names this PC and its port; a write needs a JSON body
+The API's rules (docs/ARCHITECTURE.md): 127.0.0.1 only; a Host header that names this PC and its port; a write needs a JSON body
 and an Origin of the page itself; an upload needs its own body type and header, so a browser asks first and the server
 never says yes; job ids, sentence ids and file names are checked against fixed patterns before they touch the disk; a
 link is fetched only from the public internet, with a time limit and a size cap.

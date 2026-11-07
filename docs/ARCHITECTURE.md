@@ -17,7 +17,7 @@ files.
 | Part | Where | What it does |
 |:---|:---|:---|
 | Panel | `apps/panel` | The page: three panes, no build step. It only calls the API. |
-| API | `apps/api` | One HTTP API that does everything the panel does ([API.md](API.md)). The command line can call the same table in its own process. |
+| API | `apps/api` | One HTTP API that does everything the panel does ([The HTTP API](#the-http-api)). The command line can call the same table in its own process. |
 | Desktop app | `apps/desktop` | One file that starts the server as a child process, restarts it if it stops, opens the panel and keeps an icon in the notification area. |
 | Engine | `src` | Reading files, drafting, typesetting, checks. Flat modules that also run from the command line. |
 | Interview kit | `src/interview` | The question map, scenes, audits, search view, practice and cue cards ([INTERVIEW.md](INTERVIEW.md)). |
@@ -42,7 +42,7 @@ files.
    tools, and how strongly it states the person's part. A sentence that fails gets one repair call from the same evidence,
    and is dropped if it still fails.
 4. **Style pack.** Banned words and patterns, lengths and highlight rules (`src/style/`, or your own).
-5. **Render.** `src/layout.js` writes the DOCX and a renderer makes the PDF ([RENDER.md](RENDER.md)). The deck is HTML printed
+5. **Render.** `src/layout.js` writes the DOCX and a renderer makes the PDF ([The renderer](#the-renderer)). The deck is HTML printed
    by a browser.
 6. **Layout checks.** Page fill, line ends, overflow and, on slides, overlap, arrow ends, small text and contrast
    (`src/check_render.py`, `src/check_documents.py`, the deck's browser probe).
@@ -67,7 +67,7 @@ Where to start reading:
 | How the deck is made | `src/deck_slides.js`, `src/deck_structure.js`, `src/deck_figures.js`, `src/portfolio/draw.js` |
 | What the panel can do | `apps/api/routes.py`: every endpoint in one table |
 | How the kit is made | `src/interview/cli.py`, then `plan.py`, `draft.py`, `audit.py` and `server.py` |
-| Which fields a document reads | [PARTS.md](PARTS.md) and [profile.schema.md](profile.schema.md) |
+| Which fields a document reads | [Resume and deck parts](DOCUMENTS.md#resume-and-deck-parts) and [The profile format](DOCUMENTS.md#the-profile-format) |
 
 The Python and JavaScript modules import each other by their place in the folder, so the same code runs from a checkout, in
 the container, in the Python package and inside the one-file app.
@@ -130,3 +130,363 @@ wherever `OFFEROWL_DATA_DIR` points):
   pack, and you decide.
 - It has no accounts and no server of its own. A shared instance is outside what it is built to protect, because the panel has no
   login.
+
+## The HTTP API
+
+Offerowl has one HTTP API. The panel uses it for everything it does, and the panel never runs a command of its own.
+The command line can call the same table in its own process. The code is in `apps/api/`:
+
+| File | What it holds |
+|---|---|
+| `routes.py` | Every endpoint in one table, with no HTTP in it: `Router.handle(method, path, query, body)` |
+| `web.py` | The table behind HTTP, with the safety rules below |
+| `client.py` | The same table in this process (`Client().get(...)`, `.post(...)`, `.wait(task)`) |
+| `app.py` | The API object: settings, workspace, facts, the agent card, the tasks, and every action |
+| `documents.py`, `evidence.py` | The canvas's documents, and the resume model with the evidence of each sentence |
+| `fit.py`, `tracker.py`, `studio.py`, `postings.py` | The fit to a posting, the tracker, the interview board, and a posting from a link |
+| `workspace.py`, `facts.py`, `tasks.py`, `agent.py`, `standin.py` | Files and undo, facts and the profile, long tasks, the agent card, and the stand-in agent for tests |
+
+The data model is JSON Schema in `core/schema/`: the profile, the job (its card, its plan and its fit) and each
+document (the resume as the canvas draws it, the cover letter, the interview board and a typeset edition).
+`python3 core/schema/validate.py NAME FILE` checks a file, and `GET /api/v1/schema/NAME` serves a schema.
+
+### Running it
+
+| How | Command |
+|---|---|
+| With the panel (the usual way) | `python3 apps/panel/server.py` (or `./offerowl panel`): the page and the API on 127.0.0.1:8797 |
+| The API alone | `python3 -m apps.api serve --port N`: no page, the same rules |
+| One call from a shell, no server | `python3 -m apps.api get /api/v1/state`, `python3 -m apps.api post /api/v1/jobs '{"posting": "..."}'` |
+| A file from disk, then read it | `python3 -m apps.api add-file cv.pdf` |
+| Wait for a task | `python3 -m apps.api wait tailor:<job>` |
+
+`--data DIR` names another data folder (the default is the app's: `%LOCALAPPDATA%\Offerowl`,
+`~/Library/Application Support/Offerowl` or `~/.local/share/offerowl`).
+
+### Answers
+
+- A read answers with JSON, except the files: PDFs, page pictures and the calendar file.
+- A write answers `{"ok": true, ...}` with the new state of everything under `"state"`, so the panel redraws from one
+  answer. Add `?state=0` to leave the state out. The in-process client leaves it out unless asked.
+- A refusal answers `{"error": "bad_request", "what": "<check>"}` with status 400. `what` names the rule:
+  `posting`, `job`, `sentence`, `locked`, `unsupported:<n>`, `not_built`, `bad_link` and the rest below.
+- An unknown path answers 404 `{"error": "not_found"}`.
+- A bug answers 500 `{"error": "unexpected"}`. Its trace goes to the log, never to the answer.
+- Long work runs as a task. The write answers at once with `"started"`, and `state.tasks[<key>]` follows it:
+  `{state: running | done | error, step, result, error: {code}}`.
+
+### Safety
+
+- The server listens on 127.0.0.1 only.
+- It answers only when the `Host` header names this PC and its port, which stops DNS rebinding.
+- A write needs a JSON body (`Content-Type: application/json`). From a browser it also needs an `Origin` of the page
+  itself, so a form or another site's page cannot write.
+- A file upload needs `Content-Type: application/octet-stream` and an `X-File-Name` header. A browser must ask first
+  (a CORS preflight) before it can send that, and the server never says yes.
+- Job ids, sentence ids and file names are checked against fixed patterns before they touch the disk.
+- A link is fetched only when it is http or https and every address of its name is on the public internet. The time is
+  limited, the size is capped, and only the page's text is kept.
+
+### Reads (GET)
+
+| Path | Answer |
+|---|---|
+| `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1}` |
+| `/api/v1/state` | Everything the panel draws: settings, the agent card and the day's calls (`agent_calls`), materials, facts, details, problems, jobs with their fit summary and editions, the job in view, tasks, the finished runs (`runs`), undo, due reminders |
+| `/api/v1/agent?refresh=1` | The agent card, read again |
+| `/api/v1/profile` | `{profile, problems, schema}`: the profile built from the kept facts, what stops a resume, and its schema problems |
+| `/api/v1/facts` | Every fact with its state (kept, dropped, to confirm), its quote and the name of its file |
+| `/api/v1/documents/resume?lang=ko&theme=navy&job=<job>` | The resume as the canvas draws it (`documents/resume.schema.json`): blocks in print order, and per sentence its text, state (`ok`, `typed`, `edited`, `unsupported`), lock, issues and evidence (quote, where, file). With a job, its plan orders the skills and projects |
+| `/api/v1/documents/cover?job=<job>&lang=ko` | The cover letter's paragraphs with each sentence's evidence, or `{"state": "none"}` before it is drafted |
+| `/api/v1/jobs` | Every job |
+| `/api/v1/jobs/<job>` | One job with its posting |
+| `/api/v1/jobs/<job>/fit` | The fit (`job.schema.json#/$defs/fit`): a score from 0 to 100, each posting line rated strong, weak or none with the evidence that covers it, and the gaps. Worked out by words, with no model |
+| `/api/v1/jobs/<job>/interview?lang=ko` | The interview board (`documents/interview.schema.json`): the question map by category, the script cards with English first and the translation below, and the links to the kit's search view, practice mode and cue cards |
+| `/api/v1/workspace/backup` | The whole workspace as one zip file to save |
+| `/api/v1/jobs/<job>/deck/<lang>?theme=` | The deck as it will print, for the canvas's frame: `{html, slides}`, or `{missing}` when it cannot be drawn yet. The page holds its pictures and runs no script. Nothing stays in the engine's folder |
+| `/api/v1/jobs/<job>/files/<lang>/<name>` | A typeset edition's file: `resume.pdf`, `deck.pdf`, `cover.pdf`, `preview/r-1.png` (resume), `preview/d-1.png` (deck), `preview/c-1.png` (cover letter). The earlier `/doc/<job>/<lang>/<name>` still answers |
+| `/api/v1/tracker` | `{stages, jobs, timeline, due}`: the board's columns, every card, every dated step in order, and the reminders due now |
+| `/api/v1/reminders/due` | The reminders that are due and not done (the desktop app can ask this to show them) |
+| `/api/v1/reminders.ics` | Every open reminder as an iCalendar file |
+| `/api/v1/history` | The undo steps, newest first: `{n, t, label}` |
+| `/api/v1/schema/<name>` | A schema: `profile`, `job`, `plan`, `fit`, `resume`, `cover`, `interview`, `edition` |
+
+### Writes (POST)
+
+| Path | Body | What it does |
+|---|---|---|
+| `/api/v1/autopilot` | `{ids, paths, posting, url, theme, max_pages}` or `{again: job}` | `max_pages` is 1 to 7. One run from files to finished documents (task `autopilot`, apps/api/autopilot.py): the uploaded `ids` and the files under `paths`, read, kept, written, translated, typeset, and copied to the Desktop; with a posting, its job, the cover letter and ten interview scripts. A posting alone tailors the facts already kept. `again` makes one edition's PDFs once more; `job` makes the documents of a job already added. While a run goes, a new one waits for it (`queued: true`), and several that wait are merged (their files together, the newer posting). Answers the files found, those skipped and an estimate of calls and minutes. The finished run's `result` names the editions it made (`langs`), the files on the Desktop and `stopped` |
+| `/api/v1/style` | `{name, pack}` | A person's own style pack, checked, kept in the workspace's `style/` folder and chosen. Answers `{style}` |
+| `/api/v1/photo` | the picture's raw bytes (`application/octet-stream`, `X-File-Name`) | The resume's photo, a JPEG or a PNG by its bytes, kept as `profile/photo.jpg` or `.png` and put on the resume. `GET` answers the picture |
+| `/api/v1/photo/remove` | `{}` | The photo taken away (settings `{photo: false}` only takes it off the resume) |
+| `/api/v1/jobs/questions` | `{job, questions: [{text, limit, unit}]}` | A job's application questions in order (at most 12; `unit` is `chars` or `words`); an unchanged question keeps its answer |
+| `/api/v1/jobs/questions/write` | `{job, ids?}` | Their answers by the agent (task `answers:<job>`), every one or those named |
+| `/api/v1/jobs/questions/edit` | `{job, id, answer}` | The person's own words for one answer, checked as a drafted one is |
+| `/api/v1/jobs/questions/export` | `{job}` | The questions and answers as one text file on the Desktop; refused (`answers_need_attention`) while one has a problem |
+| `/api/v1/interview/scenes?job=<id>` | a scene file's raw bytes | Interview scenes written before into the job's kit; refused (`not_scenes`) when it holds none. Answers `{scenes, file}` |
+| `/api/v1/autopilot/stop` | `{}` | Stops the run after the step in progress (checked between steps and between the pieces the agent reads), and drops what was waiting. A request sent after the stop runs |
+| `/api/v1/materials` | the raw file, with `X-File-Name` | Keeps a file in the workspace. Then read it with `/materials/read` |
+| `/api/v1/materials/read` | `{ids: [...]}` | Reads the files (task `ingest`). A profile file is read as it is; any other file goes to the agent |
+| `/api/v1/materials/remove` | `{id}` | Takes a file and its facts out (undoable) |
+| `/api/v1/example` | `{}` | Adds the fictional example person and reads it: Make's "Try an example", which then keeps its facts |
+| `/api/v1/facts/decide` | `{cid, action: keep\|drop\|edit\|reset, fields}` | One fact kept, dropped, edited or put back |
+| `/api/v1/facts/keep-all` | `{}` | Keeps every fact still to confirm |
+| `/api/v1/facts/add` | `{kind, org, period, title, statement}` | A fact typed by the person |
+| `/api/v1/details` | `{fields: {name, email, ...}}` | The person's own fields. Typing in one field is one undo step per pause |
+| `/api/v1/sentences/edit` | `{sid, text, lang}` | A sentence's new words, written into the fact it rests on. The answer's `sentence.state` says whether the evidence still covers it |
+| `/api/v1/sentences/lock` | `{sid, locked, lang, job}` | Locks a sentence against Edit and Regenerate, or unlocks it. A new draft keeps a locked sentence's words |
+| `/api/v1/sentences/regenerate` | `{sid, lang}` | New words from the sentence's evidence alone, from the agent and checked like every draft (task `regen:<sid>`) |
+| `/api/v1/undo` | `{}` | Takes back the last change |
+| `/api/v1/history/undo` | `{steps: n}` | Takes back the last n changes |
+| `/api/v1/jobs` | `{posting}` or `{url}`, with `company` and `role` optional | A job from a pasted posting or a link. With neither `company` nor `role`, both are read from the posting, and so are any application questions it lists. Its analysis starts at once (task `analyze:<job>`): the agent's, or the fit by words without one |
+| `/api/v1/jobs/select` | `{job}` | The job in view |
+| `/api/v1/jobs/analyze` | `{job}` | Analyzes the posting again |
+| `/api/v1/jobs/tailor` | `{job, lang, theme, maxPages, cover, typeset}` | One action for all three documents (task `tailor:<job>`, with `parts`): the resume ordered for the job, the cover letter drafted from the same plan, the interview kit's question map, and with an agent a few scripts. `typeset` also makes the PDFs |
+| `/api/v1/jobs/build` | `{job, lang, theme, maxPages, cover}` | `maxPages` is 1 to 7. The typeset PDFs and their page pictures (task `build:<job>`; renders in the container for now) |
+| `/api/v1/jobs/export` | `{job, lang}` | Copies the PDFs to the Desktop (the Word and text files too with settings `export_extras`), each read back: its pages, and a title and an author of its own. Refused with `unsupported:<n>` while a sentence has no evidence, `checks_failed` when the build's checks found problems, `changed` when a PDF differs from the one checked, `copy_unreadable` when a copy does not read back |
+| `/api/v1/jobs/write` | `{job, lang}` | Starts task `write:<job>`: the agent writes the resume's sentences from the evidence, for the job's posting, or for no job with `-general`. Every sentence cites its evidence, and locked sentences keep their words |
+| `/api/v1/workspace/restore` | the backup as the raw body, sent like a material | A backup in the workspace's place, refused while a task runs. The workspace as it was stays in a folder beside it, named in `kept` |
+| `/api/v1/jobs/figures` | `{job, lang}` | Starts task `figures:<job>`: the agent draws figures for each printed project from its evidence. Every number and name is checked, and a figure that fails twice is left out. Refused with `needs_draft` before the resume is written |
+| `/api/v1/jobs/lock` | `{job, lang}` | Freezes what was submitted: exact copies and their hashes. Refused like the export |
+| `/api/v1/jobs/remove` | `{job}` | Takes the job off the board (undoable) |
+| `/api/v1/tracker/edit` | `{job, stage, date, next, result, company, role}` | A card moved or edited |
+| `/api/v1/tracker/next` | `{job}` | A card moved one column on |
+| `/api/v1/reminders` | `{job, at, text}`, or `{job, id, done}` or `{job, id, remove: true}` | Adds a reminder (`at` is `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`), marks it done, or removes it |
+| `/api/v1/interview/kit` | `{job, lang}` | Makes the job's interview kit folder and its question map, with no model |
+| `/api/v1/interview/scripts` | `{job, lang}` | Writes the next 10 scripts, the likeliest questions first (task `scripts:<job>`, with `done` and `total`) |
+| `/api/v1/interview/start` | `{job}` | Serves the kit's search view for the job on its own port, in this process |
+| `/api/v1/translate` | `{job}` | The English profile for English editions (task `translate`, needs the agent). When the job's resume draft holds English, only what the draft does not hold is translated, and the profile is marked partial |
+| `/api/v1/engine/setup` | `{}` | Installs the typesetting libraries (task `setup`, the one step that uses the network) |
+| `/api/v1/settings` | `{lang, theme, backend, agent, llm_url, llm_model}` | The settings. `backend` is `auto`, `claude-code`, `codex`, `openai-compat` or `none`. `agent` is the switch: `off`, or `on` to go back to the backend chosen before. `OFFEROWL_LLM`, `OFFEROWL_LLM_URL` and `OFFEROWL_LLM_MODEL`, set when Offerowl starts, win over saved settings until the menu changes them |
+| `/api/v1/onboarding` | `{step, done}` | A record of where a first look stands, kept with the workspace for older pages |
+| `/api/v1/agent/login` | `{}` | Starts the agent CLI's own sign-in, which opens the browser |
+| `/api/v1/agent/refresh` | `{}` | Reads the agent card again now |
+| `/api/v1/open` | `{what: workspace\|desktop}` | Shows a folder in the file manager. The folder's path never reaches the page |
+
+### What is sent to the agent
+
+| Call | Sent |
+|---|---|
+| `/materials/read` | The text of each file in parts of up to 12,000 characters; a profile file sends nothing |
+| `/jobs` (analysis with an agent), `/jobs/tailor` | The posting (up to 8,000 characters) and the names of the skill groups, strengths and projects; the cover letter's draft sends what src/cover.py sends; the scripts send what src/interview/draft.py sends |
+| `/interview/scripts`, and the scripts of `/jobs/tailor` | Once per job, the posting and the resume, for the expected questions; for each script, the passages of your profile, confirmed facts, stories, documents and research that share its question's rare words (up to 18,000 characters) |
+| `/sentences/regenerate` | The sentence and its evidence |
+| `/translate` | The profile's text fields in Korean, in batches; with a resume draft, only those the draft does not hold |
+| Everything else | Nothing. The fit, the question map, the canvas, the tracker and the checks run on this PC |
+
+## The renderer
+
+Offerowl can typeset every document with the browser that is already on the PC: Edge on Windows, Chrome or Chromium
+anywhere, or the Chromium that Playwright downloads. It needs no Docker and no LibreOffice, so the desktop app can make
+documents on a PC that has neither. This page says how it works, what it needs, how it was checked against the container,
+and what still differs.
+
+### Two renderers, one switch
+
+| `OFFEROWL_RENDERER` | What typesets | Needs |
+|---|---|---|
+| `container` | LibreOffice turns the DOCX into a PDF and Chromium prints the deck, inside the render container (`./run.sh`) | Docker, bash |
+| `html` | the PC's own Chrome or Edge prints both, on the host | a browser, Node.js, Python with Pillow |
+
+```bash
+OFFEROWL_RENDERER=html ./offerowl build examples/sample_ko.json      # resume and deck with the PC's browser
+python3 src/render_html/render.py doctor                            # what this PC has for each renderer
+python3 src/render_html/render.py docx in.docx out.pdf               # one DOCX of src/layout.js to PDF
+python3 src/render_html/browser.py --list                           # the browsers found, the one in use first
+```
+
+Unset, it uses the container where Docker is here and the browser where it is not (see "Which renderer runs").
+An unknown value stops with a message; it never falls back to the other renderer by itself.
+
+Where the switch is wired in today: `src/resume.py` (`build`, `build_deck`, the document check, `selftest`), so
+`./offerowl build` and `./offerowl selftest` follow it. `src/cover.py build` still runs the container; the parity script
+builds the cover letter with the browser through `render.fit_pages`, the same density loop.
+
+### How it works
+
+The design keeps one source. [src/layout.js](../src/layout.js) writes every resume and cover letter as DOCX, as before,
+and the DOCX stays the export format. The html renderer then does what LibreOffice did with that DOCX:
+
+1. `src/render_html/docx2html.py` reads the DOCX (paragraphs, runs, tab stops, borders, shading, tables, inline and
+   floating pictures, hyperlinks, page size and margins, the footer with its page fields) and writes one HTML page with
+   the same structure. It needs only the Python standard library.
+2. `src/render_html/page.js` runs in that page before printing and applies LibreOffice's layout rules: line heights,
+   tab stops, floating pictures, page breaks and the footer on every page.
+3. `src/render_html/browser.py` finds a browser and prints the page headless to PDF, at the page size of the DOCX.
+4. The deck is HTML already (`src/deck_slides.js`): the same driver prints it and reads the deck's own measurement out
+   of the page (`.probe.json`), as the container did with a second Chromium run.
+
+Writing the design twice, once as DOCX and once as HTML templates, was the alternative. That was rejected: the same code in two
+files drifts apart, and a bug fixed in one comes back from the other.
+Converting the DOCX means a change to layout.js reaches the PDF and the DOCX export together.
+
+#### Fonts
+
+The page never relies on fonts installed on the PC. Every family a document asks for becomes an `@font-face` rule that
+points at a font file (`src/render_html/fonts.py`), under a private name, so two PCs typeset the same letters with the
+same widths and break lines in the same places. The files come from the repository's `fonts/` (Pretendard, which the
+resume, the cover letter and the deck use), then the folders in `OFFEROWL_FONT_DIRS`, then the system font folders of
+Windows, macOS and Linux. Palatino Linotype resolves to TeX Gyre Pagella as fontconfig does in the container. Each rule
+carries the vertical metrics LibreOffice uses (the typographic ones when the font asks for them, else hhea) as
+`ascent-override` and `descent-override`, so line boxes and baselines come out the same on every system.
+
+#### LibreOffice's rules, measured
+
+Each rule below was found by measuring LibreOffice's PDF of the same DOCX, word by word, with a small test document or
+with the examples (tests/render/compare.py lists word positions with `--words`):
+
+- A `w:line` without `w:lineRule` is an exact line height in twips, not 240ths of a line (LibreOffice 7.4 reads it that
+  way; the docx package never writes the rule). `line="264"` gave lines 13.2pt apart at 8, 9 and 12pt. Every line of an
+  exact paragraph is that high, with the baseline at 80% of it.
+- Single spacing: a line is as high as the largest ascent plus the largest descent of the letters on it.
+- Between two paragraphs the larger of the spacing after and the spacing before counts, not their sum (a section title
+  sat 12.5pt below a paragraph with 3pt after). CSS margins collapse the same way.
+- At the top of a page after a natural break the spacing before is dropped.
+- A left border sits outside the indent; the text stays at the indent.
+- Every cell of a table row takes the largest top margin and the largest bottom margin in that row (layout.js notes it
+  for the photo header). Left and right margins are measured from the grid line, so half of a border lies inside them;
+  top and bottom margins start inside the border. A table's outer borders lie inside its height.
+- The empty paragraph that Word needs after a table at the end of a cell is dropped.
+- Hangul next to a Latin letter or a digit gets a gap of a fifth of the font size; a WORD JOINER stops it (save.js
+  writes them). A non-breaking hyphen is drawn as a plain hyphen.
+- A paragraph keeps at least two lines on each side of a page break. Keep-with-next moves a title with the block after
+  it, unless the chain starts the page. Header rows of a table repeat on the next page.
+- The footer sits at the footer distance from the bottom edge and grows upwards. LibreOffice's PDF places everything
+  0.1pt right of and below the DOCX position; the page does the same.
+- When a run names different Latin and East Asian fonts, spaces, digits and punctuation take the script of the letter
+  before them, as LibreOffice splits script runs.
+
+Two browser roundings would undo that precision: Chrome snaps baselines and line boxes to whole CSS pixels, keeps glyph
+advances in 1/64 pixel and floors border widths to whole pixels. The page is therefore laid out at 24 times its size and
+drawn back at 1/24 when printed. A pixel is then 1/32pt, and every OOXML border width (a multiple of 1/8pt) is a whole
+number of pixels. Line heights are written as numbers, never `normal`, which the browser rounds to whole pixels.
+
+#### Finding the browser
+
+`browser.py` tries, in order:
+
+1. `OFFEROWL_BROWSER`, a path the person chose;
+2. Edge and Chrome where their installers put them on Windows (`Program Files`, `Program Files (x86)`, `LOCALAPPDATA`),
+   Chrome, Edge and Chromium in `/Applications` and `~/Applications` on macOS, and `google-chrome`, `chromium`,
+   `microsoft-edge` on PATH elsewhere;
+3. the Chromium that Playwright keeps (`PLAYWRIGHT_BROWSERS_PATH`, else its cache folder of each system): its headless
+   shell first, then the full build, the newest of each first. `python -m playwright install chromium` puts both there.
+   On Linux the headless shell printed the full Korean example in 0.4 s, pixel for pixel the same PDF as Google Chrome;
+   Playwright's full Chromium never finished a print and is only the last resort.
+
+Without `OFFEROWL_BROWSER`, each browser found is tried in turn until one prints, so a browser that fails or hangs (a
+print gives up after 90 seconds) does not stop the build. Each print uses a throwaway profile folder, never the person's
+own, and runs headless. The sandbox stays on except as root or in a container, where Chromium cannot start it. On
+Windows the browser is never started just to learn its version (`msedge.exe --version` opens a window there); the
+version is read from the folder named after it next to the program.
+
+### What the html renderer needs
+
+| Part | Why | Without it |
+|---|---|---|
+| A Chromium-family browser | prints the pages | the build stops: "is missing on this PC: Chrome or Edge" |
+| Node.js | `resume_form.js`, `deck_slides.js` and `cover_form.js` write the DOCX and the deck page | the build stops and names Node.js |
+| Python with Pillow | `overview_figures.py` draws the timeline and the hierarchy figures | the build stops and names Pillow |
+| `node_modules` | the docx package (`OFFEROWL_NET=1 ./run.sh npm ci` once) | the build stops and names the libraries |
+| A PDF reader: poppler, or pypdfium2 (`pipx inject offerowl pypdfium2`; the desktop app carries it) | the document check, the page previews and the self-test read the PDF (`src/pdftools.py`) | the check cannot run on that PC |
+
+`render.py doctor` (and `resume.renderers()` from Python) reports all of these for both renderers.
+
+### Settings
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `OFFEROWL_RENDERER` | `html` or `container` | `container` |
+| `OFFEROWL_BROWSER` | the browser to use | the search order above |
+| `OFFEROWL_FONT_DIRS` | more font folders, separated like PATH | none |
+| `OFFEROWL_KEEP_HTML` | `1` keeps the HTML page next to the PDF (`render.py docx`) for a look in a browser | off |
+| `PLAYWRIGHT_BROWSERS_PATH` | where Playwright keeps its browsers | Playwright's own |
+
+`./run.sh` hands `OFFEROWL_RENDERER` to the scripts in the container too; there `html` prints with the container's
+Chromium.
+
+### The parity gate
+
+`tests/render/compare.py` compares two PDFs of one document page by page:
+
+- **Pages:** the same count.
+- **Text layer:** every line of the old PDF must be in the new one with the same characters in the same order, and no
+  line may be extra. This catches any changed line break and any changed word order. Lines are matched as a set, each
+  to the nearest line with the same text, because pdftotext's reading order across table columns depends on tiny
+  position differences. Spaces are not compared: pdftotext splits letter-spaced text into words differently per
+  producer.
+- **Pixels, strict:** the share of pixels whose grey value differs by more than 40 of 255 at 60 dpi, the metric the
+  parts test uses. The rasters are aligned at the page's top-left corner and cropped to the common area: Chrome
+  prints A4 as 594.96pt wide and LibreOffice as 595.30pt, and stretching one onto the other instead shifts the right
+  edge by a whole pixel.
+- **Pixels within one pixel:** a pixel counts only when no pixel within one pixel of it in the other image is that close,
+  in either direction. A letter that moved by a fraction of a pixel does not count; a missing, extra or recoloured part
+  still does.
+
+How sensitive the strict share is: LibreOffice's own PDF against itself moved by 0.12pt scores 0.00%, moved by 0.24pt
+0.99%. A strict share above 1% therefore means letters sit about a quarter of a point from LibreOffice's.
+
+`tests/render/parity.py --container` builds every fictional example with both renderers under their own output names
+(the usual outputs are never overwritten) and compares the resume, the deck and the cover letter. Its last line reads
+`parity: N documents, P pages, worst page X% strict / Y% within 1px, text same|differs`.
+
+#### Results on the fictional examples (2026-11-06)
+
+Container: LibreOffice 7.4 and Chromium 156 in `offerowl-render`. html: Google Chrome 151 on the host (Linux).
+
+| Example | Document | Pages (container / html) | Lines the same | Worst page, strict | Worst page, within 1px | Per page, strict |
+|---|---|---|---|---|---|---|
+| sample_ko | resume | 2 / 2 | 128 / 128 | 1.04% | 0.08% | 0.87, 1.04 |
+| sample_ko | deck | 6 / 6 | 137 / 137 | 0.00% | 0.00% | 0.00, 0.00, 0.00, 0.00, 0.00, 0.00 |
+| sample_full_ko | resume | 3 / 3 | 168 / 168 | 1.24% | 0.09% | 0.58, 1.24, 0.52 |
+| sample_full_ko | deck | 13 / 13 | 519 / 519 | 0.00% | 0.00% | 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00 |
+| sample_full_en | resume | 3 / 3 | 179 / 179 | 1.66% | 0.15% | 1.25, 1.66, 1.21 |
+| sample_full_en | deck | 13 / 13 | 528 / 528 | 0.00% | 0.00% | 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00 |
+| export_shape | resume | 1 / 1 | 71 / 71 | 0.64% | 0.06% | 0.64 |
+| export_shape | deck | 3 / 3 | 52 / 52 | 0.00% | 0.00% | 0.00, 0.00, 0.00 |
+| cover_ko | cover | 1 / 1 | 28 / 28 | 0.92% | 0.06% | 0.92 |
+| cover_en | cover | 1 / 1 | 33 / 33 | 1.67% | 0.09% | 1.67 |
+
+Every document has the same page count and the same lines in both renderers. The decks are pixel-identical: they were
+HTML in both, and only the browser changed. Within one pixel every page differs by 0.15% or less. The strict share
+is under 1% on 7 of 13 resume and letter pages.
+
+#### What still differs
+
+- **Glyph positions within a line.** LibreOffice places each glyph on its own grid, so words of the same length in its
+  PDF are up to 0.09pt wider or narrower than in the browser's, and positions wander by up to 0.2pt along a line. That is
+  a fraction of a pixel at 60 dpi, but it moves anti-aliased letter edges past the strict threshold. Korean pages have it
+  too, and it is what keeps the strict share near 1% on them.
+- **Justified Latin lines.** On every justified English line LibreOffice adds about 0.045pt less per space than the line
+  needs, so its lines end 0.5 to 1.4pt short of the margin; Korean justified lines fill the margin. The browser fills
+  every line, so `page.js` gives an English paragraph its lines' average shortfall as a right padding (strict share 2.81%
+  to 1.67% on the English letter, 2.13% to 1.66% on the English resume). A line's own shortfall would mean cutting up its
+  runs, so what is left is the difference between a line and its paragraph's average. A paragraph whose lines would break
+  elsewhere with the padding keeps its full width, because LibreOffice breaks its lines first and falls short after.
+- **Keep-with-next before a picture.** LibreOffice can leave a section title alone at the bottom of a page and move
+  only its picture to the next one; in the test documents it moves both, as the browser does. The rule behind the
+  exception is not known yet.
+
+#### Which renderer runs
+
+Offerowl judges the two renderers by what a reader can see: the same pages, the same lines, and within one pixel. The
+strict share measures how far letters sit from LibreOffice's glyph grid, a fraction of a pixel that no reader sees, and
+closing it would mean copying that grid into `page.js`.
+
+So with `OFFEROWL_RENDERER` unset, the container runs where Docker is here, so that nothing changes for someone who has
+it, and the browser runs where it is not, so a PC with no Docker just works. A value that is set always decides. The
+desktop app always uses the browser.
+
+### Tests
+
+```bash
+python3 -m unittest tests/render/test_render.py -v     # the converter's rules, fonts, the browser search, the switch (seconds)
+python3 tests/render/compare.py old.pdf new.pdf --words 10 --diff --images DIR   # one document, with what moved
+python3 tests/render/parity.py --container --md table.md                        # every example both ways (minutes, needs Docker)
+python3 tests/render/parity.py --md table.md                                    # the browser side again, against the last container run
+```
+
+Without `--container` the parity script compares with the container's PDFs of the last `--container` run and warns when a
+file under `src/` or `examples/` is newer than them: a difference may then come from the changed inputs. `test_render.py`
+needs nothing but Python for most tests; one prints a small DOCX with a real browser (skipped when there
+is none, or with `OFFEROWL_TEST_BROWSER=0`) and compares it with itself through poppler (skipped without poppler).

@@ -1,15 +1,13 @@
-<p align="center">
-  <img alt="Offerowl: put in the files you already have, get the application back. Beside the words, a resume page, a portfolio slide and a cover letter made for a fictional person" src="assets/banner.png" width="100%">
-</p>
+# Offerowl user guide
 
-# User guide
-
-This guide takes you from your first files to a finished application, in the panel. The pictures show a fictional person.
+Offerowl reads your old resumes, portfolios and notes, keeps every fact with the words of the file it came from, and makes
+your resume, portfolio deck, cover letter and interview scripts from those facts. This guide takes you from your first
+files to a finished application, in the panel. The pictures show a fictional person.
 
 In this guide:
 
 - Getting started: [1. Start Offerowl](#1-start-offerowl), [2. Make: your files in, your documents out](#2-make-your-files-in-your-documents-out)
-- Your material: [3. Your profile](#3-your-profile), [4. A job's fit](#4-a-jobs-fit), [5. Your documents](#5-your-documents)
+- Your material: [3. Your profile](#3-your-profile), [4. An application](#4-an-application), [5. Your documents](#5-your-documents)
 - After you apply: [6. Prepare for the interview](#6-prepare-for-the-interview), [7. Keep track](#7-keep-track)
 - Looking after it: [8. The AI agent](#8-the-ai-agent), [9. Your files](#9-your-files),
   [10. Keys, screens and languages](#10-keys-screens-and-languages), [11. Troubleshooting](#11-troubleshooting),
@@ -21,7 +19,7 @@ In this guide:
 | [Closed networks](OFFLINE.md) | What to carry to a PC or cluster with no internet, and what cannot work there |
 | [The command line](USAGE.md) | Every command, for scripts and automation |
 | [The interview kit](INTERVIEW.md) | The question map, the scripts, search, practice and cue cards |
-| [The portfolio deck](DECK.md) and [cover letters](COVER.md) | The deck's slides and figures, and how a letter answers a posting |
+| [The portfolio deck](DOCUMENTS.md#the-portfolio-deck) and [cover letters](DOCUMENTS.md#cover-letters) | The deck's slides and figures, and how a letter answers a posting |
 | [The panel and the app](APP.md) | Every view of the panel, the desktop app and its one-file build |
 | [Architecture](ARCHITECTURE.md) and [drafting](WRITING.md) | How Offerowl is built, and how each sentence is written from evidence |
 
@@ -89,23 +87,25 @@ in its file is dropped when the file is read.
 A profile exported by another tool in Offerowl's ledger form (companies in a career block, projects with their evidence text) reads
 the same way: each company, title, period and project shows on its card.
 
-## 4. A job's fit
+## 4. An application
 
-A posting given on **Make** becomes a job. **Jobs** lists them and takes more, pasted or by link; you see at once how your profile fits,
-worked out on your PC.
+A posting given on **Make** becomes an application. **Applications** lists them beside the one open and takes more, pasted or by
+link. Each application keeps what it asks for in its own tabs: **Fit**, **Documents**, **Application questions**, **Interview** and
+**Progress**. You see at once how your profile fits, worked out on your PC.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-job-fit-dark.png">
-  <img alt="A job's fit: a score out of 100, counts of strong, weak and none, and each line of the posting with the evidence that covers it" src="assets/guide-job-fit-light.png">
+  <img alt="An application: the list of applications on the left; on the right its name, stage and fit score, its tabs, and each line of the posting rated strong, weak or none with how many sources cover it" src="assets/guide-job-fit-light.png">
 </picture>
 
-- **The fit** is a score out of 100, then each line of the posting rated strong, weak or none, with the evidence that covers it and
-  the tools it names that your profile never shows. It goes by shared words on your PC, with no agent, so in English it can read lower than a
+- **The fit** is a score out of 100, then each line of the posting rated strong, weak or none, grouped by the posting's own sections.
+  A line opens on the evidence that covers it and the tools it names that your profile never shows, and the ratings above the lines
+  show one kind at a time. It goes by shared words on your PC, with no agent, so in English it can read lower than a
   person would: on the [measured sets](DECISIONS.md), words alone matched a reviewed cover plan on 53% of English lines, and the agent that
   plans the cover letter on 87%. In Korean both reached 79%.
-- **Make this job's documents** runs the whole job on **Make**: the resume ordered and written for the job, the cover letter, the English
+- **Make this job's documents**, beside its name, runs the whole application on **Make**: the resume ordered and written for the job, the cover letter, the English
   edition, the PDFs on your Desktop and the first interview scripts.
-- **Application questions** are read, not typed. A posting that lists its 자기소개서 questions brings them in with it. For the rest,
+- **Application questions**, on their tab, are read, not typed. A posting that lists its 자기소개서 questions brings them in with it. For the rest,
   paste the form's questions as the form shows them, or give **From a screenshot or a file** a screenshot, a PDF or a saved page of
   the form (a screenshot is read on your PC: on Windows by its own OCR, elsewhere by Tesseract). Each question's limit is read beside it: "700자 이내", "최대 1,000자",
   "300 words", and a limit in bytes counts as half that many characters. You can pick another limit from the list under the
@@ -167,12 +167,12 @@ see what you sent.
 
 ## 6. Prepare for the interview
 
-Open **Interview**. The question map comes from the posting, your resume, your deck once its PDF is made, and the terms you used, by category, with a lamp
-for whether a script answers each question.
+Open an application's **Interview** tab. The question map comes from the posting, your resume, your deck once its PDF is made, and the terms you used,
+by category, with a lamp for whether a script answers each question.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-interview-board-dark.png">
-  <img alt="The question board: columns of likely questions from posting lines, resume lines and terms, each with a coloured lamp" src="assets/guide-interview-board-light.png">
+  <img alt="An application's Interview tab: columns of likely questions from posting lines, resume lines and terms, each with a coloured lamp" src="assets/guide-interview-board-light.png">
 </picture>
 
 **Add scenes you wrote** takes interview scripts written before, in the kit's own markdown (`### Q1. question` headings with
@@ -181,8 +181,8 @@ written over. They join the board, the search view and practice at once.
 
 A run from **Make** with a posting writes the first ten scripts, and **Write 10 more scripts** goes on from there, the likeliest
 questions first: behavioral and company questions, then what the agent expects this job to ask about the work itself, then the lines of your
-posting, resume and deck. Each script joins the search view and practice as soon as it is written. Below the board are the script cards: English
-first, the translation under it, the interviewer dimmed. Each answer marks breaths, sentence ends, stress and one key phrase. Read a draft
+posting, resume and deck. Each script joins the search view and practice as soon as it is written. Below the board every script is listed beside the one you read:
+English first, the translation under it, the interviewer dimmed. Each answer marks breaths, sentence ends, stress and one key phrase. Read a draft
 before you rely on it: what it says you did is checked against your documents, and how a tool works comes from the agent's own knowledge.
 
 - **Open the search view**: type a word from the question and the scene comes up.
@@ -196,10 +196,14 @@ resume and portfolio ([INTERVIEW.md](INTERVIEW.md)).
 
 ## 7. Keep track
 
-<img alt="The tracker: a board of four columns, a card with its next step, and a reminder that is due" src="assets/guide-tracker.png">
+An application's **Progress** tab holds its stage, its next step and its reminders. **Board** in **Applications** shows every application by
+stage:
 
-Drag a card across the four columns, or use its **Move to** key. Each card has its next step. **Timeline** lists every dated step.
-Reminders show in a band and as a count beside **Tracker** in the bar, and **Add them to your calendar** saves a file your calendar can read.
+<img alt="Every application by stage: a board of four columns, a card with its next step, and a reminder that is due" src="assets/guide-tracker.png">
+
+Drag a card across the four columns, or use its **Move to** key; a card's name opens its application. **Timeline** lists every dated step.
+Reminders show in a band and as a count beside **Applications** in the bar, and **Add them to your calendar** saves a file your calendar can
+read.
 
 ## 8. The AI agent
 
@@ -242,19 +246,19 @@ added, so keep it as you would the files themselves, and restore only one you ma
 
 | Key | What it does |
 |:---|:---|
-| Alt+1 to Alt+6 | Make, Profile, Jobs, Documents, Interview, Tracker |
+| Alt+1 to Alt+4 | Make, Profile, Applications, Documents |
 | Enter or Space | Open a sentence's evidence |
 | Arrows | Move between the inspector's tabs |
 | Escape | Close what is open |
 | Ctrl+Z, outside a field | Undo |
 
 The panel runs from a phone to a 2560-pixel screen. Make's three columns become two below 1280 pixels and one on a phone, the inspector
-becomes a drawer below 1100, and on a phone the views take a row of their own under the wordmark. It works with a keyboard and a screen
+becomes a drawer below 1100, and on a phone the four views stand two by two under the wordmark. It works with a keyboard and a screen
 reader, in Korean and English, light and dark. The gear menu picks the theme, the language and **Motion**: what changes moves
 once (a view's cards rise in turn, a finished step lights, the documents arrive tile by tile, the figures count up), and
 nothing moves at rest. It is on by default; **Off** stops it, and **Auto** follows your system's setting for less motion.
 
-<img alt="Make on a phone: the views on a row under the wordmark, and the place to drop files" src="assets/guide-phone.png" width="280">
+<img alt="Make on a phone: the four views two by two under the wordmark, and the place to drop files" src="assets/guide-phone.png" width="280">
 
 ## 11. Troubleshooting
 

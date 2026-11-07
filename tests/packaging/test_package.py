@@ -74,6 +74,11 @@ class VersionTest(unittest.TestCase):
         label = re.search(r'org\.opencontainers\.image\.version="([^"]+)"', (DOCKER_DIR / "Dockerfile").read_text(encoding="utf-8"))
         self.assertEqual(label.group(1), version)
 
+    def test_the_readme_badge_names_the_version(self):
+        badge = (ROOT / "docs" / "assets" / "badges" / "release.svg").read_text(encoding="utf-8")  # a fixed badge: GitHub's proxy breaks a live one
+        self.assertIn(f'aria-label="release: v{package_version()}"', badge)  # a release changes it with the version
+        self.assertIn(f">v{package_version()}<", badge)  # in what it shows, too
+
     def test_pyproject_reads_the_version_from_the_package(self):
         if tomllib is None:
             missing(self, "tomllib/tomli")
