@@ -239,7 +239,8 @@ function viewDocuments(host) {                                                  
     h("span", { class: "evsum" }, counts.unsupported ? h("span", { class: "chip bad", text: t("{n} without evidence", { n: counts.unsupported }) })
       : h("span", { class: "chip ok", text: t("Every sentence has evidence") }), " ", tn(counts.sentences || 0, "{n} sentence", "{n} sentences"));
   const ed = edition(), b = ed && ed.builds && ed.builds[lang];                     // the typeset edition
-  const why = !b ? t("Make the PDFs to export them.") : counts.unsupported > 0 ? t("Every sentence needs evidence before export.") : null;   // why export waits, said beside it
+  const sent = !!(j && j.locked && j.locked.lang === lang);                         // submitted in this language: export gives the copies that went out
+  const why = sent ? null : !b ? t("Make the PDFs to export them.") : counts.unsupported > 0 ? t("Every sentence needs evidence before export.") : null;   // why export waits, said beside it
   const exportBtn = h("button", { class: "btn" + (b ? " primary" : ""), disabled: why || null,   // export needs the PDFs, and evidence everywhere; the main key once they are there
     title: why, onclick: () => exportPdfs(), text: t("Export to Desktop") });
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way

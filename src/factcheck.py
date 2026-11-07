@@ -118,8 +118,9 @@ def korean_orgs(text: str) -> set:
     return out
 
 
-def unsupported(text: str, evidence: str, *, check_latin: bool = True) -> list:
-    """Does text hold facts outside the evidence? A list of problems (empty passes)."""
+def unsupported(text: str, evidence: str, *, check_latin: bool = True, names: str = "") -> list:
+    """Does text hold facts outside the evidence? A list of problems (empty passes). names is other text whose names and
+    organisations may appear without being facts about the person (a question, a posting); its numbers count for nothing."""
     bad = []  # problems in the order a person reads them
     ev_nums = number_tokens(evidence)  # what the evidence states
     extra = sorted({(v, k) for v, k in number_tokens(text) if (v, k) not in ev_nums}, key=lambda x: x[0])  # value and kind must both match
@@ -129,11 +130,11 @@ def unsupported(text: str, evidence: str, *, check_latin: bool = True) -> list:
     if words:  # counted words the evidence lacks
         bad.append(msg("number_word", x=", ".join(sorted(words)[:5])))  # the first five
     if check_latin:  # a Korean text: every Latin word must come from the evidence
-        pool = latin_tokens(evidence)  # the Latin words of the evidence
+        pool = latin_tokens(evidence) | latin_tokens(names)  # the Latin words of the evidence, and the names a question or a posting gives
         new = sorted(w for w in latin_tokens(text) if not plural_ok(w, pool))  # plural tolerant
         if new:  # Latin words the evidence lacks
             bad.append(msg("latin", x=", ".join(new[:5])))  # the first five
-    ev_flat = re.sub(r"\s+", "", evidence or "")  # organisations compare without spaces
+    ev_flat = re.sub(r"\s+", "", (evidence or "") + "\n" + (names or ""))  # organisations compare without spaces; a posting may name its own
     orgs = sorted(o for o in korean_orgs(text) if o not in ev_flat)  # names the evidence does not hold
     if orgs:  # organisations the evidence lacks
         bad.append(msg("org", x=", ".join(orgs[:5])))  # the first five

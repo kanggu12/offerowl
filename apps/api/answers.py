@@ -112,7 +112,7 @@ def prompt_for(q: dict, posting: str, facts: list[dict], style: dict, fix: list[
 LOCK = threading.Lock()  # questions.json is read, changed and written by the page and by the answering task: one at a time
 
 
-def problems(q: dict, answer: str, cites: list[str], facts: dict, style: dict) -> list[str]:
+def problems(q: dict, answer: str, cites: list[str], facts: dict, style: dict, posting: str = "") -> list[str]:
     """What is wrong with one answer, in words (empty means it passes): its length, a number, name or tool its cited facts
     do not hold, and the style pack's banned characters and patterns."""
     import draft  # src/draft.py: the style pack's checks
@@ -128,7 +128,8 @@ def problems(q: dict, answer: str, cites: list[str], facts: dict, style: dict) -
     evidence = "\n".join(facts[c] for c in cites if c in facts) or "\n".join(facts.values())  # what it may say
     # a number, name or tool the facts do not hold; in an English answer every word is Latin, so its words are not each held
     # against the facts (as for a translated sentence, apps/api/evidence.py): its numbers and organisations still are
-    out += [f"unsupported:{x}" for x in F.unsupported(answer, evidence, check_latin=lang_of(q["text"]) == "ko")]
+    names = "\n".join(x for x in (q.get("text"), posting) if x)  # the question's and the posting's names: about the company, not the person
+    out += [f"unsupported:{x}" for x in F.unsupported(answer, evidence, check_latin=lang_of(q["text"]) == "ko", names=names)]
     out += [f"style:{x}" for x in draft.style_issues(answer, style)]  # banned characters and patterns
     return out
 
@@ -143,18 +144,18 @@ def write(q: dict, posting: str, facts: list[dict], style: dict, ask) -> dict:
         got = ask(prompt_for(q, posting, chosen, style, fix)) or {}  # the model's answer
         answer = re.sub(r"\s+\n", "\n", str(got.get("answer") or "")).strip()  # its words
         cites = [str(c) for c in (got.get("cites") or []) if str(c) in by_id]  # only facts that exist
-        issues = problems(q, answer, cites, by_id, style)  # what is wrong
+        issues = problems(q, answer, cites, by_id, style, posting)  # what is wrong
         if not issues:  # it passes
             break
         fix = issues  # tell the second try
     return {**q, "answer": answer, "cites": cites, "state": "drafted", "issues": issues, "at": time.strftime("%Y-%m-%d %H:%M")}
 
 
-def checked_edit(q: dict, answer: str, facts: list[dict], style: dict) -> dict:
+def checked_edit(q: dict, answer: str, facts: list[dict], style: dict, posting: str = "") -> dict:
     """The person's own words for an answer, checked as a drafted one is, against every kept fact: the person may bring in
     a true figure from a fact the draft did not cite, and has no way to change the cites."""
     by_id = {f["id"]: f["text"] for f in facts}  # every kept fact
-    issues = problems(q, answer, [], by_id, style)  # no cites: the answer is checked against all the kept facts
+    issues = problems(q, answer, [], by_id, style, posting)  # no cites: the answer is checked against all the kept facts
     return {**q, "answer": answer.strip(), "state": "edited", "issues": issues, "at": time.strftime("%Y-%m-%d %H:%M")}
 
 

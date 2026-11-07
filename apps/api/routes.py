@@ -260,6 +260,9 @@ class Router:
                                        req.get("cover") is not False)}  # the letter too unless asked not to; the agent is not asked
         if path in ("/api/v1/jobs/export", "/api/v1/jobs/lock"):  # copy to the Desktop, or freeze what was submitted
             jid, lang = a.need_job(req), lang_of(req.get("lang"))  # which job and edition
+            sent = (a.ws.job(jid) or {}).get("locked") or {}  # what was submitted, if it was
+            if path.endswith("/export") and isinstance(sent, dict) and sent.get("lang") == lang:  # submitted in this language: the copies that went out, as they went
+                return {"exported": t.export(jid, lang)}  # the names written
             model = documents.resume(t, lang, "navy", jid)  # its sentences
             letter = documents.cover(t, jid, lang)  # the cover letter's, when one was drafted
             bad = (model.get("counts") or {}).get("unsupported", 0) + (letter.get("counts") or {}).get("unsupported", 0)  # sentences without evidence in either

@@ -163,9 +163,10 @@ class Api:
         with A.LOCK:  # the answering task writes here too
             qs = A.clean_questions(req.get("questions"), read_json(f, {}).get("questions") or [])  # checked, ids kept
             if any(q.get("issues") == ["recheck"] for q in qs):  # an answer under a new limit or unit: checked again now, against every kept fact
-                by_id = {x["id"]: x["text"] for x in self.tasks.answer_facts()}  # what the answers may say
+                by_id = {x["id"]: x["text"] for x in self.tasks.answer_facts(notes=True)}  # what the answers may say, the profile's notes too
                 style = draft.style_pack(self.tasks.style_spec())  # the person's rules
-                qs = [{**q, "issues": A.problems(q, q["answer"], [], by_id, style)} if q.get("issues") == ["recheck"] else q for q in qs]  # the length and the rest, as the export will check them
+                posting = self.tasks.posting_of(jid)  # the names the posting gives
+                qs = [{**q, "issues": A.problems(q, q["answer"], [], by_id, style, posting)} if q.get("issues") == ["recheck"] else q for q in qs]  # the length and the rest, as the export will check them
             write_json(f, {"questions": qs})  # kept
 
     def paste_questions(self, req: dict) -> int:
@@ -213,12 +214,13 @@ class Api:
         if not isinstance(text, str) or len(text) > A.MAX_LIMIT * 2 or not any(q.get("id") == qid for q in qs):  # a stale page or an odd value
             raise ValueError("question")  # refused
         style = draft.style_pack(self.tasks.style_spec())  # the person's rules
-        facts = self.tasks.answer_facts()  # what the answers may say
+        facts = self.tasks.answer_facts(notes=True)  # what the answers may say: the person's own words are checked against the profile's notes too
         with A.LOCK:  # the answering task writes here too: the file as it is now
             qs = read_json(f, {}).get("questions") or []  # read again under the lock
             if not any(q.get("id") == qid for q in qs):  # removed meanwhile
                 raise ValueError("question")
-            write_json(f, {"questions": [A.checked_edit(q, text, facts, style) if q.get("id") == qid else q for q in qs]})  # checked and kept
+            posting = self.tasks.posting_of(jid)  # the names the posting gives
+            write_json(f, {"questions": [A.checked_edit(q, text, facts, style, posting) if q.get("id") == qid else q for q in qs]})  # checked and kept
 
     def style_names(self) -> list[str]:
         """The person's own style packs, kept in the workspace's style/ folder (docs/WRITING.md)."""
@@ -325,6 +327,13 @@ class Api:
         """The hash of the profile as it is now (an edition made from another one is stale)."""
         return file_hash(self.ws.path("profile", "profile.json"))  # compared with the hash each edition recorded
 
+    def same_profile(self, recorded: str | None) -> bool:
+        """Was an edition made from the profile as it is now? It records the profile's content hash (tasks._build); an older
+        edition recorded its bytes. The same content written again (a rebuild that changed nothing) is the same profile."""
+        from .tasks import content_hash  # the content, whatever its spacing
+        src = self.ws.path("profile", "profile.json")  # the profile
+        return bool(recorded) and recorded in (content_hash(src), file_hash(src))
+
     def fit(self, job_id: str) -> dict:
         """The fit of the profile to a job's posting (fit.compute), cached until the posting or the profile changes."""
         from . import fit as F  # the fit by words
@@ -348,7 +357,7 @@ class Api:
         from . import documents  # editions
         builds = documents.editions(self.tasks, GENERAL)  # per language
         for b in builds.values():  # each edition
-            b["stale"] = b.get("profile") != self.profile_hash() or b.get("draft", "") != self.tasks.draft_stamp(GENERAL)  # facts or the draft changed since
+            b["stale"] = not self.same_profile(b.get("profile")) or b.get("draft", "") != self.tasks.draft_stamp(GENERAL)  # facts or the draft changed since
         return {"id": GENERAL, "builds": builds}  # the shape of a job, as far as the Documents view reads one
 
     def jobs_view(self) -> list[dict]:
@@ -497,7 +506,7 @@ class Api:
         own = self.tasks.own_stamp(jid)  # the job's own things, if any
         if own:  # printed from them, not from the profile
             return b.get("own") is not None and b.get("own") != own
-        return b.get("profile") != self.profile_hash() or b.get("draft", "") != self.tasks.draft_stamp(jid)  # facts or the draft changed since
+        return not self.same_profile(b.get("profile")) or b.get("draft", "") != self.tasks.draft_stamp(jid)  # facts or the draft changed since
 
     def editions_view(self) -> list[dict]:
         """Every named general edition with its last PDFs (the Documents view's picker and canvas read these)."""
@@ -650,7 +659,7 @@ class Api:
         from .agent import calls_summary  # the call log's summary
         now = time.time()  # the clock
         if now - getattr(self, "_calls_at", 0) > 4:  # the page polls each second while a run goes
-            self._calls, self._calls_at = calls_summary(), now  # read again
+            self._calls, self._calls_at = calls_summary(backend=(self.card.card() or {}).get("backend") or None), now  # read again: the card's agent only
         return self._calls  # the figures
 
     def autopilot(self, req: dict) -> dict:

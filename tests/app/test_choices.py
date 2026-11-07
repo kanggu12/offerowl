@@ -389,6 +389,87 @@ class OwnFileTests(Base):
         self.assertEqual({"resume.pdf", "deck.pdf"}, set(st["locked"]["files"]))  # one folder for the language
         kept = a.ws.job_dir(jid) / "submitted" / sent["folder"] / "resume.pdf"
         self.assertEqual(hashlib.sha256(self.PDF).hexdigest(), hashlib.sha256(kept.read_bytes()).hexdigest())  # byte for byte
+        desk = pathlib.Path(tempfile.mkdtemp())  # a Desktop of its own
+        old = os.environ.get("OFFEROWL_DESKTOP")
+        os.environ["OFFEROWL_DESKTOP"] = str(desk)
+        try:
+            names = a.tasks.export(jid, "ko")  # a submitted application gives what went out
+            self.assertEqual(2, len(names))  # the resume and the portfolio
+            self.assertIn(self.PDF, [(desk / n).read_bytes() for n in names])  # as sent, not stamped or made again
+            self.assertTrue(all("감마" in n for n in names))  # under the job's readable names
+        finally:
+            os.environ.pop("OFFEROWL_DESKTOP") if old is None else os.environ.__setitem__("OFFEROWL_DESKTOP", old)
+            shutil.rmtree(desk, ignore_errors=True)
+
+
+class AgentCallsTests(unittest.TestCase):
+    """The agent's card counts its own agent's calls: a local model or a test's stand-in server writes to the same log."""
+
+    def test_only_the_cards_agent_counts(self):
+        import json  # the log's lines
+        import llm  # src/llm.py: the log's place
+        from apps.api.agent import calls_summary  # the card's figures
+        old = llm.LOG  # put back at the end
+        tmp = pathlib.Path(tempfile.mkdtemp())  # a log of its own
+        try:
+            llm.LOG = tmp / "calls.jsonl"
+            now = int(time.time())  # this day
+            llm.LOG.write_text("".join(json.dumps({"t": now, "backend": b, "task": "x", "sec": 1.0}) + "\n"
+                                       for b in ("claude-code", "openai-compat", "openai-compat")), encoding="utf-8")
+            self.assertEqual(1, calls_summary(backend="claude-code")["calls"])  # the card's agent
+            self.assertEqual(3, calls_summary()["calls"])  # every call, when no agent is named
+        finally:
+            llm.LOG = old
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class SameProfileTests(Base):
+    """A profile written again with the same content (a rebuild that changed nothing, another tool's spacing) keeps its
+    English translation and its editions current."""
+
+    def test_the_same_content_is_the_same_profile(self):
+        import json  # the files
+        from apps.api.tasks import content_hash  # the content's hash
+        a = self.make()  # the PC
+        a.add_example("ko")  # the fictional person
+        src = a.ws.path("profile", "profile.json")  # the profile
+        if not src.is_file():  # written when the facts are kept
+            a.keep_all()
+        data = json.loads(src.read_text(encoding="utf-8"))  # its content
+        a.tasks.profile_lang = lambda: "ko"  # a Korean profile, whatever the example's share of Hangul
+        en = a.ws.path("profile", "profile.en.json")  # a translation of it
+        en.write_text(json.dumps({**data, "_from": content_hash(src)}, ensure_ascii=False), encoding="utf-8")
+        recorded = content_hash(src)  # what an edition records
+        src.write_text(json.dumps(data, ensure_ascii=False, indent=4, sort_keys=True), encoding="utf-8")  # the same content, spaced otherwise
+        self.assertEqual(en, a.tasks.english_profile())  # still its translation
+        self.assertTrue(a.same_profile(recorded))  # and the edition is current
+        data["summary"]["headline"] = "다른 머리 문장"  # a real change
+        src.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        self.assertIsNone(a.tasks.english_profile())  # asks to translate again
+        self.assertFalse(a.same_profile(recorded))  # and the edition is stale
+
+
+class PlanFitTests(unittest.TestCase):
+    """A posting analysis names competencies and skill groups as the profile had them; a draft may rename them. The edition's
+    job.json keeps only the names its profile has, so the form does not stop on one an older analysis gave."""
+
+    def test_names_the_edition_lacks_are_left_out(self):
+        import json  # the files
+        from apps.api.tasks import Tasks  # the step under test
+        d = pathlib.Path(tempfile.mkdtemp())  # an edition's folder
+        try:
+            (d / "job.json").write_text(json.dumps({"competencyWeak": ["옛 역량", "새 역량"], "competencyDrop": ["옛 역량"], "skillsFocus": ["Data", "Gone"],
+                                                    "projectOrder": ["x-1"]}, ensure_ascii=False), encoding="utf-8")
+            (d / "profile.json").write_text(json.dumps({"competencies": {"ko": [{"name": "새 역량", "text": "t"}], "en": [{"name": "New", "text": "t"}]},
+                                                        "skills": [{"category": "Data", "items": ["SQL"]}]}, ensure_ascii=False), encoding="utf-8")
+            Tasks._fit_plan_to_edition(d, "ko")  # the job.json the form reads
+            cfg = json.loads((d / "job.json").read_text(encoding="utf-8"))
+            self.assertEqual(["새 역량"], cfg["competencyWeak"])  # the name the draft kept
+            self.assertEqual([], cfg["competencyDrop"])  # the renamed one left out
+            self.assertEqual(["Data"], cfg["skillsFocus"])  # a group the edition has
+            self.assertEqual(["x-1"], cfg["projectOrder"])  # the order is untouched (an unknown id is skipped by the form)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 class EnglishAnswerTests(unittest.TestCase):
@@ -402,6 +483,17 @@ class EnglishAnswerTests(unittest.TestCase):
         self.assertFalse([x for x in ok if x.startswith("unsupported")])  # ordinary words are not names
         bad = A.problems(q, "I designed a payment backend that served 40 million users.", [], facts, {})
         self.assertTrue([x for x in bad if x.startswith("unsupported")])  # a number the facts do not hold still stops it
+
+    def test_the_postings_names_are_the_companys(self):
+        from apps.api import answers as A  # the checks
+        q = {"text": "왜 지원했나요?", "limit": 300, "unit": "chars"}  # a Korean question
+        facts = {"f1": "감마 · 플랫폼 개발: 결제 백엔드를 설계하고 운영했다"}  # a Korean fact
+        answer = "결제 백엔드를 운영한 경험으로 델타의 Nimbus 플랫폼을 함께 만들고 싶습니다."  # the company's product, named
+        self.assertTrue([x for x in A.problems(q, answer, [], facts, {}) if x.startswith("unsupported")])  # with no posting, a name the facts lack
+        posting = "델타 플랫폼 엔지니어. Nimbus 플랫폼을 함께 만들 분을 찾습니다. 경력 5년 이상."  # the posting names it
+        self.assertFalse([x for x in A.problems(q, answer, [], facts, {}, posting) if x.startswith("unsupported")])  # the company's own name
+        said = "결제 백엔드를 5년 운영했습니다."  # a number only the posting has
+        self.assertTrue([x for x in A.problems(q, said, [], facts, {}, posting) if x.startswith("unsupported")])  # numbers are the person's facts only
 
 
 class GeneralInViewTests(Base):

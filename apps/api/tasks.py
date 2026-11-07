@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundl
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
 from .facts import FACT_FILES, Facts, clean_name, problems  # noqa: E402  facts and the profile
-from .workspace import Workspace, read_json, today, write_json  # noqa: E402  files
+from .workspace import Workspace, read_json, sha256, today, write_json  # noqa: E402  files, and the hash of a frozen copy
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 INTERVIEW_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the interview kit's own port (docs/APP.md); tests pick a free one
@@ -48,6 +48,16 @@ MEASURED_CALLS = 0  # calls of figure_draft's measured step: off until its chart
 def file_hash(path: Path) -> str:
     """A short hash of a file's bytes ("" when it is missing): tells a stale translation or build from a fresh one."""
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.is_file() else ""  # a missing file hashes as empty, never raises
+
+
+def content_hash(path: Path) -> str:
+    """A short hash of a JSON file's content, whatever its spacing or key order ("" when it is missing or unreadable): a
+    profile written again with the same content (a rebuild, a tool's own formatting) is the same profile."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))  # its content
+    except (OSError, ValueError):  # missing or broken
+        return ""
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]  # one spelling of it
 
 
 def letter_sentences(path: Path) -> int:
@@ -560,7 +570,7 @@ class Tasks:
                 if not steps:  # nothing at all came back
                     self._set("translate", state="error", error={"code": "agent_unavailable"})  # the same band as with no agent
                     return  # nothing else to do
-        new["_from"] = file_hash(src)  # which Korean profile it was made from
+        new["_from"] = content_hash(src)  # which Korean profile it was made from: its content, so writing it again the same changes nothing
         if partial:  # the draft's parts were not asked for
             new["_partial"] = True  # an edition without such a draft asks for the rest
         write_json(self.ws.path("profile", "profile.en.json"), new)  # beside the Korean one
@@ -582,7 +592,8 @@ class Tasks:
         p = self.ws.path("profile", "profile.en.json")  # the translation
         if not p.is_file():  # never translated
             return None  # the English edition must ask for it
-        return p if read_json(p, {}).get("_from") == file_hash(self.ws.path("profile", "profile.json")) else None  # only a translation of this very profile
+        src, made = self.ws.path("profile", "profile.json"), read_json(p, {}).get("_from")  # the profile, and the one it was made from
+        return p if made and made in (content_hash(src), file_hash(src)) else None  # only a translation of this very profile (an older one names its bytes)
 
     # ------------------------------------------------------------------ 4. the documents
 
@@ -625,16 +636,52 @@ class Tasks:
         """Where a job's edition in one language is kept."""
         return self.ws.job_dir(job_id) / "resume" / lang  # jobs/<job>/resume/<lang>/
 
-    def answer_facts(self) -> list[dict]:
-        """The kept facts as the answers are written and checked from them: id, then its company, title, period and words."""
+    def posting_of(self, job_id: str | None) -> str:
+        """A job's posting as pasted ("" for none): the answers' checks take its names as the company's own."""
+        f = self.ws.job_dir(job_id) / "posting.md" if job_id else None  # where it is kept
+        return f.read_text(encoding="utf-8")[:20000] if f and f.is_file() else ""
+
+    def answer_facts(self, notes: bool = False) -> list[dict]:
+        """The kept facts as the answers are written and checked from them: id, then its company, title, period and words. A
+        project brought in with a profile file gives its whole text (its summary and the ledger's evidence under it): its
+        card shows the first part only, and a detail further down (a tool, a system) is as much a fact as the start. With
+        notes, also the profile file's own notes that are no fact card (a role's context tables, the confirmed notes): an
+        answer the person wrote is checked against all of it, while the writing draws on the cards alone."""
+        from .facts import _get, ledger_text, text_of  # an imported item, and its words
         st = self.facts.status()  # which were kept
+        base = self.facts.base() or {}  # the imported profile, whole
         out = []  # one per kept fact
         for c in self.facts.candidates():  # every fact
             if st.get(c["cid"]) != "accepted":  # only what the person kept
                 continue
             head = " · ".join(x for x in (c.get("org"), c.get("title"), c.get("period")) if x)  # whose and when
             body = str(c.get("statement") or c.get("quote") or "").strip()  # its words
-            out.append({"id": c["cid"], "text": (f"{head}: {body}" if body else head)[:1500]})  # bounded
+            if c.get("origin") == "profile" and c.get("kind") == "role" and isinstance(c.get("ref"), list):  # an imported role: its description and department line too
+                try:
+                    item = _get(base, c["ref"])  # the role as the file has it
+                except (KeyError, IndexError, TypeError):  # the file changed since
+                    item = None
+                if isinstance(item, dict):  # the lines under the company's name
+                    body = " ".join(x for x in (body, text_of(item.get("sub")), text_of(item.get("desc"))) if x)
+            if c.get("origin") == "profile" and c.get("kind") == "project" and isinstance(c.get("ref"), list):  # an imported project
+                try:
+                    item = _get(base, c["ref"])  # the project as the file has it
+                except (KeyError, IndexError, TypeError):  # the file changed since: the card's words stand
+                    item = None
+                if isinstance(item, dict):  # its summary, then the ledger's evidence text
+                    whole = " ".join(x for x in (text_of(item.get("summary")), ledger_text(item.get("body_md"))) if x).replace("==", "").strip()
+                    body = whole if len(whole) > len(body) else body  # never less than the card
+            out.append({"id": c["cid"], "text": (f"{head}: {body}" if body else head)[:4000]})  # bounded: one long project never fills an answer's room
+        if notes:  # the profile file's notes that no card carries
+            for ri, r in enumerate(base.get("roles") or []):  # each role's context tables (who ordered the work, the periods)
+                for ci, cx in enumerate(r.get("context") or []):
+                    words = ledger_text(cx.get("body_md")) if isinstance(cx, dict) else ""
+                    if words:
+                        out.append({"id": f"context:{ri}.{ci}", "text": f"{text_of(r.get('org')) or r.get('key') or ''}: {words}"[:4000]})
+            for ni, n in enumerate(base.get("confirmed") or []):  # the notes the person confirmed
+                words = ledger_text(n.get("body_md")) if isinstance(n, dict) else ""
+                if words:
+                    out.append({"id": f"confirmed:{ni}", "text": f"{text_of(n.get('title'))}: {words}"[:4000]})
         return out
 
     def answers(self, job_id: str, ids: list | None = None) -> bool:
@@ -685,7 +732,7 @@ class Tasks:
                             qs.append(new)
                         else:  # the limit or the unit changed while it was written: the person's, and the answer checked against it
                             got = {**new, "limit": x.get("limit"), "unit": x.get("unit")}
-                            qs.append({**got, "issues": A.problems(got, got["answer"], got.get("cites") or [], by_id, style)})
+                            qs.append({**got, "issues": A.problems(got, got["answer"], got.get("cites") or [], by_id, style, self.posting_of(job_id))})
                     write_json(f, {"questions": qs})  # saved after each answer
         self._set(key, state="done", step="", result={"written": len(todo)})  # the task's result
 
@@ -697,9 +744,10 @@ class Tasks:
             return []
         import draft  # src/draft.py: the person's rules as chosen now
         from . import answers as A  # the counting and the checks
-        by_id = {x["id"]: x["text"] for x in self.answer_facts()}  # every kept fact
+        by_id = {x["id"]: x["text"] for x in self.answer_facts(notes=True)}  # every kept fact, and the profile's notes
         style = draft.style_pack(self.style_spec())  # the rules as chosen now
-        blocking = lambda q: [i for i in A.problems(q, q["answer"], [], by_id, style) if not i.startswith("too_short")]  # noqa: E731  checked again: a limit, the facts or the rules may have changed; a short answer may still go
+        posting = self.posting_of(job_id)  # the names the posting gives
+        blocking = lambda q: [i for i in A.problems(q, q["answer"], [], by_id, style, posting) if not i.startswith("too_short")]  # noqa: E731  checked again: a limit, the facts or the rules may have changed; a short answer may still go
         if any(blocking(q) for q in done):  # one still to fix
             raise ValueError("answers_need_attention")
         st = self.ws.job(job_id) or {}  # the job
@@ -790,10 +838,17 @@ class Tasks:
         pdf = out_dir / f"own_{kind}.pdf"  # where the edition's PDF of it goes
         if f.suffix == ".pdf":  # already a PDF: as it is
             shutil.copyfile(f, pdf)
-            return pdf
-        made = resume.docx_to_pdf(f)  # the Word file through LibreOffice, in the container when it is the renderer
-        shutil.copyfile(made, pdf)  # beside the edition
-        shutil.copyfile(f, out_dir / f"own_{kind}.docx")  # and the Word file it came from
+        else:
+            made = resume.docx_to_pdf(f)  # the Word file through LibreOffice, in the container when it is the renderer
+            shutil.copyfile(made, pdf)  # beside the edition
+            shutil.copyfile(f, out_dir / f"own_{kind}.docx")  # and the Word file it came from
+        import pdfmeta  # src/pdfmeta.py: the title and the author a reader shows
+        try:
+            meta = pdfmeta.read(pdf)  # what the file says of itself
+        except Exception:  # noqa: BLE001  a file this cannot read keeps what it has
+            meta = {"title": "-", "author": "-"}
+        if not meta.get("title") or not meta.get("author"):  # a Word file's PDF often has neither: a recruiter's window would show none
+            resume.stamp_meta(pdf, str(out_dir / "profile.json"), str(out_dir / "job.json"), kind)  # the person's name and the document's kind, as Offerowl's own PDFs carry
         return pdf
 
     def own_stamp(self, job_id: str | None) -> str:
@@ -918,7 +973,7 @@ class Tasks:
             cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
         hashes = {f: file_hash(out_dir / f) for f in ("resume.pdf", "deck.pdf", "cover.pdf") if (out_dir / f).is_file()}  # what was checked: only these bytes go out (export)
         info = {"lang": lang, "theme": theme, **self.look(), "pages": pages, "slides": slides, "issues": issues, "notes": notes, "hashes": hashes,  # what the inspector and the canvas show
-                "at": time.strftime("%Y-%m-%d %H:%M"), "profile": file_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile (stale editions are marked)
+                "at": time.strftime("%Y-%m-%d %H:%M"), "profile": content_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile's content (stale editions are marked)
                 "own": self.own_stamp(job_id),  # and from which own edition or files, when the job has them
                 "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id)}  # what the panel shows; the draft it was made from
         write_json(out_dir / "build.json", info)  # kept with the edition
@@ -1033,9 +1088,12 @@ class Tasks:
         """The profile an edition is typeset from: the facts' profile, with the job's draft in it when there is one. A draft's
         slides are the chapter layout: dividers, and each printed project with its lede, cards and figures."""
         from . import drafts as D  # where a draft is kept
-        d, _ = D.load(self, job_id)  # the job's own, else the general edition's (none for a job's own edition: it prints as written)
+        d, owner = D.load(self, job_id)  # the job's own, else the general edition's (none for a job's own edition: it prints as written)
         if d and lang in ((d.get("_draft") or {}).get("langs") or []):  # written in this language
             prof = D.merged(read_json(src, {}), d)  # the draft's sentences, the facts' names and dates
+            if owner == job_id and job_id and not job_id.startswith("-") and (d.get("_draft") or {}).get("posting"):  # written for this posting
+                prof.pop("motivationTitle", None)  # its motivation is for this company: the form's own title (지원 동기), not the
+                prof.pop("motivationSub", None)  # general edition's name for the person's goals
             cfg = read_json(out_dir / "job.json", {}) or {}  # the edition's settings
             write_json(out_dir / "job.json", {**cfg, "deck": "chapters"})  # the job.json the deck reads
         else:  # no draft
@@ -1043,6 +1101,28 @@ class Tasks:
         import draft  # src/draft.py: the person's rules
         style = draft.style_pack(self.style_spec())  # the person's rules
         write_json(out_dir / "profile.json", ledger_for_resume(prof, style, compact, drop))  # the lists as a resume prints them
+        self._fit_plan_to_edition(out_dir, lang)  # the posting analysis names what this edition has: a draft may rename its competencies
+
+    @staticmethod
+    def _fit_plan_to_edition(out_dir: Path, lang: str) -> None:
+        """The posting analysis names competencies and skill groups as the profile had them when it was made; a draft written
+        after it may name them otherwise (the agent writes a job's own competencies). A name the edition no longer has is left
+        out of its job.json: the form stops on an unknown name, which is right for a name a person typed in a job file and
+        wrong for one an older analysis gave."""
+        cfg = read_json(out_dir / "job.json", {}) or {}  # the edition's settings
+        prof = read_json(out_dir / "profile.json", {}) or {}  # the profile it prints
+        pick = lambda v: str((v.get(lang) or v.get("ko") or v.get("en") or "") if isinstance(v, dict) else (v or ""))  # noqa: E731  one language's words
+        comps = prof.get("competencies") or []  # a list, or one per language
+        comps = comps.get(lang) or [] if isinstance(comps, dict) else comps
+        names = {pick(c.get("name")) if isinstance(c, dict) else pick(c[0]) if isinstance(c, (list, tuple)) and c else "" for c in comps}  # {name, text} or [name, text]
+        cats = {pick(s.get("category")) for s in prof.get("skills") or [] if isinstance(s, dict) and s.get("lang") in (None, "", lang)}  # this edition's skill groups
+        changed = False  # job.json is written again only when something went
+        for key, have in (("competencyWeak", names), ("competencyDrop", names), ("skillsFocus", cats)):  # the names an analysis gives
+            if isinstance(cfg.get(key), list) and any(x not in have for x in cfg[key]):  # one the edition does not have
+                cfg[key] = [x for x in cfg[key] if x in have]  # left out
+                changed = True
+        if changed:
+            write_json(out_dir / "job.json", cfg)  # the form reads this
 
 
 
@@ -1448,8 +1528,12 @@ class Tasks:
     def export(self, job_id: str, lang: str) -> list[str]:
         """Copy the edition's PDFs to the Desktop under readable names (and its Word and text files when the settings ask
         for them). Only what passed its checks goes, byte for byte as checked, and each PDF copy is read back: its pages,
-        its title and its author. Raises ValueError with the reason when nothing may go. Returns the names written."""
+        its title and its author. Raises ValueError with the reason when nothing may go. Returns the names written. A job
+        locked as submitted in this language gives the copies that went out instead (export_sent)."""
         st = self.ws.job(job_id) or {}  # the job
+        lock = st.get("locked") if isinstance(st.get("locked"), dict) else None  # what was submitted, if it was
+        if lock and lock.get("lang") == lang and lock.get("folder"):  # submitted in this language: those exact copies are what goes
+            return self.export_sent(job_id, lang, lock)
         out_dir = self.build_dir(job_id, lang)  # the edition
         rec = read_json(out_dir / "build.json", {})  # what the build checked
         cover = rec.get("cover") if isinstance(rec.get("cover"), dict) else {}  # the letter's own result
@@ -1471,7 +1555,8 @@ class Tasks:
                 raise ValueError("changed")  # the page says to make the PDFs again
         extras = self.card.settings_fn().get("export_extras") is True  # Word and text files too, only when asked
         who = self.person_name(lang)  # the person's name, as the edition's own title writes it
-        where = "" if job_id.startswith("-") else str(st.get("company") or st.get("role") or job_id).strip()  # the company; the edition with no job has none
+        # the company, or a named edition's own name (one for headhunters and one per role must not land as the same file); the general edition has none
+        where = "" if job_id == "-general" else str((st.get("name") if st.get("kind") == "edition" else None) or st.get("company") or st.get("role") or job_id).strip()
         words = {"ko": {"resume": "이력서", "plain": "이력서 일반 양식", "deck": "포트폴리오", "cover": "자기소개서"},  # the file names in the edition's language
                  "en": {"resume": "Resume", "plain": "Resume plain", "deck": "Portfolio", "cover": "Cover letter"}}[lang]  # file name words
         dest = desktop_dir()  # the Desktop
@@ -1483,7 +1568,7 @@ class Tasks:
                 src = out_dir / f  # the edition's copy
                 if not src.is_file() or (not f.endswith(".pdf") and not extras):  # a document not made this time, or a Word or text file nobody asked for
                     continue  # nothing to copy
-                base = re.sub(r'[\\/:*?"<>|]+', "_", " ".join(x for x in (who, where, words[key]) if x))[:120]  # a safe name
+                base = " ".join(re.sub(r'[\\/:*?"<>|]+', " ", " ".join(x for x in (who, where, words[key]) if x)).split())[:120]  # a safe name: a slash in an edition's name ('SRE / Platform') becomes a space
                 name, n = base + src.suffix, 2  # first try
                 while (dest / name).exists():  # never overwrite
                     name, n = f"{base} ({n}){src.suffix}", n + 1  # a number before the extension
@@ -1503,6 +1588,41 @@ class Tasks:
         person = self.facts.profile().get("person") or {}  # whose documents
         ko, en = clean_name(str(person.get("name") or ""), str(person.get("name_en") or ""))  # joined syllables, the Latin name apart
         return ((en if lang == "en" else "") or ko).strip()  # an English file reads as English
+
+    def export_sent(self, job_id: str, lang: str, lock: dict) -> list[str]:
+        """The copies a submitted application went out with (the lock's folder), copied to the Desktop under the edition's
+        readable names, each checked against the hash kept when it was frozen, byte for byte. They are not checked again
+        nor stamped: they are the record of what was sent. Returns the names written."""
+        folder = self.ws.job_dir(job_id) / "submitted" / Path(str(lock["folder"])).name  # the frozen copies, never a path from the record
+        hashes = lock.get("files") or {}  # their hashes when frozen
+        st = self.ws.job(job_id) or {}  # the job
+        who = self.person_name(lang)  # the person's name, as the edition's file names write it
+        where = str((st.get("name") if st.get("kind") == "edition" else None) or st.get("company") or st.get("role") or job_id).strip()  # the company
+        words = {"ko": {"resume": "이력서", "deck": "포트폴리오", "cover": "자기소개서"}, "en": {"resume": "Resume", "deck": "Portfolio", "cover": "Cover letter"}}[lang]
+        extras = self.card.settings_fn().get("export_extras") is True  # Word files too, only when asked
+        dest = desktop_dir()  # the Desktop
+        dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
+        written = []  # names
+        try:
+            for f in sorted(hashes):  # each frozen file, by its name: resume.pdf, deck.pdf, cover.pdf and their Word or slide files
+                key = Path(f).stem  # resume, deck or cover
+                if key not in words or not (folder / f).is_file() or (Path(f).suffix != ".pdf" and not extras):  # the profile and settings kept with an Offerowl lock, a missing copy, or a Word file nobody asked for
+                    continue
+                if sha256(folder / f) != hashes[f]:  # changed since it was frozen
+                    raise ValueError("changed")
+                base = " ".join(re.sub(r'[\\/:*?"<>|]+', " ", " ".join(x for x in (who, where, words[key]) if x)).split())[:120]  # a safe name
+                name, n = base + Path(f).suffix, 2  # first try
+                while (dest / name).exists():  # never overwrite
+                    name, n = f"{base} ({n}){Path(f).suffix}", n + 1
+                shutil.copyfile(folder / f, dest / name)  # a plain copy: the frozen one stays
+                written.append(name)
+                if sha256(dest / name) != hashes[f]:  # the copy is the bytes that went out
+                    raise ValueError("copy_unreadable")
+        except Exception:  # nothing is left half done
+            for name in written:
+                (dest / name).unlink(missing_ok=True)
+            raise
+        return written
 
     @staticmethod
     def reads_back(copy: Path, src: Path) -> bool:

@@ -82,10 +82,11 @@ def local_status(url: str, model: str) -> dict:
     return {"installed": True, "signed_in": ok, "plan": model}
 
 
-def calls_summary(day_seconds: int = 86400, keep: int = 24) -> dict:
+def calls_summary(day_seconds: int = 86400, keep: int = 24, backend: str | None = None) -> dict:
     """What the agent did for Offerowl on this PC in the last day, from src/llm.py's call log (sizes and timings, never
     text): the calls, their median time, the tokens read and written, the model last used, and the last calls' times for
-    the card's bars. Read from the log's tail, so a long log costs nothing."""
+    the card's bars. Read from the log's tail, so a long log costs nothing. With backend, only that agent's calls count:
+    the card is one agent's, and a local model or a test's stand-in server writes to the same log."""
     import llm  # src/llm.py: its log's place
     now = time.time()  # the day's end
     rows = []  # the day's calls
@@ -98,7 +99,7 @@ def calls_summary(day_seconds: int = 86400, keep: int = 24) -> dict:
                     r = json.loads(line)
                 except ValueError:  # a line cut by the seek
                     continue
-                if isinstance(r, dict) and now - float(r.get("t") or 0) <= day_seconds:  # this day only
+                if isinstance(r, dict) and now - float(r.get("t") or 0) <= day_seconds and (not backend or r.get("backend") == backend):  # this day, this agent
                     rows.append(r)
     except OSError:  # no log yet
         pass
