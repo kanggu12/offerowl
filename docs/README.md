@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.png" alt="Offerowl: your files in, the whole application out, every sentence citing them. From the sources you add to the facts kept with their words, the sentences that cite them and the documents checked against them" width="100%">
+</p>
+
 # Offerowl user guide
 
 Offerowl works from your files alone. It reads your old resumes, portfolios and notes into facts that keep the words of the

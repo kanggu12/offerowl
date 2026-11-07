@@ -140,12 +140,16 @@ the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
      `### Fixed` or `### Removed`. Leave `## [Unreleased]` empty above it, and give each its link at the end of the file.
   2. Write `x.y.z` in `deploy/python/offerowl/__init__.py`, `package.json`, `deploy/helm/offerowl/Chart.yaml` (`version`
      and `appVersion`), the `org.opencontainers.image.version` label of `deploy/docker/Dockerfile`, and the commands of
-     README.md, [docs/INSTALL.md](docs/INSTALL.md) and [docs/OFFLINE.md](docs/OFFLINE.md). Run `python3 docs/assets/build.py` for the release badge, then
+     README.md, [docs/INSTALL.md](docs/INSTALL.md) and [docs/OFFLINE.md](docs/OFFLINE.md). Run `sh .github/badges.sh` for the release badge, then
      `python3 -m unittest discover -s tests/packaging`, and commit.
   3. Push the tag `vx.y.z`. `.github/workflows/release.yml` checks that the tag, the package and the notes agree before it
      builds anything, then publishes the section as the release's notes.
 - **A trial run.** A tag such as `v0.1.0-rc.1` goes through the same steps as a pre-release, with its version's notes or,
   before they are written, the Unreleased ones.
+- **The repository's About.** Its description, website and topics (the five or so words a person looking for it types, never
+  the stack) are kept in `.github/repo.json`: `sh .github/repo-meta.sh`
+  sets them on GitHub, once the repository is public and after the file changes. The social preview, `docs/assets/social.png`,
+  is uploaded by hand in Settings, General, Social preview.
 
 ## Recipes
 
@@ -298,19 +302,23 @@ The pictures look like the documents Offerowl makes.
 | `diagram-interview` | From the posting, resume and portfolio to the question map, the scenes, the audits (coverage, consistency), the search view and practice | none |
 | `diagram-ways` | Ways to run: the app, Docker, Kubernetes (Helm) and the Python package, each with what runs where | none |
 | `diagram-modules` | The code as it is laid out: the programs a person starts, the engine by the part of the pipeline it serves, the interview kit | none |
-| `badges/*.svg` | The README's badges (release, license, systems): the label on navy, the value on amber, one copy for both themes | `build.py`, the version from `deploy/python/offerowl/__init__.py` |
+| `badges/*.svg` | The README's badges (release, license, systems): shields.io's static badges, kept as files because GitHub's image proxy gives up on a slow one | `sh .github/badges.sh`, the version from `deploy/python/offerowl/__init__.py` |
+| `screens-light.png`, `screens-dark.png` | Four views of the panel with the fictional person, two by two, each with a label and a line: Make (the band from the files to the documents), Profile, Documents (a sentence and its source), Applications (the fit) | `python3 docs/assets/screens.py DIR`, from the English screenshots of `tests/app/walk.py --out DIR` |
+| `banner.png`, `social.png` | The mark and the opening line on navy, and the Make view's band as a chain of its four steps: the guide's banner, and GitHub's social preview (1280 x 640) | the same script |
 | `gallery.png` | A resume page, two slides and a cover letter of the fictional person, as they print | the example's typeset pages, put together by hand |
 | `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, an application's fit, its interview tab, every application by stage, the inspector's theme tab, a phone | `tests/app/walk.py --guide DIR` (the states in its GUIDE) |
 | `screenshot-interview-*.png` | The interview kit's search view | the kit's page with the example's kit, taken by hand |
 
 ### Where they go
 
-- **README:** the lockup, the three badges and `diagram-sentence` under "How it works". A picture of what the documents
-  look like says nothing the words do not; the README shows how a sentence is made.
+- **README:** the lockup, the badges (CI's own, and shields.io's kept as files), the panel's four views (`screens`) under
+  the links, `chart-factcheck` under "Every sentence is checked" and `diagram-sentence` under "How it works". A picture
+  earns its place by showing how a sentence comes from your files or what was measured; a page of a finished document alone
+  says nothing the words do not.
+- **User guide:** `banner.png` on top, then a screenshot of each view. **GitHub:** `social.png` as the social preview.
 - **[docs/WRITING.md](docs/WRITING.md):** `chart-factcheck` under "The checks".
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):** `diagram-pieces`, `diagram-sentence`, `diagram-modules` and `diagram-ways`.
 - **[docs/INSTALL.md](docs/INSTALL.md):** `diagram-ways`. **[docs/INTERVIEW.md](docs/INTERVIEW.md):** `diagram-interview` and the search view.
-- **User guide:** a screenshot of each view.
 
 ## Roadmap
 
