@@ -23,33 +23,33 @@ class Meta(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()  # the PDFs go here
         self.addCleanup(self.dir.cleanup)
         self.pdf = pathlib.Path(self.dir.name) / "owl_1a2b3c4d_ko.pdf"  # a build name, as a browser leaves it
-        write_pdf(self.pdf, [[(72, 72, 12, "Seoyun Han"), (72, 90, 10, "Built the payment platform")], [(72, 72, 12, "Second page")]])
+        write_pdf(self.pdf, [[(72, 72, 12, "Gildong Hong"), (72, 90, 10, "Built the payment platform")], [(72, 72, 12, "Second page")]])
 
     def test_a_korean_title_and_name_are_written_and_read_back(self):
         self.assertEqual({"title": None, "author": None}, M.read(self.pdf))  # nothing said before
-        self.assertTrue(M.stamp(self.pdf, "한서윤 이력서", "한서윤"))  # written
-        self.assertEqual({"title": "한서윤 이력서", "author": "한서윤"}, M.read(self.pdf))  # and read back
+        self.assertTrue(M.stamp(self.pdf, "홍길동 이력서", "홍길동"))  # written
+        self.assertEqual({"title": "홍길동 이력서", "author": "홍길동"}, M.read(self.pdf))  # and read back
 
     def test_stamping_again_replaces_the_first(self):
-        M.stamp(self.pdf, "Seoyun Han Resume", "Seoyun Han")  # the English edition
-        M.stamp(self.pdf, "Seoyun (Han) Resume\\", "Seoyun Han")  # again, with characters a literal string escapes
-        self.assertEqual({"title": "Seoyun (Han) Resume\\", "author": "Seoyun Han"}, M.read(self.pdf))  # the newer one
+        M.stamp(self.pdf, "Gildong Hong Resume", "Gildong Hong")  # the English edition
+        M.stamp(self.pdf, "Gildong (Han) Resume\\", "Gildong Hong")  # again, with characters a literal string escapes
+        self.assertEqual({"title": "Gildong (Han) Resume\\", "author": "Gildong Hong"}, M.read(self.pdf))  # the newer one
 
     def test_the_pages_are_untouched(self):
         before = self.pdf.read_bytes()  # the file as printed
-        M.stamp(self.pdf, "한서윤 이력서", "한서윤")
+        M.stamp(self.pdf, "홍길동 이력서", "홍길동")
         after = self.pdf.read_bytes()
         self.assertTrue(after.startswith(before.rstrip(b"\n")))  # an update appended after it, nothing rewritten
         if P.reader():  # a reader on this PC sees the same pages and text
             self.assertEqual(2, P.info(self.pdf)["pages"])
-            self.assertIn("Seoyun Han", P.text(self.pdf))
+            self.assertIn("Gildong Hong", P.text(self.pdf))
 
     @unittest.skipUnless(shutil.which("pdfinfo"), "poppler is not on this PC")
     def test_poppler_shows_the_new_title(self):
-        M.stamp(self.pdf, "한서윤 포트폴리오", "한서윤")
+        M.stamp(self.pdf, "홍길동 포트폴리오", "홍길동")
         info = subprocess.run(["pdfinfo", str(self.pdf)], capture_output=True, text=True, encoding="utf-8").stdout  # as a reader shows it
-        self.assertIn("한서윤 포트폴리오", info)
-        self.assertRegex(info, r"Author:\s+한서윤")
+        self.assertIn("홍길동 포트폴리오", info)
+        self.assertRegex(info, r"Author:\s+홍길동")
 
     def test_an_encrypted_file_or_one_with_no_catalogue_is_left_as_it_was(self):
         raw = self.pdf.read_bytes()

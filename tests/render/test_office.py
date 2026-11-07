@@ -40,7 +40,7 @@ def run(text: str, size: int | None = None) -> str:
 BODY = [
     '<w:p><w:pPr><w:spacing w:after="20" w:line="230"/></w:pPr>' + run("결제 승인 서비스를 나눴다", 17) + "</w:p>",  # 0: a line with no rule
     '<w:p><w:pPr><w:spacing w:line="264" w:lineRule="auto"/></w:pPr>' + run("정산과 알림을 이벤트로 옮겼다", 18) + "</w:p>",  # 1: an auto line, 1.1 lines
-    '<w:p><w:pPr><w:spacing w:before="160"/><w:jc w:val="left"/></w:pPr>' + run("한서윤", 24) + run(" 백엔드", 14) + "</w:p>",  # 2: single, two sizes
+    '<w:p><w:pPr><w:spacing w:before="160"/><w:jc w:val="left"/></w:pPr>' + run("홍길동", 24) + run(" 백엔드", 14) + "</w:p>",  # 2: single, two sizes
     "<w:p>" + run("기본 크기의 글") + "</w:p>",  # 3: no properties, the default size
     '<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/></w:pPr></w:p>',  # 4: exact already
     '<w:p><w:pPr><w:spacing/></w:pPr><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"/></w:drawing></w:r></w:p>',  # 5: a picture
@@ -49,7 +49,7 @@ BODY = [
 ]
 
 
-def make_docx(path: pathlib.Path, body=None, title: str = "한서윤 이력서", author: str = "한서윤") -> pathlib.Path:
+def make_docx(path: pathlib.Path, body=None, title: str = "홍길동 이력서", author: str = "홍길동") -> pathlib.Path:
     """A DOCX of the shape the docx package writes (read from a real one): an empty font table, settings that start with
     displayBackgroundShape, odttf already named in the content types, a footer, and stored (uncompressed) parts."""
     doc = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {W14}><w:body>' + "".join(BODY if body is None else body)
@@ -70,7 +70,7 @@ def make_docx(path: pathlib.Path, body=None, title: str = "한서윤 이력서",
                              '<w:compat><w:compatSetting w:val="15" w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word"/></w:compat></w:settings>',
         "word/fontTable.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:fonts {W14}/>',
         "word/_rels/fontTable.xml.rels": '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>',
-        "word/footer1.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr {W14}><w:p>' + run("한서윤 1/1", 15) + "</w:p></w:ftr>",
+        "word/footer1.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr {W14}><w:p>' + run("홍길동 1/1", 15) + "</w:p></w:ftr>",
         "docProps/core.xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
                              'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Un-named</dc:title><dc:creator>Un-named</dc:creator><cp:revision>1</cp:revision></cp:coreProperties>',
     }
@@ -127,10 +127,10 @@ def deck_pdf(path: pathlib.Path, pages: list, indirect: bool = False) -> pathlib
 
 
 # The fictional deck: a cover with two links, an empty page, and a square page that a 16:9 slide fits
-DECK = [(192, 108, [(100, 60, 180, 70, "mailto:seoyun@example.com"), (100, 75, 180, 85, "https://github.com/example-seoyun")], "PORTFOLIO Seoyun Han"),
+DECK = [(192, 108, [(100, 60, 180, 70, "mailto:gildong@example.com"), (100, 75, 180, 85, "https://github.com/example-gildong")], "PORTFOLIO Gildong Hong"),
         (192, 108, [], "OVERVIEW"),
         (108, 108, [(10, 10, 50, 20, "https://example.com/a?b=1&c=2")], "")]
-WORDS = "PORTFOLIO   Seoyun\nHan\fOVERVIEW\f\f"  # each page's words as a reader gives them, a form feed after each
+WORDS = "PORTFOLIO   Gildong\nHong\fOVERVIEW\f\f"  # each page's words as a reader gives them, a form feed after each
 
 
 class WordReady(unittest.TestCase):
@@ -141,7 +141,7 @@ class WordReady(unittest.TestCase):
         self.addCleanup(lambda: __import__("shutil").rmtree(self.dir, True))
         self.src = make_docx(self.dir / "resume.docx")  # the fictional resume
         self.out = self.dir / "ready.docx"
-        docx_word.ready(self.src, self.out, "한서윤 이력서 & 포트폴리오", "한서윤")  # an ampersand the XML must escape
+        docx_word.ready(self.src, self.out, "홍길동 이력서 & 포트폴리오", "홍길동")  # an ampersand the XML must escape
 
     def part(self, name: str) -> str:
         with zipfile.ZipFile(self.out) as z:
@@ -193,9 +193,9 @@ class WordReady(unittest.TestCase):
 
     def test_the_title_and_author_are_the_pdfs(self):
         core = self.part("docProps/core.xml")
-        self.assertIn("<dc:title>한서윤 이력서 &amp; 포트폴리오</dc:title>", core)  # escaped
-        self.assertIn("<dc:creator>한서윤</dc:creator>", core)
-        self.assertIn("<cp:lastModifiedBy>한서윤</cp:lastModifiedBy>", core)  # added where it was missing
+        self.assertIn("<dc:title>홍길동 이력서 &amp; 포트폴리오</dc:title>", core)  # escaped
+        self.assertIn("<dc:creator>홍길동</dc:creator>", core)
+        self.assertIn("<cp:lastModifiedBy>홍길동</cp:lastModifiedBy>", core)  # added where it was missing
         self.assertNotIn("Un-named", core)
 
     def test_every_part_is_well_formed_and_the_read_back_passes(self):
@@ -204,17 +204,17 @@ class WordReady(unittest.TestCase):
                 if name.endswith((".xml", ".rels")):
                     ET.fromstring(z.read(name))  # raises on broken XML
             self.assertEqual("[Content_Types].xml", z.namelist()[0])  # still first
-        self.assertEqual([], docx_word.problems(self.out, "한서윤 이력서 & 포트폴리오", "한서윤"))
+        self.assertEqual([], docx_word.problems(self.out, "홍길동 이력서 & 포트폴리오", "홍길동"))
 
     def test_the_same_source_gives_the_same_bytes_and_stays_as_it_was(self):
         before = self.src.read_bytes()
         again = self.dir / "again.docx"
-        docx_word.ready(self.src, again, "한서윤 이력서 & 포트폴리오", "한서윤")
+        docx_word.ready(self.src, again, "홍길동 이력서 & 포트폴리오", "홍길동")
         self.assertEqual(self.out.read_bytes(), again.read_bytes())  # the keys come from the source, the dates from its parts
         self.assertEqual(before, self.src.read_bytes())  # the source untouched
 
     def test_the_read_back_finds_planted_defects(self):
-        self.assertTrue(docx_word.problems(self.out, "Another title", "한서윤"))  # not the PDF's title
+        self.assertTrue(docx_word.problems(self.out, "Another title", "홍길동"))  # not the PDF's title
         broken = self.dir / "broken.docx"
         with zipfile.ZipFile(self.out) as zin, zipfile.ZipFile(broken, "w") as zout:  # a line put back to Word's own height
             for info in zin.infolist():
@@ -224,10 +224,10 @@ class WordReady(unittest.TestCase):
                 if info.filename == "word/fonts/offerowl1.odttf":  # the regular face damaged
                     data = data[:100] + bytes([data[100] ^ 0xFF]) + data[101:]
                 zout.writestr(info, data)
-        bad = docx_word.problems(broken, "한서윤 이력서 & 포트폴리오", "한서윤")
+        bad = docx_word.problems(broken, "홍길동 이력서 & 포트폴리오", "홍길동")
         self.assertTrue(any("no rule" in b for b in bad), bad)  # the line Word would read as auto
         self.assertTrue(any("embedRegular does not turn back" in b for b in bad), bad)  # the damaged face
-        self.assertTrue(docx_word.problems(self.src, "한서윤 이력서", "한서윤"))  # the source itself is not Word-ready
+        self.assertTrue(docx_word.problems(self.src, "홍길동 이력서", "홍길동"))  # the source itself is not Word-ready
 
     def test_a_file_that_is_not_a_docx_is_refused(self):
         bad = self.dir / "bad.docx"
@@ -247,8 +247,8 @@ class PageLinks(unittest.TestCase):
         for indirect in (False, True):  # the action inside the annotation, or an object of its own
             pages = pdfmeta.page_links(deck_pdf(self.dir / "d.pdf", DECK, indirect))
             self.assertEqual([(192, 108), (192, 108), (108, 108)], [(p["width"], p["height"]) for p in pages])
-            self.assertEqual({"uri": "mailto:seoyun@example.com", "x0": 100, "y0": 60, "x1": 180, "y1": 70}, pages[0]["links"][0])
-            self.assertEqual(["https://github.com/example-seoyun"], [link["uri"] for link in pages[0]["links"][1:]])
+            self.assertEqual({"uri": "mailto:gildong@example.com", "x0": 100, "y0": 60, "x1": 180, "y1": 70}, pages[0]["links"][0])
+            self.assertEqual(["https://github.com/example-gildong"], [link["uri"] for link in pages[0]["links"][1:]])
             self.assertEqual([], pages[1]["links"])
             self.assertEqual("https://example.com/a?b=1&c=2", pages[2]["links"][0]["uri"])
 
@@ -269,7 +269,7 @@ class PageLinks(unittest.TestCase):
         self.assertEqual([], pages[2]["links"])
 
     def test_objects_packed_in_a_compressed_stream_and_a_cross_reference_stream(self):
-        packed = [b"<< /Type /Annot /Subtype /Link /Rect [10 10 90 30] /A 6 0 R >>", b"<< /S /URI /URI (mailto:seoyun@example.com) >>"]  # objects 5 and 6
+        packed = [b"<< /Type /Annot /Subtype /Link /Rect [10 10 90 30] /A 6 0 R >>", b"<< /S /URI /URI (mailto:gildong@example.com) >>"]  # objects 5 and 6
         head, body = b"", b""
         for num, obj in zip((5, 6), packed):  # the stream's table: number and offset, then the objects
             head += b"%d %d " % (num, len(body))
@@ -281,7 +281,7 @@ class PageLinks(unittest.TestCase):
                + stream_head + data + b"\nendstream\nendobj\n"
                b"7 0 obj\n<< /Type /XRef /Root 1 0 R /Size 8 /W [1 2 1] /Length 0 >>\nstream\n\nendstream\nendobj\nstartxref\n0\n%%EOF\n")  # no classic trailer
         (self.dir / "s.pdf").write_bytes(raw)
-        self.assertEqual([{"width": 200, "height": 100, "links": [{"uri": "mailto:seoyun@example.com", "x0": 10, "y0": 70, "x1": 90, "y1": 90}]}],
+        self.assertEqual([{"width": 200, "height": 100, "links": [{"uri": "mailto:gildong@example.com", "x0": 10, "y0": 70, "x1": 90, "y1": 90}]}],
                          pdfmeta.page_links(self.dir / "s.pdf"))
 
     def test_a_file_with_no_page_tree_gives_nothing(self):
@@ -297,7 +297,7 @@ class PowerPointCopy(unittest.TestCase):
         self.addCleanup(lambda: __import__("shutil").rmtree(self.dir, True))
         self.pdf = deck_pdf(self.dir / "deck.pdf", DECK)
         self.pptx = self.dir / "deck.pptx"
-        self.n = deck_pptx.make(self.pdf, self.pptx, "한서윤 포트폴리오", "한서윤", pictures=self.pictures, text=lambda _p: WORDS)
+        self.n = deck_pptx.make(self.pdf, self.pptx, "홍길동 포트폴리오", "홍길동", pictures=self.pictures, text=lambda _p: WORDS)
 
     def pictures(self, pdf, folder):  # the pages drawn at 192 dpi, as a reader would
         return [png(folder / f"page-{i}.png", round(w * deck_pptx.DPI / 72), round(h * deck_pptx.DPI / 72)) for i, (w, h, _, _) in enumerate(DECK, 1)]
@@ -320,17 +320,17 @@ class PowerPointCopy(unittest.TestCase):
         shapes = re.findall(r"<p:sp>.*?</p:sp>", slide, re.S)
         self.assertEqual(2, len(shapes))  # one per link
         rid = re.search(r'<a:hlinkClick r:id="([^"]+)"/>', shapes[0]).group(1)
-        self.assertRegex(rels, rf'Id="{rid}" Type="[^"]+/hyperlink" Target="mailto:seoyun@example.com" TargetMode="External"')
+        self.assertRegex(rels, rf'Id="{rid}" Type="[^"]+/hyperlink" Target="mailto:gildong@example.com" TargetMode="External"')
         self.assertIn(f'<a:off x="{100 * 12700}" y="{60 * 12700}"/><a:ext cx="{80 * 12700}" cy="{10 * 12700}"/>', shapes[0])  # from the page's corner
         self.assertIn('<a:solidFill><a:srgbClr val="FFFFFF"><a:alpha val="0"/></a:srgbClr></a:solidFill><a:ln><a:noFill/></a:ln>', shapes[0])  # clickable, unseen
         self.assertIn('Target="https://example.com/a?b=1&amp;c=2"', self.part("ppt/slides/_rels/slide3.xml.rels"))  # escaped in the part
         self.assertNotIn("<p:sp>", self.part("ppt/slides/slide2.xml"))  # a page with no link has none
 
     def test_each_picture_says_its_pages_words_and_the_file_its_title(self):
-        self.assertEqual(["PORTFOLIO Seoyun Han", "OVERVIEW", ""], deck_pptx.described(self.pptx))  # one line each
+        self.assertEqual(["PORTFOLIO Gildong Hong", "OVERVIEW", ""], deck_pptx.described(self.pptx))  # one line each
         core = self.part("docProps/core.xml")
-        self.assertIn("<dc:title>한서윤 포트폴리오</dc:title>", core)
-        self.assertIn("<dc:creator>한서윤</dc:creator>", core)
+        self.assertIn("<dc:title>홍길동 포트폴리오</dc:title>", core)
+        self.assertIn("<dc:creator>홍길동</dc:creator>", core)
         self.assertEqual("x " * 1999 + "x", deck_pptx.alt_text("x " * 2500)[:3999])  # a long page is cut at a word
         self.assertLessEqual(len(deck_pptx.alt_text("x " * 2500)), deck_pptx.ALT_MAX)
 
@@ -341,7 +341,7 @@ class PowerPointCopy(unittest.TestCase):
                 if name.endswith((".xml", ".rels")):
                     ET.fromstring(z.read(name))  # raises on broken XML
             self.assertEqual(3, len([n for n in z.namelist() if n.startswith("ppt/media/") and z.getinfo(n).compress_type == zipfile.ZIP_STORED]))  # pictures stored
-        self.assertEqual([], deck_pptx.problems(self.pptx, self.pdf, "한서윤 포트폴리오", "한서윤", WORDS.split("\f")))
+        self.assertEqual([], deck_pptx.problems(self.pptx, self.pdf, "홍길동 포트폴리오", "홍길동", WORDS.split("\f")))
 
     def test_the_read_back_finds_a_moved_link_a_wrong_picture_and_another_title(self):
         broken = self.dir / "broken.pptx"
@@ -349,15 +349,15 @@ class PowerPointCopy(unittest.TestCase):
             for info in zin.infolist():
                 data = zin.read(info.filename)
                 if info.filename == "ppt/slides/_rels/slide1.xml.rels":  # a link that goes elsewhere
-                    data = data.replace(b"mailto:seoyun@example.com", b"mailto:someone@example.com")
+                    data = data.replace(b"mailto:gildong@example.com", b"mailto:someone@example.com")
                 if info.filename == "ppt/media/page2.png":  # a picture of the wrong size
                     data = png(self.dir / "small.png", 10, 10).read_bytes()
                 zout.writestr(info, data)
-        bad = deck_pptx.problems(broken, self.pdf, "Another", "한서윤", WORDS.split("\f"))
+        bad = deck_pptx.problems(broken, self.pdf, "Another", "홍길동", WORDS.split("\f"))
         self.assertTrue(any("slide 1's links" in b for b in bad), bad)
         self.assertTrue(any("slide 2's picture is 10 x 10" in b for b in bad), bad)
         self.assertTrue(any("title" in b for b in bad), bad)
-        self.assertTrue(deck_pptx.problems(self.pptx, deck_pdf(self.dir / "two.pdf", DECK[:2]), "한서윤 포트폴리오", "한서윤"))  # three slides for two pages
+        self.assertTrue(deck_pptx.problems(self.pptx, deck_pdf(self.dir / "two.pdf", DECK[:2]), "홍길동 포트폴리오", "홍길동"))  # three slides for two pages
 
     def test_a_page_that_was_not_drawn_stops_it(self):
         with self.assertRaises(ValueError):
@@ -366,9 +366,9 @@ class PowerPointCopy(unittest.TestCase):
     @unittest.skipUnless(pdftools.reader(), "no PDF reader on this PC (poppler or pypdfium2)")
     def test_with_this_pcs_reader(self):
         out = self.dir / "real.pptx"
-        self.assertEqual(3, deck_pptx.make(self.pdf, out, "한서윤 포트폴리오", "한서윤"))  # the pages drawn and read here
-        self.assertEqual([], deck_pptx.problems(out, self.pdf, "한서윤 포트폴리오", "한서윤", pdftools.text(self.pdf).split("\f")))
-        self.assertEqual("PORTFOLIO Seoyun Han", deck_pptx.described(out)[0])
+        self.assertEqual(3, deck_pptx.make(self.pdf, out, "홍길동 포트폴리오", "홍길동"))  # the pages drawn and read here
+        self.assertEqual([], deck_pptx.problems(out, self.pdf, "홍길동 포트폴리오", "홍길동", pdftools.text(self.pdf).split("\f")))
+        self.assertEqual("PORTFOLIO Gildong Hong", deck_pptx.described(out)[0])
 
 
 class OfficeQuestions(unittest.TestCase):

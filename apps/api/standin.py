@@ -28,7 +28,7 @@ import re  # reading the prompts
 import sys  # the CLI front end
 import threading  # serving from a test
 
-ACCOUNT = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "email": "seoyun@example.com",  # fictional, never a real account
+ACCOUNT = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "email": "gildong@example.com",  # fictional, never a real account
            "subscriptionType": "pro"}  # a fictional account, the shape `claude auth status --json` prints
 KINDS = {"role": "role", "경력": "role", "project": "project", "과제": "project", "education": "education", "학력": "education",  # Korean and English labels of the fixture lines
          "skill": "skill", "기술": "skill", "certificate": "certificate", "자격": "certificate"}  # line labels to fact kinds

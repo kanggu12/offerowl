@@ -1,4 +1,4 @@
-Han Seoyun
+Hong Gildong
 Portfolio
 Backend platform engineerPayment approval service redesign
 Alpha Pay, 2023.01 - 2023.09

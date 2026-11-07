@@ -187,7 +187,7 @@ draft, every rewrite, the English edition, the answers to an application's quest
 After a change, **Make PDFs** typesets the resume and the deck again, and the cover letter when one is written. It asks no agent, so the letter stays as it
 is. It needs no job: with none in view you get a general edition of your resume and deck, which keeps the resume text your profile already has and drafts only what is missing. **Typeset PDF** then shows the pages as they
 came out, and **Export to Desktop** copies the PDFs: only documents that passed their checks, byte for byte as checked, and each copy
-is read back (its pages, and a title and an author of its own, such as "한서윤 이력서", never a build name). **Word and text files on the
+is read back (its pages, and a title and an author of its own, such as "홍길동 이력서", never a build name). **Word and text files on the
 Desktop too**, in the Style tab, adds the Word files and the resume in plain words (a one-column Word file and a text file, for a job
 site that reads a file by itself or asks you to paste). The resume's and the cover letter's Word files are made ready for Word: Pretendard
 goes inside them, so a PC without it shows the same letters, and their lines keep the heights the PDF has. **The portfolio as a PowerPoint

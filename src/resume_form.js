@@ -61,7 +61,7 @@ function build(profilePath, cfg = {}) {
   L.setLangKo(lang === "ko");
   L.setPlain(!!cfg.plain);                                               // the plain look, when the edition was made in it
   // Names: the English edition puts the English name first, the Korean edition the Korean name
-  const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en_ko || P.name_en || ""];   // name_en_ko: how the Korean edition writes the English name ("Han, Seoyun")
+  const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en_ko || P.name_en || ""];   // name_en_ko: how the Korean edition writes the English name ("Hong, Gildong")
   // Footer: name and page number only (a document-kind word is not repeated on every page).
   // The Korean edition adds the English name after the Korean one; the English edition shows the English name alone.
   // cfg.footerLabel: an edition the person made with the older footer keeps it (the name, then a word for the document kind)

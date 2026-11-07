@@ -34,7 +34,7 @@ class OwnDeck(unittest.TestCase):
     def profile(self, deck):
         """A profile file naming the deck as given, with a ledger-style name."""
         p = self.tmp / "profile.json"  # where it is kept
-        body = {"person": {"name": "한 서 윤 (Seoyun Han)", "email": "seoyun@example.com"}}  # whose documents
+        body = {"person": {"name": "홍 길 동 (Gildong Hong)", "email": "gildong@example.com"}}  # whose documents
         if deck is not None:  # a deck entry to try
             body["deck"] = deck
         p.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")  # written
@@ -64,7 +64,7 @@ class OwnDeck(unittest.TestCase):
         prof = self.profile({"pdf": {"ko": str(self.ko), "en": str(self.en)}})  # both editions
         made = []  # the engine's files this test leaves, removed after
         self.addCleanup(lambda: [f.unlink() for f in made if f.exists()])
-        for lang, src, n, want in (("ko", self.ko, 3, ("한서윤 포트폴리오", "한서윤")), ("en", self.en, 2, ("Seoyun Han Portfolio", "Seoyun Han"))):
+        for lang, src, n, want in (("ko", self.ko, 3, ("홍길동 포트폴리오", "홍길동")), ("en", self.en, 2, ("Gildong Hong Portfolio", "Gildong Hong"))):
             pdf = R.build_deck(prof, self.cfg(lang))  # the deck step
             made += [pdf, pdf.with_name(pdf.stem + ".probe.json"), ROOT / "output" / "_inputs" / f"owl_owndeck_test_{lang}.job.json"]
             self.assertEqual(n, pdftools.info(pdf)["pages"])  # page for page

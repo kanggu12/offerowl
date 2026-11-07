@@ -12,8 +12,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT / "src"))  # the module under test
 import check_documents as CD  # noqa: E402  the module under test
 
-PROFILE = {"person": {"name": "한 서 윤 (Seoyun Han)"}, "roles": [{"org": "Alpha Pay", "projects": []}]}  # fictional, with a ledger-style name
-PAGE = "Seoyun Han\n한서윤\nPayments engineer\nAlpha Pay\n" + "Built the payment platform. " * 20  # an English page with the name in Hangul
+PROFILE = {"person": {"name": "홍 길 동 (Gildong Hong)"}, "roles": [{"org": "Alpha Pay", "projects": []}]}  # fictional, with a ledger-style name
+PAGE = "Gildong Hong\n홍길동\nPayments engineer\nAlpha Pay\n" + "Built the payment platform. " * 20  # an English page with the name in Hangul
 
 
 class KoreanLeft(unittest.TestCase):
@@ -34,7 +34,7 @@ class KoreanLeft(unittest.TestCase):
         self.assertIn("2", bad[0])  # and counts the places: 년생, 서울 거주
 
     def test_a_korean_edition_is_not_held_to_it(self):
-        self.assertEqual([], self.check("한서윤\n" + "결제 플랫폼을 만들었습니다. " * 30 + "Alpha Pay\n"))  # mostly Hangul: a Korean edition
+        self.assertEqual([], self.check("홍길동\n" + "결제 플랫폼을 만들었습니다. " * 30 + "Alpha Pay\n"))  # mostly Hangul: a Korean edition
 
 
 class FormTests(unittest.TestCase):

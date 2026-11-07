@@ -243,7 +243,7 @@ class Draft(unittest.TestCase):
         out = api.tasks.edition_inputs(GENERAL, "ko")  # what the typesetting reads
         prof = json.loads((out / "profile.json").read_text(encoding="utf-8"))  # the edition's profile
         self.assertEqual(self.stored()["summary"]["headline"], prof["summary"]["headline"])  # the draft's sentences
-        self.assertEqual("서윤", prof["person"]["name"][-2:])  # the facts' name
+        self.assertEqual("길동", prof["person"]["name"][-2:])  # the facts' name
 
     def test_the_document_check_reads_a_drafted_profile(self):
         self.write()  # written

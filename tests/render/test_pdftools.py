@@ -50,7 +50,7 @@ class BothReaders(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         self.root = pathlib.Path(self.dir.name)
         self.pdf = self.root / "t.pdf"
-        write_pdf(self.pdf, [[(72, 72, 12, "Seoyun Han"), (72, 90, 10, "Built the payment platform"), (400, 90, 10, "2023")], [(72, 72, 12, "Second page")]])
+        write_pdf(self.pdf, [[(72, 72, 12, "Gildong Hong"), (72, 90, 10, "Built the payment platform"), (400, 90, 10, "2023")], [(72, 72, 12, "Second page")]])
 
     def each(self):
         """(name, the setting for that reader) for each reader this PC has."""
@@ -71,17 +71,17 @@ class BothReaders(unittest.TestCase):
         for name, setting in self.each():
             with self.subTest(name), mock.patch.dict(os.environ, setting):
                 text = P.text(self.pdf)
-                self.assertIn("Seoyun Han", text)
+                self.assertIn("Gildong Hong", text)
                 self.assertIn("Second page", text)
                 self.assertEqual(text.count("\f"), 2)  # one form feed per page
-                self.assertLess(text.index("Seoyun"), text.index("Second"))
+                self.assertLess(text.index("Gildong"), text.index("Second"))
 
     def test_a_page_range(self):
         for name, setting in self.each():
             with self.subTest(name), mock.patch.dict(os.environ, setting):
                 text = P.text(self.pdf, first=2, last=2)
                 self.assertIn("Second page", text)
-                self.assertNotIn("Seoyun", text)
+                self.assertNotIn("Gildong", text)
 
     def test_layout_keeps_columns_on_one_line(self):
         for name, setting in self.each():

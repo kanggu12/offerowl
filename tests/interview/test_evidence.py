@@ -369,13 +369,13 @@ class AnticipateTest(unittest.TestCase):
 
     def test_the_persons_initials_are_not_a_term(self):
         """A deck prints the person's initials on every page; nobody asks what they stand for."""
-        self.assertEqual({"SYH"}, plan.name_initials({"person": {"name": "한 서 윤 (Seo-Yun Han)"}}))  # from the Latin part
-        tmp, job = workspace({"person": {"name": "Han Seo Yun"}, "roles": [], "skills": []}, resume="- Used HSY and TCP at work on the servers\n")  # a resume with both
+        self.assertEqual({"GDH"}, plan.name_initials({"person": {"name": "홍 길 동 (Gil-Dong Hong)"}}))  # from the Latin part
+        tmp, job = workspace({"person": {"name": "Hong Gil Dong"}, "roles": [], "skills": []}, resume="- Used HGD and TCP at work on the servers\n")  # a resume with both
         self.addCleanup(shutil.rmtree, tmp)  # removed afterwards
         from interview.job import read_text  # files
         terms = [t for t, _ in plan.own_terms(job, read_text(job.submitted("resume")), "")]  # the terms
         self.assertIn("TCP", terms)  # a real term
-        self.assertNotIn("HSY", terms)  # not the initials
+        self.assertNotIn("HGD", terms)  # not the initials
 
     def test_a_page_title_is_words_not_a_running_head(self):
         """A running head in capitals with spaced-out dates gives way to the first line that reads as words."""

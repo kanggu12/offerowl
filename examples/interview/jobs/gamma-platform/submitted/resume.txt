@@ -1,6 +1,6 @@
-Han Seoyun
+Hong Gildong
 BACKEND PLATFORM ENGINEER
-seoyun@example.com
+gildong@example.com
 
 Summary
 I build payment backends and the deploy platform that teams share on Kubernetes. I turn incident response into

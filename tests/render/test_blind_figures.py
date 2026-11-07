@@ -106,8 +106,8 @@ class StringTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = pathlib.Path(d) / "t.pdf"
             write_pdf(f, [[(72, 72, 12, "Built the checkout")]])
-            pdfmeta.stamp(f, "Alphapay Resume", "Seoyun Han")  # a first title with a covered name
-            pdfmeta.stamp(f, "Resume (Blind version)", "Seoyun Han")  # then a clean one over it
+            pdfmeta.stamp(f, "Alphapay Resume", "Gildong Hong")  # a first title with a covered name
+            pdfmeta.stamp(f, "Resume (Blind version)", "Gildong Hong")  # then a clean one over it
             self.assertEqual("Resume (Blind version)", pdfmeta.read(f)["title"])  # what a reader shows
             self.assertIn("Alphapay Resume", pdfmeta.strings(f))  # what the file still holds
             self.assertEqual(["Alphapay"], B.leaks("\n".join(pdfmeta.strings(f)), TABLE))  # which the check finds
@@ -141,8 +141,8 @@ class RealRenderTests(unittest.TestCase):
                     break
                 time.sleep(0.05)
             a.keep_all()
-            a.set_blind({"table": {"mask": ["알파페이", "베타커머스", r"seoyun@example\.com", "010-0000-0000", r"github\.com/example-seoyun"],
-                                   "mask_whole": [r"seoyun@example\.com", "010-0000-0000", r"github\.com/example-seoyun"]}})
+            a.set_blind({"table": {"mask": ["알파페이", "베타커머스", r"gildong@example\.com", "010-0000-0000", r"github\.com/example-gildong"],
+                                   "mask_whole": [r"gildong@example\.com", "010-0000-0000", r"github\.com/example-gildong"]}})
             a.tasks._build("-general", "ko", "navy", 3, False, False, True)  # a blind edition
             self.assertEqual("done", a.tasks.state()["build:-general"]["state"], a.tasks.state()["build:-general"])
             out = a.tasks.build_dir("-general", "ko")
@@ -150,7 +150,7 @@ class RealRenderTests(unittest.TestCase):
             self.assertEqual(([], True), (rec["issues"], rec["blind"]))  # the checks pass on a blind edition
             for f in ("resume.pdf", "deck.pdf"):  # its text, titles and links
                 text = pdftools.text(out / f) + "\n".join(pdfmeta.strings(out / f))
-                for word in ("알파페이", "베타커머스", "seoyun@example.com", "010-0000-0000", "example-seoyun"):
+                for word in ("알파페이", "베타커머스", "gildong@example.com", "010-0000-0000", "example-gildong"):
                     self.assertNotIn(word, text, f)
                 self.assertIn("■", pdftools.text(out / f))  # the bars' squares stand where the words were
             from PIL import Image  # the first page as the panel shows it
@@ -159,7 +159,7 @@ class RealRenderTests(unittest.TestCase):
             top = sum(1 for x in range(page.width) for y in range(0, 12) if near(page.getpixel((x, y))))  # the band across the top
             self.assertGreater(top, page.width * 3)
             names = a.tasks.export("-general", "ko")  # the export reads them and lets them go
-            self.assertEqual(["한서윤 블라인드 이력서.pdf", "한서윤 블라인드 포트폴리오.pdf"], names)
+            self.assertEqual(["홍길동 블라인드 이력서.pdf", "홍길동 블라인드 포트폴리오.pdf"], names)
             a.tasks._build("-general", "ko", "navy", 3, False, False, False)  # the same edition made ordinary again
             self.assertNotIn("blind", json.loads((out / "build.json").read_text(encoding="utf-8")))
             self.assertIn("알파페이", pdftools.text(out / "resume.pdf"))  # the words are back

@@ -105,14 +105,14 @@ def own_terms(job, resume, portfolio):
 
 
 def name_initials(prof):
-    """The initials of the person's name, from the Latin part of the name in the profile: {"SYH"} for Seo-Yun Han."""
+    """The initials of the person's name, from the Latin part of the name in the profile: {"GDH"} for Gil-Dong Hong."""
     person = (prof or {}).get("person") if isinstance((prof or {}).get("person"), dict) else {}  # the person's block
     english = person.get("en") if isinstance(person.get("en"), dict) else {}  # some profiles keep the English name apart
     out = set()  # initials
     for name in (person.get("name"), person.get("name_en"), english.get("name")):  # every place a name may be
         words = re.findall(r"[A-Za-z]+", str(name or ""))  # its Latin words ("Jin", "Gu", "Kang")
         if len(words) >= 2:  # a name of two words or more
-            out.add("".join(w[0].upper() for w in words))  # "SYH"
+            out.add("".join(w[0].upper() for w in words))  # "GDH"
     return out
 
 

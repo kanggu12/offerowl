@@ -13,7 +13,7 @@ import draft as D  # noqa: E402  the module under test
 
 BODY = "<!-- a note to the person: not printed -->\n| 구분 | 등급 | 취득일 |\n|---|---|---|\n| 가상 자격 | 1급 | 2018.05 |\n\n- 가상 강연\n### 소제목\nplain line"
 LEDGER = {  # a fictional profile in the ledger form, with a draft's parts in both languages
-    "person": {"name": "한서윤", "name_en": "Seoyun Han"},
+    "person": {"name": "홍길동", "name_en": "Gildong Hong"},
     "summary": {"headline": "결제 플랫폼 엔지니어", "intro": {"ko": "소개 문장", "en": "An introduction"}, "layers": {"ko": [["계층", "기술"]]}},
     "roles": [{"key": "alpha", "heading": "알파페이", "career": {"ko": {"name": "알파페이"}, "en": {"name": "Alpha Pay"}},
                "projects": [{"id": "alpha-1", "title": "결제 승인 재설계", "body_md": "- 승인 경로 분리"}]},

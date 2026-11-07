@@ -2,15 +2,15 @@
  "schema": "resume-profile/0.1",
  "_comment": "An example profile of a fictional person, the test input of src/resume_form.js. No real person or company",
  "person": {
-  "name": "한서윤",
-  "name_en": "Seoyun Han",
-  "email": "seoyun@example.com",
+  "name": "홍길동",
+  "name_en": "Gildong Hong",
+  "email": "gildong@example.com",
   "phone": "010-0000-0000",
   "links": [
    [
     "GitHub",
-    "github.com/example-seoyun",
-    "https://github.com/example-seoyun"
+    "github.com/example-gildong",
+    "https://github.com/example-gildong"
    ]
   ],
   "tagline": "BACKEND PLATFORM ENGINEER"

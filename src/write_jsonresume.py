@@ -237,7 +237,7 @@ def export_profile(prof: dict, lang: str = "en") -> dict:
     P = prof.get("person") or {}  # who
     S = prof.get("summary") or {}  # the top of the resume
     name = plain(P.get("name_en") if lang == "en" and P.get("name_en") else P.get("name"))  # the English name for an English document
-    if lang == "en" and "," in name:  # 'Han, Seoyun' reads 'Seoyun Han' in English
+    if lang == "en" and "," in name:  # 'Hong, Gildong' reads 'Gildong Hong' in English
         name = " ".join(reversed([x.strip() for x in name.split(",", 1)]))  # first name first
     m = re.match(r"^(.*?)\s*\(([A-Za-z][A-Za-z .,'-]+)\)$", name)  # a ledger name '홍 길 동 (Gil-Dong Hong)'
     if m:  # a ledger name with a Latin name

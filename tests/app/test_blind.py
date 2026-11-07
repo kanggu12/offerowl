@@ -32,7 +32,7 @@ import pdftools  # noqa: E402  is there a PDF reader on this PC
 import resume  # noqa: E402  the typesetting steps that are stood in for
 
 # A fictional table: two invented companies, an invented address, and a word that must never show
-TABLE = {"mask": ["Alphapay", "Betacommerce", r"seoyun@example\.com"], "mask_whole": [r"seoyun@example\.com"], "leak": ["Gammaworks"]}
+TABLE = {"mask": ["Alphapay", "Betacommerce", r"gildong@example\.com"], "mask_whole": [r"gildong@example\.com"], "leak": ["Gammaworks"]}
 
 
 def pdf_with_link(path: pathlib.Path, text: str, uri: str) -> None:
@@ -117,7 +117,7 @@ class TableTests(Person):
         with tempfile.TemporaryDirectory() as d:  # the table as blind.js reads it, by its absolute path
             f = pathlib.Path(d) / "t.json"
             f.write_text(json.dumps(table), encoding="utf-8")
-            text = "Alphapay and Betacommerce ran 128 GPUs at seoyun@example.com, 1.5 MW, 오메가 랩스 and ACME, xxx, Gamma Labs."
+            text = "Alphapay and Betacommerce ran 128 GPUs at gildong@example.com, 1.5 MW, 오메가 랩스 and ACME, xxx, Gamma Labs."
             js = subprocess.run(["node", "-e", "const B = require(process.argv[1]); process.stdout.write(JSON.stringify(B.segments(process.argv[2])))",
                                  str(ROOT / "src" / "blind.js"), text], capture_output=True, text=True, timeout=60,
                                 env={**os.environ, "OFFEROWL_BLIND": "1", "OFFEROWL_BLIND_TABLE": str(f)})
@@ -179,7 +179,7 @@ class Builds(Person):
 
         def build(profile, cfg=None, env=None):
             seen("resume", env)
-            return made("resume", "Seoyun Han")
+            return made("resume", "Gildong Hong")
 
         def build_deck(profile, cfg=None, env=None):
             seen("deck", env)
@@ -319,13 +319,13 @@ class LeftOutTests(Builds):
         deck = d / "mine.pdf"
         write_pdf(deck, [[(72, 72, 12, "Cover")]])
         prof, cfg = d / "profile.json", d / "job.json"
-        prof.write_text(json.dumps({"person": {"name": "Seoyun Han"}, "deck": {"pdf": "mine.pdf"}}), encoding="utf-8")  # the profile's own portfolio
+        prof.write_text(json.dumps({"person": {"name": "Gildong Hong"}, "deck": {"pdf": "mine.pdf"}}), encoding="utf-8")  # the profile's own portfolio
         cfg.write_text(json.dumps({"lang": "ko"}), encoding="utf-8")
         self.assertTrue(resume.blind_leaves_deck(str(prof), str(cfg), {"OFFEROWL_BLIND": "1"}))  # a blind edition leaves it out
         self.assertFalse(resume.blind_leaves_deck(str(prof), str(cfg), {}))  # an ordinary one keeps it
-        prof.write_text(json.dumps({"person": {"name": "Seoyun Han"}, "deck": {"pdf": "gone.pdf"}}), encoding="utf-8")  # named but gone
+        prof.write_text(json.dumps({"person": {"name": "Gildong Hong"}, "deck": {"pdf": "gone.pdf"}}), encoding="utf-8")  # named but gone
         self.assertTrue(resume.blind_leaves_deck(str(prof), str(cfg), {"OFFEROWL_BLIND": "1"}))  # left out all the same, never drawn instead
-        prof.write_text(json.dumps({"person": {"name": "Seoyun Han"}}), encoding="utf-8")  # none named
+        prof.write_text(json.dumps({"person": {"name": "Gildong Hong"}}), encoding="utf-8")  # none named
         self.assertFalse(resume.blind_leaves_deck(str(prof), str(cfg), {"OFFEROWL_BLIND": "1"}))  # Offerowl draws one, with its bars
 
 
@@ -333,7 +333,7 @@ class LeftOutTests(Builds):
 class ExportTests(Person):
     """A blind edition's PDFs are read before they go: a covered name in their text, their titles or their links stops them."""
 
-    def edition(self, a, resume_text, title="Seoyun Han Resume (Blind version)", link=None):
+    def edition(self, a, resume_text, title="Gildong Hong Resume (Blind version)", link=None):
         """The general edition as a blind build left it: a resume and a deck, stamped, with their hashes."""
         out = a.tasks.build_dir("-general", "ko")
         out.mkdir(parents=True, exist_ok=True)
@@ -342,8 +342,8 @@ class ExportTests(Person):
         else:
             write_pdf(out / "resume.pdf", [[(72, 72, 12, resume_text)]])
         write_pdf(out / "deck.pdf", [[(72, 72, 12, "Payments platform")]])
-        pdfmeta.stamp(out / "resume.pdf", title, "Seoyun Han")  # a title and an author of its own
-        pdfmeta.stamp(out / "deck.pdf", "Seoyun Han Portfolio (Blind version)", "Seoyun Han")
+        pdfmeta.stamp(out / "resume.pdf", title, "Gildong Hong")  # a title and an author of its own
+        pdfmeta.stamp(out / "deck.pdf", "Gildong Hong Portfolio (Blind version)", "Gildong Hong")
         from apps.api.tasks import file_hash  # the hashes the build records
         write_json(out / "build.json", {"lang": "ko", "issues": [], "notes": [], "blind": True, "blind_table": a.tasks.blind_stamp(),
                                         "hashes": {f: file_hash(out / f) for f in ("resume.pdf", "deck.pdf")}})
@@ -366,7 +366,7 @@ class ExportTests(Person):
             a.tasks.export("-general", "ko")
         self.assertEqual("blind_leak:1", str(e.exception))  # found in the title, not the text
         a.set_blind({"table": TABLE})
-        self.edition(a, "Write to me", link="mailto:seoyun@example.com")  # a covered address left in a link
+        self.edition(a, "Write to me", link="mailto:gildong@example.com")  # a covered address left in a link
         with self.assertRaises(ValueError):
             a.tasks.export("-general", "ko")
         self.edition(a, "")  # a resume with no text to read
@@ -380,7 +380,7 @@ class ExportTests(Person):
         a.set_blind({"table": {**TABLE, "mask": TABLE["mask"] + ["Platform roles"]}})  # the named edition's own name is covered too
         self.edition(a, "Built the checkout at a client")
         names = a.tasks.export("-general", "ko")
-        self.assertEqual(["한서윤 블라인드 이력서.pdf", "한서윤 블라인드 포트폴리오.pdf"], names)  # the word for blind, in the edition's language
+        self.assertEqual(["홍길동 블라인드 이력서.pdf", "홍길동 블라인드 포트폴리오.pdf"], names)  # the word for blind, in the edition's language
         named = a.add_edition({"name": "Platform roles"})  # a named edition whose name the table covers
         out = a.tasks.build_dir(named, "ko")
         out.parent.mkdir(parents=True, exist_ok=True)

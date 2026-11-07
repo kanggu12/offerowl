@@ -53,7 +53,7 @@ def career_folder(root: pathlib.Path) -> pathlib.Path:
     (f / "node_modules" / "x").mkdir(parents=True)  # code dependencies: skipped
     text = NOTES.read_text(encoding="utf-8")  # the fictional facts: a job, projects, a school
     (f / "2023 alpha" / "notes.md").write_text(text, encoding="utf-8")  # read
-    (f / "summary.txt").write_text("한서윤\nseoyun.han@example.com | 010-1234-5678\n결제 플랫폼 백엔드 엔지니어. 알파페이에서 결제 승인 서비스를 재설계했다.\n", encoding="utf-8")  # read: the name and contact as a resume's top writes them
+    (f / "summary.txt").write_text("홍길동\ngildong.hong@example.com | 010-1234-5678\n결제 플랫폼 백엔드 엔지니어. 알파페이에서 결제 승인 서비스를 재설계했다.\n", encoding="utf-8")  # read: the name and contact as a resume's top writes them
     (f / ".git" / "config.txt").write_text("not a career", encoding="utf-8")  # skipped with its folder
     (f / "node_modules" / "x" / "readme.md").write_text("a package", encoding="utf-8")  # skipped with its folder
     (f / "~$draft.docx").write_bytes(b"lock")  # an Office lock file: skipped
@@ -90,7 +90,7 @@ class Collect(unittest.TestCase):
     def test_a_linkedin_export_gives_the_career_files_and_never_other_peoples(self):
         from apps.api.workspace import Workspace
         ws = Workspace(self.tmp / "ws")
-        data = self.zipped({"Profile.csv": "First Name,Headline\nSeoyun,Backend engineer\n", "Positions.csv": "Company Name,Title\nAlpha Pay,Engineer\n",
+        data = self.zipped({"Profile.csv": "First Name,Headline\nGildong,Backend engineer\n", "Positions.csv": "Company Name,Title\nAlpha Pay,Engineer\n",
                             "Connections.csv": "First Name,Email Address\nMinsu,minsu@example.com\n", "messages.csv": "FROM,CONTENT\nx,hi\n"})
         names = [m["name"] for m in ws.add_materials("Basic_LinkedInDataExport.zip", data)]
         self.assertEqual(["Basic_LinkedInDataExport - Profile.csv", "Basic_LinkedInDataExport - Positions.csv"], names)
@@ -146,9 +146,9 @@ class Collect(unittest.TestCase):
 
     def test_the_owners_contact_not_a_clone_address_a_picture_or_a_referee(self):
         readme = "# tools\ngit clone git@github.com:someone/tools.git\n![logo](logo@2x.png)\n"  # a README read first
-        resume = "한서윤\nseoyun.han@example.com | 010-1234-5678\n결제 플랫폼 백엔드 엔지니어\n"  # the resume's top
-        letter = "추천인 김민수 010-9999-0000\n한서윤 드림, 010-1234-5678\n"  # a referee's number, and hers again
-        self.assertEqual("seoyun.han@example.com", AP.pick_contact([readme, resume, letter], AP.EMAIL, "email"))
+        resume = "홍길동\ngildong.hong@example.com | 010-1234-5678\n결제 플랫폼 백엔드 엔지니어\n"  # the resume's top
+        letter = "추천인 김민수 010-9999-0000\n홍길동 드림, 010-1234-5678\n"  # a referee's number, and hers again
+        self.assertEqual("gildong.hong@example.com", AP.pick_contact([readme, resume, letter], AP.EMAIL, "email"))
         self.assertEqual("010-1234-5678", AP.pick_contact([readme, letter, resume], AP.PHONE, "phone"))  # written most, wherever it came first
         self.assertEqual("", AP.pick_contact([readme], AP.EMAIL, "email"))  # nothing that is a person's
 
@@ -180,8 +180,8 @@ class Run(unittest.TestCase):
             d = self.c.api.tasks.build_dir(job_id, lang)  # the edition's folder
             d.mkdir(parents=True, exist_ok=True)
             for f in ("resume.pdf", "deck.pdf") + (("cover.pdf",) if with_cover else ()):  # what the run would make
-                write_pdf(d / f, [[(72, 72, 12, "Seoyun Han")]])  # one page
-                pdfmeta.stamp(d / f, f"Seoyun Han {f}", "Seoyun Han")  # with its title and author, as the engine writes them
+                write_pdf(d / f, [[(72, 72, 12, "Gildong Hong")]])  # one page
+                pdfmeta.stamp(d / f, f"Gildong Hong {f}", "Gildong Hong")  # with its title and author, as the engine writes them
             from apps.api.tasks import file_hash  # the bytes the checks passed, as the real build records them
             (d / "build.json").write_text(json.dumps({"pages": 2, "hashes": {f.name: file_hash(f) for f in d.glob("*.pdf")}}), encoding="utf-8")
             self.c.api.tasks._set(f"build:{job_id}", state="done")  # as the real one ends
@@ -225,20 +225,20 @@ class Run(unittest.TestCase):
         self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})  # one action
         self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
         det = self.c.api.facts.details()  # "Your details"
-        self.assertEqual(("한서윤", "seoyun.han@example.com", "010-1234-5678"), (det.get("name"), det.get("email"), det.get("phone")))
+        self.assertEqual(("홍길동", "gildong.hong@example.com", "010-1234-5678"), (det.get("name"), det.get("email"), det.get("phone")))
         files = {m["name"] for m in self.c.get("/api/v1/state")["materials"]}  # the files the run read
         for k in ("name", "email", "phone"):  # each field says which file it came from, and the words it was found in
             self.assertIn(det["_src"][k]["file"], files, k)
-        self.assertIn("seoyun.han@example.com", det["_src"]["email"]["quote"])  # the address in its own line of the file
+        self.assertIn("gildong.hong@example.com", det["_src"]["email"]["quote"])  # the address in its own line of the file
         self.assertEqual(det["_src"], self.c.get("/api/v1/state")["details"]["_src"])  # the panel gets them
 
     def test_a_name_the_person_typed_stays(self):
         """The person's own words are never replaced by what a file says."""
-        self.c.post("/api/v1/details", {"fields": {"name": "서윤 한", "email": "me@example.org"}})  # typed before the run
+        self.c.post("/api/v1/details", {"fields": {"name": "길동 홍", "email": "me@example.org"}})  # typed before the run
         self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})
         self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
         det = self.c.api.facts.details()  # after the run
-        self.assertEqual(("서윤 한", "me@example.org", "010-1234-5678"), (det.get("name"), det.get("email"), det.get("phone")))  # only the empty one was filled
+        self.assertEqual(("길동 홍", "me@example.org", "010-1234-5678"), (det.get("name"), det.get("email"), det.get("phone")))  # only the empty one was filled
         self.assertEqual(({"typed": True}, {"typed": True}), (det["_src"]["name"], det["_src"]["email"]))  # typed by the person
         self.assertTrue(det["_src"]["phone"].get("file"))  # the one filled names its file
 
@@ -324,12 +324,12 @@ class Run(unittest.TestCase):
         self.c.post("/api/v1/example", {"lang": "ko"})  # "Try an example"
         self.c.wait("ingest", 60)  # read as a profile file
         self.c.post("/api/v1/facts/keep-all", {})  # kept, as the example does
-        self.assertEqual("seoyun@example.com", self.c.api.facts.details().get("email"))  # the example filled "Your details"
+        self.assertEqual("gildong@example.com", self.c.api.facts.details().get("email"))  # the example filled "Your details"
         example = self.c.api.facts.details()["_src"]["email"]["file"]  # and said so
         self.assertTrue(example)
         self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})  # then the person's own folder
         self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
-        self.assertEqual("seoyun.han@example.com", self.c.api.facts.details().get("email"))  # the address of the person's own files
+        self.assertEqual("gildong.hong@example.com", self.c.api.facts.details().get("email"))  # the address of the person's own files
         self.assertIn(self.c.api.facts.details()["_src"]["email"]["file"], {"notes.md", "summary.txt"})  # and its source is theirs, not the example's
         names = {m["name"] for m in self.c.get("/api/v1/state")["materials"]}  # the files listed
         self.assertEqual({"notes.md", "summary.txt"}, names)  # the example's file is gone
@@ -529,8 +529,8 @@ class Deliver(unittest.TestCase):
         self.ed = self.c.api.tasks.build_dir("-general", "ko")  # an edition, made by hand below
         self.ed.mkdir(parents=True)
         for f in ("resume.pdf", "deck.pdf"):  # one-page PDFs with their title and author, as the engine writes them
-            write_pdf(self.ed / f, [[(72, 72, 12, "Seoyun Han")]])
-            pdfmeta.stamp(self.ed / f, f"한서윤 {f}", "한서윤")
+            write_pdf(self.ed / f, [[(72, 72, 12, "Gildong Hong")]])
+            pdfmeta.stamp(self.ed / f, f"홍길동 {f}", "홍길동")
         make_docx(self.ed / "resume.docx")  # a Word copy beside them, as the typesetting writes one
         from apps.api.tasks import file_hash  # what the build records
         self.record = {"pages": 1, "issues": [], "hashes": {f: file_hash(self.ed / f) for f in ("resume.pdf", "deck.pdf")}}
@@ -550,13 +550,13 @@ class Deliver(unittest.TestCase):
         en = self.c.api.tasks.build_dir("-general", "en")  # the English edition, made by hand as above
         en.mkdir(parents=True)
         for f, word in (("resume.pdf", "Resume"), ("deck.pdf", "Portfolio")):  # titled as the engine titles them
-            write_pdf(en / f, [[(72, 72, 12, "Seoyun Han")]])
-            pdfmeta.stamp(en / f, f"Seoyun Han {word}", "Seoyun Han")
+            write_pdf(en / f, [[(72, 72, 12, "Gildong Hong")]])
+            pdfmeta.stamp(en / f, f"Gildong Hong {word}", "Gildong Hong")
         from apps.api.tasks import file_hash  # what the build records
         (en / "build.json").write_text(json.dumps({"pages": 1, "issues": [], "hashes": {f: file_hash(en / f) for f in ("resume.pdf", "deck.pdf")}}),
                                        encoding="utf-8")
-        self.assertEqual(["Seoyun Han Resume.pdf", "Seoyun Han Portfolio.pdf"], self.c.api.tasks.export("-general", "en"))  # a foreign recruiter's view
-        self.assertEqual(["한서윤 이력서.pdf", "한서윤 포트폴리오.pdf"], self.c.api.tasks.export("-general", "ko"))  # the Korean ones as before
+        self.assertEqual(["Gildong Hong Resume.pdf", "Gildong Hong Portfolio.pdf"], self.c.api.tasks.export("-general", "en"))  # a foreign recruiter's view
+        self.assertEqual(["홍길동 이력서.pdf", "홍길동 포트폴리오.pdf"], self.c.api.tasks.export("-general", "ko"))  # the Korean ones as before
 
     def test_a_document_that_failed_its_checks_never_goes(self):
         (self.ed / "build.json").write_text(json.dumps({**self.record, "issues": ["page 3 of 2"]}), encoding="utf-8")
@@ -580,8 +580,8 @@ class Deliver(unittest.TestCase):
         self.assertEqual([], self.desk())
 
     def test_a_pdf_the_check_never_saw_never_goes(self):
-        write_pdf(self.ed / "cover.pdf", [[(72, 72, 12, "Seoyun Han")]])  # a letter put in after the record was written
-        pdfmeta.stamp(self.ed / "cover.pdf", "한서윤 자기소개서", "한서윤")
+        write_pdf(self.ed / "cover.pdf", [[(72, 72, 12, "Gildong Hong")]])  # a letter put in after the record was written
+        pdfmeta.stamp(self.ed / "cover.pdf", "홍길동 자기소개서", "홍길동")
         with self.assertRaises(ValueError) as cm:
             self.c.api.tasks.export("-general", "ko")
         self.assertEqual("changed", str(cm.exception))
@@ -602,8 +602,8 @@ class Deliver(unittest.TestCase):
         self.assertEqual("changed", str(cm.exception))
 
     def test_a_pdf_still_named_by_the_build_is_made_again_before_anything_goes(self):
-        write_pdf(self.ed / "deck.pdf", [[(72, 72, 12, "Seoyun Han")]])
-        pdfmeta.stamp(self.ed / "deck.pdf", "owl_1a2b3c4d_ko_deck", "한서윤")  # the browser's file name as its title
+        write_pdf(self.ed / "deck.pdf", [[(72, 72, 12, "Gildong Hong")]])
+        pdfmeta.stamp(self.ed / "deck.pdf", "owl_1a2b3c4d_ko_deck", "홍길동")  # the browser's file name as its title
         rec = {**self.record, "hashes": {**self.record["hashes"], "deck.pdf": __import__("apps.api.tasks", fromlist=["file_hash"]).file_hash(self.ed / "deck.pdf")}}
         (self.ed / "build.json").write_text(json.dumps(rec), encoding="utf-8")
         with self.assertRaises(ValueError) as cm:
@@ -619,7 +619,7 @@ class Deliver(unittest.TestCase):
 
         def step(cover, job_id, argv):  # the typesetting works, the check stops before it writes its result
             if argv[0] == "build":
-                write_pdf(cdir / "cover.pdf", [[(72, 72, 12, "Seoyun Han")]])
+                write_pdf(cdir / "cover.pdf", [[(72, 72, 12, "Gildong Hong")]])
                 return 0
             return 2
         with mock.patch.object(t, "cover_available", return_value=True), mock.patch.object(t, "engine_ready", return_value=""), \
@@ -690,7 +690,7 @@ class Deliver(unittest.TestCase):
             self.assertNotIn(word, kept)
         self.assertTrue(kept.startswith(head) and kept.endswith(rest))  # the picture itself, byte for byte
         self.assertEqual(6, photo.orientation(kept[kept.index(b"Exif\x00\x00") + 6:]))  # still turned, so it prints upright
-        upright = PNG[:33] + png_chunk(b"tEXt", b"Author\x00Seoyun") + png_chunk(b"tIME", b"\x07\xea\x0b\x06\x0c\x00\x00") + png_chunk(b"eXIf", camera_tiff(1)) + PNG[33:]
+        upright = PNG[:33] + png_chunk(b"tEXt", b"Author\x00Gildong") + png_chunk(b"tIME", b"\x07\xea\x0b\x06\x0c\x00\x00") + png_chunk(b"eXIf", camera_tiff(1)) + PNG[33:]
         self.c.api.set_photo(upright)
         self.assertEqual(PNG, self.c.api.photo_file().read_bytes())  # the PNG as drawn, with nothing of the rest
 
@@ -895,7 +895,7 @@ class Ledger(unittest.TestCase):
 
     def test_an_empty_list_never_hides_a_ledger_body(self):
         import subprocess
-        prof = {"schema": "resume-profile/0.1", "person": {"name": "한서윤", "email": "a@example.com"}, "roles": [],
+        prof = {"schema": "resume-profile/0.1", "person": {"name": "홍길동", "email": "a@example.com"}, "roles": [],
                 "sections": [{"title": "수상", "items": [], "body_md": "| 내용 | 일자 |\n|---|---|\n| 우수상 | 2019.02 |"}]}
         f = pathlib.Path(tempfile.mkdtemp()) / "p.json"
         self.addCleanup(shutil.rmtree, f.parent, True)
@@ -930,7 +930,7 @@ class OwnResumeText(unittest.TestCase):
         tile = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-logo-"))
         self.addCleanup(shutil.rmtree, tile, True)
         write_pdf(tile / "x.pdf", [[(72, 72, 12, "x")]])  # any file stands in for the picture: only its staging is tested here
-        prof = {"schema": "resume-profile/0.1", "person": {"name": "한서윤", "email": "a@example.com"},
+        prof = {"schema": "resume-profile/0.1", "person": {"name": "홍길동", "email": "a@example.com"},
                 "roles": [{"key": "alpha", "org": "알파페이", "logo": str(tile / "x.pdf"),
                            "projects": [{"title": "한국어 항목", "summary": "한국어 문장", "lang": "ko"}, {"title": "English item", "summary": "An English line", "lang": "en"}]}],
                 "skills": [{"category": "Languages", "items": ["Go"], "lang": "ko"}, {"category": "Data", "items": ["SQL"], "lang": "en"}],

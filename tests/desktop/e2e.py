@@ -250,7 +250,7 @@ def run(args) -> int:
         api.post("/api/v1/jobs/build", {"job": job, "lang": "ko", "theme": "navy", "maxPages": 3, "cover": False})  # for what follows
         api.wait(f"build:{job}", 300)  # until it ends
         plain = api.get(f"/api/v1/jobs/{jq}/files/ko/resume.txt", raw=True).decode("utf-8")  # the words for a job site that reads a file by itself
-        check("the plain resume has the name and a project", "한서윤" in plain and "Kafka" in plain, plain[:120])
+        check("the plain resume has the name and a project", "홍길동" in plain and "Kafka" in plain, plain[:120])
         for name in ("resume.pdf", "deck.pdf"):
             try:
                 data_bytes = api.get(f"/api/v1/jobs/{jq}/files/ko/{name}", raw=True)
@@ -267,7 +267,7 @@ def run(args) -> int:
                 check(f"{name} comes through the API", False, str(exc))
         # An old PDF, as a person's files are: the app must read it with what it carries
         read = subprocess.run([str(exe), str(ROOT / "tests" / "desktop" / "fixtures" / "read_pdf.py"), str(out / "resume.pdf")], env=env, cwd=home, capture_output=True, text=True, encoding="utf-8", timeout=120)
-        check("the app reads a PDF's text, with no poppler when none is there", read.returncode == 0 and "한서윤" in read.stdout and ("pdfium" in read.stdout or args.poppler), (read.stdout + read.stderr).strip()[:200])
+        check("the app reads a PDF's text, with no poppler when none is there", read.returncode == 0 and "홍길동" in read.stdout and ("pdfium" in read.stdout or args.poppler), (read.stdout + read.stderr).strip()[:200])
         # 4. the cover letter: written by tailoring, as the panel's button does, with the stand-in model, and typeset by the app.
         # Make PDFs alone asks no agent, so it typesets a letter only once one is written
         stub = cover_stub()

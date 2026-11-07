@@ -175,8 +175,8 @@ The table says what to cover. `src/blind.json` ships empty, so it covers nothing
 
 ```json
 {
-  "mask": ["Alphapay", "Beta ?Commerce", "seoyun@example\\.com", "\\d+ GPUs"],
-  "mask_whole": ["seoyun@example\\.com"],
+  "mask": ["Alphapay", "Beta ?Commerce", "gildong@example\\.com", "\\d+ GPUs"],
+  "mask_whole": ["gildong@example\\.com"],
   "leak": ["Gamma Labs"],
   "contacts_unlink": ["Email"],
   "footer": {"ko": "블라인드 버전", "en": "Blind version"},
@@ -228,7 +228,7 @@ The panel's export writes these beside the PDFs when its switches ask for them (
 The same steps run on their own:
 
 ```bash
-python3 src/docx_word.py output/sample_full_ko.docx resume.docx "한서윤 이력서" "한서윤"   # the resume's Word file, ready for Word
+python3 src/docx_word.py output/sample_full_ko.docx resume.docx "홍길동 이력서" "홍길동"   # the resume's Word file, ready for Word
 python3 src/deck_pptx.py output/sample_full_ko_deck.pdf portfolio.pptx                     # the deck as slides, one picture per page
 python3 src/office_check.py word resume.docx                                               # pages=N in this PC's Word
 python3 src/office_check.py powerpoint portfolio.pptx                                      # slides=N in this PC's PowerPoint

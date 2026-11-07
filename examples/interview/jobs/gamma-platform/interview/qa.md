@@ -6,10 +6,10 @@
 
 **핵심** 이름과 감사 인사만 짧게, 웃는 얼굴로
 
-**면접관** Hi, Seoyun. Thanks for joining us today.
-**해석** 안녕하세요, 서윤 님. 오늘 와 주셔서 감사합니다.
-**나** (웃으며) Hi, / thank you for having me. // I'm **Han Seoyun**, / and I'm ==glad to meet you== today.
-**해석** (웃으며) 안녕하세요, 불러 주셔서 감사합니다. 한서윤이고, 오늘 뵙게 되어 반갑습니다.
+**면접관** Hi, Gildong. Thanks for joining us today.
+**해석** 안녕하세요, 길동 님. 오늘 와 주셔서 감사합니다.
+**나** (웃으며) Hi, / thank you for having me. // I'm **Hong Gildong**, / and I'm ==glad to meet you== today.
+**해석** (웃으며) 안녕하세요, 불러 주셔서 감사합니다. 홍길동이고, 오늘 뵙게 되어 반갑습니다.
 
 ### O2. 소리와 화면 공유 확인 / Audio check and screen share
 

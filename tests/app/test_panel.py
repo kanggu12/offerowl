@@ -348,7 +348,7 @@ class TestStandin(PanelCase):
         self.assertEqual(["certificate", "education", "other", "project", "role"], kinds)  # each kind the notes hold, none missed
         self.assertTrue(all(r["source"]["name"] == "notes_ko.txt" for r in st["facts"]["rows"]))  # a name, not a path
         self.post("/api/v1/facts/keep-all", {})  # all kept
-        self.post("/api/v1/details", {"fields": {"name": "한서윤", "email": "seoyun@example.com"}})  # the notes give no name or email
+        self.post("/api/v1/details", {"fields": {"name": "홍길동", "email": "gildong@example.com"}})  # the notes give no name or email
         self.assertEqual([], self.get("/api/v1/state")["problems"])  # nothing stops a resume now
         m2 = self.upload(SAMPLE)  # a profile beside the notes: its skills give the analysis groups to pick
         self.post("/api/v1/materials/read", {"ids": [m2["id"]]})  # the profile is read as it is

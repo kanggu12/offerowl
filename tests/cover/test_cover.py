@@ -507,7 +507,7 @@ class DraftTests(unittest.TestCase):  # draft(): one call for the body, an optio
         self.assertEqual(out["dropped"], [])  # nothing was rejected
         self.assertEqual(out["unresolved"], [])  # nothing is left open
         self.assertEqual(out["stats"]["sentences"], 16)  # all sixteen sentences survive
-        self.assertEqual(out["signature"], "Seoyun Han")  # "Last, First" becomes "First Last" in an English letter
+        self.assertEqual(out["signature"], "Gildong Hong")  # "Last, First" becomes "First Last" in an English letter
 
     def test_sentences_with_numbers_or_foreign_tools_are_dropped_and_repaired_once(self):  # a sentence with a number and a foreign tool is dropped, and one repair call fixes the paragraph
         def spoil(paras):  # adds one bad sentence to a paragraph
@@ -633,7 +633,7 @@ class DraftTests(unittest.TestCase):  # draft(): one call for the body, an optio
             out = C.draft(PROFILE, plan, style=self.style)  # the style pack has Korean tone and limits too
         self.assertIn("in Korean", m.calls[0][1])  # the prompt names the letter language
         self.assertEqual(out["unresolved"], [])  # no sentence was rejected or left open
-        self.assertEqual(out["signature"], "한서윤")  # the Korean name is used as written
+        self.assertEqual(out["signature"], "홍길동")  # the Korean name is used as written
 
 
 class CheckTests(unittest.TestCase):  # check_cover: every category passes on the examples and can be made to fail
@@ -781,7 +781,7 @@ class RenderTests(unittest.TestCase):  # build() renders real files in the conta
                 text = C.subprocess.run(["pdftotext", info["pdf"], "-"], capture_output=True, text=True).stdout  # read the printed text back from the PDF
                 first = cover["paragraphs"][1]["sentences"][0]["text"].split()[0]  # the first word of the second paragraph
                 self.assertIn(first, text)  # the paragraph really reached the page
-                self.assertIn("Seoyun" if lang == "en" else "한서윤", text)  # the signature is printed in the language's script
+                self.assertIn("Gildong" if lang == "en" else "홍길동", text)  # the signature is printed in the language's script
 
 
 if __name__ == "__main__":  # lets the file run directly as well as through discover

@@ -181,7 +181,7 @@ def keep_portfolio(tasks, lang: str) -> str | None:
     dest = desktop_dir()  # the Desktop
     dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
     full = sha256(deck)  # the bytes that go
-    base = safe_name(tasks.person_name(lang), WORDS[lang])  # 한서윤 포트폴리오, Seoyun Han Portfolio
+    base = safe_name(tasks.person_name(lang), WORDS[lang])  # 홍길동 포트폴리오, Gildong Hong Portfolio
     with DESK_LOCK:  # the record read, the copy made and the record written as one step
         record = _record(tasks)  # what it wrote before
         mine = record.get(lang)  # in this language

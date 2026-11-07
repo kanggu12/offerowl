@@ -32,9 +32,9 @@ EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the example profile (a fiction
 # What the self-test expects of the example. The words are text of the Korean example profile, not messages.
 RESUME_PAGES = 2  # the example resume is two pages: overview, core competencies, introduction and motivation included
 DECK_SLIDES = 6  # cover, overview, three figure slides and the end slide
-WANT = ["한서윤", "알파페이", "베타커머스", "승인 경로를 독립 배포 단위로", "정보처리기사", "Kubernetes",
+WANT = ["홍길동", "알파페이", "베타커머스", "승인 경로를 독립 배포 단위로", "정보처리기사", "Kubernetes",
         "개요", "대표 프로젝트", "핵심역량", "자기소개", "지원 동기", "주문 이벤트 파이프라인"]
-DECK_WANT = ["한서윤", "경력 한눈에", "분리 전", "Argo CD 동기화", "Kafka", "END OF DOCUMENT", "주문 조회 캐시 도입"]
+DECK_WANT = ["홍길동", "경력 한눈에", "분리 전", "Argo CD 동기화", "Kafka", "END OF DOCUMENT", "주문 조회 캐시 도입"]
 # The planted-defect check reads the document check's own wording. If src/check_documents.py changes or translates this
 # message, change these two lines with it. The self-test runs that check with OFFEROWL_LANG=ko so the Korean text is stable.
 PLANTED_MARKER = "과제가 빠졌다: 이력서에 없는 과제"  # "project missing: ..." the defect we planted

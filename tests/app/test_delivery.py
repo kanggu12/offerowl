@@ -50,11 +50,11 @@ class Edition(Person):
         """A job's Korean edition, as a build leaves it: the resume, its Word file, the deck and their checked record."""
         ed = self.a.tasks.build_dir(job, "ko")  # the edition's folder
         ed.mkdir(parents=True)
-        write_pdf(ed / "resume.pdf", [[(72, 72, 12, "Seoyun Han")]])  # one page
-        pdfmeta.stamp(ed / "resume.pdf", "한서윤 이력서", "한서윤")  # its title and author, as the build writes them
+        write_pdf(ed / "resume.pdf", [[(72, 72, 12, "Gildong Hong")]])  # one page
+        pdfmeta.stamp(ed / "resume.pdf", "홍길동 이력서", "홍길동")  # its title and author, as the build writes them
         make_docx(ed / "resume.docx")  # its Word file, of the shape the typesetting writes
         deck_pdf(ed / "deck.pdf", DECK)  # the deck, three pages with links
-        pdfmeta.stamp(ed / "deck.pdf", "한서윤 포트폴리오", "한서윤")
+        pdfmeta.stamp(ed / "deck.pdf", "홍길동 포트폴리오", "홍길동")
         self.record(ed)
         return ed
 
@@ -90,11 +90,11 @@ class WordFiles(Edition):
     def test_the_word_file_goes_ready_for_word(self):
         self.a.set_settings({"export_extras": True})  # Word files too
         names = self.a.tasks.export("-general", "ko")
-        self.assertEqual(["한서윤 이력서.pdf", "한서윤 이력서.docx", "한서윤 포트폴리오.pdf"], names)
-        with zipfile.ZipFile(self.desk / "한서윤 이력서.docx") as z:
+        self.assertEqual(["홍길동 이력서.pdf", "홍길동 이력서.docx", "홍길동 포트폴리오.pdf"], names)
+        with zipfile.ZipFile(self.desk / "홍길동 이력서.docx") as z:
             self.assertIn("<w:embedRegular", z.read("word/fontTable.xml").decode())  # Pretendard inside
             self.assertIn('w:lineRule="exact"', z.read("word/document.xml").decode())  # LibreOffice's line heights
-            self.assertIn("<dc:title>한서윤 이력서</dc:title>", z.read("docProps/core.xml").decode())  # the PDF's title
+            self.assertIn("<dc:title>홍길동 이력서</dc:title>", z.read("docProps/core.xml").decode())  # the PDF's title
         self.assertEqual(b"PK", (self.ed / "resume.docx").read_bytes()[:2])  # the edition's own file is the build's, untouched
         self.assertNotIn(b"embedRegular", zipfile.ZipFile(self.ed / "resume.docx").read("word/fontTable.xml"))
 
@@ -110,15 +110,15 @@ class WordFiles(Edition):
             for p in patches:
                 p.stop()
         self.assertEqual([{"file": "resume.docx", "why": "word_pages:2:1"}], refused)
-        self.assertEqual(["한서윤 이력서.pdf", "한서윤 포트폴리오.pdf"], names)  # the PDFs went all the same
-        self.assertEqual(["한서윤 이력서.pdf", "한서윤 포트폴리오.pdf"], self.on_desk())
+        self.assertEqual(["홍길동 이력서.pdf", "홍길동 포트폴리오.pdf"], names)  # the PDFs went all the same
+        self.assertEqual(["홍길동 이력서.pdf", "홍길동 포트폴리오.pdf"], self.on_desk())
 
     def test_word_that_agrees_or_does_not_open(self):
         self.a.set_settings({"export_extras": True})
         for p in self.office(word=1):  # the same page count: it goes
             p.start()
             self.addCleanup(p.stop)
-        self.assertIn("한서윤 이력서.docx", self.a.tasks.export("-general", "ko"))
+        self.assertIn("홍길동 이력서.docx", self.a.tasks.export("-general", "ko"))
         refused = []
         with mock.patch.object(office_check, "count", side_effect=office_check.OfficeFailed("Word did not open the file")):
             self.a.tasks.export("-general", "ko", refused)
@@ -144,7 +144,7 @@ class WordFiles(Edition):
         status, body, _ = Router(self.a).handle("POST", "/api/v1/jobs/export", None, {"job": "-general", "lang": "ko"})  # as the panel calls it
         self.assertEqual(200, status)
         self.assertEqual([{"file": "resume.docx", "why": "word_pages:3:1"}], body["refused"])
-        self.assertEqual(["한서윤 이력서.pdf", "한서윤 포트폴리오.pdf"], body["exported"])
+        self.assertEqual(["홍길동 이력서.pdf", "홍길동 포트폴리오.pdf"], body["exported"])
 
     def test_a_submitted_editions_frozen_files_go_byte_for_byte(self):
         self.a.set_settings({"export_extras": True})
@@ -160,13 +160,13 @@ class WordFiles(Edition):
 
 class PowerPointFile(Edition):
     def test_the_deck_goes_as_powerpoint_beside_its_pdf_when_asked(self):
-        self.assertNotIn("한서윤 포트폴리오.pptx", self.a.tasks.export("-general", "ko"))  # not unless asked
+        self.assertNotIn("홍길동 포트폴리오.pptx", self.a.tasks.export("-general", "ko"))  # not unless asked
         self.a.set_settings({"export_pptx": True})
         names = self.a.tasks.export("-general", "ko")
-        self.assertEqual(["한서윤 이력서 (2).pdf", "한서윤 포트폴리오 (2).pdf", "한서윤 포트폴리오 (2).pptx"], names)  # under the deck's own name
-        made = self.desk / "한서윤 포트폴리오 (2).pptx"
-        self.assertEqual([], deck_pptx.problems(made, self.ed / "deck.pdf", "한서윤 포트폴리오", "한서윤", WORDS.split("\f")))  # its pages, links and words
-        self.assertEqual(["PORTFOLIO Seoyun Han", "OVERVIEW", ""], deck_pptx.described(made))
+        self.assertEqual(["홍길동 이력서 (2).pdf", "홍길동 포트폴리오 (2).pdf", "홍길동 포트폴리오 (2).pptx"], names)  # under the deck's own name
+        made = self.desk / "홍길동 포트폴리오 (2).pptx"
+        self.assertEqual([], deck_pptx.problems(made, self.ed / "deck.pdf", "홍길동 포트폴리오", "홍길동", WORDS.split("\f")))  # its pages, links and words
+        self.assertEqual(["PORTFOLIO Gildong Hong", "OVERVIEW", ""], deck_pptx.described(made))
 
     def test_powerpoint_with_other_slides_or_none_drawn_keeps_it_home(self):
         self.a.set_settings({"export_pptx": True})
@@ -176,15 +176,15 @@ class PowerPointFile(Edition):
             names = self.a.tasks.export("-general", "ko", refused)
         self.assertEqual([{"file": "deck.pptx", "why": "ppt_slides:2:3"}], refused)
         self.assertNotIn(".pptx", " ".join(names))
-        self.assertIn("한서윤 포트폴리오.pdf", names)  # the deck itself went
+        self.assertIn("홍길동 포트폴리오.pdf", names)  # the deck itself went
         with mock.patch.object(self.a.tasks, "_previews", return_value=0):  # no page could be drawn on this PC
             self.a.tasks.export("-general", "ko", refused := [])
         self.assertEqual([{"file": "deck.pptx", "why": "pptx_unmade"}], refused)
 
     def test_a_copy_that_fails_after_the_powerpoint_file_takes_everything_back(self):
         self.a.set_settings({"export_pptx": True})
-        write_pdf(self.ed / "cover.pdf", [[(72, 72, 12, "Seoyun Han")]])  # a letter whose copy will not read back
-        pdfmeta.stamp(self.ed / "cover.pdf", "한서윤 자기소개서", "한서윤")
+        write_pdf(self.ed / "cover.pdf", [[(72, 72, 12, "Gildong Hong")]])  # a letter whose copy will not read back
+        pdfmeta.stamp(self.ed / "cover.pdf", "홍길동 자기소개서", "홍길동")
         self.record()
         real = self.a.tasks.reads_back
         with mock.patch.object(self.a.tasks, "reads_back", side_effect=lambda copy, src: src.name != "cover.pdf" and real(copy, src)):
@@ -202,7 +202,7 @@ class DeskPortfolio(Edition):
     def new_deck(self, text: str) -> None:
         """The deck made again with other words, and its build's record."""
         deck_pdf(self.ed / "deck.pdf", [(192, 108, [], text)])
-        pdfmeta.stamp(self.ed / "deck.pdf", "한서윤 포트폴리오", "한서윤")
+        pdfmeta.stamp(self.ed / "deck.pdf", "홍길동 포트폴리오", "홍길동")
         self.record()
 
     def test_off_unless_asked(self):
@@ -212,56 +212,56 @@ class DeskPortfolio(Edition):
 
     def test_turned_on_it_copies_at_once_and_after_each_build_replaces_its_own_copy(self):
         self.a.set_settings({"desk_portfolio": True})  # an edition that passed already goes now
-        self.assertEqual(["한서윤 포트폴리오.pdf"], self.on_desk())
-        self.assertEqual((self.ed / "deck.pdf").read_bytes(), (self.desk / "한서윤 포트폴리오.pdf").read_bytes())
-        self.assertEqual({"kept": ["한서윤 포트폴리오.pdf"]}, self.a.state()["desk"])  # the panel shows its name, never a path
-        self.new_deck("Seoyun Han, new")  # made again
-        self.assertEqual("한서윤 포트폴리오.pdf", self.keep())
-        self.assertEqual(["한서윤 포트폴리오.pdf"], self.on_desk())  # replaced in place, no second copy
-        self.assertEqual((self.ed / "deck.pdf").read_bytes(), (self.desk / "한서윤 포트폴리오.pdf").read_bytes())
+        self.assertEqual(["홍길동 포트폴리오.pdf"], self.on_desk())
+        self.assertEqual((self.ed / "deck.pdf").read_bytes(), (self.desk / "홍길동 포트폴리오.pdf").read_bytes())
+        self.assertEqual({"kept": ["홍길동 포트폴리오.pdf"]}, self.a.state()["desk"])  # the panel shows its name, never a path
+        self.new_deck("Gildong Hong, new")  # made again
+        self.assertEqual("홍길동 포트폴리오.pdf", self.keep())
+        self.assertEqual(["홍길동 포트폴리오.pdf"], self.on_desk())  # replaced in place, no second copy
+        self.assertEqual((self.ed / "deck.pdf").read_bytes(), (self.desk / "홍길동 포트폴리오.pdf").read_bytes())
         self.assertEqual(sha256(self.ed / "deck.pdf"), read_json(self.a.ws.path(*delivery.RECORD), {})["ko"]["sha256"])  # recognised next time
 
     def test_a_file_it_did_not_write_is_never_touched(self):
         self.desk.mkdir(parents=True)
-        (self.desk / "한서윤 포트폴리오.pdf").write_bytes(b"the person's own portfolio")  # same name, not its copy
+        (self.desk / "홍길동 포트폴리오.pdf").write_bytes(b"the person's own portfolio")  # same name, not its copy
         self.a.set_settings({"desk_portfolio": True})
-        self.assertEqual(b"the person's own portfolio", (self.desk / "한서윤 포트폴리오.pdf").read_bytes())
-        self.assertEqual(["한서윤 포트폴리오 (2).pdf", "한서윤 포트폴리오.pdf"], self.on_desk())  # the next free name
+        self.assertEqual(b"the person's own portfolio", (self.desk / "홍길동 포트폴리오.pdf").read_bytes())
+        self.assertEqual(["홍길동 포트폴리오 (2).pdf", "홍길동 포트폴리오.pdf"], self.on_desk())  # the next free name
         self.new_deck("again")
-        self.assertEqual("한서윤 포트폴리오 (2).pdf", self.keep())  # its own copy, replaced
-        self.assertEqual(b"the person's own portfolio", (self.desk / "한서윤 포트폴리오.pdf").read_bytes())
+        self.assertEqual("홍길동 포트폴리오 (2).pdf", self.keep())  # its own copy, replaced
+        self.assertEqual(b"the person's own portfolio", (self.desk / "홍길동 포트폴리오.pdf").read_bytes())
 
     def test_its_copy_changed_by_the_person_is_theirs_now(self):
         self.a.set_settings({"desk_portfolio": True})
-        (self.desk / "한서윤 포트폴리오.pdf").write_bytes(b"edited by the person")  # its copy, changed since
+        (self.desk / "홍길동 포트폴리오.pdf").write_bytes(b"edited by the person")  # its copy, changed since
         self.new_deck("again")
-        self.assertEqual("한서윤 포트폴리오 (2).pdf", self.keep())
-        self.assertEqual(b"edited by the person", (self.desk / "한서윤 포트폴리오.pdf").read_bytes())  # left as it is
+        self.assertEqual("홍길동 포트폴리오 (2).pdf", self.keep())
+        self.assertEqual(b"edited by the person", (self.desk / "홍길동 포트폴리오.pdf").read_bytes())  # left as it is
 
     def test_a_new_name_replaces_its_old_copy_and_nothing_else(self):
         self.a.set_settings({"desk_portfolio": True})
         self.a.details({"fields": {"name": "한서연"}})  # the person's name, typed anew: the file's name changes
         name = self.keep()
-        self.assertNotEqual("한서윤 포트폴리오.pdf", name)
+        self.assertNotEqual("홍길동 포트폴리오.pdf", name)
         self.assertEqual([name], self.on_desk())  # the old copy, its own and unchanged, is gone with it
 
     def test_a_build_that_failed_its_checks_or_a_blind_one_never_goes(self):
         self.a.set_settings({"desk_portfolio": True})
-        before = (self.desk / "한서윤 포트폴리오.pdf").read_bytes()
+        before = (self.desk / "홍길동 포트폴리오.pdf").read_bytes()
         self.new_deck("broken")
         self.record(issues=["page 3 of 2"])  # failed
         self.assertIsNone(self.keep())
         self.record(blind=True)  # a blind edition: never under the portfolio's own name
         self.assertIsNone(self.keep())
-        self.assertEqual(before, (self.desk / "한서윤 포트폴리오.pdf").read_bytes())  # the last copy that passed stays
+        self.assertEqual(before, (self.desk / "홍길동 포트폴리오.pdf").read_bytes())  # the last copy that passed stays
 
     def test_the_export_names_the_kept_copy_instead_of_a_second_one(self):
         self.a.set_settings({"desk_portfolio": True})
         names = self.a.tasks.export("-general", "ko")
-        self.assertEqual(["한서윤 이력서.pdf", "한서윤 포트폴리오.pdf"], names)  # the kept copy, named
-        self.assertEqual(["한서윤 이력서.pdf", "한서윤 포트폴리오.pdf"], self.on_desk())  # no (2) beside it
+        self.assertEqual(["홍길동 이력서.pdf", "홍길동 포트폴리오.pdf"], names)  # the kept copy, named
+        self.assertEqual(["홍길동 이력서.pdf", "홍길동 포트폴리오.pdf"], self.on_desk())  # no (2) beside it
         self.a.set_settings({"desk_portfolio": False})  # turned off: the export writes its own copy again
-        self.assertIn("한서윤 포트폴리오 (2).pdf", self.a.tasks.export("-general", "ko"))
+        self.assertIn("홍길동 포트폴리오 (2).pdf", self.a.tasks.export("-general", "ko"))
         self.assertEqual({"kept": []}, self.a.state()["desk"])  # and the panel lists nothing kept
 
     def test_a_build_of_the_general_edition_keeps_it(self):
@@ -271,13 +271,13 @@ class DeskPortfolio(Edition):
         made.mkdir()
 
         def build(profile, cfg=None, env=None):  # a resume with its title, as resume.py writes it
-            write_pdf(made / "r.pdf", [[(72, 72, 12, "Seoyun Han")]])
-            pdfmeta.stamp(made / "r.pdf", "한서윤 이력서", "한서윤")
+            write_pdf(made / "r.pdf", [[(72, 72, 12, "Gildong Hong")]])
+            pdfmeta.stamp(made / "r.pdf", "홍길동 이력서", "홍길동")
             return made / "r.pdf"
 
         def build_deck(profile, cfg=None, env=None):
             deck_pdf(made / "d.pdf", DECK)
-            pdfmeta.stamp(made / "d.pdf", "한서윤 포트폴리오", "한서윤")
+            pdfmeta.stamp(made / "d.pdf", "홍길동 포트폴리오", "홍길동")
             return made / "d.pdf"
         self.a.set_settings({"desk_portfolio": True})
         for p in (mock.patch.object(resume, "build", side_effect=build), mock.patch.object(resume, "build_deck", side_effect=build_deck),
@@ -285,10 +285,10 @@ class DeskPortfolio(Edition):
                   mock.patch.object(self.a.tasks, "_check", return_value=([], [])), mock.patch.object(self.a.tasks, "engine_ready", return_value="")):
             p.start()
             self.addCleanup(p.stop)
-        (self.desk / "한서윤 포트폴리오.pdf").unlink()  # gone from the Desktop since
+        (self.desk / "홍길동 포트폴리오.pdf").unlink()  # gone from the Desktop since
         self.a.tasks._build("-general", "ko", "navy", 3, False, False, False)
-        self.assertEqual("한서윤 포트폴리오.pdf", self.a.tasks.state()["build:-general"]["result"]["desk"])
-        self.assertEqual((self.ed / "deck.pdf").read_bytes(), (self.desk / "한서윤 포트폴리오.pdf").read_bytes())
+        self.assertEqual("홍길동 포트폴리오.pdf", self.a.tasks.state()["build:-general"]["result"]["desk"])
+        self.assertEqual((self.ed / "deck.pdf").read_bytes(), (self.desk / "홍길동 포트폴리오.pdf").read_bytes())
         self.a.tasks._build("-general", "ko", "navy", 3, False, False, True)  # a blind build of it
         self.assertIsNone(self.a.tasks.state()["build:-general"]["result"]["desk"])  # never copied
 

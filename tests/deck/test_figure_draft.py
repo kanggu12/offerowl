@@ -37,7 +37,7 @@ def ok(name, cond, detail=""):
 # 42 and 9 minutes, 8 GPU nodes, dates 2023.03 and 2023.05
 PROFILE = {
     "schema": "resume-profile/0.1",  # the profile format the loader reads
-    "person": {"name": "한서윤", "email": "seoyun@example.com"},  # a fictional person
+    "person": {"name": "홍길동", "email": "gildong@example.com"},  # a fictional person
     "roles": [  # one company chapter
         {"key": "alpha", "org": {"ko": "알파페이", "en": "Alpha Pay"}, "start": "2022.03", "end": None,  # a current role (no end)
          "context": [{"title": "환경", "body_md": "Kubernetes 클러스터, GPU 노드 8대"}],  # the chapter's facts hold the 8 GPU nodes
@@ -101,7 +101,7 @@ def statuses(doc):
 
 # A project whose text holds numbers of one kind, and one with too few to compare
 MEASURED_PROFILE = {
-    "schema": "resume-profile/0.1", "person": {"name": "한서윤", "email": "seoyun@example.com"},
+    "schema": "resume-profile/0.1", "person": {"name": "홍길동", "email": "gildong@example.com"},
     "roles": [{"key": "alpha", "org": {"ko": "알파페이", "en": "Alpha Pay"}, "start": "2022.03", "end": None, "projects": [
         {"id": "m1", "title": {"ko": "응답 개선", "en": "Faster answers"}, "period": "2023.01 ~ 2023.09",
          "summary": {"ko": "응답 시간이 144초에서 6.4초가 됐고, 재시도는 52% 줄었다.", "en": "Answers went from 144 seconds to 6.4 seconds, and retries fell by 52%."}},

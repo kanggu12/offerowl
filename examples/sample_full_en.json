@@ -2,12 +2,12 @@
  "schema": "resume-profile/0.1",
  "_comment": "English twin of sample_full_ko.json: the same fictional person for the English edition. No real person, company or school. Figure values are made up for the example.",
  "person": {
-  "name": "한서윤",
-  "name_en": "Seoyun Han",
-  "email": "seoyun@example.com",
+  "name": "홍길동",
+  "name_en": "Gildong Hong",
+  "email": "gildong@example.com",
   "phone": "+82 10-0000-0000",
   "location": "Seoul, Korea",
-  "links": [["GitHub", "github.com/example-seoyun", "https://github.com/example-seoyun"]],
+  "links": [["GitHub", "github.com/example-gildong", "https://github.com/example-gildong"]],
   "tagline": "BACKEND PLATFORM ENGINEER"
  },
  "summary": {

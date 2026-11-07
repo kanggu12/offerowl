@@ -33,7 +33,7 @@ class CheckTest(unittest.TestCase):  # the checker on the clean example and on c
         """Form, wording and grounding defects are each reported with their code."""
         tmp, job_dir = helpers.copy_workspace()  # a copy, so the example itself stays clean
         try:
-            plant(job_dir, "**해석** 안녕하세요, 서윤 님. 오늘 와 주셔서 감사합니다.\n", "")  # O1: a line without its 해석
+            plant(job_dir, "**해석** 안녕하세요, 길동 님. 오늘 와 주셔서 감사합니다.\n", "")  # O1: a line without its 해석
             plant(job_dir, "My strength is that I **narrow down** a failure", "My strength is that I **narrow down a failure")  # A3: odd stress marks
             plant(job_dir, "I can hear you **clearly**.", "I can hear you **clearly** and robust.")  # O2: an AI-sounding word
             plant(job_dir, "I'd like to do that work / for **several stores** at once.",  # the A2 line that the pack's forbidden phrase is added to

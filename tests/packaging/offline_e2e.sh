@@ -80,7 +80,7 @@ built = wait(f"build:{job}", 600)
 res = built.get("result") or {}
 check("the PDFs are made", built.get("state") == "done" and res.get("issues") == 0, str(built)[:300])
 check("the resume PDF comes through the API", get(f"/api/v1/jobs/{quoted}/files/ko/resume.pdf", raw=True)[:5] == b"%PDF-")
-check("the plain resume too", "한서윤" in get(f"/api/v1/jobs/{quoted}/files/ko/resume.txt", raw=True).decode("utf-8"))
+check("the plain resume too", "홍길동" in get(f"/api/v1/jobs/{quoted}/files/ko/resume.txt", raw=True).decode("utf-8"))
 kit = post("/api/v1/interview/kit", {"job": job})
 check("the interview kit's question map is made", kit.get("questions", 0) > 0, str(kit)[:200])
 post("/api/v1/interview/start", {"job": job})
