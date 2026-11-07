@@ -136,6 +136,9 @@ function inspStyle() {                                                          
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.cover, onchange: (e) => setDoc("cover", e.target.checked, "offerowl-cover") }), h("span", { class: "track" }), t("The cover letter")),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.typeset, disabled: !!S.engine || null, onchange: (e) => setDoc("typeset", e.target.checked, "offerowl-typeset") }), h("span", { class: "track" }), t("The PDFs too")),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: !!(S.settings && S.settings.export_extras), onchange: (e) => act("/api/v1/settings", { export_extras: e.target.checked }) }), h("span", { class: "track" }), t("Word and text files on the Desktop too")),   // PDFs alone unless asked
+      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: !!(S.settings && S.settings.export_pptx), onchange: (e) => act("/api/v1/settings", { export_pptx: e.target.checked }) }), h("span", { class: "track" }), t("The portfolio as a PowerPoint file too")),   // each page as a picture, its links kept
+      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: !!(S.settings && S.settings.desk_portfolio), onchange: (e) => act("/api/v1/settings", { desk_portfolio: e.target.checked }) }), h("span", { class: "track" }), t("The latest portfolio kept on the Desktop")),   // replaced after each build of the general edition that passes
+      S.settings && S.settings.desk_portfolio && S.desk && (S.desk.kept || []).length ? h("p", { class: "hint", text: t("On your Desktop: {names}", { names: S.desk.kept.join(", ") }) }) : null,   // its names there, never a path
       S.engine ? h("p", { class: "hint", text: errorInfo(S.engine).msg }) : null),
     docLang() === "en" && S.profile_lang === "ko" && !S.english ? band("needs_translation") : null];
 }

@@ -272,7 +272,8 @@ class Router:
             if bad:  # a sentence without evidence is never exported
                 raise ValueError(f"unsupported:{bad}")  # the page shows them
             if path.endswith("/export"):  # copy the PDFs
-                return {"exported": t.export(jid, lang)}  # the names written, for the page's message
+                refused = []  # a Word or PowerPoint file that failed its own check stays home, with why
+                return {"exported": t.export(jid, lang, refused), "refused": refused}  # the names written, for the page's message
             rec = t.lock(jid, lang)  # the frozen copies
             if rec is None:  # that edition was never made
                 raise ValueError("not_built")  # nothing to freeze

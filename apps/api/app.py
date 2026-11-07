@@ -346,6 +346,11 @@ class Api:
             s["deck_style"] = req["deck_style"]  # kept for the next build
         if isinstance(req.get("export_extras"), bool):  # Word and text files on the Desktop too, or the PDFs alone
             s["export_extras"] = req["export_extras"]
+        if isinstance(req.get("export_pptx"), bool):  # the portfolio as a PowerPoint file too: a setting of its own, since it is
+            s["export_pptx"] = req["export_pptx"]  # a picture of each page that the person asks for, not a file the typesetting already wrote
+        turned_on = req.get("desk_portfolio") is True and s.get("desk_portfolio") is not True  # the portfolio kept on the Desktop, just asked for
+        if isinstance(req.get("desk_portfolio"), bool):  # the general edition's portfolio kept on the Desktop after every build that passes
+            s["desk_portfolio"] = req["desk_portfolio"]
         if isinstance(req.get("photo"), bool):  # the photo on the resume, or not
             s["photo"] = req["photo"]  # kept for the next build
         if isinstance(req.get("style"), str) and (req["style"] == "default" or req["style"] in self.style_names()):  # the writing rules: the shipped pack, or one of the workspace's own
@@ -355,7 +360,24 @@ class Api:
                 s[k] = req[k].strip()[:300]  # trimmed and bounded
                 self.start.pop(k, None)  # the menu wins from here on
         write_json(self.settings_file, s)  # saved
+        if turned_on:  # an edition that passed already goes there now, not at the next build
+            from . import delivery  # the portfolio kept on the Desktop
+            for lang in ("ko", "en"):  # each language made
+                try:
+                    delivery.keep_portfolio(self.tasks, lang)  # nothing when that edition was never made or did not pass
+                except OSError as exc:  # a Desktop that cannot be written: the next build tries again
+                    log.warning("portfolio not kept on the Desktop: %s", exc)  # for the log only
         return self.settings()  # with the defaults filled in again
+
+    def desk_view(self) -> dict:
+        """The portfolio desk_portfolio keeps on the Desktop: the names there now ([] when the setting is off)."""
+        if self.settings().get("desk_portfolio") is not True:  # off: the Desktop is not even looked at
+            return {"kept": []}
+        from . import delivery  # its record
+        try:
+            return {"kept": delivery.kept_names(self.tasks)}  # by name only: a file path never reaches the page
+        except OSError:  # a Desktop that cannot be read
+            return {"kept": []}
 
     # ------------------------------------------------------------------ what the page draws
 
@@ -455,7 +477,7 @@ class Api:
         editions = self.editions_view()  # the named general editions
         current = pick if pick == GENERAL or any(j["id"] == pick for j in jobs + editions) else (jobs[-1]["id"] if jobs else None)
         return {  # one answer redraws the whole page
-            "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "styles": self.style_names(), "blind": self.blind_view(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
+            "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "styles": self.style_names(), "blind": self.blind_view(), "desk": self.desk_view(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
             "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
             "jobs": jobs, "job": current, "general": self.general_view(), "editions": editions, "tasks": self.tasks.state(), "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
             "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),

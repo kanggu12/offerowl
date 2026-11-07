@@ -21,6 +21,7 @@ import re  # parsing engine output
 import shutil  # copies and tool lookup
 import subprocess  # previews and the interview kit
 import sys  # the engine on the import path
+import tempfile  # the Word and PowerPoint files an export makes, before they go
 import threading  # one thread per task
 import time  # task times
 import urllib.request  # is the interview kit up
@@ -1160,7 +1161,14 @@ class Tasks:
                 self.ensure_kit(job_id, lang)  # its question map follows the new deck
             except Exception:  # noqa: BLE001  the PDFs still stand
                 log.exception("interview kit for %s not refreshed", job_id)  # the trace for the log
-        self._set(key, state="done", step="", result={"pages": pages, "slides": slides, "issues": len(issues), "blind": blind})  # the task's result
+        desk = None  # the portfolio's name on the Desktop, when the setting keeps it there
+        if job_id == "-general" and not blind:  # only the general edition's, never a blind one
+            from . import delivery  # the portfolio kept on the Desktop
+            try:
+                desk = delivery.keep_portfolio(self, lang)  # copied when its checks passed and the person asked for it
+            except OSError as exc:  # a Desktop that cannot be written: the build stands, the next one tries again
+                log.warning("portfolio not kept on the Desktop: %s", exc)  # for the log only
+        self._set(key, state="done", step="", result={"pages": pages, "slides": slides, "issues": len(issues), "blind": blind, "desk": desk})  # the task's result
 
     def short(self, job_id: str) -> str:
         """The name part of a job's files in the engine's folder: from the workspace and the job, so two panels that share one
@@ -1733,13 +1741,17 @@ class Tasks:
 
     # ------------------------------------------------------------------ export and lock
 
-    def export(self, job_id: str, lang: str) -> list[str]:
-        """Copy the edition's PDFs to the Desktop under readable names (and its Word and text files when the settings ask
-        for them). Only what passed its checks goes, byte for byte as checked, and each PDF copy is read back: its pages,
-        its title and its author. Raises ValueError with the reason when nothing may go. Returns the names written. A job
-        locked as submitted in this language gives the copies that went out instead (export_sent). A blind edition's PDFs
-        are read first and refused (blind_leak:<n>) when any pattern of the table as it is now shows in them; their names
-        say "블라인드" or "Blind" and leave out a name the table covers."""
+    def export(self, job_id: str, lang: str, refused: list | None = None) -> list[str]:
+        """Copy the edition's PDFs to the Desktop under readable names (and its Word and text files, or its deck as a
+        PowerPoint file, when the settings ask for them: apps/api/delivery.py makes and checks those). Only what passed its
+        checks goes, byte for byte as checked, and each PDF copy is read back: its pages, its title and its author. Raises
+        ValueError with the reason when nothing may go. Returns the names on the Desktop; a Word or PowerPoint file that
+        failed its own check stays home and is added to `refused` ({file, why}). The general edition's deck that the
+        setting desk_portfolio keeps on the Desktop is named, not copied twice. A job locked as submitted in this language
+        gives the copies that went out instead (export_sent). A blind edition's PDFs are read first and refused
+        (blind_leak:<n>) when any pattern of the table as it is now shows in them; their names say "블라인드" or "Blind" and
+        leave out a name the table covers."""
+        refused = [] if refused is None else refused  # the files kept home, for the caller that asks
         st = self.ws.job(job_id) or {}  # the job
         lock = st.get("locked") if isinstance(st.get("locked"), dict) else None  # what was submitted, if it was
         if lock and lock.get("lang") == lang and lock.get("folder"):  # submitted in this language: those exact copies are what goes
@@ -1770,7 +1782,10 @@ class Tasks:
                 raise ValueError("blind_unread")
             if found:  # a covered name still shows
                 raise ValueError(f"blind_leak:{len(found)}")  # how many patterns, for the page's words
-        extras = self.card.settings_fn().get("export_extras") is True  # Word and text files too, only when asked
+        from . import delivery  # the Word-ready Word files, the PowerPoint copy, the portfolio kept on the Desktop
+        settings = self.card.settings_fn()  # what the person asked for
+        extras = settings.get("export_extras") is True  # Word and text files too, only when asked
+        pptx = settings.get("export_pptx") is True  # the deck as a PowerPoint file too, only when asked
         who = self.person_name(lang)  # the person's name, as the edition's own title writes it
         # the company, or a named edition's own name (one for headhunters and one per role must not land as the same file); the general edition has none
         where = "" if job_id == "-general" else str((st.get("name") if st.get("kind") == "edition" else None) or st.get("company") or st.get("role") or job_id).strip()
@@ -1779,26 +1794,46 @@ class Tasks:
         who, where, mark = self.blind_names(who, where, lang) if blind else (who, where, "")  # a blind edition's names
         dest = desktop_dir()  # the Desktop
         dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
-        written = []  # names
+        written, names = [], []  # the copies this export made (taken back on a failure), and every name it reports
+        deck_base = None  # the portfolio's name on the Desktop, which its PowerPoint file shares
         try:
-            for key, f in (("resume", "resume.pdf"), ("resume", "resume.docx"), ("plain", "resume_plain.docx"), ("plain", "resume.txt"),  # each file of each document
-                           ("deck", "deck.pdf"), ("cover", "cover.pdf"), ("cover", "cover.docx")):  # in the order the toast lists them
-                src = out_dir / f  # the edition's copy
-                if not src.is_file() or (not f.endswith(".pdf") and not extras):  # a document not made this time, or a Word or text file nobody asked for
-                    continue  # nothing to copy
-                base = " ".join(re.sub(r'[\\/:*?"<>|]+', " ", " ".join(x for x in (who, where, mark, words[key]) if x)).split())[:120]  # a safe name: a slash in an edition's name ('SRE / Platform') becomes a space
-                name, n = base + src.suffix, 2  # first try
-                while (dest / name).exists():  # never overwrite
-                    name, n = f"{base} ({n}){src.suffix}", n + 1  # a number before the extension
-                shutil.copyfile(src, dest / name)  # a plain copy: the edition stays where it is
-                written.append(name)  # taken back below if anything after it fails
-                if src.suffix == ".pdf" and (file_hash(dest / name) != hashes.get(f) or not self.reads_back(dest / name, src)):  # the bytes that were checked, as a recruiter will open them
-                    raise ValueError("copy_unreadable")  # the page says so
+            with tempfile.TemporaryDirectory(prefix="offerowl-export-") as tmp:  # the Word and PowerPoint files are made here first
+                for key, f in (("resume", "resume.pdf"), ("resume", "resume.docx"), ("plain", "resume_plain.docx"), ("plain", "resume.txt"),  # each file of each document
+                               ("deck", "deck.pdf"), ("deck", "deck.pptx"), ("cover", "cover.pdf"), ("cover", "cover.docx")):  # in the order the toast lists them
+                    base = delivery.safe_name(who, where, mark, words[key])  # a safe name: a slash in an edition's name ('SRE / Platform') becomes a space
+                    if f == "deck.pptx":  # made from the deck that goes, beside it under its name
+                        if not pptx or deck_base is None:  # not asked for, or no deck went
+                            continue
+                        src, base = delivery.powerpoint(self, out_dir, Path(tmp), refused), deck_base
+                    else:
+                        src = out_dir / f  # the edition's copy
+                        if not src.is_file() or (not f.endswith(".pdf") and not extras):  # a document not made this time, or a Word or text file nobody asked for
+                            continue  # nothing to copy
+                        if f in ("resume.docx", "cover.docx"):  # the Word file a person sends: ready for Word, and the same pages there
+                            src = delivery.word_ready(self, out_dir, f, Path(tmp), refused)
+                    if src is None:  # it stayed home: refused says why
+                        continue
+                    if f == "deck.pdf" and job_id == "-general" and not blind:  # the portfolio desk_portfolio keeps there already, this very deck
+                        kept = delivery.kept_copy(self, lang, src)
+                        if kept:  # named, never copied beside itself
+                            names.append(kept)
+                            deck_base = Path(kept).stem
+                            continue
+                    name = delivery.free_name(dest, base, src.suffix)  # never over another file
+                    shutil.copyfile(src, dest / name)  # a plain copy: the edition stays where it is
+                    written.append(name)  # taken back below if anything after it fails
+                    names.append(name)
+                    if f == "deck.pdf":  # its PowerPoint file goes under the same name
+                        deck_base = Path(name).stem
+                    if src.suffix == ".pdf" and (file_hash(dest / name) != hashes.get(f) or not self.reads_back(dest / name, src)):  # the bytes that were checked, as a recruiter will open them
+                        raise ValueError("copy_unreadable")  # the page says so
+                    if src.suffix != ".pdf" and sha256(dest / name) != sha256(src):  # a Word, text or PowerPoint file: the bytes made and checked
+                        raise ValueError("copy_unreadable")
         except Exception:  # nothing is left on the Desktop half done: every copy of this export goes
             for name in written:
                 (dest / name).unlink(missing_ok=True)
             raise
-        return written  # the names, never the folder
+        return names  # the names, never the folder
 
     def blind_names(self, who: str, where: str, lang: str) -> tuple:
         """A blind edition's file name parts: the person's name and the company's or edition's name, each left out when the

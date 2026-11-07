@@ -54,7 +54,10 @@ cover letter and an interview kit from them.
 - **Reading files:** PDF, Word, PowerPoint, text, photos of documents, JSON Resume, a zip of any of them, and LinkedIn's data export (its
   career files only).
 - **Delivery:** PDFs only unless Word files are asked for; only what passed its checks, byte for byte, each copy read back; every PDF
-  and Word file titled and signed with the person's name, never a build name.
+  and Word file titled and signed with the person's name, never a build name. The resume's and the cover letter's Word files carry
+  Pretendard and the PDF's line heights, the deck can go as a PowerPoint file too (each slide its page as a picture, its links kept),
+  and where the PC has Word or PowerPoint each such file is opened there first, unseen, and stays home when its pages or slides are
+  not the PDF's. A switch keeps the latest general portfolio on the Desktop, replacing only the copy it wrote.
 - **Checks:** quotes checked on import; numbers, names, tools and claim strength checked before a document comes out; page, overflow and
   slide checks; a search eval and card checks for the kit.
 - **AI backends:** Claude Code and Codex through your own sign-in, a local OpenAI-compatible server, or none.

@@ -185,8 +185,16 @@ is. It needs no job: with none in view you get a general edition of your resume 
 came out, and **Export to Desktop** copies the PDFs: only documents that passed their checks, byte for byte as checked, and each copy
 is read back (its pages, and a title and an author of its own, such as "한서윤 이력서", never a build name). **Word and text files on the
 Desktop too**, in the Style tab, adds the Word files and the resume in plain words (a one-column Word file and a text file, for a job
-site that reads a file by itself or asks you to paste). **Lock when submitted** keeps exact copies with their hashes, so you can always
-see what you sent.
+site that reads a file by itself or asks you to paste). The resume's and the cover letter's Word files are made ready for Word: Pretendard
+goes inside them, so a PC without it shows the same letters, and their lines keep the heights the PDF has. **The portfolio as a PowerPoint
+file too** adds the deck as slides, each slide its page as a picture, with the cover's links still links. Where this PC has Word or
+PowerPoint, each such file is opened there first, unseen: a Word file must come out with as many pages as its PDF, and the slides
+one per page. A file that does not stays here, the PDFs go, and the note at the foot of the window says why.
+
+**The latest portfolio kept on the Desktop** copies the general edition's portfolio there each time its PDFs are made and pass their
+checks, in each language made, and replaces only the copy it put there itself. A file of that name it did not write, or its copy
+after you changed it, is never touched: the new copy takes the next free name. **Lock when submitted** keeps exact copies with their
+hashes, so you can always see what you sent; the export of a submitted application gives those copies as they were.
 
 ## 6. Prepare for the interview
 

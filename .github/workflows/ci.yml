@@ -53,7 +53,7 @@ jobs:
           python3 -m unittest discover -s tests/interview -v
           python3 -m unittest discover -s tests/decide -v
       - name: The renderer's rules, and the panel's API on the fictional example
-        run: python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py tests/render/test_blind_figures.py tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_blind.py tests/app/test_deck_source.py -v
+        run: python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py tests/render/test_blind_figures.py tests/render/test_office.py tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_blind.py tests/app/test_deck_source.py tests/app/test_delivery.py -v
 
   selftest:
     # Slow: the first run builds the render image (LibreOffice, Chromium, Tesseract), then typesets the fictional example,

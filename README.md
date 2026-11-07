@@ -95,9 +95,9 @@ to choose if your system warns about the unsigned app; [docs/OFFLINE.md](docs/OF
 
 | From your sources | Formats |
 |:---|:---|
-| Resume in Korean and English, in three forms: a detailed career description, one column for job sites, Korean application tables | PDF, DOCX, plain text |
-| Portfolio deck, 16:9, with figures drawn from your facts | PDF |
-| Cover letter, the posting's duties in the posting's order | PDF, DOCX |
+| Resume in Korean and English, in three forms: a detailed career description, one column for job sites, Korean application tables | PDF, DOCX with its fonts inside, plain text |
+| Portfolio deck, 16:9, with figures drawn from your facts | PDF, PPTX |
+| Cover letter, the posting's duties in the posting's order | PDF, DOCX with its fonts inside |
 | Answers to the application form's questions, within each limit | text |
 | Interview kit: the likely questions, scripts from your own documents, search, practice and cue cards | a local page, PDF |
 | Application board: stages, dates, next steps, reminders | a local page, iCalendar |

@@ -431,7 +431,8 @@ async function lockJob(jid) {                                                   
 async function exportPdfs() {                                                       // copies on the Desktop
   const ed = edition(); if (!ed) return;                                            // the job in view, else the general edition
   const r = await act("/api/v1/jobs/export", { job: ed.id, lang: docLang() });      // refused when a sentence lacks evidence
-  if (r && r.exported) toast(r.exported.length ? t("On your Desktop: {names}", { names: r.exported.join(", ") }) : t("Make the PDFs first."));
+  if (r && r.exported) toast([r.exported.length ? t("On your Desktop: {names}", { names: r.exported.join(", ") }) : t("Make the PDFs first."),   // what went
+    ...(r.refused || []).map((x) => refusedWords(x.why))].filter(Boolean).join(" "));   // and a Word or PowerPoint file that stayed home, with why
 }
 let lastHit = { sid: "", at: 0 };                                                   // the last click on a sentence: the first click redraws the canvas, so a browser's own double click would lose its target
 function editInPlace(sid, tries = 12) {                                             // type over a sentence where it stands on the page

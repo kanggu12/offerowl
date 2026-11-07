@@ -94,6 +94,7 @@ function problemWords(code) {                                                   
     not_text: t("The link did not open"), too_large: t("The link did not open"), empty: t("The posting is too short"), posting: t("The posting is too short"),
     answers_need_attention: t("An answer needs your fix"), checks_failed: t("Not sent: it did not pass its checks"), changed: t("Not sent: it changed after its checks"), copy_unreadable: t("Not sent: the copy did not read back") };
   if (STEP[code]) return STEP[code];                                                // said plainly
+  if (refusedWords(code)) return refusedWords(code);                                // a Word or PowerPoint file kept home by its own check
   if (/^blind_leak:\d+$/.test(code)) return t("Not sent: a name the blind edition covers still shows");   // the blind edition's check, with its count
   if (code === "blind_unread") return t("Not sent: the blind edition's text could not be read");   // nothing read is never taken for clean
   const info = errorInfo(code);                                                     // the panel's reasons (name_missing, renderer_missing ...)
@@ -296,7 +297,7 @@ function resultCard(run) {                                                      
   const grid = docTiles(run);                                                       // the PDFs, by language and document
   const tiles = grid.rows.length && grid.kinds.length;                              // anything to show
   const files = run.files || [];                                                    // the copies on the Desktop
-  const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "answers_need_attention", "blind_unread"].includes(p.why) || /^blind_leak:\d+$/.test(p.why));   // what went wrong; the copying only when it was refused
+  const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "answers_need_attention", "blind_unread"].includes(p.why) || /^blind_leak:\d+$/.test(p.why) || refusedWords(p.why));   // what went wrong; the copying only when it was refused, a Word or PowerPoint file too
   const det = S.details || {};                                                      // what "Your details" holds now
   const asked = probs.map((p) => p.why).filter((w) => w === "name_missing" || w === "email_missing");   // what the run said it lacked: the first it met
   const needs = asked.length ? ["name_missing", "email_missing"].filter((k) => asked.includes(k) || !String(det[k.replace("_missing", "")] || "").trim()) : [];   // and the other one when it is empty too, so one fix is enough

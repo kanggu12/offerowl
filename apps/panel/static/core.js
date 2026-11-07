@@ -221,6 +221,14 @@ function errorInfo(code, ctx = {}) {                                            
   };
   return E[code] || E.unexpected;                                                   // an unknown code is a general error
 }
+function refusedWords(why) {                                                        // why a Word or PowerPoint file stayed home while its PDF went, in words
+  const [code, a, b] = String(why || "").split(":");                                // word_pages:7:6, ppt_slides:12:13, or a code alone
+  if (code === "word_pages") return t("Word file not exported: Word gives it {word} pages, the PDF has {pdf}.", { word: a, pdf: b });   // Word breaks the pages elsewhere
+  if (code === "ppt_slides") return t("PowerPoint file not exported: PowerPoint gives it {slides} slides, the PDF has {pages} pages.", { slides: a, pages: b });
+  const W = { word_unopened: t("Word file not exported: Word did not open it."), docx_unready: t("Word file not exported: it could not be made ready for Word."),
+    ppt_unopened: t("PowerPoint file not exported: PowerPoint did not open it."), pptx_unmade: t("PowerPoint file not exported: it could not be made from the PDF.") };
+  return W[code] || "";                                                             // another code: nothing to add
+}
 function errorText(e) {                                                             // a refused request as one sentence
   const what = (e.info && e.info.what) || e.message || "";                          // the server's own word
   if (/^unsupported:(\d+)/.test(what)) return tn(what.split(":")[1], "{n} sentence has no evidence. Fix it before exporting.", "{n} sentences have no evidence. Fix them before exporting.");

@@ -8,7 +8,7 @@ copy of them.
 
 | Font | License | Where |
 |:---|:---|:---|
-| Pretendard | SIL Open Font License 1.1 | `fonts/`, `src/interview/fonts/`, in the documents and the panel |
+| Pretendard | SIL Open Font License 1.1 | `fonts/`, `src/interview/fonts/`, in the documents and the panel, and embedded in the Word files the export writes (the license allows a font inside a document) |
 | JetBrains Mono | SIL Open Font License 1.1 | `src/interview/fonts/`, in the interview view |
 
 The wordmark's letters are outlines of Pretendard (SIL Open Font License 1.1).

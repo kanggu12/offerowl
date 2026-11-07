@@ -159,6 +159,28 @@ scrolls away with the page, the inspector opens as a sheet from below, and the p
   yet, or that it changed since. The switch stays as you set it when the PDFs are made again, and a resume brought in as a blind
   edition starts blind. The live canvas keeps your words as they are, for editing. "Export to Desktop" reads the blind PDFs first
   and refuses them while a covered name shows; the files are named with "블라인드" or "Blind".
+- **Export to Desktop** copies the checked PDFs under readable names, never over another file. Two switches of the Style tab add
+  files made from them at that moment (`apps/api/delivery.py`):
+  - the Word and text files: the resume's and the cover letter's Word files are made ready for Word (`src/docx_word.py`): Pretendard's
+    regular and bold faces go inside, obfuscated as ECMA-376 asks, every text line gets the exact height LibreOffice gave it (Word
+    reads the typesetting's unnamed line rule otherwise, and sets a single line of Pretendard at 1.55 of its size where LibreOffice
+    sets 1.19), and the title and the author are the PDF's. A Word file you brought in goes as it came;
+  - the portfolio as a PowerPoint file, beside its PDF under the same name (`src/deck_pptx.py`): one slide per page, each the page as a
+    picture at 192 dpi, every web and mail link of the page a transparent rectangle that a click in the slide show follows, the page's
+    words as the picture's description, the PDF's title and author.
+
+  Where this PC reaches Word or PowerPoint (Windows, and WSL through Windows' PowerShell), each file is opened there first, unseen and
+  read-only (`src/office_check.py`): Word must lay the Word file out on as many pages as its PDF, and PowerPoint must give one slide
+  per page. A file that fails, or that the program does not open, stays home; the PDFs go, and the toast names why. On other systems
+  nothing is opened and nothing is said.
+- **The latest portfolio kept on the Desktop**, a third switch, copies the general edition's deck PDF there after every make of it
+  that passes its checks, one file per language ("한서윤 포트폴리오.pdf", "Seoyun Han Portfolio.pdf"), and turned on it copies an
+  edition that passed already. It replaces only the copy it wrote, recognised by the hash it recorded in the workspace's
+  `out/desk_portfolio.json`; a file of that name it did not write, or its copy after you changed it, is never touched, and the copy
+  takes the next free name. A blind edition is never copied. While the switch is on, Export to Desktop names that copy instead of
+  writing a second one.
+- A submitted application's export gives its frozen copies byte for byte, Word files included, as they were frozen: the lock keeps the
+  build's own Word file, and the Word-ready copy made from it is the same bytes each time.
 - With a job in view the resume follows its plan: the skill groups the job needs lead, its strengths step back and
   its projects come in its order.
 
@@ -246,7 +268,8 @@ every dated step.
 - **Style**: the writing rules (Offerowl's own, or a style pack the person added), the blind edition's table (yours or
   Offerowl's, which covers nothing; how many patterns it covers, covers whole and never lets show; "Use your own table" picks a
   JSON file, which is checked and kept in the workspace, and "Use Offerowl's own" takes it away), the document language, the page
-  limit (two to seven), what tailoring makes (the cover letter, the PDFs) and whether the Desktop gets Word and text files too.
+  limit (two to seven), what tailoring makes (the cover letter, the PDFs), whether the Desktop gets Word and text files too and
+  the portfolio as a PowerPoint file too, and whether the latest portfolio is kept on the Desktop, with the names it keeps there.
 - **Theme**: the resume's form (detailed, one column, tables), the deck's look (classic, light), the colour of both (navy, teal, grey, wine, forest, slate), and the
   app's light, dark or automatic look.
 - **History**: every change, newest first. A click undoes it and everything after it.
@@ -310,6 +333,12 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
 - `test_autopilot.py`: a folder and a posting give every document; a posting alone tailors what is kept; a posting sent
   during a run follows it; the name and contact from the files, and a name the person typed stays; one edition's PDFs again;
   a folder with nothing readable, no agent, and a stop; Windows paths and the WSL Desktop.
+- `test_delivery.py`, with Word and PowerPoint stood in for: the Word file made ready for Word and kept home when Word gives it other
+  pages or does not open it, a broken one kept home and the person's own sent as it came; the deck as a PowerPoint file beside its
+  PDF, kept home when its slides are not the pages; a failure after it taking every copy back; a submitted edition's frozen Word file
+  sent byte for byte; the portfolio kept on the Desktop: off unless asked, copied at once when turned on and after a make that passes,
+  its own copy replaced and nothing else (a file it did not write, its copy changed by the person), a new name taking its old copy
+  away, never after failed checks or a blind make, and named by the export instead of copied twice.
 - `test_materials.py`: a job's materials brought in as the page sends them, listed with the job, handed back byte for byte,
   refused by kind, size and job, kept under safe names with a number for a twin, removed and brought back by undo (a file added
   after the removal stays), copied to the Desktop and read back, left out of a backup's pictures, and previewed by kind; a deck

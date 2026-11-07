@@ -19,6 +19,7 @@ from apps.api.client import Client  # noqa: E402  the API in this process
 sys.path.insert(0, str(ROOT / "src"))  # the engine's modules
 sys.path.insert(0, str(ROOT / "tests" / "render"))  # the small PDF writer
 import pdfmeta  # noqa: E402  the title and the author the engine writes
+from test_office import make_docx  # noqa: E402  a Word file of the shape the typesetting writes
 from test_pdftools import write_pdf  # noqa: E402  a one-page PDF with text
 
 POSTING = (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")  # a fictional posting
@@ -508,6 +509,9 @@ class Deliver(unittest.TestCase):
         self.old = os.environ.get("OFFEROWL_DESKTOP")  # put back afterwards
         os.environ["OFFEROWL_DESKTOP"] = str(self.tmp / "Desktop")  # the exports land here
         self.addCleanup(lambda: os.environ.pop("OFFEROWL_DESKTOP", None) if self.old is None else os.environ.__setitem__("OFFEROWL_DESKTOP", self.old))
+        office = mock.patch.dict(os.environ, {"OFFEROWL_OFFICE": "0"})  # the Word file is made ready, and no Office of this PC is started
+        office.start()
+        self.addCleanup(office.stop)
         self.c = Client(self.tmp / "data")  # the API
         self.c.post("/api/v1/example", {"lang": "ko"})  # the fictional person, so the files get a name
         self.c.wait("ingest", 60)
@@ -517,7 +521,7 @@ class Deliver(unittest.TestCase):
         for f in ("resume.pdf", "deck.pdf"):  # one-page PDFs with their title and author, as the engine writes them
             write_pdf(self.ed / f, [[(72, 72, 12, "Seoyun Han")]])
             pdfmeta.stamp(self.ed / f, f"한서윤 {f}", "한서윤")
-        (self.ed / "resume.docx").write_bytes(b"PK word")  # a Word copy beside them
+        make_docx(self.ed / "resume.docx")  # a Word copy beside them, as the typesetting writes one
         from apps.api.tasks import file_hash  # what the build records
         self.record = {"pages": 1, "issues": [], "hashes": {f: file_hash(self.ed / f) for f in ("resume.pdf", "deck.pdf")}}
         (self.ed / "build.json").write_text(json.dumps(self.record), encoding="utf-8")

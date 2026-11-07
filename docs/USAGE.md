@@ -143,6 +143,7 @@ Settings are environment variables.
 | `OFFEROWL_BLIND` | `1` makes a blind edition (below) | unset |
 | `OFFEROWL_BLIND_LANG` | `en` for the band and the label of an English blind edition | `ko` |
 | `OFFEROWL_BLIND_TABLE` | Your own table for the blind edition, a JSON file inside the repository (below) | `src/blind.json` |
+| `OFFEROWL_OFFICE` | `0` never opens a Word or PowerPoint file in this PC's Office before it goes (below) | opened where Office is reachable |
 
 `render/run.sh` hands `OFFEROWL_THEME`, `OFFEROWL_THEME_FILE`, `OFFEROWL_RENDERER`, `OFFEROWL_PDF_READER` and
 `OFFEROWL_BLIND` to the scripts in the container, along with `OFFEROWL_FRESH`, `OFFEROWL_NOLOGOS`, `OFFEROWL_PROFILE`,
@@ -220,6 +221,27 @@ Before a blind edition goes to the Desktop, its PDFs are read: when a `leak` wor
 or author of any revision of the file, an outline entry or a link's address, nothing is exported and the panel says how many
 showed. The files are named with the word for blind ("블라인드", "Blind"), and without your name or the edition's name when the table
 covers it.
+
+## Word and PowerPoint copies
+
+The panel's export writes these beside the PDFs when its switches ask for them ([docs/APP.md](APP.md#documents-the-live-canvas)).
+The same steps run on their own:
+
+```bash
+python3 src/docx_word.py output/sample_full_ko.docx resume.docx "한서윤 이력서" "한서윤"   # the resume's Word file, ready for Word
+python3 src/deck_pptx.py output/sample_full_ko_deck.pdf portfolio.pptx                     # the deck as slides, one picture per page
+python3 src/office_check.py word resume.docx                                               # pages=N in this PC's Word
+python3 src/office_check.py powerpoint portfolio.pptx                                      # slides=N in this PC's PowerPoint
+```
+
+- `docx_word.py` embeds Pretendard's regular and bold faces (the SIL Open Font License 1.1 allows a font inside a document), makes
+  every text line exact at the height LibreOffice gave it, and sets the title and the author. It reads the copy back and prints what
+  is wrong, if anything.
+- `deck_pptx.py` draws each page at 192 dpi (2560 x 1440 for the deck), keeps each web and mail link as a rectangle a click follows,
+  and gives each picture its page's words as its description. Without a title and an author it takes the PDF's. It needs poppler or
+  pypdfium2 to draw the pages.
+- `office_check.py` opens the file in Word or PowerPoint, unseen and read-only, on Windows or from WSL, and quits the program when
+  no other document is open in it. Elsewhere it says that Office is not reachable and exits with 3. `OFFEROWL_OFFICE=0` turns it off.
 
 ## Colours and style
 

@@ -92,6 +92,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_blind.py tests/app/test_deck_source.py` | seconds |
 | How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` | minutes |
 | The renderer, or how a PDF is read | `python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py tests/render/test_blind_figures.py` | seconds |
+| The Word and PowerPoint files the export writes, the portfolio kept on the Desktop | `python3 -m unittest tests/render/test_office.py tests/app/test_delivery.py` | seconds |
 | Resume parts, the full example | `python3 tests/parts/run.py` | minutes |
 | The deck and its figures | `python3 tests/deck/run.py` | minutes |
 | The app, an image, the chart, the package | `python3 -m unittest discover -s tests/packaging` | under a minute |
@@ -321,8 +322,8 @@ What is there, and what comes next. Plans change, and this section follows them.
 | Area | State |
 |:---|:---|
 | Reading files, fact candidates with checked quotes, review | Works, with zip files, LinkedIn's data export, and OCR for scanned files and screenshots (Windows' own OCR on Windows, Tesseract elsewhere) |
-| Resume in Korean and English, DOCX and PDF, and in plain words for job sites | Works; three forms, six colour sets |
-| Portfolio deck, 16:9, with a library of figures drawn from data | Works; two looks, six colour sets |
+| Resume in Korean and English, DOCX and PDF, and in plain words for job sites | Works; three forms, six colour sets; the Word file carries its fonts and the PDF's line heights, and goes only when this PC's Word, where there is one, gives it the PDF's pages |
+| Portfolio deck, 16:9, with a library of figures drawn from data | Works; two looks, six colour sets; PDF, and PPTX of the PDF's pages; the latest kept on the Desktop when asked |
 | Cover letter from the posting's duties | Works |
 | Interview kit: question map, scripts, audits, search, practice, cue cards | Works |
 | Panel: one run from dropped files to PDFs on the Desktop, the agent's panel, the resume written from your facts, evidence on click, editing on the canvas, one-press rewrites, job fit, application questions read from the posting, a paste or a screenshot, tracker | Works; every state measured at 3 window sizes, light and dark, Korean and English |
@@ -340,7 +341,8 @@ What is there, and what comes next. Plans change, and this section follows them.
   proposed no chart. On a fictional project with a before and an after, it drew the chart, and the
   facts check turned it down for a paraphrased word in a label. It needs a repair pass of its own before it is on.
 - A one-page brief, a LinkedIn "About" text and a static personal site.
-- PPTX export of the deck.
+- Word's own line breaking of Korean text: Word breaks a line inside a Korean word where LibreOffice breaks it at the space before,
+  so a few lines of a Word file end elsewhere than in its PDF, with the same pages.
 
 **Writing and checks**
 - The choice of flagship projects, and the story of the opening and the motivation, which are still the weakest parts of a draft.

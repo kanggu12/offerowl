@@ -407,12 +407,14 @@ class Run:
         self.step("export", "running")
         written = []  # the names
         for lang in langs:  # each edition made by this run
+            refused = []  # a Word or PowerPoint file kept home by its own check
             try:
-                written += self.t.export(jid, lang)  # readable names, never overwriting
+                written += self.t.export(jid, lang, refused)  # readable names, never overwriting
             except ValueError as exc:  # it failed its checks, changed after them, or its copy did not read back: said on the result
                 self.problems.append({"step": "export", "why": str(exc), "lang": lang})
             except Exception as exc:  # noqa: BLE001  an edition that was not made has nothing to copy
                 log.info("autopilot export %s: %s", lang, exc)
+            self.problems += [{"step": "export", "why": r["why"], "lang": lang} for r in refused]  # said on the result too, with why
         if jid != GENERAL_EDITION:  # a job's answers, as one text file beside its documents
             try:
                 written += self.t.export_answers(jid)  # none when there are no questions
