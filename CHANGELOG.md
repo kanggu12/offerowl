@@ -41,7 +41,7 @@ cover letter and an interview kit from them.
 - **Checks:** quotes checked on import; numbers, names, tools and claim strength checked before a document comes out; page, overflow and
   slide checks; a search eval and card checks for the kit.
 - **AI backends:** Claude Code and Codex through your own sign-in, a local OpenAI-compatible server, or none.
-- **Ways to run:** an app for Windows, macOS and Linux that starts with a double-click and needs no Docker, a container image, a Helm chart
+- **Ways to run:** an app for Windows, macOS 13 or newer and Linux that starts with a double-click and needs no Docker, a container image, a Helm chart
   and a Python package, which typesets in Docker where it is installed and with the PC's browser where it is not. `offerowl open` brings
   up the panel however it runs, in Windows' own browser under WSL, and never starts a browser that runs in the terminal.
 - **Closed networks:** every way to run works with no route out, with a local model or no AI; what cannot work there is listed in docs/OFFLINE.md.

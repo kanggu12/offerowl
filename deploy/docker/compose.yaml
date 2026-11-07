@@ -4,8 +4,7 @@
 #   open http://127.0.0.1:8797                                       the panel
 #   docker compose -f deploy/docker/compose.yaml down                stop it (your files stay in the volumes)
 #
-# The project is called offerowl-app, so it never collides with render/compose.yaml (project offerowl: the fact review
-# screen, container offerowl-ui-1). Both can run side by side.
+# The project is called offerowl-app: its containers, network and volumes are named after it.
 #
 # Both ports are opened on this PC's loopback only (127.0.0.1): the panel has no login and holds your documents, so
 # nobody else on the network can reach it. Nothing restarts by itself, like the other Offerowl containers.

@@ -2,7 +2,7 @@
 
 Offerowl's panel is the product: a local web page for people who never open a terminal. The desktop app starts it,
 opens it in the browser and keeps it running. Everything the panel does goes through Offerowl's one HTTP API
-(docs/ARCHITECTURE.md); the page never runs a command. The [user guide](README.md) walks through the panel with pictures; this
+([The HTTP API](ARCHITECTURE.md#the-http-api)); the page never runs a command. The [user guide](README.md) walks through the panel with pictures; this
 page is the reference.
 
 ## Start it
@@ -12,8 +12,8 @@ page is the reference.
 | The panel, from a checkout | `python3 apps/panel/server.py --open` (or `./offerowl panel --open`) | http://127.0.0.1:8797 |
 | The desktop app, from a checkout | `python3 apps/desktop/app.py` | the same panel, opened for you, with an icon in the notification area |
 | The desktop app, built | `Offerowl.exe` (Windows), `Offerowl.app` (macOS), `Offerowl` (Linux) | the same |
-| The API alone, or one call | `python3 -m apps.api serve`, `python3 -m apps.api get /api/v1/state` | docs/ARCHITECTURE.md |
-| The fact review screen alone | `python3 src/ui/server.py`, or `docker compose -f render/compose.yaml up -d ui` | http://127.0.0.1:8798, on the profile |
+| The API alone, or one call | `python3 -m apps.api serve`, `python3 -m apps.api get /api/v1/state` | [The HTTP API](ARCHITECTURE.md#the-http-api) |
+| The fact review screen alone | `python3 src/ui/server.py` | http://127.0.0.1:8798, on the profile |
 
 The panel needs Python 3.10 or newer and nothing else to run. The built app carries its own Python. Typeset PDFs ("Make
 PDFs") print with the PC's Chrome or Edge in the built app; from a checkout they render in the render container through
@@ -41,7 +41,7 @@ Options of `apps/panel/server.py`:
 `OFFEROWL_DATA_DIR` names another one. It holds:
 
 - `settings.json`: the language, the theme and the agent.
-- `workspace/`: the person's files, with the layout of docs/ARCHITECTURE.md ("Your workspace"):
+- `workspace/`: the person's files, with the layout of [Your workspace](ARCHITECTURE.md#your-workspace):
   - `profile/profile.json` is built from the confirmed facts, and `profile/evidence.json` says which facts each part
     of it rests on. `profile/details.json` holds the person's own fields. `profile/base.json` holds an imported
     profile.
@@ -262,7 +262,7 @@ no cards inside cards; the few icons sit on keys that also have a label.
 
 ## Safety
 
-The API's rules (docs/ARCHITECTURE.md): 127.0.0.1 only; a Host header that names this PC and its port; a write needs a JSON body
+The API's rules ([The HTTP API](ARCHITECTURE.md#the-http-api)): 127.0.0.1 only; a Host header that names this PC and its port; a write needs a JSON body
 and an Origin of the page itself; an upload needs its own body type and header, so a browser asks first and the server
 never says yes; job ids, sentence ids and file names are checked against fixed patterns before they touch the disk; a
 link is fetched only from the public internet, with a time limit and a size cap.

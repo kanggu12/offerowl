@@ -84,6 +84,7 @@ def server_env(base: dict, data: Path, port: int, runtime=None) -> dict:  # one 
     }
     for key, value in defaults.items():  # each default is weighed against the caller's own values
         env.setdefault(key, value)  # a value already set wins
+    env["OFFEROWL_APP_PARENT"] = str(os.getpid())  # this process: the server ends itself once it is gone (watch_parent)
     if FROZEN:  # the one-file app has no render container inside it (render/, its starter and recipe, is not bundled)
         env["OFFEROWL_RENDERER"] = "html"  # so the PC's own Chrome or Edge typesets, whatever the person's shell says
     if runtime is not None:  # a Node.js to use: the one this app unpacked, or the one the person named
@@ -551,9 +552,10 @@ def run(args) -> int:  # the normal start, from a double-click
         # a daemon, so it never holds up the exit
         watcher = threading.Thread(target=watch, args=(server, log, stop, code), name="watch", daemon=True)
         watcher.start()  # restarts the server when it stops
-        icon = None if args.no_tray else make_tray(url, data, stop, log)  # the notification-area icon
-        if icon is not None:  # this system has a tray
-            icon.run()  # its loop takes this thread until Quit (it must be the main thread on macOS)
+        tray = None if args.no_tray else make_tray(url, data, stop, log)  # the notification-area icon and what runs once it shows
+        if tray is not None:  # this system has a tray
+            icon, ready = tray  # the icon, and its watch on the stop
+            icon.run(setup=ready)  # its loop takes this thread until Quit (it must be the main thread on macOS)
         else:  # no tray: keep the process alive another way
             while not stop.wait(1):  # no icon: wait for Ctrl+C or a stop
                 pass  # the wait itself is the work
@@ -567,8 +569,22 @@ def run(args) -> int:  # the normal start, from a double-click
         log.close()  # last, after the final line is written
 
 
+def on_icon_loop(fn, *args) -> None:  # every call that touches the icon from another thread
+    """Run fn(*args) where the icon can take it: on macOS in AppKit's own queue, since pystray's loop there is the main thread's
+    and a call from another thread may do nothing; elsewhere at once."""
+    if sys.platform == "darwin":  # pystray runs NSApplication on the main thread
+        try:  # PyObjC comes with pystray on macOS
+            from PyObjCTools import AppHelper  # the main thread's queue
+            AppHelper.callAfter(fn, *args)  # runs once the loop takes it
+            return
+        except ImportError:  # no PyObjC: the direct call below is all there is
+            pass
+    fn(*args)
+
+
 def make_tray(url: str, data: Path, stop: threading.Event, log: CappedLog):  # kept apart so run() works with no tray at all
-    """The notification-area icon with Open, the data folder and Quit; None where there is no tray (no pystray, no display)."""
+    """The notification-area icon with Open, the data folder and Quit, and the function its loop runs once the icon is up
+    (pystray's setup): (icon, ready). None where there is no tray (no pystray, no display)."""
     try:  # pystray, Pillow or a display may be missing
         import pystray  # optional: the app is still whole without it
         image = tray_image()  # Pillow may be missing too
@@ -585,13 +601,13 @@ def make_tray(url: str, data: Path, stop: threading.Event, log: CappedLog):  # k
                         pystray.MenuItem(t("Quit"), quit_app))
     icon = pystray.Icon("offerowl", image, "Offerowl", menu)  # shows the owl, with the app's name on hover
 
-    def watch_stop():  # a stop from elsewhere (the server given up on) ends the icon too
-        stop.wait()  # blocks until anything sets the stop
+    def ready(icon):  # pystray calls this in a thread of its own once the loop runs, so a stop asked for before that is not lost
+        icon.visible = True  # what pystray does when no setup is given
+        stop.wait()  # until Quit, or the server given up on
         try:  # the icon may already be stopped
-            icon.stop()  # makes icon.run() return in run()
+            on_icon_loop(icon.stop)  # makes icon.run() return in run()
         except Exception:  # stopping twice must not crash the thread
             pass  # nothing is left to do
-    threading.Thread(target=watch_stop, daemon=True).start()  # a daemon, so it never holds up the exit
 
     def remind():  # reminders the tracker says are due, shown even when the browser is closed
         shown = set()  # (job, reminder) pairs already shown, so each appears once per run
@@ -604,11 +620,11 @@ def make_tray(url: str, data: Path, stop: threading.Event, log: CappedLog):  # k
                     if key in shown:  # already shown in this run
                         continue  # once is enough
                     shown.add(key)  # remembered before showing, so a failing notify is not retried every minute
-                    icon.notify(f"{d.get('name', '')}: {d.get('text', '')}", "Offerowl")  # the system notification
+                    on_icon_loop(icon.notify, f"{d.get('name', '')}: {d.get('text', '')}", "Offerowl")  # the system notification
             except Exception:  # a missed minute is harmless; the next one tries again
                 pass  # nothing to do until then
     threading.Thread(target=remind, daemon=True, name="reminders").start()  # a daemon, like the watcher
-    return icon  # run() starts its loop on the main thread
+    return icon, ready  # run() starts the loop on the main thread, with ready as its setup
 
 
 def watch(server: Child, log: CappedLog, stop: threading.Event, code: dict) -> None:  # keeps the panel up when the server crashes
@@ -625,8 +641,33 @@ def watch(server: Child, log: CappedLog, stop: threading.Event, code: dict) -> N
         server.start()  # counted in starts for the next given_up()
 
 
+def watch_parent() -> threading.Thread | None:  # the server never outlives the app, however the app ended
+    """A POSIX child in a session of its own lives on when the app is killed, and macOS has no PR_SET_PDEATHSIG to end it.
+    So once a second the server asks whether the app that started it (OFFEROWL_APP_PARENT) still runs, and stops itself
+    with its own clean SIGTERM when it does not. Windows ties the server to the app with a job instead (run()). Returns the
+    watching thread, or None when there is nothing to watch."""
+    parent = os.environ.get("OFFEROWL_APP_PARENT", "")  # the app's process id, from server_env()
+    if sys.platform == "win32" or not parent.isdigit():  # Windows has its job; a server started by hand has no app
+        return None
+
+    def watch() -> None:  # a daemon: it ends with the server
+        while True:  # until the app is gone
+            time.sleep(1)  # a second is soon enough, and costs nothing
+            try:  # signal 0 asks whether the process is there without touching it
+                os.kill(int(parent), 0)
+            except ProcessLookupError:  # the app is gone
+                os.kill(os.getpid(), signal.SIGTERM)  # the server's own clean stop, as a container's stop would ask
+                return
+            except PermissionError:  # there, under another user: alive
+                pass
+    thread = threading.Thread(target=watch, name="app-parent", daemon=True)  # beside the server's own threads
+    thread.start()
+    return thread
+
+
 def serve(port: int) -> int:  # the child role, so one file holds both programs
     """The panel's server itself, in this process (the --serve role)."""
+    watch_parent()  # it stops when the app that started it is gone
     as_engine_process()  # the server starts Node.js, the browser and poppler: they must see the PC's libraries, with no console window
     sys.path.insert(0, str(ROOT))  # apps/ is found from here
     from apps.panel import server as panel  # noqa: E402

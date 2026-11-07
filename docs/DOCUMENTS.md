@@ -108,7 +108,7 @@ whose cover, chapter panels and last slide are paper. Any colour set recolours t
 In the panel a project's slide comes from its drafted sentences: what the person was responsible for on top, what they did and what came of it
 as cards. The cover's proof tiles, career path and focus columns and the lines over the contents and the career at a glance come from the same draft
 ([WRITING.md](WRITING.md)). **Draw the figures** then runs the figure drafting step on the projects the resume prints, and a figure whose arrows
-cross is turned down before anyone sees it. Drawing again first takes out the figures today's checks turn down (`figure_draft.prune`), so
+cross is turned down before anyone sees it. Drawing again first takes out the figures the current checks turn down (`figure_draft.prune`), so
 their places are asked for again.
 
 A chapter is a company, or a chapter of another kind, such as research (see [Chapters that are not companies](#chapters-that-are-not-companies)).
@@ -516,7 +516,7 @@ resume takes it), `density` (`0`, `1` or `2`; the build step raises it on its ow
 #### Style pack
 
 The same JSON as the resume's style pack (`src/style/<name>.json`, `<workspace>/style/<name>.json`, or a path), with
-`banned_chars` and `banned_patterns` as before and an optional `cover` object:
+`banned_chars` and `banned_patterns` as there, and an optional `cover` object:
 
 | Key | Default | Meaning |
 |---|---|---|

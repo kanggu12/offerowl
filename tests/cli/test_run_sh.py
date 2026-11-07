@@ -1,21 +1,19 @@
 """Tests of the container recipe without starting a container: run.sh in dry-run mode prints the docker command it would
-run, and compose.yaml is read by `docker compose config`, which starts nothing.
+run.
 
 Run: python3 -m unittest discover -s tests/cli -v
 """
 import hashlib  # the image tag is the md5 of the Dockerfile
-import json  # `docker compose config --format json`
 import pathlib  # paths
 import re  # tag format
 import shutil  # is docker installed
-import subprocess  # run run.sh and docker compose
+import subprocess  # run run.sh
 import tempfile  # a throwaway assets folder
 import unittest  # the test framework
 
 from support import ROOT, clean_env
 
 RUN_SH = ROOT / "render" / "run.sh"
-COMPOSE = ROOT / "render" / "compose.yaml"
 
 
 def dry_run(*extra_args: str, **env: str) -> subprocess.CompletedProcess:
@@ -103,54 +101,6 @@ class RunShTest(unittest.TestCase):
         if shutil.which("shellcheck"):  # installed on the CI runner; optional on a developer machine
             r = subprocess.run(["shellcheck", str(RUN_SH)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout)
-
-
-class ComposeTest(unittest.TestCase):
-    def config(self, *flags: str, **env: str) -> dict:
-        """`docker compose config` as JSON. It reads the file and prints it with the variables filled in; no container starts"""
-        r = subprocess.run(["docker", "compose", "-f", str(COMPOSE), *flags, "config", "--format", "json"],
-                           capture_output=True, text=True, env=clean_env(**env), timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        return json.loads(r.stdout)
-
-    def setUp(self):
-        if not shutil.which("docker") or subprocess.run(["docker", "compose", "version"], capture_output=True).returncode != 0:
-            self.skipTest("docker compose is not installed")
-
-    def test_project_image_and_port(self):
-        cfg = self.config()
-        self.assertEqual(cfg["name"], "offerowl")
-        self.assertEqual(list(cfg["services"]), ["ui"])  # the assets variant is behind a profile
-        ui = cfg["services"]["ui"]
-        self.assertEqual(ui["image"], "offerowl:ui")
-        self.assertEqual([(p["host_ip"], p["published"], p["target"]) for p in ui["ports"]], [("127.0.0.1", "8798", 8798)])
-        self.assertEqual(ui["environment"]["OFFEROWL_UI_PORT"], "8798")  # the server is told the port it must listen on
-
-    def test_the_port_can_be_changed_and_stays_on_loopback(self):
-        ui = self.config(OFFEROWL_UI_PORT="9000")["services"]["ui"]
-        self.assertEqual([(p["host_ip"], p["published"], p["target"]) for p in ui["ports"]], [("127.0.0.1", "9000", 9000)])
-
-    def test_no_assets_mount_by_default(self):
-        ui = self.config()["services"]["ui"]
-        self.assertEqual([v["target"] for v in ui["volumes"]], ["/work"])
-
-    def test_the_repository_is_the_working_folder_and_render_the_build_context(self):
-        ui = self.config()["services"]["ui"]  # the file sits in render/: its paths are read from there
-        self.assertEqual([v["source"] for v in ui["volumes"]], [str(ROOT.resolve())])  # the folder above, not render/ itself
-        self.assertEqual(pathlib.Path(ui["build"]["context"]).resolve(), (ROOT / "render").resolve())  # the recipe copies nothing in
-
-    def test_the_assets_profile_adds_the_mount_read_only(self):
-        with tempfile.TemporaryDirectory() as assets:
-            cfg = self.config("--profile", "assets", OFFEROWL_ASSETS=assets)
-        self.assertEqual(sorted(cfg["services"]), ["ui", "ui-assets"])
-        mounts = {v["target"]: v for v in cfg["services"]["ui-assets"]["volumes"]}
-        self.assertEqual(sorted(mounts), ["/offerowl-assets", "/work"])
-        self.assertTrue(mounts["/offerowl-assets"]["read_only"])
-        self.assertEqual(mounts["/offerowl-assets"]["source"], str(pathlib.Path(assets).resolve()))
-
-    def test_the_user_id(self):
-        self.assertEqual(self.config()["services"]["ui"]["user"], "0:0")
-        self.assertEqual(self.config(OFFEROWL_UID="5", OFFEROWL_GID="6")["services"]["ui"]["user"], "5:6")
 
 
 if __name__ == "__main__":

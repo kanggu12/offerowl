@@ -56,14 +56,14 @@ Four steps from download to PDFs:
 
 **What your computer needs**
 
-| | Needed | Recommended |
-|:---|:---|:---|
-| System | Windows 10 or 11 (64-bit), macOS on Apple silicon or Intel, or Linux on x86-64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12) | The apps are built and checked on Windows Server 2025, macOS 26 and 15, and Ubuntu 22.04 |
-| Memory | 8 GB: typesetting uses up to 4 GB while it runs | more, by the size of the model, if a local model runs on the same PC |
-| Disk | about 200 MB for the app and what it unpacks on its first start, plus your files | 4 GB free for Docker, whose typesetting image is about 1.5 GB |
-| Browser, for the PDFs | Edge or Chrome on Windows and macOS, Chrome or Chromium on Linux | |
-| AI | none, to typeset a profile file you already have | Claude Code with your sign-in; Codex, or a local model with an OpenAI-compatible address |
-| Network | only to download, to fetch a posting from its link, and to reach your AI agent | |
+| | |
+|:---|:---|
+| System | Windows 10 or 11 (64-bit), macOS 13 or newer on Apple silicon or Intel, or Linux on x86-64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12) |
+| Memory | 8 GB: typesetting uses up to 4 GB while it runs. More, by the size of the model, if a local model runs on the same PC |
+| Disk | about 200 MB for the app and what it unpacks on its first start, plus your files; with Docker, 4 GB free for its 1.5 GB typesetting image |
+| Browser, for the PDFs | Edge or Chrome on Windows and macOS, Chrome or Chromium on Linux |
+| AI | none, to typeset a profile file you already have; to read your files and write, Claude Code with your sign-in, Codex, or a local model with an OpenAI-compatible address |
+| Network | only to download, to fetch a posting from its link, and to reach your AI agent |
 
 Rather run it as a container, on a cluster or from Python? Each runs the same panel, and `offerowl open` brings it up in your
 browser. The container and the chart carry no Claude Code or Codex: they write with a local model server you name, or with
@@ -202,8 +202,7 @@ RenderCV; Yoodli and Final Round AI. As their own pages described them on 2026-1
 | `none` | no model: a profile file still becomes PDFs, and building and checking still work | |
 
 The panel finds the agent by itself and has one switch to use it or not. One backend at a time writes everything a person
-reads. [docs/DECISIONS.md](docs/DECISIONS.md) measures whether a small local decision model could take over the steps that
-only decide, and none has passed yet.
+reads.
 
 ## Guides
 

@@ -36,7 +36,7 @@ do about it ([5](#5-the-doctor)).
 The Python package installs the typesetting libraries once, with the network (section 4 shows how). Without a way to typeset, the
 panel starts and you can add material, confirm facts and add jobs, but "Make PDFs" says that typesetting is missing.
 
-**The AI.** Optional. Offerowl uses one AI backend at a time (docs/USAGE.md, "The AI backend"):
+**The AI.** Optional. Offerowl uses one AI backend at a time ([The AI backend](USAGE.md#the-ai-backend)):
 
 - Claude Code or Codex that you are already signed in to, on the PC where you run the desktop app or the Python package;
 - a local model server with an OpenAI-compatible address (Ollama, vLLM, LM Studio), for any of the four ways;
@@ -49,7 +49,7 @@ model server or none.
 
 | | |
 |---|---|
-| System | Windows 10 or 11 (64-bit); macOS on Apple silicon or Intel; Linux on x86-64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or newer). The published Docker image is built for x86-64 and for ARM |
+| System | Windows 10 or 11 (64-bit); macOS 13 or newer, on Apple silicon or Intel; Linux on x86-64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or newer). The published Docker image is built for x86-64 and for ARM |
 | Memory | 8 GB, of which typesetting uses up to 4 GB while it runs |
 | Disk | 4 GB free: the image of the typesetting tools is about 1.5 GB, and your files stay small |
 | Network | Only to download the app or an image, to install the typesetting libraries once (the package), and to reach a model server that is not on your PC. Making documents works offline |
@@ -79,7 +79,7 @@ the notification area.
      **Run anyway**.
    - macOS: open the zip and double-click **Offerowl**. macOS refuses an app from the internet that is not signed, and you say
      once that you trust it: open **System Settings**, then **Privacy & Security**, and choose **Open Anyway** at the bottom. (On
-     macOS 14 or older, right-click the app, choose **Open**, then **Open** again.)
+     macOS 13 and 14, right-click the app, choose **Open**, then **Open** again.)
    - Linux: right-click the file, open **Properties**, turn on **Allow executing as a program**, then double-click it or choose
      **Run as a Program**. In a terminal: `chmod +x Offerowl-linux-x64 && ./Offerowl-linux-x64`.
 4. The panel opens in your browser. The icon by the clock opens it again, opens the data folder, or quits. Sign in to Claude
@@ -87,7 +87,7 @@ the notification area.
    seconds and about 125 MB, and happens once.
 
 Options: `--no-browser`, `--no-tray` (a system with no notification area), `--port N`, and `--check` (starts a throwaway copy
-with a stand-in agent, reads one file, makes the example's documents, and stops). docs/APP.md describes the panel and the app.
+with a stand-in agent, reads one file, makes the example's documents, and stops). [APP.md](APP.md) describes the panel and the app.
 
 **Your files** are in the data folder: `%LOCALAPPDATA%\Offerowl` on Windows, `~/Library/Application Support/Offerowl` on
 macOS, `~/.local/share/offerowl` on Linux. It holds the settings, the workspace (your profile, jobs and documents) and the
@@ -119,15 +119,15 @@ OFFEROWL_APP_IMAGE=ghcr.io/kanggu12/offerowl-app OFFEROWL_APP_TAG=0.1.0 \
   docker compose -f deploy/docker/compose.yaml up -d
 ```
 
-The project is called `offerowl-app`, so it runs beside `render/compose.yaml` (the fact review screen, project `offerowl`). Both ports are opened on your PC's loopback only (127.0.0.1): the panel has no login and holds
-your documents, so nobody else on your network can reach it. Nothing restarts by itself.
+The project is called `offerowl-app`. Both ports are opened on your PC's loopback only (127.0.0.1): the panel has no login and
+holds your documents, so nobody else on your network can reach it. Nothing restarts by itself.
 
 Settings come from your shell or from a `.env` file next to `deploy/docker/compose.yaml`:
 
 | Setting | Meaning | Default |
 |---|---|---|
 | `OFFEROWL_PANEL_PORT`, `OFFEROWL_INTERVIEW_PORT` | the panel's port and the interview view's port, on your PC and in the container (one number each: both answer only requests addressed to their own port) | 8797 and 8796 |
-| `OFFEROWL_LLM`, `OFFEROWL_LLM_URL`, `OFFEROWL_LLM_MODEL`, `OFFEROWL_LLM_KEY` | the AI backend: `none`, or `openai-compat` with a local model server's address, model and key (docs/USAGE.md). From a container, a server on your PC is reached at `http://host.docker.internal:11434` | none |
+| `OFFEROWL_LLM`, `OFFEROWL_LLM_URL`, `OFFEROWL_LLM_MODEL`, `OFFEROWL_LLM_KEY` | the AI backend: `none`, or `openai-compat` with a local model server's address, model and key ([USAGE.md](USAGE.md#settings)). From a container, a server on your PC is reached at `http://host.docker.internal:11434` | none |
 | `OFFEROWL_LANG` | `ko` or `en`, for the messages in the logs | from the locale |
 | `OFFEROWL_DATA` | where the data folder lives: a Docker volume name (the default `offerowl-data`) or the absolute path of a folder, such as `/home/me/offerowl-data` | a volume |
 | `OFFEROWL_UID`, `OFFEROWL_GID` | the user the container runs as; with a folder in `OFFEROWL_DATA`, use `$(id -u)` and `$(id -g)` | 10001 |
@@ -137,7 +137,7 @@ Settings come from your shell or from a `.env` file next to `deploy/docker/compo
 
 The container runs as a user that is not root, with a read-only root filesystem, no added privileges and a memory-backed
 `/tmp`. Your files are in the `offerowl-data` volume. The doctor inside it is
-`docker compose -f deploy/docker/compose.yaml exec app offerowl-doctor`, and any command of docs/USAGE.md runs the same way
+`docker compose -f deploy/docker/compose.yaml exec app offerowl-doctor`, and any command of [USAGE.md](USAGE.md) runs the same way
 (`exec app offerowl llm`).
 
 **Update.** From a checkout: `git pull`, then run the `up -d --build` command again. With a published image: set the new
@@ -214,7 +214,7 @@ path). The claim and your files stay.
 
 ## 4. The Python package
 
-An `offerowl` command on your PATH: every command of docs/USAGE.md, the panel, and the doctor. It needs Python 3.10 or newer
+An `offerowl` command on your PATH: every command of [USAGE.md](USAGE.md), the panel, and the doctor. It needs Python 3.10 or newer
 and pip 21.3 or newer. Install it in a virtual environment that you own (pipx makes one for you), because the engine writes
 its output next to its own files:
 

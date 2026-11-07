@@ -44,8 +44,6 @@ jobs:
       - name: Syntax and lint (Python, JSON, JavaScript, shell)
         # --require-tools: a tool that is missing on the runner fails the step instead of being skipped.
         run: python3 tests/cli/lint.py --require-tools
-      - name: Compose file is valid
-        run: docker compose -f render/compose.yaml config --quiet
       - name: CLI tests (help, llm, init, settings, stand-in backends, run.sh, messages)
         run: python3 -m unittest discover -s tests/cli -v
       - name: Drafting, cover letters, the interview kit, decision backends (stand-in models only)

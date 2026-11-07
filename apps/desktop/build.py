@@ -95,7 +95,19 @@ def package_version() -> str:  # the version a macOS bundle carries
     return re.search(r'__version__\s*=\s*"([^"]+)"', text).group(1)  # tests/packaging keeps every other copy equal to it
 
 
-def mac_bundle(exe: Path, machine: str, version: str, out: Path, work: Path) -> Path:
+def minimum_macos(site: Path) -> str | None:  # the oldest macOS the bundle can start on
+    """The highest macOS a bundled wheel was built for, read from the WHEEL files of the build's packages ("13.0"), or None
+    when none names one. PyInstaller writes no LSMinimumSystemVersion, and an app started on an older system fails inside
+    instead of Finder saying which macOS it needs (pypdfium2 5.14's wheels are macosx_13_0)."""
+    best = None  # the highest (major, minor) so far
+    for wheel in sorted(site.glob("*.dist-info/WHEEL")):  # one per installed package
+        for tag in re.findall(r"^Tag: .*?macosx_(\d+)_(\d+)_", wheel.read_text(encoding="utf-8", errors="replace"), re.M):  # its platform tags
+            v = (int(tag[0]), int(tag[1]))  # as numbers, so 10.15 sorts before 11.0
+            best = v if best is None or v > best else best
+    return None if best is None else f"{best[0]}.{best[1]}"
+
+
+def mac_bundle(exe: Path, machine: str, version: str, out: Path, work: Path, minimum: str | None = None) -> Path:
     """The checked file as Offerowl.app in a zip, for macOS: a browser takes the execute bit off a bare file, so it could only
     start from Terminal, while a zip keeps it and Finder opens both with a double-click. Written with the standard library, so
     a test can read the result on any system. Returns the zip."""
@@ -111,6 +123,7 @@ def mac_bundle(exe: Path, machine: str, version: str, out: Path, work: Path) -> 
         "CFBundleExecutable": "Offerowl", "CFBundlePackageType": "APPL", "CFBundleIconFile": "offerowl",  # what to start, and its picture
         "CFBundleShortVersionString": version, "CFBundleVersion": version, "NSHighResolutionCapable": True,  # the version Finder shows
         "LSUIElement": True,  # no Dock icon: like the other systems, the app lives in its icon by the clock
+        **({"LSMinimumSystemVersion": minimum} if minimum else {}),  # Finder names the macOS it needs instead of the app failing inside
     }))
     try:  # the picture is a nicety: a bundle without it still starts
         sys.path.insert(0, str(ROOT / "apps"))  # makes desktop.app importable from the checkout
@@ -175,7 +188,8 @@ def main(argv: list[str] | None = None) -> int:  # one command builds the app an
     machine = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
     named = DIST / f"Offerowl-{system}-{machine}{'.exe' if WINDOWS else ''}"  # the file to hand out
     if system == "macos":  # a bundle a person can open from Finder
-        named = mac_bundle(exe, machine, package_version(), DIST, WORK)  # the zip, with the package's version
+        import sysconfig  # where this build's packages are installed
+        named = mac_bundle(exe, machine, package_version(), DIST, WORK, minimum_macos(Path(sysconfig.get_paths()["platlib"])))  # the zip, with the version and the oldest macOS
     else:  # the file itself
         shutil.copy2(exe, named)  # the checked file itself, under its release name; copy2 keeps its execute bit
     print(f"wrote {named} ({named.stat().st_size / 1e6:.1f} MB)")  # CI and the log show what was made, and how large

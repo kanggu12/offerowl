@@ -46,6 +46,25 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(plist["CFBundleShortVersionString"], "1.2.3")  # the version it was given
         self.assertTrue(plist["LSUIElement"])  # it lives by the clock, as on the other systems
 
+    def test_finder_is_told_the_oldest_macos_the_wheels_run_on(self):
+        site = self.dir / "site"  # a build's installed packages, as pip leaves them
+        for name, tags in (("pillow-11.3.0", ["cp312-cp312-macosx_11_0_arm64"]), ("pypdfium2-5.14.0", ["py3-none-macosx_13_0_arm64"]),
+                           ("pyobjc_core-13.0", ["cp312-cp312-macosx_10_13_universal2"]), ("pystray-0.19.5", ["py2.py3-none-any"])):
+            info = site / f"{name}.dist-info"
+            info.mkdir(parents=True)
+            (info / "WHEEL").write_text("Wheel-Version: 1.0\n" + "".join(f"Tag: {t}\n" for t in tags), encoding="utf-8")
+        self.assertEqual("13.0", BUILD.minimum_macos(site))  # the highest one: below it the app would fail inside
+        exe = self.dir / "Offerowl"  # the same stand-in as setUp's
+        with zipfile.ZipFile(BUILD.mac_bundle(exe, "arm64", "1.2.3", self.dir, self.dir, "13.0")) as z:  # bundled with it
+            self.assertEqual("13.0", plistlib.loads(z.read("Offerowl.app/Contents/Info.plist"))["LSMinimumSystemVersion"])
+
+    def test_a_build_with_no_platform_wheel_names_no_minimum(self):
+        site = self.dir / "pure"  # only pure Python packages
+        (site / "pystray-0.19.5.dist-info").mkdir(parents=True)
+        (site / "pystray-0.19.5.dist-info" / "WHEEL").write_text("Tag: py2.py3-none-any\n", encoding="utf-8")
+        self.assertIsNone(BUILD.minimum_macos(site))  # nothing to say, so the key is left out
+        self.assertNotIn("LSMinimumSystemVersion", plistlib.loads(self.zip.read("Offerowl.app/Contents/Info.plist")))
+
     def test_the_icon_is_in_the_bundle(self):
         self.assertIn("Offerowl.app/Contents/Resources/offerowl.icns", self.zip.namelist())  # the file CFBundleIconFile names
 

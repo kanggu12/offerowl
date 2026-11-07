@@ -18,9 +18,9 @@ fictional people, and the panel runs in a headless browser. This page takes you 
 
 - **Try it on your own material.** The most useful report says where a real resume, a posting or a language made Offerowl stumble, with
   the personal parts taken out or replaced by a fictional example.
-- **More forms and themes.** There are three resume forms, two deck looks and six colour sets today, and people need more.
+- **More forms and themes.** There are three resume forms, two deck looks and six colour sets, and people need more.
 - **More figures for the deck.** The library draws common shapes. A figure a project needs that it cannot draw is worth an issue.
-- **Translations.** English and Korean today ([add a language](#add-a-language)).
+- **Translations.** English and Korean so far ([add a language](#add-a-language)).
 - **A local model that writes well.** Results for a model on the measured sets, in Korean or English, help others choose.
 - **Docs.** Anything that made you stop and search is worth a sentence.
 
@@ -132,14 +132,14 @@ the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   minor (0.2.0). A change that asks people to change a profile, a setting or a call is a major. Before 1.0.0 a minor may
   also break something, and its notes say what.
 - **One place.** The version is set in `deploy/python/offerowl/__init__.py`. Its copies (`package.json`, the chart, the
-  image's label, the release badge and the commands in README.md, docs/INSTALL.md and docs/OFFLINE.md) are checked against
+  image's label, the release badge and the commands in README.md, [docs/INSTALL.md](docs/INSTALL.md) and [docs/OFFLINE.md](docs/OFFLINE.md)) are checked against
   it by `tests/packaging`, which names any copy left behind.
 - **The steps.**
   1. Move what is under `## [Unreleased]` into a new `## [x.y.z] - YYYY-MM-DD` section, under `### Added`, `### Changed`,
      `### Fixed` or `### Removed`. Leave `## [Unreleased]` empty above it, and give each its link at the end of the file.
   2. Write `x.y.z` in `deploy/python/offerowl/__init__.py`, `package.json`, `deploy/helm/offerowl/Chart.yaml` (`version`
      and `appVersion`), the `org.opencontainers.image.version` label of `deploy/docker/Dockerfile`, and the commands of
-     README.md, docs/INSTALL.md and docs/OFFLINE.md. Run `python3 docs/assets/build.py` for the release badge, then
+     README.md, [docs/INSTALL.md](docs/INSTALL.md) and [docs/OFFLINE.md](docs/OFFLINE.md). Run `python3 docs/assets/build.py` for the release badge, then
      `python3 -m unittest discover -s tests/packaging`, and commit.
   3. Push the tag `vx.y.z`. `.github/workflows/release.yml` checks that the tag, the package and the notes agree before it
      builds anything, then publishes the section as the release's notes.
@@ -230,11 +230,10 @@ How the README's and the guides' pictures are made, and the brand they share.
   <img alt="The Offerowl mark at three sizes, its lockup with the wordmark, and its four colours: navy, amber, ink and paper" src="docs/assets/brand-light.svg">
 </picture>
 
-- **The mark** is an envelope with two ear tufts and two amber eyes under its flap: the envelope is the offer. It is five shapes
-  on a 64-unit grid, so it still reads at 16 pixels, in a browser tab or by the clock.
-- **The wordmark** is `offerowl` in lowercase, in Pretendard at a weight of 780 with tracking of minus two percent, outlined so it
-  needs no font. Beside the mark, the mark's body sits on the baseline and its ear tufts reach the height of the `f` and the `l`.
-  In a sentence the name is written Offerowl.
+- **The mark** is an envelope with two ear tufts and two amber eyes under its flap: the envelope is the offer. Five shapes on a
+  64-unit grid keep it readable at 16 pixels.
+- **The wordmark** is `offerowl` in lowercase, Pretendard at 780, outlined so it needs no font. In a sentence the name is
+  Offerowl. Keep the mark and the wordmark in their own colours and proportions.
 - **Colours:**
 
   | Name | Light | Dark | Where |
@@ -248,8 +247,6 @@ How the README's and the guides' pictures are made, and the brand they share.
 - **Files:** `icon.svg` (the mark; its body turns to the dark navy when the system is dark), `logo-light.svg` and `logo-dark.svg`
   (the lockup), `brand-light.svg` and `brand-dark.svg` (this board). The desktop app draws the same mark in code for its icon by
   the clock and for the Windows and macOS app icons (`apps/desktop/app.py`, `tray_image`).
-- **Leave room** around the lockup of at least the mark's eye width, and do not set it under 20 pixels high. Do not recolour the
-  mark, stretch it, or set the wordmark in another typeface.
 
 The panel's parts (keys, switches, status lamps, cards and the menu) share the look of the Classic panel of
 [Sidenote](https://github.com/kanggu12/sidenote), read from that panel as it renders. Its layout is Offerowl's own: add your files, the progress, the finished documents.
@@ -310,8 +307,8 @@ The pictures look like the documents Offerowl makes.
 - **README:** the lockup and the three badges; the documents view with a sentence's evidence (`guide-documents`); `gallery.png`
   under "What you get back"; `diagram-sentence` and `chart-factcheck` under "Every sentence keeps its source"; the kit's
   search view under "The interview scripts". The comparison is a table.
-- **docs/ARCHITECTURE.md:** `diagram-pieces`, `diagram-sentence`, `diagram-modules` and `diagram-ways`.
-- **docs/INSTALL.md:** `diagram-ways`. **docs/INTERVIEW.md:** `diagram-interview` and the search view.
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):** `diagram-pieces`, `diagram-sentence`, `diagram-modules` and `diagram-ways`.
+- **[docs/INSTALL.md](docs/INSTALL.md):** `diagram-ways`. **[docs/INTERVIEW.md](docs/INTERVIEW.md):** `diagram-interview` and the search view.
 - **User guide:** a screenshot of each view.
 
 ## Roadmap

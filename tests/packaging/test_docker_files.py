@@ -104,11 +104,8 @@ class ComposeTest(unittest.TestCase):
         self.compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
         self.app = self.compose["services"]["app"]
 
-    def test_the_project_does_not_collide_with_the_review_screens_compose_file(self):
-        root = yaml.safe_load((ROOT / "render" / "compose.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(self.compose["name"], "offerowl-app")
-        self.assertNotEqual(self.compose["name"], root["name"])
-        self.assertTrue(self.compose["name"].startswith("offerowl"))
+    def test_the_project_is_named_for_the_app(self):
+        self.assertEqual(self.compose["name"], "offerowl-app")  # its containers, network and volumes are named after it
 
     def test_both_ports_are_opened_on_the_loopback_only_with_one_number_on_both_sides(self):
         self.assertEqual(len(self.app["ports"]), 2)

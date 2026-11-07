@@ -26,7 +26,7 @@ files.
 | Engine | `src` | Reading files, drafting, typesetting, checks. Flat modules that also run from the command line. |
 | Interview kit | `src/interview` | The question map, scenes, audits, search view, practice and cue cards ([INTERVIEW.md](INTERVIEW.md)). |
 | Schemas | `core/schema` | JSON Schema for the profile, the job and each document. |
-| Render container | `render` | The image LibreOffice and Chromium typeset in (`Dockerfile`), the script that runs one command in it (`run.sh`), and the fact review screen's compose file. |
+| Render container | `render` | The image LibreOffice and Chromium typeset in (`Dockerfile`), and the script that runs one command in it (`run.sh`). |
 | Examples | `examples` | A fictional person, postings, a cover letter and an interview kit, used by the tests, the self-test and the pictures. |
 | Fonts | `fonts` | Pretendard, which the documents and the panel set their text in. |
 | Packaging | `deploy` | The app image, the Helm chart and the Python package ([INSTALL.md](INSTALL.md)). |
@@ -292,8 +292,9 @@ and `./offerowl selftest` follow it, and `src/cover.py build`, which prints the 
 
 ### How it works
 
-The design keeps one source. [src/layout.js](../src/layout.js) writes every resume and cover letter as DOCX, as before,
-and the DOCX stays the export format. The html renderer then does what LibreOffice did with that DOCX:
+The design keeps one source. [src/layout.js](../src/layout.js) writes every resume and cover letter as DOCX, for both
+renderers, and the DOCX is the export format. The html renderer then does with that DOCX what LibreOffice does in the
+container:
 
 1. `src/render_html/docx2html.py` reads the DOCX (paragraphs, runs, tab stops, borders, shading, tables, inline and
    floating pictures, hyperlinks, page size and margins, the footer with its page fields) and writes one HTML page with

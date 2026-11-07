@@ -34,7 +34,7 @@ has changed since the last pass.
 ```bash
 ./offerowl init ~/my-application          # copy the example profile and settings; edit them from here
 ./offerowl ingest ~/my-material/          # (optional) fact candidates from old resumes, reports and slides; uses the AI backend
-docker compose -f render/compose.yaml up -d ui   # (optional) review screen at http://127.0.0.1:8798: accept, drop and edit candidates
+python3 src/ui/server.py                  # (optional) review screen at http://127.0.0.1:8798: accept, drop and edit candidates
 ./offerowl draft write ~/my-application/profile.json   # (optional) first sentences -> profile.draft.json
 ./offerowl draft jd ~/my-application/profile.json posting.txt     # (optional) what the posting stresses: skills first, competencies to move back, project order
 ./offerowl draft translate ~/my-application/profile.json          # (optional) English profile -> profile.en.json
@@ -48,7 +48,7 @@ python3 src/figure_draft.py propose ~/my-application/profile.json   # (optional)
 - A check result has two kinds of finding. "Things to polish" (a lone word on a line, an almost empty last page) go away
   when you tighten the text. "Defects" (a missing project, overflow, a broken figure) have to be fixed.
 - The fields of a profile are described in [The profile format](DOCUMENTS.md#the-profile-format). The example is `examples/sample_ko.json`.
-- `docker compose -f render/compose.yaml down` stops the review screen. It listens on 127.0.0.1 only and never restarts by itself.
+- Ctrl+C stops the review screen. It listens on 127.0.0.1 only.
 
 ## Commands
 
@@ -136,8 +136,7 @@ Settings are environment variables.
 | `OFFEROWL_ASSETS` | A folder of private assets (logos, screenshots) mounted read-only at `/offerowl-assets` | no mount |
 | `OFFEROWL_THEME` | Colour set for the scripts in the container | the script's own |
 | `OFFEROWL_THEME_FILE` | A JSON file with your own colour sets | none |
-| `OFFEROWL_UID`, `OFFEROWL_GID` | User the review screen runs as; set them to `$(id -u)` and `$(id -g)` so its files stay yours | 0 and 0 |
-| `OFFEROWL_UI_PORT` | Port of the review screen, on the host and in the container | 8798 |
+| `OFFEROWL_UI_PORT` | Port of the review screen | 8798 |
 | `OFFEROWL_DRY_RUN` | `1` makes `run.sh` print the docker command instead of running it | unset |
 | `OFFEROWL_PDF_READER` | `pdfium` reads PDFs with PDFium even where poppler is installed | poppler when it is installed |
 | `OFFEROWL_RENDERER` | `container` typesets in the render container, `html` with the PC's Chrome or Edge | `container` when Docker is there, else `html` when a browser can typeset |
@@ -152,20 +151,11 @@ anything else English). Put the setting in your shell profile to keep it.
 
 ## The review screen and the assets
 
-`docker compose -f render/compose.yaml up -d ui` starts the fact review screen at <http://127.0.0.1:8798>. Its image is built
-from the same recipe as the one `render/run.sh` uses (add `--build` after the recipe changes), it listens on 127.0.0.1
-only, and it runs under the project name `offerowl` (container `offerowl-ui-1`).
+`python3 src/ui/server.py` starts the fact review screen at <http://127.0.0.1:8798>: the panel's profile view, with the fact
+candidates `offerowl ingest` found added to it. It needs no packages and no container.
 
-A folder of private assets is mounted only when you ask for it. Compose cannot skip a mount when a variable is unset, so
-the variant with assets is a second service behind a profile:
-
-```bash
-OFFEROWL_ASSETS=~/my-assets docker compose -f render/compose.yaml --profile assets up -d ui-assets
-docker compose -f render/compose.yaml --profile assets down
-```
-
-Set `OFFEROWL_ASSETS` to a full path before you use that profile (Compose reads a relative one from `render/`); without it
-the profile mounts the repository, which does nothing useful.
+A folder of private assets (logos, screenshots) reaches the builds only when you name it: `OFFEROWL_ASSETS=<folder>` mounts
+it read-only at `/offerowl-assets` in the render container.
 
 ## A blind edition
 

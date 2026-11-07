@@ -151,7 +151,7 @@ use `--host 0.0.0.0` and publish the port to 127.0.0.1 only.
 
 On a window 720 pixels wide or less (a phone) the same page changes shape: the question box takes its own row under
 the keys, the tabs scroll sideways, the contents are one column, and the answers are one column that scrolls down
-instead of screens that slide sideways, a size larger. Wider windows keep the board as it was: the phone rule never
+instead of screens that slide sideways, a size larger. Wider windows keep the board: the phone rule never
 applies at the sizes `cards` and `eval` measure by default, and `cards --size 390x844` measures every card in the
 phone layout.
 

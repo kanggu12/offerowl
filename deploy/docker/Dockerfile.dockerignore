@@ -27,8 +27,7 @@
 # The container's entrypoint
 !deploy/docker/entrypoint.py
 
-# Left out of the folders above: caches, generated files, and the settings a person keeps beside the review screen's compose file
-render/.env
+# Left out of the folders above: caches and generated files
 **/__pycache__
 **/*.pyc
 examples/interview/out

@@ -342,6 +342,98 @@ class AgentCardTests(unittest.TestCase):
         self.assertFalse(agentmod.local_status("http://127.0.0.1:notaport", "m")["signed_in"])  # no exception that would leave the card checking
 
 
+def desktop_app(name: str):
+    """The desktop app's module, loaded from its file and not started."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / "apps" / "desktop" / "app.py")  # not on the import path
+    module = importlib.util.module_from_spec(spec)  # its namespace
+    spec.loader.exec_module(module)  # loaded
+    return module
+
+
+class DesktopServerLifeTests(unittest.TestCase):
+    """The server ends with the app that started it, even when the app is killed: a POSIX child in a session of its own lives
+    on otherwise, and macOS has no PR_SET_PDEATHSIG."""
+
+    def server_after_the_app_is_killed(self, watched: bool):
+        import subprocess  # real processes: the app and its server
+        if sys.platform == "win32":  # Windows ends the server with a job instead
+            self.skipTest("Windows ties the server to the app with a job object")
+        app = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])  # stands in for the app
+        self.addCleanup(app.kill)
+        code = ("import importlib.util, time; "
+                f"spec = importlib.util.spec_from_file_location('a', {str(ROOT / 'apps' / 'desktop' / 'app.py')!r}); "
+                "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); m.watch_parent(); time.sleep(60)")
+        env = {k: v for k, v in os.environ.items() if k != "OFFEROWL_APP_PARENT"}  # a server started by hand has no app
+        if watched:  # as server_env() starts it
+            env["OFFEROWL_APP_PARENT"] = str(app.pid)
+        server = subprocess.Popen([sys.executable, "-c", code], env=env, start_new_session=True)  # a session of its own, as Child starts it
+        self.addCleanup(lambda: server.poll() is None and server.kill())
+        time.sleep(2)  # the module loaded and the watch running
+        app.kill()  # the app killed: it gets no chance to stop its server
+        app.wait()  # and its parent has seen it end
+        return server
+
+    def test_the_server_stops_itself_once_the_app_is_gone(self):
+        import subprocess  # for the wait's time limit
+        server = self.server_after_the_app_is_killed(watched=True)
+        try:  # a second's watch, with room
+            code = server.wait(10)
+        except subprocess.TimeoutExpired:  # the defect this guards against
+            self.fail("the server outlived the app that started it")
+        self.assertEqual(-15, code)  # its own SIGTERM: the clean stop
+
+    def test_without_the_watch_the_server_would_outlive_the_app(self):  # the control: what the watch prevents
+        server = self.server_after_the_app_is_killed(watched=False)
+        time.sleep(3)  # longer than the watch takes
+        self.assertIsNone(server.poll())  # still running, an orphan
+
+
+class DesktopTrayTests(unittest.TestCase):
+    """The tray's stop is never lost, and on macOS what touches the icon goes through AppKit's queue."""
+
+    @staticmethod
+    def fake_pystray():
+        import types  # a module made in place
+        mod = types.ModuleType("pystray")  # just what make_tray uses
+
+        class Icon:  # records what was done to it
+            def __init__(self, *args):
+                self.visible, self.stopped, self.notes = False, 0, []
+
+            def stop(self):
+                self.stopped += 1
+
+            def notify(self, *args):
+                self.notes.append(args)
+        mod.Icon, mod.Menu, mod.MenuItem = Icon, (lambda *a: a), (lambda *a, **k: a)
+        return mod
+
+    def test_a_stop_asked_for_before_the_icon_shows_is_kept(self):
+        app = desktop_app("offerowl_desktop_tray")
+        stop = threading.Event()
+        stop.set()  # the server given up on before the icon's loop ran: a direct icon.stop() then would do nothing
+        with mock.patch.dict(sys.modules, {"pystray": self.fake_pystray()}), mock.patch.object(app, "tray_image", return_value=None), \
+                mock.patch.object(app.sys, "platform", "linux"):
+            icon, ready = app.make_tray("http://127.0.0.1:1/", pathlib.Path("."), stop, None)  # the icon and its setup
+            ready(icon)  # what pystray runs once its loop is up
+        self.assertTrue(icon.visible)  # shown, as pystray does when no setup is given
+        self.assertEqual(1, icon.stopped)  # and stopped, once
+
+    def test_on_macos_a_call_on_the_icon_goes_through_appkit(self):
+        import types  # PyObjC's helper, made in place
+        app = desktop_app("offerowl_desktop_tray_mac")
+        queued = []  # what was handed to AppKit's queue
+        helper = types.ModuleType("PyObjCTools.AppHelper")
+        helper.callAfter = lambda fn, *args: queued.append((fn, args))
+        tools = types.ModuleType("PyObjCTools")
+        tools.AppHelper = helper
+        called = []  # what ran at once
+        with mock.patch.dict(sys.modules, {"PyObjCTools": tools, "PyObjCTools.AppHelper": helper}), mock.patch.object(app.sys, "platform", "darwin"):
+            app.on_icon_loop(called.append, "stop")
+        self.assertEqual([], called)  # never from this thread
+        self.assertEqual([(called.append, ("stop",))], queued)  # queued for the main thread instead
+
+
 class DesktopDataFolderTests(unittest.TestCase):
     """The server starts in the app's own folder, so a relative data folder must reach it as a full path."""
 

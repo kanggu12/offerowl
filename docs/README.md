@@ -29,6 +29,10 @@ In this guide:
 desktop app it opens by itself, and an icon by the clock opens it again or quits. Run any other way, `offerowl open` brings it
 up in your browser.
 
+To read your files and write, Offerowl uses an AI agent you are signed in to: install Claude Code or Codex and sign in once,
+in a terminal or with **Sign in** on the agent's panel ([8. The AI agent](#8-the-ai-agent), which also covers a local model).
+With none, an Offerowl profile file still becomes PDFs.
+
 ## 2. Make: your files in, your documents out
 
 The panel opens on **Make**, three columns read from left to right: **Add your files**, **Progress** (your AI agent reads them and
