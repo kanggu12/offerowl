@@ -163,7 +163,11 @@ mark { background: var(--hl); color: var(--ink); padding: 0 1px; white-space: no
 .fig .frame img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 /* An SVG figure fills the cell and the viewBox keeps its proportions. If the cell has different proportions, space is left above
    and below or left and right (the probe reports it as a fill ratio). */
-.fig .frame svg { width: 100%; height: 100%; display: block; }
+.fig .frame svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* A box or panel drawn on the figure's edge has half of its border outside the viewBox, and an SVG clips there: those borders
+   came out half as thick, and in print a natural-size figure's SVG was laid out a pixel or two shorter than its content, so a
+   box on its bottom edge lost its whole bottom border. The frame's inner padding (6px) takes what spills, and the frame clips
+   anything further. */
 /* A figure that fills its cell is placed absolutely inside the frame. Once the frame had inner padding, the SVG's height: 100%
    resolved to the content height in print (PDF) layout only, which stretched the frame and pushed the caption down onto the
    footer (screen measurement did not show it). The cell allocation decides the frame height and the figure fills it. */
