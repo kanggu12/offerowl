@@ -82,6 +82,7 @@ MSG = {
                      "  {folder}/job.json      settings of one build"),
         "build_failed": "Build failed:",
         "deck_failed": "Deck build failed:",
+        "blind_deck_left": "The blind edition leaves out the portfolio you made: its pages cannot be covered.",
         "selftest_resume_fail": "Self-test: {pages} pages (expected {want}), missing {missing}  FAIL",
         "selftest_deck_fail": "Deck self-test: {pages} slides (expected {want}), missing text {missing}  FAIL",
         "selftest_check_fail": "Self-test: the example did not pass the document check  FAIL",
@@ -127,6 +128,7 @@ MSG = {
                      "  {folder}/job.json      한 번 만들 때의 설정"),
         "build_failed": "빌드 실패:",
         "deck_failed": "덱 빌드 실패:",
+        "blind_deck_left": "블라인드판에는 직접 만든 포트폴리오를 넣지 않는다. 그 쪽들은 가릴 수 없다.",
         "selftest_resume_fail": "자체 시험: 쪽 {pages}({want} 이어야), 빠진 것 {missing}  실패",
         "selftest_deck_fail": "덱 자체 시험: 쪽 {pages}({want} 이어야), 빠진 글 {missing}  실패",
         "selftest_check_fail": "자체 시험: 예제가 문서 검사를 통과하지 못했다  실패",
@@ -311,11 +313,12 @@ FONTS = "bash src/fonts.sh >/dev/null 2>&1; "  # register the fonts first or Lib
 CHROME = "chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --virtual-time-budget=30000 "
 
 
-def build(profile: str, cfg: str | None = None) -> pathlib.Path:
+def build(profile: str, cfg: str | None = None, env: dict | None = None) -> pathlib.Path:
     """Make the resume DOCX from the profile and convert it to PDF; returns the PDF path. The old output is deleted first
-    so that a failure cannot hide behind a file from an earlier run"""
+    so that a failure cannot hide behind a file from an earlier run. env: the environment of this build's steps (the panel
+    gives each edition its own, so a blind edition's switches never reach another one), else this process's"""
     if renderer() == "html":  # the PC's own browser instead of LibreOffice
-        return build_html(profile, cfg)
+        return build_html(profile, cfg, env)
     out, job = job_file(profile, cfg)
     pdf = ROOT / "output" / f"{out}.pdf"
     pdf.unlink(missing_ok=True)
@@ -323,10 +326,10 @@ def build(profile: str, cfg: str | None = None) -> pathlib.Path:
     # Draw the overview figures (timeline, hierarchy) first (src/overview_figures.py); the theme name goes in as OFFEROWL_FIG_THEME.
     script = (FONTS + 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null && '
               'node src/resume_form.js "$1" "$2" && soffice --headless --convert-to pdf --outdir output "output/$3.docx" >/dev/null')
-    r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy"])
+    r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy"], env)  # run.sh hands the blind switches on
     if r.returncode != 0 or not pdf.exists():
         raise SystemExit(t("build_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
-    stamp_meta(pdf, profile, cfg, "resume")  # its title and author
+    stamp_meta(pdf, profile, cfg, "resume", env)  # its title and author
     return pdf
 
 
@@ -349,9 +352,10 @@ def docx_to_pdf(docx: pathlib.Path) -> pathlib.Path:
     return out
 
 
-def stamp_meta(pdf: pathlib.Path, profile: str, cfg: str | None, kind: str) -> None:
+def stamp_meta(pdf: pathlib.Path, profile: str, cfg: str | None, kind: str, env: dict | None = None) -> None:
     """The PDF's own title and the person's name as its author (src/pdfmeta.py). A browser leaves the page's file name
-    as the title (owl_1a2b3c4d_ko), which is what a recruiter sees in the window's bar."""
+    as the title (owl_1a2b3c4d_ko), which is what a recruiter sees in the window's bar. A blind edition (env's
+    OFFEROWL_BLIND) leaves out of both what its table covers, and its title says it is the blind edition."""
     import pdfmeta  # src/pdfmeta.py: an incremental update, no library
     try:
         person = json.loads(pathlib.Path(profile).read_text(encoding="utf-8")).get("person") or {}  # whose document
@@ -367,6 +371,11 @@ def stamp_meta(pdf: pathlib.Path, profile: str, cfg: str | None, kind: str) -> N
     if not name:  # nothing to write
         return
     word = {"resume": ("이력서", "Resume"), "deck": ("포트폴리오", "Portfolio"), "cover": ("자기소개서", "Cover Letter")}[kind][lang == "en"]  # the document's kind
+    import blind  # src/blind.py: a blind edition's table
+    if blind.on(env):  # a blind edition: no covered word in its title or author, where no bar can stand
+        table = blind.load(env)  # the table it was made with
+        pdfmeta.stamp(pdf, blind.title(f"{name} {word}", table, lang), blind.plain(name, table) or table["footer"][lang])  # its label stands for a covered name
+        return
     pdfmeta.stamp(pdf, f"{name} {word}", name)  # False for a file with cross-reference streams: it keeps its own
 
 
@@ -378,12 +387,12 @@ def run_steps(steps: list, env: dict, fail_key: str) -> None:
             raise SystemExit(t(fail_key) + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
 
 
-def html_env(**extra) -> dict:
-    """The environment of the writer steps: the settings as they are, no .pyc files in the repository"""
-    return dict(os.environ, PYTHONDONTWRITEBYTECODE="1", **extra)
+def html_env(base: dict | None = None, **extra) -> dict:
+    """The environment of the writer steps: the build's own (base) or this process's settings, no .pyc files in the repository"""
+    return dict(os.environ if base is None else base, PYTHONDONTWRITEBYTECODE="1", **extra)
 
 
-def build_html(profile: str, cfg: str | None = None) -> pathlib.Path:
+def build_html(profile: str, cfg: str | None = None, env: dict | None = None) -> pathlib.Path:
     """The html renderer's resume: the same figures and the same DOCX as the container (overview_figures.py,
     resume_form.js), then the DOCX is typeset by the PC's browser (src/render_html) instead of LibreOffice"""
     missing = html_missing()
@@ -396,17 +405,17 @@ def build_html(profile: str, cfg: str | None = None) -> pathlib.Path:
     c = load_cfg(cfg)
     run_steps([[sys.executable, "src/overview_figures.py", rel(profile), out, c.get("lang") or "ko", job],  # timeline and hierarchy, with the edition's choices
                [node(), "src/resume_form.js", rel(profile), job]],                                 # the DOCX
-              html_env(OFFEROWL_FIG_THEME=c.get("theme") or "navy"), "build_failed")
+              html_env(env, OFFEROWL_FIG_THEME=c.get("theme") or "navy"), "build_failed")
     R = html_renderer()
     try:
         R.docx_to_pdf(docx, pdf)
     except RuntimeError as e:  # no browser, or it made no PDF
         raise SystemExit(t("build_failed") + "\n" + str(e))
-    stamp_meta(pdf, profile, cfg, "resume")  # its title and author, not the page's file name
+    stamp_meta(pdf, profile, cfg, "resume", env)  # its title and author, not the page's file name
     return pdf
 
 
-def build_deck_html(profile: str, cfg: str | None = None) -> pathlib.Path:
+def build_deck_html(profile: str, cfg: str | None = None, env: dict | None = None) -> pathlib.Path:
     """The html renderer's deck: the same HTML as the container (deck_slides.js), printed and measured by the PC's browser"""
     missing = html_missing()
     if missing:
@@ -415,7 +424,7 @@ def build_deck_html(profile: str, cfg: str | None = None) -> pathlib.Path:
     out = base + "_deck"  # deck_slides.js appends _deck to the output name itself
     for suf in (".pdf", ".probe.json"):
         (ROOT / "output" / f"{out}{suf}").unlink(missing_ok=True)
-    run_steps([[node(), "src/deck_slides.js", rel(profile), job]], html_env(), "deck_failed")
+    run_steps([[node(), "src/deck_slides.js", rel(profile), job]], html_env(env), "deck_failed")
     R = html_renderer()
     import probe_extract  # noqa: E402  the deck's own measurement, read out of the DOM (src/ is on the path)
     page, pdf = ROOT / "output" / f"{out}.html", ROOT / "output" / f"{out}.pdf"
@@ -424,7 +433,7 @@ def build_deck_html(profile: str, cfg: str | None = None) -> pathlib.Path:
         (ROOT / "output" / f"{out}.probe.json").write_text(probe_extract.extract(R.dump_dom(page)), encoding="utf-8")
     except (RuntimeError, ValueError) as e:  # no browser, no PDF, or the page reported no measurement
         raise SystemExit(t("deck_failed") + "\n" + str(e))
-    stamp_meta(pdf, profile, cfg, "deck")  # its title and author
+    stamp_meta(pdf, profile, cfg, "deck", env)  # its title and author
     return pdf
 
 
@@ -446,7 +455,20 @@ def own_deck(profile: str, cfg: str | None) -> pathlib.Path | None:
     return f
 
 
-def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
+def blind_leaves_deck(profile: str, cfg: str | None, env: dict | None = None) -> bool:
+    """A blind edition (env's OFFEROWL_BLIND) leaves out a portfolio the person made (the profile's deck.pdf): its pages are
+    pictures of their own, which no bar can cover. True also when the profile names one that is gone: it is left out all
+    the same, never replaced by a drawn deck"""
+    import blind  # src/blind.py: the switch
+    if not blind.on(env):  # an ordinary edition keeps the person's own portfolio
+        return False
+    try:
+        return own_deck(profile, cfg) is not None  # the profile names one for this language
+    except SystemExit:  # named but gone
+        return True
+
+
+def build_deck(profile: str, cfg: str | None = None, env: dict | None = None) -> pathlib.Path:
     """Make the portfolio deck HTML from the profile and print it to PDF with Chromium (src/deck_slides.js). The page is
     opened a second time so that the browser measures every slide; the result goes to .probe.json for the checks
     (src/probe_extract.py). Old outputs are deleted first. A profile that names the person's own portfolio PDF gets that
@@ -461,10 +483,10 @@ def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
         n = pdftools.info(pdf)["pages"]
         slides = [{"n": i, "title": "", "issues": []} for i in range(1, n + 1)]  # a deck Offerowl did not draw: no layout measurement of its own
         (ROOT / "output" / f"{base}_deck.probe.json").write_text(json.dumps({"slides": slides, "own": True}), encoding="utf-8")
-        stamp_meta(pdf, profile, cfg, "deck")  # its title and author
+        stamp_meta(pdf, profile, cfg, "deck", env)  # its title and author
         return pdf  # nothing is drawn
     if renderer() == "html":  # the PC's own browser prints the same page
-        return build_deck_html(profile, cfg)
+        return build_deck_html(profile, cfg, env)
     base, job = job_file(profile, cfg)
     out = base + "_deck"  # deck_slides.js appends _deck to the output name itself
     for suf in (".pdf", ".probe.json"):
@@ -473,11 +495,11 @@ def build_deck(profile: str, cfg: str | None = None) -> pathlib.Path:
               + CHROME + '--user-data-dir=/tmp/chr --no-pdf-header-footer --print-to-pdf="output/$3.pdf" "output/$3.html" 2>/dev/null && '
               + CHROME + '--user-data-dir=/tmp/chr2 --window-size=1400,900 --dump-dom "output/$3.html" 2>/dev/null > "output/$3.dom" && '
               + 'python3 src/probe_extract.py "output/$3.dom" "output/$3.probe.json"; rc=$?; rm -f "output/$3.dom"; exit $rc')
-    r = sh(["bash", "-c", script, "_", rel(profile), job, out])
+    r = sh(["bash", "-c", script, "_", rel(profile), job, out], env)  # run.sh hands the blind switches on
     pdf = ROOT / "output" / f"{out}.pdf"
     if r.returncode != 0 or not pdf.exists():
         raise SystemExit(t("deck_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
-    stamp_meta(pdf, profile, cfg, "deck")  # its title and author
+    stamp_meta(pdf, profile, cfg, "deck", env)  # its title and author
     return pdf
 
 
@@ -494,9 +516,10 @@ def build_plain(profile: str, cfg: str | None = None) -> tuple:
     return docx, txt
 
 
-def deck_page(profile: str, cfg: str | None = None) -> pathlib.Path:
+def deck_page(profile: str, cfg: str | None = None, env: dict | None = None) -> pathlib.Path:
     """The deck's page as it will print, without printing it: the panel's live view. It needs no browser and no LibreOffice, so
-    it runs on this PC when Node.js is here, even with the container renderer (whose image may not be built yet)"""
+    it runs on this PC when Node.js is here, even with the container renderer (whose image may not be built yet). env: the
+    environment of its steps, else this process's"""
     out, job = job_file(profile, cfg)
     c = load_cfg(cfg)
     page = ROOT / "output" / f"{out}_deck.html"
@@ -505,11 +528,11 @@ def deck_page(profile: str, cfg: str | None = None) -> pathlib.Path:
     if shutil.which("node"):  # the usual case
         # The timeline and the logo tiles first; without them the deck draws its plain timeline and no logos, so a failure stops nothing
         subprocess.run([sys.executable, "src/overview_figures.py", rel(profile), out, lang, job], cwd=ROOT, capture_output=True,
-                       env=html_env(OFFEROWL_FIG_THEME=theme))
-        run_steps([[node(), "src/deck_slides.js", rel(profile), job]], html_env(), "deck_failed")
+                       env=html_env(env, OFFEROWL_FIG_THEME=theme))
+        run_steps([[node(), "src/deck_slides.js", rel(profile), job]], html_env(env), "deck_failed")
         return page
     script = 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null; node src/deck_slides.js "$1" "$2" >/dev/null'  # in the container
-    r = sh(["bash", "-c", script, "_", rel(profile), job, out, lang, theme])
+    r = sh(["bash", "-c", script, "_", rel(profile), job, out, lang, theme], env)
     if r.returncode != 0 or not page.exists():
         raise SystemExit(t("deck_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
     return page
@@ -674,11 +697,15 @@ def cmd_build(args: list[str]) -> int:
         print(t("need_docker"), file=sys.stderr)
         return 2
     cfg = pos[1] if len(pos) == 2 else None
-    pdf, deck = build(pos[0], cfg), build_deck(pos[0], cfg)
+    import blind  # src/blind.py: a blind edition leaves out what no bar can cover
+    pdf = build(pos[0], cfg)  # the resume
+    left = blind_leaves_deck(pos[0], cfg)  # a blind edition never carries the person's own portfolio
+    deck = None if left else build_deck(pos[0], cfg)  # the deck, unless it is left out
     print(pdf)
-    print(deck)
-    for f in build_plain(pos[0], cfg):  # the same words for a job site that reads a file by itself
-        print(f)
+    print(deck if deck else t("blind_deck_left"))  # its path, or why there is none
+    if not blind.on():  # a blind edition has no plain words: a Word or text file cannot carry the bars
+        for f in build_plain(pos[0], cfg):  # the same words for a job site that reads a file by itself
+            print(f)
     return check(pos[0], cfg, pdf, deck)  # check right after building
 
 

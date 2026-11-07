@@ -117,9 +117,14 @@ def color(c: str | None, fallback: str = "#000") -> str:
 
 # ---------------------------------------------------------------- run properties
 
+# The advance of the square glyph (U+25A0) in Pretendard, in em, regular and bold (src/blind_metrics.json "box"): the blind
+# edition's bars are that glyph, widened by a horizontal scale (w:w, src/save.js), the only runs Offerowl writes with one
+BAR_EM = {k: v["box"] for k, v in json.loads((ROOT / "src" / "blind_metrics.json").read_text(encoding="utf-8")).items() if "box" in v}
+
+
 class RunProps:
     """The character properties that layout.js uses, resolved from the document defaults and the run's own w:rPr"""
-    __slots__ = ("font", "size", "bold", "italic", "color", "underline", "fill", "spacing", "raise_", "east")
+    __slots__ = ("font", "size", "bold", "italic", "color", "underline", "fill", "spacing", "raise_", "east", "scale")
 
     def __init__(self):
         self.font = "Pretendard"  # w:rFonts ascii (and hAnsi)
@@ -132,6 +137,7 @@ class RunProps:
         self.fill = None  # w:shd fill behind the characters
         self.spacing = 0.0  # w:spacing (character spacing) in points
         self.raise_ = 0.0  # w:position in points (positive raises)
+        self.scale = 100.0  # w:w, the horizontal scale in percent
 
     def copy(self) -> "RunProps":
         """A copy for one run, so the run's own properties never change the defaults"""
@@ -173,6 +179,12 @@ class RunProps:
         pos = rpr.find(q("w:position"))  # raise in half points
         if pos is not None:
             self.raise_ = measure(val(pos, default="0"), 2.0)
+        w = rpr.find(q("w:w"))  # horizontal scale in percent
+        if w is not None:
+            try:
+                self.scale = float(val(w, default="100"))
+            except ValueError:  # an unreadable value keeps the glyphs as drawn
+                self.scale = 100.0
         return self
 
 
@@ -477,8 +489,12 @@ class Converter:
             s.append("text-decoration:underline")
         if rp.fill:
             s.append("background:#" + rp.fill)  # highlighter or badge colour
-        if rp.spacing:
-            s.append("letter-spacing:" + fmt(rp.spacing))  # LibreOffice adds the spacing after every character, as CSS does
+        # LibreOffice adds the spacing after every character, as CSS does. A horizontal scale widens each glyph; it is written only
+        # on the blind edition's bars, whose glyph is the square, so the extra advance of the square at that scale is added the
+        # same way: the bar's background then runs the width LibreOffice gives it
+        extra = (rp.scale / 100 - 1) * BAR_EM["bold" if rp.bold else "regular"] * rp.size if rp.scale != 100 else 0.0
+        if rp.spacing or extra:
+            s.append("letter-spacing:" + fmt(rp.spacing + extra))
         if rp.raise_:
             s.append("vertical-align:" + fmt(rp.raise_))  # raised or lowered text
         return ";".join(s)

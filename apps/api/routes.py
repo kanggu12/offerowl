@@ -99,6 +99,8 @@ class Router:
             if not f:  # none kept
                 raise NotFound(path)  # 404
             return 200, f.read_bytes(), "image/jpeg" if f.suffix == ".jpg" else "image/png"  # as it was sent
+        if path == "/api/v1/blind":  # the blind edition's mask table: the person's own, else the shipped one
+            return 200, a.blind_read(), JSON  # {table, own, counts, stamp}
         if path == "/api/v1/agent":  # the agent card, read again now
             return 200, a.card.refresh(force=str(q.get("refresh", "0")) == "1"), JSON  # ?refresh=1 skips the cache
         if path == "/api/v1/profile":  # the profile, its readiness and its schema check
@@ -257,7 +259,8 @@ class Router:
             if (a.ws.job(jid) or {}).get("locked"):  # its submitted copies are frozen
                 raise ValueError("locked")  # a submitted application is not made again
             return {"started": t.build(jid, lang_of(req.get("lang")), theme_of(req.get("theme")), pages_of(req.get("maxPages")),  # 1 to 7 pages
-                                       req.get("cover") is not False)}  # the letter too unless asked not to; the agent is not asked
+                                       req.get("cover") is not False,  # the letter too unless asked not to; the agent is not asked
+                                       req["blind"] if isinstance(req.get("blind"), bool) else None)}  # a blind edition or an ordinary one; unsaid, as it was
         if path in ("/api/v1/jobs/export", "/api/v1/jobs/lock"):  # copy to the Desktop, or freeze what was submitted
             jid, lang = a.need_job(req), lang_of(req.get("lang"))  # which job and edition
             sent = (a.ws.job(jid) or {}).get("locked") or {}  # what was submitted, if it was
@@ -326,6 +329,8 @@ class Router:
         if path == "/api/v1/photo/remove":  # the resume's photo taken away
             a.remove_photo()  # gone
             return None  # the new state is the whole answer
+        if path == "/api/v1/blind":  # the person's own mask table for the blind edition, replaced or taken away
+            return {"blind": a.set_blind(req)}  # the new summary
         if path == "/api/v1/style":  # a person's own writing rules, added and chosen
             name = a.add_style(req)  # checked and kept
             a.set_settings({"style": name})  # in use from now on

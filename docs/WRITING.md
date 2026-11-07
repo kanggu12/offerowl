@@ -105,6 +105,15 @@ Each language of each text is held against the text of the ids it cites:
 `resume check: PASS (310 sentences, 0 fact flags, 0 claim flags, 4 to polish)`. Facts, style and unlinked text fail it;
 claims and polish are counted.
 
+What the checks stopped when the AI backend drafted for the fictional example:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/chart-factcheck-dark.svg">
+  <img alt="Texts drafted for the fictional example, by task. Resume: 184 texts, 164 passed as written, 20 stopped and rewritten from the same evidence, 0 dropped. Cover letter: 18 sentences, 0 stopped. Interview scenes: 6, 3 stopped. Why: 16 for a name the cited evidence lacks, 3 for a number the cited evidence lacks, 2 for a tool the profile does not show, 0 for a claim stronger than the evidence, 2 for wording the style pack bans" src="assets/chart-factcheck-light.svg" width="100%">
+</picture>
+
+<sub>Measured by `tools/measure.py`, replaying one recorded run of the AI backend.</sub>
+
 ## Claim strength
 
 `factcheck.claim_issues(sentence, evidence)` flags a sentence that says the person **led**, **designed**, **built** or

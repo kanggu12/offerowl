@@ -152,6 +152,13 @@ scrolls away with the page, the inspector opens as a sheet from below, and the p
   picker, and never on the board.
 - An edition you brought in says so beside its actions: "As you wrote it" for a resume you wrote and brought in, which prints as
   written and offers no writing; "Your own file" for a document file you made, which shows its own pages and is exported as it is.
+- **Blind edition** ("블라인드판"), a switch beside "Make PDFs", makes the edition in view again with the names of your table under
+  bars of their width, a red band on page one and a label in every footer ([docs/USAGE.md](USAGE.md#a-blind-edition)), and shows
+  the typeset pages. A band above them says that they are the blind edition, what it left out (your own portfolio file; your own
+  resume file gives way to the typeset one; the cover letter's tab says the letter is left out), that your table covers nothing
+  yet, or that it changed since. The switch stays as you set it when the PDFs are made again, and a resume brought in as a blind
+  edition starts blind. The live canvas keeps your words as they are, for editing. "Export to Desktop" reads the blind PDFs first
+  and refuses them while a covered name shows; the files are named with "블라인드" or "Blind".
 - With a job in view the resume follows its plan: the skill groups the job needs lead, its strengths step back and
   its projects come in its order.
 
@@ -236,8 +243,10 @@ every dated step.
 - **Evidence**: the selected sentence, as above; with nothing selected, the counts (sentences, edited, locked,
   without evidence).
 - **Fit**: the score, counts and gaps of the job in view, "See every line" and "Make this job's documents".
-- **Style**: the writing rules (Offerowl's own, or a style pack the person added), the document language, the page limit (two
-  to seven), what tailoring makes (the cover letter, the PDFs) and whether the Desktop gets Word and text files too.
+- **Style**: the writing rules (Offerowl's own, or a style pack the person added), the blind edition's table (yours or
+  Offerowl's, which covers nothing; how many patterns it covers, covers whole and never lets show; "Use your own table" picks a
+  JSON file, which is checked and kept in the workspace, and "Use Offerowl's own" takes it away), the document language, the page
+  limit (two to seven), what tailoring makes (the cover letter, the PDFs) and whether the Desktop gets Word and text files too.
 - **Theme**: the resume's form (detailed, one column, tables), the deck's look (classic, light), the colour of both (navy, teal, grey, wine, forest, slate), and the
   app's light, dark or automatic look.
 - **History**: every change, newest first. A click undoes it and everything after it.

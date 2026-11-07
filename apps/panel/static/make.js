@@ -94,6 +94,8 @@ function problemWords(code) {                                                   
     not_text: t("The link did not open"), too_large: t("The link did not open"), empty: t("The posting is too short"), posting: t("The posting is too short"),
     answers_need_attention: t("An answer needs your fix"), checks_failed: t("Not sent: it did not pass its checks"), changed: t("Not sent: it changed after its checks"), copy_unreadable: t("Not sent: the copy did not read back") };
   if (STEP[code]) return STEP[code];                                                // said plainly
+  if (/^blind_leak:\d+$/.test(code)) return t("Not sent: a name the blind edition covers still shows");   // the blind edition's check, with its count
+  if (code === "blind_unread") return t("Not sent: the blind edition's text could not be read");   // nothing read is never taken for clean
   const info = errorInfo(code);                                                     // the panel's reasons (name_missing, renderer_missing ...)
   return info.msg === errorInfo("unexpected").msg && code !== "unexpected" ? t("Did not work") : info.msg;   // a known one in words, else plainly (errorInfo makes a new object each time: compare the words)
 }
@@ -280,7 +282,7 @@ function docTiles(run) {                                                        
     const p = b.previews || {}, base = `/api/v1/jobs/${enc(run.job)}/files/${lang}/`, v = `?v=${enc(b.at || "")}`;   // its files, and a stamp so a new run's pictures show
     const L = lang === "ko" ? t("Korean") : t("English");                           // the language's name
     const cells = {};                                                               // its documents
-    for (const [k, file, what] of DOC_KINDS) if (p[k]) cells[k] = [base + file, base + `preview/${k}-1.png` + v, t(what), L];
+    for (const [k, file, what] of DOC_KINDS) if (p[k]) cells[k] = [base + file, base + `preview/${k}-1.png` + ((b.hashes || {})[file] ? `?v=${enc(b.hashes[file])}` : v), t(what), L];   // the PDF's hash, when the build kept one: a page made again within a minute is new
     rows.push({ lang, cells });
   }
   const kinds = DOC_KINDS.map(([k]) => k).filter((k) => rows.some((r) => r.cells[k]));   // the columns: a document either language has
@@ -294,7 +296,7 @@ function resultCard(run) {                                                      
   const grid = docTiles(run);                                                       // the PDFs, by language and document
   const tiles = grid.rows.length && grid.kinds.length;                              // anything to show
   const files = run.files || [];                                                    // the copies on the Desktop
-  const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "answers_need_attention"].includes(p.why));   // what went wrong; the copying only when it was refused
+  const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "answers_need_attention", "blind_unread"].includes(p.why) || /^blind_leak:\d+$/.test(p.why));   // what went wrong; the copying only when it was refused
   const det = S.details || {};                                                      // what "Your details" holds now
   const asked = probs.map((p) => p.why).filter((w) => w === "name_missing" || w === "email_missing");   // what the run said it lacked: the first it met
   const needs = asked.length ? ["name_missing", "email_missing"].filter((k) => asked.includes(k) || !String(det[k.replace("_missing", "")] || "").trim()) : [];   // and the other one when it is empty too, so one fix is enough

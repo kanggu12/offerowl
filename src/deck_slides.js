@@ -18,6 +18,7 @@ const { Deck, h } = require("./portfolio/deck");   // the slide frame and HTML h
 const G = require("./profile_loader");            // one profile loader for resume, deck and figures
 const CH = require("./deck_figures");            // figure templates drawn with the shared drawing parts
 const ST = require("./deck_structure");         // chapters, contents, rail and project headers
+const BL = require("./blind");                    // the blind edition: its band on the cover (deck.js covers the words)
 
 // Figure text width estimate for the simple templates below (Pretendard 13px): Hangul one em, other characters a little over half
 const textW = (s, size) => [...String(s)].reduce((w, c) => w + (/[ㄱ-힣]/.test(c) ? 1 : 0.56) * size, 0);
@@ -304,12 +305,15 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   const tlPng = chapters && !path_ ? figFile("timeline_deck") : null;   // else the resume build's flat timeline image
   const tlSvg = path_ || tlPng ? "" : timeline(roles, prof.education || []);   // else the simple timeline drawn here
   const focus = chapters && (S.focus || []).length >= 3 ? S.focus.slice(0, 4) : coverCards(S, roles);   // three or four focus columns in the chapter layout, else the three cover cards
+  // A blind edition's mark on the cover: the dark red band across the top (deck.js styles .blindbar), the resume's page-1 band in
+  // the deck, with the table's two words in the deck's language
+  const band = BL.on ? (([l, n]) => `<div class="blindbar"><b>${esc(l)}</b><i></i><span>${esc(n)}</span></div>`)(BL.T.banner[lang === "en" ? "en" : "ko"]) : "";
   deck.add({ cls: "cover", kind: "front" },          // the cover slide
     // The name panel: the edition's name first, the other small under it
     `<div class="top"><div class="name"><div class="kind">PORTFOLIO</div><h1>${esc(N1)}${N2 ? `<small>${esc(N2)}</small>` : ""}</h1>` +
     `<div class="tag">${esc(P.tagline || "")}</div>${proof}</div>` +   // the tagline and the stat tiles
-    // The contacts, mail and web links clickable in the PDF
-    `<div class="contact">${contacts.map(([k, v, l]) => `<div><b>${esc(k)}</b>${l ? `<a href="${esc(l)}">${esc(v)}</a>` : `<span>${esc(v)}</span>`}</div>`).join("")}</div></div>` +
+    // The contacts, mail and web links clickable in the PDF; then the blind edition's band, over both panels
+    `<div class="contact">${contacts.map(([k, v, l]) => `<div><b>${esc(k)}</b>${l ? `<a href="${esc(l)}">${esc(v)}</a>` : `<span>${esc(v)}</span>`}</div>`).join("")}</div>${band}</div>` +
     // The deck may carry its own headline (summary.deckHeadline); else the resume's, on one line
     `<div class="rest">${S.deckHeadline || S.headline ? `<p class="headline"${headFit(String(S.deckHeadline || S.headline), lang)}>${h.rich(String(S.deckHeadline || S.headline).replace(/\n/g, " "))}</p>` : ""}` +
     (S.intro && typeof S.intro === "string" ? lede(S.intro) : "") +   // the intro as a lede, when it is plain text

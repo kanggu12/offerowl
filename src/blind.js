@@ -1,14 +1,23 @@
-// Blind edition, for sharing a document with names and contacts hidden. With OFFEROWL_BLIND=1, text that matches the mask patterns of src/blind.json is
+// Blind edition, for sharing a document with names and contacts hidden. With OFFEROWL_BLIND=1, text that matches the mask patterns of the table is
 // covered by a bar of the original width (mask_fill color, dark red). The text is never replaced by other words, only
 // covered. save.js calls this for each text run of the docx, and deck.js for each text node of the HTML and SVG. The
 // table and the principles are in the header comment of blind.json.
-const T = require("./blind.json");
+// The table is src/blind.json, or the file OFFEROWL_BLIND_TABLE names: a person's own table, which the panel keeps in the
+// workspace and stages under output/_inputs (named relative to the repository, as the container sees it). A person's
+// table goes over src/blind.json key by key, and the band's and the label's words per language, as src/blind.py merges it.
+const fs = require("fs");                                                          // a person's table is read from its file
+const path = require("path");                                                      // and found from the repository root
+const BASE = require("./blind.json");                                              // the shipped table: generic and empty
+// A named table that cannot be read stops the build: a blind edition never falls back to a table that covers nothing
+const MINE = process.env.OFFEROWL_BLIND_TABLE ? JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", process.env.OFFEROWL_BLIND_TABLE), "utf8")) : {};
+const T = { ...BASE, ...MINE, footer: { ...BASE.footer, ...(MINE.footer || {}) }, banner: { ...BASE.banner, ...(MINE.banner || {}) } };   // theirs over the shipped one
 const M = require("./blind_metrics.json");
 const on = process.env.OFFEROWL_BLIND === "1";
 // The resume layout (layout.js) does not know the document language (the Korean and the English base editions both call
 // setLangKo(true)), so the English entry script passes OFFEROWL_BLIND_LANG=en.
 const lang = process.env.OFFEROWL_BLIND_LANG === "en" ? "en" : "ko";
-const RE = new RegExp(T.mask.map(p => "(?:" + p + ")").join("|"), "g");
+// No patterns, no expression: an empty one would match the empty text at every place, and every run would count as a hit
+const RE = (T.mask || []).length ? new RegExp(T.mask.map(p => "(?:" + p + ")").join("|"), "g") : null;
 const WHOLE = (T.mask_whole || []).map(p => new RegExp("^(?:" + p + ")$"));
 
 // Splits s into [text, masked] pieces. The spaces inside a matched phrase are not masked, so the bar is cut at each
@@ -16,6 +25,7 @@ const WHOLE = (T.mask_whole || []).map(p => new RegExp("^(?:" + p + ")$"));
 function segments(s) {
   const out = [];
   let last = 0;
+  if (!RE) return [[s, false]];                                                    // an empty table covers nothing
   for (const m of s.matchAll(RE)) {
     if (!m[0]) continue;
     if (m.index > last) out.push([s.slice(last, m.index), false]);
@@ -28,7 +38,14 @@ function segments(s) {
   if (last < s.length) out.push([s.slice(last), false]);
   return out;
 }
-const hit = s => typeof s === "string" && s.search(RE) >= 0;
+// A match that holds a character, as segments() counts one (an empty match covers nothing)
+const hit = s => !!RE && typeof s === "string" && [...s.matchAll(RE)].some(m => m[0]);
+// A text with what the table covers taken out, on one line: what a blind edition may say where no bar can stand (the
+// document's own title and author). src/blind.py plain() is the same rule.
+const plain = s => segments(String(s || "")).filter(([, m]) => !m).map(([p]) => p).join("").split(/\s+/).filter(Boolean).join(" ");
+// The blind edition's own title: the title without what is covered, then the edition's label ("블라인드 버전", "Blind version")
+// in the document's language (the deck knows its own; the resume's comes from OFFEROWL_BLIND_LANG)
+const title = (s, lg = lang) => [plain(s), T.footer[lg] ? `(${T.footer[lg]})` : ""].filter(Boolean).join(" ");
 
 // Width of a text in em, from the real advance widths of Pretendard (the table in blind_metrics.json). All Hangul
 // characters share one width from the table, and a character missing from the table counts as 0.6
@@ -67,4 +84,4 @@ function svgBar(s, fontSize, bold) {
   return `<tspan class="bms" data-t="${attr(s)}" fill="#${T.mask_fill}" textLength="${(widthEm(s, bold) * fontSize).toFixed(2)}" lengthAdjust="spacingAndGlyphs">\u25A0</tspan>`;
 }
 
-module.exports = { on, lang, T, M, FIG, segments, hit, widthEm, fit, htmlBar, svgBar };
+module.exports = { on, lang, T, M, FIG, segments, hit, plain, title, widthEm, fit, htmlBar, svgBar };

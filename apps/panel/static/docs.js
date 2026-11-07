@@ -239,8 +239,10 @@ function drawShots(kind, host) {                                                
   const n = b ? (kind === "deck" ? b.slides : kind === "cover" ? ((b.cover || {}).pages || 0) : b.pages) : 0;  // how many pages
   if (!n) return false;                                                             // nothing typeset yet
   const pre = { resume: "r", deck: "d", cover: "c" }[kind];                         // the pictures' prefix
+  // a stamp per made document: its PDF's hash, so pages made again within the same minute (the blind switch) are never the browser's older pictures
+  const v = (b.hashes || {})[kind + ".pdf"] || b.at || "";
   host.append(h("div", { class: "shots" + (kind === "deck" ? " deck" : "") }, Array.from({ length: n }, (_, i) =>
-    h("img", { src: `/api/v1/jobs/${enc(j.id)}/files/${lang}/preview/${pre}-${i + 1}.png?v=${enc(b.at || "")}`, loading: "lazy",
+    h("img", { src: `/api/v1/jobs/${enc(j.id)}/files/${lang}/preview/${pre}-${i + 1}.png?v=${enc(v)}`, loading: "lazy",
       alt: t("{doc}, page {n} of {m}", { doc: t(kind === "deck" ? "Portfolio deck" : kind === "cover" ? "Cover letter" : "Resume"), n: i + 1, m: n }) }))));
   return true;                                                                      // drawn
 }
@@ -268,6 +270,11 @@ function viewDocuments(host) {                                                  
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
   const makeBtn = h("button", { class: "btn" + (b ? "" : " primary"), disabled: !ed || building || null,   // the next step before any PDF
     onclick: () => makePdfs(), text: building ? t("Making the PDFs…") : t("Make PDFs") });
+  // The blind edition's switch: on, the PDFs are made again with the names of the person's table under bars. It shows what the
+  // pages are, or while they are made, what was asked for them
+  const asked = building && UI.blindAsk && UI.blindAsk.key === (ed ? ed.id : "") + "|" + lang ? UI.blindAsk.on : null;   // the switch pressed for this edition, while it is made
+  const blindSwitch = !ed ? null : h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: asked === null ? !!(b && b.blind) : asked,   // the pages as they are, or as asked
+    disabled: building || !!S.engine || !!(j && j.locked) || null, onchange: (e) => makeBlind(e.target.checked) }), h("span", { class: "track" }), t("Blind edition"));   // a submitted edition stays as it went
   // a document the person made: their own file stands for the typeset resume, or the resume they wrote prints as written
   const ownChip = b && (b.notes || []).includes("own_file") ? h("span", { class: "chip", text: t("Your own file") })
     : ed && (ed.own || []).includes(lang) ? h("span", { class: "chip", text: t("As you wrote it") }) : null;
@@ -276,13 +283,14 @@ function viewDocuments(host) {                                                  
   fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
-      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
+      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
         why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null)),   // why export waits, right under it
     h("div", { class: "doctools" }, docTabs, modes, evsum, h("span", { class: "grow" }),   // what is shown; the inspector's key at the row's end where it is a drawer
       h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
   fill(host,
     counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
+    blindBand(b),                                                                   // a blind edition says what its pages are
     docBody(m, j));
   host.dataset.ready = "";                                                          // set again once the pages are drawn
 }
@@ -298,6 +306,8 @@ function docBody(m, j) {                                                        
   const area = top ? h("div", {}) : body;                                           // the slides go under it
   if (top) body.append(top, area);                                                  // both in place
   if (UI.mode === "typeset" || ownFileIn(edition(), UI.doc)) {                    // the PDF's own pages (a file the person made has only those)
+    const gone = blindLeft(UI.doc);                                                 // a document the blind edition left out
+    if (gone) return fill(area, h("div", { class: "empty glass" }, h("h3", { text: t("Not in the blind edition") }), h("p", { text: t(BLIND_NOTES[gone]) }))), body;
     if (!drawShots(UI.doc, area)) fill(area, h("div", { class: "empty glass" }, h("h3", { text: t("No PDF yet") }),
       h("p", { text: t("Make the PDFs to see the typeset pages. The live canvas shows the same document now.") }),
       S.engine ? band(S.engine) : null));
@@ -358,10 +368,41 @@ function selectNextBad() {                                                      
     : m && Object.keys(m.sentences).find((k) => m.sentences[k].state === "unsupported");  // the resume's first one
   if (sid) { select(sid); const el = document.querySelector(`[data-sid="${CSS.escape(sid)}"]`); if (el) el.scrollIntoView({ block: "center" }); }
 }
-async function makePdfs() {                                                         // the typeset PDFs of the job in view
+async function makePdfs(blind) {                                                   // the typeset PDFs of the job in view
   const ed = edition(); if (!ed) return;                                            // the job in view, else the general edition
   if (S.engine) { toast(errorInfo(S.engine).msg); return; }                         // the typesetting cannot run here
-  await act("/api/v1/jobs/build", { job: ed.id, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover && !!job() });  // started; a letter needs a job
+  const b = ed.builds && ed.builds[docLang()];                                      // the edition as last made
+  // a blind edition stays blind and an ordinary one ordinary, unless the switch says otherwise; before the first PDFs the server
+  // decides (a resume brought in as a blind edition is made blind)
+  const keep = blind === undefined ? (b ? !!b.blind : undefined) : blind;
+  await act("/api/v1/jobs/build", { job: ed.id, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover && !!job(), blind: keep });  // started; a letter needs a job
+}
+function makeBlind(on) {                                                            // the blind edition's switch: the PDFs again, with or without the bars
+  const ed = edition(); if (!ed) return;                                            // nothing to make
+  UI.blindAsk = { key: ed.id + "|" + docLang(), on };                               // the switch shows what was asked while the PDFs are made
+  UI.mode = "typeset";                                                              // the bars are on the typeset pages: show them
+  makePdfs(on);                                                                     // made again
+}
+// What a blind edition leaves out, said where the document would be (src/blind.js cannot cover a file the person made)
+const BLIND_NOTES = { blind_no_deck: "The portfolio you made is not in the blind edition: its pages cannot be covered.",
+  blind_no_cover: "The cover letter is not in the blind edition: it is written to one company by name.",
+  blind_own_file: "The blind edition's resume is typeset from your words: the file you brought in cannot be covered." };
+function blindLeft(doc) {                                                           // the note of a document the blind edition left out, or null
+  const ed = edition(), b = ed && ed.builds && ed.builds[docLang()];                // the edition as made
+  if (!b || !b.blind) return null;                                                  // an ordinary edition leaves nothing out
+  if (doc === "cover") return "blind_no_cover";                                     // a blind edition never has a letter
+  return doc === "deck" && (b.notes || []).includes("blind_no_deck") ? "blind_no_deck" : null;   // the deck, when it was the person's own
+}
+function blindBand(b) {                                                             // what a blind edition's pages are, above them
+  if (!b || !b.blind) return null;                                                  // an ordinary edition
+  const bl = S.blind || {}, typeset = UI.mode === "typeset";                        // the table in use; the view
+  const words = [typeset ? t("These are the blind edition's pages: what your table covers is under bars, and the first page carries the blind band.")
+    : t("The live canvas shows your words as they are. The blind edition's bars are on the typeset pages."),
+    !((bl.counts || {}).mask) ? t("Your table covers nothing yet. Add your own in the inspector's Style tab.") : "",   // an empty table: only the band and the label
+    (b.blind_table || "") !== (bl.stamp || "") ? t("Your table changed after these pages were made. Make the PDFs again.") : "",   // the bars are the older table's
+    ...(b.notes || []).filter((n) => BLIND_NOTES[n] && n !== "blind_no_cover").map((n) => t(BLIND_NOTES[n]))].filter(Boolean);   // what it left out (the letter is said on its own tab)
+  return h("div", { class: "band info", role: "status" }, h("p", { text: words.join(" ") }),
+    typeset ? null : h("button", { class: "btn small", onclick: () => { UI.mode = "typeset"; render(); }, text: t("Typeset PDF") }));
 }
 function ownFileIn(ed, doc = "resume") {                                           // the edition's resume (or letter) is the person's own file in this language
   const b = ed && ed.builds && ed.builds[docLang()];                                // the typeset edition

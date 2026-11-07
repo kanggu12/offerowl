@@ -136,6 +136,11 @@ async function save(doc, outPath, o = {}) {
       zip.file(f, splitFieldRuns(await zip.file(f).async("string")));
     }
   }
+  if (BL.on) {                                                                     // a blind edition: the footers and headers are covered too
+    for (const f of Object.keys(zip.files).filter(n => /^word\/(?:footer|header)\d*\.xml$/.test(n))) {   // the name in every footer, when the table covers it
+      zip.file(f, maskRuns(await zip.file(f).async("string")));
+    }
+  }
   let xml = await zip.file("word/document.xml").async("string");
   if (BL.on) xml = maskRuns(xml);
   xml = xml.replace(/<w:t( xml:space="preserve")?>([^<]*)<\/w:t>/g,

@@ -115,6 +115,7 @@ wherever `OFFEROWL_DATA_DIR` points):
 | `workspace/sources/` | The files you added, the fact candidates, what you kept or dropped, your edits and locked sentences |
 | `workspace/jobs/<job>/` | `posting.md`, the plan, the resume draft, the card and its reminders, each edition's PDFs and checks, the interview kit, the materials you brought in for its interview (`materials/`, each file as it came, with its hash in `index.json`), and frozen copies with hashes when you submit |
 | `workspace/out/interview/<job>/` | The question map, the drafted scripts and the practice sessions |
+| `workspace/blind.json` | Your own table for the blind edition, when you picked one (else `src/blind.json`, which covers nothing) |
 | `workspace/.history/` | The last 50 undo steps |
 | `logs/` | Each log capped in size, with one older file kept |
 | `settings.json` | The language, the theme and the agent |
@@ -185,6 +186,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1}` |
 | `/api/v1/state` | Everything the panel draws: settings, the agent card and the day's calls (`agent_calls`), materials, facts, details, problems, jobs with their fit summary and editions, the job in view, tasks, the finished runs (`runs`), undo, due reminders |
 | `/api/v1/agent?refresh=1` | The agent card, read again |
+| `/api/v1/blind` | `{table, own, counts, stamp}`: the blind edition's table as kept (your own, else the shipped one), whether it is yours, how many patterns `mask`, `mask_whole` and `leak` hold, and a short hash of yours (an edition made with another table is stale). The state carries the same summary as `blind` |
 | `/api/v1/profile` | `{profile, problems, schema}`: the profile built from the kept facts, what stops a resume, and its schema problems |
 | `/api/v1/facts` | Every fact with its state (kept, dropped, to confirm), its quote and the name of its file |
 | `/api/v1/documents/resume?lang=ko&theme=navy&job=<job>` | The resume as the canvas draws it (`documents/resume.schema.json`): blocks in print order, and per sentence its text, state (`ok`, `typed`, `edited`, `unsupported`), lock, issues and evidence (quote, where, file). With a job, its plan orders the skills and projects |
@@ -212,6 +214,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 |---|---|---|
 | `/api/v1/autopilot` | `{ids, paths, posting, url, theme, max_pages}` or `{again: job}` | `max_pages` is 1 to 7. One run from files to finished documents (task `autopilot`, apps/api/autopilot.py): the uploaded `ids` and the files under `paths`, read, kept, written, translated, typeset, and copied to the Desktop; with a posting, its job, the cover letter and ten interview scripts. A posting alone tailors the facts already kept. `again` makes one edition's PDFs once more; `job` makes the documents of a job already added. While a run goes, a new one waits for it (`queued: true`), and several that wait are merged (their files together, the newer posting). Answers the files found, those skipped and an estimate of calls and minutes. The finished run's `result` names the editions it made (`langs`), the files on the Desktop and `stopped` |
 | `/api/v1/style` | `{name, pack}` | A person's own style pack, checked, kept in the workspace's `style/` folder and chosen. Answers `{style}` |
+| `/api/v1/blind` | `{table}` or `{table: null}` | Replaces the blind edition's table with your own, kept as the workspace's `blind.json`, or takes it away (the shipped table applies again); one undo step. A table must be an object of at most 200,000 characters whose `mask`, `mask_whole` and `leak` hold at most 500 patterns of at most 300 characters, each compiling alike in Python and JavaScript and none matching empty text, with colours of six hex digits and short words for the band, the label and the contacts to unlink. Refused with `blind_table`, or `blind_pattern:<list>:<n>` for the first pattern that cannot be used. Answers `{blind}`, the summary |
 | `/api/v1/photo` | the picture's raw bytes (`application/octet-stream`, `X-File-Name`) | The resume's photo, a JPEG or a PNG by its bytes, kept as `profile/photo.jpg` or `.png` and put on the resume. `GET` answers the picture |
 | `/api/v1/photo/remove` | `{}` | The photo taken away (settings `{photo: false}` only takes it off the resume) |
 | `/api/v1/jobs/questions` | `{job, questions: [{text, limit, unit}]}` | A job's application questions in order (at most 12; `unit` is `chars` or `words`); an unchanged question keeps its answer |
@@ -240,14 +243,14 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/select` | `{job}` | The job in view |
 | `/api/v1/jobs/analyze` | `{job}` | Analyzes the posting again |
 | `/api/v1/jobs/tailor` | `{job, lang, theme, maxPages, cover, typeset}` | One action for all three documents (task `tailor:<job>`, with `parts`): the resume ordered for the job, the cover letter drafted from the same plan, the interview kit's question map, and with an agent a few scripts. `typeset` also makes the PDFs |
-| `/api/v1/jobs/build` | `{job, lang, theme, maxPages, cover}` | `maxPages` is 1 to 7. The typeset PDFs and their page pictures (task `build:<job>`; typeset with the renderer in use, [below](#the-renderer)) |
-| `/api/v1/jobs/export` | `{job, lang}` | Copies the PDFs to the Desktop (the Word and text files too with settings `export_extras`), each read back: its pages, and a title and an author of its own. Refused with `unsupported:<n>` while a sentence has no evidence, `checks_failed` when the build's checks found problems, `changed` when a PDF differs from the one checked, `copy_unreadable` when a copy does not read back |
+| `/api/v1/jobs/build` | `{job, lang, theme, maxPages, cover, blind}` | `maxPages` is 1 to 7. The typeset PDFs and their page pictures (task `build:<job>`; typeset with the renderer in use, [below](#the-renderer)). `blind: true` makes a blind edition ([docs/USAGE.md](USAGE.md#a-blind-edition)), `false` an ordinary one; without it the edition stays what it was last made as, or what a resume brought in as its own edition was made as (`form.blind`). A blind build gets its own environment (`OFFEROWL_BLIND`, `OFFEROWL_BLIND_LANG`, and the workspace's table staged under `output/_inputs` and named in `OFFEROWL_BLIND_TABLE`), never the server's; its `build.json` says `blind` and which table, and its notes say what it left out (`blind_own_file`, `blind_no_deck`, `blind_no_cover`) |
+| `/api/v1/jobs/export` | `{job, lang}` | Copies the PDFs to the Desktop (the Word and text files too with settings `export_extras`), each read back: its pages, and a title and an author of its own. Refused with `unsupported:<n>` while a sentence has no evidence, `checks_failed` when the build's checks found problems, `changed` when a PDF differs from the one checked, `copy_unreadable` when a copy does not read back. A blind edition's PDFs are read first, with the table as it is now: `blind_leak:<n>` when n of its `leak` and `mask` patterns match their text, a title or author of any revision, an outline entry or a link's address, `blind_unread` when their text cannot be read. Its files are named with "블라인드" or "Blind", without a name the table covers |
 | `/api/v1/jobs/write` | `{job, lang}` | Starts task `write:<job>`: the agent writes the resume's sentences from the evidence, for the job's posting, or for no job with `-general`. Every sentence cites its evidence, and locked sentences keep their words |
 | `/api/v1/workspace/restore` | the backup as the raw body, sent like a material | A backup in the workspace's place, refused while a task runs. The workspace as it was stays in a folder beside it, named in `kept` |
 | `/api/v1/jobs/figures` | `{job, lang}` | Starts task `figures:<job>`: the agent draws figures for each printed project from its evidence. Every number and name is checked, and a figure that fails twice is left out. Refused with `needs_draft` before the resume is written |
 | `/api/v1/jobs/lock` | `{job, lang}` | Freezes what was submitted: exact copies and their hashes. Refused like the export |
 | `/api/v1/jobs/remove` | `{job}` | Takes the job off the board (undoable) |
-| `/api/v1/jobs/own` | `{job, profile, langs, name, form}` | A resume the person already wrote for this job (or a named edition), brought in whole as its own edition: `profile` in the profile format, `langs` its languages, `form` its layout choices per language. A second one replaces the first. Returns `{facts}` |
+| `/api/v1/jobs/own` | `{job, profile, langs, name, form}` | A resume the person already wrote for this job (or a named edition), brought in whole as its own edition: `profile` in the profile format, `langs` its languages, `form` its layout choices per language (`blind: true` among them makes it a blind edition until the switch says otherwise). A second one replaces the first. Returns `{facts}` |
 | `/api/v1/editions` | `{name}` | A named general edition: no posting, never on the board, listed in the state's `editions`. Returns `{job}`, its id, which the other job routes take |
 | `/api/v1/jobs/own-file?job=&lang=&kind=` | the file as the raw body, sent like a material | A document the person made for this edition: `kind` is `resume` or `cover` (PDF or Word) or `deck` (PDF). Making the PDFs uses it in place of the typeset one |
 | `/api/v1/jobs/sent-file?job=&lang=&kind=` | the file as the raw body, sent like a material | A file that went out with this application (PDF, Word or slides), kept byte for byte as its submitted copy; the job counts as submitted |
@@ -407,6 +410,12 @@ version is read from the folder named after it next to the program.
 
 `render/run.sh` hands `OFFEROWL_RENDERER` to the scripts in the container too; there `html` prints with the container's
 Chromium.
+
+A blind edition's three switches go the same way, per build: `OFFEROWL_BLIND=1`, `OFFEROWL_BLIND_LANG` (`ko` or `en`) and
+`OFFEROWL_BLIND_TABLE`, a table inside the repository (the panel stages the workspace's `blind.json` under `output/_inputs` and takes
+it away after the build). `src/blind.js` reads them for the Word file and the deck, `src/blind.py` for the figures, the page-one band
+and the document check. With the html renderer they reach the same scripts on the PC, through the environment the build is given,
+and the browser draws a bar's horizontal scale (`w:w`, written only on the bars) and the band anchored to the page as LibreOffice does.
 
 ### The parity gate
 

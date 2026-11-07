@@ -6,7 +6,7 @@ dark, Korean and English, and kept as a screenshot.
 
     python3 tests/app/walk.py --out DIR [--render] [--keep] [--only STATE,...] [--guide DIR]
 
---guide DIR also keeps the user guide's screenshots (docs/assets/guide-*.png, the README's first picture among them), in
+--guide DIR also keeps the user guide's screenshots (docs/assets/guide-*.png), in
 Korean at 1600 x 1000, from the states named in GUIDE.
 
 The panel runs on a free port with a workspace of its own in a temporary folder, a fake home whose `claude` is the
@@ -50,7 +50,7 @@ GUIDE = {"make_start": [("guide-make", (1600, 1000), ("light", "dark"), None), (
          "make_running": [("guide-make-run", (1600, 1000), ("light", "dark"), None)],
          "profile_facts": [("guide-profile", (1600, 1000), ("light", "dark"), None)],
          "jobs_fit": [("guide-job-fit", (1600, 1000), ("light", "dark"), None)],
-         "evidence_selected": [("guide-documents", (1600, 1000), ("light", "dark"), None)],   # also the README's first picture
+         "evidence_selected": [("guide-documents", (1600, 1000), ("light", "dark"), None)],   # the documents with a sentence's evidence
          "inspector_theme": [("guide-inspector-theme", (1600, 1000), ("light", "dark"), None)],
          "interview_board": [("guide-interview-board", (1600, 1000), ("light", "dark"), None)],
          "tracker_board": [("guide-tracker", (1600, 1000), ("light", "dark"), None)],
@@ -340,6 +340,9 @@ def main() -> int:  # 0 only when nothing was found
             page.evaluate("go('documents'); UI.tab = 'fit'; render()"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")
             w.shoot("inspector_fit", drawer=True)  # the fit to the job in view
             page.evaluate("UI.tab = 'style'; render()"); w.shoot("inspector_style", drawer=True)  # style
+            w.api("/api/v1/blind", {"table": {"mask": ["알파페이", "베타커머스", r"seoyun@example\.com", "010-0000-0000", r"github\.com/example-seoyun"],  # a fictional table
+                                              "mask_whole": [r"seoyun@example\.com", "010-0000-0000", r"github\.com/example-seoyun"], "leak": ["감마클라우드"]}})
+            page.evaluate("UI.tab = 'style'; render()"); w.settle(); w.shoot("inspector_blind_table", drawer=True)  # the blind edition's table, the person's own
             page.evaluate("UI.tab = 'theme'; UI.theme = 'teal'; render()"); w.settle(800); w.shoot("inspector_theme", drawer=True)  # theme, teal on the page
             page.evaluate("UI.theme = 'navy'; UI.tab = 'history'; render()"); w.settle(800); w.shoot("inspector_history", drawer=True)  # the history
             page.evaluate("UI.tab = 'evidence'; UI.menu = true; render()"); w.shoot("menu_open")  # the settings menu
@@ -351,6 +354,15 @@ def main() -> int:  # 0 only when nothing was found
                 w.wait("S.tasks['build:' + S.job] && S.tasks['build:' + S.job].state !== 'running'", 900)  # typesetting takes minutes
                 page.evaluate("UI.mode = 'typeset'; render()"); w.settle(1200)  # the typeset pages
                 w.shoot("documents_typeset")  # the PDF's own pages
+                page.evaluate("makeBlind(true)"); w.settle()  # the blind edition's switch
+                w.wait("S.tasks['build:' + S.job] && S.tasks['build:' + S.job].state !== 'running'", 900)  # made again with the bars
+                w.settle(1200)  # its pages
+                w.shoot("documents_blind")  # the typeset pages with their bars and band, and what they are
+                page.evaluate("UI.mode = 'live'; render()"); w.settle(800)  # the live canvas of a blind edition
+                w.shoot("documents_blind_live")  # the words as they are, and where the bars are
+                page.evaluate("makeBlind(false)"); w.settle()  # back to the ordinary edition
+                w.wait("S.tasks['build:' + S.job] && S.tasks['build:' + S.job].state !== 'running'", 900)  # made again without the bars
+                page.evaluate("UI.mode = 'live'; render()"); w.settle()  # the live canvas, as the rest of the walk expects
 
             # ---- the agent on: the stand-in reads notes; the card shows the fictional account
             w.api("/api/v1/settings", {"agent": "on"})  # on, as the switch does

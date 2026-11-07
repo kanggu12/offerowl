@@ -308,6 +308,15 @@
     });
     g.remove();
     sheets.forEach(sh => document.body.appendChild(sh));
+    // A picture anchored to the page (the blind edition's band across the top of page one, layout.js) is placed from its sheet's
+    // corner, as LibreOffice places it; floats() could only place it from its paragraph, before the pages existed
+    document.querySelectorAll(".sheet img.flt").forEach(img => {
+      if (img.dataset.rh !== "page" && img.dataset.rv !== "page") return;   // a picture anchored to its column and paragraph stays
+      const sr = img.closest(".sheet").getBoundingClientRect(), p = img.closest(".p");   // the sheet, and the paragraph the picture hangs from
+      const pr = p.getBoundingClientRect(), cs = getComputedStyle(p);       // where the paragraph's box starts, inside its border
+      if (img.dataset.rh === "page") img.style.left = (parseFloat(img.dataset.x) - px2pt(pr.left + parseFloat(cs.borderLeftWidth) - sr.left)) + "pt";
+      if (img.dataset.rv === "page") img.style.top = (parseFloat(img.dataset.y) - px2pt(pr.top + parseFloat(cs.borderTopWidth) - sr.top)) + "pt";
+    });
     // Footers sit at the footer distance from the bottom edge, growing upwards (Word's rule, which LibreOffice imports).
     document.querySelectorAll(".sheet > .ftr").forEach(f => {
       lineHeights(f); tabs(f);

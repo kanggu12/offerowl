@@ -268,6 +268,14 @@ $("stylepick").addEventListener("change", async (e) => {                        
   const r = await act("/api/v1/style", { name: f.name.replace(/\.json$/i, ""), pack });   // checked and kept, then in use
   if (r) toast(t("The rules {name} are in use.", { name: r.style }));
 });
+$("blindpick").addEventListener("change", async (e) => {                         // a person's own table for the blind edition
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one file
+  let table = null;                                                                 // its patterns
+  try { table = JSON.parse((await f.text()).replace(/^\uFEFF/, "")); } catch (_) { /* not JSON */ }   // a byte-order mark from a Windows editor is not part of it
+  if (!table || typeof table !== "object" || Array.isArray(table)) { toast(t("That file is not a mask table.")); return; }
+  const r = await act("/api/v1/blind", { table });                                  // checked on the server, then kept in the workspace
+  if (r && r.blind) toast(tn(r.blind.counts.mask, "Your table is in use: {n} pattern to cover.", "Your table is in use: {n} patterns to cover."));
+});
 $("folderpick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // a picked folder, every file in it
 window.addEventListener("resize", debounce(redrawAll, 200));                       // the pages are laid out for the new width
 PHONE.addEventListener?.("change", () => { $("canvas")._key = null; render(); });  // the phone layout turned on or off

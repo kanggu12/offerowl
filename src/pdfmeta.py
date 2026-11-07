@@ -78,6 +78,30 @@ def _object(raw: bytes, num: int, gen: int) -> bytes | None:
     return found[-1].group(1) if found else None
 
 
+STRINGS = re.compile(rb"/(?:Title|Author|Subject|Keywords|URI)\s*([(<])(?!<)")  # a text string under one of these keys (not a dictionary)
+
+
+def strings(pdf) -> list:
+    """Every text string under /Title, /Author, /Subject, /Keywords and /URI in the file's bytes: the information dictionary
+    of every revision (an update leaves the older one in the file), the outline's entries and the links' addresses. What a
+    blind edition's check reads besides the text layer. Strings inside compressed object streams are not read; Offerowl's
+    printers write none."""
+    raw = pathlib.Path(pdf).read_bytes()  # the file
+    out = []  # the strings found
+    for m in STRINGS.finditer(raw):  # each keyed string, in the file's order
+        i = m.start(1)  # where it starts
+        if raw[i:i + 1] == b"(":  # a literal string
+            out.append(_text(_literal(raw, i)[0]))
+            continue
+        end = raw.find(b">", i)  # a hex string ends at the first >
+        hexs = re.sub(rb"\s", b"", raw[i + 1:end]) if end > i else b""  # its digits
+        try:
+            out.append(_text(bytes.fromhex((hexs + b"0" * (len(hexs) % 2)).decode("ascii"))))
+        except ValueError:  # not a hex string after all
+            continue
+    return out
+
+
 def pages(pdf) -> int:
     """The page count from the page tree (the largest /Count of a /Pages node), 0 when there is none."""
     raw = pathlib.Path(pdf).read_bytes()  # the file

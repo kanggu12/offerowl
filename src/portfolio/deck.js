@@ -35,7 +35,12 @@ function maskSvg(svg) {
     return `<text${attrs}>${body}</text>`;
   });
 }
+// A link whose address the table covers loses its address (a mail link would carry the covered value into the PDF's link);
+// the element stays an <a>, so the contact rows keep their look
+const unhtml = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const unlink = html => html.replace(/<a href="([^"]*)"/g, (all, href) => BL.hit(unhtml(href)) ? "<a" : all);
 function blindHtml(html) {
+  html = unlink(html);                                                              // the addresses first: the text below is covered next
   const repl = s => s.replace(/(^|>)([^<]+)/g, (m, a, t) => a + maskHtmlText(t));
   let out = "", depth = 0, start = 0, m;
   const re = /<svg\b|<\/svg>/g;
@@ -239,15 +244,17 @@ class Deck {
     let body = this.slides.map((s, i) =>
       `<section class="slide${s.meta.cls ? " " + s.meta.cls : ""}" data-company="${esc(s.meta.company || "")}" data-part="${esc(s.meta.part || "")}" ` +
       `data-kind="${esc(s.meta.kind || "")}">` +
-      s.html + (s.meta.rail || "") + (s.meta.nofoot ? "" : `<div class="foot"><span>${esc(this.footer)}${BL.on ? `<b class="bv">${BL.T.footer[this.lang === "en" ? "en" : "ko"]}</b>` : ""}${s.meta.footnote ? "   " + esc(s.meta.footnote) : ""}</span>` +
+      s.html + (s.meta.rail || "") + (s.meta.nofoot ? "" : `<div class="foot"><span>${esc(this.footer)}${BL.on ? `<b class="bv">${esc(BL.T.footer[this.lang === "en" ? "en" : "ko"])}</b>` : ""}${s.meta.footnote ? "   " + esc(s.meta.footnote) : ""}</span>` +
         `<span class="n">${i + 1} / ${n}</span></div>`) +
       `</section>`).join("\n");
     // The blind edition (OFFEROWL_BLIND=1) masks matching text run by run (src/blind.json: customer names and the like). Attributes
-    // inside tags (picture paths, links) are left alone.
+    // inside tags are left alone (picture paths), except a link's address that the table covers, which goes.
     if (BL.on) body = blindHtml(body);
     const tones = themeMap(this.theme);              // another colour set's tones for what is drawn in the navy family
     if (tones) body = body.replace(/#[0-9a-fA-F]{6}\b/g, m => tones[m.toUpperCase()] || m);   // every colour in the slides, by its value
-    const html = `<!doctype html><html lang="${this.lang}"><head><meta charset="utf-8"><title>${esc(this.title)}</title>` +
+    // The page's title is the PDF's title: a blind edition's leaves out what the table covers and says it is the blind edition
+    const title = BL.on ? BL.title(this.title, this.lang === "en" ? "en" : "ko") : this.title;
+    const html = `<!doctype html><html lang="${this.lang}"><head><meta charset="utf-8"><title>${esc(title)}</title>` +
       `<style>${css}</style><script>if (location.search.indexOf("prose") >= 0) document.documentElement.classList.add("prose-only")</script>` +
       `</head><body>${body}<pre id="probe-out"></pre><script>window.GLYPHS = ${JSON.stringify(glyphsOf(body))};</script>${BL.on ? `<script>${BLIND_JS}</script>` : ""}<script>${PROBE}</script></body></html>`;
     fs.mkdirSync(path.dirname(outPath), { recursive: true });

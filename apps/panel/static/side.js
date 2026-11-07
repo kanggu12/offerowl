@@ -121,7 +121,16 @@ function inspStyle() {                                                          
       h("button", { "aria-pressed": rulesNow === k ? "true" : "false", onclick: () => act("/api/v1/settings", { style: k }), text: w }))),
     h("button", { class: "btn small", onclick: () => $("stylepick").click() }, icon("upload"), t("Add your own rules")),   // a JSON file of rules
     h("p", { class: "hint", text: t("Your rules come first in every draft and every check: words to avoid, numbers or none, how long each part is.") }));
-  return [rules, seg("Document language", "docLang", "offerowl-doclang", [["ko", "Korean"], ["en", "English"]]),
+  const bl = S.blind || {}, bc = bl.counts || {};                                   // the blind edition's table in use, and its lists' sizes
+  const blind = h("div", { class: "ins-sec" }, h("h3", { text: t("Blind edition") }),   // what a blind edition covers with bars
+    h("dl", { class: "kv" }, h("dt", { text: t("Table") }), h("dd", { text: bl.own ? t("Your own") : t("Offerowl's own, which covers nothing") }),
+      h("dt", { text: t("Covered") }), h("dd", { text: tn(bc.mask || 0, "{n} pattern", "{n} patterns") }),   // names, contacts and figures under bars
+      h("dt", { text: t("Covered whole") }), h("dd", { text: tn(bc.mask_whole || 0, "{n} pattern", "{n} patterns") }),   // values under one bar with their spaces
+      h("dt", { text: t("Never shown") }), h("dd", { text: tn(bc.leak || 0, "{n} word", "{n} words") })),   // words the export refuses to let through, matched as written
+    h("button", { class: "btn small", onclick: () => $("blindpick").click() }, icon("upload"), t("Use your own table")),   // a JSON file of patterns
+    bl.own ? h("button", { class: "btn small", onclick: () => act("/api/v1/blind", { table: null }, t("Offerowl's own table is in use again.")), text: t("Use Offerowl's own") }) : null,   // back to the shipped one
+    h("p", { class: "hint", text: t("The names, contacts and figures a blind edition covers with bars, as patterns in a JSON file. It is kept in your workspace on this PC.") }));
+  return [rules, blind, seg("Document language", "docLang", "offerowl-doclang", [["ko", "Korean"], ["en", "English"]]),
     seg("Pages at most", "maxPages", "offerowl-maxpages", [[2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"], [6, "6 pages"], [7, "7 pages"]]),   // a long career's description runs to six, in English to seven
     h("div", { class: "ins-sec" }, h("h3", { text: t("Tailoring makes") }),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: UI.cover, onchange: (e) => setDoc("cover", e.target.checked, "offerowl-cover") }), h("span", { class: "track" }), t("The cover letter")),
@@ -162,6 +171,6 @@ function undoLabel(l) {                                                         
     undo_typed: "Added {title}", undo_details: "Typed in your details", undo_remove_material: "Removed a file", undo_add_material: "Added files",
     undo_add_job: "Added the job {company}", undo_add_edition: "Added the edition {company}", undo_analysis: "Ordered the resume for a job", undo_draft: "Wrote the resume", undo_figures: "Drew the deck's figures", undo_board: "Changed the card of {company}", undo_lock: "Locked the submitted copies",
     undo_sentence: "Changed a sentence", undo_lock_sentence: "Locked a sentence", undo_unlock_sentence: "Unlocked a sentence", undo_reminder: "Changed a reminder of {company}",
-    undo_remove_job_material: "Removed {title}" };
+    undo_remove_job_material: "Removed {title}", undo_blind: "Changed the blind edition's table" };
   return t(L[(l || {}).code] || "A change", { title: (l || {}).title || "", n: (l || {}).n || 0, company: (l || {}).company || "" });  // with its names
 }

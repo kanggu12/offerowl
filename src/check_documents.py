@@ -9,6 +9,8 @@ here, so only checks that fit everyone are kept.
   deck: page count = slide count, 16:9 page size, defects the browser measured (element outside the slide, text
         overflowing its box, footer intrusion, overlapping text and box overflow inside figures)
   style: banned characters and patterns of the style pack set in the config (src/style/<name>.json). The default pack is empty
+  blind: in a blind edition (OFFEROWL_BLIND=1, the table src/blind.py reads) a company or a project counts as listed when the
+         words its bars leave are there: a covered name is a bar in the text layer (square glyphs), never its words
 
   python3 src/check_documents.py <profile.json> <resume.pdf> [deck.pdf] [--style name] [--max-pages N]
 """
@@ -18,11 +20,13 @@ import re  # text search
 import sys  # command-line arguments
 import tempfile  # page images
 
+import blind  # the blind edition's table: what its bars cover
 import check_render as CR  # footer clearance, numbers split from their units (layout checks shared with the other paths)
 import llm  # the message helper and the language setting
 import pdftools as P  # the PDF's text, size and page pictures, with poppler or PDFium
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
+BT = blind.load() if blind.on() else None  # the table of the blind edition being checked, None for an ordinary one
 LAST_FILL_MIN = 0.15  # minimum share of the body area that text should fill on the last page; below it a few lines spilled onto an almost empty page
 MSG = {  # what this check prints, in both languages with the same keys
     "en": {
@@ -80,6 +84,14 @@ def flat(s: str) -> str:
     return re.sub(r"\s+|==", "", s or "")
 
 
+def shown(name: str) -> str:
+    """What a blind edition prints of a name: the characters its table leaves uncovered (the bars stand for the rest). The name
+    itself in an ordinary edition"""
+    if BT is None:  # nothing is covered
+        return name
+    return "".join(c for c, f in zip(name, blind.flags(name, BT)) if not f)  # the uncovered characters
+
+
 def last_fill(pdf: str) -> float:
     """Share of the page height between the top margin and the last line of ink on the last page (the footer line is left out)"""
     from PIL import Image  # available both in the container and on the host
@@ -118,11 +130,12 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
     text = P.text(pdf)
     if not text.strip():
         return [t("no_text")]
-    bad, ft = [], flat(text)
+    # the text to look in: a blind edition's bars (square glyphs) leave the words beside them, so they are taken out first
+    bad, ft = [], flat(text.replace("■", "") if BT is not None else text)
     hangul = len(re.findall(r"[가-힣]", text))  # the edition's language, read from the page: a Korean edition is mostly Hangul
     edition = "ko" if hangul > 0.2 * max(1, len(re.findall(r"[A-Za-z가-힣]", text))) else "en"
     for r in prof.get("roles", []):  # every company and project must appear (nothing may be dropped silently)
-        if r.get("org") and flat(r["org"]) not in ft:
+        if r.get("org") and flat(shown(r["org"])) not in ft:  # a blind edition's covered name is its bar
             bad.append(t("no_role", name=r["org"]))
         for p in r.get("projects", []):
             if p.get("resume") is False:  # a draft left it off the resume on purpose
@@ -131,7 +144,7 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
                 continue
             title = p.get("title")  # a text, or one per language in a drafted profile
             names = [x for x in title.values() if isinstance(x, str)] if isinstance(title, dict) else [title or ""]  # every spelling it has
-            if not any(flat(x) in ft for x in names):  # the edition prints one of them
+            if not any(flat(shown(x)) in ft for x in names):  # the edition prints one of them (a blind one, what its bars leave)
                 bad.append(t("no_project", name=names[0] if names else ""))
     if edition == "en":  # an English edition prints no Korean but the person's own name
         own = {re.sub(r"\s+", "", w) for v in _texts((prof.get("person") or {}).get("name")) for w in re.findall(r"[가-힣][가-힣\s]*", v)}  # the name in Hangul, syllables joined

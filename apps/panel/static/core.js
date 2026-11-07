@@ -214,6 +214,8 @@ function errorInfo(code, ctx = {}) {                                            
     regen_rejected: { msg: t("The agent's new words said something the evidence does not, so they were not used."), fix: t("Try again"), go: ctx.retry },
     no_evidence: { msg: t("There is no evidence to write from."), fix: null },
     build_failed: { msg: t("The documents could not be made.") + (ctx.detail ? " " + ctx.detail : ""), fix: t("Try again"), go: ctx.retry },
+    blind_table: { msg: t("Your table for the blind edition cannot be read. Pick it again in the inspector's Style tab."), fix: t("Open the Style tab"),   // a table changed by hand since it was kept
+      go: () => { UI.tab = "style"; UI.drawer = true; render(); } },
     setup_failed: { msg: t("The typesetting tools could not be installed."), fix: t("Try again"), go: () => act("/api/v1/engine/setup", {}) },
     unexpected: { msg: t("Something went wrong on this PC's side. It is written in the log."), fix: t("Try again"), go: ctx.retry },
   };
@@ -222,6 +224,9 @@ function errorInfo(code, ctx = {}) {                                            
 function errorText(e) {                                                             // a refused request as one sentence
   const what = (e.info && e.info.what) || e.message || "";                          // the server's own word
   if (/^unsupported:(\d+)/.test(what)) return tn(what.split(":")[1], "{n} sentence has no evidence. Fix it before exporting.", "{n} sentences have no evidence. Fix them before exporting.");
+  if (/^blind_leak:(\d+)/.test(what)) return tn(what.split(":")[1], "{n} pattern of your table still shows in the blind edition, so nothing was exported. Add it to what the table covers and make the PDFs again.",   // a covered name in a PDF's text, title or link
+    "{n} patterns of your table still show in the blind edition, so nothing was exported. Add them to what the table covers and make the PDFs again.");
+  if (/^blind_pattern:\w+:\d+$/.test(what)) { const [, list, n] = what.split(":"); return t("Pattern {n} of {list} in that table cannot be used. Fix it and pick the file again.", { n, list }); }   // the first pattern Python or JavaScript would read otherwise
   const words = { posting: t("Paste the whole posting: it is too short to read."), bad_link: t("That link cannot be read. Paste the posting's text instead."),
     unreachable: t("The page did not answer. Paste the posting's text instead."), not_text: t("That link is not a web page. Paste the posting's text instead."),
     empty: t("That page has no text Offerowl can read. Paste the posting's text instead."), too_large: t("That page is too large. Paste the posting's text instead."),
@@ -231,7 +236,8 @@ function errorText(e) {                                                         
     questions: t("Write the question first."), no_questions: t("No question was found in it. Paste the form's questions as they appear."), question: t("That question changed. Open the job again."),
     checks_failed: t("These documents did not pass their checks, so they stay here. The inspector's Problems tab says what to fix."),
     changed: t("The PDFs changed after they were checked. Make the PDFs again."), copy_unreadable: t("The copy on the Desktop did not read back, so it was taken away. Try again."),
-    material_changed: t("This file changed after you added it, so no copy was made."), material: t("That file is no longer in the list. Open the job again.") };
+    material_changed: t("This file changed after you added it, so no copy was made."), material: t("That file is no longer in the list. Open the job again."),
+    blind_table: t("That file is not a mask table."), blind_unread: t("The blind edition's text could not be read, so nothing was exported. Make the PDFs again.") };
   return words[what] || errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;  // a known refusal, else the general words
 }
 

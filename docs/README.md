@@ -154,6 +154,12 @@ inspector lists the document's sources with how many sentences rest on each. A r
 
 A sentence with no evidence has a red wave under it. **Show the first one** takes you there, and the export waits until it is fixed.
 
+**Blind edition**, beside **Make PDFs**, makes the edition in view again with the names you choose (your own, the companies,
+the customers) under bars of their own width, for a job site that asks for an anonymous resume. Your list of names goes in
+under **Style**, from a file ([the table's form](USAGE.md#a-blind-edition)). What no bar can cover stays out and the page says
+so: a portfolio file you made, the cover letter and the photo. Before the PDFs go to your Desktop they are read again, and a
+covered name that still shows anywhere in them, in the text, the title or a link, stops the export.
+
 The inspector, which only Documents has, also holds **Fit** for the job in view, **Style** for your writing rules, the language, the page limit (two to seven pages) and what tailoring makes,
 **Theme** for the resume's form, the deck's look, their colour and the app's look, and **History**, where a click takes back that change and everything after it.
 

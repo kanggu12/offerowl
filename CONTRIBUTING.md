@@ -89,9 +89,9 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | Drafting, claim strength, style packs, JSON Resume | `python3 -m unittest discover -s tests/write` | seconds |
 | The cover letter | `python3 -m unittest discover -s tests/cover` | seconds |
 | The interview kit | `python3 -m unittest discover -s tests/interview` | seconds |
-| The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py` | seconds |
+| The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_blind.py` | seconds |
 | How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` | minutes |
-| The renderer, or how a PDF is read | `python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py` | seconds |
+| The renderer, or how a PDF is read | `python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py tests/render/test_blind_figures.py` | seconds |
 | Resume parts, the full example | `python3 tests/parts/run.py` | minutes |
 | The deck and its figures | `python3 tests/deck/run.py` | minutes |
 | The app, an image, the chart, the package | `python3 -m unittest discover -s tests/packaging` | under a minute |
@@ -304,9 +304,9 @@ The pictures look like the documents Offerowl makes.
 
 ### Where they go
 
-- **README:** the lockup and the three badges; the documents view with a sentence's evidence (`guide-documents`); `gallery.png`
-  under "What you get back"; `diagram-sentence` and `chart-factcheck` under "Every sentence keeps its source"; the kit's
-  search view under "The interview scripts". The comparison is a table.
+- **README:** the lockup, the three badges and `diagram-sentence` under "How it works". A picture of what the documents
+  look like says nothing the words do not; the README shows how a sentence is made.
+- **[docs/WRITING.md](docs/WRITING.md):** `chart-factcheck` under "The checks".
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):** `diagram-pieces`, `diagram-sentence`, `diagram-modules` and `diagram-ways`.
 - **[docs/INSTALL.md](docs/INSTALL.md):** `diagram-ways`. **[docs/INTERVIEW.md](docs/INTERVIEW.md):** `diagram-interview` and the search view.
 - **User guide:** a screenshot of each view.

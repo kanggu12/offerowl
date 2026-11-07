@@ -35,6 +35,12 @@ cover letter and an interview kit from them.
   when none is read; answered from the facts that speak to each one, checked, edited in place, copied or saved as one text file, and
   answered by a run for the job.
 - **Your own rules:** a style pack added and chosen in the panel, used by every draft, rewrite, answer and check.
+- **Blind editions:** a switch in Documents makes any edition again with the names you choose under red bars of their own width (your
+  contacts, client companies, scale figures), a red band on page one and a label in every footer, in the resume, the deck Offerowl
+  draws, the timeline and the hierarchy figure, and the PDFs' titles. Your table of names is picked in the inspector, checked so each
+  pattern reads the same in Python and JavaScript, and kept in your workspace; each build gets its own switches. What no bar can cover
+  stays out (your own files, the cover letter, the plain words), and the export reads the PDFs first and refuses them while a covered
+  name shows. The files are named with the word for blind.
 - **Interview materials:** an application's Interview tab keeps what was prepared for it with other tools (explainer decks and
   their PDFs, study notes, company briefs, form answers, live-coding solutions, pictures), dropped or chosen and kept byte for byte:
   each listed with its kind, size and day, previewed (the pages of a PDF, a deck or a Word file, a note's headings, lists and code, a

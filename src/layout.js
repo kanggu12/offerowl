@@ -484,9 +484,9 @@ function fquote(head, text) {
 const PHOTO_W = 1215, PHOTO_H = 1620;
 function fheader(name, en, tag, contacts, photo) {
   // In the blind edition the contact lines stay in place and only the value is covered by a single bar (save.js,
-  // mask_whole in blind.json). A value that would survive inside a link, such as a mail link, is unlinked
-  // (contacts_unlink).
-  if (BL.on) contacts = contacts.map(c => BL.T.contacts_unlink.includes(c[0]) ? [c[0], c[1]] : c);
+  // mask_whole in blind.json). A value that would survive inside a link, such as a mail link, is unlinked: the labels in
+  // contacts_unlink, and any contact whose value or address the table covers (the bar hides the words, not the link).
+  if (BL.on) contacts = contacts.map(c => BL.T.contacts_unlink.includes(c[0]) || BL.hit(c[1]) || BL.hit(c[2]) ? [c[0], c[1]] : c);
   const NB = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
   const pic = photo && !BL.on ? photo : null;
   // photo.w (in pt) sets the width of the photo cell; PHOTO_W applies when it is absent
@@ -544,8 +544,11 @@ function fheader(name, en, tag, contacts, photo) {
   // It fits inside the top margin (17pt), so the body layout does not move. It hangs from a paragraph 1pt high.
   const dir = __dirname + "/../output/_fig";
   fs.mkdirSync(dir, { recursive: true });
-  const out = dir + "/blind_banner_" + BL.lang + ".png", PAGE_W = 11906 / 20, BAND_H = 14.5;
   const [label, note] = BL.T.banner[BL.lang];
+  // One picture per wording and colour: two editions made with different tables (two panels can share this folder) never take
+  // each other's band, and the same band is drawn over itself
+  const key = require("crypto").createHash("sha1").update([label, note, BL.T.mark_fill].join("|")).digest("hex").slice(0, 10);
+  const out = dir + "/blind_banner_" + BL.lang + "_" + key + ".png", PAGE_W = 11906 / 20, BAND_H = 14.5;
   execFileSync("python3", [__dirname + "/blind_banner.py", out, String(PAGE_W), String(BAND_H), label, note]);
   const emu = pt => Math.round(pt * 12700);
   const band = new ImageRun({ type: "png", data: fs.readFileSync(out), transformation: { width: PAGE_W * 4 / 3, height: BAND_H * 4 / 3 },
@@ -636,7 +639,12 @@ function setFooterLabel(t) { FOOTER_LABEL = t; }
 let FOOTER_NAME = null;
 function setFooterName(name, sub) { FOOTER_NAME = name ? { name, sub } : null; }
 let DOC_META = {};                                                              // the file's own title and author, as Word and the PDF show them
-function setDocMeta(meta) { DOC_META = meta || {}; }                            // set by each form before it renders
+// set by each form before it renders. A blind edition's title and author leave out what the table covers (a bar cannot
+// stand in a file's properties), and the title says it is the blind edition; src/resume.py stamp_meta writes the PDF's the same way
+function setDocMeta(meta) {
+  DOC_META = meta || {};                                                         // as the form gives it
+  if (BL.on) DOC_META = { title: BL.title(DOC_META.title || ""), author: BL.plain(DOC_META.author || "") || BL.T.footer[BL.lang] };   // nothing covered in the Word file's properties
+}
 function render(ch, outPath) {
   // When OFFEROWL_OUT is set, the output goes to that directory. A check script uses it to build the otherwise unused
   // build scripts into a throwaway folder, so drift in the layout API shows up. Scripts that nobody runs rot silently

@@ -74,6 +74,16 @@ class ConverterTest(unittest.TestCase):
         self.assertIn('data-lh="%g"' % (13.2 * k), html)  # 264 twips are 13.2pt, at the layout scale
         self.assertIn('data-lr="exact"', html)
 
+    def test_a_widened_bar_takes_the_width_libreoffice_gives_it(self):
+        # the blind edition's bar (src/save.js): one square glyph at a horizontal scale, on its mask colour; the extra advance of
+        # the square at that scale is added after it, so the run's background spans the scaled width
+        bar = ('<w:p><w:r><w:rPr><w:color w:val="8B1A1A"/><w:w w:val="300"/><w:sz w:val="18"/><w:shd w:val="clear" w:color="auto" '
+               'w:fill="8B1A1A"/></w:rPr><w:t xml:space="preserve">■</w:t></w:r></w:p>')
+        html = self.page(bar)
+        want = docx2html.fmt((3 - 1) * docx2html.BAR_EM["regular"] * 9)  # two more squares' advance at 9pt
+        self.assertIn("background:#8B1A1A;letter-spacing:" + want, html)
+        self.assertNotIn("letter-spacing", self.page(para("가나다")))  # a run with no scale keeps its glyphs as drawn
+
     def test_no_line_attribute_is_single_spacing(self):
         html = self.page(para("가나다"))
         self.assertIn('data-lr="auto"', html)

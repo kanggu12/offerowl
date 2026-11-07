@@ -237,8 +237,9 @@ def ledger_for_resume(prof: dict, style: dict, compact: int = 0, drop: int = 0) 
     return {**prof, "sections": out} if prof.get("sections") else prof
 
 
-# The layout choices an application's own edition may carry (app.own_edition, resume_form.js reads them under these names)
-OWN_FORM_KEYS = ("competencyFigure", "footerLabel", "skillsFocus", "skillsStrong", "skillsHighlight", "photo", "plain", "titleView")
+# The layout choices an application's own edition may carry (app.own_edition, resume_form.js reads them under these names);
+# blind: the edition is made as a blind edition (Tasks.blind_choice), so one brought in blind stays blind
+OWN_FORM_KEYS = ("competencyFigure", "footerLabel", "skillsFocus", "skillsStrong", "skillsHighlight", "photo", "plain", "titleView", "blind")
 
 class Tasks:
     """Every long task of one panel. state() is what the panel shows."""
@@ -628,9 +629,90 @@ class Tasks:
         ok = r.returncode == 0 and (ROOT / "node_modules" / "docx").is_dir()  # really there
         self._set("setup", state="done" if ok else "error", step="", error=None if ok else {"code": "setup_failed"})  # done only when the library is really there
 
-    def build(self, job_id: str, lang: str, theme: str, max_pages: int, cover: bool = True) -> bool:
-        """Make the resume, the deck and (when asked and available) the cover letter for a job (task "build:<job>")."""
-        return self.start(f"build:{job_id}", self._build, job_id, lang, theme, max_pages, cover)  # one build per job at a time
+    def build(self, job_id: str, lang: str, theme: str, max_pages: int, cover: bool = True, blind: bool | None = None) -> bool:
+        """Make the resume, the deck and (when asked and available) the cover letter for a job (task "build:<job>"). blind: True
+        or False makes it a blind edition or an ordinary one; None keeps what the edition was (blind_choice)."""
+        return self.start(f"build:{job_id}", self._build, job_id, lang, theme, max_pages, cover, False, blind)  # one build per job at a time
+
+    # ------------------------------------------------------------------ the blind edition
+
+    def blind_file(self) -> Path | None:
+        """The person's own mask table (the workspace's blind.json, app.set_blind), or None: then src/blind.json, which covers
+        nothing."""
+        f = self.ws.path("blind.json")  # beside the profile and the jobs, never in the repository
+        return f if f.is_file() else None
+
+    def blind_table(self) -> dict:
+        """The table a blind edition is made and checked with now: the person's own over the shipped one (src/blind.py)."""
+        import blind  # src/blind.py: the merge and the patterns
+        f = self.blind_file()  # their table, if any
+        mine = read_json(f, {}) if f else {}  # as kept
+        return blind.merged(mine if isinstance(mine, dict) else {})
+
+    def blind_stamp(self) -> str:
+        """What the person's table is now (a short hash of its content, "" for none): a blind edition made with another table is
+        stale."""
+        f = self.blind_file()  # their table, if any
+        return content_hash(f) if f else ""
+
+    def blind_choice(self, job_id: str, lang: str, asked: bool | None) -> bool:
+        """Is this build of an edition a blind one? What the build asks (the panel's switch); else what the edition was when it
+        was last made, so making it again never drops the bars a person turned on (nor adds them); else what a job's own
+        edition was brought in as (own/form.json "blind"), which also wins when that edition was brought in again since."""
+        if isinstance(asked, bool):  # the switch, or a build that names it
+            return asked
+        prev = read_json(self.build_dir(job_id, lang) / "build.json", {}) or {}  # the edition as last made
+        form = self.own_form(job_id, lang)  # how a job's own edition was made
+        if prev and not ("blind" in form and prev.get("own") != self.own_stamp(job_id)):  # made before, from the same own edition
+            return prev.get("blind") is True
+        return form.get("blind") is True  # the first build, or a new own edition: as it was brought in
+
+    def blind_env(self, lang: str, on: bool) -> dict:
+        """The environment of one edition's typesetting: this process's without any blind switch it was started with, and for a
+        blind edition its own (OFFEROWL_BLIND, its language, and the person's table staged where the typesetting reads it,
+        OFFEROWL_BLIND_TABLE). Every build gets a copy of its own, so one edition's switches never reach another's and the
+        server's own environment is never changed."""
+        env = {k: v for k, v in os.environ.items() if not k.startswith("OFFEROWL_BLIND")}  # no switch carried over from the start
+        if on:  # a blind edition
+            env.update(OFFEROWL_BLIND="1", OFFEROWL_BLIND_LANG=lang)  # its bars, band and label in its language
+            f = self.blind_file()  # the person's table, if any
+            if f:  # staged in the engine's folder (resume.rel), where the container sees it; _clean_engine takes it out again
+                import resume  # the staging rule
+                env["OFFEROWL_BLIND_TABLE"] = resume.rel(str(f))
+        return env
+
+    def pdf_text(self, pdf: Path) -> str:
+        """A PDF's text layer: read on this PC when it has a reader, else by the engine's container (poppler), through a
+        folder of the engine's own that is gone again afterwards."""
+        import pdftools  # poppler or PDFium on this PC
+        if pdftools.reader():  # either reader here: no container needed
+            return pdftools.text(pdf)
+        import resume  # the container's tools
+        tmp = ROOT / "output" / "_panel_text"  # inside the repository, which the container sees
+        shutil.rmtree(tmp, ignore_errors=True)  # a clean folder
+        tmp.mkdir(parents=True)
+        try:
+            shutil.copyfile(pdf, tmp / "in.pdf")  # the PDF where the container finds it
+            return resume.sh(["pdftotext", resume.rel(str(tmp / "in.pdf")), "-"]).stdout or ""  # its text
+        except (OSError, SystemExit) as exc:  # no reader anywhere (no container, no poppler): read as nothing, which the caller refuses
+            log.warning("pdf text unread: %s", exc)  # for the log only
+            return ""
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)  # nothing of it stays
+
+    def blind_leaks(self, out_dir: Path, files) -> list[str] | None:
+        """The table's leak and mask patterns that a blind edition's PDFs still show: in their text layer, in the title, author
+        and outline strings of every revision of each file, and in their links' addresses (src/pdfmeta.py strings). [] when
+        nothing covered shows; None when a PDF's text could not be read, which never counts as clean."""
+        import blind  # src/blind.py: where the patterns match
+        import pdfmeta  # the strings a PDF keeps besides its text layer
+        table, found = self.blind_table(), []  # the table as it is now: a pattern added since the build counts too
+        for f in files:  # each PDF that would go
+            text = self.pdf_text(out_dir / f)  # what a reader can copy out of it
+            if not text.strip():  # an edition's resume and deck always hold text: nothing read is not nothing found
+                return None
+            found += blind.leaks(text + "\n" + "\n".join(pdfmeta.strings(out_dir / f)), table)  # its words and its strings
+        return list(dict.fromkeys(found))  # each pattern once
 
     def build_dir(self, job_id: str, lang: str) -> Path:
         """Where a job's edition in one language is kept."""
@@ -878,8 +960,13 @@ class Tasks:
         """A job's own edition was brought in again or taken away: the next read starts fresh."""
         self._own_facts.pop(str(self.ws.job_dir(job_id) / "own"), None)
 
-    def _build(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, write_cover: bool = False) -> None:
-        """The PDFs of an edition. It typesets what is there: only tailoring (write_cover) asks the agent for a new letter."""
+    def _build(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, write_cover: bool = False,
+               blind: bool | None = None) -> None:
+        """The PDFs of an edition. It typesets what is there: only tailoring (write_cover) asks the agent for a new letter.
+        blind: a blind edition (blind_choice): the resume and a deck Offerowl draws, with the person's table's bars, the
+        page-1 band and the footer label. What no bar can cover stays out of it, and its notes say so: a file the person
+        made (their resume is typeset from the edition's words instead; their portfolio, the profile's deck.pdf included, is
+        left out), the cover letter (written to one company), and the plain words for job sites."""
         import resume  # src/resume.py: the existing pipeline
         key = f"build:{job_id}"  # this task
         if lang not in LANGS or theme not in THEMES:  # the panel only offers these
@@ -904,33 +991,54 @@ class Tasks:
             if src is None:  # no English profile of this profile yet
                 self._set(key, state="error", error={"code": "needs_translation"})  # the band offers to translate
                 return  # nothing else to do
+        blind = self.blind_choice(job_id, lang, blind)  # a blind edition, or an ordinary one
+        if blind:  # its table must be one the typesetting can read: a file changed by hand since it was kept is refused here
+            import blind as B  # src/blind.py: the table's checks
+            f = self.blind_file()  # the person's own table, if any
+            if f and B.problems(read_json(f, None)):  # broken: a blind edition never falls back to covering nothing
+                self._set(key, state="error", error={"code": "blind_table"})  # the band says to pick the table again
+                return
         out_dir = self.build_dir(job_id, lang)  # where this edition goes
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
         name = "owl_" + self.short(job_id) + "_" + lang  # the engine's output name
         cfg = {"out": name, "maxPages": max_pages, **self.edition_cfg(job_id, lang, theme)}  # job.json: what resume_form.js and deck_slides.js read
+        cfg.pop("blind", None)  # what the edition was brought in as gives way to what this build is
+        if blind:  # kept with the edition: this one was made blind
+            cfg["blind"] = True
         form = self.own_form(job_id, lang)  # a job's own edition: how it was made
-        photo = self.photo_for_build() if form.get("photo") is not False else None  # the resume's photo, unless the edition was made without one
+        photo = self.photo_for_build() if form.get("photo") is not False and not blind else None  # the resume's photo, unless the edition was made without one; a blind edition has none (a face is not covered by a bar)
         if photo:  # staged where the engine reads it, in the container too (resume.rel copies it into output/_inputs)
             cfg["photo"] = {"file": resume.rel(str(photo)), "layout": "flush",  # the photo fills its 3:4 cell
                             **{k: v for k, v in (form.get("photo") or {}).items() if k in ("layout", "w")}}  # or the edition's own cell
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)
+        left = []  # what a blind edition leaves out, for its notes
         with self.render_lock:  # one rendering at a time
+            # this edition's own switches, never the server's environment. Made under the lock: the person's table is staged
+            # under one name for every edition, and another build's clean-up (which takes the lock too) must not take it away mid-build
+            env = self.blind_env(lang, blind)
             try:
                 self._set(key, step="typesetting_resume")  # the step the page shows
-                mine = self._own_pdf(job_id, "resume", lang, out_dir)  # the person's own resume file stands for the typeset one
-                pdf = mine or resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # docx and PDF
+                # the person's own resume file stands for the typeset one; a blind edition typesets the edition's words, which it can cover
+                mine = None if blind else self._own_pdf(job_id, "resume", lang, out_dir)
+                if blind and self.own_file(job_id, "resume", lang):  # their own file is set aside
+                    left.append("blind_own_file")
+                pdf = mine or resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"), env)  # docx and PDF
                 import pdfmeta  # the page count, read from the PDF
                 if pdfmeta.pages(pdf) > max_pages and own is None and mine is None:  # over the limit: the lists keep as many of their first parts as fit (a person's own edition prints whole)
                     full = ledger_parts(read_json(out_dir / "profile.json", {}))  # the longest list's parts
                     tries = [(keep, 0) for keep in range(full - 1, 0, -1)] + [(1, n) for n in range(1, 4)]  # one part fewer each time; then the last lists, one at a time
                     for keep, drop in tries:  # so the last page stays as full as it can
                         self._edition_profile(job_id, src, lang, out_dir, compact=keep, drop=drop)
-                        pdf = resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # typeset again
+                        pdf = resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"), env)  # typeset again
                         if pdfmeta.pages(pdf) <= max_pages:  # it fits
                             break
                 self._set(key, step="printing_deck")  # the step the page shows
-                deck = self._own_pdf(job_id, "deck", lang, out_dir) or resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # 16:9 deck PDF, or the person's own
+                if blind and (self.own_file(job_id, "deck", lang) or resume.blind_leaves_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"), env)):
+                    deck = None  # the person's own portfolio cannot be covered: a blind edition leaves it out, never replaced by a drawn one
+                    left.append("blind_no_deck")
+                else:  # 16:9 deck PDF: the person's own, or one drawn (a blind one with its bars)
+                    deck = (None if blind else self._own_pdf(job_id, "deck", lang, out_dir)) or resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"), env)
             except SystemExit as exc:  # resume.py stops with the tool's output
                 text = str(exc)  # its output
                 log.warning("build %s failed: %s", job_id, text[-3000:])  # in full, for the log only
@@ -939,8 +1047,12 @@ class Tasks:
                 self._clean_engine(job_id, lang, out_dir)  # a failed build leaves nothing behind either
                 return  # nothing else to do
             self._set(key, step="checking")  # the step the page shows
-            # the document checks; a resume the person made is theirs as it is: its pages are shown, not measured against the profile
-            issues, notes = ([], ["own_file"]) if mine else self._check(str(out_dir / "profile.json"), pdf, deck, max_pages)
+            # the document checks; a resume the person made is theirs as it is: its pages are shown, not measured against the profile.
+            # A resume the person wrote prints whole (it is never shortened to fit), so its own length is never over the limit: the
+            # panel's limit (three by default) made a six-page edition brought in fail its checks when it was made again, and its
+            # export was refused with nothing the person could change
+            limit = max_pages if own is None else max(max_pages, pdfmeta.pages(pdf))
+            issues, notes = ([], ["own_file"]) if mine else self._check(str(out_dir / "profile.json"), pdf, deck, limit, env)
             self._set(key, step="previews")  # the step the page shows
             for f in ("resume.pdf", "resume.docx", "resume_plain.docx", "resume.txt", "deck.pdf"):  # the last edition's files go first
                 (out_dir / f).unlink(missing_ok=True)  # an old file must never pass for a new one
@@ -948,42 +1060,56 @@ class Tasks:
             docx = out_dir / "own_resume.docx" if mine else pdf.with_suffix(".docx")  # its Word file (the person's own, when it came as one)
             if docx.is_file():  # the Word copy, when LibreOffice wrote it
                 shutil.copyfile(docx, out_dir / "resume.docx")  # beside the PDF
-            shutil.copyfile(deck, out_dir / "deck.pdf")  # the deck
-            try:  # the same words in one column, for a job site that reads a file by itself (not for a resume the person made: its words are in its file)
-                if mine:
-                    raise OSError("own resume file")
-                plain_docx, plain_txt = resume.build_plain(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # a Word file and a text file
-                shutil.copyfile(plain_docx, out_dir / "resume_plain.docx")  # beside the others
-                shutil.copyfile(plain_txt, out_dir / "resume.txt")  # and the text
-            except (SystemExit, OSError) as exc:  # the typeset documents stand without them
-                log.warning("plain resume of %s failed: %s", job_id, str(exc)[-2000:])  # for the log only
+            if deck:  # the deck, unless a blind edition left it out
+                shutil.copyfile(deck, out_dir / "deck.pdf")
+            if mine or blind:  # no plain words for a resume the person made (its words are in its file), nor for a blind edition (a Word or text file of plain words cannot carry the bars)
+                log.info("plain resume of %s left out: %s", job_id, "own resume file" if mine else "blind edition")  # for the log only
+            else:
+                try:  # the same words in one column, for a job site that reads a file by itself
+                    plain_docx, plain_txt = resume.build_plain(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # a Word file and a text file
+                    shutil.copyfile(plain_docx, out_dir / "resume_plain.docx")  # beside the others
+                    shutil.copyfile(plain_txt, out_dir / "resume.txt")  # and the text
+                except (SystemExit, OSError) as exc:  # the typeset documents stand without them
+                    log.warning("plain resume of %s failed: %s", job_id, str(exc)[-2000:])  # for the log only
             pages = self._previews(out_dir / "resume.pdf", out_dir / "preview", "r", 110)  # resume pages
-            slides = self._previews(out_dir / "deck.pdf", out_dir / "preview", "d", 80)  # deck slides
+            if deck:  # deck slides
+                slides = self._previews(out_dir / "deck.pdf", out_dir / "preview", "d", 80)
+            else:  # none: the last edition's slide pictures go too
+                for old in (out_dir / "preview").glob("d-*.png"):
+                    old.unlink()
+                slides = 0
         for f in ("cover.pdf", "cover.docx"):  # the last letter's files
             (out_dir / f).unlink(missing_ok=True)  # they never stand for this edition's
-        if with_cover and self.cover_available():  # the letter needs its own step text
-            self._set(key, step="writing_cover" if write_cover else "typesetting_cover")  # the step the page shows
-        own_cover = self._own_pdf(job_id, "cover", lang, out_dir)  # the person's own letter, when they made one for this edition
-        if own_cover:  # it is the letter: as it is
-            shutil.copyfile(own_cover, out_dir / "cover.pdf")
-            if (out_dir / "own_cover.docx").is_file():  # its Word file, when it came as one
-                shutil.copyfile(out_dir / "own_cover.docx", out_dir / "cover.docx")
-            cover = {"state": "done", "own": True, "issues": [], "notes": ["own_file"]}  # what the page reads of a letter
+        if blind:  # a letter is written to one company by name: a blind edition has none
+            cover = None
+            if with_cover and ((out_dir / "cover" / "cover.json").is_file() or self.own_file(job_id, "cover", lang)):  # a letter that is there would have been made
+                left.append("blind_no_cover")
         else:
-            cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
+            if with_cover and self.cover_available():  # the letter needs its own step text
+                self._set(key, step="writing_cover" if write_cover else "typesetting_cover")  # the step the page shows
+            own_cover = self._own_pdf(job_id, "cover", lang, out_dir)  # the person's own letter, when they made one for this edition
+            if own_cover:  # it is the letter: as it is
+                shutil.copyfile(own_cover, out_dir / "cover.pdf")
+                if (out_dir / "own_cover.docx").is_file():  # its Word file, when it came as one
+                    shutil.copyfile(out_dir / "own_cover.docx", out_dir / "cover.docx")
+                cover = {"state": "done", "own": True, "issues": [], "notes": ["own_file"]}  # what the page reads of a letter
+            else:
+                cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
         hashes = {f: file_hash(out_dir / f) for f in ("resume.pdf", "deck.pdf", "cover.pdf") if (out_dir / f).is_file()}  # what was checked: only these bytes go out (export)
-        info = {"lang": lang, "theme": theme, **self.look(), "pages": pages, "slides": slides, "issues": issues, "notes": notes, "hashes": hashes,  # what the inspector and the canvas show
+        info = {"lang": lang, "theme": theme, **self.look(), "pages": pages, "slides": slides, "issues": issues, "notes": notes + left, "hashes": hashes,  # what the inspector and the canvas show
                 "at": time.strftime("%Y-%m-%d %H:%M"), "profile": content_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile's content (stale editions are marked)
                 "own": self.own_stamp(job_id),  # and from which own edition or files, when the job has them
                 "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id)}  # what the panel shows; the draft it was made from
+        if blind:  # a blind edition says so, and which table its bars came from (another table makes it stale)
+            info.update(blind=True, blind_table=self.blind_stamp())
         write_json(out_dir / "build.json", info)  # kept with the edition
         self._clean_engine(job_id, lang, out_dir)  # the edition has its own copies now
-        if (self.ws.job_dir(job_id) / "interview" / "kit.json").is_file():  # a kit made before these PDFs
+        if not blind and (self.ws.job_dir(job_id) / "interview" / "kit.json").is_file():  # a kit made before these PDFs (a blind deck's bars would hide its words from the kit)
             try:
                 self.ensure_kit(job_id, lang)  # its question map follows the new deck
             except Exception:  # noqa: BLE001  the PDFs still stand
                 log.exception("interview kit for %s not refreshed", job_id)  # the trace for the log
-        self._set(key, state="done", step="", result={"pages": pages, "slides": slides, "issues": len(issues)})  # the task's result
+        self._set(key, state="done", step="", result={"pages": pages, "slides": slides, "issues": len(issues), "blind": blind})  # the task's result
 
     def short(self, job_id: str) -> str:
         """The name part of a job's files in the engine's folder: from the workspace and the job, so two panels that share one
@@ -1007,7 +1133,8 @@ class Tasks:
             lg = h.get("logo") if isinstance(h, dict) else None
             if isinstance(lg, str) and lg and Path(lg).is_absolute():  # a picture outside the engine's folder: its staged copy goes
                 found.append(out / "_inputs" / (hashlib.sha1(str(Path(lg).resolve()).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", Path(lg).name)))
-        for src in (out_dir / "profile.json", out_dir / "job.json", out_dir / "cover" / "cover.json", out_dir / "cover" / "plan.json", out_dir / "cover" / "job.json"):  # the inputs staged for the container
+        for src in (out_dir / "profile.json", out_dir / "job.json", out_dir / "cover" / "cover.json", out_dir / "cover" / "plan.json", out_dir / "cover" / "job.json",  # the inputs staged for the container
+                    self.ws.path("blind.json")):  # and the person's mask table, staged for a blind edition: their names do not stay there either
             found.append(out / "_inputs" / (hashlib.sha1(str(src.resolve()).encode()).hexdigest()[:8] + "_" + src.name))  # named by the hash of their path
         with self.render_lock:  # never under a build that is running: it would lose the files it is making
             for f in found:  # each working copy
@@ -1063,7 +1190,7 @@ class Tasks:
         engine = ROOT / "output"  # the engine's folder
         inputs = [engine / "_inputs" / (hashlib.sha1(str((folder / f).resolve()).encode()).hexdigest()[:8] + "_" + f) for f in ("profile.json", "job.json")]  # the inputs staged for the engine
         try:
-            page = resume.deck_page(str(folder / "profile.json"), str(folder / "job.json"))  # the HTML
+            page = resume.deck_page(str(folder / "profile.json"), str(folder / "job.json"), self.blind_env(lang, False))  # the HTML, words as they are: the live canvas is where they are edited
             html = page.read_text(encoding="utf-8")  # as the browser would print it
             return {"html": live_html(html, (self.ws.root,)), "slides": html.count('<section class="slide')}  # for the frame
         except SystemExit as exc:  # the deck's writer stopped: bad data names its project
@@ -1126,12 +1253,13 @@ class Tasks:
 
 
 
-    def _check(self, profile: str, pdf: Path, deck: Path, max_pages: int) -> tuple[list, list]:
-        """src/check_documents.py on the edition, in the engine's container: (defects, notes to polish)."""
+    def _check(self, profile: str, pdf: Path, deck: Path | None, max_pages: int, env: dict | None = None) -> tuple[list, list]:
+        """src/check_documents.py on the edition, in the engine's container: (defects, notes to polish). deck is None when a
+        blind edition left it out; env is the build's own (a blind edition's check reads its table)."""
         import resume  # its sh() runs the tool where the typesetting runs
         spec = self.style_spec()  # "default" or the person's pack in the workspace
-        r = resume.sh(["python3", "src/check_documents.py", resume.rel(profile), resume.rel(str(pdf)), resume.rel(str(deck)),  # the document checks, in the render container
-                       "--style", spec if spec == "default" else resume.rel(spec), "--max-pages", str(max_pages)])  # the pack the documents were written with; a workspace file is staged where the container sees it
+        r = resume.sh(["python3", "src/check_documents.py", resume.rel(profile), resume.rel(str(pdf)), *([resume.rel(str(deck))] if deck else []),  # the document checks, in the render container
+                       "--style", spec if spec == "default" else resume.rel(spec), "--max-pages", str(max_pages)], env)  # the pack the documents were written with; a workspace file is staged where the container sees it
         out = (r.stdout or "") + (r.stderr or "")  # their report
         notes = [line.split(":", 1)[1].strip() for line in out.splitlines()  # warnings to polish, in either language
                  if re.match(r"\s*(다듬을 거리|to polish|polish)\s*:", line, re.I)]  # warnings, in either language
@@ -1340,7 +1468,7 @@ class Tasks:
             self._set(key, step="typesetting_resume", parts=dict(parts))  # the step the page shows
             self._build(job_id, lang, theme, max_pages, with_cover, write_cover=True)  # the existing build (its own task record keeps the details)
             built = read_json(self.build_dir(job_id, lang) / "build.json", {})  # what it made
-            parts["cover"] = ((built.get("cover") or {}).get("state") or "failed") if with_cover else "skipped"  # the letter came with it
+            parts["cover"] = ((built.get("cover") or {}).get("state") or "failed") if with_cover and not built.get("blind") else "skipped"  # the letter came with it; a blind edition has none
         elif with_cover:  # the letter drafted without typesetting
             self._set(key, step="writing_cover", parts=dict(parts))  # the step the page shows
             got = self._cover(job_id, lang, out, render=False)  # plan and draft (the agent writes it)
@@ -1529,7 +1657,9 @@ class Tasks:
         """Copy the edition's PDFs to the Desktop under readable names (and its Word and text files when the settings ask
         for them). Only what passed its checks goes, byte for byte as checked, and each PDF copy is read back: its pages,
         its title and its author. Raises ValueError with the reason when nothing may go. Returns the names written. A job
-        locked as submitted in this language gives the copies that went out instead (export_sent)."""
+        locked as submitted in this language gives the copies that went out instead (export_sent). A blind edition's PDFs
+        are read first and refused (blind_leak:<n>) when any pattern of the table as it is now shows in them; their names
+        say "블라인드" or "Blind" and leave out a name the table covers."""
         st = self.ws.job(job_id) or {}  # the job
         lock = st.get("locked") if isinstance(st.get("locked"), dict) else None  # what was submitted, if it was
         if lock and lock.get("lang") == lang and lock.get("folder"):  # submitted in this language: those exact copies are what goes
@@ -1553,12 +1683,20 @@ class Tasks:
                 meta = {}
             if not meta.get("title") or not meta.get("author") or re.fullmatch(r"owl_(?:cover_)?[0-9a-f]{8}.*", meta.get("title") or ""):  # no title, or the build's name
                 raise ValueError("changed")  # the page says to make the PDFs again
+        blind = rec.get("blind") is True  # a blind edition
+        if blind:  # nothing it covers may show in what goes: its words, its titles, its links
+            found = self.blind_leaks(out_dir, [f for f in ("resume.pdf", "deck.pdf", "cover.pdf") if f in hashes and (out_dir / f).is_file()])
+            if found is None:  # a PDF whose text could not be read is never taken for a clean one
+                raise ValueError("blind_unread")
+            if found:  # a covered name still shows
+                raise ValueError(f"blind_leak:{len(found)}")  # how many patterns, for the page's words
         extras = self.card.settings_fn().get("export_extras") is True  # Word and text files too, only when asked
         who = self.person_name(lang)  # the person's name, as the edition's own title writes it
         # the company, or a named edition's own name (one for headhunters and one per role must not land as the same file); the general edition has none
         where = "" if job_id == "-general" else str((st.get("name") if st.get("kind") == "edition" else None) or st.get("company") or st.get("role") or job_id).strip()
         words = {"ko": {"resume": "이력서", "plain": "이력서 일반 양식", "deck": "포트폴리오", "cover": "자기소개서"},  # the file names in the edition's language
                  "en": {"resume": "Resume", "plain": "Resume plain", "deck": "Portfolio", "cover": "Cover letter"}}[lang]  # file name words
+        who, where, mark = self.blind_names(who, where, lang) if blind else (who, where, "")  # a blind edition's names
         dest = desktop_dir()  # the Desktop
         dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
         written = []  # names
@@ -1568,7 +1706,7 @@ class Tasks:
                 src = out_dir / f  # the edition's copy
                 if not src.is_file() or (not f.endswith(".pdf") and not extras):  # a document not made this time, or a Word or text file nobody asked for
                     continue  # nothing to copy
-                base = " ".join(re.sub(r'[\\/:*?"<>|]+', " ", " ".join(x for x in (who, where, words[key]) if x)).split())[:120]  # a safe name: a slash in an edition's name ('SRE / Platform') becomes a space
+                base = " ".join(re.sub(r'[\\/:*?"<>|]+', " ", " ".join(x for x in (who, where, mark, words[key]) if x)).split())[:120]  # a safe name: a slash in an edition's name ('SRE / Platform') becomes a space
                 name, n = base + src.suffix, 2  # first try
                 while (dest / name).exists():  # never overwrite
                     name, n = f"{base} ({n}){src.suffix}", n + 1  # a number before the extension
@@ -1581,6 +1719,14 @@ class Tasks:
                 (dest / name).unlink(missing_ok=True)
             raise
         return written  # the names, never the folder
+
+    def blind_names(self, who: str, where: str, lang: str) -> tuple:
+        """A blind edition's file name parts: the person's name and the company's or edition's name, each left out when the
+        table covers any of it (a file name has no bar), and the word that says it is the blind edition."""
+        import blind  # src/blind.py: what the table covers
+        table = self.blind_table()  # the table as it is now
+        keep = lambda x: "" if blind.hits(x, table) else x  # noqa: E731  a covered name is left out whole
+        return keep(who), keep(where), {"ko": "블라인드", "en": "Blind"}[lang]
 
     def person_name(self, lang: str) -> str:
         """The person's name for a file on the Desktop: the English name in English (as the PDF's own title and author write
@@ -1599,6 +1745,7 @@ class Tasks:
         who = self.person_name(lang)  # the person's name, as the edition's file names write it
         where = str((st.get("name") if st.get("kind") == "edition" else None) or st.get("company") or st.get("role") or job_id).strip()  # the company
         words = {"ko": {"resume": "이력서", "deck": "포트폴리오", "cover": "자기소개서"}, "en": {"resume": "Resume", "deck": "Portfolio", "cover": "Cover letter"}}[lang]
+        who, where, mark = self.blind_names(who, where, lang) if lock.get("blind") is True else (who, where, "")  # a blind edition went out under its names
         extras = self.card.settings_fn().get("export_extras") is True  # Word files too, only when asked
         dest = desktop_dir()  # the Desktop
         dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
@@ -1610,7 +1757,7 @@ class Tasks:
                     continue
                 if sha256(folder / f) != hashes[f]:  # changed since it was frozen
                     raise ValueError("changed")
-                base = " ".join(re.sub(r'[\\/:*?"<>|]+', " ", " ".join(x for x in (who, where, words[key]) if x)).split())[:120]  # a safe name
+                base = " ".join(re.sub(r'[\\/:*?"<>|]+', " ", " ".join(x for x in (who, where, mark, words[key]) if x)).split())[:120]  # a safe name
                 name, n = base + Path(f).suffix, 2  # first try
                 while (dest / name).exists():  # never overwrite
                     name, n = f"{base} ({n}){Path(f).suffix}", n + 1
@@ -1646,6 +1793,8 @@ class Tasks:
             return None  # the endpoint answers bad_request
         rec = self.ws.freeze(job_id, files)  # the copies
         rec["lang"] = lang  # which edition was locked
+        if (read_json(out_dir / "build.json", {}) or {}).get("blind") is True:  # a blind edition was what went out
+            rec["blind"] = True  # its copies keep their blind names on the Desktop
         with self.ws.change({"code": "undo_lock"}, self.ws.job_files(job_id)):  # undo unlocks; the frozen copies stay
             st = self.ws.job(job_id)  # the job
             st["locked"] = rec  # submitted: the panel stops rebuilding it

@@ -13,6 +13,10 @@ It draws the overview figures at a fixed size, in fixed fonts, colors and bar sh
 
 The profile is read through src/profile_loader.js (one loader for the resume, the deck and the figures).
 
+A blind edition (OFFEROWL_BLIND=1) draws what its table covers (src/blind.py) as bars of the text's own width in the table's
+mask_fill, in the timeline and the hierarchy figure alike, so a figure keeps its layout and shows no covered word. A figure
+is a picture: the words are never drawn under the bar. The logo tiles are drawn as they are.
+
   python3 src/overview_figures.py <profile.json> <out name> [ko|en]
     -> output/_figures/<out>_timeline[_en].png, <out>_stack[_en].png, <out>_logo_<id>.png
 """
@@ -28,6 +32,9 @@ import sys  # arguments
 from PIL import Image, ImageDraw, ImageFont  # drawing
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
+sys.path.insert(0, str(ROOT / "src"))  # blind.py beside this file, however it was started
+import blind  # noqa: E402  the blind edition's table and its bars
+BT = blind.load() if blind.on() else None  # the table this run covers with, when it makes a blind edition
 OUT = ROOT / "output" / "_figures"  # the overview figures
 FD = str(ROOT / "fonts") + "/"  # Pretendard, the resume font
 S = 4  # drawing scale; the document places the image at 1/S
@@ -144,19 +151,41 @@ def label_w(d, t, z):
     return d.textlength(ps[0], font=font(z, True)) + sum(d.textlength(q, font=font(z)) for q in ps[1:]) + (len(ps) - 1) * z * 0.5 * S
 
 
-def put_label(d, x, y_top, t, sub, ink, sub_ink, z=12, zs=9.5, anchor="left", gap=None):
+def draw_text(d, xy, s, fill, f, fl=None):
+    """Draw one text. In a blind edition what the table covers is drawn as bars of its own width (src/blind.py), never as the
+    words; fl carries the flags when they come from a longer text (a shortened label keeps its full label's)"""
+    if BT is None:  # an ordinary edition: the words
+        d.text(xy, s, fill=fill, font=f)
+    else:  # the words, with bars where the table covers them
+        blind.draw(d, xy, s, f, fill, BT, fl)
+
+
+def covered(t, full=None):
+    """The blind edition's flags of a label (one per character, True under a bar), read on the full label when t is a shortened
+    one ending in '…', so a cut never splits a covered name into words a pattern no longer finds. None when not blind"""
+    if BT is None:  # nothing is covered
+        return None
+    if full and t.endswith("…"):  # shortened: the flags of what it kept, and none for the ellipsis
+        return blind.flags(full, BT)[:len(t) - 1] + [False]
+    return blind.flags(t, BT)  # as it is
+
+
+def put_label(d, x, y_top, t, sub, ink, sub_ink, z=12, zs=9.5, anchor="left", gap=None, full=None):
     """Draw a label line and its optional sub line from y_top (document px); anchor 'right' ends both lines at x. gap is
-    how far below the label's top the sub line starts (default z + 1.5)"""
+    how far below the label's top the sub line starts (default z + 1.5). full is the label before it was shortened"""
     lw = label_w(d, t, z)
     lx = x - lw if anchor == "right" else x
+    fl, at = covered(t, full), 0  # the blind edition's flags over the whole label; where the next part is looked for
     for k, q in enumerate(parts(t)):  # bold head, regular rest
         f = font(z, k == 0)
-        d.text((lx, y_top * S), q, fill=ink, font=f)
+        i = t.index(q, at)  # where this part sits in the label, so a pattern that spans two parts covers both
+        draw_text(d, (lx, y_top * S), q, ink, f, fl[i:i + len(q)] if fl else None)
+        at = i + len(q)  # the next part comes after it
         lx += d.textlength(q, font=f) + z * 0.5 * S
     if sub:
         fs = font(zs)
         sx = x - d.textlength(sub, font=fs) if anchor == "right" else x
-        d.text((sx, (y_top + (z + 1.5 if gap is None else gap)) * S), sub, fill=sub_ink, font=fs)
+        draw_text(d, (sx, (y_top + (z + 1.5 if gap is None else gap)) * S), sub, sub_ink, fs)
 
 
 def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
@@ -270,7 +299,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
         x = X(yr)
         d.line([(x, 8 * S), (x, axis_y)], fill=(238, 238, 238), width=S)
         tw = d.textlength(str(yr), font=font(10))
-        d.text((x - tw / 2, axis_y + 4 * S), str(yr), fill=GREY, font=font(10))
+        draw_text(d, (x - tw / 2, axis_y + 4 * S), str(yr), GREY, font(10))
     d.line([(L, axis_y), (W - R, axis_y)], fill=FAINT, width=S)
     if tb is not None:
         wave(axis_y - 5 * S, axis_y + 4 * S)
@@ -281,7 +310,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
     edu_rank = {id(e): i for i, (e, _) in enumerate(sorted(edus, key=lambda x: x[1][0], reverse=True))}  # 0 is the newest study
 
     for key, by, h, n, lay in blocks:
-        d.text((4 * S, (by + (n * (h + GAP) - GAP) / 2 - 7) * S), names[key], fill=navy, font=font(12, True))
+        draw_text(d, (4 * S, (by + (n * (h + GAP) - GAP) / 2 - 7) * S), names[key], navy, font(12, True))
         per_lane = {}
         for lane, it, sp in lay:
             per_lane.setdefault(lane, []).append((it, sp))
@@ -357,7 +386,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
                     while t and label_w(d, t + "…", z) > room2:
                         t = t[:-1]
                     inside = x1 - x0 - 8 * S >= right_free - (x1 + 4 * S)
-                    put_label(d, tx if inside else x1 + 4 * S, cy, (t + "…") if t else "", "", ink if inside else INK, GREY, z, zs)
+                    put_label(d, tx if inside else x1 + 4 * S, cy, (t + "…") if t else "", "", ink if inside else INK, GREY, z, zs, full=label)  # a blind edition reads its bars on the whole label
                     WARN.append(f"timeline label '{label}' was shortened (no room beside the bar)")
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path, dpi=(96 * S, 96 * S))
@@ -385,14 +414,14 @@ def stack(prof, lang, path, navy):
         pad = 12  # left inset of both columns
         f, ft, fw = font(12.5, True), font(11.5, True), font(10.5)
         b = d.textbbox((0, 0), name, font=f)  # center the name by its ink height (fonts differ in top room)
-        d.text((pad * S, y0 + (row * S - (b[3] - b[1])) / 2 - b[1]), name, fill="white", font=f)
+        draw_text(d, (pad * S, y0 + (row * S - (b[3] - b[1])) / 2 - b[1]), name, "white", f)
         d.rounded_rectangle([lw + 10 * S, y0, W, y1], radius=3 * S, fill=TINT)
         # The two right lines (skills, where) sit as one block centered in the row, 6 apart
         b1, b2 = d.textbbox((0, 0), tech or " ", font=ft), d.textbbox((0, 0), where or " ", font=fw)
         h1, h2, lead = b1[3] - b1[1], b2[3] - b2[1], 6 * S
         top = y0 + (row * S - (h1 + lead + h2)) / 2
-        d.text((lw + (10 + pad) * S, top - b1[1]), tech, fill=navy, font=ft)
-        d.text((lw + (10 + pad) * S, top + h1 + lead - b2[1]), where, fill=GREY, font=fw)
+        draw_text(d, (lw + (10 + pad) * S, top - b1[1]), tech, navy, ft)
+        draw_text(d, (lw + (10 + pad) * S, top + h1 + lead - b2[1]), where, GREY, fw)
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path, dpi=(96 * S, 96 * S))
     return path

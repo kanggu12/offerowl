@@ -141,10 +141,12 @@ Settings are environment variables.
 | `OFFEROWL_PDF_READER` | `pdfium` reads PDFs with PDFium even where poppler is installed | poppler when it is installed |
 | `OFFEROWL_RENDERER` | `container` typesets in the render container, `html` with the PC's Chrome or Edge | `container` when Docker is there, else `html` when a browser can typeset |
 | `OFFEROWL_BLIND` | `1` makes a blind edition (below) | unset |
+| `OFFEROWL_BLIND_LANG` | `en` for the band and the label of an English blind edition | `ko` |
+| `OFFEROWL_BLIND_TABLE` | Your own table for the blind edition, a JSON file inside the repository (below) | `src/blind.json` |
 
 `render/run.sh` hands `OFFEROWL_THEME`, `OFFEROWL_THEME_FILE`, `OFFEROWL_RENDERER`, `OFFEROWL_PDF_READER` and
 `OFFEROWL_BLIND` to the scripts in the container, along with `OFFEROWL_FRESH`, `OFFEROWL_NOLOGOS`, `OFFEROWL_PROFILE`,
-`OFFEROWL_LANG` and `OFFEROWL_BLIND_LANG`.
+`OFFEROWL_LANG`, `OFFEROWL_BLIND_LANG` and `OFFEROWL_BLIND_TABLE`.
 
 Language: `OFFEROWL_LANG=ko ./offerowl --help` prints Korean. With no setting the locale decides (`ko_KR` gives Korean,
 anything else English). Put the setting in your shell profile to keep it.
@@ -159,9 +161,65 @@ it read-only at `/offerowl-assets` in the render container.
 
 ## A blind edition
 
-For a document that hides who you are, set `OFFEROWL_BLIND=1`. Text that matches the table in `src/blind.json` is covered by a bar of the
-original width, a red band marks the first page, and the photo is left out. The words are covered, never replaced. Put the companies,
-customers and contacts to hide in the table's `mask`, as regular expressions: the table ships empty, and an empty table hides nothing.
+A blind edition is the same resume, and the deck Offerowl draws, with the names you choose covered by solid bars of their own width:
+your contacts, client companies, scale figures and the like. A red band marks the first page of each, and a red label sits in every
+footer. The words are covered, never replaced, and the photo is left out. In the panel it is a switch in Documents
+([docs/APP.md](APP.md#documents-the-live-canvas)); on the command line it is `OFFEROWL_BLIND=1`:
+
+```bash
+OFFEROWL_BLIND=1 OFFEROWL_BLIND_TABLE=output/blind.json ./offerowl build profile.json job.json
+```
+
+The table says what to cover. `src/blind.json` ships empty, so it covers nothing; your own goes over it key by key:
+
+```json
+{
+  "mask": ["Alphapay", "Beta ?Commerce", "seoyun@example\\.com", "\\d+ GPUs"],
+  "mask_whole": ["seoyun@example\\.com"],
+  "leak": ["Gamma Labs"],
+  "contacts_unlink": ["Email"],
+  "footer": {"ko": "블라인드 버전", "en": "Blind version"},
+  "banner": {"ko": ["블라인드", "이름과 연락처를 가린 판"], "en": ["BLIND", "Name and contacts masked"]},
+  "mask_fill": "8B1A1A",
+  "mark_fill": "8B1A1A"
+}
+```
+
+- `mask`: what is covered, as regular expressions read the way JavaScript reads them with no flags (`\w`, `\d` and `\b` are ASCII).
+  A covered phrase keeps its spaces, so the bars break where the words do.
+- `mask_whole`: values covered with their spaces by one bar, such as a mail address. Each must also match a `mask` pattern.
+- `leak`: words that must never show in a blind edition. They are not covered; the export refuses the PDFs when one shows. Each is
+  a word as written, not a pattern (`500+` is five hundred and more), and a word that starts with a Latin letter counts only on its
+  own, so `NCI` is not found inside `COMPETENCIES`.
+- `contacts_unlink`: contact labels whose link is taken off. A contact whose value or address a `mask` pattern covers loses its link
+  too, since a bar hides the words and not the link.
+- `footer`, `banner`, `mask_fill`, `mark_fill`: the label in each footer, the two parts of the page-one band, the bars' colour and
+  the band's colour.
+
+The panel keeps your table in the workspace (`blind.json`), never in the repository. Before it keeps one, it checks that each
+pattern compiles and means the same in Python and in JavaScript (no named groups, inline flags, back references, `\A`, `\Z` or
+`{,n}`), that none matches empty text, and that the colours and words have a sane shape and size. On the command line,
+`python3 src/blind.py check table.json` runs the same check, and `OFFEROWL_BLIND_TABLE` names a file inside the repository, as the
+container sees it (`output/` is ignored by git, so a table there never lands in a commit).
+
+What a blind edition covers:
+
+- the resume's text runs, its header and footer included, and the contacts' links;
+- the deck Offerowl draws: its text, the text of its figures, the links of its contacts, and a band across the cover;
+- the timeline and the hierarchy figure, which are pictures, so the bars are drawn when they are drawn;
+- the PDF's title and author, which leave out what the table covers and say that it is the blind edition.
+
+What it leaves out, because no bar can cover it, and says so in the panel: a document you made yourself (your own resume file gives
+way to the resume typeset from your words; your own portfolio, the profile's `deck.pdf` included, is left out and never replaced by a
+drawn one), the cover letter, which is written to one company by name, and the plain-words resume for job sites.
+
+What it does not cover: logo tiles and monograms, and pictures you brought in, such as screenshots on the deck's slides. The logos
+of a name you cover stay as they are.
+
+Before a blind edition goes to the Desktop, its PDFs are read: when a `leak` word or a `mask` pattern shows in their text, the title
+or author of any revision of the file, an outline entry or a link's address, nothing is exported and the panel says how many
+showed. The files are named with the word for blind ("블라인드", "Blind"), and without your name or the edition's name when the table
+covers it.
 
 ## Colours and style
 

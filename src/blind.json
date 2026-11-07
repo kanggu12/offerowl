@@ -1,5 +1,5 @@
 {
- "_comment": "The table of the blind edition (OFFEROWL_BLIND=1). Put the companies, customers and contacts to hide in mask, as regular expressions. An empty table hides nothing",
+ "_comment": "The shipped table of the blind edition (OFFEROWL_BLIND=1): generic and empty, so it hides nothing. A person's own table goes over it key by key: the panel keeps it in the workspace as blind.json, and on the command line OFFEROWL_BLIND_TABLE names it. docs/USAGE.md describes each key",
  "mask": [],
  "mask_fill": "8B1A1A",
  "leak": [],
