@@ -10,21 +10,22 @@ const saveDetails = debounce((fields) => act("/api/v1/details", { fields }), 700
 function viewProfile(host) {                                                        // your details, your files, the facts
   const c = S.facts.counts, d = S.details || {};                                    // the totals and the person's own fields
   const field = (key, label, opt = {}) => h("label", { class: "field" + (opt.wide ? " wide" : "") }, h("span", { text: t(label) }),
-    (opt.area ? h("textarea", { "data-key": "d-" + key, rows: 3, oninput: (e) => saveDetails({ [key]: e.target.value }) }, d[key] || "")
+    (opt.area ? h("textarea", { "data-key": "d-" + key, rows: opt.rows || 3, class: opt.rows ? "short" : null, oninput: (e) => saveDetails({ [key]: e.target.value }) }, d[key] || "")
       : h("input", { "data-key": "d-" + key, type: opt.type || "text", value: d[key] || "", autocomplete: opt.auto || "off", oninput: (e) => saveDetails({ [key]: e.target.value }) })));
+  if (!UI.filter) UI.filter = c.to_confirm ? "todo" : "kept";                       // nothing to confirm: the facts kept, not an empty list
   const reading = task("ingest").state === "running";                               // a reading runs now
   const rows = S.facts.rows.filter((r) => UI.filter === "all" || (UI.filter === "todo" ? !r.status : UI.filter === "kept" ? r.status === "accepted" : r.status === "rejected"));
   fill(host,
     h("div", { class: "viewhead" }, h("h1", { text: t("Profile") }),
       h("span", { class: "sub", text: t("{kept} kept, {todo} to confirm, {dropped} dropped", { kept: c.kept, todo: c.to_confirm, dropped: c.dropped }) })),
     h("div", { class: "split" }, h("div", { class: "split-side" },                    // details and files beside the facts on a wide screen
-    h("section", { class: "paper", style: "padding:18px 20px", "aria-label": t("Your details") },
-      h("div", { class: "card-h", style: "margin-bottom:12px" }, h("h3", { text: t("Your details") }), sentLine(false)),
+    h("section", { class: "paper viewsheet", "aria-label": t("Your details") },
+      h("div", { class: "card-h" }, h("h3", { text: t("Your details") }), sentLine(false)),
       h("div", { class: "details-wrap" }, photoCell(),                              // the photo beside the fields, as the resume's header puts it
         h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
           field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
-          field("headline", "Headline: one line on what you build and run", { wide: true }), field("intro", "Introduction", { wide: true, area: true })))),
-    h("section", { class: "glass", style: "padding:16px 18px;display:grid;gap:12px", "aria-label": t("Your files") },
+          field("headline", "Headline: one line on what you build and run", { wide: true, area: true, rows: 2 }), field("intro", "Introduction", { wide: true, area: true })))),
+    h("section", { class: "glass viewsheet", "aria-label": t("Your files") },
       h("div", { class: "card-h" }, h("h3", { text: t("Your files") }), sentLine(agentOn()),
         h("span", { class: "hint", text: agentOn() ? t("The text of each file goes to the agent to find facts; a profile file is read without it.") : t("With no agent on, only an Offerowl profile file is read.") })),
       dropZone(reading),
@@ -101,7 +102,7 @@ function dropZone(reading) {                                                    
     h("span", { class: "hint", text: t("PDF, Word, PowerPoint, pictures of pages, text, or an Offerowl profile") }),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
       h("button", { class: "btn primary", disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
-      h("button", { class: "btn quiet", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample, text: t("Try an example") })));   // not while a run reads the person's own
+      h("button", { class: "btn", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // not while a run reads the person's own
   z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("over"); });   // a file held over it
   z.addEventListener("dragleave", () => z.classList.remove("over"));                // moved away
   z.addEventListener("drop", async (e) => { e.preventDefault(); z.classList.remove("over"); makeFrom({ files: await droppedFiles(e.dataTransfer) }); });  // dropped: one run, as on Make
@@ -169,7 +170,7 @@ function viewJobs(host) {                                                       
 const WHERE = { skills: "Skills", summary: "Overview", strengths: "Strengths", education: "Education", lists: "Lists" };  // the profile's parts a fit line may cite
 function stageCls(stage) { return { preparing: "off", submitted: "pc", interview: "warn", result: "ok" }[stage] || "off"; }  // a stage's lamp
 function jobForm() {                                                                // paste a posting or a link
-  const form = h("form", { class: "paper", style: "padding:18px 20px;display:grid;gap:12px", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
+  const form = h("form", { class: "paper viewsheet", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
     h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false),
       h("span", { class: "hint", text: t("The fit is worked out on this PC. Tailoring with the agent sends the posting.") })),
     h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), h("textarea", { name: "posting", "data-key": "j-posting", rows: 8, placeholder: t("Paste the posting's text or its link") })),
@@ -258,10 +259,10 @@ function jobDetail(j) {                                                         
       h("span", { class: "grow" }),
       h("div", { class: "jd-acts" },
         h("button", { class: "btn primary", "data-act": "job-make", disabled: tk.state === "running" || j.locked || run || null, onclick: () => makeForJob(j.id),
-          text: run ? t("A run is going") : t("Make this job's documents") }),
-        h("button", { class: "btn quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") }))),
+          text: run ? t("A run is going") : t("Make this job's documents") }))),
     tabs,
-    h("div", { class: "jd-body", role: "tabpanel" }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : questionsCard(j)));
+    h("div", { class: "jd-body", role: "tabpanel" }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : questionsCard(j)),
+    h("div", { class: "jd-foot" }, h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));   // what takes it away, at its foot
 }
 function fitPart(j, f) {                                                            // the posting line by line: a row each, its evidence when opened
   if (!f) return h("p", { class: "hint", text: t("Working out the fit…") });        // loading
@@ -350,9 +351,9 @@ function viewInterview(host) {                                                  
   const head = h("div", { class: "viewhead" }, h("h1", { text: t("Interview") }), h("span", { class: "sub", text: j.company || j.role || j.id }),
     h("span", { class: "spacer", style: "flex:1" }),
     b && b.ready ? [h("button", { class: "btn", onclick: () => openKit(j.id, ""), text: t("Open the search view") }),
-      b.practice && b.practice.available ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice"), text: t("Practice") }) : null,
       b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue"), text: t("Cue cards to print") }) : null] : null,
-    h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote")));   // scripts written before, in the kit's markdown
+    h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote")),   // scripts written before, in the kit's markdown
+    b && b.ready && b.practice && b.practice.available ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice"), text: t("Practice") }) : null);   // the main key, last
   if (!b) return fill(host, head, h("div", { class: "empty glass" }, h("p", { text: t("Reading the interview kit…") })));
   if (!b.ready) return fill(host, head, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
@@ -372,9 +373,9 @@ function viewInterview(host) {                                                  
     tk.state === "error" ? band(tk.error.code, { retry: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }) }) : null,
     h("div", { class: "qboard" }, b.categories.map((c) => h("section", { class: "qcol glass", "aria-label": t(CATEGORY[c.kind] || c.kind) },
       h("div", { class: "card-h" }, h("h3", { text: t(CATEGORY[c.kind] || c.kind) }), h("span", { class: "chip count", text: String(c.questions.length) })),
-      h("ol", {}, c.questions.slice(0, 8).map((q) => h("li", {}, h("span", { class: "pill " + (RATING_CLS[q.coverage] || "off") }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
+      h("ol", {}, c.questions.slice(0, 5).map((q) => h("li", {}, h("span", { class: "lit " + (RATING_CLS[q.coverage] || "off"), title: t(COVERAGE[q.coverage] || COVERAGE.none) }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
         h("span", { text: (docLang() === "en" ? q.ask_en : q.ask_ko) || q.text })))),
-      c.questions.length > 8 ? h("span", { class: "hint", text: t("and {n} more in the search view", { n: c.questions.length - 8 }) }) : null))),
+      c.questions.length > 5 ? h("span", { class: "hint", text: t("and {n} more in the search view", { n: c.questions.length - 5 }) }) : null))),
     b.scripts.length ? scriptsPart(b.scripts) :
       h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Write scripts to let the agent answer the likeliest questions first.") : t("Scripts are written by the agent. Turn it on to draft them.") })));
 }

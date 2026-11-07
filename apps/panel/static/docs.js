@@ -240,19 +240,21 @@ function viewDocuments(host) {                                                  
       : h("span", { class: "chip ok", text: t("Every sentence has evidence") }), " ", tn(counts.sentences || 0, "{n} sentence", "{n} sentences"));
   const ed = edition(), b = ed && ed.builds && ed.builds[lang];                     // the typeset edition
   const why = !b ? t("Make the PDFs to export them.") : counts.unsupported > 0 ? t("Every sentence needs evidence before export.") : null;   // why export waits, said beside it
-  const exportBtn = h("button", { class: "btn primary", disabled: why || null,       // export needs the PDFs, and evidence everywhere
+  const exportBtn = h("button", { class: "btn" + (b ? " primary" : ""), disabled: why || null,   // export needs the PDFs, and evidence everywhere; the main key once they are there
     title: why, onclick: () => exportPdfs(), text: t("Export to Desktop") });
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
-  const makeBtn = h("button", { class: "btn", disabled: !ed || building || null,
+  const makeBtn = h("button", { class: "btn" + (b ? "" : " primary"), disabled: !ed || building || null,   // the next step before any PDF
     onclick: () => makePdfs(), text: building ? t("Making the PDFs…") : t("Make PDFs") });
   const lockBtn = !j ? null : j.locked ? h("span", { class: "chip ok", text: t("Submitted and locked") }) :  // the general edition is never submitted
     h("button", { class: "btn", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id), text: t("Lock when submitted") });  // the rule of the export
-  fill(host,
+  fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : t("Your general edition: add a job to tailor it") }),
-      h("span", { class: "grow" }), h("div", { class: "docacts" }, makeBtn, exportBtn, lockBtn),   // the page's actions beside its title, as one group
+      h("span", { class: "grow" }), h("div", { class: "docacts" }, makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
+        why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null),   // why export waits, right under it
       h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))),
-    h("div", { class: "doctools" }, docTabs, modes, evsum, why && !counts.unsupported ? h("span", { class: "hint", text: why }) : null),   // what is shown, and why export waits
+    h("div", { class: "doctools" }, docTabs, modes, evsum));   // what is shown
+  fill(host,
     counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     docBody(m, j));

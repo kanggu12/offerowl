@@ -27,7 +27,7 @@
   /* the sizes every part takes, so a row's keys, fields and choices stand at one height and every card has the same room:
      three control heights, three paddings and five gaps, all on the 4 px grid */
   --ctl-h: 36px; --ctl-h-sm: 28px; --ctl-h-lg: 44px;                                  /* a key, field or choice; a key inside a row; the one large key */
-  --ctl-px: 14px; --ctl-px-sm: 10px;                                                  /* the room beside a key's words */
+  --ctl-px: 16px; --ctl-px-sm: 12px;                                                  /* the room beside a key's words, on the same grid */
   --pad-l: 20px; --pad-m: 16px; --pad-s: 12px;                                        /* a section's sheet, a card, a row or a note */
   --gap-xs: 4px; --gap-s: 8px; --gap-m: 12px; --gap-l: 16px; --gap-xl: 24px;          /* inside a key, between keys, between cards, between sections, between regions */
   /* motion: calm and short; the menu's Motion turns it off (theme.js, motion.js) */

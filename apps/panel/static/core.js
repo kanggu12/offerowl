@@ -87,7 +87,7 @@ const UI = {                                                                    
   tab: "evidence",                                                                  // the inspector's tab
   sel: null,                                                                        // the selected sentence id
   editing: false,                                                                   // the selected sentence is being edited
-  filter: "todo",                                                                   // the facts shown: todo, kept, dropped, all
+  filter: null,                                                                     // the facts shown: todo, kept, dropped, all; first the ones to confirm, else the kept ones
   factEdit: null,                                                                   // the fact being edited
   jobOpen: null,                                                                    // the job whose detail is open in the jobs view
   adding: false,                                                                    // the job form is open

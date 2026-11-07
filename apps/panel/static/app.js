@@ -9,9 +9,9 @@
 
 function drawBar(el) {                                                              // wordmark, views, job, lamps, undo, settings
   const jobs = S.jobs || [];                                                        // the jobs
-  const pickJob = jobs.length && ["documents", "interview", "jobs"].includes(UI.view) ? h("label", { class: "jobpick" }, h("span", { class: "sr", text: t("Job") }),  // where a job matters
+  const pickJob = jobs.length && ["documents", "interview"].includes(UI.view) ? h("label", { class: "jobpick" }, h("span", { class: "sr", text: t("Job") }),  // where a job matters
     h("select", { "aria-label": t("Job in view"), "data-key": "jobpick", onchange: (e) => act("/api/v1/jobs/select", { job: e.target.value }) },
-      jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: [j.company, j.role].filter(Boolean).join(" · ").slice(0, 60) || j.id })))) : null;
+      jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: [j.company, j.role].filter(Boolean).join(" · ") || j.id })))) : null;
   const undoText = S.undo ? undoLabel(S.undo) : "";                                 // what undo takes back
   const views = h("nav", { class: "views", "aria-label": t("Navigation") }, VIEWS.map(([k, w]) => {  // the views, as keys of one choice
     const n = viewCount(k);                                                         // a number that asks for attention
@@ -39,7 +39,7 @@ function agentChip() {                                                          
   const name = a.backend === "none" ? t("AI agent") : AGENT_NAME[a.backend] || a.backend;  // its name
   return h("div", { class: "barpop" },
     h("button", { class: "barchip", "aria-expanded": UI.agentPop ? "true" : "false", "aria-haspopup": "dialog", title: t(lamp[1]),
-      onclick: () => { UI.agentPop = !UI.agentPop; UI.menu = false; render(); } }, h("span", { class: "lit " + lamp[0], "aria-hidden": "true" }), h("span", { class: "barchip-w", text: name })),
+      onclick: () => { UI.agentPop = !UI.agentPop; UI.menu = false; render(); } }, h("span", { class: "barchip-i", "aria-hidden": "true" }, icon("agent")), h("span", { class: "lit " + lamp[0], "aria-hidden": "true" }), h("span", { class: "barchip-w", text: name })),
     UI.agentPop ? h("div", { class: "pop", role: "dialog", "aria-label": t("AI agent") }, agentPanel()) : null);
 }
 function runChip() {                                                                // the run's lamp in the bar, away from the make view
@@ -190,6 +190,7 @@ function render() {                                                             
   $("canvas").dataset.view = UI.view;                                               // the layout reads which view it is
   $("work").dataset.view = UI.view;                                                 // only a document has an inspector beside it
   $("side").hidden = UI.view !== "documents";                                       // the inspector's column
+  $("dochead").hidden = UI.view !== "documents";                                    // the documents' head, over both columns
   if (UI.view === "documents") drawPane($("inspector"), "insp", drawInspector);     // drawn when it shows
   $("scrim").classList.toggle("open", UI.drawer && UI.view === "documents");        // the shade behind an open drawer
   $("skip").textContent = t("Skip to the document");                                // the first key on the page
@@ -260,7 +261,8 @@ $("stylepick").addEventListener("change", async (e) => {                        
 $("folderpick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // a picked folder, every file in it
 window.addEventListener("resize", debounce(redrawAll, 200));                       // the pages are laid out for the new width
 PHONE.addEventListener?.("change", () => { $("canvas")._key = null; render(); });  // the phone layout turned on or off
-window.addEventListener("scroll", () => $("top").classList.toggle("under", window.scrollY > 4), { passive: true });   // the bar takes its glass once the page slides under it
+window.addEventListener("scroll", () => $("top").classList.toggle("under", window.scrollY > 4), { passive: true });
+if (window.ResizeObserver) new ResizeObserver(() => { const h = $("top").offsetHeight; if (h) document.documentElement.style.setProperty("--bar-h", `${h}px`); }).observe($("top"));   // what sits under the bar starts below it, however many rows the bar takes   // the bar takes its glass once the page slides under it
 document.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault(); });  // files may be dropped anywhere
 document.addEventListener("drop", async (e) => {                                    // files or folders dropped anywhere start a run
   if (e.target.closest && e.target.closest(".drop")) return;                        // the drop zone handles its own

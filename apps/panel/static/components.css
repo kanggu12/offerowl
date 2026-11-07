@@ -48,6 +48,8 @@ svg { flex: none; }                                                             
   background: var(--key-bg); border-color: var(--key-line); border-top-color: var(--key-top); box-shadow: var(--key-shadow);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .btn.small svg, .btn.sm svg { width: 14px; height: 14px; }
+.btn.small:is(.quiet, .ghost), .btn.sm:is(.quiet, .ghost) { background: transparent; border-color: transparent; box-shadow: none;   /* a small text key: no face, edge or shadow */
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
 .btn.icon.sm, .btn.icon.small { width: var(--ctl-h-sm); min-width: var(--ctl-h-sm); }   /* a square key inside a row */
 .btn.small.go, .btn.sm.go { color: color-mix(in srgb, var(--green) 80%, #fff); background: linear-gradient(rgba(46, 182, 125, .24), rgba(46, 182, 125, .1));   /* a card's action that turns something on */
   border-color: color-mix(in srgb, var(--green) 60%, transparent); }
@@ -138,8 +140,8 @@ a.btn.primary { color: var(--primary-ink); }
 .card.conn { padding-block: var(--pad-s); }                                                   /* a card of controls: a little tighter */
 .src + .src { margin-top: var(--pad-s); padding-top: var(--pad-s); border-top: 1px solid var(--pane-rule); }   /* two sources in one card */
 .src-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--gap-s); align-items: center; min-height: var(--ctl-h-sm); }   /* icon and name, pill, switch */
-.src-name { display: flex; align-items: center; gap: var(--gap-s); min-width: 0; overflow: hidden; white-space: nowrap;
-  font-size: var(--fs-sm); font-weight: 700; letter-spacing: -.005em; }
+.src-name { display: flex; align-items: center; gap: var(--gap-s); min-width: 0; overflow-wrap: anywhere;
+  font-size: var(--fs-md); font-weight: 700; letter-spacing: -.005em; }
 .src-name svg { width: 15px; height: 15px; color: var(--ink-3); stroke-width: 1.8; transition: color .2s var(--ease); }
 .src[data-state="ok"] .src-name svg { color: var(--green); }                          /* the icon lights with its source */
 .src[data-state="busy"] .src-name svg { color: var(--ink); }
@@ -148,13 +150,17 @@ a.btn.primary { color: var(--primary-ink); }
 .src-top > :is(.switch, .btn) { grid-column: 3; justify-self: end; margin: 0; }
 .facts { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: var(--gap-s) var(--gap-m); margin: var(--gap-s) 0 0; font-size: var(--fs-xs); line-height: 1.5; }   /* name and value pairs, two to a row */
 .facts.one { grid-template-columns: minmax(0, 1fr); }                                 /* long values: one to a row */
-.fact { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.fact { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .fact dt { flex: none; min-width: 58px; font-size: var(--fs-xs); font-weight: 500; color: var(--ink-3); }
-.fact dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 650; color: var(--ink); }
+.fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-weight: 650; color: var(--ink); }   /* a long value wraps, never cut */
 .fact dd .sub { font-weight: 500; color: var(--ink-3); }
 .fact dd.lit { display: inline-flex; align-items: center; gap: 6px; }                 /* a value with its own lamp */
 .lit::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; align-self: center; background: transparent; box-shadow: inset 0 0 0 1.5px var(--off); }
+span.lit { display: inline-flex; align-items: center; }                             /* a lamp alone, with a box for its dot */
 .lit.ok::before { background: var(--green); box-shadow: 0 0 5px color-mix(in srgb, var(--green) 45%, transparent); }
+.lit.warn::before { background: var(--amber); box-shadow: 0 0 5px color-mix(in srgb, var(--amber) 45%, transparent); }   /* part of it, as the pills */
+.lit.ai::before { background: var(--orange); box-shadow: 0 0 5px color-mix(in srgb, var(--orange) 45%, transparent); }
+.lit.pc::before { background: var(--blue); box-shadow: 0 0 5px color-mix(in srgb, var(--blue) 45%, transparent); }
 .lit.busy::before { background: var(--ink-2); animation: lamp 1.2s var(--ease) infinite; animation-delay: var(--ph, 0ms); box-shadow: none; }
 .lit.bad::before { background: var(--red); box-shadow: none; }
 .lit.skip::before { box-shadow: inset 0 0 0 1.5px var(--rule-2); }
@@ -174,8 +180,8 @@ a.btn.primary { color: var(--primary-ink); }
   margin: var(--gap-s) 0 var(--gap-xs); padding: var(--pad-s); border: 1px solid var(--pane-rule); border-radius: var(--r-lg); background: var(--well-in); box-shadow: var(--well-ring); }
 .who-box .ava { grid-row: 1 / 3; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-weight: 700; font-size: var(--fs-md);
   color: var(--ink); background: color-mix(in srgb, var(--blue) 18%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--blue) 55%, transparent); }
-.who-box .mail { font-size: var(--fs-sm); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who-box .how { font-size: var(--fs-xs); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-box .mail { font-size: var(--fs-sm); font-weight: 700; overflow-wrap: anywhere; }
+.who-box .how { font-size: var(--fs-xs); color: var(--ink-3); overflow-wrap: anywhere; }
 .card > h2 { display: flex; align-items: center; gap: var(--gap-s); min-height: var(--ctl-h-sm); margin: 0 0 var(--gap-m); font-size: var(--fs-md); font-weight: 700; letter-spacing: -.005em; }   /* a plain card's title */
 .card > h2 svg { width: 15px; height: 15px; color: var(--ink-3); }
 .card > h2::after { content: ""; flex: 1; height: 1px; background: var(--pane-rule); }   /* a thin line runs to the edge */
@@ -243,7 +249,7 @@ a.btn.primary { color: var(--primary-ink); }
 .matlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }   /* one column the width of its card: a long name ends in an ellipsis, never past the window */
 .matlist li { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--gap-m); padding: var(--gap-s) 0; font-size: var(--fs-sm); border-bottom: 1px solid var(--pane-rule); }
 .matlist li:last-child { border-bottom: 0; }
-.matlist .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matlist .nm { min-width: 0; overflow-wrap: anywhere; }                              /* a long file name wraps, never cut */
 .problist { list-style: none; margin: var(--gap-s) 0 0; padding: 0; display: grid; gap: var(--gap-xs); font-size: var(--fs-xs); color: var(--ink-2); }
 .problist li { display: flex; align-items: center; gap: var(--gap-s); }
 
@@ -255,6 +261,7 @@ a.btn.primary { color: var(--primary-ink); }
 :root[data-theme="light"] :is(.input, .field input, .field textarea, .field select) { border-color: var(--paper-line); background: var(--paper); }
 :is(.input, .field input, .field select):not(textarea) { height: var(--ctl-h); }   /* a one-line field is a key's height, whatever it draws inside */
 .field textarea { resize: vertical; min-height: 88px; }
+.field textarea.short { min-height: 0; }                                            /* a line or two, as many rows as it asks */
 .input:focus, .field :is(input, textarea, select):focus { outline: 2px solid var(--focus); outline-offset: 0; }
 .hint { font-size: var(--fs-xs); color: var(--ink-3); }                                /* a line under a field */
 
