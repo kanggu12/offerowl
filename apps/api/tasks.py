@@ -649,6 +649,42 @@ class Tasks:
         mine = read_json(f, {}) if f else {}  # as kept
         return blind.merged(mine if isinstance(mine, dict) else {})
 
+    # ------------------------------------------------------------------ the person's own deck source
+
+    def deck_dir(self) -> Path | None:
+        """The person's own deck source: the workspace's deck/ folder with its build.js (docs/DOCUMENTS.md), or None: then each
+        edition's deck is drawn from the profile, or is the portfolio PDF the profile names."""
+        d = self.ws.path("deck")  # beside the profile and the jobs
+        return d if (d / "build.js").is_file() else None
+
+    def deck_stamp(self) -> str:
+        """What the person's deck source is now (a short hash of its files' names and contents, "" for none): an edition whose deck
+        was written from another source is stale. Worked out again only when a file of the folder changed (the state asks for it
+        once per edition)."""
+        d = self.deck_dir()  # the source, if any
+        if d is None:
+            return ""
+        files = sorted(p for p in d.rglob("*") if p.is_file())  # every file of it
+        key = (str(d), len(files), max((p.stat().st_mtime_ns for p in files), default=0), sum(p.stat().st_size for p in files))  # cheap to read
+        if getattr(self, "_deck_stamp", (None, ""))[0] != key:  # changed since it was last worked out
+            h = hashlib.sha256()  # names and contents
+            for p in files:
+                h.update(str(p.relative_to(d)).encode() + b"\0" + file_hash(p).encode())
+            self._deck_stamp = (key, h.hexdigest()[:16])
+        return self._deck_stamp[1]
+
+    def _stage_deck(self, suffix: str = "deck") -> str | None:
+        """The person's deck source copied into the engine's folder, where its scripts find the engine's libraries (in the
+        container too): repository-relative, or None when there is none. A build stages it under the render lock and its
+        clean-up takes it away; a live page stages its own copy (suffix) and takes it away itself."""
+        d = self.deck_dir()  # the source, if any
+        if d is None:
+            return None
+        dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(d.resolve()).encode()).hexdigest()[:8] + "_" + suffix)  # named as resume.rel names its copies
+        shutil.rmtree(dst, ignore_errors=True)  # a fresh copy: a file removed from the source does not linger
+        shutil.copytree(d, dst)
+        return str(dst.relative_to(ROOT))
+
     def blind_stamp(self) -> str:
         """What the person's table is now (a short hash of its content, "" for none): a blind edition made with another table is
         stale."""
@@ -921,9 +957,15 @@ class Tasks:
         if f.suffix == ".pdf":  # already a PDF: as it is
             shutil.copyfile(f, pdf)
         else:
-            made = resume.docx_to_pdf(f)  # the Word file through LibreOffice, in the container when it is the renderer
-            shutil.copyfile(made, pdf)  # beside the edition
-            shutil.copyfile(f, out_dir / f"own_{kind}.docx")  # and the Word file it came from
+            made = None  # the PDF LibreOffice writes into the engine's folder
+            try:
+                made = resume.docx_to_pdf(f)  # the Word file through LibreOffice, in the container when it is the renderer
+                shutil.copyfile(made, pdf)  # beside the edition
+                shutil.copyfile(f, out_dir / f"own_{kind}.docx")  # and the Word file it came from
+            finally:  # the person's file does not stay in the engine's folder, made or not: its staged copy and the PDF go
+                if made is not None:
+                    made.unlink(missing_ok=True)
+                (ROOT / "output" / "_inputs" / (hashlib.sha1(str(f.resolve()).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", f.name))).unlink(missing_ok=True)  # named as resume.rel names it
         import pdfmeta  # src/pdfmeta.py: the title and the author a reader shows
         try:
             meta = pdfmeta.read(pdf)  # what the file says of itself
@@ -1013,10 +1055,15 @@ class Tasks:
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)
         left = []  # what a blind edition leaves out, for its notes
+        from_source = False  # whether the deck was written from the person's deck source
         with self.render_lock:  # one rendering at a time
             # this edition's own switches, never the server's environment. Made under the lock: the person's table is staged
             # under one name for every edition, and another build's clean-up (which takes the lock too) must not take it away mid-build
             env = self.blind_env(lang, blind)
+            env.pop("OFFEROWL_DECK_SOURCE", None)  # never one the server was started with
+            deck_src = self._stage_deck()  # the person's own slides, when they keep them in the workspace
+            if deck_src:  # every edition's deck is written from them (the job's own deck file still comes first)
+                env["OFFEROWL_DECK_SOURCE"] = deck_src
             try:
                 self._set(key, step="typesetting_resume")  # the step the page shows
                 # the person's own resume file stands for the typeset one; a blind edition typesets the edition's words, which it can cover
@@ -1038,7 +1085,9 @@ class Tasks:
                     deck = None  # the person's own portfolio cannot be covered: a blind edition leaves it out, never replaced by a drawn one
                     left.append("blind_no_deck")
                 else:  # 16:9 deck PDF: the person's own, or one drawn (a blind one with its bars)
-                    deck = (None if blind else self._own_pdf(job_id, "deck", lang, out_dir)) or resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"), env)
+                    own_deck = None if blind else self._own_pdf(job_id, "deck", lang, out_dir)  # the job's own deck file, if any
+                    deck = own_deck or resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"), env)
+                    from_source = bool(deck_src) and own_deck is None  # written from the person's deck source
             except SystemExit as exc:  # resume.py stops with the tool's output
                 text = str(exc)  # its output
                 log.warning("build %s failed: %s", job_id, text[-3000:])  # in full, for the log only
@@ -1102,6 +1151,8 @@ class Tasks:
                 "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id)}  # what the panel shows; the draft it was made from
         if blind:  # a blind edition says so, and which table its bars came from (another table makes it stale)
             info.update(blind=True, blind_table=self.blind_stamp())
+        if deck and from_source:  # its deck was written from the person's deck source: which one (another makes it stale)
+            info["deck_src"] = self.deck_stamp()
         write_json(out_dir / "build.json", info)  # kept with the edition
         self._clean_engine(job_id, lang, out_dir)  # the edition has its own copies now
         if not blind and (self.ws.job_dir(job_id) / "interview" / "kit.json").is_file():  # a kit made before these PDFs (a blind deck's bars would hide its words from the kit)
@@ -1137,6 +1188,9 @@ class Tasks:
                     self.ws.path("blind.json")):  # and the person's mask table, staged for a blind edition: their names do not stay there either
             found.append(out / "_inputs" / (hashlib.sha1(str(src.resolve()).encode()).hexdigest()[:8] + "_" + src.name))  # named by the hash of their path
         with self.render_lock:  # never under a build that is running: it would lose the files it is making
+            d = self.deck_dir()  # the person's deck source was staged for the build
+            if d is not None:  # its copy goes: the person's slides do not stay in the engine's folder
+                shutil.rmtree(out / "_inputs" / (hashlib.sha1(str(d.resolve()).encode()).hexdigest()[:8] + "_deck"), ignore_errors=True)
             for f in found:  # each working copy
                 try:
                     f.unlink(missing_ok=True)  # gone
@@ -1152,8 +1206,8 @@ class Tasks:
         if bad:  # a name, an email or a job is missing
             return {"missing": bad[0]}  # the page names the first one
         spec = (prof_now.get("deck") or {}).get("pdf") if isinstance(prof_now.get("deck"), dict) else None  # the person's own portfolio
-        if spec and (spec.get(lang) if isinstance(spec, dict) else spec):  # its pages are the deck: shown as printed, never redrawn from data
-            return {"missing": "own_deck"}
+        if spec and (spec.get(lang) if isinstance(spec, dict) else spec) and self.deck_dir() is None:  # its pages are the deck: shown as printed, never redrawn from data
+            return {"missing": "own_deck"}  # (a deck source, when there is one, writes the page instead)
         why = self.engine_ready()  # the engine's libraries, or a way to run them
         if why:  # no typesetting tools here
             return {"missing": why}  # the page offers the fix
@@ -1167,7 +1221,7 @@ class Tasks:
         from . import drafts as D  # where a draft is kept
         _, owner = D.load(self, job_id)  # the job's own draft, else the general edition's
         mine = [src] + ([self.ws.job_dir(owner) / "draft.json"] if owner else [])  # the files the page is made from
-        stamp = (json.dumps(cfg, sort_keys=True), *[file_hash(f) for f in mine])  # the page is made again only when one of these changes
+        stamp = (json.dumps(cfg, sort_keys=True), *[file_hash(f) for f in mine], self.deck_stamp())  # the page is made again only when one of these changes (or the deck source)
         where = (job_id, lang, cfg["theme"])  # this document
         with self.live_lock:  # one at a time; a request that waited finds the page made
             old = self.live_decks.get(where)  # the page already made
@@ -1190,7 +1244,12 @@ class Tasks:
         engine = ROOT / "output"  # the engine's folder
         inputs = [engine / "_inputs" / (hashlib.sha1(str((folder / f).resolve()).encode()).hexdigest()[:8] + "_" + f) for f in ("profile.json", "job.json")]  # the inputs staged for the engine
         try:
-            page = resume.deck_page(str(folder / "profile.json"), str(folder / "job.json"), self.blind_env(lang, False))  # the HTML, words as they are: the live canvas is where they are edited
+            env = self.blind_env(lang, False)  # words as they are: the live canvas is where they are edited
+            env.pop("OFFEROWL_DECK_SOURCE", None)  # never one the server was started with
+            src = self._stage_deck("deck_live")  # the person's own slides, in a copy of the live page's own
+            if src:
+                env["OFFEROWL_DECK_SOURCE"] = src
+            page = resume.deck_page(str(folder / "profile.json"), str(folder / "job.json"), env)  # the HTML
             html = page.read_text(encoding="utf-8")  # as the browser would print it
             return {"html": live_html(html, (self.ws.root,)), "slides": html.count('<section class="slide')}  # for the frame
         except SystemExit as exc:  # the deck's writer stopped: bad data names its project
@@ -1204,6 +1263,9 @@ class Tasks:
                 except OSError as exc:  # a file held open elsewhere: the next page tries again
                     log.info("working copy stays: %s", exc)  # for the log only
             shutil.rmtree(self.ws.job_dir(job_id) / "live", ignore_errors=True)  # and the working folder
+            d = self.deck_dir()  # and the live page's copy of the deck source
+            if d is not None:
+                shutil.rmtree(engine / "_inputs" / (hashlib.sha1(str(d.resolve()).encode()).hexdigest()[:8] + "_deck_live"), ignore_errors=True)
 
     def draft_stamp(self, job_id: str) -> str:
         """A short hash of the draft a job draws from ("" with none): PDFs made before a new draft are stale."""
@@ -1227,8 +1289,26 @@ class Tasks:
             prof = read_json(src, {})  # as it is
         import draft  # src/draft.py: the person's rules
         style = draft.style_pack(self.style_spec())  # the person's rules
+        self._place_pictures(prof)  # pictures named from the workspace's profile/ folder, as the typesetting finds them
         write_json(out_dir / "profile.json", ledger_for_resume(prof, style, compact, drop))  # the lists as a resume prints them
         self._fit_plan_to_edition(out_dir, lang)  # the posting analysis names what this edition has: a draft may rename its competencies
+
+    def _place_pictures(self, prof: dict) -> dict:
+        """A profile's pictures named relative to the workspace's profile/ folder (a company's, a school's or a project's logo,
+        the portfolio PDF), made absolute in the edition's copy: the typesetting finds them wherever the edition's folder is, and
+        the workspace stays whole when it is moved (its pictures live inside it). A path that is absolute, or names no file
+        there, is left as it is."""
+        base = self.ws.path("profile")  # where a relative picture path starts
+        place = lambda p: str((base / p).resolve()) if isinstance(p, str) and p and not Path(p).is_absolute() and (base / p).is_file() else p  # noqa: E731
+        holders = list(prof.get("roles") or []) + list(prof.get("education") or [])  # companies and schools
+        holders += [x for r in prof.get("roles") or [] if isinstance(r, dict) for x in r.get("projects") or []]  # and projects
+        for h in holders:
+            if isinstance(h, dict) and isinstance(h.get("logo"), str):
+                h["logo"] = place(h["logo"])
+        deck = prof.get("deck")  # the portfolio the person made, one for both languages or one each
+        if isinstance(deck, dict) and deck.get("pdf"):
+            deck["pdf"] = {k: place(v) for k, v in deck["pdf"].items()} if isinstance(deck["pdf"], dict) else place(deck["pdf"])
+        return prof
 
     @staticmethod
     def _fit_plan_to_edition(out_dir: Path, lang: str) -> None:

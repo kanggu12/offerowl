@@ -127,6 +127,23 @@ class TableTests(Person):
                                     str(ROOT / "src" / "blind.js")], capture_output=True, text=True, timeout=60, env={**os.environ, "OFFEROWL_BLIND": "1"})
             self.assertEqual("false", empty.stdout)  # the shipped table covers nothing (an empty expression once matched every run)
 
+    def test_a_name_joined_by_a_no_break_space_is_covered(self):
+        """The documents join a name's words with a no-break space (deck.js), so a pattern written with a plain space must take
+        either: blind.js and blind.py cut the same pieces, and the export's check finds nothing left."""
+        table = {"mask": ["Gamma Labs", "a[ ]x"], "mask_whole": [], "leak": []}  # fictional; a space inside a class stays a space
+        text = "Built at Gamma\u00a0Labs and Gamma Labs, a x and a\u00a0x."  # one name joined, one plain
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "t.json"
+            f.write_text(json.dumps(table), encoding="utf-8")
+            js = subprocess.run(["node", "-e", "const B = require(process.argv[1]); process.stdout.write(JSON.stringify(B.segments(process.argv[2])))",
+                                 str(ROOT / "src" / "blind.js"), text], capture_output=True, text=True, timeout=60,
+                                env={**os.environ, "OFFEROWL_BLIND": "1", "OFFEROWL_BLIND_TABLE": str(f)})
+        self.assertEqual(0, js.returncode, js.stderr)
+        pieces = json.loads(js.stdout)
+        self.assertEqual([list(x) for x in B.segments(text, table)], pieces)  # the same pieces in both
+        self.assertEqual("GammaLabsGammaLabsax", "".join(t for t, on in pieces if on))  # both names, word by word; a[ ]x only with its plain space
+        self.assertEqual([], B.leaks(B.plain(text, table), {"mask": ["Gamma Labs"], "leak": []}))  # what a reader can copy shows neither name
+
     def test_leak_words_are_matched_as_written(self):
         """The leak list holds words, as the tables people keep mean them: "500+" is five hundred and more, never a pattern that
         finds 50000 in a patent number, and a Latin word counts only on its own (a person's table refused every export of a

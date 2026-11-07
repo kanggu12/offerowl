@@ -424,7 +424,7 @@ def build_deck_html(profile: str, cfg: str | None = None, env: dict | None = Non
     out = base + "_deck"  # deck_slides.js appends _deck to the output name itself
     for suf in (".pdf", ".probe.json"):
         (ROOT / "output" / f"{out}{suf}").unlink(missing_ok=True)
-    run_steps([[node(), "src/deck_slides.js", rel(profile), job]], html_env(env), "deck_failed")
+    run_steps([deck_writer(rel(profile), job, out, env)], html_env(env), "deck_failed")  # the page, from the person's source or the profile
     R = html_renderer()
     import probe_extract  # noqa: E402  the deck's own measurement, read out of the DOM (src/ is on the path)
     page, pdf = ROOT / "output" / f"{out}.html", ROOT / "output" / f"{out}.pdf"
@@ -435,6 +435,23 @@ def build_deck_html(profile: str, cfg: str | None = None, env: dict | None = Non
         raise SystemExit(t("deck_failed") + "\n" + str(e))
     stamp_meta(pdf, profile, cfg, "deck", env)  # its title and author
     return pdf
+
+
+def deck_source(env: dict | None = None) -> str | None:
+    """The person's own deck source this build uses (OFFEROWL_DECK_SOURCE): a folder inside the repository, repository-relative,
+    whose build.js writes the deck's page as src/deck_slides.js does (node build.js <profile> <job.json> <page name>, run in
+    the engine's folder). None when the build names none, or the folder is not there: then the deck is drawn from the profile."""
+    d = (env if env is not None else os.environ).get("OFFEROWL_DECK_SOURCE") or ""  # what the panel staged
+    if not d or pathlib.Path(d).is_absolute() or ".." in pathlib.Path(d).parts:  # only a folder inside the repository
+        return None
+    return d if (ROOT / d / "build.js").is_file() else None  # its entry is there
+
+
+def deck_writer(profile: str, job: str, page: str, env: dict | None = None) -> list:
+    """The command that writes the deck's page output/<page>.html: the person's deck source when the build names one, else
+    the deck drawn from the profile (deck_slides.js names its page itself, <out>_deck)."""
+    src = deck_source(env)  # the person's own slides, if any
+    return [node(), f"{src}/build.js", profile, job, page] if src else [node(), "src/deck_slides.js", profile, job]
 
 
 def own_deck(profile: str, cfg: str | None) -> pathlib.Path | None:
@@ -462,6 +479,8 @@ def blind_leaves_deck(profile: str, cfg: str | None, env: dict | None = None) ->
     import blind  # src/blind.py: the switch
     if not blind.on(env):  # an ordinary edition keeps the person's own portfolio
         return False
+    if deck_source(env):  # the person's deck source covers its own words with the same table (its blind.js)
+        return False
     try:
         return own_deck(profile, cfg) is not None  # the profile names one for this language
     except SystemExit:  # named but gone
@@ -473,7 +492,7 @@ def build_deck(profile: str, cfg: str | None = None, env: dict | None = None) ->
     opened a second time so that the browser measures every slide; the result goes to .probe.json for the checks
     (src/probe_extract.py). Old outputs are deleted first. A profile that names the person's own portfolio PDF gets that
     deck, page for page, with its title and author and a measurement of what can be read from a PDF"""
-    mine = own_deck(profile, cfg)
+    mine = None if deck_source(env) else own_deck(profile, cfg)  # a deck source is newer than any PDF it once made
     if mine:  # the person's own portfolio
         base, _ = job_file(profile, cfg)  # the output name the panel looks for
         pdf = ROOT / "output" / f"{base}_deck.pdf"  # where a drawn deck would land
@@ -491,7 +510,9 @@ def build_deck(profile: str, cfg: str | None = None, env: dict | None = None) ->
     out = base + "_deck"  # deck_slides.js appends _deck to the output name itself
     for suf in (".pdf", ".probe.json"):
         (ROOT / "output" / f"{out}{suf}").unlink(missing_ok=True)
-    script = (FONTS + 'node src/deck_slides.js "$1" "$2" >/dev/null && '
+    src = deck_source(env)  # the person's own slides, if any
+    writer = f'node "{src}/build.js" "$1" "$2" "$3"' if src else 'node src/deck_slides.js "$1" "$2"'  # the page's writer
+    script = (FONTS + writer + ' >/dev/null && '
               + CHROME + '--user-data-dir=/tmp/chr --no-pdf-header-footer --print-to-pdf="output/$3.pdf" "output/$3.html" 2>/dev/null && '
               + CHROME + '--user-data-dir=/tmp/chr2 --window-size=1400,900 --dump-dom "output/$3.html" 2>/dev/null > "output/$3.dom" && '
               + 'python3 src/probe_extract.py "output/$3.dom" "output/$3.probe.json"; rc=$?; rm -f "output/$3.dom"; exit $rc')
@@ -529,9 +550,11 @@ def deck_page(profile: str, cfg: str | None = None, env: dict | None = None) -> 
         # The timeline and the logo tiles first; without them the deck draws its plain timeline and no logos, so a failure stops nothing
         subprocess.run([sys.executable, "src/overview_figures.py", rel(profile), out, lang, job], cwd=ROOT, capture_output=True,
                        env=html_env(env, OFFEROWL_FIG_THEME=theme))
-        run_steps([[node(), "src/deck_slides.js", rel(profile), job]], html_env(env), "deck_failed")
+        run_steps([deck_writer(rel(profile), job, f"{out}_deck", env)], html_env(env), "deck_failed")  # from the person's source or the profile
         return page
-    script = 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null; node src/deck_slides.js "$1" "$2" >/dev/null'  # in the container
+    src = deck_source(env)  # the person's own slides, if any
+    writer = f'node "{src}/build.js" "$1" "$2" "$3_deck"' if src else 'node src/deck_slides.js "$1" "$2"'  # the page's writer
+    script = 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null; ' + writer + ' >/dev/null'  # in the container
     r = sh(["bash", "-c", script, "_", rel(profile), job, out, lang, theme], env)
     if r.returncode != 0 or not page.exists():
         raise SystemExit(t("deck_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])

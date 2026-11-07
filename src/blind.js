@@ -16,9 +16,22 @@ const on = process.env.OFFEROWL_BLIND === "1";
 // The resume layout (layout.js) does not know the document language (the Korean and the English base editions both call
 // setLangKo(true)), so the English entry script passes OFFEROWL_BLIND_LANG=en.
 const lang = process.env.OFFEROWL_BLIND_LANG === "en" ? "en" : "ko";
+// A plain space in a pattern also matches the no-break space the documents put between words: deck.js keeps a name's words,
+// and a word and its particle, together with one, and a name written with a plain space went uncovered in the deck
+// ("NH Investment"). A space inside a character class stays as it is; blind.py nbsp() is the same rule.
+function nbsp(p) {
+  let out = "", cls = false;                                                       // the pattern rewritten; inside [...] or not
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i];
+    if (c === "\\") { out += c + (p[i + 1] || ""); i++; continue; }              // an escape stays whole (\s, \., \[)
+    if (c === "[") cls = true; else if (c === "]") cls = false;                    // into or out of a class
+    out += c === " " && !cls ? "[ \u00a0]" : c;                                    // a space outside a class: either space
+  }
+  return out;
+}
 // No patterns, no expression: an empty one would match the empty text at every place, and every run would count as a hit
-const RE = (T.mask || []).length ? new RegExp(T.mask.map(p => "(?:" + p + ")").join("|"), "g") : null;
-const WHOLE = (T.mask_whole || []).map(p => new RegExp("^(?:" + p + ")$"));
+const RE = (T.mask || []).length ? new RegExp(T.mask.map(p => "(?:" + nbsp(p) + ")").join("|"), "g") : null;
+const WHOLE = (T.mask_whole || []).map(p => new RegExp("^(?:" + nbsp(p) + ")$"));
 
 // Splits s into [text, masked] pieces. The spaces inside a matched phrase are not masked, so the bar is cut at each
 // word, as the original words are, and the line can wrap there.

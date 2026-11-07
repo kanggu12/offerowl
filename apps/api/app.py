@@ -393,7 +393,7 @@ class Api:
         from . import documents  # editions
         builds = documents.editions(self.tasks, GENERAL)  # per language
         for b in builds.values():  # each edition
-            b["stale"] = not self.same_profile(b.get("profile")) or b.get("draft", "") != self.tasks.draft_stamp(GENERAL) or self.blind_stale(b)  # facts, the draft or the mask table changed since
+            b["stale"] = not self.same_profile(b.get("profile")) or b.get("draft", "") != self.tasks.draft_stamp(GENERAL) or self.blind_stale(b) or self.deck_stale(b)  # facts, the draft, the mask table or the deck source changed since
         return {"id": GENERAL, "builds": builds}  # the shape of a job, as far as the Documents view reads one
 
     def jobs_view(self) -> list[dict]:
@@ -536,6 +536,11 @@ class Api:
             self.ws.save_job({"id": jid, "kind": "edition", "name": name, "company": "", "role": name, "created": today(), "seq": n})  # its record
         return jid
 
+    def deck_stale(self, b: dict) -> bool:
+        """An edition whose deck was written from another deck source than the one in the workspace now (one made before there
+        was a source, or from a PDF, records none and stays as it was)."""
+        return bool(b.get("deck_src")) and b.get("deck_src") != self.tasks.deck_stamp()
+
     def blind_stale(self, b: dict) -> bool:
         """A blind edition made with another mask table than the one kept now: its bars are not the table's."""
         return b.get("blind") is True and b.get("blind_table", "") != self.tasks.blind_stamp()
@@ -544,7 +549,7 @@ class Api:
         """Was this edition made from what there is now? An edition made from the job's own edition or own files follows those
         (an older build that did not record them counts as current); any other follows the profile and the draft. A blind
         edition follows its mask table too."""
-        if self.blind_stale(b):  # the table changed since its bars were drawn
+        if self.blind_stale(b) or self.deck_stale(b):  # the table changed since its bars were drawn, or the deck source since it wrote the deck
             return True
         own = self.tasks.own_stamp(jid)  # the job's own things, if any
         if own:  # printed from them, not from the profile

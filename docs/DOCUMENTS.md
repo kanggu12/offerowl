@@ -114,6 +114,15 @@ Offerowl also keeps the documents you made before you used it, so moving to it l
   the renderer's LibreOffice. It suits a form Offerowl does not typeset, such as a two-column resume or a full career record.
 - **What you sent.** The files that went out with an application (`POST /api/v1/jobs/sent-file`) are kept as its submitted copies,
   byte for byte, the same way "Lock when submitted" keeps them, and the job counts as submitted.
+- **Your own deck source.** A portfolio you wrote as code, slide by slide, lives in the workspace's `deck/` folder with its pictures,
+  and every edition's deck is written from it, in Korean, in English and as a blind edition. Its entry is `deck/build.js`: Offerowl
+  runs `node deck/build.js <profile.json> <job.json> <page name>` in the engine's folder, and the script writes
+  `output/<page name>.html`, which is printed and measured like a deck Offerowl draws (an element `#probe-out` holds the
+  measurement, as in `src/portfolio/deck.js`). The script reads the edition's language from `job.json` (`lang`) and the blind
+  switches from the environment; `require(path.join(process.cwd(), "src", "blind"))` gives it the covering the resume uses, with
+  your table. The folder is copied into the engine's folder for each build (so its scripts find the engine's libraries, in the
+  container too) and taken away after. A job's own deck file still comes first. Changing a file of the source marks the editions
+  whose decks it wrote stale; one made before there was a source stays as it was.
 
 ## The portfolio deck
 

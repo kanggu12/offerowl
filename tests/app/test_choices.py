@@ -333,6 +333,25 @@ class OwnFormTests(Base):
         self.assertEqual("", a.tasks.own_stamp(other))  # a job drafted from the profile has none
 
 
+class PicturePathTests(Base):
+    """A profile may name its pictures relative to the workspace's profile/ folder, so the workspace can be moved whole: the
+    edition's copy names them in full, where the typesetting finds them."""
+
+    def test_relative_pictures_are_found_from_the_workspace(self):
+        a = self.make()  # the PC
+        logos = a.ws.path("profile", "logos")  # inside the workspace
+        logos.mkdir(parents=True, exist_ok=True)
+        (logos / "tile_gamma.png").write_bytes(b"\x89PNG fictional")  # a logo the person keeps there
+        prof = {"roles": [{"logo": "logos/tile_gamma.png", "projects": [{"logo": "logos/none.png"}]}],  # one there, one not
+                "education": [{"logo": "/elsewhere/tile.png"}], "deck": {"pdf": {"ko": "logos/tile_gamma.png", "en": ""}}}
+        got = a.tasks._place_pictures(prof)
+        full = str((logos / "tile_gamma.png").resolve())  # its full path
+        self.assertEqual(full, got["roles"][0]["logo"])  # found from the workspace
+        self.assertEqual("logos/none.png", got["roles"][0]["projects"][0]["logo"])  # no such file: as written
+        self.assertEqual("/elsewhere/tile.png", got["education"][0]["logo"])  # an absolute path: as written
+        self.assertEqual({"ko": full, "en": ""}, got["deck"]["pdf"])  # the portfolio PDF the same way
+
+
 class NamedEditionTests(Base):
     """Named general editions: off the board, in the state's own list, picked like a job, and able to take an own edition."""
 
@@ -364,6 +383,28 @@ class OwnFileTests(Base):
     submitted copies, byte for byte."""
 
     PDF = b"%PDF-1.4\n% a fictional one-page file\n%%EOF\n"  # enough to pass the type check
+
+    def test_a_word_file_leaves_nothing_in_the_engine(self):
+        """The Word file's staged copy and the PDF LibreOffice wrote go once the edition has its own (stood in for here)."""
+        import resume  # src/resume.py: the conversion
+        a = self.make()
+        a.add_example("ko")
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})
+        a.own_file(jid, "ko", "resume", "새판.docx", b"PK\x03\x04 a fictional zip")  # the person's Word file
+        out_dir = a.tasks.build_dir(jid, "ko")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        left = []  # what the conversion put in the engine's folder
+
+        def convert(f):  # as docx_to_pdf does: the file staged by resume.rel, the PDF written beside the outputs
+            staged = pathlib.Path(ROOT / resume.rel(str(f)))
+            made = ROOT / "output" / (staged.stem + ".pdf")
+            made.write_bytes(b"%PDF-1.4 fictional")
+            left.extend([staged, made])
+            return made
+        with mock.patch.object(resume, "docx_to_pdf", side_effect=convert), mock.patch("pdfmeta.read", return_value={"title": "t", "author": "a"}):
+            got = a.tasks._own_pdf(jid, "resume", "ko", out_dir)
+        self.assertTrue(got.is_file() and (out_dir / "own_resume.docx").is_file())  # the edition has its own copies
+        self.assertEqual([], [str(f) for f in left if f.exists()])  # and the engine's folder has none
 
     def test_own_files_and_sent_copies(self):
         import hashlib  # byte for byte

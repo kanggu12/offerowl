@@ -182,12 +182,31 @@ def counts(table: dict) -> dict:
 # ---------------------------------------------------------------- where the patterns match
 
 
+def nbsp(p: str) -> str:
+    """A pattern whose plain spaces also match the no-break space the documents put between words (blind.js nbsp, the same
+    rule): a space outside a character class becomes a class of both spaces."""
+    out, cls, i = [], False, 0  # the pattern rewritten; inside [...] or not; where we are
+    while i < len(p):
+        c = p[i]
+        if c == "\\":  # an escape stays whole (\s, \., \[)
+            out.append(p[i:i + 2])
+            i += 2
+            continue
+        if c == "[":  # into a class
+            cls = True
+        elif c == "]":  # out of it
+            cls = False
+        out.append("[ \u00a0]" if c == " " and not cls else c)  # a space outside a class: either space
+        i += 1
+    return "".join(out)
+
+
 @functools.lru_cache(maxsize=8)
 def _compiled(mask: tuple, whole: tuple):
     """The mask patterns joined into one, as blind.js joins them (the first that matches at a place wins), and the whole-value
     patterns, each anchored at both ends. None for no patterns."""
-    rx = re.compile("|".join(f"(?:{p})" for p in mask), re.ASCII) if mask else None  # one pass over a text
-    return rx, [re.compile(f"(?:{p})", re.ASCII) for p in whole]  # fullmatch anchors them
+    rx = re.compile("|".join(f"(?:{nbsp(p)})" for p in mask), re.ASCII) if mask else None  # one pass over a text
+    return rx, [re.compile(f"(?:{nbsp(p)})", re.ASCII) for p in whole]  # fullmatch anchors them
 
 
 def flags(text: str, table: dict) -> list:
@@ -253,7 +272,7 @@ def leaks(text: str, table: dict) -> list:
     flat = " ".join(t.split())  # its words on one line
     found = [w for w in table.get("leak") or [] if any(leak_found(w, s) for s in (t, flat))]  # the words that must not show
     for p in table.get("mask") or []:  # then the patterns that cover: a match left in the text is a name the bars missed
-        rx = re.compile(p, re.ASCII)  # as blind.js reads it
+        rx = re.compile(nbsp(p), re.ASCII)  # as blind.js reads it
         if any(m.group(0) for s in (t, flat) for m in rx.finditer(s)):  # a match that holds a character
             found.append(p)
     return list(dict.fromkeys(found))  # each once, in the table's order

@@ -13,7 +13,9 @@ cover letter and an interview kit from them.
 - **Editions you bring in:** a resume you already wrote for a job, printed as written with the layout choices it was made with (the
   plain look, the older footer, no hierarchy figure, no photo, bold skill names, the long role labels on the timeline); named general
   editions with no posting, kept off the board and picked in Documents; your own document files (a PDF or a Word file) in place of a
-  typeset resume, cover letter or portfolio; and the files sent with an application kept as its submitted copies, byte for byte.
+  typeset resume, cover letter or portfolio; the files sent with an application kept as its submitted copies, byte for byte; and a
+  portfolio you wrote as code, kept in the workspace's `deck/` folder, from which every edition's deck is written in Korean, in
+  English and as a blind edition.
 - **Panel:** Make, where files or a folder dropped on the page (or a pasted path) start one run that reads them, keeps the facts, writes,
   translates, typesets, checks and copies the PDFs to the Desktop with nothing to click, and a posting given with them or later tailors the
   documents to it; the agent's panel (the account, the model, the day's requests, their time and tokens); the resume written from your facts,
