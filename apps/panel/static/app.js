@@ -9,8 +9,9 @@
 
 function drawBar(el) {                                                              // wordmark, views, job, lamps, undo, settings
   const jobs = S.jobs || [];                                                        // the jobs
-  const pickJob = jobs.length && ["documents", "interview"].includes(UI.view) ? h("label", { class: "jobpick" }, h("span", { class: "sr", text: t("Job") }),  // where a job matters
+  const pickJob = jobs.length && UI.view === "documents" ? h("label", { class: "jobpick" }, h("span", { class: "sr", text: t("Job") }),  // where a job matters
     h("select", { "aria-label": t("Job in view"), "data-key": "jobpick", onchange: (e) => act("/api/v1/jobs/select", { job: e.target.value }) },
+      h("option", { value: GENERAL, selected: !job() || null, text: t("General edition") }),   // the documents with no posting, first
       jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: [j.company, j.role].filter(Boolean).join(" · ") || j.id })))) : null;
   const undoText = S.undo ? undoLabel(S.undo) : "";                                 // what undo takes back
   const views = h("nav", { class: "views", "aria-label": t("Navigation") }, VIEWS.map(([k, w]) => {  // the views, as keys of one choice
@@ -52,7 +53,7 @@ function runChip() {                                                            
 function viewCount(k) {                                                             // [number, words, chip colour] beside a view's name, or null
   const c = S.facts.counts, due = (S.due || []).length;                             // facts to confirm, reminders due
   if (k === "profile" && c.to_confirm) return [c.to_confirm, t("{n} to confirm", { n: c.to_confirm }), "warn"];
-  if (k === "tracker" && due) return [due, t("{n} due", { n: due }), "pc"];
+  if (k === "jobs" && due) return [due, t("{n} due", { n: due }), "pc"];
   return null;                                                                      // nothing to count
 }
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files
@@ -150,7 +151,7 @@ function paneKey(name) {                                                        
     S.facts.counts, S.due, task("autopilot").state, (task("autopilot").steps || []).map((s) => s.state).join()]);
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel)]);
-  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.jobOpen, UI.adding, UI.trackMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
+  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
     UI.docsVer, S.materials, S.photo, S.engine, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
     UI.sending, UI.view === "make" && task("autopilot").state === "running" ? Math.floor(Date.now() / 5000) : 0]);   // the run's clock ticks on the make view
 }
@@ -183,9 +184,10 @@ function render() {                                                             
   if (!S) return;                                                                   // nothing yet
   document.title = "Offerowl";                                                      // the tab's name
   if (S.open === 2 && !UI.opened) { UI.opened = true; UI.view = "profile"; }       // the fact review screen (src/ui) opens on the profile
+  if (UI.view === "interview" || UI.view === "tracker") go(UI.view);                // a view remembered from before: now a part of the applications
   if (!VIEWS.some(([k]) => k === UI.view)) UI.view = "make";                       // a view this page no longer has
   drawPane($("top"), "bar", drawBar);                                               // the bar
-  drawPane($("canvas"), "canvas", (el) => ({ make: viewMake, profile: viewProfile, jobs: viewJobs, documents: viewDocuments, interview: viewInterview, tracker: viewTracker }[UI.view] || viewMake)(el));
+  drawPane($("canvas"), "canvas", (el) => ({ make: viewMake, profile: viewProfile, jobs: viewJobs, documents: viewDocuments }[UI.view] || viewMake)(el));
   $("canvas").setAttribute("aria-label", t(VIEWS.find(([k]) => k === UI.view)?.[1] || "Make"));  // the main area's name
   $("canvas").dataset.view = UI.view;                                               // the layout reads which view it is
   $("work").dataset.view = UI.view;                                                 // only a document has an inspector beside it
@@ -208,7 +210,7 @@ document.addEventListener("keydown", (e) => {                                   
     if (UI.sel) { UI.sel = null; render(); return; }                                // the selection
   }
   if (!field && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }  // undo outside a field
-  if (!field && e.altKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); go(VIEWS[Number(e.key) - 1][0]); }  // Alt+1 to Alt+6: the views
+  if (!field && e.altKey && /^[1-9]$/.test(e.key) && Number(e.key) <= VIEWS.length) { e.preventDefault(); go(VIEWS[Number(e.key) - 1][0]); }  // Alt+1 and on: the views
 });
 document.addEventListener("click", (e) => {                                         // a click outside an open dropdown closes it
   if (UI.menu && !e.target.closest("#menu") && !e.target.closest("#more")) { UI.menu = false; render(); }

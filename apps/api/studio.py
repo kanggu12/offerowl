@@ -64,11 +64,13 @@ def board(tasks, job_id: str, lang: str = "ko") -> dict:
     """The studio's board for one job. ready is False until the tailor step made the kit folder."""
     jd = tasks.ws.job_dir(job_id)  # the job's folder
     url = tasks.interview_url()  # the kit's own address
-    up = health(url) if tasks.interview_srv is not None or tasks.interview_up() else None  # its health, when something answers
+    ready = tasks.interview_available() and (jd / "interview").is_dir()  # a kit to show: the tailor step made its folder
+    # its health, asked only when there is a kit to search and something answers: a job without one never waits on the port
+    up = health(url) if ready and (tasks.interview_srv is not None or tasks.interview_up()) else None
     base = {"search": {"up": bool(up), "url": url},  # the search view
             "practice": {"available": (KIT / "practice.py").is_file(), "url": url + "#practice"},  # practice opens directly at #practice
             "cue": {"available": (KIT / "cue.py").is_file(), "url": url + "cue"}}  # the printable cue cards
-    if not tasks.interview_available() or not (jd / "interview").is_dir():  # no kit yet
+    if not ready:  # no kit yet
         return {"ready": False, "categories": [], "scripts": [], "counts": {"questions": 0, "scripts": 0, "uncovered": 0}, **base}  # the page offers to make it
     from interview import corpus  # the scene files
     from interview.job import Job  # the kit's job folder

@@ -11,7 +11,7 @@ const MARGIN_NAME = { overview: "Overview", career: "Career", edu: "Education", 
 
 function resumeKey(lang, theme, jid) { return `res|${lang}|${theme}|${(S.settings || {}).form || ""}|${jid || ""}|${rev()}`; }   // one cached model per revision
 function resumeModel() {                                                            // the model for the canvas now, or null while it loads
-  const lang = docLang(), jid = S.job || "";                                        // the document's language and the job in view
+  const lang = docLang(), jid = jobId() || "";                                      // the document's language and the job in view (none: the general edition)
   const key = resumeKey(lang, UI.theme, jid), base = `${lang}|${UI.theme}|${(S.settings || {}).form || ""}|${jid}`;   // its cache key, and the same document at any revision
   if (!UI.docs[key]) {                                                              // not fetched for this revision
     for (const k of Object.keys(UI.docs)) if (k.startsWith("res|") && k !== key && !k.endsWith(rev())) delete UI.docs[k];  // older revisions go
@@ -21,9 +21,9 @@ function resumeModel() {                                                        
   return UI.docs[key] || (UI.lastRes && UI.lastRes.base === base ? UI.lastRes.m : null);  // the last one stays on the canvas while the new one loads
 }
 function coverModel() {                                                             // the cover letter of the job in view
-  if (!S.job) return null;                                                          // no job, no letter
-  const key = `cov|${docLang()}|${S.job}|${rev()}`;                                 // per revision
-  if (!UI.docs[key]) getDoc(key, `/api/v1/documents/cover?job=${enc(S.job)}&lang=${docLang()}`);  // fetched once
+  const jid = jobId(); if (!jid) return null;                                       // no job, no letter
+  const key = `cov|${docLang()}|${jid}|${rev()}`;                                   // per revision
+  if (!UI.docs[key]) getDoc(key, `/api/v1/documents/cover?job=${enc(jid)}&lang=${docLang()}`);  // fetched once
   return UI.docs[key] || null;                                                      // null while it loads
 }
 function deckModel() {                                                              // the deck as it will print, for the job in view or the general edition
@@ -249,11 +249,11 @@ function viewDocuments(host) {                                                  
     h("button", { class: "btn", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id), text: t("Lock when submitted") });  // the rule of the export
   fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
-      h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : t("Your general edition: add a job to tailor it") }),
+      h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
       h("span", { class: "grow" }), h("div", { class: "docacts" }, makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
-        why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null),   // why export waits, right under it
-      h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))),
-    h("div", { class: "doctools" }, docTabs, modes, evsum));   // what is shown
+        why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null)),   // why export waits, right under it
+    h("div", { class: "doctools" }, docTabs, modes, evsum, h("span", { class: "grow" }),   // what is shown; the inspector's key at the row's end where it is a drawer
+      h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
   fill(host,
     counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,

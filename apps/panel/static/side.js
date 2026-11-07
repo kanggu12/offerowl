@@ -57,7 +57,7 @@ function inspEvidence() {                                                       
       h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel), text: busy ? t("Writing…") : t("Regenerate from the evidence") }),
       ...[["shorter", "Shorter"], ["plainer", "Plainer"], ["result", "Result first"]].map(([way, w]) =>   // a direction picked with one press, never typed
         h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel, way), text: t(w) })),
-      h("button", { class: "btn small", "aria-pressed": rec.locked ? "true" : "false", onclick: () => act("/api/v1/sentences/lock", { sid: UI.sel, locked: !rec.locked, lang: docLang(), job: S.job || undefined }, rec.locked ? t("Unlocked.") : t("Locked: Edit and Regenerate leave it alone.")) },
+      h("button", { class: "btn small", "aria-pressed": rec.locked ? "true" : "false", onclick: () => act("/api/v1/sentences/lock", { sid: UI.sel, locked: !rec.locked, lang: docLang(), job: jobId() }, rec.locked ? t("Unlocked.") : t("Locked: Edit and Regenerate leave it alone.")) },
         icon("lock", 13), rec.locked ? t("Unlock") : t("Lock"))),
     cover ? null : sendNote(t("Regenerating sends this sentence's evidence to the agent.")),
     regen.state === "error" ? band(regen.error.code, { retry: () => regenerate(UI.sel) }) : null,
@@ -76,7 +76,7 @@ function evidenceQuote(quote, sentence) {                                       
   });
 }
 async function saveSentence(text) {                                                 // the edit form to the server
-  const r = await act("/api/v1/sentences/edit", { sid: UI.sel, text, lang: docLang(), job: S.job || undefined });  // checked against the evidence there
+  const r = await act("/api/v1/sentences/edit", { sid: UI.sel, text, lang: docLang(), job: jobId() });  // checked against the evidence there
   if (!r) return;                                                                   // refused: the toast says why
   UI.editing = false; forget("sentence-edit");                                      // the form closes
   const st = (r.sentence || {}).state;                                              // what the check found
@@ -85,7 +85,7 @@ async function saveSentence(text) {                                             
 }
 async function regenerate(sid, way) {                                               // new words from the evidence, in a direction when one was picked
   if (S.agent.state !== "ready") { toast(errorInfo("agent_unavailable").msg); return; }  // no agent, said plainly
-  await act("/api/v1/sentences/regenerate", { sid, lang: docLang(), job: S.job || undefined, way: way || undefined });   // the task starts
+  await act("/api/v1/sentences/regenerate", { sid, lang: docLang(), job: jobId(), way: way || undefined });   // the task starts
 }
 
 // ---------------------------------------------------------------- fit, style, theme, history
@@ -101,7 +101,7 @@ function inspFit() {                                                            
     h("div", { class: "fitcount" }, ["strong", "weak", "none"].map((k) => pill(RATING_CLS[k], t(RATING_COUNT[k], { n: f.counts[k] }))))),
     f.gaps.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Gaps") }), h("ul", { style: "margin:0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm)" }, f.gaps.slice(0, 6).map((g) => h("li", { text: g })))) : null,
     sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
-    h("div", { class: "ev-actions" }, h("button", { class: "btn small", onclick: () => { UI.jobOpen = j.id; go("jobs"); }, text: t("See every line") }),
+    h("div", { class: "ev-actions" }, h("button", { class: "btn small", onclick: () => { openApplication(j.id, "fit"); go("jobs"); }, text: t("See every line") }),
       h("button", { class: "btn primary small", onclick: () => makeForJob(j.id), disabled: task("autopilot").state === "running" || null, text: t("Make this job's documents") }))];
 }
 const RATING_COUNT = { strong: "{n} strong", weak: "{n} weak", none: "{n} none" };  // the fit's counts, each a sentence of its own

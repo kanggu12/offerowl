@@ -258,6 +258,32 @@ class DraftedScenesTests(Base):
         self.assertEqual(2, b["counts"]["drafted"])  # counted
         self.assertEqual(before["uncovered"] - 2, b["counts"]["uncovered"])  # and no longer counted as without a script
 
+    def test_a_job_without_a_kit_never_asks_the_kits_port(self):
+        from apps.api import studio  # the board
+        a = self.make()  # the PC
+        a.add_example("ko")  # the fictional person
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job, no kit made
+        with mock.patch.object(studio, "health") as health, mock.patch.object(a.tasks, "interview_up") as up:  # the two looks at the kit's port
+            b = studio.board(a.tasks, jid)  # the board of a job with no kit
+        self.assertFalse(b["ready"])  # the page offers to make one
+        self.assertEqual(0, health.call_count + up.call_count)  # and nothing waited on a port with no kit to search
+
+
+class GeneralInViewTests(Base):
+    """The general edition, once picked in Documents, stays in view while jobs exist; a job that is gone gives way to the newest."""
+
+    def test_the_general_edition_stays_in_view(self):
+        from apps.api.routes import Router  # the table the page calls
+        a = self.make()  # the PC
+        a.add_example("ko")  # the fictional person
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job
+        self.assertEqual(jid, a.state()["job"])  # a new job comes into view
+        status, _, _ = Router(a).handle("POST", "/api/v1/jobs/select", None, {"job": appmod.GENERAL})  # the general edition picked, as the bar's choice sends it
+        self.assertEqual(200, status)  # taken
+        self.assertEqual(appmod.GENERAL, a.state()["job"])  # and it stays in view, not the newest job
+        a.ws.set_prefs(job="gone")  # a job that is no longer there
+        self.assertEqual(jid, a.state()["job"])  # the newest job instead
+
 
 class LongFormTests(Base):
     """A profile in the ledger form keeps its text sections through the panel."""

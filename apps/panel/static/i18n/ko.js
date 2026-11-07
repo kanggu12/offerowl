@@ -362,6 +362,12 @@ CATALOGS.ko = {
   "No question was found in it. Paste the form's questions as they appear.": "문항을 찾지 못했습니다. 지원서 화면의 문항을 그대로 붙여 넣으세요.",
   "Questions a posting lists come in with it. Paste the rest from the form: each limit is read too. Each answer is written from your facts and checked like every sentence.": "공고에 적힌 문항은 공고와 함께 들어옵니다. 나머지는 지원서 화면에서 붙여 넣으세요. 글자 제한도 함께 읽습니다. 답은 내 사실로 쓰고 다른 문장처럼 검사합니다.",
   // lists read in parts: the jobs beside the one open, the facts a page at a time, the scripts beside the one read
+  "Applications": "지원", "List": "목록", "Stage": "단계",
+  "All applications": "지원 목록", "Offer": "합격", "Rejected": "불합격", "Withdrawn": "철회", "Not made yet": "아직 없음",
+  "{n} page": "{n}쪽", "{n} pages": "{n}쪽", "{n} slide": "{n}장", "{n} slides": "{n}장",
+  "A run is making these documents": "자동 실행이 이 서류를 만드는 중", "Follow it on Make": "만들기에서 보기",
+  "{a} of {n} answered": "{n}개 중 {a}개 답함", "No questions yet": "아직 문항 없음", "{q} questions, {s} scripts": "질문 {q}개, 대본 {s}개",
+  "Day of this stage": "이 단계에 온 날", "Paste a path instead": "경로로 넣기",
   "Pick a job to see its fit.": "공고를 고르면 맞춤도가 보입니다.", "This job": "이 공고", "All {n}": "전체 {n}", "No line of this kind.": "이 종류의 줄이 없습니다.",
   "{n} source": "근거 {n}개", "{n} sources": "근거 {n}개", "Search your facts": "사실 검색", "All kinds": "모든 종류", "{from}–{to} of {n}": "{n}개 중 {from}–{to}",
   "No fact matches.": "맞는 사실이 없습니다.", "Previous": "이전", "Make the PDFs to export them.": "PDF를 만들면 내보낼 수 있습니다.",

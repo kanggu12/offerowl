@@ -402,8 +402,9 @@ class Api:
         prof = self.facts.profile()  # the profile
         prefs = self.ws.prefs()  # the job in view, the guide
         jobs = self.jobs_view()  # the jobs
-        # the job in view, or the newest one when that job is gone
-        current = prefs.get("job") if any(j["id"] == prefs.get("job") for j in jobs) else (jobs[-1]["id"] if jobs else None)
+        pick = prefs.get("job")  # the job chosen to be in view, or the general edition
+        # that job, the general edition when it was chosen, or the newest job when the chosen one is gone
+        current = pick if pick == GENERAL or any(j["id"] == pick for j in jobs) else (jobs[-1]["id"] if jobs else None)
         return {  # one answer redraws the whole page
             "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "styles": self.style_names(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
             "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),

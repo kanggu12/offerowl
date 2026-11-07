@@ -188,7 +188,7 @@ def chain(api, mids: list[str], paths: list[str], posting: str, url: str, again:
                 rec.update(end, step="", t=time.time())  # done or error, for the page
                 return
             t.autopilot_stop.clear()  # asked after the stop, so it runs
-            rec.update(state="running", step="queued", result=None, error=None, problems=[], steps=[], t=time.time())  # the next run on the same card
+            rec.update(state="running", step="queued", result=None, error=None, problems=[], steps=[], job=None, t=time.time())  # the next run on the same card, its job not known yet
         args = nxt  # and on
 
 
@@ -347,6 +347,7 @@ class Run:
             except ValueError as exc:  # a link that did not open, or an empty posting
                 self.step("analyze", "failed", str(exc))
                 jid = GENERAL_EDITION  # the general documents still come out
+        self.show(job=jid)  # the application this run makes: its Documents tab says so while it runs
         for sid, fn in (("write", lambda: t._write(jid, "ko")), ("english", lambda: self.task_result("translate", lambda: t._translate(None if jid == GENERAL_EDITION else jid))),
                         ("figures", lambda: t._figures(jid, "ko"))):  # 5 to 7: the words, the English, the figures
             if self.stopped():  # the person asked to stop

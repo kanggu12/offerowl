@@ -63,6 +63,7 @@ const ICONS = {                                                                 
   person: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
   chat: '<path d="M4.5 5.5h15v10h-9l-4.5 4v-4h-1.5z"/>',
   motion: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
 };
 const debounce = (fn, ms) => { let tm = null; return (...a) => { clearTimeout(tm); tm = setTimeout(() => fn(...a), ms); }; };  // the last call wins
 function localStore(key, value) {                                                   // localStorage that may be blocked
@@ -89,9 +90,9 @@ const UI = {                                                                    
   editing: false,                                                                   // the selected sentence is being edited
   filter: null,                                                                     // the facts shown: todo, kept, dropped, all; first the ones to confirm, else the kept ones
   factEdit: null,                                                                   // the fact being edited
-  jobOpen: null,                                                                    // the job whose detail is open in the jobs view
+  jobPhone: false,                                                                  // on a phone: one application open on its own (else the list of them)
   adding: false,                                                                    // the job form is open
-  trackMode: "board",                                                               // board or timeline
+  jobsMode: "list",                                                                 // the applications as a list beside the one open, a board by stage, or by date
   menu: false,                                                                      // the settings menu is open
   drawer: false,                                                                    // the inspector drawer is open (narrow windows)
   offline: false,                                                                   // the server stopped answering
@@ -180,11 +181,13 @@ const RATING_CLS = { strong: "ok", weak: "warn", none: "bad", draft: "ai" };    
 const CATEGORY = { posting: "Posting lines", resume: "Resume lines", portfolio: "Portfolio pages", term: "Terms", behavioral: "Behavioral",  // the question map's kinds
   company: "Company", opening: "Opening", scenario: "Scenarios", technical: "Technical questions" };
 const AGENT_NAME = { "claude-code": "Claude Code", codex: "Codex", "openai-compat": "Local model", none: "No agent", standin: "Stand-in" };  // names a person knows
-const VIEWS = [["make", "Make"], ["profile", "Profile"], ["jobs", "Jobs"], ["documents", "Documents"], ["interview", "Interview"], ["tracker", "Tracker"]];  // the navigation, in order: making first
+const VIEWS = [["make", "Make"], ["profile", "Profile"], ["jobs", "Applications"], ["documents", "Documents"]];   // an application holds its fit, questions, interview and progress  // the navigation, in order: making first
 const ISSUE = { number: "a number the evidence does not have: {w}", number_word: "a counted word the evidence does not have: {w}",  // why a sentence is stopped
   latin: "a tool or name the evidence does not have: {w}", org: "a company the evidence does not have: {w}", no_evidence: "no fact backs this sentence",
   claim: "it says {w}, the evidence says {said}", other: "something the evidence does not say: {w}" };
-const job = () => (S.jobs || []).find((j) => j.id === S.job) || null;               // the job in view
+const GENERAL = "-general";                                                         // the edition with no job (apps/api/app.py has the same name)
+const job = () => (S.jobs || []).find((j) => j.id === S.job) || null;               // the job in view (none while the general edition is)
+const jobId = () => (job() ? S.job : undefined);                                    // the job a request names: none for the general edition
 const edition = () => job() || S.general || null;                                   // what PDFs are made for: the job in view, else the general edition
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
 const docLang = () => UI.docLang || S.profile_lang || "ko";                         // the document's language
@@ -198,7 +201,7 @@ function errorInfo(code, ctx = {}) {                                            
     agent_unavailable: { msg: t("No agent is turned on, so the agent could not do this."), fix: t("Turn on the agent"), go: () => openAgentMenu() },
     agent_stopped: { msg: t("The agent stopped part way."), fix: t("Try again"), go: ctx.retry },
     needs_draft: { msg: t("The slides use the resume's sentences. Write the resume first."), fix: t("Write the resume"), go: () => { const ed = edition(); if (ed) writeResume(ed.id); } },
-    needs_translation: { msg: t("The English edition needs your profile in English."), fix: t("Translate with the agent"), sent: t("Translating sends the words of your profile that a draft does not hold to the agent."), go: () => act("/api/v1/translate", { job: S.job || undefined }) },
+    needs_translation: { msg: t("The English edition needs your profile in English."), fix: t("Translate with the agent"), sent: t("Translating sends the words of your profile that a draft does not hold to the agent."), go: () => act("/api/v1/translate", { job: jobId() }) },
     name_missing: { msg: t("Your name is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     email_missing: { msg: t("Your email address is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     no_roles: { msg: t("Keep at least one job you held."), fix: t("Open your profile"), go: () => go("profile") },
@@ -274,6 +277,8 @@ function marks(text, cls = "dochl") {                                           
   return out;                                                                       // nodes for an element
 }
 function go(view) {                                                                 // open a view of the navigation
+  if (view === "interview") { UI.jobTab = "interview"; view = "jobs"; }              // the interview is a part of each application
+  else if (view === "tracker") { UI.jobsMode = "board"; view = "jobs"; }             // the tracker is every application by stage
   UI.view = view; localStore("offerowl-view", view);                                // remembered in this browser
   UI.drawer = false;                                                                // the drawer closes on a move
   render();                                                                         // drawn

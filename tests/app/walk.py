@@ -4,7 +4,10 @@ interview studio, the tracker with reminders, every inspector tab and the menu, 
 the stand-in, the agent's panel, and a whole automatic run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
 dark, Korean and English, and kept as a screenshot.
 
-    python3 tests/app/walk.py --out DIR [--render] [--keep] [--only STATE,...]
+    python3 tests/app/walk.py --out DIR [--render] [--keep] [--only STATE,...] [--guide DIR]
+
+--guide DIR also keeps the user guide's screenshots (docs/assets/guide-*.png, the README's first picture among them), in
+Korean at 1600 x 1000, from the states named in GUIDE.
 
 The panel runs on a free port with a workspace of its own in a temporary folder, a fake home whose `claude` is the
 stand-in (apps/api/standin.py) with a fictional account, the agent off (backend none) until the walk turns it on, and
@@ -39,6 +42,17 @@ THEMES = ("light", "dark")  # both looks are measured
 LANGS = ("ko", "en")  # both languages are measured
 NAMES = [SAMPLE.name, NOTES.name]  # the person's own file names, allowed on screen
 KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast", "align")  # what the audit counts
+# the user guide's screenshots: a state of the walk -> (file, window, themes, the part to keep or None for the window).
+# One theme writes FILE.png, two write FILE-light.png and FILE-dark.png (a <picture> picks one by the reader's theme).
+GUIDE = {"make_start": [("guide-make", (1600, 1000), ("light", "dark"), None), ("guide-phone", (390, 844), ("light",), None)],
+         "make_running": [("guide-make-run", (1600, 1000), ("light",), None)],
+         "profile_facts": [("guide-profile", (1600, 1000), ("light",), None)],
+         "jobs_fit": [("guide-job-fit", (1600, 1000), ("light", "dark"), None)],
+         "evidence_selected": [("guide-documents", (1600, 1000), ("light", "dark"), None)],   # also the README's first picture
+         "inspector_theme": [("guide-inspector-theme", (1600, 1000), ("light",), None)],
+         "interview_board": [("guide-interview-board", (1600, 1000), ("light", "dark"), None)],
+         "tracker_board": [("guide-tracker", (1600, 1000), ("light",), None)],
+         "agent_panel": [("guide-agent", (1600, 1000), ("light",), ".pop")]}
 # the page's motion (apps/panel/static/motion.js) ends before anything is measured: cards that rise in turn are not yet in place
 SETTLED = ("() => Promise.race([Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)"
            ".map((a) => a.finished.catch(() => null))), new Promise((ok) => setTimeout(ok, 3000))])")
@@ -85,8 +99,8 @@ def audit_selftest(page) -> dict:
 class Walk:
     """The browser and the panel, and what was measured."""
 
-    def __init__(self, page, out: pathlib.Path, only: set):  # what every step of the walk needs
-        self.page, self.out, self.only = page, out, only  # the tab, the screenshots' folder, the states to measure (empty: all)
+    def __init__(self, page, out: pathlib.Path, only: set, guide: pathlib.Path | None = None):  # what every step of the walk needs
+        self.page, self.out, self.only, self.guide = page, out, only, guide  # the tab, the screenshots' folder, the states to measure (empty: all), the guide's folder
         self.report = []  # one entry per state and view
         self.n = 0  # the state counter
 
@@ -132,7 +146,29 @@ class Walk:
                     bad = {k: v for k, v in counts.items() if v}  # only the kinds found
                     print(f"{self.n:02d} {name:24} {lang} {theme:5} {w}x{h}  texts {found['texts']:4}  " +  # one line per view as it runs
                           (" ".join(f"{k} {v}" for k, v in bad.items()) or "clean"), flush=True)
+        self.guide_shots(name, drawer, scroll)  # the guide's pictures of this state, when asked for
         self.view("ko", "light", 1440, 900, False)  # back to the walk's own view
+
+    def guide_shots(self, name: str, drawer: bool, scroll: str | None):
+        """The user guide's screenshots of a state (GUIDE), in Korean, into the guide's folder."""
+        if not self.guide or name not in GUIDE:  # not asked for, or not one of the guide's states
+            return
+        for file, (w, h), themes, part in GUIDE[name]:  # each picture of this state
+            for theme in themes:  # one per look
+                self.view("ko", theme, w, h, drawer)  # as a Korean reader sees it
+                if scroll:  # the same part in view as the walk's own picture
+                    self.page.evaluate("(s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: 'start' }); }", scroll)
+                    self.page.wait_for_timeout(150)  # the scroll lands
+                self.page.evaluate(SETTLED)  # what moves has come to rest
+                target = self.guide / (f"{file}.png" if len(themes) == 1 else f"{file}-{theme}.png")  # its name in docs/assets
+                box = self.page.locator(part).first.bounding_box() if part else None  # the part kept, when one is named
+                if box:  # the part with a margin of the page around it
+                    m = 24  # room around it, as the panel shows it
+                    clip = {"x": max(0, box["x"] - m), "y": max(0, box["y"] - m), "width": box["width"] + 2 * m, "height": box["height"] + 2 * m}
+                    self.page.screenshot(path=str(target), clip=clip)  # the part alone
+                else:  # the whole window
+                    self.page.screenshot(path=str(target))
+                print(f"guide: {target.name}", flush=True)  # for the log
 
     def click(self, selector: str, ms: int = 450):
         """A click, then time for the redraw."""
@@ -151,6 +187,7 @@ def main() -> int:  # 0 only when nothing was found
     ap.add_argument("--render", action="store_true", help="also make the typeset PDFs (heavy)")  # off by default
     ap.add_argument("--keep", action="store_true", help="keep the temporary workspace")  # for looking into a failed walk
     ap.add_argument("--only", default="", help="measure only these states (comma separated)")  # a quick look at a few
+    ap.add_argument("--guide", type=pathlib.Path, default=None, help="also keep the user guide's screenshots in this folder")  # docs/assets/guide-*.png
     a = ap.parse_args()  # the options
     a.out.mkdir(parents=True, exist_ok=True)  # a new folder is fine
     for old in a.out.glob("*.png"):  # pictures from an earlier walk
@@ -186,11 +223,18 @@ def main() -> int:  # 0 only when nothing was found
             print("audit self-test on planted defects:", planted, flush=True)  # the counts, for the log
             if not all(planted.values()):  # a kind it failed to find
                 raise SystemExit("the audit missed a planted defect: " + json.dumps(planted))  # a blind measure proves nothing
-            w = Walk(page, a.out, {x for x in a.only.split(",") if x})  # the measuring helper
+            if a.guide:  # the guide's folder is made before the first picture
+                a.guide.mkdir(parents=True, exist_ok=True)
+            w = Walk(page, a.out, {x for x in a.only.split(",") if x}, a.guide)  # the measuring helper
+
+            # ---- the make view before anything is added
+            page.goto(base + "?lang=ko")  # the panel, in Korean first
+            w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')")  # the make view
+            w.shoot("make_start")  # nothing added yet
 
             # ---- the first look, timed: the make view, then the example person's resume (no AI)
             t0 = time.time()  # the clock starts at the page's load
-            page.goto(base + "?lang=ko")  # the panel, in Korean first
+            page.goto(base + "?lang=ko")  # the panel again, so the clock counts a fresh load
             w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')")  # the make view
             page.click("[data-act=example]")  # Try an example
             w.wait("document.getElementById('canvas').dataset.ready === 'resume'", 60)  # the example's resume, in view
@@ -252,8 +296,8 @@ def main() -> int:  # 0 only when nothing was found
             w.shoot("documents_typeset_none")  # no PDF yet, with the reason
             page.evaluate("UI.mode = 'live'; render()")  # back to the live canvas
 
-            # ---- the interview studio: the board, then scripts from the fictional kit
-            page.evaluate("go('interview')"); w.wait("boardOf(S.job) && boardOf(S.job).ready")  # the board
+            # ---- the application's interview tab: the board, then scripts from the fictional kit
+            page.evaluate("go('interview')"); w.wait("boardOf(S.job) && boardOf(S.job).ready")  # the board, on the application's Interview tab
             w.shoot("interview_board")  # questions by category, no scripts yet
             jid = w.state()["job"]  # the job's folder name
             ivdir = data / "workspace" / "jobs" / jid / "interview"  # its kit folder
@@ -263,13 +307,15 @@ def main() -> int:  # 0 only when nothing was found
             w.wait("boardOf(S.job) && boardOf(S.job).scripts.length > 0")  # scripts on the board
             w.shoot("interview_scripts", scroll=".scripts")  # the script cards
 
-            # ---- the tracker: board, timeline, reminders
-            page.evaluate("go('tracker')"); w.settle()  # the tracker
+            # ---- the application's progress, then every application by stage and by date
+            page.evaluate("go('jobs'); UI.jobsMode = 'list'; UI.jobTab = 'progress'; render()"); w.settle()  # its stage, next step and reminders
             page.fill("[data-key=r-text]", "서류 결과 확인")  # a reminder
             page.click(".remind button[type=submit]"); w.settle(800)  # kept (today: due now)
+            w.shoot("jobs_progress")  # the stage, the reminder that is due
+            page.evaluate("go('tracker')"); w.settle()  # every application by stage
             page.click(".tcard button.btn.small"); w.settle(800)  # moved to submitted
             w.shoot("tracker_board")  # the board, a due reminder
-            page.evaluate("UI.trackMode = 'timeline'; render()"); w.settle()  # the timeline
+            page.evaluate("UI.jobsMode = 'timeline'; render()"); w.settle()  # the timeline
             w.shoot("tracker_timeline")  # every dated step
 
             # ---- the inspector's tabs and the menu
@@ -353,7 +399,7 @@ def main() -> int:  # 0 only when nothing was found
                                                                                        {"text": "Describe a system you built and what it changed.", "limit": 80, "unit": "words"}]})  # two questions
             w.api("/api/v1/jobs/questions/write", {"job": page.evaluate("S.job")})  # answered by the stand-in
             w.wait("task('answers:' + S.job).state && task('answers:' + S.job).state !== 'running'", 60)  # written
-            page.evaluate("go('jobs'); UI.jobTab = 'questions'; refresh()"); w.settle(800)  # the job's questions tab
+            page.evaluate("go('jobs'); UI.jobsMode = 'list'; UI.jobTab = 'questions'; refresh()"); w.settle(800)  # the job's questions tab, in the list
             w.shoot("jobs_questions", scroll=".qcard")  # the questions, their answers, lengths and facts
             w.api("/api/v1/settings", {"style": "default"})  # the shipped rules again for the rest of the walk
 
@@ -366,7 +412,14 @@ def main() -> int:  # 0 only when nothing was found
             w.wait("S.tasks.autopilot && ((S.tasks.autopilot.steps || []).some((s) => s.id === 'typeset' && s.state === 'running') || S.tasks.autopilot.state !== 'running')", 300)  # at the PDFs
             w.shoot("make_running")  # the steps as they go
             w.wait("S.tasks.autopilot && S.tasks.autopilot.state !== 'running'", 900)  # the run ended
-            w.settle(1200); w.shoot("make_done")  # the documents with their first pages
+            w.settle(1200); w.shoot("make_done")  # notes hold no name: the PDFs wait, and the card asks for it
+            made = page.evaluate("(S.runs || []).filter((x) => x.state === 'done').length")  # the runs so far
+            page.fill('[data-key="mk-fix-name_missing"]', "한서윤")  # the fictional person's name, as a person types it
+            if page.locator('[data-key="mk-fix-email_missing"]').count():  # an email asked for too
+                page.fill('[data-key="mk-fix-email_missing"]', "seoyun@example.com")  # a reserved example address
+            page.click(".fixform button[type=submit]")  # the PDFs again
+            w.wait(f"(S.runs || []).filter((x) => x.state === 'done').length > {made}", 900)  # that run ended
+            w.settle(1500); w.shoot("make_fixed")  # the documents with their first pages
             browser.close()  # the browser ends before the panel
     finally:  # always, even after a failure
         srv.terminate()  # the panel stops

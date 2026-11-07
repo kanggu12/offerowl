@@ -107,10 +107,10 @@ a.btn.primary { color: var(--primary-ink); }
 /* ---------------------------------------------------------------- choices of a few, and tabs */
 .seg { display: flex; flex-wrap: wrap; gap: var(--gap-xs); }                                   /* each choice a key of its own */
 .seg button { display: inline-flex; align-items: center; justify-content: center; gap: var(--gap-s); flex: 1 1 auto; min-width: 0; min-height: var(--ctl-h); padding: 0 var(--pad-s); border: 1px solid transparent; border-radius: var(--r-sm);
-  background: var(--seg-bg); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 500; cursor: pointer; white-space: nowrap;
+  background: var(--seg-bg); color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap;   /* one weight, pressed or not: a choice never changes width */
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .seg button:hover { color: var(--ink); background: var(--pane-hover); }
-.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--seg-on); border-color: var(--seg-on-line); color: var(--ink); font-weight: 650;
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--seg-on); border-color: var(--seg-on-line); color: var(--ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
 .tabs { display: flex; flex-wrap: wrap; gap: var(--gap-xs); border-bottom: 1px solid var(--pane-rule); }
 .tabs [role="tab"] { display: inline-flex; align-items: center; gap: var(--gap-s); min-height: var(--ctl-h); border: 0; background: transparent; padding: 0 var(--ctl-px-sm); font-size: var(--fs-sm); font-weight: 650; color: var(--ink-3);
@@ -213,10 +213,10 @@ span.lit { display: inline-flex; align-items: center; }                         
 
 /* ---------------------------------------------------------------- a run's steps, one under another */
 .stepper { list-style: none; margin: var(--gap-m) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 2px var(--gap-m); }   /* two columns where they fit: eleven steps side by side */
-.stepper li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: var(--gap-s); align-items: center; padding: var(--gap-xs) var(--gap-s); border-radius: var(--r-lg); font-size: var(--fs-xs); }
+.stepper li { display: grid; grid-template-columns: 12px minmax(0, 1fr) fit-content(50%); gap: var(--gap-s); align-items: center; padding: var(--gap-xs) var(--gap-s); border-radius: var(--r-lg); font-size: var(--fs-xs); }
 .stepper li::before { justify-self: center; }                                         /* the step's lamp */
 .stepper li b { font-weight: 600; min-width: 0; line-height: 1.35; }                 /* a long step name wraps rather than being cut */
-.stepper li span { font-size: var(--fs-xs); color: var(--ink-3); text-align: right; line-height: 1.35; }
+.stepper li span { font-size: var(--fs-xs); color: var(--ink-3); text-align: right; line-height: 1.35; }   /* half the row at most: a long reason wraps, the step's name keeps its words */
 .stepper li[aria-current="step"] { background: var(--pane-on); }                     /* the step at work */
 .stepper li.skip b, .stepper li:not(.ok):not(.busy):not(.bad) b { color: var(--ink-3); font-weight: 500; }   /* waiting and skipped steps are quiet */
 

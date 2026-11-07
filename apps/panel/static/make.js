@@ -146,12 +146,15 @@ function inCard(running) {                                                      
     if (career && /^https?:\/\/\S+$/.test(text.trim())) { UI.typed["mk-posting"] = text.trim(); sendPosting(); return true; }
     return false;                                                                   // text: the person sends it when it is all there
   }, true);
+  const pathOpen = UI.pathOpen || !!String(UI.typed["mk-paths"] || "").trim();      // the path box, once asked for or while it holds words
+  const pathKey = h("button", { class: "btn sm quiet mk-pathkey", type: "button", "aria-expanded": "false",   // a key that opens it: most people drop files
+    onclick: () => { UI.pathOpen = true; render(); requestAnimationFrame(() => { const b = document.querySelector('[data-key="mk-paths"]'); if (b) b.focus(); }); } }, icon("folder"), t("Paste a path instead"));
   return h("section", { class: "card make-in", "aria-label": t("Add files or folders") }, zone,
-    h("label", { class: "mk-label", text: t("Path") }), paths,
+    pathOpen ? [h("label", { class: "mk-label", text: t("Path") }), paths] : pathKey,
     h("label", { class: "mk-label", text: t("Posting") }), posting,
     h("p", { class: "hint", style: "margin-top:6px", text: career ? t("With a posting: the resume tailored to it, a cover letter and interview scripts.") : t("Optional. Add one and the documents are made for that job.") }),
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the room a taller card in the same row leaves: the line below sits on the card's foot
-    h("div", { class: "sentrow" }, sentLine(true), h("span", { class: "hint", text: t("The text of your files and the posting go to your AI agent.") })));
+    h("div", { class: "sentrow" }, sentLine(agentOn()), h("span", { class: "hint", text: agentOn() ? t("The text of your files and the posting go to your AI agent.") : t("With no agent on, only an Offerowl profile file is read.") })));
 }
 async function seeExample() {                                                       // the fictional person, read and kept, then their resume
   if (!(await act("/api/v1/example", { lang: LANG }))) return;                      // read as a profile file: no agent
@@ -220,7 +223,7 @@ function runPanel(r) {                                                          
 }
 const DOC_KINDS = [["r", "resume.pdf", "Resume"], ["d", "deck.pdf", "Portfolio"], ["c", "cover.pdf", "Cover letter"]];   // the documents, in their columns
 function docTiles(run) {                                                            // the documents the run made, a row per language and a column per document
-  const general = run.job === "-general";                                           // no posting
+  const general = run.job === GENERAL;                                           // no posting
   const j = general ? S.general : (S.jobs || []).find((x) => x.id === run.job);     // the edition it made
   const made = Array.isArray(run.langs) ? run.langs : ["ko", "en"];                // the editions this run made (an older record lists none: both)
   const rows = [];                                                                  // [{lang, cells: {kind: [href, picture, what, language]}}]
@@ -237,7 +240,7 @@ function docTiles(run) {                                                        
   return { rows, kinds };                                                           // Korean first
 }
 function resultCard(run) {                                                          // the last run: its documents and where the copies are
-  const general = run.job === "-general";                                           // no posting
+  const general = run.job === GENERAL;                                           // no posting
   const j = general ? S.general : (S.jobs || []).find((x) => x.id === run.job);     // the edition it made
   const name = general ? t("General edition") : j ? [j.company, j.role].filter(Boolean).join(" · ") || j.id : run.job;  // its name
   const at = new Date((run.at || 0) * 1000);                                        // when it ended
@@ -245,8 +248,9 @@ function resultCard(run) {                                                      
   const tiles = grid.rows.length && grid.kinds.length;                              // anything to show
   const files = run.files || [];                                                    // the copies on the Desktop
   const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "answers_need_attention"].includes(p.why));   // what went wrong; the copying only when it was refused
-  const needs = [...new Set(probs.map((p) => p.why).filter((w) => w === "name_missing" || w === "email_missing"))];   // fields a PDF cannot do without
   const det = S.details || {};                                                      // what "Your details" holds now
+  const asked = probs.map((p) => p.why).filter((w) => w === "name_missing" || w === "email_missing");   // what the run said it lacked: the first it met
+  const needs = asked.length ? ["name_missing", "email_missing"].filter((k) => asked.includes(k) || !String(det[k.replace("_missing", "")] || "").trim()) : [];   // and the other one when it is empty too, so one fix is enough
   const fix = needs.length && run === (S.runs || []).filter((x) => x.state === "done")[0] ? h("form", { class: "fixform", onsubmit: async (e) => {   // the missing fields, then the PDFs again
     e.preventDefault();
     const fields = {}; for (const k of needs) fields[k.replace("_missing", "")] = String(UI.typed["mk-fix-" + k] || "").trim();
@@ -270,14 +274,15 @@ function resultCard(run) {                                                      
         const [href, pic, what, L] = c;
         return h("a", { class: "tile", href, target: "_blank", rel: "noopener", title: `${what} (${L})` },
           h("span", { class: "thumb" }, h("img", { src: pic, alt: "", loading: "lazy" })), h("b", { text: what }), h("span", { class: "sub", text: L })); })),
-      ivDone ? h("button", { class: "tile tile-iv", onclick: () => { act("/api/v1/jobs/select", { job: run.job }); go("interview"); } },   // a row of its own, across
+      ivDone ? h("button", { class: "tile tile-iv", onclick: () => { openApplication(run.job, "interview"); go("jobs"); } },   // a row of its own, across: the application's interview
         h("span", { class: "thumb" }, icon("chat", 22)), h("span", { class: "iv-words" }, h("b", { text: t("Interview scripts") }), h("span", { class: "sub", text: t("Search and practice") })), icon("open", 16)) : null)
       : h("p", { class: "usage-none", text: t("No PDF was made.") }),
     probs.length && !needs.length ? h("ul", { class: "problist" }, probs.map((p) => h("li", { class: "lit bad", text: [t(RUN_STEPS[p.step] || p.step), p.lang ? (p.lang === "ko" ? t("Korean") : t("English")) : "", problemWords(p.why)].filter(Boolean).join(" · ") }))) : null,
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the Desktop line and the keys sit on the card's foot
     h("div", { class: "usage-sub" }, h("span", { text: files.length ? t("{n} files saved to your Desktop", { n: files.length }) : t("Nothing was copied.") }),
       files.length ? h("button", { class: "btn sm", onclick: openDesktop }, icon("folder"), t("Open the Desktop folder")) : null),
-    h("div", { class: "nextkeys" }, h("button", { class: "btn", onclick: () => { if (!general) act("/api/v1/jobs/select", { job: run.job }); go("documents"); } }, icon("file"), t("Read and change the documents"))));
+    h("div", { class: "nextkeys" }, h("button", { class: "btn", onclick: () => { S.job = run.job; act("/api/v1/jobs/select", { job: run.job }); go("documents"); } },   // the edition it made, the general one too
+      icon("file"), t("Read and change the documents"))));
 }
 function emptyOut() {                                                               // before the first run: what will come out
   return h("section", { class: "card", "aria-label": t("Your documents") },
@@ -292,8 +297,8 @@ function olderRuns(runs) {                                                      
   return h("section", { class: "card", "aria-label": t("Earlier runs") },
     h("h2", {}, icon("refresh"), t("Earlier runs")),
     h("ul", { class: "matlist" }, runs.map((x) => {
-      const j = x.job === "-general" ? null : (S.jobs || []).find((y) => y.id === x.job);   // its job
-      return h("li", {}, h("span", { class: "nm", text: x.job === "-general" ? t("General edition") : j ? [j.company, j.role].filter(Boolean).join(" · ") : x.job }),
+      const j = x.job === GENERAL ? null : (S.jobs || []).find((y) => y.id === x.job);   // its job
+      return h("li", {}, h("span", { class: "nm", text: x.job === GENERAL ? t("General edition") : j ? [j.company, j.role].filter(Boolean).join(" · ") : x.job }),
         h("span", { class: "chip", text: t("{n} files", { n: (x.files || []).length }) }));
     })));
 }

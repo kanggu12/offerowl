@@ -1,7 +1,8 @@
 // Offerowl's panel, part 3: the views of the navigation besides the documents: the profile (your details, your files
-// and the facts read from them), the jobs (a posting, its fit line by line, and one action that tailors all three
-// documents), the interview studio's entry (the question board and the script cards) and the tracker (a board, a
-// timeline and reminders on this PC).
+// and the facts read from them) and the applications. An application is one job with everything it asks for, in tabs:
+// its fit line by line, its documents, the form's questions, the interview (the question board and the scripts) and its
+// progress (its stage, the next step and reminders on this PC). Every application at once is a list, a board by stage
+// or a timeline.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
 // ---------------------------------------------------------------- the profile
@@ -153,22 +154,34 @@ function fitOf(jid) {                                                           
   if (!UI.docs[key]) getDoc(key, `/api/v1/jobs/${enc(jid)}/fit`);                   // fetched once
   return UI.docs[key] || null;                                                      // null while it loads
 }
-function viewJobs(host) {                                                           // every job, the form, and the open one in detail
-  const jobs = S.jobs || [];                                                        // the jobs
-  const open = jobs.find((j) => j.id === (UI.jobOpen || S.job)) || null;            // the detail shown
+function viewJobs(host) {                                                           // every application: the list beside the one open, or all of them by stage or by date
+  const jobs = S.jobs || [];                                                        // the jobs, oldest first
+  const open = jobs.find((j) => j.id === S.job) || jobs[jobs.length - 1] || null;  // the one in view; the newest while the general edition is in view
+  const mode = ["list", "board", "timeline"].includes(UI.jobsMode) ? UI.jobsMode : "list";   // how they are shown
+  const phone = PHONE.matches, alone = phone && UI.jobPhone && !!open;              // a phone shows the list or one application, never both squeezed
+  const modes = jobs.length ? h("div", { class: "seg modes", "aria-label": t("View") }, [["list", "List"], ["board", "Board"], ["timeline", "Timeline"]].map(([k, w]) =>
+    h("button", { "aria-pressed": mode === k ? "true" : "false", onclick: () => { UI.jobsMode = k; UI.jobPhone = false; render(); }, text: t(w) }))) : null;
   fill(host,
-    h("div", { class: "viewhead" }, h("h1", { text: t("Jobs") }), h("span", { class: "sub", text: t("Paste a posting to see how your profile fits it") }),
-      h("span", { class: "grow" }), jobs.length ? h("button", { class: "btn", onclick: () => { UI.adding = !UI.adding; render(); }, text: UI.adding ? t("Close the form") : t("Add a job") }) : null),
+    h("div", { class: "viewhead" }, h("h1", { text: t("Applications") }),
+      h("span", { class: "sub", text: jobs.length ? tn(jobs.length, "{n} application", "{n} applications") : t("Paste a posting to see how your profile fits it") }),
+      h("span", { class: "grow" }), modes, jobs.length ? h("button", { class: "btn", onclick: () => { UI.adding = !UI.adding; render(); }, text: UI.adding ? t("Close the form") : t("Add a job") }) : null),
+    (S.due || []).length ? h("div", { class: "band info", role: "status" }, h("p", { text: t("Due now: {list}", { list: S.due.map((d) => `${d.name}: ${d.text}`).join("; ") }) })) : null,
     (UI.adding || !jobs.length) ? jobForm() : null,
-    jobs.length ? h("div", { class: "jobsplit" },                                     // the jobs on the left, the one open on the right
-      h("nav", { class: "joblist paper", "aria-label": t("Jobs") }, jobs.map((j) => h("button", { class: "jobrow", "aria-current": open && open.id === j.id ? "true" : "false",
-        onclick: () => { UI.jobOpen = j.id; UI.lineOpen = null; act("/api/v1/jobs/select", { job: j.id }); } },
+    !jobs.length ? null : mode === "board" ? trackBoard(jobs) : mode === "timeline" ? trackTimeline() : h("div", { class: "jobsplit" },   // the jobs on the left, the one open on the right
+      alone ? null : h("nav", { class: "joblist paper", "aria-label": t("Applications") }, jobs.map((j) => h("button", { class: "jobrow", "aria-current": open && open.id === j.id ? "true" : "false",
+        onclick: () => openApplication(j.id) },
         h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
-        h("span", { class: "fitcount" }, h("span", { class: "chip", text: t("Fit {n}", { n: j.fit.score }) }), pill(stageCls(j.stage), t(STAGE[j.stage] || "Preparing")))))),
-      open ? jobDetail(open) : h("div", { class: "empty glass" }, h("p", { text: t("Pick a job to see its fit.") }))) : null);
+        h("span", { class: "fitcount" }, h("span", { class: "chip", text: t("Fit {n}", { n: j.fit.score }) }), pill(stageCls(j.stage, j.result), stageWords(j)))))),
+      phone && !alone ? null : jobDetail(open, phone)));
 }
 const WHERE = { skills: "Skills", summary: "Overview", strengths: "Strengths", education: "Education", lists: "Lists" };  // the profile's parts a fit line may cite
-function stageCls(stage) { return { preparing: "off", submitted: "pc", interview: "warn", result: "ok" }[stage] || "off"; }  // a stage's lamp
+const RESULT = { offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn" };   // how an application ended, once it reached its result
+const RESULT_CLS = { offer: "ok", rejected: "bad", withdrawn: "off" };            // its lamp
+function stageCls(stage, result) {                                                  // a stage's lamp; at the result, the result's own
+  if (stage === "result" && RESULT_CLS[result]) return RESULT_CLS[result];          // an offer, a rejection or a withdrawal
+  return { preparing: "off", submitted: "pc", interview: "warn", result: "ok" }[stage] || "off";
+}
+function stageWords(j) { return j.stage === "result" && RESULT[j.result] ? t(RESULT[j.result]) : t(STAGE[j.stage] || "Preparing"); }   // where it stands, in words
 function jobForm() {                                                                // paste a posting or a link
   const form = h("form", { class: "paper viewsheet", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
     h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false),
@@ -186,7 +199,7 @@ async function addJob(form) {                                                   
   const v = form.elements.posting.value.trim();                                     // the one box: a link or the posting
   const link = /^https?:\/\/\S+$/i.test(v);                                        // a link alone is fetched by the server
   const r = await act("/api/v1/jobs", link ? { url: v } : { posting: v }, t("Added. Its fit is below."));
-  if (r && r.job) { UI.adding = false; UI.jobOpen = r.job; forget("j-"); render(); }  // the new job opens
+  if (r && r.job) { UI.adding = false; forget("j-"); openApplication(r.job, "fit"); }   // the new job opens on its fit (the server put it in view)
 }
 // ---------------------------------------------------------------- the application's own questions (apps/api/answers.py)
 const qCount = (text, unit) => (unit === "words" ? String(text || "").trim().split(/\s+/).filter(Boolean).length : String(text || "").trim().length);   // as the form counts
@@ -243,17 +256,19 @@ function questionsCard(j) {                                                     
       qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: async () => { const r = await act("/api/v1/jobs/questions/export", { job: j.id }); if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] })); } }, icon("download"), t("Save to the Desktop")) : null) : null,
     tk.state === "error" ? band(tk.error.code, { retry: () => act("/api/v1/jobs/questions/write", { job: j.id }) }) : null);
 }
-function jobDetail(j) {                                                             // one job: its head, then its fit, its documents or its questions, one at a time
+function jobDetail(j, phone) {                                                      // one application: its head, its tabs and the part open (on a phone, the way back to the list)
   const f = fitOf(j.id);                                                            // its fit
   const tk = task("tailor:" + j.id);                                                // the tailor task
   const run = task("autopilot").state === "running";                                // a whole run goes now
-  const tab = ["fit", "docs", "questions"].includes(UI.jobTab) ? UI.jobTab : "fit";  // the part shown
-  const tabs = h("div", { class: "tabs", role: "tablist", "aria-label": t("This job") }, [["fit", "Fit", f ? f.lines.length : 0], ["docs", "Documents", 0],
-    ["questions", "Application questions", (j.questions || []).length]].map(([k, w, n]) =>
+  const tab = ["fit", "docs", "questions", "interview", "progress"].includes(UI.jobTab) ? UI.jobTab : "fit";  // the part shown
+  const tabs = h("div", { class: "tabs jtabs", role: "tablist", "aria-label": t("This job") }, [["fit", "Fit", 0], ["docs", "Documents", 0],
+    ["questions", "Application questions", (j.questions || []).length], ["interview", "Interview", 0], ["progress", "Progress", (j.reminders || []).filter((r) => !r.done).length]].map(([k, w, n]) =>
     h("button", { role: "tab", "aria-selected": tab === k ? "true" : "false", onclick: () => { UI.jobTab = k; render(); } }, t(w), n ? h("span", { class: "chip count", text: String(n) }) : null)));
   return h("section", { class: "jobdetail paper", "aria-label": t("Fit to {job}", { job: j.company || j.id }) },
+    phone ? h("div", { class: "jd-back" }, h("button", { class: "btn sm quiet", type: "button", onclick: () => { UI.jobPhone = false; render(); } }, icon("back"), t("All applications"))) : null,
     h("header", { class: "jd-head" },
       h("div", { class: "jd-title" }, h("h2", { text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null),
+      h("button", { class: "pillkey", type: "button", onclick: () => { UI.jobTab = "progress"; render(); }, title: t("Progress") }, pill(stageCls(j.stage, j.result), stageWords(j))),   // where it stands, opening its progress
       h("div", { class: "jd-score", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, h("span", { class: "hint", text: t("Fit") }),
         h("b", { text: String(f ? f.score : "…") }), h("small", { text: "/ 100" })),
       h("span", { class: "grow" }),
@@ -261,8 +276,8 @@ function jobDetail(j) {                                                         
         h("button", { class: "btn primary", "data-act": "job-make", disabled: tk.state === "running" || j.locked || run || null, onclick: () => makeForJob(j.id),
           text: run ? t("A run is going") : t("Make this job's documents") }))),
     tabs,
-    h("div", { class: "jd-body", role: "tabpanel" }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : questionsCard(j)),
-    h("div", { class: "jd-foot" }, h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));   // what takes it away, at its foot
+    h("div", { class: "jd-body", role: "tabpanel" }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : tab === "questions" ? questionsCard(j)
+      : tab === "interview" ? interviewPart(j) : progressPart(j)));
 }
 function fitPart(j, f) {                                                            // the posting line by line: a row each, its evidence when opened
   if (!f) return h("p", { class: "hint", text: t("Working out the fit…") });        // loading
@@ -296,22 +311,29 @@ function fitLine(j, ln, i) {                                                    
       : h("p", { class: "hint", text: t("No evidence in your profile covers this line.") }),
       ln.missing && ln.missing.length ? h("p", { class: "hint", text: t("Not shown anywhere: {words}", { words: ln.missing.join(", ") }) }) : null) : null);
 }
-function docsPart(j, tk) {                                                          // this job's resume, cover letter and interview kit
-  const parts = tk.parts || {};                                                     // each document's state
-  const partView = (k, w) => {                                                      // one document's state
-    const st = parts[k] || (tk.state ? "waiting" : "");                             // its state
-    const lamp = { done: ["ok", "Done"], drafted: ["ok", "Drafted"], running: ["busy", "Working"], waiting: ["off", "Waiting"], needs_agent: ["ai", "Needs the agent"],
-      failed: ["bad", "Not made"], blocked: ["bad", "Blocked"], skipped: ["off", "Left out"], unavailable: ["off", "Not in this copy"] }[st];
-    return h("div", { class: "part" }, h("b", { text: t(w) }), lamp ? pill(lamp[0], t(lamp[1])) : pill("off", t("Not started")));
-  };
-  const busy = tk.state === "running";                                              // tailoring now
-  return h("div", { class: "tailor" },
-    h("div", { class: "card-h" }, h("p", { class: "hint", text: S.agent.state === "ready" ? t("The AI writes your resume for this job, the cover letter and ten interview scripts, makes the PDFs and saves them to your Desktop. Every sentence is checked against your files.")
-      : t("Without an agent the resume is ordered by the fit and the interview questions are listed; the cover letter needs the agent.") }), sentLine(agentOn())),
-    h("div", { class: "parts" }, partView("resume", "Resume"), partView("cover", "Cover letter"), partView("interview", "Interview kit")),
-    busy ? h("p", { class: "hint", role: "status", text: t(STEP_WORDS[tk.step] || "Working") }) : null,
-    tk.state === "done" ? h("div", { class: "qa-keys" }, h("button", { class: "btn", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("Open the resume") }),
-      h("button", { class: "btn", onclick: () => go("interview"), text: t("Open the interview") })) : null,
+function docsPart(j, tk) {                                                          // this application's documents: what each one holds now, and the key that opens it
+  const ap = task("autopilot"), making = ap.state === "running" && ap.job === j.id;   // a run makes them now
+  const iv = boardOf(j.id);                                                         // the interview kit's board (null while it loads)
+  const qs = j.questions || [], answered = qs.filter((q) => q.answer).length;       // the form's questions and the answers written
+  const built = (lang) => (j.builds || {})[lang] || {};                             // an edition's record, or nothing before its first PDFs
+  const made = (n, one, many) => (n ? h("span", { class: "dp-v", text: tn(n, one, many) }) : h("span", { class: "dp-v none", text: t("Not made yet") }));   // a count, or that there is none
+  const openDoc = (doc) => { UI.doc = doc; UI.sel = null; if (S.job !== j.id) { S.job = j.id; act("/api/v1/jobs/select", { job: j.id }); } go("documents"); };   // on the canvas, this job's edition
+  const key = (fn) => h("button", { class: "btn sm", type: "button", onclick: fn, text: t("Open") });   // a row's key
+  const row = (name, cells, fn) => h("div", { class: "dp", role: "row" }, h("b", { role: "rowheader", text: name }), cells, key(fn));   // one document: its name, a cell per language or one across, its key
+  const langs = [["ko", t("Korean")], ["en", t("English")]];                        // the editions' columns
+  return h("div", { class: "docpart" },
+    making ? h("div", { class: "band info", role: "status" }, pill("busy", t("A run is making these documents")),
+      h("button", { class: "btn small", onclick: () => go("make"), text: t("Follow it on Make") })) : null,
+    tk.state === "running" ? h("div", { class: "band info", role: "status" }, pill("busy", t(STEP_WORDS[tk.step] || "Working"))) : null,   // tailored from the cover letter's tab
+    h("div", { class: "docparts", role: "table", "aria-label": t("Documents") },
+      h("div", { class: "dp head", role: "row" }, h("span", { role: "columnheader", text: t("Document") }), langs.map(([, w]) => h("span", { role: "columnheader", text: w })), h("span", { "aria-hidden": "true" })),
+      row(t("Resume"), langs.map(([l]) => made(built(l).pages, "{n} page", "{n} pages")), () => openDoc("resume")),
+      row(t("Portfolio deck"), langs.map(([l]) => made(built(l).slides, "{n} slide", "{n} slides")), () => openDoc("deck")),
+      row(t("Cover letter"), langs.map(([l]) => made((built(l).cover || {}).pages, "{n} page", "{n} pages")), () => openDoc("cover")),
+      row(t("Application questions"), h("span", { class: "dp-v across" + (qs.length ? "" : " none"), text: qs.length ? t("{a} of {n} answered", { a: answered, n: qs.length }) : t("No questions yet") }),
+        () => { UI.jobTab = "questions"; render(); }),
+      row(t("Interview kit"), h("span", { class: "dp-v across" + (iv && iv.ready ? "" : " none"), text: !iv ? t("Reading the interview kit…") : iv.ready ? t("{q} questions, {s} scripts", { q: iv.counts.questions, s: iv.counts.scripts }) : t("Not made yet") }),
+        () => { UI.jobTab = "interview"; render(); })),
     tk.state === "error" ? band(tk.error.code, { retry: () => tailorJob(j.id) }) : null,
     tk.state === "done" && tk.result && (tk.result.stopped || []).length ? band("agent_stopped", { retry: () => tailorJob(j.id) }) : null);  // part of it did not come back: the same band, with a retry
 }
@@ -343,26 +365,22 @@ function speech(text) {                                                         
   return parts.length > 1 ? parts.map((p) => h("span", { class: "th" }, thought(p))) : thought(parts[0] || "");  // a line per thought
 }
 const COVERAGE = { strong: "A script answers it", weak: "A script answers part of it", none: "No script yet", draft: "A draft by the agent answers it" };  // a question's lamp, in words
-function viewInterview(host) {                                                      // the question board and the script cards
-  const j = job();                                                                  // the job in view
-  if (!j) return fill(host, h("div", { class: "viewhead" }, h("h1", { text: t("Interview") })),
-    h("div", { class: "empty glass" }, h("h3", { text: t("An interview kit is made for one job") }), h("button", { class: "btn primary", onclick: () => go("jobs"), text: t("Add a job") })));
+function interviewPart(j) {                                                         // an application's interview: its question board, then its scripts beside the one read
   const b = boardOf(j.id);                                                          // its board
-  const head = h("div", { class: "viewhead" }, h("h1", { text: t("Interview") }), h("span", { class: "sub", text: j.company || j.role || j.id }),
-    h("span", { class: "spacer", style: "flex:1" }),
+  const keys = h("div", { class: "part-keys" },                                     // what opens outside the panel, then the main key
     b && b.ready ? [h("button", { class: "btn", onclick: () => openKit(j.id, ""), text: t("Open the search view") }),
       b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue"), text: t("Cue cards to print") }) : null] : null,
     h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote")),   // scripts written before, in the kit's markdown
     b && b.ready && b.practice && b.practice.available ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice"), text: t("Practice") }) : null);   // the main key, last
-  if (!b) return fill(host, head, h("div", { class: "empty glass" }, h("p", { text: t("Reading the interview kit…") })));
-  if (!b.ready) return fill(host, head, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
+  if (!b) return h("div", { class: "ivpart" }, keys, h("p", { class: "hint", text: t("Reading the interview kit…") }));   // loading
+  if (!b.ready) return h("div", { class: "ivpart" }, keys, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
     sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
-    h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }),
-      h("button", { class: "btn", onclick: () => makeForJob(j.id), text: t("Make this job's documents") }))));
+    h("div", { class: "part-keys" }, h("button", { class: "btn", onclick: () => makeForJob(j.id), text: t("Make this job's documents") }),
+      h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }))));
   const tk = task("scripts:" + j.id);                                                // the writing task, when one runs
   const writing = tk.state === "running";                                           // writing now
-  fill(host, head,
+  return h("div", { class: "ivpart" }, keys,
     h("p", { class: "hint", text: t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts }) +
       (b.counts.drafted ? " " + t("{n} of them are drafts by the agent: read them before you use them.", { n: b.counts.drafted }) : "") }),
     S.agent.state === "ready" && b.counts.uncovered > 0 && !j.locked ? h("div", { class: "band info" },
@@ -404,24 +422,44 @@ async function openKit(jid, hash) {                                             
   if (url) window.open(url.replace(/\/$/, "/") + (hash === "cue" ? "cue" : hash), "_blank", "noopener");  // a tab of its own
 }
 
-// ---------------------------------------------------------------- the tracker
+// ---------------------------------------------------------------- an application's progress: its stage, its next step, its reminders
 
-function viewTracker(host) {                                                        // the board, the timeline and the reminders
-  const jobs = S.jobs || [];                                                        // every card
-  const modes = h("div", { class: "seg", "aria-label": t("View") }, [["board", "Board"], ["timeline", "Timeline"]].map(([k, w]) =>
-    h("button", { "aria-pressed": UI.trackMode === k ? "true" : "false", onclick: () => { UI.trackMode = k; render(); }, text: t(w) })));
-  const head = h("div", { class: "viewhead" }, h("h1", { text: t("Tracker") }), h("span", { class: "sub", text: tn(jobs.length, "{n} application", "{n} applications") }), h("span", { class: "spacer", style: "flex:1" }), modes);
-  if (!jobs.length) return fill(host, head, h("div", { class: "empty glass" }, h("h3", { text: t("Your applications appear here") }), h("button", { class: "btn primary", onclick: () => go("jobs"), text: t("Add a job") })));
-  fill(host, head, S.due.length ? h("div", { class: "band info", role: "status" }, h("p", { text: t("Due now: {list}", { list: S.due.map((d) => `${d.name}: ${d.text}`).join("; ") }) })) : null,
-    UI.trackMode === "board" ? trackBoard(jobs) : trackTimeline(), reminders(jobs));
+function openApplication(jid, tab) {                                                // one application, opened in the list (on a phone, on its own)
+  UI.jobsMode = "list"; UI.jobPhone = true; UI.lineOpen = null; if (tab) UI.jobTab = tab;   // its page
+  if (S.job !== jid) { S.job = jid; act("/api/v1/jobs/select", { job: jid }); }     // the job in view everywhere: drawn at once, kept by the server
+  render();                                                                         // drawn
+  if (PHONE.matches) window.scrollTo({ top: 0, behavior: "instant" });              // on a phone it reads from its top
 }
+function progressPart(j) {                                                          // where one application stands, what is next, how it ended
+  const stages = S.stages || [];                                                    // the four stages, in order
+  const day = (j.dates || {})[j.stage] || "";                                       // the day it reached the stage it is in
+  return h("div", { class: "progress" },
+    h("div", { class: "seg stages", role: "group", "aria-label": t("Stage") }, stages.map((st) =>   // its stage, chosen in place
+      h("button", { "aria-pressed": j.stage === st ? "true" : "false", onclick: () => act("/api/v1/tracker/edit", { job: j.id, stage: st }) },
+        t(STAGE[st]), (j.dates || {})[st] ? h("span", { class: "when", text: String(j.dates[st]).slice(5) }) : null))),
+    h("div", { class: "prow" + (j.stage === "result" ? " with-result" : "") },     // the day, the result once there is one, the next step: one row
+      h("label", { class: "field" }, h("span", { text: t("Day of this stage") }), h("input", { type: "date", "data-key": `p-${j.id}-date`, value: day,
+        onchange: (e) => act("/api/v1/tracker/edit", { job: j.id, date: e.target.value }) })),   // the day of the stage it is in, changed when it was not today
+      j.stage === "result" ? h("div", { class: "field" }, h("span", { text: t("Result") }), h("div", { class: "seg results", role: "group", "aria-label": t("Result") },
+        Object.keys(RESULT).map((k) => h("button", { type: "button", "aria-pressed": j.result === k ? "true" : "false",   // a second press takes it back
+          onclick: () => act("/api/v1/tracker/edit", { job: j.id, result: j.result === k ? "" : k }) }, h("span", { class: "lit " + RESULT_CLS[k], "aria-hidden": "true" }), t(RESULT[k]))))) : null,
+      h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `p-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"),
+        oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }))),
+    reminders([j], j),
+    h("div", { class: "jd-foot" }, h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));   // what takes it away, apart from the rest
+}
+
+// ---------------------------------------------------------------- every application at once: by stage, or by date
+
 function trackBoard(jobs) {                                                         // four columns of cards
   return h("div", { class: "board" }, (S.stages || []).map((st) => {
     const col = h("section", { class: "col glass", "aria-label": t(STAGE[st]), "data-stage": st },
       h("div", { class: "card-h" }, h("h3", { text: t(STAGE[st]) }), h("span", { class: "chip count", text: String(jobs.filter((j) => j.stage === st).length) })),
       jobs.filter((j) => j.stage === st).map((j) => h("article", { class: "tcard paper", draggable: "true", "data-job": j.id, "aria-label": j.company || j.role || j.id,
         ondragstart: (e) => e.dataTransfer.setData("text/plain", j.id) },
-        h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+        h("button", { class: "co tco", type: "button", onclick: () => openApplication(j.id), text: j.company || j.role || j.id }),   // the name opens the application
+        j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+        st === "result" && RESULT[j.result] ? pill(RESULT_CLS[j.result], t(RESULT[j.result])) : null,   // how it ended
         h("input", { class: "tnext", "data-key": `b-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"), "aria-label": t("Next step"),   // written in place, a box only while it is typed in
           oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }),
         h("div", { class: "tfoot" }, h("span", { class: "when", text: t("Since {date}", { date: (j.dates || {})[st] || j.created || "" }) }),
@@ -433,37 +471,39 @@ function trackBoard(jobs) {                                                     
     return col;                                                                     // one column
   }));
 }
-function trackTimeline() {                                                          // every dated step, oldest first
+function trackTimeline() {                                                          // every dated step, the newest first
   const tl = [];                                                                    // from the jobs' dates and reminders
   for (const j of S.jobs) {                                                         // each job
-    for (const st of S.stages) if ((j.dates || {})[st]) tl.push({ at: j.dates[st], kind: "stage", name: j.company || j.role || j.id, text: t(STAGE[st]) });
-    for (const r of j.reminders || []) tl.push({ at: r.at, kind: "reminder", name: j.company || j.role || j.id, text: r.text, done: r.done,
+    for (const st of S.stages) if ((j.dates || {})[st]) tl.push({ at: j.dates[st], kind: "stage", job: j.id, name: j.company || j.role || j.id,
+      text: st === "result" && RESULT[j.result] ? t(RESULT[j.result]) : t(STAGE[st]) });   // the result says how it ended
+    for (const r of j.reminders || []) tl.push({ at: r.at, kind: "reminder", job: j.id, name: j.company || j.role || j.id, text: r.text, done: r.done,
       due: S.due.some((d) => d.job === j.id && d.id === r.id) });
   }
-  tl.sort((a, b) => String(a.at).localeCompare(String(b.at)));                      // by date
+  tl.sort((a, b) => String(b.at).localeCompare(String(a.at)));                      // by date, what happened last on top
   return h("ol", { class: "timeline paper rows", style: "list-style:none;margin:0" }, tl.map((e) => h("li", { class: "tl " + e.kind + (e.due ? " due" : "") },
     h("time", { text: String(e.at).replace("T", " ") }), h("i", { "aria-hidden": "true" }),
-    h("span", {}, h("b", { text: e.name + " " }), e.kind === "reminder" ? h("span", { class: "chip pc", text: e.done ? t("Done") : e.due ? t("Due") : t("Reminder") }) : null, " ", e.text))));
+    h("span", {}, h("button", { class: "tco", type: "button", onclick: () => openApplication(e.job, "progress"), text: e.name }), " ",   // the name opens its progress
+      e.kind === "reminder" ? h("span", { class: "chip pc", text: e.done ? t("Done") : e.due ? t("Due") : t("Reminder") }) : null, " ", e.text))));
 }
-function reminders(jobs) {                                                          // add a reminder; let the PC show them
+function reminders(jobs, one) {                                                     // add a reminder; let the PC show them (one: the application they belong to)
   const form = h("form", { onsubmit: (e) => { e.preventDefault(); const f = e.target; const at = f.elements.day.value + (f.elements.time.value ? "T" + f.elements.time.value : "");
-    act("/api/v1/reminders", { job: f.elements.job.value, at, text: f.elements.text.value }, t("Reminder kept.")).then((r) => { if (r) forget("r-text"); }); } },
+    act("/api/v1/reminders", { job: one ? one.id : f.elements.job.value, at, text: f.elements.text.value }, t("Reminder kept.")).then((r) => { if (r) forget("r-text"); }); } },
     h("label", { class: "field" }, h("span", { text: t("What") }), h("input", { name: "text", "data-key": "r-text", placeholder: t("Reply to the invitation") })),
-    h("label", { class: "field" }, h("span", { text: t("Job") }), h("select", { name: "job", "data-key": "r-job" }, jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: j.company || j.role || j.id })))),
+    one ? null : h("label", { class: "field" }, h("span", { text: t("Job") }), h("select", { name: "job", "data-key": "r-job" }, jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: j.company || j.role || j.id })))),
     h("label", { class: "field" }, h("span", { text: t("Day") }), h("input", { name: "day", type: "date", "data-key": "r-day", value: S.today })),
     h("label", { class: "field" }, h("span", { text: t("Time") }), h("input", { name: "time", type: "time", "data-key": "r-time" })),
     h("button", { class: "btn primary", type: "submit", text: t("Remind me") }));
   const perm = typeof Notification === "undefined" ? "unsupported" : Notification.permission;  // can this browser show notifications
-  return h("section", { class: "remind glass", "aria-label": t("Reminders") },
+  return h("section", { class: "remind" + (one ? " one" : " glass"), "aria-label": t("Reminders") },
     h("div", { class: "card-h" }, h("h3", { text: t("Reminders") }), sentLine(false)),
     form,
-    h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center" },
+    h("div", { class: "part-keys" },
       perm === "default" ? h("button", { class: "btn small", onclick: () => Notification.requestPermission().then(() => render()), text: t("Show reminders as notifications on this PC") }) : null,
       perm === "granted" ? h("span", { class: "pill ok", text: t("Notifications are on") }) : null,
       h("a", { class: "btn small", href: "/api/v1/reminders.ics", download: "offerowl-reminders.ics", text: t("Add them to your calendar") })),
     jobs.some((j) => (j.reminders || []).length) ? h("div", { class: "rows" }, jobs.flatMap((j) => (j.reminders || []).map((r) => h("div", { class: "remrow" },
-      h("span", {}, h("b", { text: (j.company || j.role || j.id) + " " }), r.text, " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
-      h("span", { style: "display:flex;gap:6px" }, h("button", { class: "btn small", "aria-pressed": r.done ? "true" : "false", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, done: !r.done }), text: r.done ? t("Done") : t("Mark done") }),
+      h("span", {}, one ? null : h("b", { text: (j.company || j.role || j.id) + " " }), r.text, " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
+      h("span", { class: "part-keys" }, h("button", { class: "btn small", "aria-pressed": r.done ? "true" : "false", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, done: !r.done }), text: r.done ? t("Done") : t("Mark done") }),
         h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, remove: true }), text: t("Remove") })))))) : null);
 }
 function notifyDue() {                                                              // due reminders as the browser's notifications, once each
