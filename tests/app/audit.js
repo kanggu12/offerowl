@@ -11,10 +11,15 @@
 //              other's middle, small cards of one kind (tiles) that share a row but end at different heights, and Make's
 //              columns whose heads leave one row or whose first cards start off one line (content cards end where their
 //              content does: none is stretched to a neighbour)
+//   center     a one-line key whose words and signs sit off its middle by more than a pixel: up or down for every key, and
+//              across for a key whose contents are centred (a list's row key is left-aligned on purpose). The words' middle
+//              is their body from the font's own measure (Hangul syllables, or the capital's height for Latin letters and
+//              figures; the text's box holds the font's whole ascent and descent); a sign, a badge or a lamp inside the key
+//              counts with them; the middle is the key's inside, so a tab's underline is out
 // Text under a fixed or sticky bar (the bar at a phone's foot, the top bar, the first run's cover) is hidden by it, not
 // overlapping it, so it is left out of the overlap count. The argument lists the names the person gave their files.
 (allowedNames) => {                                                                 // page.evaluate passes the allowed names in
-  const out = { overflow: [], truncated: [], overlap: [], markup: [], paths: [], contrast: [], align: [], texts: 0 };  // findings and how much was looked at
+  const out = { overflow: [], truncated: [], overlap: [], markup: [], paths: [], contrast: [], align: [], center: [], texts: 0, keys: 0 };  // findings and how much was looked at
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;  // the window
   const desc = (el) => {                                                            // a short name for an element
     // the id and the first two classes (an SVG's className is not a string)
@@ -75,8 +80,14 @@
     const own = el.getBoundingClientRect();                                         // its element's box
     const lines = new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top)));  // the lines it takes
     const word = n.nodeValue.trim();                                                // one word: no space inside
-    // a short word on two lines was squeezed; addresses and paths may wrap
-    if (lines.size > 1 && !/\s/.test(word) && word.length < 40 && !/[@/.]/.test(word)) out.overflow.push({ what: "a word broken across lines", el: desc(el) });
+    // a short word on two lines was squeezed; addresses and paths may wrap, and a line may break before an opening parenthesis
+    // (a school and its place, '가나다대학교' then '(서울)', is set that way): only a break elsewhere in the word counts
+    if (lines.size > 1 && !/\s/.test(word) && word.length < 40 && !/[@/.]/.test(word)) {
+      const t = n.nodeValue, tops = [];
+      for (let i = 0; i < t.length; i++) { const one = document.createRange(); one.setStart(n, i); one.setEnd(n, i + 1); const b = one.getClientRects()[0]; tops.push(b && b.width > 0 ? Math.round(b.top) : null); }
+      const breaks = []; for (let i = 1, last = tops[0]; i < t.length; i++) { if (tops[i] === null) continue; if (last !== null && tops[i] !== last) breaks.push(i); last = tops[i]; }
+      if (!breaks.length || breaks.some((i) => t[i] !== "(" && t[i] !== "\uff08")) out.overflow.push({ what: "a word broken across lines", el: desc(el) });
+    }
     for (const r of range.getClientRects()) {                                       // each line of it
       if (r.width < 1 || r.height < 1) continue;                                    // empty boxes at line ends
       out.texts++;                                                                  // how much was looked at, in lines
@@ -217,6 +228,52 @@
                             [/\b[\w-]+\.(?:py|js|sh|jsonl)\b/, "a code file"], [/\bOFFEROWL_[A-Z_]+/, "a setting name"]]) {
     // the first match of each kind, with the words around it
     const m = scrubbed.match(re); if (m) out.paths.push({ what, at: scrubbed.slice(Math.max(0, m.index - 30), m.index + 30).replace(/\s+/g, " ") });
+  }
+  // center: the words and signs of a one-line key in its middle (see the head of this file)
+  const ink = document.createElement("canvas").getContext("2d");                    // the font's own measure of its glyphs
+  const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ""); return m ? (m[1].split(",")[3] === undefined ? 1 : parseFloat(m[1].split(",")[3])) : 0; };
+  for (const k of document.querySelectorAll("button, a.btn, [role=tab], .chip, .pill, .barchip")) {
+    if (!visible(k) || k.closest(".sheet")) continue;                               // the document's own words are not keys
+    const B = k.getBoundingClientRect(), cs = getComputedStyle(k);
+    if (B.height > 48 || B.width < 12) continue;                                    // one-line keys only
+    const top = B.top + (parseFloat(cs.borderTopWidth) || 0), bottom = B.bottom - (parseFloat(cs.borderBottomWidth) || 0);   // its inside
+    const left = B.left + (parseFloat(cs.borderLeftWidth) || 0), right = B.right - (parseFloat(cs.borderRightWidth) || 0);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;              // what is drawn in it
+    const walker = document.createTreeWalker(k, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {                     // its words
+      if (!n.nodeValue.trim() || !visible(n.parentElement)) continue;
+      const ps = getComputedStyle(n.parentElement);
+      // measured at ten times the size: the canvas rounds its metrics to whole pixels, which moved a middle by up to a pixel
+      ink.font = `${ps.fontStyle} ${ps.fontWeight} ${parseFloat(ps.fontSize) * 10}px ${ps.fontFamily}`;
+      // the words' body, as a reader centres them: Hangul by its syllables, Latin letters and figures by the capital's height
+      // (a p or a g hanging below the line is not part of where a word sits; measured whole, an English key read 1.5 px low)
+      const m = ink.measureText(/[\u3131-\u318E\uAC00-\uD7A3]/.test(n.nodeValue) ? "가나다" : "HIE");   // the glyphs above and below the baseline
+      const fa = m.fontBoundingBoxAscent / 10, fd = m.fontBoundingBoxDescent / 10, ia = m.actualBoundingBoxAscent / 10, id = m.actualBoundingBoxDescent / 10;
+      const range = document.createRange(); range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        if (r.width < 1) continue;
+        // the text's box is its font's content area: the baseline is the font's ascent below its top
+        const base = r.top + (r.height - (fa + fd)) / 2 + fa;
+        y0 = Math.min(y0, base - ia); y1 = Math.max(y1, base + id);
+        x0 = Math.min(x0, r.left); x1 = Math.max(x1, r.right);
+      }
+    }
+    for (const d of k.querySelectorAll("*")) {                                      // its signs, badges and lamps
+      if (d.closest("svg") && d.tagName.toLowerCase() !== "svg" || !visible(d)) continue;
+      const r = d.getBoundingClientRect(), ds = getComputedStyle(d);
+      // a lamp is its child's dot, lit (a fill) or unlit (a ring drawn by its shadow or border)
+      const lamp = ["::before", "::after"].some((w) => { const q = getComputedStyle(d, w); return q.content !== "none" && q.content !== "normal" && (alpha(q.backgroundColor) > 0.05 || q.boxShadow !== "none" || parseFloat(q.borderTopWidth) > 0); });
+      const drawn = /^(svg|img)$/i.test(d.tagName) || alpha(ds.backgroundColor) > 0.05 || ds.backgroundImage !== "none" || lamp;   // a lamp is its child's dot
+      if (!drawn || r.width < 3 || r.height < 3 || r.width > B.width - 4) continue; // a face as wide as the key is the key itself
+      x0 = Math.min(x0, r.left); x1 = Math.max(x1, r.right); y0 = Math.min(y0, r.top); y1 = Math.max(y1, r.bottom);
+    }
+    if (!isFinite(y0)) continue;                                                    // nothing drawn
+    out.keys++;                                                                     // how many keys were measured
+    const pseudo = ["::before", "::after"].some((w) => { const q = getComputedStyle(k, w); return q.content !== "none" && q.content !== "normal" && (alpha(q.backgroundColor) > 0.05 || q.content.length > 2); });
+    const centred = cs.justifyContent === "center" || (cs.textAlign === "center" && !/flex|grid/.test(cs.display));
+    const dy = (y0 + y1) / 2 - (top + bottom) / 2, dx = (x0 + x1) / 2 - (left + right) / 2;
+    // a lamp drawn by the key's own ::before or ::after has no box to measure: such a key is judged up and down only
+    if (Math.abs(dy) > 1 || centred && !pseudo && Math.abs(dx) > 1) out.center.push({ el: desc(k), dy: +dy.toFixed(1), dx: centred && !pseudo ? +dx.toFixed(1) : null });
   }
   return out;                                                                       // walk.py counts each list
 }

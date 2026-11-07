@@ -49,13 +49,13 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
 /* ---------------------------------------------------------------- light */
 :root, :root[data-theme="light"] {
   color-scheme: light;
-  --desk: #f8f8f8; --desk-top: #fafafa; --desk-low: #f2f2f3; --desk-dot: #ebebeb;  /* the desk: a soft light from above, and a dot grid */
+  --desk: #f3f5f9; --desk-top: #f7f8fb; --desk-low: #edf0f5; --desk-dot: #dfe4ec;  /* the desk: a cool day light from above, and a dot grid */
   --lamp-glow: rgba(255, 255, 255, .4);                                              /* the light at the top left */
-  --ink: #1d1c1d; --ink-2: #3f3e3f; --ink-3: #616061;                                /* text: main, secondary, quiet */
-  --paper: #ffffff; --paper-2: #f8f8f8; --paper-line: #dddddd; --rule-2: #bbbabb;    /* opaque reading surfaces and their lines */
+  --ink: #172235; --ink-2: #39455a; --ink-3: #59657a;                                /* text: main, secondary, quiet, with the owl's navy in them */
+  --paper: #ffffff; --paper-2: #f6f8fb; --paper-line: #dbe1ea; --rule-2: #b6c0ce;    /* opaque reading surfaces and their lines */
   --page-dot: rgba(29, 28, 29, .13); --stack-1: #f6f6f6; --stack-2: #eeeeee;         /* the sheet's own dots and the pages under it */
-  --pane: rgba(255, 255, 255, .7); --pane-line: rgba(255, 255, 255, .95); --pane-edge: rgba(29, 28, 29, .13);  /* glass */
-  --pane-rule: rgba(29, 28, 29, .13); --pane-well: rgba(29, 28, 29, .05); --pane-hover: rgba(29, 28, 29, .05); --pane-on: rgba(29, 28, 29, .08);
+  --pane: rgba(255, 255, 255, .72); --pane-line: rgba(255, 255, 255, .95); --pane-edge: rgba(23, 34, 53, .13);  /* glass */
+  --pane-rule: rgba(23, 34, 53, .13); --pane-well: rgba(23, 34, 53, .05); --pane-hover: rgba(23, 34, 53, .05); --pane-on: rgba(23, 34, 53, .08);
   --card-bg: linear-gradient(145deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .5));   /* a control card */
   --card-line: rgba(255, 255, 255, .95) rgba(255, 255, 255, .95) rgba(255, 255, 255, .95) rgba(255, 255, 255, .95);
   --card-shadow: 0 10px 28px -14px rgba(0, 0, 0, .28);
@@ -75,18 +75,21 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   --red: #cc1e54; --red-soft: #fce8ee; --green: #007a5a; --green-soft: #e3f3ec; --amber: #846726; --amber-soft: #fcf4da;
   --off: #868686;                                                                    /* an unlit lamp */
   --hl: rgba(242, 199, 68, .4); --hl-strong: rgba(242, 199, 68, .62); --hl-line: #ecb22e;   /* the highlighter */
-  --focus: #1d1c1d;                                                                  /* the focus ring: the pen */
-  --primary: #1d1c1d; --primary-ink: #ffffff;                                        /* the one main button per view */
+  --focus: #1b2e4b;                                                                  /* the focus ring: the owl's navy */
+  --primary: #1b2e4b; --primary-ink: #ffffff;                                        /* the one main button per view: the owl's navy */
+  /* the brand: the owl's navy band (the banner, the Make view's chain) and its amber eyes, which mark the evidence and nothing else */
+  --band: #1b2e4b; --band-ink: #ffffff; --band-ink-2: #c3cee0; --band-line: rgba(255, 255, 255, .14); --eyes: #f2c744;
+  --cite-bg: #fbe8a4; --cite-ink: #1b2e4b; --cite-on: #f2c744;                      /* an evidence number, and the selected sentence's */
 }
 
 /* ---------------------------------------------------------------- dark: near black, with bright text and colours */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --desk: #161719; --desk-top: #18191c; --desk-low: #121315; --desk-dot: #232427;
+  --desk: #0e1626; --desk-top: #111a2c; --desk-low: #0b1220; --desk-dot: #1a2540;
   --lamp-glow: rgba(255, 255, 255, .03);
-  --ink: #e3e4e5; --ink-2: #cbccce; --ink-3: #b0b1b4;
-  --paper: #1d1e21; --paper-2: #25262a; --paper-line: #303236; --rule-2: #48494e;
-  --page-dot: rgba(255, 255, 255, .04); --stack-1: #1a1b1e; --stack-2: #17181a;
+  --ink: #e6ebf3; --ink-2: #cad3e1; --ink-3: #aab5c7;
+  --paper: #142037; --paper-2: #1a2843; --paper-line: #283754; --rule-2: #42516f;
+  --page-dot: rgba(255, 255, 255, .04); --stack-1: #111c31; --stack-2: #0f182b;
   --pane: rgba(255, 255, 255, .1); --pane-line: rgba(255, 255, 255, .2); --pane-edge: rgba(232, 232, 232, .12);
   --pane-rule: rgba(255, 255, 255, .16); --pane-well: rgba(0, 0, 0, .24); --pane-hover: rgba(255, 255, 255, .07); --pane-on: rgba(255, 255, 255, .11);
   --card-bg: linear-gradient(145deg, rgba(255, 255, 255, .13) 0, rgba(255, 255, 255, .06) 170px, rgba(255, 255, 255, .043) 420px);
@@ -94,20 +97,22 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   --card-shadow: 0 14px 34px -16px rgba(0, 0, 0, .7);
   --key-bg: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .07)); --key-line: rgba(255, 255, 255, .18); --key-top: rgba(255, 255, 255, .34);
   --key-shadow: 0 3px 8px -3px rgba(0, 0, 0, .55);
-  --btn-bg: #2a2b2f; --btn-shadow: 1px 2px 4px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .09);
+  --btn-bg: #1e2c48; --btn-shadow: 1px 2px 4px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .09);
   --field: rgba(0, 0, 0, .34); --well-in: rgba(0, 0, 0, .2); --well-ring: inset 0 0 0 1px rgba(255, 255, 255, .06);
   --switch-off: linear-gradient(rgba(0, 0, 0, .14), rgba(255, 255, 255, .06)), #34353a;
   --switch-off-ring: inset 0 1px 2px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .16);
   --seg-bg: rgba(255, 255, 255, .05); --seg-on: rgba(255, 255, 255, .16); --seg-on-line: rgba(255, 255, 255, .16);
-  --menu-bg: rgba(38, 39, 43, .96); --menu-line: rgba(255, 255, 255, .16);
+  --menu-bg: rgba(24, 36, 61, .97); --menu-line: rgba(255, 255, 255, .16);
   --raise: 1px 2px 4px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .09);
   --press: inset 3px 3px 7px rgba(0, 0, 0, .55), inset -2px -2px 6px rgba(255, 255, 255, .035);
   --float: 0 14px 34px -16px rgba(0, 0, 0, .7);
   --sheet-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 12px 32px -18px rgba(0, 0, 0, .7), 0 3px 0 -1px var(--stack-1), 0 3px 0 0 var(--pane-edge), 0 6px 0 -2px var(--stack-2), 0 6px 0 -1px var(--pane-edge);
   --blue: #a3c5fb; --blue-soft: rgba(138, 180, 248, .14); --orange: #f5a262; --orange-soft: rgba(245, 162, 98, .14);
-  --red: #eb6a92; --red-soft: #32262c; --green: #2eb67d; --green-soft: rgba(46, 182, 125, .13); --amber: #ecb22e; --amber-soft: #322d22;
+  --red: #eb6a92; --red-soft: #33243a; --green: #5ad9a2; --green-soft: rgba(90, 217, 162, .13); --amber: #ecb22e; --amber-soft: #2f2b2a;   /* green a step lighter on the navy night: a done pill on a chosen row read 3.8:1 */
   --off: #818385;
   --hl: rgba(232, 145, 45, .4); --hl-strong: rgba(236, 178, 46, .62); --hl-line: #f2c744;
-  --focus: #e3e4e5;
-  --primary: #e3e4e5; --primary-ink: #161719;
+  --focus: #f2c744;                                                                  /* the owl's eyes in the dark */
+  --primary: #e6ebf3; --primary-ink: #1b2e4b;                                        /* a light key with navy words */
+  --band: #213760; --band-ink: #ffffff; --band-ink-2: #c3cee0; --band-line: rgba(255, 255, 255, .16); --eyes: #f2c744;
+  --cite-bg: #f6df8e; --cite-ink: #1b2e4b; --cite-on: #f2c744;
 }

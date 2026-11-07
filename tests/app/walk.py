@@ -14,7 +14,7 @@ stand-in (apps/api/standin.py) with a fictional account, the agent off (backend 
 no network. --render also makes the typeset PDFs (the heavy part: it renders in the container).
 The last lines are the first-run time and the verdict:
   "first run: N s from the page to the example's resume (backend none)"
-  "walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0, align 0"
+  "walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0, align 0, center 0"
 Exit 0 when every measure is zero and the page raised no error.
 """
 import argparse  # the command line
@@ -43,7 +43,7 @@ VIEWS = [(2560, 1440), (1440, 900), (390, 844)]  # the window sizes measured: a 
 THEMES = ("light", "dark")  # both looks are measured
 LANGS = ("ko", "en")  # both languages are measured
 NAMES = [SAMPLE.name, NOTES.name]  # the person's own file names, allowed on screen
-KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast", "align")  # what the audit counts
+KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast", "align", "center")  # what the audit counts
 # the user guide's screenshots: a state of the walk -> (file, window, themes, the part to keep or None for the window).
 # One theme writes FILE.png, two write FILE-light.png and FILE-dark.png (a <picture> picks one by the reader's theme).
 GUIDE = {"make_start": [("guide-make", (1600, 1000), ("light", "dark"), None), ("guide-phone", (390, 844), ("light", "dark"), None)],
@@ -88,6 +88,7 @@ PLANTED = """<!doctype html><meta charset=utf-8><body style="margin:0;font:13px 
 <div style="display:flex;gap:8px;align-items:flex-start"><button style="height:30px">one</button><button style="height:40px">two</button></div>
 <div class="tiles" style="display:grid;grid-template-columns:1fr 1fr;align-items:start"><div class="tile" style="height:50px">a</div><div class="tile" style="height:80px">b</div></div>
 <div class="flow" style="display:grid;grid-template-columns:1fr 1fr;align-items:start"><div><div style="height:20px">h</div><div style="height:40px">a</div></div><div><div style="height:60px">h</div><div style="height:40px">b</div></div></div>
+<button style="display:inline-flex;align-items:center;justify-content:center;height:36px;padding:8px 12px 0;border:1px solid #888;background:#eee;font:14px sans-serif">off its middle</button>
 <div style="position:fixed;left:0;right:0;bottom:0;height:40px;background:#fff">a bar at the foot</div></body>"""  # one defect of each kind, and a bar that must not count
 
 
@@ -143,10 +144,10 @@ class Walk:
                     file = self.out / f"{self.n:02d}_{name}_{lang}_{theme}_{w}x{h}.png"  # numbered, so the files sort in walk order
                     self.page.screenshot(path=str(file))  # kept for the eye's check
                     counts = {k: len(found[k]) for k in KINDS}  # one number per kind
-                    self.report.append({"state": name, "lang": lang, "theme": theme, "size": f"{w}x{h}", "texts": found["texts"],  # one row per view
+                    self.report.append({"state": name, "lang": lang, "theme": theme, "size": f"{w}x{h}", "texts": found["texts"], "keys": found["keys"],  # one row per view
                                         **counts, "details": {k: found[k][:6] for k in counts if found[k]}})  # a few examples of each
                     bad = {k: v for k, v in counts.items() if v}  # only the kinds found
-                    print(f"{self.n:02d} {name:24} {lang} {theme:5} {w}x{h}  texts {found['texts']:4}  " +  # one line per view as it runs
+                    print(f"{self.n:02d} {name:24} {lang} {theme:5} {w}x{h}  texts {found['texts']:4}  keys {found['keys']:3}  " +  # one line per view as it runs
                           (" ".join(f"{k} {v}" for k, v in bad.items()) or "clean"), flush=True)
         self.guide_shots(name, drawer, scroll)  # the guide's pictures of this state, when asked for
         self.view("ko", "light", 1440, 900, False)  # back to the walk's own view
@@ -340,8 +341,8 @@ def main() -> int:  # 0 only when nothing was found
             page.evaluate("go('documents'); UI.tab = 'fit'; render()"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")
             w.shoot("inspector_fit", drawer=True)  # the fit to the job in view
             page.evaluate("UI.tab = 'style'; render()"); w.shoot("inspector_style", drawer=True)  # style
-            w.api("/api/v1/blind", {"table": {"mask": ["알파페이", "베타커머스", r"seoyun@example\.com", "010-0000-0000", r"github\.com/example-seoyun"],  # a fictional table
-                                              "mask_whole": [r"seoyun@example\.com", "010-0000-0000", r"github\.com/example-seoyun"], "leak": ["감마클라우드"]}})
+            w.api("/api/v1/blind", {"table": {"mask": ["알파페이", "베타커머스", r"gildong@example\.com", "010-0000-0000", r"github\.com/example-gildong"],  # a fictional table
+                                              "mask_whole": [r"gildong@example\.com", "010-0000-0000", r"github\.com/example-gildong"], "leak": ["감마클라우드"]}})
             page.evaluate("UI.tab = 'style'; render()"); w.settle(); w.shoot("inspector_blind_table", drawer=True)  # the blind edition's table, the person's own
             page.evaluate("UI.tab = 'theme'; UI.theme = 'teal'; render()"); w.settle(800); w.shoot("inspector_theme", drawer=True)  # theme, teal on the page
             page.evaluate("UI.theme = 'navy'; UI.tab = 'history'; render()"); w.settle(800); w.shoot("inspector_history", drawer=True)  # the history
@@ -444,9 +445,9 @@ def main() -> int:  # 0 only when nothing was found
             w.wait("S.tasks.autopilot && S.tasks.autopilot.state !== 'running'", 900)  # the run ended
             w.settle(1200); w.shoot("make_done")  # notes hold no name: the PDFs wait, and the card asks for it
             made = page.evaluate("(S.runs || []).filter((x) => x.state === 'done').length")  # the runs so far
-            page.fill('[data-key="mk-fix-name_missing"]', "한서윤")  # the fictional person's name, as a person types it
+            page.fill('[data-key="mk-fix-name_missing"]', "홍길동")  # the fictional person's name, as a person types it
             if page.locator('[data-key="mk-fix-email_missing"]').count():  # an email asked for too
-                page.fill('[data-key="mk-fix-email_missing"]', "seoyun@example.com")  # a reserved example address
+                page.fill('[data-key="mk-fix-email_missing"]', "gildong@example.com")  # a reserved example address
             page.click(".fixform button[type=submit]")  # the PDFs again
             w.wait(f"(S.runs || []).filter((x) => x.state === 'done').length > {made}", 900)  # that run ended
             w.settle(1500); w.shoot("make_fixed")  # the documents with their first pages

@@ -98,13 +98,19 @@
   border-top: 2px solid var(--rule-2); border-right: 2px solid var(--rule-2); transform: rotate(45deg); }
 .colhead { display: flex; align-items: center; gap: var(--gap-m); min-height: var(--ctl-h); }
 /* the chain over the columns: sources, facts, sentences, documents, each with this workspace's own number, an arrow between them */
-.card.chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gap-xl); padding: var(--pad-m) var(--pad-l); margin-bottom: var(--gap-l); }
+.card.chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gap-xl); padding: var(--pad-m) var(--pad-l); margin-bottom: var(--gap-l);
+  background: var(--band); border-color: var(--band-line); color: var(--band-ink); -webkit-backdrop-filter: none; backdrop-filter: none; }   /* the banner's navy band: the one bold place of the panel */
+.card.chain .chain-n, .card.chain .chain-label { color: var(--band-ink); }
+.card.chain .chain-label { color: var(--band-ink-2); }
+.card.chain .chain-line { color: var(--band-ink-2); } .card.chain .chain-line.bad { color: #ffb3c6; }   /* a light red that reads on navy */
+.card.chain .chain-step + .chain-step::before { border-color: var(--eyes); }   /* the flow's arrows in the owl's amber */
+.card.chain .chain-step:focus-visible { outline-color: var(--eyes); }
 .chain-step { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--gap-s); row-gap: 4px; align-items: baseline; align-content: start;
   padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }   /* a key that reads as a figure */
 .chain-step + .chain-step::before { content: ""; position: absolute; left: calc(-1 * var(--gap-xl) / 2 - 6px); top: 14px; width: 10px; height: 10px;   /* the flow's arrow, as between the columns */
   border-top: 2px solid var(--rule-2); border-right: 2px solid var(--rule-2); transform: rotate(45deg); }
 .chain-n { font-size: var(--fs-2xl); font-weight: 750; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
-.chain-label { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
+.chain-label { font-size: var(--fs-sm); font-weight: 700; line-height: 1.2; color: var(--ink); }   /* no body leading below the line: it left the step's foot empty and the figure sat high */
 .chain-line { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--ink-3); }   /* under the number and the name, from the step's left edge */
 .chain-line.bad { color: var(--red); }
 .chain-step:hover .chain-label, .chain-step:focus-visible .chain-label { text-decoration: underline; }
@@ -192,8 +198,9 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .s { cursor: pointer; border-radius: 2px; transition: background-color var(--t-fast) var(--ease); }
 .s:hover { background: rgba(242, 199, 68, .22); }
 .s.sel { background: rgba(242, 199, 68, .5); box-shadow: 0 0 0 2px rgba(242, 199, 68, .5); }   /* the one in the inspector */
+.s.sel .cite { background: #f2c744; }                                               /* its numbers, the ones the inspector lists */
 .s.unsupported { text-decoration: underline wavy #c8102e; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }   /* stopped: no evidence */
-.s .cite { margin-left: 1px; font-size: .62em; font-weight: 700; line-height: 0; color: #5b6b8c; user-select: none; }   /* the numbers of a sentence's sources, small and quiet; the PDF has none */
+.s .cite { margin-left: 2px; padding: 1px 3px; border-radius: 3px; background: #fbe8a4; font-size: .6em; font-weight: 700; line-height: 0; color: #1b2e4b; user-select: none; }   /* the numbers of a sentence's sources: the evidence's amber, on paper in both themes; the PDF has none */
 .srclist { margin: 0; padding: 0; list-style: none; display: grid; row-gap: 4px; }
 .srclist li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; column-gap: var(--gap-s); align-items: baseline; font-size: var(--fs-sm); }
 .srclist .srcn { font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }   /* the number after the canvas's sentences */
@@ -204,7 +211,7 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .fact-ev q { display: block; padding-left: var(--gap-s); border-left: 2px solid var(--hl-line); font-size: var(--fs-xs); line-height: 1.6; color: var(--ink-2); font-weight: 400; quotes: none; }   /* closed, the first words only (views.js), so the list stays light and nothing is cut */
 .fact-src { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 400; color: var(--ink-3); }   /* quiet: the words above it are the evidence */
 .ev-note { position: relative; padding-left: calc(var(--gap-s) + 22px); }
-.ev-note .evn { position: absolute; left: var(--gap-s); top: var(--gap-s); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #5b6b8c; color: #fff;
+.ev-note .evn { position: absolute; left: var(--gap-s); top: var(--gap-s); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--cite-bg); color: var(--cite-ink);
   font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }   /* the same number as after the sentence */
 .s.edited { text-decoration: underline dotted #1a56c4; text-underline-offset: 3px; }   /* changed by you, still inside the evidence */
 .s:focus-visible { outline: 2px solid #1a56c4; outline-offset: 1px; }
@@ -273,10 +280,10 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .dr-intro { margin: 0; font-size: var(--fs-sm); line-height: 1.7; color: var(--ink-2); }
 .rich-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-s); font-weight: 600; color: var(--ink-2); font-size: var(--fs-xs); }
 .md-label { font-size: var(--fs-xs); color: var(--ink-3); }                          /* "how it reads" */
-.dcite { margin-left: 2px; font-size: .62em; font-weight: 700; line-height: 0; color: var(--ink-3); cursor: help; }   /* a field's source number, as the canvas numbers evidence */
+.dcite { margin-left: 2px; padding: 1px 3px; border-radius: 3px; background: var(--cite-bg); font-size: .6em; font-weight: 700; line-height: 0; color: var(--cite-ink); cursor: help; }   /* a field's source number, as the canvas numbers evidence */
 .dr-src { display: flex; flex-wrap: wrap; gap: var(--gap-xs) var(--gap-m); margin-top: var(--gap-xs); padding-top: var(--gap-s); border-top: 1px solid var(--paper-line); font-size: var(--fs-xs); color: var(--ink-3); }
 .dr-src > span { display: inline-flex; align-items: center; gap: 5px; }
-.dr-src .evn { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #5b6b8c; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.dr-src .evn { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--cite-bg); color: var(--cite-ink); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
 .md-preview { margin: 0; min-height: 1.6em; padding: var(--gap-s) var(--pad-s); border-radius: var(--r-lg); background: var(--well-in); font-size: var(--fs-sm); line-height: 1.65; color: var(--ink-2); }
 .photo-cell { display: grid; gap: var(--gap-s); justify-items: stretch; width: 120px; }
 .photo-cell img, .photo-none { display: grid; place-items: center; width: 120px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--r-lg);   /* a 3:4 portrait, as the resume prints it */
@@ -381,7 +388,7 @@ mark.hl strong { font-weight: 800; }                                            
 .mat-drop { padding: var(--pad-m) var(--pad-l); gap: var(--gap-s); }                  /* a place to drop files, lower than Make's */
 .mat-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--pane-rule); }
 .mt { min-width: 0; border-bottom: 1px solid var(--pane-rule); }
-.mt-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px 80px 96px; align-items: baseline; column-gap: var(--gap-m); width: 100%;   /* every row on the same columns: name, kind, size, day */
+.mt-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px 80px 96px; align-items: baseline; align-content: center; column-gap: var(--gap-m); width: 100%;   /* every row on the same columns: name, kind, size, day; its line in the row's middle (it sat 4.5 px high) */
   min-height: calc(var(--ctl-h-sm) + 2 * var(--gap-s)); padding: var(--gap-s) var(--gap-xs); border: 0; background: transparent; color: inherit;
   text-align: left; font-size: var(--fs-sm); }
 button.mt-row { cursor: pointer; }                                                    /* a row opens its preview */
@@ -474,3 +481,17 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   .r-head { grid-template-columns: 1fr; } .r-cards, .r-hls { grid-template-columns: 1fr; }
   .r-table { font-size: 10.5px; }
 }
+
+/* ---------------------------------------------------------------- the words of a key in its middle
+   The words of a one-line key sat about a pixel high: a key centres the font's whole box, and this font's ascent is taller than
+   the ink of its letters (the walk's center check measured 0.9 to 1.4 px, the same in Korean and English). Two pixels above the
+   words move them down one, and a key's sign, lamp or badge goes back up one, so it stays in the key's middle. A key's height is
+   its minimum height either way. Last in the file, so no later rule's padding shorthand takes the two pixels back */
+.btn, .btn.small, .btn.sm, .btn.icon, .iconbtn, .seg button, .views button, .tabs [role="tab"], .barchip { padding-top: 2px; }
+:is(.btn, .iconbtn, .seg button, .views button, .tabs [role="tab"], .barchip) > :is(svg, .lit, .chip, img) { position: relative; top: -1px; }
+
+/* the highlighter in the dark: the band through the lower half of the letters drew light words over the owl's amber, a stroke
+   that read as crossed out. In the dark it is a bright stroke under the letters' body, as a marker underlines on dark paper */
+:root[data-theme="dark"] :is(.note mark, mark.hl, .num, .jd-score b) {
+  background: linear-gradient(transparent 76%, rgba(242, 199, 68, .85) 76%, rgba(242, 199, 68, .85) 97%, transparent 97%); }
+

@@ -105,7 +105,7 @@ CI runs these on pushes to main and on pull requests, with no model anywhere (`O
 run starts only when its files change. Tests that need a model use stand-ins, so no test costs anything or needs an account.
 
 `walk.py` drives the panel through every state it lists (about forty) at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
-overlaps, stray markup, file paths on screen and contrast, and keeps a screenshot of each view. Look at the screenshots too: the measure finds
+overlaps, stray markup, file paths on screen, contrast, rows and columns, and the words of each key in its middle, and keeps a screenshot of each view. Look at the screenshots too: the measure finds
 defects, not bad design.
 
 ## Make a change

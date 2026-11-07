@@ -174,7 +174,7 @@ scrolls away with the page, the inspector opens as a sheet from below, and the p
   per page. A file that fails, or that the program does not open, stays home; the PDFs go, and the toast names why. On other systems
   nothing is opened and nothing is said.
 - **The latest portfolio kept on the Desktop**, a third switch, copies the general edition's deck PDF there after every make of it
-  that passes its checks, one file per language ("한서윤 포트폴리오.pdf", "Seoyun Han Portfolio.pdf"), and turned on it copies an
+  that passes its checks, one file per language ("홍길동 포트폴리오.pdf", "Gildong Hong Portfolio.pdf"), and turned on it copies an
   edition that passed already. It replaces only the copy it wrote, recognised by the hash it recorded in the workspace's
   `out/desk_portfolio.json`; a file of that name it did not write, or its copy after you changed it, is never touched, and the copy
   takes the next free name. A blind edition is never copied. While the switch is on, Export to Desktop names that copy instead of
@@ -365,11 +365,16 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
     glass it counts);
   - markup: `==`, `**`, tags, entities, `{name}`, `undefined`, `NaN` or `null` on screen;
   - paths: a file path, a command or a setting name on screen;
-  - contrast: text under 4.5:1 (3:1 when large) against what is behind it, glass composited over the desk.
+  - contrast: text under 4.5:1 (3:1 when large) against what is behind it, glass composited over the desk;
+  - align: keys and fields side by side in one line that differ in height or sit off each other's middle, tiles of one row
+    that end apart, and Make's columns whose heads or first cards leave one line;
+  - center: a one-line key whose words or sign sit more than a pixel off its middle, up or down, and across when its
+    contents are centred. The words' middle is their body from the font's own measure (Hangul syllables, or the
+    capital's height for Latin letters and figures), not the text's box, which holds the font's whole ascent and descent.
 
   The audit first runs on a page with one planted defect of each kind and stops when it misses one. The last lines
   read `first run: N s from the page to the example's resume (backend none)` and
-  `walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0, align 0`. It keeps
+  `walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0, align 0, center 0`. It keeps
   `report.json` and one screenshot per view in the output folder.
 - `--check` starts the server with the stand-in agent (`OFFEROWL_PANEL_AGENT=standin`) on a free port. It fetches
   `/health` and the page, adds a small text file, lets the stand-in read it through src/ingest.py, and stops. It prints

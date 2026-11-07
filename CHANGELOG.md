@@ -27,7 +27,9 @@ cover letter and an interview kit from them.
   its progress (stage and its day, an offer, a rejection or a withdrawal, the next step, reminders) in tabs, beside the list of them
   or all of them by stage or by date, and on a phone the list or one application; the general edition picked in Documents. Long
   lists read in parts: the facts a page at a time, with a search and their kinds; the interview's scripts beside the one read. Every key, field and card takes
-  its size from one scale. Rows and columns line up, and what changes moves once (the menu's Motion turns it off).
+  its size from one scale, and the words of every key sit in its middle. Rows and columns line up, and what changes moves once (the menu's Motion turns it off).
+  The panel wears Offerowl's own colours: the owl's navy for the main key and the chain of sources, facts, sentences and documents, its amber for
+  the evidence alone, a cool day desk in the light theme and the owl's night in the dark one.
 - **Documents:** resume in Korean and English (DOCX, PDF, and plain words for job sites), deck with a library of figures drawn from data and a cover drafted from the
   evidence, cover letter, interview kit with a question map that also holds the scenario and technical questions the agent expects, dialogue
   scripts written from the passages that share a question's rare words and using the resume's English names, audits, search, spoken practice
