@@ -48,7 +48,7 @@ function detailsSheet(d) {
   const cite = (k) => {                                                             // the number after a field's value
     const w = src[k];
     if (!w || !many) return null;                                                   // no record (filled before sources were kept), or one source only
-    return h("sup", { class: "dcite", title: w.typed ? t("Typed by you") : (w.quote ? `${w.file}: ${String(w.quote).replace(/==/g, "")}` : w.file) },
+    return h("sup", { class: "dcite", title: w.typed ? t("Typed by you") : (w.quote ? `${w.file}: ${unmarked(w.quote)}` : w.file) },
       String(files.findIndex((f) => f.key === keyOf(w)) + 1));
   };
   if (!editing) {
@@ -168,10 +168,11 @@ function factRow(r) {                                                           
       h("button", { class: "btn small", onclick: () => { UI.factEdit = null; forget("f-"); render(); }, text: t("Cancel") })))
     : null;
   const open = !editing && UI.factOpen === r.cid;                                   // its words and source shown
-  const plain = (x) => String(x || "").replace(/==/g, "").replace(/…$/, "").trim(); // a text without marks, for comparing
+  const plain = (x) => unmarked(x).replace(/…$/, "").trim();                         // a text without marks, for comparing and for showing
   const said = r.quote && plain(r.quote) !== plain(v.title) ? plain(r.quote) : "";  // the source's words, unless they are the title itself
   // closed, the first of those words and an ellipsis that says there is more; the row opens all of them (no box cuts a line)
-  const brief = (s, n = 60) => { if (s.length <= n) return s; const cut = s.slice(0, n), at = cut.lastIndexOf(" "); return (at > n * 0.6 ? cut.slice(0, at) : cut).trimEnd() + "…"; };
+  // (the cut's own end punctuation goes first: a cut after a sentence's full stop read as four dots)
+  const brief = (s, n = 60) => { if (s.length <= n) return s; const cut = s.slice(0, n), at = cut.lastIndexOf(" "); return (at > n * 0.6 ? cut.slice(0, at) : cut).trimEnd().replace(/[.,;:·…]+$/, "") + "…"; };
   return h("article", { class: "fact" + (dropped ? " dropped" : "") + (open || editing ? " open" : ""), "aria-label": `${t(KIND[r.kind] || "Other")}: ${v.title || ""}` },
     h("button", { class: "fact-row", type: "button", "aria-expanded": open ? "true" : "false", disabled: editing || null,   // the row opens its words
       onclick: () => { UI.factOpen = open ? null : r.cid; render(); } },
@@ -356,7 +357,7 @@ function fitLine(j, ln, i) {                                                    
     h("button", { class: "fl-row", type: "button", "aria-expanded": open ? "true" : "false", onclick: () => { UI.lineOpen = open ? null : key; render(); } },
       pill(RATING_CLS[ln.rating], t(RATING[ln.rating])), h("span", { class: "fl-txt", text: ln.text }),
       h("span", { class: "fl-n", text: n ? tn(n, "{n} source", "{n} sources") : t("No evidence") })),
-    open ? h("div", { class: "fl-ev" }, n ? ln.evidence.slice(0, 3).map((e) => h("div", { class: "note" }, h("q", { text: e.quote }),
+    open ? h("div", { class: "fl-ev" }, n ? ln.evidence.slice(0, 3).map((e) => h("div", { class: "note" }, h("q", { text: unmarked(e.quote) }),
       h("span", { class: "from", text: [WHERE[e.where] ? t(WHERE[e.where]) : e.where, e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(" · ") })))
       : h("p", { class: "hint", text: t("No evidence in your profile covers this line.") }),
       ln.missing && ln.missing.length ? h("p", { class: "hint", text: t("Not shown anywhere: {words}", { words: ln.missing.join(", ") }) }) : null) : null);

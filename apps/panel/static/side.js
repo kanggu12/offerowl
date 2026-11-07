@@ -89,8 +89,8 @@ function sentenceEditor(text) {
     h("p", { class: "hint", text: t("A number, tool or name that the evidence does not have stops the export.") })];
 }
 function evidenceQuote(quote, sentence) {                                           // the quote with the sentence's own words on the highlighter
-  const words = new Set(String(sentence || "").replace(/==/g, "").split(/[\s,.;:()·]+/).filter((w) => w.length >= 2));  // the sentence's words
-  return String(quote || "").replace(/==/g, "").split(/(\s+)/).map((w) => {          // each word of the quote
+  const words = new Set(unmarked(sentence).split(/[\s,.;:()·]+/).filter((w) => w.length >= 2));  // the sentence's words
+  return unmarked(quote).split(/(\s+)/).map((w) => {                               // each word of the quote, its marks dropped
     const bare = w.replace(/[,.;:()·]+$/g, "");                                     // without its punctuation
     return words.has(bare) || [...words].some((x) => x.length >= 3 && bare.startsWith(x.slice(0, -1))) ? h("mark", { text: w }) : document.createTextNode(w);  // shared words marked
   });

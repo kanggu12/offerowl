@@ -289,6 +289,9 @@ function ago(ts) {                                                              
   if (s < 86400) return t("{n} h ago", { n: Math.round(s / 3600) });                // hours
   return t("{n} d ago", { n: Math.round(s / 86400) });                              // days
 }
+// the words of a quote or a sentence without the marks the documents keep (==highlight==, **bold**): a source's own words carry them
+// when the file was written in Markdown, and every place that shows those words as plain text drops them
+const unmarked = (text) => String(text || "").replace(/==|\*\*/g, "");
 function marks(text, cls = "dochl") {                                               // ==phrase== as the highlighter, the rest as text
   const out = [];                                                                   // text and marks
   String(text || "").split(/(==[^=]+==)/).forEach((part) => {                       // marks never nest

@@ -84,14 +84,14 @@ function citeMark(m, rec) {
   const nums = evNums(m, rec);
   if (!nums.length) return null;                                                    // the person's own words, or no evidence (drawn as such)
   const first = (rec.evidence || []).find((e) => evKey(e));                         // the first passage, to read on hover
-  return h("sup", { class: "cite", "aria-hidden": "true", title: first ? String(first.quote || first.file || "").replace(/==/g, "").slice(0, 160) : null, text: nums.join(",") });
+  return h("sup", { class: "cite", "aria-hidden": "true", title: first ? unmarked(first.quote || first.file).slice(0, 160) : null, text: nums.join(",") });
 }
 function sent(m, sid, extra) {                                                      // one sentence as a key on the page
   const rec = m.sentences[sid];                                                     // its record
   if (!rec) return null;                                                            // not in this model
   const cls = ["s", rec.state === "unsupported" ? "unsupported" : "", rec.state === "edited" ? "edited" : "", UI.sel === sid ? "sel" : ""].filter(Boolean).join(" ");
   const el = h("span", { class: cls, "data-sid": sid, tabindex: "0", role: "button", "aria-pressed": UI.sel === sid ? "true" : "false",  // a key with its state
-    "aria-label": rec.state === "unsupported" ? t("No evidence: {text}", { text: rec.text.replace(/==/g, "") }) : null }, marks(rec.text));
+    "aria-label": rec.state === "unsupported" ? t("No evidence: {text}", { text: unmarked(rec.text) }) : null }, marks(rec.text));
   const cite = citeMark(m, rec);                                                    // which sources it rests on
   if (cite) el.append(cite);                                                        // right after its words
   if (extra) el.append(extra);                                                      // a space or a mark after it
