@@ -636,6 +636,49 @@ PICTURES = {  # every picture this script draws, in the order of the README
 }
 
 
+# ---------------------------------------------------------------- the README's badges, in the brand's two colours
+
+BADGES = {"release": "release", "license": "license", "runs-on": "runs on"}  # file -> label
+BADGE_VALUES = {"license": "MIT", "runs-on": "Windows | macOS | Linux"}  # the values that do not come from the code
+
+
+def version() -> str:
+    """The package's version, from the one place it is written."""
+    text = (ROOT / "deploy" / "python" / "offerowl" / "__init__.py").read_text(encoding="utf-8")  # the package's own file
+    return re.search(r'__version__\s*=\s*"([^"]+)"', text).group(1)  # tests/packaging keeps the release badge equal to it
+
+
+def badge(label: str, value: str) -> str:
+    """One small badge: the label on navy, the value on amber with navy words, as the mark's eyes on its body. One copy
+    serves light and dark pages. The widths are Pretendard's, and textLength holds each text to them in a fallback font."""
+    size, pad, h = 11, 7, 20  # the type, the room on each side, the height GitHub's badges have
+    lt = round(font(size, 600).getlength(label) / 4, 1)  # the label's width in Pretendard SemiBold
+    vt = round(font(size, 700).getlength(value) / 4, 1)  # the value's, in Bold
+    lw, vw = round(lt + 2 * pad), round(vt + 2 * pad)  # each half with its room
+    w = lw + vw  # the whole badge
+    say = escape(f"{label}: {value}", quote=True)  # what a screen reader hears
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" role="img" aria-label="{say}"><title>{say}</title>'
+            f'<clipPath id="r"><rect width="{w}" height="{h}" rx="2"/></clipPath>'  # nearly square corners, as every picture here
+            f'<g clip-path="url(#r)"><rect width="{lw}" height="{h}" fill="#1b2e4b"/><rect x="{lw}" width="{vw}" height="{h}" fill="#f2c744"/></g>'
+            f'<g font-family="{escape(SANS, quote=True)}" font-size="{size}" text-anchor="middle">'
+            f'<text x="{lw / 2:.1f}" y="14" fill="#ffffff" font-weight="600" textLength="{lt}" lengthAdjust="spacingAndGlyphs">{escape(label)}</text>'
+            f'<text x="{lw + vw / 2:.1f}" y="14" fill="#1b2e4b" font-weight="700" textLength="{vt}" lengthAdjust="spacingAndGlyphs">{escape(value)}</text>'
+            f'</g></svg>\n')
+
+
+def write_badges() -> list:
+    """docs/assets/badges/*.svg: fixed files, since a badge that asks a service each time breaks behind GitHub's image proxy."""
+    out = HERE / "badges"  # beside the pictures
+    out.mkdir(exist_ok=True)
+    values = {**BADGE_VALUES, "release": f"v{version()}"}  # the release's value is the version
+    written = []
+    for name, label in BADGES.items():  # each badge
+        path = out / f"{name}.svg"
+        path.write_text(badge(label, values[name]), encoding="utf-8")
+        written.append(path)
+    return written
+
+
 def sync_alts(labels: dict) -> None:
     """Write each picture's text into the alt of its <img> in the docs, so the words change with the numbers."""
     pages = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *sorted((ROOT / "docs").glob("*.md"))]  # every page that shows a picture
@@ -666,6 +709,7 @@ def main(argv=None) -> int:
             path.write_text(fig.render(theme), encoding="utf-8")
             written.append(path)
     sync_alts({name: PICTURES[name]().label for name in names})  # the docs say in words what the pictures now show
+    written += write_badges()  # the README's badges, with the version as the package has it
     if a.check:  # render and measure in a real browser
         problems = check(written, pathlib.Path(a.check))
         if problems:

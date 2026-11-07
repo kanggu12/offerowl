@@ -62,7 +62,7 @@ engine and the panel use only the standard library, so most tests need nothing m
 git clone https://github.com/kanggu12/offerowl && cd offerowl
 
 # Typesetting in the container, the reference for the checks (the first build takes several minutes)
-OFFEROWL_NET=1 ./run.sh npm ci
+OFFEROWL_NET=1 render/run.sh npm ci
 ./offerowl selftest
 
 # Or with the browser on your PC, with no Docker
@@ -213,12 +213,6 @@ python3 tests/decide/evaluate.py --out /tmp/decide --backends rules,agent,<yours
 [docs/DECISIONS.md](docs/DECISIONS.md) has the gate: a model takes over a step only when it comes within a few points of the agent, in Korean as well as
 English.
 
-## Report a bug
-
-Open a [bug report](https://github.com/kanggu12/offerowl/issues/new?template=bug_report.yml), or a [document report](https://github.com/kanggu12/offerowl/issues/new?template=document_report.yml)
-when a resume, a deck or a letter comes out wrong. Please leave out anything from your own files: a fictional example is enough. A security problem goes
-to [the private form](.github/SECURITY.md).
-
 ## Pictures and the brand
 
 The brand, and the pictures of the README and the docs.
@@ -299,14 +293,16 @@ The pictures look like the documents Offerowl makes.
 | `diagram-interview` | From the posting, resume and portfolio to the question map, the scenes, the audits (coverage, consistency), the search view and practice | none |
 | `diagram-ways` | Ways to run: the app, Docker, Kubernetes (Helm) and the Python package, each with what runs where | none |
 | `diagram-modules` | The code as it is laid out: the programs a person starts, the engine by the part of the pipeline it serves, the interview kit | none |
+| `badges/*.svg` | The README's badges (release, license, systems): the label on navy, the value on amber, one copy for both themes | `build.py`, the version from `deploy/python/offerowl/__init__.py` |
 | `gallery.png` | A resume page, two slides and a cover letter of the fictional person, as they print | the example, typeset |
 | `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, an application's fit, its interview tab, every application by stage, the inspector's theme tab, a phone | `tests/app/walk.py --guide DIR` (the states in its GUIDE) |
 | `screenshot-interview-*.png` | The interview kit's search view | the kit's page, scripted |
 
 ### Where they go
 
-- **README:** the lockup, the documents view with a sentence's evidence (`guide-documents`), `chart-factcheck` under "Why Offerowl", `gallery.png` under "What you get
-  back", and `diagram-pieces` and `diagram-sentence` under "How it works". The comparison is a table.
+- **README:** the lockup and the three badges; the documents view with a sentence's evidence (`guide-documents`); `gallery.png`
+  under "What you get back"; `diagram-sentence` and `chart-factcheck` under "Every sentence keeps its source"; the kit's
+  search view under "The interview scripts". The comparison is a table.
 - **docs/ARCHITECTURE.md:** `diagram-pieces`, `diagram-sentence`, `diagram-modules` and `diagram-ways`.
 - **docs/INSTALL.md:** `diagram-ways`. **docs/INTERVIEW.md:** `diagram-interview` and the search view.
 - **User guide:** a screenshot of each view.
@@ -358,3 +354,9 @@ What is there, and what comes next. Plans change, and this page follows them. To
 
 A change to what Offerowl produces comes with a check that can run: a test, a measurement on a fictional example, or both. A
 document that gets worse on those checks does not ship, however good the idea behind it.
+
+## Report a bug
+
+Open a [bug report](https://github.com/kanggu12/offerowl/issues/new?template=bug_report.yml), or a [document report](https://github.com/kanggu12/offerowl/issues/new?template=document_report.yml)
+when a resume, a deck or a letter comes out wrong. Please leave out anything from your own files: a fictional example is enough. A security problem goes
+to [the private form](.github/SECURITY.md).
