@@ -386,7 +386,7 @@ python3 src/interview/cli.py plan  --job examples/interview/jobs/gamma-platform 
 python3 src/interview/cli.py audit --job examples/interview/jobs/gamma-platform --out /tmp/iv \
         --key examples/interview/jobs/gamma-platform/expected_findings.json                       # coverage and claims scored, no model
 python3 src/interview/cli.py cue   --job examples/interview/jobs/gamma-platform --sec A --out /tmp/iv
-python3 -m pytest tests/interview          # no model, no browser, no speech model
+python3 -m unittest discover -s tests/interview   # no model, no browser, no speech model
 ```
 
 ## Compatibility

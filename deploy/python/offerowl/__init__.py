@@ -1,7 +1,7 @@
 """The `offerowl` command as a Python package.
 
-The package is a thin starter: the engine (the folders src/, apps/, core/, examples/, fonts/ and the starter files of the
-repository) is installed beside it as data, in the folder `engine/`, and `offerowl.cli` runs the repository's own
+The package is a thin starter: the engine (the folders src/, apps/, core/, examples/, fonts/ and render/, the launcher, the
+license and the third-party notices) is installed beside it as data, in the folder `engine/`, and `offerowl.cli` runs the repository's own
 launcher from there. See docs/INSTALL.md, "On this PC, with Python".
 """
 

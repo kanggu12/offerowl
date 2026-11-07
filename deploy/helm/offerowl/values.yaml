@@ -124,7 +124,7 @@ probes:
 
 terminationGracePeriodSeconds: 30
 
-# Settings of the pod, as compose.yaml has them. The "restricted" Pod Security level accepts these: a fixed non-root
+# Settings of the pod, as deploy/docker/compose.yaml has them. The "restricted" Pod Security level accepts these: a fixed non-root
 # user (10001, the image's own), no privilege gain, no capability, the runtime's seccomp profile, and a read-only root
 # filesystem.
 podSecurityContext:

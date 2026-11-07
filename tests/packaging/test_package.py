@@ -34,8 +34,10 @@ except ImportError:  # 3.10: the third-party backport, or the copy pip carries
 SHIPPED = {"apps", "core", "src", "examples", "fonts", "render"}
 # Top-level folders that stay in the repository
 DEVELOPMENT_ONLY = {".github", "deploy", "docs", "tests", "tools"}
-# Files the package carries beside those folders (the launcher and the typesetting libraries' list)
+# Files the package carries beside those folders (the launcher and the typesetting libraries' list), and from docs/ the three
+# pictures the panel serves and the licenses. The app image and the desktop app carry the same.
 ROOT_FILES = {"offerowl", "package.json", "package-lock.json"}
+DOC_FILES = {"LICENSE", "docs/THIRD_PARTY_NOTICES.md", "docs/assets/icon.svg", "docs/assets/logo-light.svg", "docs/assets/logo-dark.svg"}
 
 
 def pyproject() -> dict:
@@ -50,13 +52,10 @@ def expected_engine_files(files) -> set:
         name = pathlib.PurePosixPath(rel)
         if "__pycache__" in rel or rel.endswith(".pyc") or rel.startswith("examples/interview/out/"):
             continue
-        if rel in ROOT_FILES:
+        if rel in ROOT_FILES or rel in DOC_FILES:
             out.add(rel)
         elif top == "fonts":
             if name.suffix in (".ttf", ".txt") and len(name.parts) == 2:
-                out.add(rel)
-        elif top == "docs":
-            if rel.startswith("docs/assets/") and name.suffix == ".svg" and len(name.parts) == 3:
                 out.add(rel)
         elif top in SHIPPED:
             out.add(rel)
@@ -73,6 +72,16 @@ class VersionTest(unittest.TestCase):
         self.assertEqual(str(chart["appVersion"]), version)
         label = re.search(r'org\.opencontainers\.image\.version="([^"]+)"', (DOCKER_DIR / "Dockerfile").read_text(encoding="utf-8"))
         self.assertEqual(label.group(1), version)
+
+    def test_the_commands_in_the_docs_name_the_version(self):
+        # a release changes these by hand (CONTRIBUTING.md, "Release a version"): one left behind installs the old release
+        pattern = r"(?:offerowl-app[:-]|--version |OFFEROWL_APP_TAG=|download/v|offerowl-|Release v)(\d+\.\d+\.\d+)"  # Release v: the badge's alt
+        seen = 0  # how many it checked, so an empty match cannot pass
+        for page in ("README.md", "docs/INSTALL.md", "docs/OFFLINE.md"):
+            for found in re.findall(pattern, (ROOT / page).read_text(encoding="utf-8")):
+                self.assertEqual(found, package_version(), page)
+                seen += 1
+        self.assertGreater(seen, 10)  # the README's wheel, and the image, chart and wheel commands of the two guides
 
     def test_the_readme_badge_names_the_version(self):
         badge = (ROOT / "docs" / "assets" / "badges" / "release.svg").read_text(encoding="utf-8")  # a fixed badge: GitHub's proxy breaks a live one
@@ -144,12 +153,12 @@ class TreeTest(unittest.TestCase):
         for folder in SHIPPED:
             self.assertTrue([x for x in patterns if x.startswith(folder + "/")], f"{folder} is not in package-data")
             self.assertIn(folder, allowed, folder)
-        for rel in ("package.json", "package-lock.json", "offerowl", "docs/assets", "deploy/docker/entrypoint.py"):
+        for rel in ROOT_FILES | DOC_FILES | {"deploy/docker/entrypoint.py"}:
             self.assertIn(rel, allowed, rel)
-        for rel in ROOT_FILES:
+        for rel in ROOT_FILES | DOC_FILES:
             self.assertIn(rel, patterns, rel)
         # and nothing else gets into the image: every line that lets something in names a shipped folder or a known file
-        known = SHIPPED | ROOT_FILES | {"docs/assets", "deploy/docker/entrypoint.py"}
+        known = SHIPPED | ROOT_FILES | DOC_FILES | {"deploy/docker/entrypoint.py"}
         self.assertEqual(allowed - known, set(), "the image's build context lets in something the package does not ship")
 
     def test_what_the_image_lets_in_exists(self):
@@ -275,7 +284,7 @@ class WheelTest(unittest.TestCase):
         self.assertEqual(by_key["fonts"]["status"], "ok", by_key["fonts"])  # the fonts came with the wheel
         self.assertEqual(by_key["engine"]["status"], "ok", by_key["engine"])  # the engine folder is writable in a virtual environment
         if by_key["libs"]["status"] != "ok":  # the first run: the libraries are not there, and the fix names the installed run.sh
-            self.assertIn("run.sh npm ci", by_key["libs"]["fix"])
+            self.assertIn(os.path.join("render", "run.sh") + " npm ci", by_key["libs"]["fix"])  # the installed starter, in render/
 
         broken = run([offerowl, "--help"], env=dict(env, OFFEROWL_ENGINE_ROOT=str(home / "nowhere")), cwd=home)
         self.assertEqual(broken.returncode, 3)

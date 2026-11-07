@@ -17,8 +17,8 @@ services:
     # Register the fonts first (LibreOffice picks other fonts without this), then replace the shell with the server.
     command: ["bash", "-c", "bash src/fonts.sh >/dev/null 2>&1; exec python3 src/ui/server.py"]
     working_dir: /work
-    # Run as the owner of the repository files so that output/ stays writable for the host user.
-    # This PC is root; on another PC use OFFEROWL_UID=$(id -u) OFFEROWL_GID=$(id -g) docker compose -f render/compose.yaml up -d ui.
+    # The user it runs as: root unless you say. To keep output/ yours, start it with
+    # OFFEROWL_UID=$(id -u) OFFEROWL_GID=$(id -g) docker compose -f render/compose.yaml up -d ui.
     user: "${OFFEROWL_UID:-0}:${OFFEROWL_GID:-0}"
     environment:
       # LibreOffice and Chromium need a writable home; the repository is mounted read-write but must not collect .pyc files.

@@ -21,7 +21,7 @@ maker's server cannot work there, and this page says which parts those are.
 | Way | Files | Also needed on the closed side |
 |:---|:---|:---|
 | The app | `Offerowl-<system>-<machine>`, about 55 MB | Chrome or Edge, for PDFs |
-| A container | the image as one compressed file, about 600 MB (about 1.5 GB once loaded), and `compose.yaml` | Docker with Compose |
+| A container | the image as one compressed file, about 600 MB (about 1.5 GB once loaded), and `deploy/docker/compose.yaml` | Docker with Compose |
 | A Helm chart | the image, and `offerowl-<version>.tgz` | a registry the cluster pulls from. The chart needs this one image and no other, its test pod included |
 | The Python package | the wheel, Pillow and pypdfium2, and `node_modules`, for the same system and machine | Python 3.10 or newer, Node.js 22 or newer, Chrome or Edge |
 
@@ -100,7 +100,7 @@ keeps its models in `~/.ollama/models`, and vLLM takes a model's folder.
 
 - **The app and the Python package:** in **Settings**, set **AI agent** to **Local model** and type the address and the model's name. Or set
   `OFFEROWL_LLM=openai-compat`, `OFFEROWL_LLM_URL` and `OFFEROWL_LLM_MODEL` before starting.
-- **A container:** set the same three in the shell or in a `.env` file beside `compose.yaml`.
+- **A container:** set the same three in the shell or in a `.env` file beside the `compose.yaml` you carried.
 - **A Helm chart:** `ai.backend`, `ai.url` and `ai.model`, as above.
 
 If your PC sets `HTTP_PROXY`, add the server's name to `NO_PROXY`. The checks are the same for any model: what the evidence does not hold is

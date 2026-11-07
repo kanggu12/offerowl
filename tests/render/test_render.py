@@ -259,7 +259,7 @@ class SwitchTest(unittest.TestCase):
                 mock.patch.object(self.resume, "in_container", return_value=False), \
                 mock.patch.object(self.resume.subprocess, "run", side_effect=fake_run):
             self.resume.sh(["pdftotext", "a.pdf", "-"])
-        self.assertTrue(seen["cmd"][0].endswith("run.sh"))
+        self.assertTrue(seen["cmd"][0].endswith(os.path.join("render", "run.sh")), seen["cmd"][0])  # the starter in render/, not a stale root copy
 
     def test_the_report_names_both_renderers(self):
         report = self.resume.renderers()

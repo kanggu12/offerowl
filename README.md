@@ -32,8 +32,8 @@ you already use, and the PDFs land on your Desktop. What it does differently:
   **Shorter**, **Plainer**, **Result first** or **Regenerate from the evidence**.
 - **The whole application from one profile.** Resumes in Korean and English, a 16:9 portfolio deck, a cover letter, the
   form's answers and interview scripts, all from the same facts.
-- **Every sentence keeps its source.** A fact is kept only when its words are found in its file, and a document goes out
-  only when its numbers, names and tools are in the evidence its sentences cite.
+- **Every sentence keeps its source**, and a document goes out only when the evidence holds every number, name and tool
+  in it ([how](#every-sentence-keeps-its-source)).
 
 ## Quick start
 
@@ -63,16 +63,17 @@ Four steps from download to PDFs:
 | Disk | about 200 MB for the app and what it unpacks on its first start, plus your files | 4 GB free for Docker, whose typesetting image is about 1.5 GB |
 | Browser, for the PDFs | Edge or Chrome on Windows and macOS, Chrome or Chromium on Linux | |
 | AI | none, to typeset a profile file you already have | Claude Code with your sign-in; Codex, or a local model with an OpenAI-compatible address |
-| Network | only to download, and to reach your AI agent | |
+| Network | only to download, to fetch a posting from its link, and to reach your AI agent | |
 
 Rather run it as a container, on a cluster or from Python? Each runs the same panel, and `offerowl open` brings it up in your
-browser:
+browser. The container and the chart carry no Claude Code or Codex: they write with a local model server you name, or with
+none.
 
 ```bash
 # Docker
 git clone https://github.com/kanggu12/offerowl && cd offerowl
 docker compose -f deploy/docker/compose.yaml up -d --build
-./offerowl open
+./offerowl open                 # needs python3 on this PC
 
 # Kubernetes (Helm 3): its notes say how to reach the panel
 helm install offerowl oci://ghcr.io/kanggu12/charts/offerowl --namespace offerowl --create-namespace
@@ -172,8 +173,8 @@ compose file publishes its ports on 127.0.0.1, and the Helm chart's Service stay
 
 ## How it compares
 
-Good open source tools cover parts of this, and each kind does something better: job search agents find the jobs, Reactive
-Resume has more templates and a hosted site, practice apps go deeper on speech. Offerowl makes four documents, a portfolio
+Other tools cover parts of this, and each kind does something better: job search agents find the jobs, Reactive Resume
+has more templates and a hosted site, practice apps go deeper on speech. Offerowl makes four documents, a portfolio
 deck among them, from one profile with its sources, on your own PC and with no terminal.
 
 | | Offerowl | Job search agents | Resume tailoring | Resume suites | Interview practice apps |

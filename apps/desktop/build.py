@@ -10,7 +10,7 @@ file through the engine, and fails the build when something it needs was left ou
 .github/workflows/desktop.yml does this on each system.
 
 What is inside: apps/panel (the server and its page), src/ (the engine: ingest, review, drafts, the typesetting
-scripts and their themes), examples/, fonts/ and docs/assets (the icon and the wordmark). Documents need no Docker:
+scripts and their themes), examples/, fonts/, the icon and the wordmark, the license and the third-party notices. Documents need no Docker:
 the app typesets with the PC's own Chrome or Edge (OFFEROWL_RENDERER=html) and carries what the DOCX and deck writers
 need besides Python (apps/desktop/node/):
 
@@ -46,7 +46,11 @@ DATA = [
     ("src", "src"),  # the engine's modules and scripts
     ("examples", "examples"),  # the example profile
     ("fonts", "fonts"),  # Pretendard for the page and the documents
-    ("docs/assets", "docs/assets"),  # the icon and the wordmark
+    ("docs/assets/icon.svg", "docs/assets"),  # the icon and the wordmark the panel serves: the only pictures it reads
+    ("docs/assets/logo-light.svg", "docs/assets"),
+    ("docs/assets/logo-dark.svg", "docs/assets"),
+    ("LICENSE", "."),  # the license, and the licenses of what the app carries (pystray among them, LGPL)
+    ("docs/THIRD_PARTY_NOTICES.md", "docs"),
 ]
 # Optional packages the app uses when they are there: the tray icon, and the drawing modules of the engine's figure scripts
 # (src/overview_figures.py draws with ImageFont as well).
@@ -83,6 +87,12 @@ def icon(path: Path) -> Path:  # Windows wants an .ico for the exe
     img = tray_image(256)  # drawn at the largest size an .ico holds
     img.save(path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])  # each size Windows may pick
     return path  # main() passes it to --icon
+
+
+def package_version() -> str:  # the version a macOS bundle carries
+    """The version written in deploy/python/offerowl/__init__.py, the one place it is set (pyproject.toml reads it from there)."""
+    text = (ROOT / "deploy" / "python" / "offerowl" / "__init__.py").read_text(encoding="utf-8")  # the package's own file
+    return re.search(r'__version__\s*=\s*"([^"]+)"', text).group(1)  # tests/packaging keeps every other copy equal to it
 
 
 def mac_bundle(exe: Path, machine: str, version: str, out: Path, work: Path) -> Path:
@@ -165,8 +175,7 @@ def main(argv: list[str] | None = None) -> int:  # one command builds the app an
     machine = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
     named = DIST / f"Offerowl-{system}-{machine}{'.exe' if WINDOWS else ''}"  # the file to hand out
     if system == "macos":  # a bundle a person can open from Finder
-        version = re.search(r'^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)  # the package's version
-        named = mac_bundle(exe, machine, version, DIST, WORK)  # the zip
+        named = mac_bundle(exe, machine, package_version(), DIST, WORK)  # the zip, with the package's version
     else:  # the file itself
         shutil.copy2(exe, named)  # the checked file itself, under its release name; copy2 keeps its execute bit
     print(f"wrote {named} ({named.stat().st_size / 1e6:.1f} MB)")  # CI and the log show what was made, and how large

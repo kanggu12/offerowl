@@ -11,7 +11,7 @@ copy of them.
 | Pretendard | SIL Open Font License 1.1 | `fonts/`, `src/interview/fonts/`, in the documents and the panel |
 | JetBrains Mono | SIL Open Font License 1.1 | `src/interview/fonts/`, in the interview view |
 
-The logo's letters are outlines of Instrument Sans (SIL Open Font License 1.1).
+The wordmark's letters are outlines of Pretendard (SIL Open Font License 1.1).
 
 ## Typesetting libraries (`package-lock.json`)
 

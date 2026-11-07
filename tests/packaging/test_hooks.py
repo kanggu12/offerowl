@@ -57,8 +57,10 @@ class HookTest(unittest.TestCase):
         # answered 500 there (FileNotFoundError on core/schema/profile.schema.json) until it was listed
         tree = ast.parse((ROOT / "apps" / "desktop" / "build.py").read_text(encoding="utf-8"))
         data = [n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "DATA"][0]
-        listed = {e.elts[0].value for e in data.elts}  # the source folders
-        needed = {"core", "src", "examples", "fonts", "docs/assets"} | {
+        listed = {e.elts[0].value for e in data.elts}  # the source folders and files
+        # the folders, the three pictures the panel serves, and the licenses: what the package and the app image carry too
+        needed = {"core", "src", "examples", "fonts", "docs/assets/icon.svg", "docs/assets/logo-light.svg", "docs/assets/logo-dark.svg",
+                  "LICENSE", "docs/THIRD_PARTY_NOTICES.md"} | {
             f"apps/{d.name}" for d in (ROOT / "apps").iterdir() if d.is_dir() and d.name != "desktop" and (d / "__init__.py").is_file()}
         if needed - listed:
             hook(self, f"apps/desktop/build.py: DATA lacks {sorted(needed - listed)}")

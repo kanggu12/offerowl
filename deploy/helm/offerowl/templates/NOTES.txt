@@ -11,7 +11,7 @@ Open the panel
     kubectl --namespace {{ $ns }} port-forward svc/{{ $name }} {{ $panel }}:{{ $panel }} {{ $interview }}:{{ $interview }}
 
   and open http://127.0.0.1:{{ $panel }} in a browser on that machine. The second port is the interview view that
-  step 5 of the panel opens. Keep the forward on 127.0.0.1, the default: --address 0.0.0.0 would open the panel to
+  an application's Interview tab opens. Keep the forward on 127.0.0.1, the default: --address 0.0.0.0 would open the panel to
   your network.
 
 Check it

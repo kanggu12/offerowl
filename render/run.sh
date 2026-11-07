@@ -32,16 +32,10 @@ setting() {
 TAG="$(md5sum "$ROOT/render/Dockerfile" | cut -c1-12)"
 IMAGE="offerowl-render:$TAG"
 
-# Build the image when it is missing. The tag stays the same when LibreOffice or Chromium are updated by a rebuild, so the
-# image id (below) is what tells two builds of one Dockerfile apart. A dry run never touches Docker.
-if [ "${OFFEROWL_DRY_RUN:-0}" = "1" ]; then
-    IMAGE_ID="dry-run"
-else
-    if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-        echo "building $IMAGE" >&2
-        docker build -q -t "$IMAGE" "$ROOT/render" >&2   # the recipe copies nothing in: its folder alone is the build's context
-    fi
-    IMAGE_ID="$(docker image inspect -f '{{.Id}}' "$IMAGE")"
+# Build the image when it is missing. A dry run never touches Docker.
+if [ "${OFFEROWL_DRY_RUN:-0}" != "1" ] && ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "building $IMAGE" >&2
+    docker build -q -t "$IMAGE" "$ROOT/render" >&2   # the recipe copies nothing in: its folder alone is the build's context
 fi
 
 # The network stays closed unless asked: typesetting needs none, and a closed network keeps a bad script from calling out.
@@ -70,7 +64,7 @@ MEM="${MEM:-4g}"
 # Settings the scripts inside the container read. `docker run` only hands over the names it is given, so they are listed
 # here. `${!name+x}` tells "set, even if empty" from "unset".
 PASS=()
-for v in THEME THEME_FILE FRESH NOLOGOS PROFILE LANG RENDERER; do
+for v in THEME THEME_FILE FRESH NOLOGOS PROFILE LANG RENDERER BLIND BLIND_LANG PDF_READER; do
     name="OFFEROWL_$v"
     if [ -n "${!name+x}" ]; then
         PASS+=(-e "$name=${!name}")
@@ -90,7 +84,6 @@ CMD=(docker run --rm
     -u "$(id -u):$(id -g)"
     -e HOME=/tmp
     -e PYTHONDONTWRITEBYTECODE=1
-    -e "OFFEROWL_IMAGE_ID=$IMAGE_ID"
     ${PASS[@]+"${PASS[@]}"}
     "$IMAGE" "$@")
 

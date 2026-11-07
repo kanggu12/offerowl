@@ -1,7 +1,7 @@
 # The Python package: `pip install .` (or `pipx install offerowl`) puts an `offerowl` command on PATH.
 #
 # The repository is not a Python library. Its engine is a folder of flat modules (src/), the panel (apps/), data (core/,
-# examples/, fonts/) and the launcher `offerowl`, which find each other by their place in the folder. So the wheel does
+# examples/, fonts/), the render container (render/) and the launcher `offerowl`, which find each other by their place in the folder. So the wheel does
 # not reshuffle them into import packages: it installs the whole folder as package data under offerowl/engine/, and the
 # console script (deploy/python/offerowl/cli.py) runs the launcher from there. That keeps one copy of the code, the one
 # the checkout, the container and the one-file app also run. docs/INSTALL.md describes the install.
@@ -65,6 +65,7 @@ version = { attr = "offerowl.__version__" }
 # Patterns are relative to the repository root. `**` is recursive.
 "offerowl.engine" = [
     "offerowl",  # the launcher
+    "LICENSE", "docs/THIRD_PARTY_NOTICES.md",  # the license, and the licenses of what Offerowl uses
     "package.json", "package-lock.json",  # the typesetting libraries (OFFEROWL_NET=1 render/run.sh npm ci installs them)
     "render/**",  # the render container: its starter, its recipe and the review screen's compose file
     "src/**",  # the engine: modules, scripts, prompts, styles, themes, the interview view and its fonts
@@ -72,7 +73,7 @@ version = { attr = "offerowl.__version__" }
     "core/**",  # the schemas of the profile, the job and the documents
     "examples/**",  # the fictional example profile and the cover letter and interview samples
     "fonts/*.ttf", "fonts/*.txt",  # Pretendard and its licence
-    "docs/assets/*.svg",  # the icon and the wordmark the panel shows
+    "docs/assets/icon.svg", "docs/assets/logo-light.svg", "docs/assets/logo-dark.svg",  # the icon and the wordmark the panel shows
 ]
 
 [tool.setuptools.exclude-package-data]

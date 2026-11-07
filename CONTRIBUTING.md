@@ -10,6 +10,8 @@ fictional people, and the panel runs in a headless browser. This page takes you 
 - [Make a change](#make-a-change)
 - [Release a version](#release-a-version)
 - [Recipes](#recipes): a colour set, a resume form, a figure, a check, an AI backend, a language, a decision model
+- [Pictures and the brand](#pictures-and-the-brand)
+- [Roadmap](#roadmap)
 - [Report a bug](#report-a-bug)
 
 ## Ways to help
@@ -22,7 +24,7 @@ fictional people, and the panel runs in a headless browser. This page takes you 
 - **A local model that writes well.** Results for a model on the measured sets, in Korean or English, help others choose.
 - **Docs.** Anything that made you stop and search is worth a sentence.
 
-Look for issues labeled `good first issue` and `help wanted`. Ideas and questions go to
+Look for issues labelled `good first issue` and `help wanted`. Ideas and questions go to
 [Discussions](https://github.com/kanggu12/offerowl/discussions). For a larger change, start an idea there first, so the design can be
 agreed on before the code is written. Everyone taking part follows the [code of conduct](.github/CODE_OF_CONDUCT.md).
 
@@ -101,7 +103,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 CI runs these on pushes to main and on pull requests, with no model anywhere (`OFFEROWL_LLM=none`). `walk.py` is yours to run, and the one-file app's
 run starts only when its files change. Tests that need a model use stand-ins, so no test costs anything or needs an account.
 
-`walk.py` drives the panel through 32 states at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
+`walk.py` drives the panel through every state it lists (about forty) at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
 overlaps, stray markup, file paths on screen and contrast, and keeps a screenshot of each view. Look at the screenshots too: the measure finds
 defects, not bad design.
 
@@ -109,7 +111,7 @@ defects, not bad design.
 
 - **Fictional data only.** Tests, examples and docs use fictional people, companies and postings. A real name, employer, client or posting does
   not go into the repository, and neither does anything from your own resume. `examples/sample_full_en.json` is a good person to borrow.
-- **A check first.** A new behavior has a check that fails without the change. A claim in the docs about quality comes from a script.
+- **A check first.** A new behaviour has a check that fails without the change. A claim in the docs about quality comes from a script.
 - **The checks keep their word.** Do not loosen a fact check, a layout check or a test to make a result pass. If a check is wrong, say why and
   change it in its own commit.
 - **Comments say why.** Most lines of code have a short comment saying why the line is there. Read a file nearby and match it.
@@ -129,12 +131,16 @@ the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Which number.** A fix is a patch (0.1.1). A new feature that leaves profiles, settings and the API as they were is a
   minor (0.2.0). A change that asks people to change a profile, a setting or a call is a major. Before 1.0.0 a minor may
   also break something, and its notes say what.
-- **One place.** The version is written once, in `deploy/python/offerowl/__init__.py`. `package.json`, the chart and the
-  image follow it, and `tests/packaging` fails when one does not.
+- **One place.** The version is set in `deploy/python/offerowl/__init__.py`. Its copies (`package.json`, the chart, the
+  image's label, the release badge and the commands in README.md, docs/INSTALL.md and docs/OFFLINE.md) are checked against
+  it by `tests/packaging`, which names any copy left behind.
 - **The steps.**
   1. Move what is under `## [Unreleased]` into a new `## [x.y.z] - YYYY-MM-DD` section, under `### Added`, `### Changed`,
      `### Fixed` or `### Removed`. Leave `## [Unreleased]` empty above it, and give each its link at the end of the file.
-  2. Write `x.y.z` in `deploy/python/offerowl/__init__.py` and `package.json`, and commit.
+  2. Write `x.y.z` in `deploy/python/offerowl/__init__.py`, `package.json`, `deploy/helm/offerowl/Chart.yaml` (`version`
+     and `appVersion`), the `org.opencontainers.image.version` label of `deploy/docker/Dockerfile`, and the commands of
+     README.md, docs/INSTALL.md and docs/OFFLINE.md. Run `python3 docs/assets/build.py` for the release badge, then
+     `python3 -m unittest discover -s tests/packaging`, and commit.
   3. Push the tag `vx.y.z`. `.github/workflows/release.yml` checks that the tag, the package and the notes agree before it
      builds anything, then publishes the section as the release's notes.
 - **A trial run.** A tag such as `v0.1.0-rc.1` goes through the same steps as a pre-release, with its version's notes or,
@@ -215,7 +221,7 @@ English.
 
 ## Pictures and the brand
 
-The brand, and the pictures of the README and the docs.
+How the README's and the guides' pictures are made, and the brand they share.
 
 ### The brand
 
@@ -245,14 +251,14 @@ The brand, and the pictures of the README and the docs.
 - **Leave room** around the lockup of at least the mark's eye width, and do not set it under 20 pixels high. Do not recolour the
   mark, stretch it, or set the wordmark in another typeface.
 
-The panel's parts (keys, switches, status lamps, cards and the menu) share the look of Sidenote's Classic panel, the author's other
-tool, read from that panel as it renders. Its layout is Offerowl's own: add your files, the progress, the finished documents.
+The panel's parts (keys, switches, status lamps, cards and the menu) share the look of the Classic panel of
+[Sidenote](https://github.com/kanggu12/sidenote), read from that panel as it renders. Its layout is Offerowl's own: add your files, the progress, the finished documents.
 
 ### The house style of the pictures
 
 The pictures look like the documents Offerowl makes.
 
-- **Two copies of every picture:** `<name>-light.svg` and `<name>-dark.svg`. The README picks one with
+- **Two copies of every picture but the badges:** `<name>-light.svg` and `<name>-dark.svg`. The README picks one with
   `<picture><source media="(prefers-color-scheme: dark)">`.
 - **Format:**
   - Plain SVG with text as text, so it stays sharp and searchable. The exceptions are the wordmark and the mark, whose letters are
@@ -267,16 +273,17 @@ The pictures look like the documents Offerowl makes.
   - a group of parts is a column under a rule, as the deck's focus columns;
   - a chart's title is the resume's section title: a short blue bar, the title in navy, a thin rule under it.
 - Nearly square corners, arrows with short labels, and no colour without a meaning.
-- **Color carries meaning, on a card's title bar, an arrow or a bar, with a legend:**
-  - Navy means it stays on your PC. An arrow that stays on your PC is the plain gray one.
+- **Colour carries meaning, on a card's title bar, an arrow or a bar, with a legend:**
+  - Navy means it stays on your PC. An arrow that stays on your PC is the plain grey one.
   - Amber (the highlighter) means the evidence.
   - Orange means sent to the AI backend.
   - Red means stopped by a check.
 - **Real numbers only.**
   - Every number comes from a script in this repository run on the public example, never typed by hand.
   - `tools/measure.py` writes `docs/assets/data/*.json`, and `docs/assets/build.py` draws every SVG from them.
-  - Running both rebuilds every picture. `build.py --check DIR` renders each one in Chrome and counts text that leaves
-    its room or overlaps other text.
+  - Running both redraws every SVG. `build.py --check DIR` renders each one in Chrome and counts text that leaves its room
+    or overlaps other text. The screenshots come from `tests/app/walk.py --guide DIR`; `gallery.png` and the kit's search
+    view are put together by hand from the example's typeset pages and the kit's page.
   - Drafting needs a model's words, so its numbers replay `docs/assets/data/recorded/`, the answers of one recorded run.
     `measure.py --record` records them again. A replay reports how many prompts still match the recording.
 - **Screenshots** show the fictional person only, taken from the running panel with a stand-in agent. The agent panel's figures in
@@ -294,9 +301,9 @@ The pictures look like the documents Offerowl makes.
 | `diagram-ways` | Ways to run: the app, Docker, Kubernetes (Helm) and the Python package, each with what runs where | none |
 | `diagram-modules` | The code as it is laid out: the programs a person starts, the engine by the part of the pipeline it serves, the interview kit | none |
 | `badges/*.svg` | The README's badges (release, license, systems): the label on navy, the value on amber, one copy for both themes | `build.py`, the version from `deploy/python/offerowl/__init__.py` |
-| `gallery.png` | A resume page, two slides and a cover letter of the fictional person, as they print | the example, typeset |
+| `gallery.png` | A resume page, two slides and a cover letter of the fictional person, as they print | the example's typeset pages, put together by hand |
 | `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, an application's fit, its interview tab, every application by stage, the inspector's theme tab, a phone | `tests/app/walk.py --guide DIR` (the states in its GUIDE) |
-| `screenshot-interview-*.png` | The interview kit's search view | the kit's page, scripted |
+| `screenshot-interview-*.png` | The interview kit's search view | the kit's page with the example's kit, taken by hand |
 
 ### Where they go
 
@@ -309,7 +316,7 @@ The pictures look like the documents Offerowl makes.
 
 ## Roadmap
 
-What is there, and what comes next. Plans change, and this page follows them. To suggest something, open a
+What is there, and what comes next. Plans change, and this section follows them. To suggest something, open a
 [discussion](https://github.com/kanggu12/offerowl/discussions).
 
 ### What is there
@@ -332,8 +339,8 @@ What is there, and what comes next. Plans change, and this page follows them. To
 
 **Documents**
 - Figures from numbers. `figure_draft.py` asks about a project's measured numbers on their own (the measured step), and
-  the panel keeps it off. On a real profile of 22 printed projects, whose numbers were sizes, settings and the ends of
-  ranges, it rightly proposed no chart. On a fictional project with a before and an after, it drew the chart, and the
+  the panel keeps it off. On a profile whose printed numbers were sizes, settings and the ends of ranges, it rightly
+  proposed no chart. On a fictional project with a before and an after, it drew the chart, and the
   facts check turned it down for a paraphrased word in a label. It needs a repair pass of its own before it is on.
 - A one-page brief, a LinkedIn "About" text and a static personal site.
 - PPTX export of the deck.
@@ -352,8 +359,8 @@ What is there, and what comes next. Plans change, and this page follows them. To
 
 ### How a change is judged
 
-A change to what Offerowl produces comes with a check that can run: a test, a measurement on a fictional example, or both. A
-document that gets worse on those checks does not ship, however good the idea behind it.
+As in [Make a change](#make-a-change): a change to what Offerowl produces comes with a check that can run, and a document that
+gets worse on those checks does not ship, however good the idea behind it.
 
 ## Report a bug
 

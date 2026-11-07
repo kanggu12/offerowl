@@ -1,14 +1,16 @@
 # Using Offerowl on the command line
 
-One command, `./offerowl`, runs everything that exists today. From one profile file (JSON) it builds a resume (DOCX, PDF)
-and a 16:9 portfolio deck (PDF), and it can ask an AI agent for fact candidates and first drafts. Typesetting and every
-check run in a container and never call a model.
+One command, `./offerowl`, runs everything. From one profile file (JSON) it builds a resume (DOCX, PDF) and a 16:9
+portfolio deck (PDF), and it can ask an AI agent for fact candidates and first drafts. Typesetting and every check run in
+a container, or with the PC's own browser, and never call a model.
 
 `./offerowl --help` lists every command in plain words. `./offerowl <command> --help` explains one.
 
 ## What you need
 
 - Docker. The typesetting (LibreOffice, Chromium, Tesseract, the fonts) runs in a container, so the host stays clean.
+  Without Docker, `OFFEROWL_RENDERER=html` typesets with the Chrome or Edge on the PC and Node.js 22
+  ([The renderer](ARCHITECTURE.md#the-renderer)).
 - Python 3.10 or newer on the host. It only starts the container and talks to the AI agent; it needs no packages.
 - bash. On Windows, use WSL.
 - For the AI steps, one of: Claude Code signed in, the Codex CLI (`codex login`), or a local model server (Ollama, vLLM,
@@ -19,7 +21,7 @@ check run in a container and never call a model.
 
 ```bash
 OFFEROWL_NET=1 render/run.sh npm ci     # the typesetting libraries; the only step that needs the network
-./offerowl selftest                # build the fictional example end to end and check it
+./offerowl selftest                     # build the fictional example end to end and check it
 ```
 
 The first `render/run.sh` builds the container image, which takes several minutes. The self-test then typesets the example
@@ -36,7 +38,7 @@ docker compose -f render/compose.yaml up -d ui   # (optional) review screen at h
 ./offerowl draft write ~/my-application/profile.json   # (optional) first sentences -> profile.draft.json
 ./offerowl draft jd ~/my-application/profile.json posting.txt     # (optional) what the posting stresses: skills first, competencies to move back, project order
 ./offerowl draft translate ~/my-application/profile.json          # (optional) English profile -> profile.en.json
-./offerowl draft figures ~/my-application/profile.json            # (optional) figure data for the deck -> profile.figs.json
+python3 src/figure_draft.py propose ~/my-application/profile.json   # (optional) the deck's figures from the evidence -> profile.figures.json
 ./offerowl build ~/my-application/profile.json ~/my-application/job.json   # resume and deck into output/, then the checks
 ```
 
@@ -55,15 +57,20 @@ docker compose -f render/compose.yaml up -d ui   # (optional) review screen at h
 | `init <folder> [--force] [--dry-run]` | Copies the example profile and a settings file into `<folder>`. Existing files are kept unless you add `--force`; `--dry-run` only lists what would be written | nothing |
 | `ingest <folder or file>...` | Reads PDF, DOCX, PPTX and images (OCR) and proposes fact candidates, each with a quote that must really be in the source | AI backend |
 | `draft write\|jd\|translate\|figures <profile.json>` | Asks the AI backend for sentences, job-posting fit, an English profile or figure data. Every suggestion goes through the fact check | AI backend |
-| `build <profile.json> [job.json]` | Builds the resume and the deck into `output/`, and the resume in plain words for job sites that read a file (`<out>_plain.docx`, `<out>_plain.txt`), then runs the document check | Docker |
+| `build <profile.json> [job.json]` | Builds the resume and the deck into `output/`, and the resume in plain words for job sites that read a file (`<out>_plain.docx`, `<out>_plain.txt`), then runs the document check | Docker, or Chrome or Edge with `OFFEROWL_RENDERER=html` |
 | `cover ...` | Builds a cover letter from a profile and a job posting | see `offerowl cover --help` |
 | `interview ...` | Prepares the interview kit: question map, scenes, audits, search view | see `offerowl interview --help` |
 | `panel` | Opens the local web panel | see `offerowl panel --help` |
 | `open [--port N]` | Brings up the panel that runs on this PC (the app, a container, a port-forward or `panel`) in your browser, and prints its address; on a computer with no screen the address is the way in | a running panel |
-| `selftest [--if-changed]` | Builds the fictional example end to end and checks it | Docker |
+| `api serve\|get\|post\|add-file\|wait ...` | Serves Offerowl's HTTP API alone, or calls one endpoint from the shell ([The HTTP API](ARCHITECTURE.md#the-http-api)) | see `offerowl api --help` |
+| `import <resume.json> [-o profile.json]` | Reads a JSON Resume file into a new profile | nothing |
+| `export <profile.json> [--lang ko\|en] [-o resume.json]` | Writes a profile as a JSON Resume file | nothing |
+| `selftest [--if-changed]` | Builds the fictional example end to end and checks it | Docker, or Chrome or Edge with `OFFEROWL_RENDERER=html` |
 | `llm [--list \| --probe <backend>]` | Shows which AI backend is in use and why; `--probe` makes one tiny test call | nothing |
+| `doctor [--json] [--only ...]` | Checks what Offerowl needs on this PC and says what to do about what is missing | nothing |
 
-`cover`, `interview` and `panel` are separate programs (`src/cover.py`, `src/interview/cli.py`, `apps/panel/server.py`).
+`cover`, `interview`, `panel`, `api` and `doctor` are separate programs (`src/cover.py`, `src/interview/cli.py`,
+`apps/panel/server.py`, `apps/api/__main__.py`, `src/doctor.py`), and `import` and `export` are `src/write_jsonresume.py`.
 The launcher passes your arguments and the exit code through. When a file is missing it prints "not installed", names
 the file, and exits with code 3.
 
@@ -129,20 +136,25 @@ Settings are environment variables.
 | `OFFEROWL_ASSETS` | A folder of private assets (logos, screenshots) mounted read-only at `/offerowl-assets` | no mount |
 | `OFFEROWL_THEME` | Colour set for the scripts in the container | the script's own |
 | `OFFEROWL_THEME_FILE` | A JSON file with your own colour sets | none |
-| `OFFEROWL_UID`, `OFFEROWL_GID` | User the review screen runs as; on another PC set them to `$(id -u)` and `$(id -g)` | 0 and 0 |
+| `OFFEROWL_UID`, `OFFEROWL_GID` | User the review screen runs as; set them to `$(id -u)` and `$(id -g)` so its files stay yours | 0 and 0 |
 | `OFFEROWL_UI_PORT` | Port of the review screen, on the host and in the container | 8798 |
 | `OFFEROWL_DRY_RUN` | `1` makes `run.sh` print the docker command instead of running it | unset |
 | `OFFEROWL_PDF_READER` | `pdfium` reads PDFs with PDFium even where poppler is installed | poppler when it is installed |
+| `OFFEROWL_RENDERER` | `container` typesets in the render container, `html` with the PC's Chrome or Edge | `container` when Docker is there, else `html` when a browser can typeset |
+| `OFFEROWL_BLIND` | `1` makes a blind edition (below) | unset |
 
-`render/run.sh` hands these settings to the scripts in the container, along with `FRESH`, `NOLOGOS`, `PROFILE` and `LANG`.
+`render/run.sh` hands `OFFEROWL_THEME`, `OFFEROWL_THEME_FILE`, `OFFEROWL_RENDERER`, `OFFEROWL_PDF_READER` and
+`OFFEROWL_BLIND` to the scripts in the container, along with `OFFEROWL_FRESH`, `OFFEROWL_NOLOGOS`, `OFFEROWL_PROFILE`,
+`OFFEROWL_LANG` and `OFFEROWL_BLIND_LANG`.
 
 Language: `OFFEROWL_LANG=ko ./offerowl --help` prints Korean. With no setting the locale decides (`ko_KR` gives Korean,
 anything else English). Put the setting in your shell profile to keep it.
 
 ## The review screen and the assets
 
-`docker compose -f render/compose.yaml up -d ui` starts the fact review screen at <http://127.0.0.1:8798>. It uses the same image as `render/run.sh`,
-listens on 127.0.0.1 only, and runs under the project name `offerowl` (container `offerowl-ui-1`).
+`docker compose -f render/compose.yaml up -d ui` starts the fact review screen at <http://127.0.0.1:8798>. Its image is built
+from the same recipe as the one `render/run.sh` uses (add `--build` after the recipe changes), it listens on 127.0.0.1
+only, and it runs under the project name `offerowl` (container `offerowl-ui-1`).
 
 A folder of private assets is mounted only when you ask for it. Compose cannot skip a mount when a variable is unset, so
 the variant with assets is a second service behind a profile:
@@ -152,7 +164,8 @@ OFFEROWL_ASSETS=~/my-assets docker compose -f render/compose.yaml --profile asse
 docker compose -f render/compose.yaml --profile assets down
 ```
 
-Set `OFFEROWL_ASSETS` before you use that profile; without it the profile mounts the repository, which does nothing useful.
+Set `OFFEROWL_ASSETS` to a full path before you use that profile (Compose reads a relative one from `render/`); without it
+the profile mounts the repository, which does nothing useful.
 
 ## A blind edition
 

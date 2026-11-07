@@ -52,7 +52,7 @@ spec:
             # The panel's port; the entrypoint starts it on 0.0.0.0 and the Service points here.
             - name: OFFEROWL_PANEL_PORT
               value: {{ $panel | quote }}
-            # The interview view's port, which the panel opens in step 5.
+            # The interview view's port, which an application's Interview tab opens.
             - name: OFFEROWL_INTERVIEW_PORT
               value: {{ $interview | quote }}
             # The data folder is the volume mounted at /data.

@@ -10,7 +10,12 @@
 !src
 !examples
 !fonts
-!docs/assets
+!docs/assets/icon.svg
+!docs/assets/logo-light.svg
+!docs/assets/logo-dark.svg
+# The license, and the licenses of what Offerowl uses, in the image as in the package
+!LICENSE
+!docs/THIRD_PARTY_NOTICES.md
 # The typesetting libraries are installed from these two files
 !package.json
 !package-lock.json
@@ -22,7 +27,8 @@
 # The container's entrypoint
 !deploy/docker/entrypoint.py
 
-# Left out of the folders above: caches and generated files
+# Left out of the folders above: caches, generated files, and the settings a person keeps beside the review screen's compose file
+render/.env
 **/__pycache__
 **/*.pyc
 examples/interview/out

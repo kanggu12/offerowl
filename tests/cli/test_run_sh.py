@@ -84,12 +84,18 @@ class RunShTest(unittest.TestCase):
         for pair in ("OFFEROWL_THEME=mono", "OFFEROWL_THEME_FILE=/work/themes.json"):
             self.assertIn(pair, cmd)
 
+    def test_a_blind_edition_and_the_pdf_reader_reach_the_container(self):
+        # the masking runs in the scripts inside the container: a setting left on the host printed every name it should cover
+        cmd = words(dry_run(OFFEROWL_BLIND="1", OFFEROWL_BLIND_LANG="en", OFFEROWL_PDF_READER="pdfium"))
+        for pair in ("OFFEROWL_BLIND=1", "OFFEROWL_BLIND_LANG=en", "OFFEROWL_PDF_READER=pdfium"):
+            self.assertIn(pair, cmd)
+
     def test_language_reaches_the_container(self):
         self.assertIn("OFFEROWL_LANG=ko", words(dry_run(OFFEROWL_LANG="ko")))
 
     def test_nothing_is_passed_that_was_not_set(self):
         joined = " ".join(words(dry_run()))
-        for name in ("THEME", "FRESH", "NOLOGOS", "PROFILE", "LANG"):
+        for name in ("THEME", "FRESH", "NOLOGOS", "PROFILE", "LANG", "BLIND", "PDF_READER"):
             self.assertNotIn(name + "=", joined, name)
 
     def test_the_script_passes_bash_and_shellcheck(self):
@@ -127,6 +133,11 @@ class ComposeTest(unittest.TestCase):
     def test_no_assets_mount_by_default(self):
         ui = self.config()["services"]["ui"]
         self.assertEqual([v["target"] for v in ui["volumes"]], ["/work"])
+
+    def test_the_repository_is_the_working_folder_and_render_the_build_context(self):
+        ui = self.config()["services"]["ui"]  # the file sits in render/: its paths are read from there
+        self.assertEqual([v["source"] for v in ui["volumes"]], [str(ROOT.resolve())])  # the folder above, not render/ itself
+        self.assertEqual(pathlib.Path(ui["build"]["context"]).resolve(), (ROOT / "render").resolve())  # the recipe copies nothing in
 
     def test_the_assets_profile_adds_the_mount_read_only(self):
         with tempfile.TemporaryDirectory() as assets:

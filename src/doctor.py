@@ -45,7 +45,7 @@ sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules: llm gives th
 import llm  # noqa: E402  settings, messages and the backend list (needs the line above)
 
 PANEL_PORT = 8797  # the panel (docs/APP.md); OFFEROWL_PANEL_PORT changes it
-INTERVIEW_PORT = 8796  # the interview view the panel starts for step 5; OFFEROWL_INTERVIEW_PORT changes it
+INTERVIEW_PORT = 8796  # the interview view an application's Interview tab starts; OFFEROWL_INTERVIEW_PORT changes it
 MIN_PYTHON = (3, 10)  # the oldest Python the code supports (CI tests it)
 MIN_FREE_GB = 1.0  # below this the data folder is nearly full: a build writes some hundred MB
 FONT_FILES = ("Pretendard-Regular.ttf", "Pretendard-SemiBold.ttf", "Pretendard-Bold.ttf")  # fonts/ holds these; the panel serves them

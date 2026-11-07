@@ -3,6 +3,10 @@
 This page says how Offerowl is built and why. To use it, read the [user guide](README.md). To change it, read
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+On this page: [The pieces](#the-pieces), [The way of a sentence](#the-way-of-a-sentence), [The modules](#the-modules),
+[The ways to run](#the-ways-to-run), [Your workspace](#your-workspace), [The HTTP API](#the-http-api), [The
+renderer](#the-renderer), [Design decisions](#design-decisions), [What it leaves out](#what-it-leaves-out).
+
 ## The pieces
 
 <picture>
@@ -27,11 +31,13 @@ files.
 | Fonts | `fonts` | Pretendard, which the documents and the panel set their text in. |
 | Packaging | `deploy` | The app image, the Helm chart and the Python package ([INSTALL.md](INSTALL.md)). |
 | Tests | `tests` | One folder per part: `app`, `cli`, `cover`, `decide`, `deck`, `desktop`, `interview`, `packaging`, `parts`, `render`, `write`. |
-| Docs | `docs` | These guides; `docs/assets` holds their pictures and `build.py`, which draws them. `tools/measure.py` measures the numbers they show. |
+| Docs | `docs` | These guides; `docs/assets` holds their pictures and `build.py`, which draws them. |
+| Tools | `tools` | `measure.py`, which measures on the fictional example the numbers the docs' charts show. |
+| Project | `.github` | The CI and release workflows and the script that turns a changelog section into release notes, the issue and pull request forms, the code of conduct and the security policy. |
 
 At the root are only the launcher (`offerowl`, the one command), the files npm reads (`package.json`, `package-lock.json`)
-and pip reads (`pyproject.toml`), and the project's own pages: `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md` and
-`LICENSE`.
+and pip reads (`pyproject.toml`), the project's own pages (`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `LICENSE`), and
+git's two settings (`.gitignore`, `.gitattributes`).
 
 ## The way of a sentence
 
@@ -112,33 +118,6 @@ wherever `OFFEROWL_DATA_DIR` points):
 | `workspace/.history/` | The last 50 undo steps |
 | `logs/` | Each log capped in size, with one older file kept |
 | `settings.json` | The language, the theme and the agent |
-
-## Design decisions
-
-1. **One AI backend at a time.** You pick one, and every task uses it. There is no routing between a local model and a cloud
-   agent: an application is a few long documents, so steady quality matters more than the cost per call. Prompts and schemas are
-   the same for every backend.
-2. **Facts before words.** A model may only write from evidence a person confirmed. This is why reading files and writing
-   sentences are separate steps, and why a sentence cites ids rather than free text.
-3. **Rules first, models where only a model can.** Typesetting, the fact check, the layout checks, search and the fit by words need
-   no model. So Offerowl stays useful with no AI at all, and its checks cannot be talked out of a result.
-4. **Local first.** Profiles, sources and outputs stay on the PC. The panel is open to that PC only, and with an agent on, every
-   action that sends something says so.
-5. **No terminal for normal use, and nothing to click in between.** Files or a folder are dropped, and one run makes every
-   document. Nothing asks for a key or a command. The command line stays for automation and tests.
-6. **One design language.** The envelope mark in navy and amber; paper sheets and glass cards on a dotted desk, the
-   highlighter, Pretendard, light and dark, Korean and English. Colour carries meaning: blue stays on this PC, orange goes to the AI backend, yellow is the
-   evidence, red is stopped by a check.
-7. **Checks you can run.** Every claim in these docs about quality comes from a script: the tests, `tools/measure.py` for the
-   pictures, and `tests/decide/evaluate.py` for [decision models](DECISIONS.md). Fictional people only, so anyone can run them.
-
-## What it leaves out
-
-- It does not search for jobs, fill in application forms or send anything. Other tools do that well.
-- It does not judge what makes a document good: which project leads, what the story is. It follows the posting and your style
-  pack, and you decide.
-- It has no accounts and no server of its own. A shared instance is outside what it is built to protect, because the panel has no
-  login.
 
 ## The HTTP API
 
@@ -251,7 +230,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/select` | `{job}` | The job in view |
 | `/api/v1/jobs/analyze` | `{job}` | Analyzes the posting again |
 | `/api/v1/jobs/tailor` | `{job, lang, theme, maxPages, cover, typeset}` | One action for all three documents (task `tailor:<job>`, with `parts`): the resume ordered for the job, the cover letter drafted from the same plan, the interview kit's question map, and with an agent a few scripts. `typeset` also makes the PDFs |
-| `/api/v1/jobs/build` | `{job, lang, theme, maxPages, cover}` | `maxPages` is 1 to 7. The typeset PDFs and their page pictures (task `build:<job>`; renders in the container for now) |
+| `/api/v1/jobs/build` | `{job, lang, theme, maxPages, cover}` | `maxPages` is 1 to 7. The typeset PDFs and their page pictures (task `build:<job>`; typeset with the renderer in use, [below](#the-renderer)) |
 | `/api/v1/jobs/export` | `{job, lang}` | Copies the PDFs to the Desktop (the Word and text files too with settings `export_extras`), each read back: its pages, and a title and an author of its own. Refused with `unsupported:<n>` while a sentence has no evidence, `checks_failed` when the build's checks found problems, `changed` when a PDF differs from the one checked, `copy_unreadable` when a copy does not read back |
 | `/api/v1/jobs/write` | `{job, lang}` | Starts task `write:<job>`: the agent writes the resume's sentences from the evidence, for the job's posting, or for no job with `-general`. Every sentence cites its evidence, and locked sentences keep their words |
 | `/api/v1/workspace/restore` | the backup as the raw body, sent like a material | A backup in the workspace's place, refused while a task runs. The workspace as it was stays in a folder beside it, named in `kept` |
@@ -287,8 +266,8 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 
 Offerowl can typeset every document with the browser that is already on the PC: Edge on Windows, Chrome or Chromium
 anywhere, or the Chromium that Playwright downloads. It needs no Docker and no LibreOffice, so the desktop app can make
-documents on a PC that has neither. This page says how it works, what it needs, how it was checked against the container,
-and what still differs.
+documents on a PC that has neither. This section says how it works, what it needs, how it was checked against the
+container, and what still differs.
 
 ### Two renderers, one switch
 
@@ -307,9 +286,9 @@ python3 src/render_html/browser.py --list                           # the browse
 Unset, it uses the container where Docker is here and the browser where it is not (see "Which renderer runs").
 An unknown value stops with a message; it never falls back to the other renderer by itself.
 
-Where the switch is wired in today: `src/resume.py` (`build`, `build_deck`, the document check, `selftest`), so
-`./offerowl build` and `./offerowl selftest` follow it. `src/cover.py build` still runs the container; the parity script
-builds the cover letter with the browser through `render.fit_pages`, the same density loop.
+Where the switch is wired in: `src/resume.py` (`build`, `build_deck`, the document check, `selftest`), so `./offerowl build`
+and `./offerowl selftest` follow it, and `src/cover.py build`, which prints the letter with the browser through
+`render.fit_pages`, the same density loop as the container's script.
 
 ### How it works
 
@@ -405,7 +384,7 @@ version is read from the folder named after it next to the program.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `OFFEROWL_RENDERER` | `html` or `container` | `container` |
+| `OFFEROWL_RENDERER` | `html` or `container` | `container` where Docker is here, else `html` where a browser can typeset |
 | `OFFEROWL_BROWSER` | the browser to use | the search order above |
 | `OFFEROWL_FONT_DIRS` | more font folders, separated like PATH | none |
 | `OFFEROWL_KEEP_HTML` | `1` keeps the HTML page next to the PDF (`render.py docx`) for a look in a browser | off |
@@ -458,7 +437,7 @@ Container: LibreOffice 7.4 and Chromium 156 in `offerowl-render`. html: Google C
 
 Every document has the same page count and the same lines in both renderers. The decks are pixel-identical: they were
 HTML in both, and only the browser changed. Within one pixel every page differs by 0.15% or less. The strict share
-is under 1% on 7 of 13 resume and letter pages.
+is under 1% on 5 of the 11 resume and letter pages.
 
 #### What still differs
 
@@ -499,3 +478,30 @@ Without `--container` the parity script compares with the container's PDFs of th
 file under `src/` or `examples/` is newer than them: a difference may then come from the changed inputs. `test_render.py`
 needs nothing but Python for most tests; one prints a small DOCX with a real browser (skipped when there
 is none, or with `OFFEROWL_TEST_BROWSER=0`) and compares it with itself through poppler (skipped without poppler).
+
+## Design decisions
+
+1. **One AI backend at a time.** You pick one, and every task uses it. There is no routing between a local model and a cloud
+   agent: an application is a few long documents, so steady quality matters more than the cost per call. Prompts and schemas are
+   the same for every backend.
+2. **Facts before words.** A model may only write from evidence a person confirmed. This is why reading files and writing
+   sentences are separate steps, and why a sentence cites ids rather than free text.
+3. **Rules first, models where only a model can.** Typesetting, the fact check, the layout checks, search and the fit by words need
+   no model. So Offerowl stays useful with no AI at all, and its checks cannot be talked out of a result.
+4. **Local first.** Profiles, sources and outputs stay on the PC. The panel is open to that PC only, and with an agent on, every
+   action that sends something says so.
+5. **No terminal for normal use, and nothing to click in between.** Files or a folder are dropped, and one run makes every
+   document. Nothing asks for a key or a command. The command line stays for automation and tests.
+6. **One design language.** The envelope mark in navy and amber; paper sheets and glass cards on a dotted desk, the
+   highlighter, Pretendard, light and dark, Korean and English. Colour carries meaning: blue stays on this PC, orange goes to the AI backend, yellow is the
+   evidence, red is stopped by a check.
+7. **Checks you can run.** Every claim in these docs about quality comes from a script: the tests, `tools/measure.py` for the
+   pictures, and `tests/decide/evaluate.py` for [decision models](DECISIONS.md). Fictional people only, so anyone can run them.
+
+## What it leaves out
+
+- It does not search for jobs, fill in application forms or send anything. Other tools do that well.
+- It does not judge what makes a document good: which project leads, what the story is. It follows the posting and your style
+  pack, and you decide.
+- It has no accounts and no server of its own. A shared instance is outside what it is built to protect, because the panel has no
+  login.

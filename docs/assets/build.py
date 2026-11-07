@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
 """Draw the pictures of Offerowl's docs from docs/assets/data, each in a light and a dark copy (CONTRIBUTING.md).
 
-    python3 docs/assets/build.py                every SVG, light and dark, into docs/assets/
+    python3 docs/assets/build.py                every SVG, light and dark, into docs/assets/, and the README's badges
     python3 docs/assets/build.py --check DIR    also render each SVG to DIR/<name>.png in Chrome and measure text that
                                                 leaves its box or overlaps other text (needs Playwright with Chromium)
 
 The numbers come from tools/measure.py, which writes docs/assets/data/*.json; nothing here is typed by hand. The house
 style is made of the parts of the documents Offerowl makes, so the docs look like the resume and the deck they describe:
 
-  the README's first picture   the deck's cover: the name panel with four proof tiles, the contact panel, the headline,
-                               its line on the highlighter, and the path of a run drawn as the deck draws a career
   a step of a diagram          the resume's project card: a title bar over the pale band
   a finished document          a page with a folded corner
   a chart's title              the resume's section title: a short blue bar, the title in navy, a thin rule
-  the comparison               the resume's table, its head on navy
+  a badge                      the mark's colours: the label on navy, the value on amber
 
 and a colour that means one thing everywhere, on a card's title bar, an arrow or a bar:
 
@@ -609,24 +607,6 @@ def chart_factcheck() -> Fig:
                f"{T['cover']['drafted']} sentences, {T['cover']['stopped']} stopped. Interview scenes: {T['interview']['drafted']}, "
                f"{T['interview']['stopped']} stopped. Why: " + ", ".join(f"{counts[k]} for {w}" for k, w in reasons))
     return f
-
-
-COMPARE = [  # the README table's rows this chart shows, with the words it has room for: first what Offerowl was made for, then what others do better
-    ("Resume and cover letter from one profile", "Resume and cover letter from one profile"),
-    ("A 16:9 portfolio deck from the same profile", "A portfolio deck from the same profile"),
-    ("Interview scripts with translation and speech marks", "Interview scripts from your documents"),
-    ("Each sentence linked to its evidence", "Each sentence linked to its evidence"),
-    ("Fact candidates checked against their source on import", "Facts checked against their source"),
-    ("Numbers and names checked before a document comes out", "Numbers and names checked first"),
-    ("An audit across resume, portfolio and interview answers", "An audit across resume, deck and answers"),
-    ("Useful with no AI at all", "Useful with no AI at all"),
-    ("No terminal needed", "No terminal needed"),
-    ("Container and Helm chart", "Container and Helm chart"),
-    ("Spoken practice", "Deep spoken practice"),
-    ("Help during a live interview", "Help during a live interview"),
-    ("Resume templates", "Many resume templates"),
-    ("Finds and scores jobs for you", "Finds and scores jobs for you"),
-]
 
 
 PICTURES = {  # every picture this script draws, in the order of the README

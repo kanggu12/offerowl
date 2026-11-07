@@ -27,6 +27,10 @@ class BundleTest(unittest.TestCase):
         self.zip = zipfile.ZipFile(self.named)  # read back
         self.addCleanup(self.zip.close)  # closed before the folder goes
 
+    def test_the_build_reads_the_version_from_the_one_place_it_is_written(self):
+        from pkg_support import package_version  # the version as the package has it
+        self.assertEqual(BUILD.package_version(), package_version())  # pyproject.toml has no version line of its own: it is dynamic
+
     def test_the_name_is_the_one_the_release_collects(self):
         self.assertEqual(self.named.name, "Offerowl-macos-arm64.zip")  # release.yml takes Offerowl-*
 

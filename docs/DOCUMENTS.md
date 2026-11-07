@@ -25,7 +25,7 @@ names, periods, tenure or logos. It reads two shapes of `resume-profile/0.1`:
 Any text field may be a language pair `{ "ko": ..., "en": ... }`. A pair without the build language stops the build and names the
 field. An explicit `null` in a pair means the field has no text in that language.
 
-#### Resume forms (`src/resume_form.js`, job setting `form`)
+### Resume forms (`src/resume_form.js`, job setting `form`)
 
 | Form | In the panel | Prints |
 |:---|:---|:---|
@@ -33,7 +33,7 @@ field. An explicit `null` in a pair means the field has no text in that language
 | `compact` | One column | the name and one contact line, headline and intro, experience, skills, education and other lists, with no table, figure or logo |
 | `table` | Tables | a personal table, then education, career, other lists, service and skills as tables, then experience, about me and motivation |
 
-#### Resume parts (`src/resume_form.js`)
+### Resume parts (`src/resume_form.js`)
 
 | Part | Profile fields | Job fields |
 |---|---|---|
@@ -55,19 +55,19 @@ field. An explicit `null` in a pair means the field has no text in that language
 The Korean edition keeps a faint English label to the right of each section title; the English edition has none. The tables have
 preset column widths per language, and `job.widths` overrides them.
 
-#### Figures and logo tiles (`src/overview_figures.py`)
+### Figures and logo tiles (`src/overview_figures.py`)
 
 - Timeline: labels inside a bar (bold name, regular note after two spaces, a
   sub line), above a short career bar, or beside it; shared boundary months stay on one row; an unfinished degree with `fadeTo`
   fades out; a study-only lead-in is squeezed behind a double wave. The deck gets a flatter variant (1184 px) and one chapter
   variant per role with that role dark.
-- Hierarchy figure with ink-centered text.
+- Hierarchy figure with ink-centred text.
 - Logo tiles: an image is trimmed and placed on a white rounded tile with a light outline; a square image with transparent corners
   is taken as a finished tile; `{ "text": "AB", "color": "#2F6EBA" }` draws a monogram.
 
-#### Deck parts (`src/deck_slides.js`, `src/deck_structure.js`, `src/deck_figures.js`)
+### Deck parts (`src/deck_slides.js`, `src/deck_structure.js`, `src/deck_figures.js`)
 
-The default layout is unchanged (cover, career overview, one slide per project with a figure, end). The job field
+The default layout is a cover, a career overview, one slide per project with a figure, and an end. The job field
 `"deck": "chapters"` turns on the chapter structure:
 
 - cover with stat tiles (`summary.stats`), a career path strip (`roles[].journey: { phase, line, key }`) and focus columns
@@ -85,7 +85,7 @@ Figures come from a library of templates, listed in [The portfolio deck](#the-po
 checks (overflow, overlap, arrows, small text, contrast) measure them. A second figure in the narrow right column is drawn on its
 own smaller canvas.
 
-### Tests
+### Tests of the parts
 
 - `node tests/parts/loader_test.js`: the loader (tenure, periods, language pairs, ledger markdown, ledger-form profiles) and
   the figure templates' data checks and drawings.
@@ -98,13 +98,9 @@ own smaller canvas.
 ## The portfolio deck
 
 The deck is a 16:9 portfolio built from the same profile as the resume. With the job setting `"deck": "chapters"`, which the panel sets once a
-resume draft exists, it takes the chapter structure:
-
-- a cover with stat tiles, a career path and focus columns;
-- contents, and a career-at-a-glance slide;
-- a divider per chapter, and one slide per project (or several, see [Spreads](#spreads)) with a breadcrumb, the client's
-  logo, a role, context and stack line, scale chips, a lede, figures and numbered cards;
-- a side rail on every inner slide, and an end slide.
+resume draft exists, it takes the chapter structure listed slide by slide, with the fields each slide reads, in
+[Deck parts](#deck-parts-srcdeck_slidesjs-srcdeck_structurejs-srcdeck_figuresjs). A project may take several slides
+([Spreads](#spreads)).
 
 Two looks, with the same slides and sizes: the classic one with dark panels, and with `"deckStyle": "clean"` (**Light** in the panel) a light one
 whose cover, chapter panels and last slide are paper. Any colour set recolours the figures too.
@@ -116,14 +112,7 @@ cross is turned down before anyone sees it. Drawing again first takes out the fi
 their places are asked for again.
 
 A chapter is a company, or a chapter of another kind, such as research (see [Chapters that are not companies](#chapters-that-are-not-companies)).
-The resume's layout, theme and drawing parts are shared (`src/portfolio/`). This page covers:
-
-- the figure library;
-- two figures on a project slide;
-- spreads;
-- chapters that are not companies;
-- the figure drafting step;
-- the deck tests.
+The resume's layout, theme and drawing parts are shared (`src/portfolio/`).
 
 ### Figures on a project slide
 
@@ -155,13 +144,13 @@ figures: overflow, overlap, arrows, small text and contrast. All templates draw 
 | Type | Use | Data |
 |---|---|---|
 | `panels` | The main figure of a slide: two to four figures, each on a white panel with a title, a badge and a closing note. Layouts `1+2`, `2+1`, `2`, `2v`, `3v`, `2x2`, `3` | `{ layout, panels: [{ title, mark, note, figure }] }` |
-| `architecture` | Zones of nodes, left to right, with labeled links. Nodes may hold a grid of squares (GPUs, members) | `{ zones: [{ title, kind, nodes: [{ id, title, sub, kind, units, unitKinds, mark }] }], links: [[from, to, label, kind]] }` |
+| `architecture` | Zones of nodes, left to right, with labelled links. Nodes may hold a grid of squares (GPUs, members) | `{ zones: [{ title, kind, nodes: [{ id, title, sub, kind, units, unitKinds, mark }] }], links: [[from, to, label, kind]] }` |
 | `rack` | Racks of units under a switch fabric, the servers drawn as squares | `{ fabric: { label, items }, racks: [{ name, sub, units: [[label, kind, count]] }] }` |
 | `timeline` | Phases in lanes and milestones on a date axis | `{ phases: [[name, start, end, note, kind]], milestones: [[label, date, kind]], tracks }` |
 | `gantt` | Workstreams of tasks on a month axis, with milestones and today | `{ groups: [{ name, tasks: [[name, start, end, kind]] }], milestones, today }` |
 | `metric` | Before and after values under stated conditions | `{ unit, beforeLabel, afterLabel, rows: [[name, before, after, condition]], conditions, delta }` |
 | `columns` | Grouped vertical bars on a value axis | `{ unit, series, groups: [[label, v1, v2]], highlight }` |
-| `trend` | Lines over ordered points, labeled at their ends | `{ unit, x, series: [[name, values, kind]] }` |
+| `trend` | Lines over ordered points, labelled at their ends | `{ unit, x, series: [[name, values, kind]] }` |
 | `tree` | A root, its children, their items | `{ root: [title, sub], children: [[title, sub, kind, [[title, sub, kind]]]] }` |
 | `matrix` | Rows against columns with marks or short text, column bands, a chosen column | `{ cols, rows: [[name, ...cells]], groups, highlight }` |
 | `beforeAfter` | The old structure next to the new one, sides that may chain their items | `{ before: { title, items, flow, note }, after: {...}, change }` |
@@ -172,7 +161,7 @@ figures: overflow, overlap, arrows, small text and contrast. All templates draw 
 
 `CATALOG` in the same file says the same in one line per type. The drafting step puts it in its prompt.
 
-**Kinds and legends.** Color carries a meaning only with a word for it. A figure that uses a kind draws a legend of the kinds
+**Kinds and legends.** Colour carries a meaning only with a word for it. A figure that uses a kind draws a legend of the kinds
 it used, and a default look draws none. Rename a word with `legend: { mine: "Rebuilt by me" }`.
 
 | Kind | Look | Korean | English |
@@ -244,7 +233,8 @@ file with the loader's language rule (`pickDeep`).
 ### Drafting figures (`src/figure_draft.py`)
 
 The drafting step proposes figure data for each deck project from its evidence. Nothing reaches the profile until a person
-accepts it. It replaces `draft.py figures`, which proposed one of three simple types.
+accepts it. `draft.py figures`, the older proposer that `offerowl draft figures` still runs, offers only one of three
+simple types.
 
 ```bash
 python3 src/figure_draft.py propose profile.json --max-calls 8      # -> profile.figures.json with every proposal and its checks
@@ -289,7 +279,7 @@ python3 src/figure_draft.py apply profile.figures.json profile.json # -> profile
 - **Card numbers.** On `apply`, a card whose number a figure part shows gets that number, so the badges pair up.
 - **Tests.** The tests use a stand-in, `propose(..., ask=fn)`, or `--stand-in answers.json` on the command line.
 
-### Tests
+### Tests of the deck
 
 ```bash
 python3 tests/deck/run.py            # unit tests, then the gallery and the full fixture decks in the render container (heavy)
@@ -338,7 +328,7 @@ python3 tests/deck/run.py --unit     # node and python only
 - **Density.** The fit step trades density for a clean drawing. It drops notes and panels rather than shrinking text below the
   deck's 10 px floor, and the drafting step chooses pipelines and before-and-after far more often than cluster grids, zoned
   architectures and measured charts.
-- **Short figures.** A short main figure with nothing to pack beside it is centered in a tall frame, with paper above and
+- **Short figures.** A short main figure with nothing to pack beside it is centred in a tall frame, with paper above and
   below it.
 - **Figures that find no place.** A figure that fits neither the side column nor the main composite is listed in
   `<out>_deck.left.json` and printed. It is not drawn, and the cut list (which the document check reads) stays clean. The review
@@ -369,7 +359,7 @@ python3 src/cover.py plan examples/sample_ko.json examples/cover/posting_en.md -
 # 2. plan -> letter: needs a model. The shipped, reviewed plan and letter sit beside the postings
 python3 src/cover.py draft examples/sample_ko.json examples/cover/plan_en.json -o output/cover.json --style examples/cover/style.json
 
-# 3. letter -> DOCX and PDF (renders in the container, like the resume)
+# 3. letter -> DOCX and PDF (with the renderer in use, like the resume)
 python3 src/cover.py build examples/sample_ko.json examples/cover/cover_en.json --job examples/cover/job_en.json --dest output/example
 
 # 4. every check, with the PDF
@@ -428,7 +418,8 @@ Without a model, `draft` writes an empty skeleton (`why_empty` tells why), lists
 
 `build <profile> <cover.json> [--job job.json] [--dest folder]`
 
-Renders `output/<out>.docx` and `.pdf` inside the render container (`render/run.sh`), using `src/cover_form.js` and the same
+Renders `output/<out>.docx` and `.pdf` with the renderer in use (the render container through `render/run.sh`, or the PC's
+browser), using `src/cover_form.js` and the same
 LibreOffice step as the resume. The renderer tries three spacing levels and stops at the first that fits one page;
 if even the tightest does not, `build` says by how much to shorten the letter. Files outside the repository are copied to
 `output/_inputs/` first, as `resume.py` does.
@@ -556,7 +547,7 @@ The command line is a thin layer over functions that a panel or an API can call:
 every item. The files above are the whole state, so each step can be repeated alone and a hand edit survives until the
 next `draft`.
 
-### Tests
+### Tests of the letter
 
 ```bash
 python3 -m unittest discover -s tests/cover                         # no model, no container
@@ -623,4 +614,4 @@ Year and month are read as `2022.03`, `2022-03`, `2022/3`, `2022년 3월` or `20
 When a per-language field (`{ko, en}`) has no text in the language being built, the build stops (so nothing is dropped silently). For the English edition, `draft translate` fills in `en`.
 
 AI: when `OFFEROWL_LLM` is not set, the signed-in Claude Code is the default, else Codex. A local model (`openai-compat`) is optional.
-The LLM is used only for fact extraction (`ingest`) and proposals (`draft`), and every result must pass the rules of `src/factcheck.py` (numbers and units, number words, English words and company or institution names that the evidence lacks) before it enters the profile.
+The AI backend reads files into fact candidates and drafts what a person reads: the resume's sentences, the translation, the deck's figures, the cover letter, the form's answers, the interview scripts and the posting's analysis. Every result must pass the rules of `src/factcheck.py` (numbers and units, number words, English words and company or institution names that the evidence lacks) before it enters a profile or a document.

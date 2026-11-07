@@ -17,7 +17,8 @@ page is the reference.
 
 The panel needs Python 3.10 or newer and nothing else to run. The built app carries its own Python. Typeset PDFs ("Make
 PDFs") print with the PC's Chrome or Edge in the built app; from a checkout they render in the render container through
-`render/run.sh`, or with the PC's browser when `OFFEROWL_RENDERER=html` is set. The live canvas needs neither.
+`render/run.sh` where Docker is there, else with the PC's browser, and `OFFEROWL_RENDERER` picks one by hand. The live
+canvas needs neither.
 
 Options of `apps/panel/server.py`:
 
@@ -60,14 +61,15 @@ Options of `apps/panel/server.py`:
 
 The panel opens on Make, three columns read from left to right.
 
-1. **Add your files**: drop files or a folder anywhere on the page, choose them, or paste a path (Windows' `C:\...`, a
+1. **Add your files**: drop files or a folder anywhere on the page, choose them, or paste a path in the box **Paste a path instead** opens (Windows' `C:\...`, a
    `\\wsl.localhost\...` path, or a Linux one; under WSL the server maps them). A folder is walked with its subfolders, past
    hidden folders, code folders such as `node_modules`, the system's own folders (`AppData`, `Library`, `Program Files` and the
    like), Office lock files and kinds the readers do not know. It reads up to 80 files of 60 MB each, documents first, then
    notes, then pictures, and stops looking after 4,000 files. A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
 2. **Progress**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
-   contact, read the posting, write the resume, make the English edition, draw the figures, make the PDFs, write interview scripts
-   and save to the Desktop. A step that fails leaves the
+   contact, read the posting, write the resume, make the English edition, draw the figures, answer the form's questions when the
+   posting lists them, make the PDFs, write interview scripts and save to the Desktop; without a posting, the steps that need one
+   are left out. A step that fails leaves the
    others to run; **Stop** ends the run after the step in progress, checked between every step and between the pieces the agent
    reads, and the run then says Stopped. What was read waits in the profile, unkept.
 3. **Finished documents**: a tile per PDF with its first page, in Korean and English, and for a posting the cover letter and the
@@ -301,7 +303,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
 
   The audit first runs on a page with one planted defect of each kind and stops when it misses one. The last lines
   read `first run: N s from the page to the example's resume (backend none)` and
-  `walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0`. It keeps
+  `walk: N states x 12 views, overflow 0, truncated 0, overlap 0, markup 0, paths 0, contrast 0, align 0`. It keeps
   `report.json` and one screenshot per view in the output folder.
 - `--check` starts the server with the stand-in agent (`OFFEROWL_PANEL_AGENT=standin`) on a free port. It fetches
   `/health` and the page, adds a small text file, lets the stand-in read it through src/ingest.py, and stops. It prints
