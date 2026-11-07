@@ -48,12 +48,34 @@ function sentenceOf(sid) {                                                      
 
 // ---------------------------------------------------------------- sentences
 
+function sourcesOf(m) {                                                             // the document's source files in the order its sentences first cite them: [{file, n}]
+  if (m._sources) return m._sources;                                                // worked out once per model
+  const seen = new Map();                                                           // file -> its row
+  for (const rec of Object.values(m.sentences || {})) {                            // every sentence, in the document's order
+    for (const e of rec.evidence || []) {                                           // what it rests on
+      if (!e || !e.file) continue;                                                  // the person's own words cite no file
+      if (!seen.has(e.file)) seen.set(e.file, { file: e.file, n: 0 });              // a file not seen yet: the next number
+    }
+    const files = new Set((rec.evidence || []).map((e) => e && e.file).filter(Boolean));   // the files this sentence rests on, once each
+    files.forEach((f) => { seen.get(f).n += 1; });                                  // a sentence more for each
+  }
+  m._sources = [...seen.values()];                                                  // numbered from one, in order
+  return m._sources;
+}
+function citeMark(m, rec) {                                                         // the numbers of a sentence's sources, after it, when the document has more than one
+  const src = sourcesOf(m);                                                         // the document's sources
+  if (src.length < 2) return null;                                                  // one source says nothing new on every line: the inspector names it
+  const nums = [...new Set((rec.evidence || []).map((e) => e && e.file).filter(Boolean))].map((f) => src.findIndex((x) => x.file === f) + 1).filter((n) => n > 0).sort((a, b) => a - b);
+  return nums.length ? h("sup", { class: "cite", "aria-hidden": "true", title: nums.map((n) => src[n - 1].file).join(", "), text: nums.join(",") }) : null;   // the file names on hover
+}
 function sent(m, sid, extra) {                                                      // one sentence as a key on the page
   const rec = m.sentences[sid];                                                     // its record
   if (!rec) return null;                                                            // not in this model
   const cls = ["s", rec.state === "unsupported" ? "unsupported" : "", rec.state === "edited" ? "edited" : "", UI.sel === sid ? "sel" : ""].filter(Boolean).join(" ");
   const el = h("span", { class: cls, "data-sid": sid, tabindex: "0", role: "button", "aria-pressed": UI.sel === sid ? "true" : "false",  // a key with its state
     "aria-label": rec.state === "unsupported" ? t("No evidence: {text}", { text: rec.text.replace(/==/g, "") }) : null }, marks(rec.text));
+  const cite = citeMark(m, rec);                                                    // which sources it rests on
+  if (cite) el.append(cite);                                                        // right after its words
   if (extra) el.append(extra);                                                      // a space or a mark after it
   return el;                                                                        // in the paragraph
 }

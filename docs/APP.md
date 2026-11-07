@@ -60,14 +60,17 @@ Options of `apps/panel/server.py`:
 
 ## Make
 
-The panel opens on Make, three columns read from left to right.
+The panel opens on Make. A band over the columns follows the files to the documents with the workspace's own numbers, each a
+key to the view it lives in: the files added (not removed), the facts kept with their quotes, the sentences of the document in
+view with the count of those without evidence in red, and the PDFs made across the jobs, the named editions and the general
+one. Under it, three columns read from left to right.
 
-1. **Add your files**: drop files or a folder anywhere on the page, choose them, or paste a path in the box **Paste a path instead** opens (Windows' `C:\...`, a
+1. **Add your sources**: drop files or a folder anywhere on the page, choose them, or paste a path in the box **Paste a path instead** opens (Windows' `C:\...`, a
    `\\wsl.localhost\...` path, or a Linux one; under WSL the server maps them). A folder is walked with its subfolders, past
    hidden folders, code folders such as `node_modules`, the system's own folders (`AppData`, `Library`, `Program Files` and the
    like), Office lock files and kinds the readers do not know. It reads up to 80 files of 60 MB each, documents first, then
    notes, then pictures, and stops looking after 4,000 files. A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
-2. **Progress**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
+2. **Grounded writing**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
    contact, read the posting, write the resume, make the English edition, draw the figures, answer the form's questions when the
    posting lists them, make the PDFs, write interview scripts and save to the Desktop; without a posting, the steps that need one
    are left out. A step that fails leaves the
@@ -78,6 +81,8 @@ The panel opens on Make, three columns read from left to right.
    Only the editions this run made are copied and shown: an English edition that failed this time never stands in with an
    older one.
    When a PDF waits for a name or an email the files do not write, the result asks for it and makes the PDFs again.
+   With no run in this session, the column lists the documents made most recently, six rows at most, one per edition and
+   language with its date, and a click opens that edition in Documents.
 
 The run is `apps/api/autopilot.py`, one task (`autopilot`) whose steps are the panel's own tasks, so a run makes exactly
 what the buttons would. Files or a posting sent while a run goes wait and run right after it, from the facts already kept;
@@ -155,6 +160,9 @@ scrolls away with the page, the inspector opens as a sheet from below, and the p
 - Every sentence is a key. A click (or Enter) opens its evidence in the inspector: the source's own words in a note
   box with the sentence's words on the highlighter, the company and project it belongs to, and the name of the file it
   came from. The person's own words ("Your details") say so.
+- When the document's sentences rest on more than one file, each sentence ends in the numbers of its files, small and not
+  printed (the file names on hover), and with no sentence selected the inspector lists the document's sources in that order
+  with how many sentences rest on each. With one file, the list alone names it.
 - **Edit**, or a double click or F2 on the sentence to type over it where it stands (Enter saves, Esc puts it back): new words go into the
   fact the sentence rests on, or into the draft that wrote it (one undo step). They are checked at once with
   src/factcheck.py: a number, a tool, a counted word or a company that the evidence does not hold, or a claim stronger

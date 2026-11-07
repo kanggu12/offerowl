@@ -1,8 +1,9 @@
 # Offerowl user guide
 
-Offerowl reads your old resumes, portfolios and notes, keeps every fact with the words of the file it came from, and makes
-your resume, portfolio deck, cover letter and interview scripts from those facts. This guide takes you from your first
-files to a finished application, in the panel. The pictures show a fictional person.
+Offerowl works from your files alone. It reads your old resumes, portfolios and notes into facts that keep the words of the
+file they came from, and writes your resume, portfolio deck, cover letter and interview scripts from those facts, every
+sentence citing them. There is nothing to type or fill in. This guide takes you from your first files to a finished
+application, in the panel. The pictures show a fictional person.
 
 In this guide:
 
@@ -35,8 +36,11 @@ With none, an Offerowl profile file still becomes PDFs.
 
 ## 2. Make: your files in, your documents out
 
-The panel opens on **Make**, three columns read from left to right: **Add your files**, **Progress** (your AI agent reads them and
-writes) and **Finished documents**.
+The panel opens on **Make**. The band at the top follows your files to your documents with this workspace's own numbers: the
+files you added, the facts kept from them with their quotes, the sentences of the document in view (and any without
+evidence), and the documents made. A click opens the view each one lives in. Under it, three columns read from left to right:
+**Add your sources**, **Grounded writing** (your AI agent reads the files and writes from the facts alone) and **Finished
+documents**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-dark.png">
@@ -64,7 +68,8 @@ writes) and **Finished documents**.
 
 4. **Your documents.** Each document comes out as a tile with its first page: the resume and the portfolio in Korean and English and,
    for a posting, the cover letter and the interview scripts. A tile opens the PDF. The same files are copied to your Desktop under
-   readable names, never over a file already there.
+   readable names, never over a file already there. Before a run in this session, the column lists the documents made so far,
+   and one opens in **Documents**.
 
 The facts a run keeps are the ones whose quotes are found in their files. The name, email and phone come from the top of your old
 resume: the email and the phone by their shape, the name as the files write it. When the files do not write one of them, the result
@@ -137,7 +142,8 @@ slides' figures from each project's evidence; a figure that says what the eviden
 </picture>
 
 **Click any sentence** of the resume or the letter to see its evidence on the right: the source's own words, the project and the file.
-A resume sentence also has these buttons:
+When a document draws on more than one file, a small number after each sentence says which, and with no sentence selected the
+inspector lists the document's sources with how many sentences rest on each. A resume sentence also has these buttons:
 
 - **Edit**, or double-click the sentence to type over it where it stands: your words are checked at once. A number, tool or company the evidence
   does not hold, or "led" where it says "helped", marks the sentence.

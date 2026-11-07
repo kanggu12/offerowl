@@ -33,7 +33,11 @@ function inspEvidence() {                                                       
   const rec = UI.sel ? sentenceOf(UI.sel) : null;                                   // the selected sentence
   if (ownFileIn(edition(), UI.doc)) return [h("div", { class: "ins-sec" }, h("h3", { text: t("Your own file") }),   // a document the person made: no sentence of Offerowl's to trace
     h("p", { class: "hint", text: t("This document is the file you brought in, shown and exported as it is. Evidence is shown for the editions Offerowl writes.") }))];
-  if (!rec) return [h("div", { class: "ins-sec" }, h("h3", { text: t("Click a sentence to see its evidence") }),
+  const src = m ? sourcesOf(m) : [];                                                // the document's sources
+  const sources = src.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Sources of this document") }),   // what it was retrieved from
+    h("ol", { class: "srclist" }, src.map((x, i) => h("li", {}, h("span", { class: "srcn", text: String(i + 1) }),   // the number the sentences carry
+      h("span", { class: "nm", text: x.file }), h("span", { class: "hint", text: tn(x.n, "{n} sentence", "{n} sentences") }))))) : null;
+  if (!rec) return [sources, h("div", { class: "ins-sec" }, h("h3", { text: t("Click a sentence to see its evidence") }),
     h("p", { class: "hint", text: t("Every sentence on the canvas rests on a fact from your files. The evidence shows the source's own words and the file they came from.") }),
     h("p", { class: "hint", text: t("Double-click a sentence of the resume to change it where it stands.") })),
     m && m.draft && m.draft.counts && m.draft.at ? h("div", { class: "ins-sec" }, h("p", { class: "hint", text: t("Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.", { at: m.draft.at, n: m.draft.counts.written || 0, r: m.draft.counts.rewritten || 0, d: m.draft.counts.dropped || 0 }) }),

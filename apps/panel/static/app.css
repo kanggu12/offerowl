@@ -96,6 +96,20 @@
 .flow-col + .flow-col::before { content: ""; position: absolute; left: -18px; top: 12px; width: 12px; height: 12px;   /* the flow's arrow between two columns */
   border-top: 2px solid var(--rule-2); border-right: 2px solid var(--rule-2); transform: rotate(45deg); }
 .colhead { display: flex; align-items: center; gap: var(--gap-m); min-height: var(--ctl-h); }
+/* the chain over the columns: sources, facts, sentences, documents, each with this workspace's own number, an arrow between them */
+.card.chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gap-xl); padding: var(--pad-m) var(--pad-l); margin-bottom: var(--gap-l); }
+.chain-step { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--gap-s); row-gap: 4px; align-items: baseline; align-content: start;
+  padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }   /* a key that reads as a figure */
+.chain-step + .chain-step::before { content: ""; position: absolute; left: calc(-1 * var(--gap-xl) / 2 - 6px); top: 14px; width: 10px; height: 10px;   /* the flow's arrow, as between the columns */
+  border-top: 2px solid var(--rule-2); border-right: 2px solid var(--rule-2); transform: rotate(45deg); }
+.chain-n { font-size: var(--fs-2xl); font-weight: 750; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.chain-label { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
+.chain-line { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--ink-3); }   /* under the number and the name, from the step's left edge */
+.chain-line.bad { color: var(--red); }
+.chain-step:hover .chain-label, .chain-step:focus-visible .chain-label { text-decoration: underline; }
+.matlist.made li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--gap-m); align-items: baseline; }
+.linkish { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.linkish:hover, .linkish:focus-visible { text-decoration: underline; }
 .colno { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 750;   /* the column's number, on the brand's amber */
   color: #1b2e4b; background: #f2c744; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
 .colhead h2 { font-size: var(--fs-md); font-weight: 750; }
@@ -111,7 +125,8 @@
 .fixform { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap-s); align-items: end; margin-bottom: var(--gap-m); }   /* the missing fields */
 .fixform .btn { grid-column: 1 / -1; justify-self: start; }
 @media (max-width: 1279px) { .flow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .flow-col:nth-child(3) { grid-column: 1 / -1; } .flow-col:nth-child(3)::before { display: none; } }
-@media (max-width: 860px) { .flow { grid-template-columns: minmax(0, 1fr); } .flow-col::before { display: none; } .fixform { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .flow { grid-template-columns: minmax(0, 1fr); } .flow-col::before { display: none; } .fixform { grid-template-columns: minmax(0, 1fr); }
+  .card.chain { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--gap-l); padding: var(--pad-m); } .chain-step::before { display: none; } }
 
 /* ---------------------------------------------------------------- the canvas: documents on the desk */
 .doctools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s) var(--gap-m); }
@@ -177,6 +192,11 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .s:hover { background: rgba(242, 199, 68, .22); }
 .s.sel { background: rgba(242, 199, 68, .5); box-shadow: 0 0 0 2px rgba(242, 199, 68, .5); }   /* the one in the inspector */
 .s.unsupported { text-decoration: underline wavy #c8102e; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }   /* stopped: no evidence */
+.s .cite { margin-left: 1px; font-size: .62em; font-weight: 700; line-height: 0; color: #5b6b8c; user-select: none; }   /* the numbers of a sentence's sources, small and quiet; the PDF has none */
+.srclist { margin: 0; padding: 0; list-style: none; display: grid; row-gap: 4px; }
+.srclist li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; column-gap: var(--gap-s); align-items: baseline; font-size: var(--fs-sm); }
+.srclist .srcn { font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }   /* the number after the canvas's sentences */
+.srclist .nm { overflow-wrap: anywhere; }   /* a long file name wraps, never cut */
 .s.edited { text-decoration: underline dotted #1a56c4; text-underline-offset: 3px; }   /* changed by you, still inside the evidence */
 .s:focus-visible { outline: 2px solid #1a56c4; outline-offset: 1px; }
 .s.typing { cursor: text; background: #fff; color: #111; outline: 2px solid #1a56c4; outline-offset: 2px; text-decoration: none; }   /* typed over where it stands */

@@ -110,12 +110,59 @@ function runError(code) {                                                       
 
 const RUN_STEPS = { collect: "Find the files", read: "Read the files", keep: "Sort the career facts", contact: "Find the name and contact", analyze: "Read the posting", answers: "Answer the questions",  // a run's steps, in the person's words
   write: "Write the resume", english: "Make the English edition", figures: "Draw the figures", typeset: "Make the PDFs", interview: "Write interview scripts", export: "Save to the Desktop" };
-function viewMake(host) {                                                           // the three columns
+function viewMake(host) {                                                           // the chain from your files to your documents, then the three columns
   const r = task("autopilot"), runs = (S.runs || []).filter((x) => x.state === "done");  // the run, the ones that finished
-  fill(host, h("div", { class: "flow" },
-    h("div", { class: "flow-col" }, colHead(1, t("Add your files"), t("It starts as soon as they are in")), inCard(r.state === "running"), materialsCard()),
-    h("div", { class: "flow-col" }, colHead(2, t("Progress"), t("The AI reads your files and writes your documents")), agentPanel(), runPanel(r)),
-    h("div", { class: "flow-col" }, colHead(3, t("Finished documents"), t("Also saved to your Desktop as PDFs")), runs.length ? resultCard(runs[0]) : emptyOut(), runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null)));
+  fill(host, chainCard(), h("div", { class: "flow" },
+    h("div", { class: "flow-col" }, colHead(1, t("Add your sources"), t("Nothing to type: the files are the input")), inCard(r.state === "running"), materialsCard()),
+    h("div", { class: "flow-col" }, colHead(2, t("Grounded writing"), t("Facts from your files, and sentences from those facts only")), agentPanel(), runPanel(r)),
+    h("div", { class: "flow-col" }, colHead(3, t("Finished documents"), t("Each sentence cites its source; the PDFs go to your Desktop")),
+      runs.length ? resultCard(runs[0]) : madeCard(), runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null)));
+}
+function editionsMade() {                                                           // every edition with PDFs: the jobs, the named editions and the general one
+  const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [j.company, j.role].filter(Boolean).join(" · ") || j.id, builds: j.builds })),
+    ...(S.editions || []).map((e) => ({ id: e.id, name: e.name, builds: e.builds })),
+    ...(S.general ? [{ id: GENERAL, name: t("General edition"), builds: S.general.builds }] : [])];
+  return all.flatMap((e) => Object.entries(e.builds || {}).map(([lang, b]) => ({ ...e, lang, at: b.at || "",   // one row per language made
+    n: ["r", "d", "c"].filter((k) => ((b.previews || {})[k] || 0) > 0).length })))                       // its resume, deck and letter, when each has pages
+    .filter((x) => x.n);                                                            // only what has a PDF
+}
+function bandEdition() {                                                            // the edition the third column is about: the last run's, else the one in view
+  const run = (S.runs || []).find((x) => x.state === "done");                       // the newest finished run (newest first)
+  return run ? (run.job === GENERAL ? "" : run.job) : jobId() || "";                // "" is the general edition
+}
+function bandModel(jid) {                                                           // the resume model of that edition, in the document's language
+  if (jid === (jobId() || "")) return resumeModel();                                // the one in view: the canvas's own model
+  const lang = docLang(), key = resumeKey(lang, UI.theme, jid);                     // its cache key, beside the canvas's
+  if (!UI.docs[key]) getDoc(key, `/api/v1/documents/resume?lang=${lang}&theme=${UI.theme}` + (jid ? `&job=${enc(jid)}` : ""));   // fetched once, drawn when it lands
+  return UI.docs[key] || null;                                                      // nothing yet while it loads
+}
+function chainCard() {                                                              // files, facts, sentences, documents: what this workspace holds at each step
+  const mats = (S.materials || []).filter((m) => !m.removed).length;                // the sources added
+  const kept = (S.facts && S.facts.counts && S.facts.counts.kept) || 0;             // the facts kept, each with its quote
+  const jid = bandEdition(), m = bandModel(jid), c = (m && m.counts) || {};         // the sentences of the edition the result is about
+  const docs = editionsMade().reduce((n, x) => n + x.n, 0);                         // the PDFs made so far
+  const open = () => { const want = jid || GENERAL; if (S.job !== want) { S.job = want; act("/api/v1/jobs/select", { job: want }); } go("documents"); };   // that edition, on its canvas, drawn at once
+  const step = (n, label, line, where, bad) => h("button", { class: "chain-step", type: "button", onclick: () => (typeof where === "function" ? where() : go(where)) },
+    h("b", { class: "chain-n", text: String(n) }), h("span", { class: "chain-label", text: label }),
+    h("span", { class: "chain-line" + (bad ? " bad" : ""), text: line }));
+  return h("section", { class: "card chain", "aria-label": t("From your sources to your documents") },
+    step(mats, t("Sources"), t("the files you added"), "profile"),
+    step(kept, t("Facts"), t("each kept with its source's words"), "profile"),
+    step(c.sentences || 0, t("Sentences"), c.unsupported ? t("{n} without evidence", { n: c.unsupported }) : t("each citing the facts it rests on"), open, c.unsupported > 0),
+    step(docs, t("Documents"), t("checked against the facts, then exported"), "documents"));
+}
+function madeCard() {                                                               // with no run of this session: the documents made so far, newest first
+  const rows = editionsMade().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6); // the latest editions with PDFs
+  if (!rows.length) return emptyOut();                                              // before the first run: what will come out
+  const open = async (id) => { await act("/api/v1/jobs/select", { job: id }); go("documents"); };   // that edition, in Documents
+  return h("section", { class: "card", "aria-label": t("Your documents") },
+    h("h2", {}, icon("file"), t("Documents made"), h("span", { class: "n", text: String(editionsMade().length) })),
+    h("ul", { class: "matlist made" }, rows.map((x) => h("li", {},
+      h("button", { class: "linkish nm", type: "button", onclick: () => open(x.id), text: x.name }),
+      h("span", { class: "chip", text: x.lang === "en" ? "English" : "한국어" }),
+      h("span", { class: "hint", text: x.at })))),
+    h("div", { class: "fill", "aria-hidden": "true" }),                               // the foot line sits on the card's foot
+    h("p", { class: "usage-sub" }, h("span", { text: t("Open one to see each sentence beside its source.") }), h("button", { class: "btn sm", onclick: () => go("documents"), text: t("Documents") })));
 }
 function colHead(n, title, sub) {                                                   // a column's number, name and one line
   return h("div", { class: "colhead" }, h("span", { class: "colno", "aria-hidden": "true", text: String(n) }), h("div", {}, h("h2", { text: title }), h("p", { text: sub })));
@@ -124,7 +171,7 @@ function inCard(running) {                                                      
   const sending = UI.sending;                                                       // files on their way to the server
   const zone = h("div", { class: "drop", role: "group", "aria-label": t("Add files or folders") },
     icon("upload", 30), h("strong", { text: sending ? t("Sending {done} of {total} files…", sending) : t("Drop files or folders here") }),
-    h("span", { class: "hint", text: t("Old resumes, portfolios, notes about your work, pictures of pages") }),
+    h("span", { class: "hint", text: t("Old resumes, portfolios, notes about your work, pictures of pages, a posting's link") }),
     h("div", { class: "drop-keys" },
       h("button", { class: "btn primary", disabled: !!sending || null, onclick: () => $("filepick").click() }, icon("file"), t("Choose files")),
       h("button", { class: "btn", disabled: !!sending || null, onclick: () => $("folderpick").click() }, icon("folder"), t("Choose a folder"))));
