@@ -36,25 +36,26 @@ writes) and **Finished documents**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-dark.png">
-  <img alt="The make view before any run: on the left the place to drop files or a folder, a path box and a posting box; in the middle the Claude Code panel with the account, the model and the day's calls; on the right the four kinds of document a run makes" src="assets/guide-make-light.png">
+  <img alt="The make view before any run: on the left the place to drop files or a folder, a key to paste a path instead and a posting box; in the middle the Claude Code panel with the account, the model and the day's calls; on the right the four kinds of document a run makes" src="assets/guide-make-light.png">
 </picture>
 
 1. **Your files.** Drop old resumes, portfolios, reports, notes or pictures of pages (PDF, DOCX, PPTX, text, images) anywhere on
    the page, or a whole folder: hidden folders, code folders such as `node_modules` and the system's own folders such as `AppData`
-   and `Library` are skipped, so a whole home folder can be pasted. You can also paste a folder's or a
+   and `Library` are skipped, so a whole home folder can be pasted. **Paste a path instead** opens a box for a folder's or a
    file's path, as Windows writes it (`C:\Users\...`) or as Linux does. A zip is opened into the documents in it, and LinkedIn's data
    export (Settings, Data privacy, Get a copy of your data) gives its career files only: your profile, positions, education, skills,
    certifications and the like, never your connections or messages. A run starts the moment they land.
 2. **A posting, if you have one.** Paste its link or its text in the posting box before you drop the files, and the run makes the
    documents for that job. Give it later and a second run tailors them from the facts already kept, without reading your files again.
-3. **Progress.** The middle column shows the agent's panel and the run's eleven steps: find the files, read them, sort the career
-   facts, find the name and contact, read the posting, write the resume, make the English edition, draw the figures, make the PDFs,
-   write interview scripts and save to the Desktop. **Stop** ends it after the step in progress; what was read by then waits in your
+3. **Progress.** The middle column shows the agent's panel and the run's steps: find the files, read them, sort the career
+   facts, find the name and contact, read the posting, write the resume, make the English edition, draw the figures, answer the
+   form's questions when the posting lists them, make the PDFs, write interview scripts and save to the Desktop. Without a
+   posting, the steps that need one are left out. **Stop** ends it after the step in progress; what was read by then waits in your
    profile for you to confirm, and nothing is kept until you do. Files dropped while a run goes wait for it and are read right after.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-run.png">
-  <img alt="A run in progress: the steps done so far lit green, the PDFs being made, and the files read on the left with the facts each gave" src="assets/guide-make-run.png">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-run-dark.png">
+  <img alt="A run in progress: the steps done so far lit green, the PDFs being made, and the files read on the left with the facts each gave" src="assets/guide-make-run-light.png">
 </picture>
 
 4. **Your documents.** Each document comes out as a tile with its first page: the resume and the portfolio in Korean and English and,
@@ -73,7 +74,10 @@ name and contact it filled in.
 
 Everything Offerowl writes comes from here.
 
-<img alt="The profile: your details and your files on the left, and the kept facts on the right, each with the source's own words and buttons to keep, edit or drop it" src="assets/guide-profile.png">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-profile-dark.png">
+  <img alt="The profile: your details and your files on the left, and the kept facts on the right, each with the source's own words and buttons to keep, edit or drop it" src="assets/guide-profile-light.png">
+</picture>
 
 - **Your details**: name, contact, headline and introduction, saved as you type, and the resume's **photo**: a JPEG or a PNG,
   printed in a 3:4 cell beside your name in both languages. **On the resume** takes it off without removing it.
@@ -105,7 +109,7 @@ link. Each application keeps what it asks for in its own tabs: **Fit**, **Docume
   plans the cover letter on 87%. In Korean both reached 79%.
 - **Make this job's documents**, beside its name, runs the whole application on **Make**: the resume ordered and written for the job, the cover letter, the English
   edition, the PDFs on your Desktop and the first interview scripts.
-- **Application questions**, on their tab, are read, not typed. A posting that lists its 자기소개서 questions brings them in with it. For the rest,
+- **Application questions**, on their tab, are read, not typed. A posting that lists its essay questions brings them in with it. For the rest,
   paste the form's questions as the form shows them, or give **From a screenshot or a file** a screenshot, a PDF or a saved page of
   the form (a screenshot is read on your PC: on Windows by its own OCR, elsewhere by Tesseract). Each question's limit is read beside it: "700자 이내", "최대 1,000자",
   "300 words", and a limit in bytes counts as half that many characters. You can pick another limit from the list under the
@@ -143,7 +147,10 @@ A sentence with no evidence has a red wave under it. **Show the first one** take
 The inspector, which only Documents has, also holds **Fit** for the job in view, **Style** for your writing rules, the language, the page limit (two to seven pages) and what tailoring makes,
 **Theme** for the resume's form, the deck's look, their colour and the app's look, and **History**, where a click takes back that change and everything after it.
 
-<img alt="The theme tab of the inspector, with the resume's colours and the app's light, dark or automatic look" src="assets/guide-inspector-theme.png">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-inspector-theme-dark.png">
+  <img alt="The theme tab of the inspector, with the resume's colours and the app's light, dark or automatic look" src="assets/guide-inspector-theme-light.png">
+</picture>
 
 The deck's tab shows the slides as they will print, and follows your changes without a PDF.
 
@@ -191,15 +198,19 @@ before you rely on it: what it says you did is checked against your documents, a
   what you said.
 - **Cue cards to print**: one scene per card.
 
-To check a kit against what you submitted, run `offerowl interview audit`: it rates each posting line and compares each script with your
-resume and portfolio ([INTERVIEW.md](INTERVIEW.md)).
+From a checkout of the repository, `offerowl interview audit --job <workspace>/jobs/<job>` rates how well the scripts cover each
+posting line, and with `--consistency` (calls to the agent) compares each script with the resume and portfolio you submitted
+([INTERVIEW.md](INTERVIEW.md)).
 
 ## 7. Keep track
 
 An application's **Progress** tab holds its stage, its next step and its reminders. **Board** in **Applications** shows every application by
 stage:
 
-<img alt="Every application by stage: a board of four columns, a card with its next step, and a reminder that is due" src="assets/guide-tracker.png">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-tracker-dark.png">
+  <img alt="Every application by stage: a board of four columns, a card with its next step, and a reminder that is due" src="assets/guide-tracker-light.png">
+</picture>
 
 Drag a card across the four columns, or use its **Move to** key; a card's name opens its application. **Timeline** lists every dated step.
 Reminders show in a band and as a count beside **Applications** in the bar, and **Add them to your calendar** saves a file your calendar can
@@ -212,7 +223,10 @@ the agent in use, its sign-in with the account and the plan, the model the last 
 requests: how many, how long they usually took, and the tokens they read and wrote, with a bar for each recent request. These figures
 are counted on your PC from Offerowl's own requests (the CLI's JSON result); Offerowl never opens the CLI's login files.
 
-<img alt="The agent's panel: Claude Code ready, its account and plan, the model, the three things it takes on, and the day's calls with their median time, tokens and a bar per call" src="assets/guide-agent.png" width="420">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-agent-dark.png">
+  <img alt="The agent's panel: Claude Code ready, its account and plan, the model, the three things it takes on, and the day's calls with their median time, tokens and a bar per call" src="assets/guide-agent-light.png" width="420">
+</picture>
 
 | You want | Do this |
 |:---|:---|
@@ -258,7 +272,10 @@ reader, in Korean and English, light and dark. The gear menu picks the theme, th
 once (a view's cards rise in turn, a finished step lights, the documents arrive tile by tile, the figures count up), and
 nothing moves at rest. It is on by default; **Off** stops it, and **Auto** follows your system's setting for less motion.
 
-<img alt="Make on a phone: the four views two by two under the wordmark, and the place to drop files" src="assets/guide-phone.png" width="280">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-phone-dark.png">
+  <img alt="Make on a phone: the four views two by two under the wordmark, and the place to drop files" src="assets/guide-phone-light.png" width="280">
+</picture>
 
 ## 11. Troubleshooting
 
@@ -267,7 +284,7 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 
 | What you see | What to do |
 |:---|:---|
-| **Make PDFs** says typesetting is missing | The app needs Chrome or Edge. The Python package needs Docker, or `OFFEROWL_RENDERER=html` with a browser and Node.js |
+| **Make PDFs** says typesetting is missing | The app needs Chrome or Edge. The Python package needs Docker, or Chrome or Edge with Node.js 22, which it uses by itself when Docker is not there |
 | No agent is found | Install it, start Offerowl again, and press **Sign in** on the agent's panel |
 | A run says no job was found | The files hold no job you held. Add an old resume or notes about your work |
 | The result asks for your name or email | The files do not write it. Type it there and the PDFs are made again |

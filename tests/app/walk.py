@@ -44,15 +44,15 @@ NAMES = [SAMPLE.name, NOTES.name]  # the person's own file names, allowed on scr
 KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast", "align")  # what the audit counts
 # the user guide's screenshots: a state of the walk -> (file, window, themes, the part to keep or None for the window).
 # One theme writes FILE.png, two write FILE-light.png and FILE-dark.png (a <picture> picks one by the reader's theme).
-GUIDE = {"make_start": [("guide-make", (1600, 1000), ("light", "dark"), None), ("guide-phone", (390, 844), ("light",), None)],
-         "make_running": [("guide-make-run", (1600, 1000), ("light",), None)],
-         "profile_facts": [("guide-profile", (1600, 1000), ("light",), None)],
+GUIDE = {"make_start": [("guide-make", (1600, 1000), ("light", "dark"), None), ("guide-phone", (390, 844), ("light", "dark"), None)],
+         "make_running": [("guide-make-run", (1600, 1000), ("light", "dark"), None)],
+         "profile_facts": [("guide-profile", (1600, 1000), ("light", "dark"), None)],
          "jobs_fit": [("guide-job-fit", (1600, 1000), ("light", "dark"), None)],
          "evidence_selected": [("guide-documents", (1600, 1000), ("light", "dark"), None)],   # also the README's first picture
-         "inspector_theme": [("guide-inspector-theme", (1600, 1000), ("light",), None)],
+         "inspector_theme": [("guide-inspector-theme", (1600, 1000), ("light", "dark"), None)],
          "interview_board": [("guide-interview-board", (1600, 1000), ("light", "dark"), None)],
-         "tracker_board": [("guide-tracker", (1600, 1000), ("light",), None)],
-         "agent_panel": [("guide-agent", (1600, 1000), ("light",), ".pop")]}
+         "tracker_board": [("guide-tracker", (1600, 1000), ("light", "dark"), None)],
+         "agent_panel": [("guide-agent", (1600, 1000), ("light", "dark"), ".pop")]}
 # the page's motion (apps/panel/static/motion.js) ends before anything is measured: cards that rise in turn are not yet in place
 SETTLED = ("() => Promise.race([Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)"
            ".map((a) => a.finished.catch(() => null))), new Promise((ok) => setTimeout(ok, 3000))])")
