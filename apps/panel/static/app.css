@@ -330,6 +330,41 @@ mark.hl strong { font-weight: 800; }                                            
 .remind.one { padding: 0; }                                                           /* inside the application's tab: no sheet of its own */
 .remind.one form { grid-template-columns: minmax(0, 1.6fr) 168px 136px auto; }        /* what, day, time, the key: the job is the one open */
 
+/* ---------------------------------------------------------------- an application's own materials: a row each, opened on its preview */
+.mats { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-m); min-width: 0; }   /* under the interview's board and scripts */
+.mat-drop { padding: var(--pad-m) var(--pad-l); gap: var(--gap-s); }                  /* a place to drop files, lower than Make's */
+.mat-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--pane-rule); }
+.mt { min-width: 0; border-bottom: 1px solid var(--pane-rule); }
+.mt-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px 80px 96px; align-items: baseline; column-gap: var(--gap-m); width: 100%;   /* every row on the same columns: name, kind, size, day */
+  min-height: calc(var(--ctl-h-sm) + 2 * var(--gap-s)); padding: var(--gap-s) var(--gap-xs); border: 0; background: transparent; color: inherit;
+  text-align: left; font-size: var(--fs-sm); }
+button.mt-row { cursor: pointer; }                                                    /* a row opens its preview */
+button.mt-row:hover { background: var(--pane-hover); }
+button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset: 3px; }
+.mt.head .mt-row { min-height: 0; font-size: var(--fs-xs); font-weight: 650; color: var(--ink-3); }   /* the columns' names */
+.mt-name { min-width: 0; font-weight: 650; overflow-wrap: anywhere; }                 /* a long name wraps, never cut */
+.mt-kind, .mt-size, .mt-day { font-size: var(--fs-xs); color: var(--ink-3); }
+.mt-size, .mt-day { font-variant-numeric: tabular-nums; }                             /* figures in one width, so the column reads down */
+.mt-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-m); padding: var(--gap-xs) var(--gap-xs) var(--pad-m); min-width: 0; }   /* the preview under its row */
+.mat-pic { display: block; max-width: 100%; height: auto; justify-self: start; border: 1px solid var(--paper-line); }   /* a picture at its own size, never wider than the pane */
+.mt-view .shots img { border: 1px solid var(--paper-line); }                          /* a white page on the white sheet still shows its edge */
+.mat-raw { width: 100%; min-height: 96px; max-height: 70vh; padding: var(--gap-s) var(--pad-s); border: 1px solid var(--paper-line); border-radius: var(--r-lg);
+  background: var(--well-in); color: var(--ink); font-size: var(--fs-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; resize: vertical;   /* the words as written, wrapped, in a box that scrolls */
+  font-variant-ligatures: none; }                                                     /* every character as it is in the file: == stays two signs */
+.mat-raw.code { font-family: var(--mono); font-size: var(--fs-xs); }                  /* code in its own letters */
+.mat-raw:focus { outline: 2px solid var(--focus); outline-offset: 0; }
+.mat-doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-s); max-width: 760px; font-size: var(--fs-sm); line-height: 1.7; }   /* a note read as text: a line no wider than reads well */
+.mat-doc h3 { margin-top: var(--gap-s); font-size: var(--fs-md); } .mat-doc h4 { font-size: var(--fs-sm); }
+.mat-doc .mli { display: grid; grid-template-columns: 22px minmax(0, 1fr); padding-left: calc(var(--d, 0) * 22px); }   /* a list item, stepped in by its depth */
+.mat-doc .mk { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.mat-doc blockquote { margin: 0; padding-left: var(--pad-s); border-left: 2px solid var(--rule-2); color: var(--ink-2); }
+.mat-doc .mtab { overflow-x: auto; }                                                  /* a wide table scrolls in its own box, never the page */
+.mat-doc table { border-collapse: collapse; font-size: var(--fs-xs); }
+.mat-doc th, .mat-doc td { padding: var(--gap-xs) var(--gap-s); border: 1px solid var(--pane-rule); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.mat-doc th { background: var(--pane-on); font-weight: 650; }
+.mat-doc hr { width: 100%; margin: var(--gap-xs) 0; border: 0; border-top: 1px solid var(--pane-rule); }
+.mat-frame { width: 100%; height: 70vh; border: 1px solid var(--paper-line); border-radius: var(--r-lg); background: #fff; }   /* a saved page is drawn on white, as a printed sheet is */
+
 /* ---------------------------------------------------------------- every application by stage, or by date */
 .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap-m); }   /* the four stages end together */
 .col { padding: var(--pad-m); display: grid; gap: var(--gap-s); min-height: 120px; align-content: start; }
@@ -373,6 +408,8 @@ mark.hl strong { font-weight: 800; }                                            
   .scriptlist { position: static; max-height: none; display: flex; overflow-x: auto; scroll-snap-type: x proximity; gap: var(--gap-s); }   /* the scripts' titles, a row to swipe */
   .scriptrow { flex: 0 0 220px; scroll-snap-align: start; } .scriptrow + .scriptrow { margin-top: 0; }
   .fl-row { grid-template-columns: minmax(0, 1fr) auto; } .fl-row .pill { grid-column: 1 / -1; } .fl-ev { padding-left: var(--gap-xs); }
+  .mt-row { grid-template-columns: auto auto minmax(0, 1fr); row-gap: var(--gap-xs); } .mt-row .mt-name { grid-column: 1 / -1; }   /* a material's name across, its kind, size and day under it */
+  .mt.head { display: none; }                                                         /* the columns' names have no columns to name */
   /* tabs and choices as grids, every one in sight: a long word wraps inside its key rather than off the screen */
   .seg button, .tabs [role="tab"] { white-space: normal; text-align: center; line-height: 1.25; padding-inline: var(--gap-s); }
   .jtabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } .jtabs > * { grid-column: span 2; justify-content: center; } .jtabs > :nth-child(n + 4) { grid-column: span 3; }   /* three, then two */

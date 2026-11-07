@@ -295,9 +295,10 @@ function load(profilePath, lang = "ko", cfg = {}) {
 
 module.exports = { load, pickDeep, isPair, ym, monthsBetween, tenureText, normPeriod, mdBlocks };
 if (require.main === module) {                                           // command line: print the normalized profile
-  const [prof, lang] = process.argv.slice(2);
-  if (!prof) { console.error("usage: node src/profile_loader.js <profile.json> [ko|en]"); process.exit(1); }
-  const out = load(prof, lang || "ko");
+  const [prof, lang, cfgPath] = process.argv.slice(2);
+  if (!prof) { console.error("usage: node src/profile_loader.js <profile.json> [ko|en] [job.json]"); process.exit(1); }
+  const cfg = cfgPath ? JSON.parse(fs.readFileSync(cfgPath, "utf-8")) : {};   // the edition's choices the loader reads (titleView, tenure)
+  const out = load(prof, lang || "ko", cfg);
   delete out.projectIndex;                                               // the index repeats projects; the figures do not need it
   process.stdout.write(JSON.stringify(out));
 }

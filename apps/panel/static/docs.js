@@ -231,11 +231,11 @@ function viewDocuments(host) {                                                  
   const lang = docLang();                                                           // the document's language
   const docTabs = h("div", { class: "seg", role: "tablist", "aria-label": t("Document") }, [["resume", "Resume"], ["cover", "Cover letter"], ["deck", "Portfolio deck"]].map(([k, w]) =>
     h("button", { role: "tab", "aria-selected": UI.doc === k ? "true" : "false", onclick: () => { UI.doc = k; UI.sel = null; render(); }, text: t(w) })));
-  const modes = h("div", { class: "seg", "aria-label": t("View") }, [["live", "Live"], ["typeset", "Typeset PDF"]].map(([k, w]) =>
+  const modes = ownFileIn(edition(), UI.doc) ? null : h("div", { class: "seg", "aria-label": t("View") }, [["live", "Live"], ["typeset", "Typeset PDF"]].map(([k, w]) =>   // a file the person made is shown as its pages only
     h("button", { "aria-pressed": UI.mode === k ? "true" : "false", onclick: () => { UI.mode = k; render(); }, text: t(w) })));
   const cov = UI.doc === "cover" ? coverModel() : null;                              // the cover letter, on its tab
   const counts = (cov && cov.state === "drafted" ? cov.counts : null) || (UI.doc === "cover" ? {} : (m && m.counts)) || {};  // the evidence totals of the document on screen
-  const evsum = !m || !counts.sentences || m.missing && m.missing.length && !(m.blocks || []).length ? null :
+  const evsum = !m || !counts.sentences || ownFileIn(edition(), UI.doc) || m.missing && m.missing.length && !(m.blocks || []).length ? null :   // a file the person made has no sentences of Offerowl's
     h("span", { class: "evsum" }, counts.unsupported ? h("span", { class: "chip bad", text: t("{n} without evidence", { n: counts.unsupported }) })
       : h("span", { class: "chip ok", text: t("Every sentence has evidence") }), " ", tn(counts.sentences || 0, "{n} sentence", "{n} sentences"));
   const ed = edition(), b = ed && ed.builds && ed.builds[lang];                     // the typeset edition
@@ -245,12 +245,15 @@ function viewDocuments(host) {                                                  
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
   const makeBtn = h("button", { class: "btn" + (b ? "" : " primary"), disabled: !ed || building || null,   // the next step before any PDF
     onclick: () => makePdfs(), text: building ? t("Making the PDFs…") : t("Make PDFs") });
+  // a document the person made: their own file stands for the typeset resume, or the resume they wrote prints as written
+  const ownChip = b && (b.notes || []).includes("own_file") ? h("span", { class: "chip", text: t("Your own file") })
+    : ed && (ed.own || []).includes(lang) ? h("span", { class: "chip", text: t("As you wrote it") }) : null;
   const lockBtn = !j ? null : j.locked ? h("span", { class: "chip ok", text: t("Submitted and locked") }) :  // the general edition is never submitted
     h("button", { class: "btn", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id), text: t("Lock when submitted") });  // the rule of the export
   fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
-      h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
-      h("span", { class: "grow" }), h("div", { class: "docacts" }, makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
+      h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(" · ") || j.id }) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
+      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
         why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null)),   // why export waits, right under it
     h("div", { class: "doctools" }, docTabs, modes, evsum, h("span", { class: "grow" }),   // what is shown; the inspector's key at the row's end where it is a drawer
       h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
@@ -271,7 +274,7 @@ function docBody(m, j) {                                                        
   const top = UI.doc === "deck" ? figureBand(m) : null;                             // what the agent can do for the deck
   const area = top ? h("div", {}) : body;                                           // the slides go under it
   if (top) body.append(top, area);                                                  // both in place
-  if (UI.mode === "typeset") {                                                      // the PDF's own pages
+  if (UI.mode === "typeset" || ownFileIn(edition(), UI.doc)) {                    // the PDF's own pages (a file the person made has only those)
     if (!drawShots(UI.doc, area)) fill(area, h("div", { class: "empty glass" }, h("h3", { text: t("No PDF yet") }),
       h("p", { text: t("Make the PDFs to see the typeset pages. The live canvas shows the same document now.") }),
       S.engine ? band(S.engine) : null));
@@ -337,9 +340,15 @@ async function makePdfs() {                                                     
   if (S.engine) { toast(errorInfo(S.engine).msg); return; }                         // the typesetting cannot run here
   await act("/api/v1/jobs/build", { job: ed.id, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover && !!job() });  // started; a letter needs a job
 }
+function ownFileIn(ed, doc = "resume") {                                           // the edition's resume (or letter) is the person's own file in this language
+  const b = ed && ed.builds && ed.builds[docLang()];                                // the typeset edition
+  if (!b) return false;                                                             // not made yet
+  return doc === "cover" ? !!(b.cover && b.cover.own) : doc === "resume" && (b.notes || []).includes("own_file");   // the build said so
+}
 function writeBand(m) {                                                             // the resume's state of writing, and the button that writes it
   const ed = edition(), d = m.draft, tk = ed ? task("write:" + ed.id) : {};         // the edition, its draft, the writing now
   if (!ed || (job() && job().locked)) return null;                                  // nothing to write for: no edition, or it was submitted
+  if ((ed.own || []).includes(docLang()) || ownFileIn(ed)) return null;            // the person's own edition or file: written already, printed as it is
   if (tk.state === "running" || task("tailor:" + ed.id).state === "running") return h("div", { class: "band ai" }, pill("busy", t("Writing the resume from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs, on its own or as part of tailoring
   const error = tk.state === "error" ? band(tk.error.code, { retry: () => writeResume(ed.id) }) : null;  // why the last try stopped
   const own = d && d.own;                                                           // this edition's own draft

@@ -61,6 +61,12 @@ const CONTENT_W = 11906 - 750 - 750;
 // The career-description layout: education, career summary, core competencies, skills, detailed career, other items,
 // about me, motivation.
 
+// The plain look: section titles keep only their rule (no accent bar, no faint English name), the about-me stages lose
+// their rails and bands, the card tables their outer white borders and the quote box its bar. Set per document (setPlain)
+// by an edition made in that look; the default is the full look.
+let PLAIN = false;
+function setPlain(v) { PLAIN = !!v; }
+
 // Prose paragraph (about me, motivation)
 function prose(text, o = {}) {
   return new Paragraph({
@@ -68,7 +74,8 @@ function prose(text, o = {}) {
     alignment: AlignmentType.BOTH,
     // rail draws a thin vertical line on the left, in the theme's rule color, which links the about-me stages like a
     // vertical timeline.
-    ...(o.rail ? { border: { left: { style: BorderStyle.SINGLE, size: 12, color: mix_rail(), space: 10 } },
+    // The plain look starts the paragraph at the body's left edge, with no line.
+    ...(o.rail && !PLAIN ? { border: { left: { style: BorderStyle.SINGLE, size: 12, color: mix_rail(), space: 10 } },
                   indent: { left: 200 } } : {}),
     children: rich(text, { size: 18, color: BODY }),
   });
@@ -93,23 +100,27 @@ const shade = fill => ({ type: ShadingType.CLEAR, fill, color: "auto" });
 function fsec(title, note, en) {
   const kids = [run(title, { bold: true, size: 22, color: T.sec })];
   if (note) kids.push(run(note, { size: 18, color: GREY }));
-  if (en) { kids.push(run("\t")); kids.push(run(en, { size: 14, color: "8A94A3", cs: 40 })); }
+  if (en && !PLAIN) { kids.push(run("\t")); kids.push(run(en, { size: 14, color: "8A94A3", cs: 40 })); }   // no English name in the plain look
   return new Paragraph({
     tabStops: [{ type: TabStopType.RIGHT, position: RTAB - 140 }],
     spacing: { before: 250, after: 90 },
     keepNext: true,
     // Outline level 1: LibreOffice exports it as a PDF bookmark (the table of contents beside the viewer)
     outlineLevel: 0,
-    // A thick accent bar on the left and a thin rule below
-    border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: T.rule, space: 3 },
-              left: { style: BorderStyle.SINGLE, size: 36, color: accent2(), space: 6 } },
-    indent: { left: 140 },
+    // A thick accent bar on the left and a thin rule below; the plain look keeps the rule only
+    border: PLAIN ? { bottom: { style: BorderStyle.SINGLE, size: 6, color: T.rule, space: 3 } }
+      : { bottom: { style: BorderStyle.SINGLE, size: 6, color: T.rule, space: 3 },
+          left: { style: BorderStyle.SINGLE, size: 36, color: accent2(), space: 6 } },
+    indent: { left: PLAIN ? 0 : 140 },
     children: kids,
   });
 }
 // Grey band. Used for the company heading in the detailed career and for the stage titles of the about-me section.
 function fband(left, right, o = {}) {
   if (o.logo && fs.existsSync(o.logo)) return fbandLogo(left, right, o);
+  // An about-me stage in the plain look is a bold title in the section color, with no band and no rail
+  if (PLAIN && o.rail) return new Paragraph({ spacing: { before: 200, after: 60 }, keepNext: true,
+    children: [run(left, { bold: true, size: 20, color: T.sec })] });
   return new Paragraph({
     spacing: { before: o.before === undefined ? 200 : o.before, after: 50, line: 300 },
     keepNext: true,
@@ -435,12 +446,18 @@ function fcards(items) {
   }
   return new Table({
     width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: [half, CONTENT_W - half],
-    borders: { top: GAP, bottom: GAP, left: GAP, right: GAP, insideHorizontal: GAP, insideVertical: GAP },
+    // The plain look drops the outer white borders at the sides, so the cards line up with the body's edges
+    borders: { top: GAP, bottom: GAP, left: PLAIN ? NONE : GAP, right: PLAIN ? NONE : GAP, insideHorizontal: GAP, insideVertical: GAP },
     rows,
   });
 }
 // Quote block with a thick accent bar on the left: one paragraph about the person, such as a working-style note
 function fquote(head, text) {
+  // The plain look: the heading and the paragraph without the bar
+  if (PLAIN) return [
+    new Paragraph({ spacing: { before: 60, after: 30 }, keepNext: true, children: [run(head, { size: 16, bold: true, color: T.acc })] }),
+    new Paragraph({ spacing: { after: 60, line: 270 }, children: [run(text, { size: 18, color: INK })] }),
+  ];
   return [
     new Paragraph({ spacing: { before: 60, after: 30 }, keepNext: true,
       border: { left: { style: BorderStyle.SINGLE, size: 24, color: T.acc, space: 8 } }, indent: { left: 160 },
@@ -558,12 +575,13 @@ function fhighlights(cards) {
     width: { size: widths[i], type: WidthType.DXA }, shading: shade(T.band),
     margins: { top: 80, bottom: 90, left: 140, right: 120 },
     children: c.rows.flatMap(([k, v], j) => [
-      new Paragraph({ keepNext: false, spacing: { before: 30, after: 0 }, children: [run(k, { size: 14, bold: true, color: T.acc })] }),
+      // In the plain look a card's later labels stand further apart, since no rule divides them
+      new Paragraph({ keepNext: false, spacing: { before: PLAIN && j ? 110 : 30, after: 0 }, children: [run(k, { size: 14, bold: true, color: T.acc })] }),
       new Paragraph({ keepNext: false, spacing: { after: 20, line: 240 }, children: rich(v, { size: 16, color: INK }) }),
     ]) })) });
   return new Table({
     width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: widths,
-    borders: { top: GAP, bottom: GAP, left: GAP, right: GAP, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, insideVertical: GAP },
+    borders: { top: GAP, bottom: GAP, left: PLAIN ? NONE : GAP, right: PLAIN ? NONE : GAP, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, insideVertical: GAP },   // the plain look: no outer sides
     rows: [head, body],
   });
 }
@@ -682,10 +700,10 @@ function render(ch, outPath) {
       children: ch,
     }],
   });
-  require("./save").save(doc, outPath, { fieldResults: !!FOOTER_NAME });
+  require("./save").save(doc, outPath, { fieldResults: PLAIN || !!FOOTER_NAME });   // page fields filled in when the footer or the plain look shows them
 }
 
 module.exports = {
   INK, GREY, CONTENT_W, run, p, render, prose, fsec, fband, fsub, fbul, focusRows, ftable, tcap, fimage, fline, frow,
-  fcards, fquote, setFont, fheader, fhighlights, setTheme, accent2, setLangKo, setFooterLabel, setFooterName, setDocMeta,
+  fcards, fquote, setFont, fheader, fhighlights, setTheme, accent2, setLangKo, setFooterLabel, setFooterName, setDocMeta, setPlain,
 };

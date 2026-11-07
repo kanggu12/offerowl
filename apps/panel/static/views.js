@@ -242,7 +242,7 @@ function questionsCard(j) {                                                     
     if (r) { forget("qa-"); toast(tn(r.added, "{n} question added.", "{n} questions added.")); } } },
     h("label", { class: "field wide" }, h("span", { text: t("The form's questions, as it shows them") }),
       h("textarea", { "data-key": "qa-new", rows: 3, placeholder: t("1. Why this company? (700 characters)"), oninput: (e) => { UI.typed["qa-new"] = e.target.value; },
-        ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); questionsFromFile(j.id, f); } } })),   // a screenshot dropped on the box
+        ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); questionsFromFile(j.id, f); } } })),   // a screenshot dropped on the box, and only here: the page's own drop would start a run with it
     h("div", { class: "qa-keys" }, h("button", { class: "btn", type: "submit" }, icon("check"), t("Read the questions")),
       h("button", { class: "btn", type: "button", onclick: () => { UI.formFor = j.id; $("formpick").click(); } }, icon("upload"), t("From a screenshot or a file"))));
   return h("section", { class: "qcard", "aria-label": t("Application questions") },   // inside the job's tab: no box of its own
@@ -365,19 +365,19 @@ function speech(text) {                                                         
   return parts.length > 1 ? parts.map((p) => h("span", { class: "th" }, thought(p))) : thought(parts[0] || "");  // a line per thought
 }
 const COVERAGE = { strong: "A script answers it", weak: "A script answers part of it", none: "No script yet", draft: "A draft by the agent answers it" };  // a question's lamp, in words
-function interviewPart(j) {                                                         // an application's interview: its question board, then its scripts beside the one read
+function interviewPart(j) {                                                         // an application's interview: its question board, then its scripts beside the one read, then the person's own materials
   const b = boardOf(j.id);                                                          // its board
   const keys = h("div", { class: "part-keys" },                                     // what opens outside the panel, then the main key
     b && b.ready ? [h("button", { class: "btn", onclick: () => openKit(j.id, ""), text: t("Open the search view") }),
       b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue"), text: t("Cue cards to print") }) : null] : null,
     h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote")),   // scripts written before, in the kit's markdown
     b && b.ready && b.practice && b.practice.available ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice"), text: t("Practice") }) : null);   // the main key, last
-  if (!b) return h("div", { class: "ivpart" }, keys, h("p", { class: "hint", text: t("Reading the interview kit…") }));   // loading
+  if (!b) return h("div", { class: "ivpart" }, keys, h("p", { class: "hint", text: t("Reading the interview kit…") }), materialsPart(j));   // loading; the materials need no kit
   if (!b.ready) return h("div", { class: "ivpart" }, keys, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
     sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
     h("div", { class: "part-keys" }, h("button", { class: "btn", onclick: () => makeForJob(j.id), text: t("Make this job's documents") }),
-      h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }))));
+      h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }))), materialsPart(j));
   const tk = task("scripts:" + j.id);                                                // the writing task, when one runs
   const writing = tk.state === "running";                                           // writing now
   return h("div", { class: "ivpart" }, keys,
@@ -395,7 +395,130 @@ function interviewPart(j) {                                                     
         h("span", { text: (docLang() === "en" ? q.ask_en : q.ask_ko) || q.text })))),
       c.questions.length > 5 ? h("span", { class: "hint", text: t("and {n} more in the search view", { n: c.questions.length - 5 }) }) : null))),
     b.scripts.length ? scriptsPart(b.scripts) :
-      h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Write scripts to let the agent answer the likeliest questions first.") : t("Scripts are written by the agent. Turn it on to draft them.") })));
+      h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Write scripts to let the agent answer the likeliest questions first.") : t("Scripts are written by the agent. Turn it on to draft them.") })),
+    materialsPart(j));                                                              // the person's own files, under what the kit made
+}
+
+// ---------------------------------------------------------------- an application's own materials (apps/api/materials.py): decks, notes, briefs, answers and code, kept as they came
+
+const MAT_KINDS = /\.(pdf|pptx|docx|md|html|txt|py|png|jpg)$/i;                    // what a job keeps: the server's own list
+const MAT_MAX = 50 * 1000 * 1000;                                                   // bytes of one file, as the server caps it
+const MAT_KIND = [["pdf", "PDF"], ["pptx", "PowerPoint"], ["docx", "Word"], ["md", "Markdown"], ["html", "Web page"], ["txt", "Text"], ["py", "Python"],  // each kind in words
+  ["png", "Picture"], ["jpg", "Picture"]];
+function matKind(k) { const x = MAT_KIND.find(([key]) => key === k); return x ? t(x[1]) : k; }   // a kind in the page's language
+function matSize(n) {                                                               // a size as people say it: kilobytes, or megabytes with one decimal under ten
+  if (n < 1000 * 1000) return t("{n} KB", { n: Math.max(1, Math.round(n / 1000)) });   // a few bytes still read as 1 KB
+  return t("{n} MB", { n: (n / 1000 / 1000).toFixed(n < 10 * 1000 * 1000 ? 1 : 0) });
+}
+const matUrl = (jid, mid) => `/api/v1/jobs/${enc(jid)}/materials/${mid}`;          // one material's address
+function materialsPart(j) {                                                         // the files the person brought in for this job: a place to drop them, then a row each
+  const list = j.materials || [];                                                   // in the order they came
+  const sending = UI.matSending && UI.matSending.job === j.id ? UI.matSending : null;   // an upload of this job in progress
+  const zone = h("div", { class: "drop mat-drop", role: "group", "aria-label": t("Add materials") },
+    h("strong", { text: sending ? t("Adding {done} of {total} files…", { done: sending.done, total: sending.total }) : t("Drop files here") }),
+    h("span", { class: "hint", text: t("PDF, PowerPoint, Word, Markdown, HTML, text, Python, PNG or JPG, up to 50 MB each") }),
+    h("button", { class: "btn", type: "button", disabled: sending || null, onclick: () => { UI.matFor = j.id; $("matpick").click(); } }, icon("upload"), t("Choose files")));
+  const sec = h("section", { class: "mats", "aria-label": t("Your materials") },
+    h("div", { class: "card-h" }, h("h2", { class: "scripts-h", text: t("Your materials") }), list.length ? h("span", { class: "chip count", text: String(list.length) }) : null, sentLine(false)),
+    h("p", { class: "hint", text: t("Decks, notes, briefs and code you prepared for this job. Each one is kept as you added it.") }),
+    zone,
+    list.length ? h("ul", { class: "mat-rows", "aria-label": t("Your materials") },   // the files: the columns' names, then a row each
+      h("li", { class: "mt head", "aria-hidden": "true" }, h("div", { class: "mt-row" }, h("span", { text: t("Name") }), h("span", { text: t("Kind") }),
+        h("span", { text: t("Size") }), h("span", { text: t("Added") }))),
+      list.map((m) => matRow(j, m))) : null);
+  sec.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { e.preventDefault(); zone.classList.add("over"); } });   // files held over the part: they come here
+  sec.addEventListener("dragleave", (e) => { if (!sec.contains(e.relatedTarget)) zone.classList.remove("over"); });   // moved away from the whole part
+  sec.addEventListener("drop", async (e) => {                                       // dropped here: this job's materials, not a run of Make
+    if (!e.dataTransfer || !e.dataTransfer.files.length) return;                    // not files
+    e.preventDefault(); e.stopPropagation(); zone.classList.remove("over");         // the page's own drop would read them as your career files
+    addMaterials(j.id, await droppedFiles(e.dataTransfer, /./, () => true));        // folders walked; each file's kind is checked when it is sent
+  });
+  return sec;
+}
+function matRow(j, m) {                                                             // one material: its name, kind, size and day; opened, its preview and its keys
+  const key = `${j.id}|${m.id}`, open = UI.matOpen === key;                         // which one is open
+  return h("li", { class: "mt" + (open ? " open" : "") },
+    h("button", { class: "mt-row", type: "button", "aria-expanded": open ? "true" : "false", onclick: () => { UI.matOpen = open ? null : key; render(); } },
+      h("b", { class: "mt-name", text: m.title }), h("span", { class: "mt-kind", text: matKind(m.kind) }),
+      h("span", { class: "mt-size", text: matSize(m.size) }), h("span", { class: "mt-day", text: m.added })),
+    open ? matView(j, m) : null);                                                   // the preview under its row
+}
+function matView(j, m) {                                                            // an open material: what to do with it, then what it holds
+  const key = `mat|${j.id}|${m.id}|${m.sha256}`;                                    // its preview, fetched once
+  if (!UI.docs[key]) getDoc(key, matUrl(j.id, m.id) + "/preview");                 // a deck takes a few seconds the first time
+  return h("div", { class: "mt-view", role: "region", "aria-label": m.title },
+    h("div", { class: "part-keys" },
+      h("a", { class: "btn sm", href: matUrl(j.id, m.id), target: "_blank", rel: "noopener" }, icon("open"), t("Open the file")),   // the browser shows it, or saves it
+      h("button", { class: "btn sm", type: "button", onclick: () => saveMaterial(j.id, m) }, icon("download"), t("Save to the Desktop")),
+      h("button", { class: "btn sm quiet danger", type: "button", onclick: () => act("/api/v1/jobs/materials/remove", { job: j.id, id: m.id }, t("Removed. Undo brings it back.")) }, t("Remove"))),
+    matBody(j, m, UI.docs[key] || null));
+}
+function matBody(j, m, p) {                                                         // what a material holds, drawn by its kind; the person's words are always set as text
+  if (!p) return h("p", { class: "hint", role: "status", text: t("Making the preview…") });   // on its way
+  if (p.error || p.missing) return h("p", { class: "hint", text: { no_tools: t("Its pages cannot be shown on this PC. Open the file instead."),   // why, and the key above that still works
+    too_large: t("This file is too large to show here. Open the file instead.") }[p.missing] || t("This file cannot be shown here. Open the file instead.") });
+  const cut = p.cut ? h("p", { class: "hint", text: t("The preview shows the start of the file. Open the file to read it all.") }) : null;   // a long text file
+  if (p.view === "pages") return [p.more ? h("p", { class: "hint", text: p.of > p.pages ? t("The preview shows the first {n} of {m} pages.", { n: p.pages, m: p.of })
+    : t("The preview shows the first {n} pages.", { n: p.pages }) }) : null,
+  h("div", { class: "shots" + (p.wide ? " deck" : "") }, Array.from({ length: p.pages }, (_, i) =>   // every page drawn, read as they load
+    h("img", { src: `${matUrl(j.id, m.id)}/pages/${i + 1}.png`, loading: "lazy", alt: t("{doc}, page {n} of {m}", { doc: m.title, n: i + 1, m: p.of }) })))];
+  if (p.view === "image") return h("img", { class: "mat-pic", src: matUrl(j.id, m.id), alt: m.title });   // the picture itself
+  if (p.view === "text") return [h("textarea", { class: "mat-raw" + (m.kind === "py" ? " code" : ""), readonly: true, spellcheck: "false", "aria-label": m.title,   // as written, to read and copy
+    rows: Math.min(18, Math.max(4, String(p.text || "").split("\n").length + 1)) }, p.text), cut];   // as tall as the file, up to a screenful; it scrolls past that
+  if (p.view === "blocks") return [h("div", { class: "mat-doc" }, matBlocks(p.blocks)), cut];   // a note's headings, lists, tables and code
+  if (p.view === "frame") return h("iframe", { class: "mat-frame", sandbox: "", title: m.title, srcdoc: p.html, referrerpolicy: "no-referrer" });   // a saved page that runs nothing
+  return null;                                                                      // a view this page does not know
+}
+function matBlocks(blocks) {                                                        // a note's blocks as text: headings, paragraphs, list items, tables, quotes, code and rules
+  const out = [];                                                                   // the nodes in order
+  let table = null;                                                                 // the table rows are going into
+  for (const b of blocks || []) {                                                   // each block the server read
+    if (b.t !== "row") table = null;                                                // a table ends where its rows do
+    if (b.t === "h") out.push(h(b.n <= 2 ? "h3" : "h4", { text: b.text }));         // two sizes of heading are enough in a preview
+    else if (b.t === "p") out.push(h("p", { text: b.text }));                       // a paragraph
+    else if (b.t === "li") out.push(h("div", { class: "mli", style: `--d:${b.depth || 0}` }, h("span", { class: "mk", "aria-hidden": "true", text: b.mark || "•" }), h("span", { text: b.text })));   // a list item, stepped in by its depth
+    else if (b.t === "quote") out.push(h("blockquote", { text: b.text }));          // a quote
+    else if (b.t === "code") out.push(h("textarea", { class: "mat-raw code", readonly: true, spellcheck: "false", rows: Math.min(14, b.text.split("\n").length + 1), "aria-label": t("Code") }, b.text));   // code as written
+    else if (b.t === "hr") out.push(h("hr", {}));                                   // a rule between parts
+    else if (b.t === "row") {                                                       // a table row
+      if (!table) { table = h("table", {}); out.push(h("div", { class: "mtab" }, table)); }   // a table starts, in a box that scrolls when it is wide
+      table.append(h("tr", {}, (b.cells || []).map((c) => h(b.head ? "th" : "td", { text: c }))));   // its cells
+    }
+  }
+  return out;
+}
+async function addMaterials(jid, files) {                                           // files into a job's materials, one request each; what stayed out is said
+  if (UI.matSending) { toast(t("Wait until the files are sent.")); return; }        // one send at a time
+  if (!files.length) return;                                                        // nothing dropped
+  const said = [];                                                                  // why a file stayed out, one sentence each
+  const refused = (f, why) => said.push(why === "kind" ? t("{name} was not added: this kind of file is not kept.", { name: f.name })
+    : why === "empty" ? t("{name} could not be added: the file is empty.", { name: f.name })
+      : why === "large" ? t("{name} could not be added: it is larger than 50 MB.", { name: f.name }) : t("{name} could not be added.", { name: f.name }));
+  const take = [];                                                                  // what the server keeps
+  for (const f of files) {                                                          // checked here first, so nothing is sent for nothing
+    if (!MAT_KINDS.test(f.name)) refused(f, "kind"); else if (!f.size) refused(f, "empty"); else if (f.size > MAT_MAX) refused(f, "large"); else take.push(f);
+  }
+  UI.matSending = { job: jid, done: 0, total: take.length };                        // the drop zone says how far
+  render();
+  let added = 0;                                                                    // kept
+  for (const f of take) {                                                           // in order
+    try {
+      const r = await fetch(`/api/v1/jobs/materials?job=${enc(jid)}`, { method: "POST", body: f,   // the raw file and its own name, as every upload goes
+        headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(f.name) } });
+      const j = await r.json().catch(() => ({}));                                   // a refused upload may not answer with JSON
+      if (r.ok) added++; else refused(f, j.error === "material_kind" ? "kind" : j.error === "empty" ? "empty" : r.status === 413 ? "large" : "");
+    } catch (_) { refused(f, ""); }                                                 // the server stopped: the band says so
+    UI.matSending.done++;                                                           // one more
+    render();
+  }
+  UI.matSending = null;                                                             // done
+  toast([added ? tn(added, "{n} file added.", "{n} files added.") : "", said[0] || "",   // what came in, and the first reason one did not
+    said.length > 1 ? tn(said.length - 1, "{n} more file was not added.", "{n} more files were not added.") : ""].filter(Boolean).join(" "));
+  refresh();                                                                        // the list shows them
+}
+async function saveMaterial(jid, m) {                                               // a copy on the Desktop, byte for byte
+  const r = await act("/api/v1/jobs/materials/export", { job: jid, id: m.id });     // refused when the file changed since it came in
+  if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] }));
 }
 function scriptsPart(list) {                                                        // the scripts: every title on the left, the one open read on the right
   const at = Math.min(Math.max(0, UI.scriptOpen || 0), list.length - 1);            // the open one, within range

@@ -9,10 +9,14 @@
 
 function drawBar(el) {                                                              // wordmark, views, job, lamps, undo, settings
   const jobs = S.jobs || [];                                                        // the jobs
-  const pickJob = jobs.length && UI.view === "documents" ? h("label", { class: "jobpick" }, h("span", { class: "sr", text: t("Job") }),  // where a job matters
+  const eds = S.editions || [];                                                     // the named general editions
+  const pickJob = (jobs.length || eds.length) && UI.view === "documents" ? h("label", { class: "jobpick" }, h("span", { class: "sr", text: t("Job") }),  // where a job matters
     h("select", { "aria-label": t("Job in view"), "data-key": "jobpick", onchange: (e) => act("/api/v1/jobs/select", { job: e.target.value }) },
-      h("option", { value: GENERAL, selected: !job() || null, text: t("General edition") }),   // the documents with no posting, first
-      jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: [j.company, j.role].filter(Boolean).join(" · ") || j.id })))) : null;
+      h("optgroup", { label: t("General editions") },                               // the documents with no posting, first
+        h("option", { value: GENERAL, selected: (!job() && !named()) || null, text: t("General edition") }),
+        eds.map((e) => h("option", { value: e.id, selected: e.id === S.job || null, text: e.name }))),   // each named one, by its name
+      jobs.length ? h("optgroup", { label: t("Applications") },                     // then each application
+        jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: [j.company, j.role].filter(Boolean).join(" · ") || j.id }))) : null)) : null;
   const undoText = S.undo ? undoLabel(S.undo) : "";                                 // what undo takes back
   const views = h("nav", { class: "views", "aria-label": t("Navigation") }, VIEWS.map(([k, w]) => {  // the views, as keys of one choice
     const n = viewCount(k);                                                         // a number that asks for attention
@@ -152,6 +156,7 @@ function paneKey(name) {                                                        
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel)]);
   return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
+    UI.matOpen, UI.matSending, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),   // a job's materials: one added or taken off, one opened, an upload going
     UI.docsVer, S.materials, S.photo, S.engine, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
     UI.sending, UI.view === "make" && task("autopilot").state === "running" ? Math.floor(Date.now() / 5000) : 0]);   // the run's clock ticks on the make view
 }
@@ -234,6 +239,9 @@ $("scenepick").addEventListener("change", async (e) => {                        
 });
 $("formpick").addEventListener("change", (e) => {                                 // a screenshot or a file of a form: its questions
   const f = e.target.files[0]; e.target.value = ""; if (f && UI.formFor) questionsFromFile(UI.formFor, f);
+});
+$("matpick").addEventListener("change", (e) => {                                  // decks, notes and briefs for the job whose interview is open
+  const f = [...e.target.files]; e.target.value = ""; if (f.length && UI.matFor) addMaterials(UI.matFor, f);
 });
 async function questionsFromFile(jid, f) {                                          // read on the server (OCR for a picture), then added
   toast(t("Reading the questions..."));                                             // OCR takes a moment

@@ -34,4 +34,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         tesseract-ocr tesseract-ocr-kor tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 
+# libreoffice-impress opens PowerPoint files, so a deck among a job's materials can be shown page by page
+# (apps/api/materials.py prints it to PDF here, as Writer prints a Word file). Its own layer at the end, so the layers
+# above stay cached.
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-impress \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /work

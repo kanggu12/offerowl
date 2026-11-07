@@ -60,7 +60,7 @@ with `docx` and are left out of the app.
 
 ## In the container images
 
-The images add the packages of Debian's `node:22-bookworm-slim` base and these, each under its own license: tini (MIT), LibreOffice Writer (MPL 2.0),
+The images add the packages of Debian's `node:22-bookworm-slim` base and these, each under its own license: tini (MIT), LibreOffice Writer and Impress (MPL 2.0),
 Chromium (BSD-3-Clause and others), Poppler (GPL 2.0 or 3.0), Tesseract OCR (Apache 2.0), Pillow, pikepdf (MPL 2.0), and the Nanum,
 TeX Gyre and Carlito fonts (SIL Open Font License 1.1, GUST Font License). Offerowl starts these programs and does not link to them.
 

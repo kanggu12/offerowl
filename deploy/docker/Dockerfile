@@ -9,7 +9,7 @@
 # or run it through deploy/docker/compose.yaml (docs/INSTALL.md).
 FROM node:22-bookworm-slim
 
-# The three tool layers below are copied word for word from ../../render/Dockerfile (tests/packaging checks that they stay the
+# The four tool layers below are copied word for word from ../../render/Dockerfile (tests/packaging checks that they stay the
 # same). Identical layers come out of the build cache when the render image was built on this machine, and the
 # typeset output of the container and of render/run.sh cannot drift apart.
 # python3-pil lets check_documents.py measure the page images, python3-pikepdf tidies PDF metadata,
@@ -34,6 +34,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends chromium \
 # tesseract reads scanned PDFs and images (Korean and English).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         tesseract-ocr tesseract-ocr-kor tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+
+# libreoffice-impress opens PowerPoint files, so a deck among a job's materials can be shown page by page.
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-impress \
     && rm -rf /var/lib/apt/lists/*
 
 # tini is the first process of the container. A server that is process 1 ignores SIGTERM unless it installs a handler,

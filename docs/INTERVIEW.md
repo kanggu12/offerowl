@@ -39,6 +39,8 @@ jobs/<job>/posting.md         the posting
 jobs/<job>/research/*.md      company research notes
 jobs/<job>/submitted/         the resume and portfolio that were sent (text, markdown or PDF)
 jobs/<job>/interview/         scene files (*.md), kit.json, alts.json, eval_questions.json
+jobs/<job>/materials/         the panel's own: decks, notes and briefs brought in for the interview (docs/APP.md); the kit
+                              does not read them
 out/interview/<job>/          what the commands write: plan, anticipated questions, drafts, audit, eval and card results,
                               cue cards, and practice/ (one file per practice session) and model_cache/ (the audit's
                               model answers)

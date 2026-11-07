@@ -321,13 +321,32 @@ def build(profile: str, cfg: str | None = None) -> pathlib.Path:
     pdf.unlink(missing_ok=True)
     c = load_cfg(cfg)
     # Draw the overview figures (timeline, hierarchy) first (src/overview_figures.py); the theme name goes in as OFFEROWL_FIG_THEME.
-    script = (FONTS + 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" >/dev/null && '
+    script = (FONTS + 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null && '
               'node src/resume_form.js "$1" "$2" && soffice --headless --convert-to pdf --outdir output "output/$3.docx" >/dev/null')
     r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy"])
     if r.returncode != 0 or not pdf.exists():
         raise SystemExit(t("build_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
     stamp_meta(pdf, profile, cfg, "resume")  # its title and author
     return pdf
+
+
+def docx_to_pdf(docx: pathlib.Path) -> pathlib.Path:
+    """A Word file the person made, as a PDF: LibreOffice in the renderer's toolchain (the container, or this PC's). The
+    output goes to output/ under the staged file's name; the old one is removed first."""
+    src = rel(str(docx))  # staged where the toolchain reads it (output/_inputs in the container)
+    out = ROOT / "output" / (pathlib.Path(src).stem + ".pdf")  # where LibreOffice writes it
+    out.unlink(missing_ok=True)  # an old file must not pass for a new one
+    if local():  # the PC's own LibreOffice
+        soffice = shutil.which("soffice") or shutil.which("libreoffice")  # its command
+        if not soffice:
+            raise SystemExit(t("build_failed") + "\nLibreOffice")
+        r = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(ROOT / "output"), str(ROOT / src)], cwd=ROOT,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+    else:
+        r = sh(["bash", "-c", FONTS + 'soffice --headless --convert-to pdf --outdir output "$1" >/dev/null', "_", src])  # in the container
+    if r.returncode != 0 or not out.exists():
+        raise SystemExit(t("build_failed") + "\n" + (r.stdout or "")[-800:] + (r.stderr or "")[-800:])
+    return out
 
 
 def stamp_meta(pdf: pathlib.Path, profile: str, cfg: str | None, kind: str) -> None:
@@ -375,7 +394,7 @@ def build_html(profile: str, cfg: str | None = None) -> pathlib.Path:
     for f in (pdf, docx):  # an old file must not pass for a new one
         f.unlink(missing_ok=True)
     c = load_cfg(cfg)
-    run_steps([[sys.executable, "src/overview_figures.py", rel(profile), out, c.get("lang") or "ko"],  # timeline and hierarchy
+    run_steps([[sys.executable, "src/overview_figures.py", rel(profile), out, c.get("lang") or "ko", job],  # timeline and hierarchy, with the edition's choices
                [node(), "src/resume_form.js", rel(profile), job]],                                 # the DOCX
               html_env(OFFEROWL_FIG_THEME=c.get("theme") or "navy"), "build_failed")
     R = html_renderer()
@@ -485,11 +504,11 @@ def deck_page(profile: str, cfg: str | None = None) -> pathlib.Path:
     lang, theme = c.get("lang") or "ko", c.get("theme") or "navy"
     if shutil.which("node"):  # the usual case
         # The timeline and the logo tiles first; without them the deck draws its plain timeline and no logos, so a failure stops nothing
-        subprocess.run([sys.executable, "src/overview_figures.py", rel(profile), out, lang], cwd=ROOT, capture_output=True,
+        subprocess.run([sys.executable, "src/overview_figures.py", rel(profile), out, lang, job], cwd=ROOT, capture_output=True,
                        env=html_env(OFFEROWL_FIG_THEME=theme))
         run_steps([[node(), "src/deck_slides.js", rel(profile), job]], html_env(), "deck_failed")
         return page
-    script = 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" >/dev/null; node src/deck_slides.js "$1" "$2" >/dev/null'  # in the container
+    script = 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null; node src/deck_slides.js "$1" "$2" >/dev/null'  # in the container
     r = sh(["bash", "-c", script, "_", rel(profile), job, out, lang, theme])
     if r.returncode != 0 or not page.exists():
         raise SystemExit(t("deck_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])

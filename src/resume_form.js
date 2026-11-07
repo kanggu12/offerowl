@@ -7,7 +7,9 @@
 //   node src/resume_form.js <profile.json> [job.json]
 //   job fields: out, lang ("ko"|"en"), theme, form ("detailed", "compact" or "table"), skillsFocus, skillsStrong, skillsHighlight, skillsEdit, competencyWeak,
 //   competencyDrop, projectOrder, motivation, photo, sections (titles to include, in order), tenure (false hides it),
-//   titleView ("full" reads a role's long title)
+//   titleView ("full" reads a role's long title), competencyFigure (false leaves the hierarchy figure out),
+//   footerLabel (the older footer: the name and this word for the document kind, as an edition the person made had it),
+//   plain (true: section titles with a rule only, no accent bars, English names, rails or outer card borders)
 // The detailed form's order: header, headline and intro, overview, career summary, education,
 // core competencies, skills, professional experience, other sections, about me, motivation. FORMS below lists the others.
 const fs = require("fs");               // file checks
@@ -57,11 +59,14 @@ function build(profilePath, cfg = {}) {
   L.setFont("Pretendard");                                               // the resume's body font
   L.setTheme(cfg.theme || "navy");                                       // theme (OFFEROWL_THEME, OFFEROWL_THEME_FILE win)
   L.setLangKo(lang === "ko");
+  L.setPlain(!!cfg.plain);                                               // the plain look, when the edition was made in it
   // Names: the English edition puts the English name first, the Korean edition the Korean name
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en_ko || P.name_en || ""];   // name_en_ko: how the Korean edition writes the English name ("Han, Seoyun")
   // Footer: name and page number only (a document-kind word is not repeated on every page).
   // The Korean edition adds the English name after the Korean one; the English edition shows the English name alone.
-  L.setFooterName(N1, lang === "ko" ? N2 || null : null);
+  // cfg.footerLabel: an edition the person made with the older footer keeps it (the name, then a word for the document kind)
+  if (cfg.footerLabel) { L.setFooterName(null); L.setFooterLabel(N1 + "  " + cfg.footerLabel); }
+  else L.setFooterName(N1, lang === "ko" ? N2 || null : null);
   L.setDocMeta({ title: `${N1} ${lang === "ko" ? "이력서" : "Resume"}`, author: N1 });   // the file's title and author, never its build name
   const out = cfg.out || path.basename(profilePath, ".json");            // output name (figure and tile names too)
   const figDir = path.join(__dirname, "..", "output", "_figures");   // overview_figures.py writes here before the build
@@ -174,9 +179,10 @@ function build(profilePath, cfg = {}) {
   const comps = prof.competencies.filter(c => !drop.includes(c.name));
   const unknown = [...weak, ...drop].filter(w => !prof.competencies.some(c => c.name === w));
   if (unknown.length) throw new Error("competencyWeak or competencyDrop names a competency the profile does not have: " + unknown.join(", "));
-  if (fs.existsSync(fig("stack")) || comps.length) {
+  const stack = cfg.competencyFigure !== false && fs.existsSync(fig("stack"));   // the hierarchy figure, unless the edition leaves it out
+  if (stack || comps.length) {
     ch.push(sec(T.comp, null, "CORE COMPETENCIES"));
-    if (fs.existsSync(fig("stack"))) ch.push(L.fimage(fig("stack"), { after: 80 }));
+    if (stack) ch.push(L.fimage(fig("stack"), { after: 80 }));
     [...comps.filter(c => !weak.includes(c.name)), ...comps.filter(c => weak.includes(c.name))]
       .forEach(c => ch.push(L.fbul(c.name, c.text + (c.evidence.length ? ` (${c.evidence.join(", ")})` : ""), { after: 50, weak: weak.includes(c.name) })));
   }

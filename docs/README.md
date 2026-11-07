@@ -202,6 +202,15 @@ before you rely on it: what it says you did is checked against your documents, a
   what you said.
 - **Cue cards to print**: one scene per card.
 
+**Your materials**, under the scripts, keeps what you prepared for this interview with other tools: explainer decks and their
+PDFs, study notes and company briefs, form answers, live-coding solutions and pictures (PDF, PowerPoint, Word, Markdown, HTML,
+text, Python, PNG and JPG, up to 50 MB each). Drop them on that part of the tab or choose them. Each file is kept as it came, and
+a name already there gets a number. A row opens on a preview: the pages of a PDF, a deck or a Word file, a note's headings, lists
+and code, a saved page that runs nothing, or code and text as written. A deck or a Word file shows its pages where LibreOffice can
+print them: with Docker, in the container, or with LibreOffice installed on your PC; elsewhere the row says to open the file.
+**Open the file**, **Save to the Desktop** (a copy checked byte for byte) and **Remove** (undo brings it back) sit above it. They
+stay on your PC, and nothing of them goes to the agent.
+
 From a checkout of the repository, `offerowl interview audit --job <workspace>/jobs/<job>` rates how well the scripts cover each
 posting line, and with `--consistency` (calls to the agent) compares each script with the resume and portfolio you submitted
 ([INTERVIEW.md](INTERVIEW.md)).

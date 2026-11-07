@@ -10,6 +10,10 @@ cover letter and an interview kit from them.
 
 ### Added
 
+- **Editions you bring in:** a resume you already wrote for a job, printed as written with the layout choices it was made with (the
+  plain look, the older footer, no hierarchy figure, no photo, bold skill names, the long role labels on the timeline); named general
+  editions with no posting, kept off the board and picked in Documents; your own document files (a PDF or a Word file) in place of a
+  typeset resume, cover letter or portfolio; and the files sent with an application kept as its submitted copies, byte for byte.
 - **Panel:** Make, where files or a folder dropped on the page (or a pasted path) start one run that reads them, keeps the facts, writes,
   translates, typesets, checks and copies the PDFs to the Desktop with nothing to click, and a posting given with them or later tailors the
   documents to it; the agent's panel (the account, the model, the day's requests, their time and tokens); the resume written from your facts,
@@ -31,6 +35,11 @@ cover letter and an interview kit from them.
   when none is read; answered from the facts that speak to each one, checked, edited in place, copied or saved as one text file, and
   answered by a run for the job.
 - **Your own rules:** a style pack added and chosen in the panel, used by every draft, rewrite, answer and check.
+- **Interview materials:** an application's Interview tab keeps what was prepared for it with other tools (explainer decks and
+  their PDFs, study notes, company briefs, form answers, live-coding solutions, pictures), dropped or chosen and kept byte for byte:
+  each listed with its kind, size and day, previewed (the pages of a PDF, a deck or a Word file, a note's headings, lists and code, a
+  saved page that runs nothing, code as written), opened, saved to the Desktop and read back, or removed with an undo. The render
+  image adds LibreOffice Impress, which prints the decks.
 - **Your own documents:** a profile can hold the resume text and the portfolio you already have. The text prints as it is (a general
   edition drafts only what is missing), an item or a section can belong to one language's edition, and a portfolio PDF the profile names
   is the deck, page for page, with its title and your name.

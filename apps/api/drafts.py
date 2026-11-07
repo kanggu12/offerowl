@@ -39,7 +39,10 @@ def files(job: str) -> list[str]:
 
 
 def load(tasks, job: str | None) -> tuple[dict | None, str | None]:
-    """(the draft this job draws, the job it belongs to): the job's own, else the general edition's, else (None, None)."""
+    """(the draft this job draws, the job it belongs to): the job's own, else the general edition's, else (None, None).
+    A job with its own edition (a resume the person wrote for it, brought in whole) draws none: it prints as written."""
+    if job and getattr(tasks, "own_dir", None) and tasks.own_dir(job) is not None:  # the person's own edition
+        return None, None
     for owner in ([job] if job and job != GENERAL else []) + [GENERAL]:  # its own first
         d = read_json(tasks.ws.job_dir(owner) / "draft.json", None)  # the file
         if isinstance(d, dict) and d.get("_draft"):  # a real draft

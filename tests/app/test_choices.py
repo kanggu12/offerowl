@@ -269,6 +269,141 @@ class DraftedScenesTests(Base):
         self.assertEqual(0, health.call_count + up.call_count)  # and nothing waited on a port with no kit to search
 
 
+class OwnEditionTests(Base):
+    """A resume the person already wrote for one job, brought in whole: that job's documents print it as written, with its
+    own headline, while the profile and the general edition stay as they were."""
+
+    def test_a_job_prints_the_resume_brought_in_for_it(self):
+        import json  # the edition, as a file would give it
+        from apps.api import documents  # the canvas's model
+        from apps.api.routes import Router  # the table the page and the tools call
+        a = self.make()  # the PC
+        a.add_example("ko")  # the fictional person, as the profile
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job
+        own = json.loads((ROOT / "examples" / "sample_ko.json").read_text(encoding="utf-8"))  # the same person's resume
+        own["summary"]["headline"] = "감마의 배포 플랫폼에 맞춘 머리 문장"  # written for this job
+        own["roles"][0]["projects"][0]["summary"] = "감마 지원판에만 있는 문장이다."  # and an item rewritten for it
+        status, body, _ = Router(a).handle("POST", "/api/v1/jobs/own", None, {"job": jid, "profile": own, "langs": ["ko"], "name": "감마판"})
+        self.assertEqual(200, status, body)  # brought in
+        words = lambda m: " ".join(s["text"] for s in m["sentences"].values())  # every sentence of a model
+        mine, general = documents.resume(a.tasks, "ko", "navy", jid), documents.resume(a.tasks, "ko", "navy", None)
+        self.assertIn("감마의 배포 플랫폼에 맞춘 머리 문장", words(mine))  # the job's own headline
+        self.assertIn("감마 지원판에만 있는 문장이다", words(mine))  # and its own item
+        self.assertNotIn("감마 지원판에만 있는 문장이다", words(general))  # the general edition is the profile's
+        self.assertNotIn("감마의 배포 플랫폼에 맞춘 머리 문장", words(general))
+        self.assertIn("결제 백엔드와 사내 배포 플랫폼을 설계하고 운영", words(general))  # the profile's own headline: the general edition is not empty
+        self.assertEqual(0, mine["counts"].get("unsupported", 0))  # the person's own words are their own evidence: nothing blocks the export
+        self.assertEqual(["ko"], next(j for j in a.jobs_view() if j["id"] == jid)["own"])  # the page knows
+        self.assertEqual(["needs_translation"], documents.resume(a.tasks, "en", "navy", jid)["missing"])  # no English brought in
+        self.assertEqual(a.facts.details().get("email"), a.tasks.facts_for(jid).details().get("email"))  # the person is the same
+
+
+class OwnFormTests(Base):
+    """The layout choices an own edition was made with (own/form.json) reach its job.json, the posting's order does not, and
+    only the keys the form reads are kept."""
+
+    def test_an_own_edition_keeps_its_choices_and_its_order(self):
+        import json  # the edition, as a file would give it
+        from apps.api.routes import Router  # the table the page and the tools call
+        a = self.make()  # the PC
+        a.add_example("ko")  # the fictional person, as the profile
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job
+        (a.ws.job_dir(jid) / "plan.json").write_text(json.dumps({"projectOrder": ["x-1"], "skillsFocus": ["Languages"]}), encoding="utf-8")  # a posting analysis
+        own = json.loads((ROOT / "examples" / "sample_ko.json").read_text(encoding="utf-8"))  # the same person's resume
+        form = {"ko": {"plain": True, "footerLabel": "경력기술서", "competencyFigure": False, "photo": False, "titleView": "full", "script": "x"}}
+        status, body, _ = Router(a).handle("POST", "/api/v1/jobs/own", None, {"job": jid, "profile": own, "langs": ["ko"], "name": "감마판", "form": form})
+        self.assertEqual(200, status, body)  # brought in
+        cfg = a.tasks.edition_cfg(jid, "ko", "navy")  # what the build writes to job.json
+        self.assertTrue(cfg["plain"])  # the plain look
+        self.assertEqual("경력기술서", cfg["footerLabel"])  # the older footer
+        self.assertIs(False, cfg["competencyFigure"])  # no hierarchy figure
+        self.assertEqual("full", cfg["titleView"])  # the long role labels on the timeline
+        self.assertNotIn("projectOrder", cfg)  # the posting's order is not the person's
+        self.assertNotIn("script", a.tasks.own_form(jid, "ko"))  # only what the form reads
+        self.assertIs(False, a.tasks.own_form(jid, "ko")["photo"])  # made without a photo
+        other = a.add_job({"company": "델타", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job drafted from the profile
+        (a.ws.job_dir(other) / "plan.json").write_text(json.dumps({"projectOrder": ["x-1"]}), encoding="utf-8")
+        self.assertEqual(["x-1"], a.tasks.edition_cfg(other, "ko", "navy")["projectOrder"])  # it takes the posting's order
+        self.assertEqual("own_lang", a.tasks.own_src(jid, "en"))  # no English brought in
+        stamp = a.tasks.own_stamp(jid)  # what the own edition is now
+        self.assertTrue(stamp)  # it has one
+        self.assertFalse(a.stale(jid, {"profile": "an older profile", "own": stamp}))  # the profile changing does not make it stale
+        self.assertTrue(a.stale(jid, {"profile": a.profile_hash(), "own": "an older own edition"}))  # its own edition changing does
+        self.assertFalse(a.stale(jid, {"profile": "an older profile"}))  # a build from before the stamp counts as current
+        self.assertEqual("", a.tasks.own_stamp(other))  # a job drafted from the profile has none
+
+
+class NamedEditionTests(Base):
+    """Named general editions: off the board, in the state's own list, picked like a job, and able to take an own edition."""
+
+    def test_a_named_edition_is_kept_apart_from_the_board(self):
+        import json  # the edition, as a file would give it
+        from apps.api.routes import Router  # the table the page and the tools call
+        a = self.make()  # the PC
+        a.add_example("ko")  # the fictional person
+        r = Router(a)  # the routes
+        status, body, _ = r.handle("POST", "/api/v1/editions", None, {"name": "헤드헌터용 플랫폼 엔지니어"})
+        self.assertEqual(200, status, body)  # made
+        eid = body["job"]  # its id
+        self.assertTrue(eid.startswith("-"))  # apart from any company's folder
+        self.assertEqual([], a.jobs_view())  # not on the board
+        st = a.state()  # what the page draws
+        self.assertEqual(["헤드헌터용 플랫폼 엔지니어"], [e["name"] for e in st["editions"]])  # in its own list
+        self.assertEqual(200, r.handle("POST", "/api/v1/jobs/select", None, {"job": eid})[0])  # picked in Documents
+        self.assertEqual(eid, a.state()["job"])  # and it stays in view
+        own = json.loads((ROOT / "examples" / "sample_ko.json").read_text(encoding="utf-8"))  # a resume for it
+        status, body, _ = r.handle("POST", "/api/v1/jobs/own", None, {"job": eid, "profile": own, "langs": ["ko"], "name": "헤드헌터용"})
+        self.assertEqual(200, status, body)  # a named edition takes an own edition
+        self.assertEqual(["ko"], a.state()["editions"][0]["own"])  # the page knows
+        self.assertEqual(400, r.handle("POST", "/api/v1/editions", None, {"name": "  "})[0])  # a name is needed
+        self.assertEqual(400, r.handle("POST", "/api/v1/jobs/own", None, {"job": appmod.GENERAL, "profile": own, "langs": ["ko"]})[0])  # the general edition is the profile itself
+
+
+class OwnFileTests(Base):
+    """A document the person made, kept for an edition as it is, and the files that went out with an application kept as its
+    submitted copies, byte for byte."""
+
+    PDF = b"%PDF-1.4\n% a fictional one-page file\n%%EOF\n"  # enough to pass the type check
+
+    def test_own_files_and_sent_copies(self):
+        import hashlib  # byte for byte
+        a = self.make()  # the PC
+        a.add_example("ko")  # the fictional person
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job
+        got = a.own_file(jid, "ko", "resume", "감마_이력서.pdf", self.PDF)  # the person's own resume
+        self.assertEqual("resume_ko.pdf", got["file"])  # one per kind and language
+        self.assertEqual(a.tasks.own_file(jid, "resume", "ko").read_bytes(), self.PDF)  # kept as it came
+        a.own_file(jid, "ko", "resume", "새판.docx", b"PK\x03\x04 a fictional zip")  # a Word file replaces it
+        self.assertEqual(".docx", a.tasks.own_file(jid, "resume", "ko").suffix)  # one per kind and language
+        with self.assertRaises(ValueError):  # a portfolio is a PDF
+            a.own_file(jid, "ko", "deck", "deck.docx", b"PK\x03\x04")
+        with self.assertRaises(ValueError):  # bytes that are not what the name says
+            a.own_file(jid, "ko", "cover", "letter.pdf", b"not a pdf")
+        with self.assertRaises(ValueError):  # three kinds only
+            a.own_file(jid, "ko", "photo", "x.pdf", self.PDF)
+        sent = a.sent_file(jid, "ko", "resume", "감마_낸판.pdf", self.PDF)  # what went out
+        a.sent_file(jid, "ko", "deck", "감마_포트폴리오.pdf", self.PDF + b" ")  # with its portfolio
+        st = a.ws.job(jid)  # the card
+        self.assertEqual("submitted", st["stage"])  # sent: it moved on
+        self.assertTrue(st["locked"]["brought"])  # kept as brought in
+        self.assertEqual({"resume.pdf", "deck.pdf"}, set(st["locked"]["files"]))  # one folder for the language
+        kept = a.ws.job_dir(jid) / "submitted" / sent["folder"] / "resume.pdf"
+        self.assertEqual(hashlib.sha256(self.PDF).hexdigest(), hashlib.sha256(kept.read_bytes()).hexdigest())  # byte for byte
+
+
+class EnglishAnswerTests(unittest.TestCase):
+    """An English answer is not held word by word against Korean facts: only its numbers and organisations are."""
+
+    def test_plain_english_words_pass_and_numbers_still_count(self):
+        from apps.api import answers as A  # the checks
+        q = {"text": "Why do you want to join us?", "limit": 200, "unit": "words"}  # an English question
+        facts = {"f1": "감마 · 플랫폼 개발: 결제 백엔드를 설계하고 운영했다"}  # a Korean fact
+        ok = A.problems(q, "I designed and ran a payment backend, and I would like to build the same care into your platform.", [], facts, {})
+        self.assertFalse([x for x in ok if x.startswith("unsupported")])  # ordinary words are not names
+        bad = A.problems(q, "I designed a payment backend that served 40 million users.", [], facts, {})
+        self.assertTrue([x for x in bad if x.startswith("unsupported")])  # a number the facts do not hold still stops it
+
+
 class GeneralInViewTests(Base):
     """The general edition, once picked in Documents, stays in view while jobs exist; a job that is gone gives way to the newest."""
 

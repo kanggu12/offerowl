@@ -13,7 +13,7 @@ import logging  # bugs go to the log
 import re  # paths
 import urllib.parse  # job ids in paths
 
-from . import documents, studio, tracker  # the canvas, the interview board, the tracker
+from . import documents, materials, studio, tracker  # the canvas, a job's own materials, the interview board, the tracker
 from .app import Api  # the API object
 from .tasks import LANGS, THEMES, desktop_dir, open_in_files  # options and the file manager
 
@@ -22,10 +22,21 @@ JSON = "application/json; charset=utf-8"  # most answers
 FILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/files/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|resume\.txt|deck\.pdf|cover\.pdf)$")  # an edition's files
 DECK = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/deck/(ko|en)$")  # a job's deck as it will print, for the canvas
 JOBPART = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)(?:/(fit|interview))?$")  # one job, its fit or its interview board
+MATERIAL = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/materials(?:/(m\d{1,6})(?:/(preview|pages/(\d{1,4})\.png))?)?$")  # a job's materials, one of them, its preview or a page picture of it
 
 
 class NotFound(Exception):
     """A path the API does not have (a KeyError from a bug must stay a 500)."""
+
+
+class FileAnswer(bytes):
+    """A file's bytes with headers of its own (web.py sends them): its name for a browser's Save as, and for a web page a
+    sandbox, so it runs nothing at the panel's address."""
+
+    def __new__(cls, data: bytes, headers: dict):
+        obj = super().__new__(cls, data)  # the bytes themselves, unchanged
+        obj.headers = dict(headers)  # what the answer adds
+        return obj
 
 
 def lang_of(v) -> str:
@@ -107,6 +118,23 @@ class Router:
             return 200, documents.cover(a.tasks, jid, lang_of(q.get("lang"))), JSON  # paragraphs and sentences
         if path == "/api/v1/jobs":  # every job
             return 200, {"jobs": a.jobs_view()}, JSON  # with fits and editions
+        m = MATERIAL.match(path)  # a job's own materials
+        if m:  # the list, one file, its preview or one of its page pictures
+            jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
+            if not m.group(2):  # the list
+                return 200, {"materials": materials.listing(a.ws, jid)}, JSON  # in the order they came
+            rec = materials.find(a.ws, jid, m.group(2))  # still on the list
+            if not rec:  # taken off, or never there
+                raise NotFound(path)  # 404
+            if m.group(3) == "preview":  # what the page shows of it
+                return 200, materials.preview(a.tasks, jid, rec), JSON  # pages, text, blocks, a frame or a picture
+            if m.group(4):  # one page picture of its preview
+                f = materials.page_file(a.ws, jid, rec, int(m.group(4)))  # only a page made from this very file
+                if not f:  # not made, or past its last page
+                    raise NotFound(path)  # 404
+                return 200, f.read_bytes(), "image/png"  # the picture
+            data, ctype, headers = materials.answer(a.ws, jid, rec)  # the file byte for byte, with its type and name
+            return 200, FileAnswer(data, headers), ctype  # web.py adds the headers
         m = DECK.match(path)  # the live deck
         if m:  # the job in view, or the general edition
             return 200, a.tasks.deck_live(a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2), theme_of(q.get("theme"))), JSON  # a page, or why there is none yet
@@ -243,6 +271,10 @@ class Router:
             if rec is None:  # that edition was never made
                 raise ValueError("not_built")  # nothing to freeze
             return {"locked": rec}  # the frozen files and their hashes
+        if path == "/api/v1/editions":  # a named general edition (no posting, off the board)
+            return {"job": a.add_edition(req)}  # its id: the other job routes take it
+        if path == "/api/v1/jobs/own":  # a resume the person already wrote for this job, brought in whole
+            return a.own_edition(req)  # how many facts it gave
         if path == "/api/v1/jobs/remove":  # off the board (undo brings it back)
             a.board({"job": a.need_job(req), "removed": True})  # through the board: one undo step
             return None  # the new state is the whole answer
@@ -264,6 +296,11 @@ class Router:
             return {"started": t.write_scripts(jid, lang_of(req.get("lang"))), "task": f"scripts:{jid}"}  # the task's key
         if path == "/api/v1/interview/start":  # serve the kit's search view
             return {"started": t.start_interview(a.need_job(req))}  # False when it could not start
+        if path == "/api/v1/jobs/materials/remove":  # a job's material off its list (its file stays, and undo brings it back)
+            materials.remove(a.ws, a.need_job(req), str(req.get("id") or ""))  # one undo step
+            return None  # the new state is the whole answer
+        if path == "/api/v1/jobs/materials/export":  # a copy of a job's material on the Desktop, byte for byte
+            return {"exported": materials.export(a.ws, a.need_job(req), str(req.get("id") or ""))}  # the name written, for the page's message
         if path == "/api/v1/translate":  # the English profile for English editions
             return {"started": t.translate(a.job_in(req))}  # False when one already runs; the job's draft decides how much is asked
         if path == "/api/v1/engine/setup":  # install the typesetting libraries

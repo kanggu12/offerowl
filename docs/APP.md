@@ -49,8 +49,9 @@ Options of `apps/panel/server.py`:
     `locks.json` (locked sentences).
   - `jobs/<job>/` holds `posting.md`, `plan.json` (the posting analysis), `status.json` (the card, its dates and its
     reminders), `resume/<lang>/` (the last edition: PDFs, DOCX, pages, checks, and `cover/` with the letter's draft),
-    `interview/` (the kit: `kit.json`, the resume's text, the scene files) and `submitted/<time>/`: exact copies and
-    `hashes.json`, written by "Lock when submitted".
+    `interview/` (the kit: `kit.json`, the resume's text, the scene files), `materials/` (the files brought in for its
+    interview, `index.json` with each one's name, kind, size, day and SHA-256, `removed.json`, and `.preview/` with page
+    pictures, which a backup leaves out) and `submitted/<time>/`: exact copies and `hashes.json`, written by "Lock when submitted".
   - `out/interview/<job>/` holds the kit's question map, the questions the agent expects and its draft scripts, which join the search view at once.
   - `.history/` holds the undo steps (50 at most).
 - `logs/`. Each log is capped with one older file kept: `panel.log` (2 MB), `app.log` (2 MB) and
@@ -142,7 +143,10 @@ scrolls away with the page, the inspector opens as a sheet from below, and the p
   without a PDF: the deck's own page in a frame that runs no script, made again when the profile, the draft or the colours change.
   "Typeset PDF" shows the PDF's own pages once "Make PDFs" made them.
 - With no job in view, "Make PDFs" makes a general edition: the same build, kept in the folder `jobs/-general/`, which is no job on
-  the board.
+  the board. Named general editions (one for headhunters, one per target role) sit beside it under General editions in the bar's
+  picker, and never on the board.
+- An edition you brought in says so beside its actions: "As you wrote it" for a resume you wrote and brought in, which prints as
+  written and offers no writing; "Your own file" for a document file you made, which shows its own pages and is exported as it is.
 - With a job in view the resume follows its plan: the skill groups the job needs lead, its strengths step back and
   its projects come in its order.
 
@@ -197,6 +201,17 @@ every dated step.
 - "Add scenes you wrote" takes scene files in the kit's markdown into the job's kit folder (`POST /api/v1/interview/scenes`):
   a file with no scene is refused, a name already there gets a number, and files named `deep…`, `terms…` or `notes…` keep
   those roles in kit.json.
+- **Your materials** (`apps/api/materials.py`), under the scripts: files prepared for the job with other tools, kept byte for
+  byte with their SHA-256: PDF, PowerPoint, Word, Markdown, HTML, text, Python, PNG and JPG, 50 MB each at most; any other kind is
+  refused with `material_kind`. Drop them on the part (a folder is walked) or choose them. A name loses the characters a disk
+  refuses, and a name already there gets a number. A row (name, kind, size, the day it came) opens on its preview: the page
+  pictures of a PDF (the first 60 pages), and of a deck or a Word file once LibreOffice has printed it; a note as headings,
+  paragraphs, lists, tables and code, every word set as text; a saved page in a frame with a sandbox and its scripts taken out;
+  code and text as written, in their encoding. LibreOffice runs where the typesetting runs: in the render container, inside the
+  app image, or the PC's own under the browser renderer. Where there is none, the row says so. **Open the file** answers it
+  with its type and name, a web page with a sandbox policy; **Save to the Desktop** copies it under its own name and reads it
+  back against its hash; **Remove** takes it off the list in one undo step, and the file stays in the folder. Nothing of them
+  goes to the agent, and the interview kit does not read them.
 
 ### Progress, the board and the timeline
 
@@ -278,6 +293,11 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
 - `test_autopilot.py`: a folder and a posting give every document; a posting alone tailors what is kept; a posting sent
   during a run follows it; the name and contact from the files, and a name the person typed stays; one edition's PDFs again;
   a folder with nothing readable, no agent, and a stop; Windows paths and the WSL Desktop.
+- `test_materials.py`: a job's materials brought in as the page sends them, listed with the job, handed back byte for byte,
+  refused by kind, size and job, kept under safe names with a number for a twin, removed and brought back by undo (a file added
+  after the removal stays), copied to the Desktop and read back, left out of a backup's pictures, and previewed by kind; a deck
+  and a Word file are printed in the render container where its image is built (skipped elsewhere), and the converter's command
+  is checked without Docker.
 - `test_panel.py`, with the agent off or the stand-in, and no model: the onboarding record; the resume model and its schema;
   the evidence of a sentence (file and quote); an edit with a number the evidence does not hold (marked, export
   refused, undone); locks and the history; a job's fit and its schema; tailoring (resume done, cover letter needs the
@@ -288,7 +308,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
 - `walk.py` drives Chromium. It times the first look (the make view, then the example person's resume), then measures
   every state (Make with the example, the resume, a selected sentence, an edit and an
   unsupported sentence, the profile, a fact being edited and one being typed in, the job form, the fit, the tailored job, the resume for
-  the job, the cover letter without an agent, the typeset view without a PDF, the interview board and its scripts,
+  the job, the cover letter without an agent, the typeset view without a PDF, the interview board and its scripts, the job's materials with a note open,
   the tracker's board and timeline, each inspector tab, the menu, the agent on through the stand-in, the agent's panel, and a
   whole run from a dropped file: Make while it runs and when it is done) at 2560x1440,
   1440x900 and 390x844, light and dark, Korean and English, with `tests/app/audit.js`:

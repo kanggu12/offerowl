@@ -24,6 +24,8 @@ SID = re.compile(r"^[a-z][a-z0-9_.]{0,80}$")  # a sentence id as the model write
 def profile_for(tasks, lang: str, job: str | None = None) -> tuple[dict | None, bool]:
     """(the profile to draw in this language, whether it is an agent's translation). (None, False) when the
     English edition needs a translation that was never made from this profile, or a partial one this job's draft does not complete."""
+    if tasks.own_dir(job) is not None:  # the job's own edition: its words as the person wrote them, in its languages
+        return (tasks.facts_for(job).profile(), False) if lang in tasks.own_langs(job) else (None, False)
     if lang == "en" and tasks.profile_lang() == "ko":  # a Korean profile drawn in English
         p = tasks.english_for(job)  # the translation of this very profile
         return (read_json(p, None), True) if p else (None, False)  # none yet: the page offers to translate
@@ -32,7 +34,7 @@ def profile_for(tasks, lang: str, job: str | None = None) -> tuple[dict | None, 
 
 def drawn(tasks, prof: dict, lang: str, job: str | None) -> dict:
     """What the resume model draws from for this job: the profile, the evidence map, the locks and the draft in force."""
-    facts = tasks.facts  # the fact files
+    facts = tasks.facts_for(job)  # the fact files: the job's own edition's when it has one
     d, owner = D.load(tasks, job)  # the job's draft, else the general edition's
     if not d or lang not in ((d.get("_draft") or {}).get("langs") or []):  # no draft in this language
         return {"prof": prof, "evmap": facts.evidence(), "locks": facts.locks(), "draft": None, "owner": None, "live": None}  # the facts as they are
@@ -61,7 +63,7 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
     """The resume model for the canvas (resume.schema.json), or {"kind": "resume", "missing": [...]} when it cannot be
     drawn yet: no facts kept, or the English profile missing."""
     from .facts import problems  # what stops a resume
-    facts = tasks.facts  # the fact files
+    facts = tasks.facts_for(job)  # the fact files: the job's own edition's when it has one
     prof, translated = profile_for(tasks, lang, job)  # the profile to draw
     if prof is None:  # the English edition without its translation
         return {"kind": "resume", "lang": lang, "theme": theme, "missing": ["needs_translation"], "blocks": [], "sentences": {}}  # the page offers the fix
@@ -80,7 +82,7 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
 
 def model(tasks, lang: str = "ko", job: str | None = None) -> E.Resume:
     """The resume model object itself (for edits and regeneration, which need its evidence lookups)."""
-    facts = tasks.facts  # the fact files
+    facts = tasks.facts_for(job)  # the fact files: the job's own edition's when it has one
     prof, translated = profile_for(tasks, lang, job)  # the profile in that language
     if prof is None:  # nothing to edit in that language yet
         raise ValueError("needs_translation")  # the page offers to translate
@@ -97,7 +99,8 @@ def edit_sentence(tasks, sid: str, text: str, lang: str = "ko", job: str | None 
     edition is made from the Korean one)."""
     if not SID.match(sid or "") or not isinstance(text, str) or not text.strip():  # a made-up id or no words
         raise ValueError("sentence")  # refused
-    facts, ws = tasks.facts, tasks.ws  # the fact files and the workspace
+    facts = tasks.facts_for(job)  # the fact files: the job's own edition's when it has one
+    ws = facts.ws  # where its undo steps are kept
     R = model(tasks, lang, job)  # the sentences as they are now
     if sid not in R.sent:  # not a sentence of this resume (a stale page)
         raise ValueError("sentence")  # refused
@@ -141,7 +144,7 @@ def edit_sentence(tasks, sid: str, text: str, lang: str = "ko", job: str | None 
                 facts.set_edit(cid, {field: E.replaced(old, n, text) if old else text})  # the paragraph with the sentence replaced
             facts.set_status(cid, "accepted")  # an edited fact is kept
         facts.rebuild()  # the profile follows
-    R2 = model(tasks, lang)  # the sentences now
+    R2 = model(tasks, lang, job)  # the sentences now
     return R2.sent.get(sid) or {}  # the new record (its state says whether the evidence still covers it)
 
 
@@ -160,8 +163,9 @@ def lock_sentence(tasks, sid: str, locked: bool, lang: str = "ko", job: str | No
                 mine.pop(sid, None)  # gone
             write_json(tasks.ws.job_dir(owner) / "draft.json", d)  # saved with the job
         return  # the facts' locks are another list
-    with tasks.ws.change({"code": "undo_lock_sentence" if locked else "undo_unlock_sentence", "title": R.sent[sid]["text"][:60]}, FACT_FILES):  # one undo step
-        tasks.facts.set_lock(sid, R.sent[sid]["text"] if locked else None)  # kept with its words, or forgotten
+    facts = tasks.facts_for(job)  # the job's own edition's, or the profile's
+    with facts.ws.change({"code": "undo_lock_sentence" if locked else "undo_unlock_sentence", "title": R.sent[sid]["text"][:60]}, FACT_FILES):  # one undo step
+        facts.set_lock(sid, R.sent[sid]["text"] if locked else None)  # kept with its words, or forgotten
 
 
 def resume_text(tasks, lang: str = "ko", job: str | None = None) -> str:
@@ -192,7 +196,7 @@ def cover(tasks, job: str, lang: str = "ko") -> dict:
     if not isinstance(doc, dict):  # never drafted
         return {"kind": "cover", "state": "none", "lang": lang}  # the page offers to tailor
     import cover as C  # src/cover.py: the evidence units the sentences cite
-    prof = read_json(tasks.build_dir(job, lang) / "profile.json", {}) or tasks.facts.profile()  # the profile it was drafted from
+    prof = read_json(tasks.build_dir(job, lang) / "profile.json", {}) or tasks.facts_for(job).profile()  # the profile it was drafted from
     U = C.units_of(prof, lang)  # its evidence units
     paras = []  # for the canvas
     unsupported = 0  # sentences without evidence

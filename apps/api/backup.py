@@ -27,10 +27,12 @@ PASSING = re.compile(r"\.\d+\.\d+\.tmp$")  # a write in progress (workspace.tmp_
 
 def _kept(rel: Path) -> bool:
     """Is this file of the workspace part of a backup? Not the undo steps, which hold whole files under names they choose, not a
-    job's working folder, and not a write in progress."""
+    job's working folder, not the page pictures of its materials (made again when they are looked at), and not a write in progress."""
     parts = rel.parts  # its folders and name
     if parts[0] == ".history" or (parts[0] == "jobs" and len(parts) > 2 and parts[2] == "live"):  # undo steps, and jobs/<job>/live
         return False  # nothing to keep
+    if parts[0] == "jobs" and len(parts) > 4 and parts[2:4] == ("materials", ".preview"):  # jobs/<job>/materials/.preview: the files themselves are kept
+        return False  # pictures of what the backup holds anyway
     return not PASSING.search(rel.name)  # a person's own notes.tmp stays
 
 

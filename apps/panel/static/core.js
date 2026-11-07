@@ -187,8 +187,9 @@ const ISSUE = { number: "a number the evidence does not have: {w}", number_word:
   claim: "it says {w}, the evidence says {said}", other: "something the evidence does not say: {w}" };
 const GENERAL = "-general";                                                         // the edition with no job (apps/api/app.py has the same name)
 const job = () => (S.jobs || []).find((j) => j.id === S.job) || null;               // the job in view (none while the general edition is)
-const jobId = () => (job() ? S.job : undefined);                                    // the job a request names: none for the general edition
-const edition = () => job() || S.general || null;                                   // what PDFs are made for: the job in view, else the general edition
+const named = () => (S.editions || []).find((e) => e.id === S.job) || null;       // the named general edition in view, if one is
+const jobId = () => (job() || named() ? S.job : undefined);                         // the job or named edition a request names: none for the general edition
+const edition = () => job() || named() || S.general || null;                        // what PDFs are made for: the job in view, a named edition, else the general edition
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
 const docLang = () => UI.docLang || S.profile_lang || "ko";                         // the document's language
 const rev = () => [S.history, S.undo && S.undo.code, (S.facts || {}).counts && JSON.stringify(S.facts.counts),  // what changes when the profile changes
@@ -202,6 +203,8 @@ function errorInfo(code, ctx = {}) {                                            
     agent_stopped: { msg: t("The agent stopped part way."), fix: t("Try again"), go: ctx.retry },
     needs_draft: { msg: t("The slides use the resume's sentences. Write the resume first."), fix: t("Write the resume"), go: () => { const ed = edition(); if (ed) writeResume(ed.id); } },
     needs_translation: { msg: t("The English edition needs your profile in English."), fix: t("Translate with the agent"), sent: t("Translating sends the words of your profile that a draft does not hold to the agent."), go: () => act("/api/v1/translate", { job: jobId() }) },
+    own_lang: { msg: t("The resume you brought in for this one has no edition in this language."), fix: null },   // an own edition, in its languages only
+    own_file_type: { msg: t("Bring in a PDF or a Word file for a resume or a cover letter, and a PDF for a portfolio."), fix: null },   // what an own file may be
     name_missing: { msg: t("Your name is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     email_missing: { msg: t("Your email address is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     no_roles: { msg: t("Keep at least one job you held."), fix: t("Open your profile"), go: () => go("profile") },
@@ -227,7 +230,8 @@ function errorText(e) {                                                         
     style: t("That file is not a rules file."), photo: t("Use a JPEG or PNG photo."), answers_need_attention: t("An answer still needs your fix. Its problems are under it."),
     questions: t("Write the question first."), no_questions: t("No question was found in it. Paste the form's questions as they appear."), question: t("That question changed. Open the job again."),
     checks_failed: t("These documents did not pass their checks, so they stay here. The inspector's Problems tab says what to fix."),
-    changed: t("The PDFs changed after they were checked. Make the PDFs again."), copy_unreadable: t("The copy on the Desktop did not read back, so it was taken away. Try again.") };
+    changed: t("The PDFs changed after they were checked. Make the PDFs again."), copy_unreadable: t("The copy on the Desktop did not read back, so it was taken away. Try again."),
+    material_changed: t("This file changed after you added it, so no copy was made."), material: t("That file is no longer in the list. Open the job again.") };
   return words[what] || errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;  // a known refusal, else the general words
 }
 

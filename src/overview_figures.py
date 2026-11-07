@@ -104,9 +104,11 @@ def span(x):
     return a, b + 1 / 12  # through the last month
 
 
-def load_profile(path, lang):
-    """The normalized profile from src/profile_loader.js (the one loader every document uses)"""
-    r = subprocess.run(["node", str(ROOT / "src" / "profile_loader.js"), str(path), lang], capture_output=True, text=True, encoding="utf-8", errors="replace")
+def load_profile(path, lang, job=None):
+    """The normalized profile from src/profile_loader.js (the one loader every document uses), read with the edition's
+    choices (job.json: a role's long title on the timeline, titleView) when one is given"""
+    r = subprocess.run(["node", str(ROOT / "src" / "profile_loader.js"), str(path), lang, *([str(job)] if job else [])],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:  # a profile the loader rejects stops the figures with its reason
         raise SystemExit("profile: " + (r.stderr.strip().splitlines() or ["unreadable"])[-1])
     return json.loads(r.stdout)
@@ -142,8 +144,9 @@ def label_w(d, t, z):
     return d.textlength(ps[0], font=font(z, True)) + sum(d.textlength(q, font=font(z)) for q in ps[1:]) + (len(ps) - 1) * z * 0.5 * S
 
 
-def put_label(d, x, y_top, t, sub, ink, sub_ink, z=12, zs=9.5, anchor="left"):
-    """Draw a label line and its optional sub line from y_top (document px); anchor 'right' ends both lines at x"""
+def put_label(d, x, y_top, t, sub, ink, sub_ink, z=12, zs=9.5, anchor="left", gap=None):
+    """Draw a label line and its optional sub line from y_top (document px); anchor 'right' ends both lines at x. gap is
+    how far below the label's top the sub line starts (default z + 1.5)"""
     lw = label_w(d, t, z)
     lx = x - lw if anchor == "right" else x
     for k, q in enumerate(parts(t)):  # bold head, regular rest
@@ -153,7 +156,7 @@ def put_label(d, x, y_top, t, sub, ink, sub_ink, z=12, zs=9.5, anchor="left"):
     if sub:
         fs = font(zs)
         sx = x - d.textlength(sub, font=fs) if anchor == "right" else x
-        d.text((sx, (y_top + z + 1.5) * S), sub, fill=sub_ink, font=fs)
+        d.text((sx, (y_top + (z + 1.5 if gap is None else gap)) * S), sub, fill=sub_ink, font=fs)
 
 
 def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
@@ -184,7 +187,10 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
     if not roles and not edus:
         return None
     allsp = [sp for _, sp in roles + edus + svc]
-    t0, t1 = math.floor(min(a for a, _ in allsp)), max(b for _, b in allsp) + 0.25  # whole first year, a little room at the end
+    last = max(b for _, b in allsp)  # the latest end on the axis
+    # whole first year; the axis runs to late in the last year (its tick label and a label above the last bar fit), or a
+    # little past the latest end when that is later in the year
+    t0, t1 = math.floor(min(a for a, _ in allsp)), (math.floor(last) + 0.9 if last <= math.floor(last) + 0.8 else last + 0.1)
 
     # Axis break: squeeze an education-only lead-in before the first role behind a double wave (the study
     # years are squeezed so they do not dwarf the career). summary.timeline.break sets the year; otherwise it is found when the
@@ -316,7 +322,7 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
                 dark = sum(color) < 450
                 ink = "white" if dark and not fade else navy
                 sub_ink = ink  # the sub line takes the label's color
-                z, zs = (12, 9.5) if key != "svc" else (11, 9)
+                z, zs = 12, 9.5  # one size for every row's label, the service bar's too
                 if key == "svc":
                     sub = ""
                 room = (W - R - tx) if fade else (x1 - tx)  # a fading bar may carry its label past its end
@@ -328,11 +334,9 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
                     continue
                 if key == "career" and id(it) in above:  # above the bar, aligned to its start, or to its end near the right edge
                     tw = max(label_w(d, label, z), d.textlength(sub, font=font(zs)) if sub else 0)
-                    ytop = yy - (z + 1.5 + zs + 2) - 2 if sub else yy - z - 3
-                    if x0 + tw > W - R:
-                        put_label(d, x1, ytop, label, sub, navy, GREY, z, zs, anchor="right")
-                    else:
-                        put_label(d, x0, ytop, label, sub, navy, GREY, z, zs)
+                    ytop = yy - 26 if sub else yy - z - 3  # two lines sit a little tighter above a bar than inside one
+                    # both lines start at one x: the bar's start, or as far left as keeps the wider line inside the right edge
+                    put_label(d, min(x0, W - R - tw), ytop, label, sub, navy, GREY, z, zs, gap=11.5 if sub else None)
                     continue
                 # Beside the bar: right free space, then left free space (labels above would hit the row above)
                 short = it.get("chartShort") if key == "edu" else ""
@@ -437,7 +441,8 @@ def main() -> int:
         print(__doc__)
         return 1
     out, lang = sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else "ko")
-    prof = load_profile(sys.argv[1], lang)
+    job = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else None  # the edition's job.json, when the build passes it
+    prof = load_profile(sys.argv[1], lang, job)
     navy = theme_navy()
     suffix = "_en" if lang == "en" else ""
     for kind, fn in (("timeline", timeline), ("stack", stack)):

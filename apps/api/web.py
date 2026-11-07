@@ -17,6 +17,7 @@ import os  # OFFEROWL_ALLOWED_HOSTS
 import time  # the date in a backup's name
 import urllib.parse  # paths and queries
 
+from . import materials  # a job's own materials, sent as files
 from .routes import JSON, Router, dumps  # the API's table
 
 MAX_JSON = 2_000_000  # bytes of a JSON request
@@ -63,6 +64,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", CSP)  # nothing loads from elsewhere
         if name:  # a file to save (the calendar file)
             self.send_header("Content-Disposition", f"attachment; filename=\"{name}\"")  # saved, not shown
+        for k, v in (getattr(body, "headers", None) or {}).items():  # a file's own headers (routes.FileAnswer): its name, and a sandbox for a web page
+            self.send_header(k, v)  # a second policy adds to the first: both apply
         self.end_headers()  # the body follows
         if self.command != "HEAD":  # a HEAD request gets the headers only
             self.wfile.write(data)  # the answer itself
@@ -140,6 +143,12 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
                 return self.scenes()  # the same checks
             if path == "/api/v1/jobs/questions/file":  # a screenshot, a PDF or a saved page of the form, its questions read from it
                 return self.question_file()  # the same checks
+            if path == "/api/v1/jobs/own-file":  # a document the person made for an edition, kept as it is
+                return self.job_file("own_file")  # the same checks
+            if path == "/api/v1/jobs/sent-file":  # a file that went out with an application, kept as its submitted copy
+                return self.job_file("sent_file")  # the same checks
+            if path == "/api/v1/jobs/materials":  # a deck, notes or a brief for a job's materials, sent the same way
+                return self.job_material()  # the same checks
             req = self.read_json()  # every other write is JSON
         except PermissionError as exc:  # origin, type or size refused
             return self.send(403, {"error": str(exc)})  # names the check that refused
@@ -216,6 +225,33 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         except ValueError as exc:  # no question in it, or no such job
             return self.send(400, {"error": str(exc)})  # the page says which
         return self.send(200, {"ok": True, "added": got})  # the page draws them
+
+    def job_file(self, action: str) -> None:
+        """A file for one edition of a job (or a named edition): the job, the language and the kind of document are in the
+        query. action is the App method that keeps it (own_file: it stands for the typeset one; sent_file: a submitted copy)."""
+        data = self.file_body(MAX_UPLOAD)  # with every check
+        if data is None:  # refused, and answered
+            return  # nothing more
+        name = urllib.parse.unquote(self.headers["X-File-Name"])[:200]  # the file's own name, for its type
+        q = self.query()  # job, lang, kind
+        try:
+            got = getattr(self.router.api, action)(str(q.get("job") or ""), str(q.get("lang") or ""), str(q.get("kind") or ""), name, data)
+        except ValueError as exc:  # no such job, a kind or a type it does not take
+            return self.send(400, {"error": str(exc)})  # the page says which
+        return self.send(200, {"ok": True, **got})  # what was kept
+
+    def job_material(self) -> None:
+        """One file for a job's own materials (a deck, notes, a brief, an answer, a solution), kept byte for byte; the job is
+        in the query. A kind a job does not keep is refused with material_kind, a file over 50 MB with too_large."""
+        data = self.file_body(materials.MAX_BYTES)  # with every check, under the materials' own cap
+        if data is None:  # refused, and answered
+            return  # nothing more
+        name = urllib.parse.unquote(self.headers["X-File-Name"])  # the file's own name, whole: its extension is its kind (materials.add shortens it)
+        try:
+            rec = materials.add(self.router.api.ws, str(self.query().get("job") or ""), name, data)  # the job named in the query
+        except ValueError as exc:  # a kind not kept, no such job
+            return self.send(400, {"error": str(exc)})  # the page says which
+        return self.send(200, {"ok": True, "material": rec})  # the page draws it in the list
 
     def restore(self) -> None:
         """A backup in the workspace's place. The workspace as it was stays beside it, and its folder is named in the answer."""

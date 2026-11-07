@@ -4,7 +4,7 @@ The layout is described in docs/ARCHITECTURE.md ("Your workspace"):
 
     profile/      profile.json (built from the confirmed facts), base.json (an imported profile), details.json
     sources/      the material added, materials.json, candidates.json, review.json, edits.json
-    jobs/<job>/   posting.md, plan.json, status.json, resume/, cover/, interview/, submitted/
+    jobs/<job>/   posting.md, plan.json, status.json, resume/, cover/, interview/, submitted/, materials/ (materials.py)
     .history/     undo snapshots, newest last
 
 Every change goes through Workspace.change(), which keeps the files it touches as they were, so one undo puts them
@@ -251,14 +251,33 @@ class Workspace:
 
     # ---------------------------------------------------------------- jobs
 
-    def jobs(self, removed: bool = False) -> list[dict]:
-        """Every job's status, oldest first (the board's order). Removed jobs are left out unless asked for."""
+    def jobs(self, removed: bool = False, kind: str = "job") -> list[dict]:
+        """Every job's status, oldest first (the board's order). Removed jobs are left out unless asked for. kind "edition"
+        lists the named general editions instead (no posting, never on the board)."""
         out = []  # status records
         for d in sorted(self.path("jobs").iterdir()) if self.path("jobs").is_dir() else []:  # each job folder
             st = read_json(d / "status.json", None)  # its status
-            if isinstance(st, dict) and (removed or not st.get("removed")):  # a real, visible job
+            if isinstance(st, dict) and (removed or not st.get("removed")) and (st.get("kind") or "job") == kind:  # a real, visible one of that kind
                 out.append(st)
         return sorted(out, key=lambda s: (s.get("created") or "", s.get("seq") or 0))  # oldest first
+
+    @staticmethod
+    def sniff_ok(ext: str, data: bytes) -> bool:
+        """Do the first bytes match the type the name gives: a PDF starts with %PDF, a Word file or slides are a zip."""
+        return data.startswith(b"%PDF") if ext == ".pdf" else data.startswith(b"PK\x03\x04") if ext in (".docx", ".pptx") else False
+
+    def editions(self) -> list[dict]:
+        """The named general editions, oldest first: editions with no posting, kept like a job's but off the board."""
+        return self.jobs(kind="edition")
+
+    def new_edition_id(self, name: str) -> str:
+        """A new folder name for a named edition: a dash, then the name (no company name starts with one), made unique."""
+        base = ("-" + slug(name or "edition"))[:40]  # readable name, apart from every job's
+        taken = {d.name for d in self.path("jobs").iterdir()} if self.path("jobs").is_dir() else set()  # existing folders
+        jid, n = base, 2  # first try the plain name
+        while jid in taken or jid == "-general":  # already used, or the general edition's own folder
+            jid, n = f"{base}-{n}"[:40], n + 1  # add a counter
+        return jid
 
     def new_job_id(self, company: str, role: str) -> str:
         """A new folder name for a job: the company (else the role), made unique with -2, -3 ..."""

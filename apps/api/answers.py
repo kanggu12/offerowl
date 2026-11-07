@@ -126,7 +126,9 @@ def problems(q: dict, answer: str, cites: list[str], facts: dict, style: dict) -
     elif n < q["limit"] * SHORT:  # far under it
         out.append(f"too_short:{n}/{q['limit']}")
     evidence = "\n".join(facts[c] for c in cites if c in facts) or "\n".join(facts.values())  # what it may say
-    out += [f"unsupported:{x}" for x in F.unsupported(answer, evidence)]  # a number, name or tool the facts do not hold
+    # a number, name or tool the facts do not hold; in an English answer every word is Latin, so its words are not each held
+    # against the facts (as for a translated sentence, apps/api/evidence.py): its numbers and organisations still are
+    out += [f"unsupported:{x}" for x in F.unsupported(answer, evidence, check_latin=lang_of(q["text"]) == "ko")]
     out += [f"style:{x}" for x in draft.style_issues(answer, style)]  # banned characters and patterns
     return out
 

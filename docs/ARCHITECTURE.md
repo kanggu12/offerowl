@@ -113,7 +113,7 @@ wherever `OFFEROWL_DATA_DIR` points):
 |:---|:---|
 | `workspace/profile/` | `profile.json` built from the confirmed facts, `evidence.json` (which facts each part rests on), your own details |
 | `workspace/sources/` | The files you added, the fact candidates, what you kept or dropped, your edits and locked sentences |
-| `workspace/jobs/<job>/` | `posting.md`, the plan, the resume draft, the card and its reminders, each edition's PDFs and checks, the interview kit, and frozen copies with hashes when you submit |
+| `workspace/jobs/<job>/` | `posting.md`, the plan, the resume draft, the card and its reminders, each edition's PDFs and checks, the interview kit, the materials you brought in for its interview (`materials/`, each file as it came, with its hash in `index.json`), and frozen copies with hashes when you submit |
 | `workspace/out/interview/<job>/` | The question map, the drafted scripts and the practice sessions |
 | `workspace/.history/` | The last 50 undo steps |
 | `logs/` | Each log capped in size, with one older file kept |
@@ -132,6 +132,7 @@ The command line can call the same table in its own process. The code is in `app
 | `app.py` | The API object: settings, workspace, facts, the agent card, the tasks, and every action |
 | `documents.py`, `evidence.py` | The canvas's documents, and the resume model with the evidence of each sentence |
 | `fit.py`, `tracker.py`, `studio.py`, `postings.py` | The fit to a posting, the tracker, the interview board, and a posting from a link |
+| `materials.py` | A job's own materials: kept byte for byte, listed, previewed by kind (LibreOffice prints a deck or a Word file where the typesetting runs), copied to the Desktop and removed with an undo |
 | `workspace.py`, `facts.py`, `tasks.py`, `agent.py`, `standin.py` | Files and undo, facts and the profile, long tasks, the agent card, and the stand-in agent for tests |
 
 The data model is JSON Schema in `core/schema/`: the profile, the job (its card, its plan and its fit) and each
@@ -153,7 +154,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 
 ### Answers
 
-- A read answers with JSON, except the files: PDFs, page pictures and the calendar file.
+- A read answers with JSON, except the files: PDFs, page pictures, a job's materials and the calendar file.
 - A write answers `{"ok": true, ...}` with the new state of everything under `"state"`, so the panel redraws from one
   answer. Add `?state=0` to leave the state out. The in-process client leaves it out unless asked.
 - A refusal answers `{"error": "bad_request", "what": "<check>"}` with status 400. `what` names the rule:
@@ -172,6 +173,8 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 - A file upload needs `Content-Type: application/octet-stream` and an `X-File-Name` header. A browser must ask first
   (a CORS preflight) before it can send that, and the server never says yes.
 - Job ids, sentence ids and file names are checked against fixed patterns before they touch the disk.
+- A job's material that is a web page is answered with a `sandbox` policy beside the panel's own, so opening it runs nothing at
+  the panel's address; its preview is a frame with a sandbox and its scripts taken out.
 - A link is fetched only when it is http or https and every address of its name is on the public internet. The time is
   limited, the size is capped, and only the page's text is kept.
 
@@ -193,6 +196,10 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/workspace/backup` | The whole workspace as one zip file to save |
 | `/api/v1/jobs/<job>/deck/<lang>?theme=` | The deck as it will print, for the canvas's frame: `{html, slides}`, or `{missing}` when it cannot be drawn yet. The page holds its pictures and runs no script. Nothing stays in the engine's folder |
 | `/api/v1/jobs/<job>/files/<lang>/<name>` | A typeset edition's file: `resume.pdf`, `deck.pdf`, `cover.pdf`, `preview/r-1.png` (resume), `preview/d-1.png` (deck), `preview/c-1.png` (cover letter). The earlier `/doc/<job>/<lang>/<name>` still answers |
+| `/api/v1/jobs/<job>/materials` | `{materials: [{id, title, name, kind, size, added, sha256}]}`: the job's own materials in the order they came (each job in `state.jobs` carries the same list) |
+| `/api/v1/jobs/<job>/materials/<id>` | The file byte for byte, with its type (a text file with its character set) and its own name in `Content-Disposition`; a web page with a `sandbox` policy too. 404 once it is removed |
+| `/api/v1/jobs/<job>/materials/<id>/preview` | What the panel shows of it: `{view: "pages", pages, of, more, wide}` (PDF, PowerPoint, Word; the first 60 pages), `{view: "blocks", blocks, cut}` (Markdown), `{view: "text", text, cut}` (text, Python), `{view: "frame", html}` (HTML, scripts taken out) or `{view: "image"}` (PNG, JPG); `{missing: no_tools \| unreadable \| too_large}` when it cannot be shown here. Pages are drawn once and kept |
+| `/api/v1/jobs/<job>/materials/<id>/pages/<n>.png` | One page picture of that preview |
 | `/api/v1/tracker` | `{stages, jobs, timeline, due}`: the board's columns, every card, every dated step in order, and the reminders due now |
 | `/api/v1/reminders/due` | The reminders that are due and not done (the desktop app can ask this to show them) |
 | `/api/v1/reminders.ics` | Every open reminder as an iCalendar file |
@@ -212,6 +219,9 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/questions/edit` | `{job, id, answer}` | The person's own words for one answer, checked as a drafted one is |
 | `/api/v1/jobs/questions/export` | `{job}` | The questions and answers as one text file on the Desktop; refused (`answers_need_attention`) while one has a problem |
 | `/api/v1/interview/scenes?job=<id>` | a scene file's raw bytes | Interview scenes written before into the job's kit; refused (`not_scenes`) when it holds none. Answers `{scenes, file}` |
+| `/api/v1/jobs/materials?job=<id>` | the file's raw bytes (`application/octet-stream`, `X-File-Name`) | Keeps one file as the job's material, byte for byte: PDF, PowerPoint (.pptx), Word (.docx), Markdown, HTML, text, Python, PNG or JPG, up to 50 MB. Refused with `material_kind`, `empty`, `job` (no such job; the general edition has none), or 413 `too_large`. Answers `{material}` |
+| `/api/v1/jobs/materials/remove` | `{job, id}` | Takes a material off the job's list (undoable; the file stays in the folder) |
+| `/api/v1/jobs/materials/export` | `{job, id}` | Copies a material to the Desktop under the name it came with, never over another file, and reads the copy back against its hash. Refused with `material_changed` when the kept file is not the one added, `copy_unreadable` when the copy does not read back. Answers `{exported: [name]}` |
 | `/api/v1/autopilot/stop` | `{}` | Stops the run after the step in progress (checked between steps and between the pieces the agent reads), and drops what was waiting. A request sent after the stop runs |
 | `/api/v1/materials` | the raw file, with `X-File-Name` | Keeps a file in the workspace. Then read it with `/materials/read` |
 | `/api/v1/materials/read` | `{ids: [...]}` | Reads the files (task `ingest`). A profile file is read as it is; any other file goes to the agent |
@@ -237,6 +247,10 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/figures` | `{job, lang}` | Starts task `figures:<job>`: the agent draws figures for each printed project from its evidence. Every number and name is checked, and a figure that fails twice is left out. Refused with `needs_draft` before the resume is written |
 | `/api/v1/jobs/lock` | `{job, lang}` | Freezes what was submitted: exact copies and their hashes. Refused like the export |
 | `/api/v1/jobs/remove` | `{job}` | Takes the job off the board (undoable) |
+| `/api/v1/jobs/own` | `{job, profile, langs, name, form}` | A resume the person already wrote for this job (or a named edition), brought in whole as its own edition: `profile` in the profile format, `langs` its languages, `form` its layout choices per language. A second one replaces the first. Returns `{facts}` |
+| `/api/v1/editions` | `{name}` | A named general edition: no posting, never on the board, listed in the state's `editions`. Returns `{job}`, its id, which the other job routes take |
+| `/api/v1/jobs/own-file?job=&lang=&kind=` | the file as the raw body, sent like a material | A document the person made for this edition: `kind` is `resume` or `cover` (PDF or Word) or `deck` (PDF). Making the PDFs uses it in place of the typeset one |
+| `/api/v1/jobs/sent-file?job=&lang=&kind=` | the file as the raw body, sent like a material | A file that went out with this application (PDF, Word or slides), kept byte for byte as its submitted copy; the job counts as submitted |
 | `/api/v1/tracker/edit` | `{job, stage, date, next, result, company, role}` | A card moved or edited |
 | `/api/v1/tracker/next` | `{job}` | A card moved one column on |
 | `/api/v1/reminders` | `{job, at, text}`, or `{job, id, done}` or `{job, id, remove: true}` | Adds a reminder (`at` is `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`), marks it done, or removes it |

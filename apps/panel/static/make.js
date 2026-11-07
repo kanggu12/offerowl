@@ -18,7 +18,7 @@ function wanted(f) {                                                            
   if (f.name.startsWith("~$")) return false;                                        // an Office lock file
   return READABLE.test(f.name) && f.size > 0 && f.size <= MAX_BYTES;                // readable and of a size an upload takes
 }
-async function droppedFiles(dt) {                                                   // the files of a drop, with every file inside a dropped folder
+async function droppedFiles(dt, kinds = READABLE, keep = wanted) {                  // the files of a drop, with every file inside a dropped folder: those of `kinds` that `keep` takes (a job's materials pass their own)
   const entries = [...(dt.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);  // files and folders
   if (!entries.length) return [...dt.files];                                        // a browser without folders: the files as they are
   const out = [];                                                                   // the readable files found
@@ -26,10 +26,10 @@ async function droppedFiles(dt) {                                               
   const walk = async (e, path, depth) => {                                          // one entry, and what is under it
     if (depth > 12) return;                                                         // a folder too deep to be a career's
     if (e.isFile) {                                                                 // a file
-      if (!READABLE.test(e.name) || e.name.startsWith(".") || e.name.startsWith("~$")) return;   // not a kind the readers know: never counted
+      if (!kinds.test(e.name) || e.name.startsWith(".") || e.name.startsWith("~$")) return;   // not a kind asked for: never counted
       if (out.length >= MAX_FILES) { more++; return; }                              // enough: the rest are counted for the note
       const f = await new Promise((ok) => e.file(ok, () => ok(null)));              // the file itself
-      if (f) { f._path = path + f.name; if (wanted(f)) out.push(f); }               // with its folders, when its size is one an upload takes
+      if (f) { f._path = path + f.name; if (keep(f)) out.push(f); }                 // with its folders, when it is one to send
       return;
     }
     if (!e.isDirectory || e.name.startsWith(".") || SKIP_DIRS.has(e.name.toLowerCase())) return;   // hidden, code and system folders are skipped

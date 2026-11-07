@@ -7,6 +7,7 @@
     documents.py the canvas's documents; evidence.py the resume model with each sentence's evidence
     fit.py       how a profile fits a posting; tracker.py the board, timeline and reminders
     studio.py    the interview studio's board; postings.py a posting from a link
+    materials.py a job's own materials (decks, notes, briefs, answers, code): kept as they came, previewed, handed back
     workspace.py, facts.py, tasks.py, agent.py, standin.py: files and undo, facts, long tasks, the agent, its stand-in
 """
 import sys  # the import path

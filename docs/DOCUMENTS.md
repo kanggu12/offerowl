@@ -59,8 +59,10 @@ preset column widths per language, and `job.widths` overrides them.
 
 - Timeline: labels inside a bar (bold name, regular note after two spaces, a
   sub line), above a short career bar, or beside it; shared boundary months stay on one row; an unfinished degree with `fadeTo`
-  fades out; a study-only lead-in is squeezed behind a double wave. The deck gets a flatter variant (1184 px) and one chapter
-  variant per role with that role dark.
+  fades out; a study-only lead-in is squeezed behind a double wave. The axis runs from the first year to late in the last one,
+  so the last year's tick and a label above the last bar fit; a label above a bar starts at the bar, or further left to stay inside
+  the figure. An education entry with `timeline: false` stays in the table only. The deck gets a flatter variant (1184 px) and one
+  chapter variant per role with that role dark.
 - Hierarchy figure with ink-centred text.
 - Logo tiles: an image is trimmed and placed on a white rounded tile with a light outline; a square image with transparent corners
   is taken as a finished tile; `{ "text": "AB", "color": "#2F6EBA" }` draws a monogram.
@@ -94,6 +96,24 @@ own smaller canvas.
   deck structure, deck defects and cut figure text. `--no-build` checks existing outputs.
 - The fictional examples are `examples/sample_full_ko.json`, `examples/sample_full_en.json` with `examples/job_full_ko.json` and
   `examples/job_full_en.json`; `tests/parts/fixtures/export_shape.json` is a fictional ledger-form profile.
+
+## Editions you bring in
+
+Offerowl also keeps the documents you made before you used it, so moving to it loses nothing.
+
+- **Your own edition of a resume.** A resume you already wrote for one job, as a profile in the format below, is that job's own edition
+  (`POST /api/v1/jobs/own`). Its words are its own facts, kept in the job's folder (`jobs/<job>/own/`) apart from your profile, and the job's
+  PDFs print them as written, in the languages it came in. The person's name, email and phone stay your profile's. The layout choices it
+  was made with come along per language (`form`: `plain`, `footerLabel`, `competencyFigure`, `photo`, `titleView`, `skillsFocus`,
+  `skillsStrong`, `skillsHighlight`), and the posting's own order does not reorder it.
+- **Named general editions.** Editions with no posting, such as one for headhunters or one per target role
+  (`POST /api/v1/editions`). They are kept like a job's, in a folder whose name starts with a dash, but never appear on the board.
+  Documents lists them under General editions, beside the general edition made from your profile.
+- **Your own file.** A resume or a cover letter as a PDF or a Word file, or a portfolio as a PDF, kept for one edition and language
+  (`POST /api/v1/jobs/own-file`). Making the PDFs then uses it in place of the typeset document: a PDF as it is, a Word file through
+  the renderer's LibreOffice. It suits a form Offerowl does not typeset, such as a two-column resume or a full career record.
+- **What you sent.** The files that went out with an application (`POST /api/v1/jobs/sent-file`) are kept as its submitted copies,
+  byte for byte, the same way "Lock when submitted" keeps them, and the job counts as submitted.
 
 ## The portfolio deck
 
@@ -607,7 +627,7 @@ Text that differs by language can be given as `{ "ko": ..., "en": ... }` (`summa
 The English edition is built from the `<name>.en.json` that `python3 src/resume.py draft translate` makes, with the setting `lang: "en"` (the English name comes first).
 The overview figures (timeline, hierarchy) are drawn by `src/overview_figures.py` before the build, at a fixed size, in the deck's font and colours.
 
-Settings (job.json): `out`, `lang` (ko, en), `theme` (the name of a colour set), `form` (`detailed`, `compact` or `table`), `deckStyle` (`classic` or `clean`), `skillsFocus` (the list of skill categories to put in the front layer), `competencyWeak`, `projectOrder` (the order of project ids), `motivation`, `photo`, `style` (the style pack `src/style/<name>.json`, default `default`), `maxPages` (the page limit of the resume, default 3). `python3 src/resume.py draft jd` proposes `skillsFocus`, `competencyWeak` and `projectOrder` from a job posting.
+Settings (job.json): `out`, `lang` (ko, en), `theme` (the name of a colour set), `form` (`detailed`, `compact` or `table`), `deckStyle` (`classic` or `clean`), `skillsFocus` (the list of skill categories to put in the front layer), `skillsStrong` and `skillsHighlight` (skill names set in bold, and the few of them marked), `competencyWeak`, `projectOrder` (the order of project ids), `motivation`, `photo` (`{file, layout, w}`), `plain` (true: section titles with a rule only, no accent bar, no English section name, no rail or outer card border), `footerLabel` (the older footer: the name, then this word for the document kind), `competencyFigure` (false leaves the hierarchy figure out), `titleView` (`full` puts a role's long label on the timeline), `style` (the style pack `src/style/<name>.json`, default `default`), `maxPages` (the page limit of the resume, default 3). `python3 src/resume.py draft jd` proposes `skillsFocus`, `competencyWeak` and `projectOrder` from a job posting.
 A profile in the ledger form holds evidence text (`body_md`) instead of sentences. The loader reads it too (see [Resume and deck parts](#resume-and-deck-parts)), but without the drafting step (`python3 src/draft.py write`, see [WRITING.md](WRITING.md)) the resume lists the ledger's project titles only.
 
 Year and month are read as `2022.03`, `2022-03`, `2022/3`, `2022년 3월` or `2022`. An entry that cannot be read for a figure is left out of it and reported (the build continues).

@@ -1,6 +1,6 @@
 """A browser walk through the panel on the fictional example: the make view and the example person (timed to the first resume), the workspace
 with the evidence of a sentence, an edit the evidence does not cover, the profile, a job with its fit, tailoring, the
-interview studio, the tracker with reminders, every inspector tab and the menu, then the agent's own states through
+interview studio and the job's own materials, the tracker with reminders, every inspector tab and the menu, then the agent's own states through
 the stand-in, the agent's panel, and a whole automatic run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
 dark, Korean and English, and kept as a screenshot.
 
@@ -37,6 +37,8 @@ SAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional example
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
 NOTES = ROOT / "tests" / "app" / "fixtures" / "notes_ko.txt"  # fictional notes
 KIT = ROOT / "examples" / "interview" / "jobs" / "gamma-platform" / "interview"  # a fictional interview kit with scripts
+NOTE = ("# 감마클라우드 면접 준비\n\n가상의 회사 **감마클라우드**의 결제 플랫폼을 공부한 노트.\n\n## 질문\n\n- 승인 경로를 나눈 이유\n  - 배포 시간을 줄이려고\n"
+        "1. 장애 대응 순서\n\n| 주제 | 준비 |\n|---|---|\n| 정산 | 끝냄 |\n\n> 숫자는 근거에 있는 것만 말한다.\n\n```python\nif total == expected:\n    print('ok')\n```\n")  # a fictional study note: every block a preview draws
 VIEWS = [(2560, 1440), (1440, 900), (390, 844)]  # the window sizes measured: a wide screen, a laptop, a phone
 THEMES = ("light", "dark")  # both looks are measured
 LANGS = ("ko", "en")  # both languages are measured
@@ -296,6 +298,16 @@ def main() -> int:  # 0 only when nothing was found
             w.shoot("documents_typeset_none")  # no PDF yet, with the reason
             page.evaluate("UI.mode = 'live'; render()")  # back to the live canvas
 
+            # ---- a named general edition with a resume the person wrote for it: the picker's groups and the "as you wrote it" mark
+            own = json.loads((ROOT / "examples" / "sample_ko.json").read_text(encoding="utf-8"))  # the fictional person's resume
+            own["summary"]["headline"] = "헤드헌터에게 보내는 판의 머리 문장"  # written for that edition
+            eid = page.evaluate("api('/api/v1/editions', {name: '헤드헌터용 플랫폼 엔지니어'}).then(r => r.job)")  # made through the page's own api()
+            page.evaluate("([j, p]) => api('/api/v1/jobs/own', {job: j, profile: p, langs: ['ko'], name: '헤드헌터용'})", [eid, own])  # brought in
+            w.api("/api/v1/jobs/select", {"job": eid})  # in view, as the bar's picker sends it
+            page.evaluate("UI.doc = 'resume'; go('documents')"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")  # its resume
+            w.shoot("documents_named_edition")  # the edition's name, the mark, no offer to write it
+            w.api("/api/v1/jobs/select", {"job": page.evaluate("S.jobs[0].id")})  # back to the job
+
             # ---- the application's interview tab: the board, then scripts from the fictional kit
             page.evaluate("go('interview')"); w.wait("boardOf(S.job) && boardOf(S.job).ready")  # the board, on the application's Interview tab
             w.shoot("interview_board")  # questions by category, no scripts yet
@@ -306,6 +318,12 @@ def main() -> int:  # 0 only when nothing was found
             w.api("/api/v1/interview/kit", {"job": jid, "lang": "ko"})  # the map again, now covered by the scenes
             w.wait("boardOf(S.job) && boardOf(S.job).scripts.length > 0")  # scripts on the board
             w.shoot("interview_scripts", scroll=".scripts")  # the script cards
+            page.evaluate("""async ([jid, text]) => { await fetch(`/api/v1/jobs/materials?job=${encodeURIComponent(jid)}`, { method: 'POST', body: new Blob([text]),
+                headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent('면접 준비 노트.md') } }); }""", [jid, NOTE])  # a note of the person's own, sent as the page sends a file
+            page.evaluate("refresh()"); w.wait("job() && (job().materials || []).length === 1")  # listed with the job
+            page.evaluate("UI.matOpen = S.job + '|' + job().materials[0].id; render()")  # opened on its preview
+            w.wait("document.querySelector('.mats .mat-doc')")  # drawn as text: headings, lists, a table, a quote, code
+            w.shoot("interview_materials", scroll=".mt.open")  # the application's own materials, one open
 
             # ---- the application's progress, then every application by stage and by date
             page.evaluate("go('jobs'); UI.jobsMode = 'list'; UI.jobTab = 'progress'; render()"); w.settle()  # its stage, next step and reminders

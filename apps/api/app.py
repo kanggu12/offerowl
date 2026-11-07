@@ -16,6 +16,7 @@ import threading  # the agent card's first look
 import time  # caches
 from pathlib import Path  # paths
 
+from . import materials  # a job's own materials, listed with the job
 from .agent import BACKENDS, AgentCard  # the agent card
 from .autopilot import runs as autopilot_runs  # the finished runs the page lists
 from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
@@ -359,15 +360,17 @@ class Api:
             plan = read_json(jd / "plan.json", {})  # the posting analysis
             builds = documents.editions(self.tasks, st["id"])  # per language
             for b in builds.values():  # each edition
-                b["stale"] = b.get("profile") != self.profile_hash() or b.get("draft", "") != self.tasks.draft_stamp(st["id"])  # facts or the draft changed since
+                b["stale"] = self.stale(st["id"], b)  # facts, the draft or the job's own edition changed since
             posting = (jd / "posting.md").read_text(encoding="utf-8") if (jd / "posting.md").is_file() else ""  # empty when it is gone
             f = self.fit(st["id"])  # the fit (cached)
             out.append({**st, "plan": {k: plan.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder", "at", "by")},  # only what the page shows
                         "questions": self.questions_of(st["id"]),  # the application's own questions and their answers
+                        "materials": materials.listing(self.ws, st["id"]),  # the decks, notes and briefs brought in for its interview
                         "builds": builds, "posting_chars": len(posting),  # its editions and the posting's size
                         "posting_head": posting.strip().splitlines()[0][:120] if posting.strip() else "",  # its first line, for the card
                         "fit": {"score": f["score"], "counts": f["counts"], "gaps": len(f["gaps"])},  # the fit's summary
-                        "kit": self.kit_stamp(st["id"])})  # when the interview kit's map was last made (0: never)
+                        "kit": self.kit_stamp(st["id"]),  # when the interview kit's map was last made (0: never)
+                        "own": self.tasks.own_langs(st["id"])})  # the languages of the resume the person brought in for it, if any
         return out  # in the board's order
 
     def kit_stamp(self, job_id: str) -> float:
@@ -404,11 +407,12 @@ class Api:
         jobs = self.jobs_view()  # the jobs
         pick = prefs.get("job")  # the job chosen to be in view, or the general edition
         # that job, the general edition when it was chosen, or the newest job when the chosen one is gone
-        current = pick if pick == GENERAL or any(j["id"] == pick for j in jobs) else (jobs[-1]["id"] if jobs else None)
+        editions = self.editions_view()  # the named general editions
+        current = pick if pick == GENERAL or any(j["id"] == pick for j in jobs + editions) else (jobs[-1]["id"] if jobs else None)
         return {  # one answer redraws the whole page
             "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "styles": self.style_names(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
             "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
-            "jobs": jobs, "job": current, "general": self.general_view(), "tasks": self.tasks.state(), "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
+            "jobs": jobs, "job": current, "general": self.general_view(), "editions": editions, "tasks": self.tasks.state(), "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
             "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
             "features": {"cover": self.tasks.cover_available(), "interview": self.tasks.interview_available()},
             "undo": self.ws.undo_label(), "history": len(self.ws.history()), "themes": list(THEMES), "stages": list(STAGES),
@@ -447,6 +451,111 @@ class Api:
             else:  # keep, drop or put back
                 self.facts.set_status(cid, {"keep": "accepted", "drop": "rejected", "reset": None}[act])  # None: to confirm again
             self.facts.rebuild()  # the profile follows
+
+    def own_edition(self, req: dict) -> dict:
+        """Bring in a resume the person already wrote for one job, whole: its items become that job's own facts, all kept,
+        in the job's folder apart from the profile, and the job's documents print it as written (tasks.facts_for). A second
+        one replaces the first. Returns how many facts it gave."""
+        jid = self.need_job(req)  # which job, or a named general edition
+        if jid == GENERAL:  # the general edition is the profile itself
+            raise ValueError("job")
+        doc, langs = req.get("profile"), [x for x in (req.get("langs") or []) if x in ("ko", "en")]  # the edition and its languages
+        if not isinstance(doc, dict) or not doc.get("roles") or not langs:  # nothing a resume could print
+            raise ValueError("profile")
+        import shutil  # the edition before is replaced whole
+        from .facts import OwnFacts  # the job's own facts
+        root = self.ws.job_dir(jid) / "own"  # beside the job's other files
+        with self.ws.lock:  # one writer
+            shutil.rmtree(root, ignore_errors=True)  # a second one replaces the first
+            self.tasks.forget_own(jid)  # nothing read from the one before
+            facts = OwnFacts(Workspace(root), self.facts)  # its own workspace
+            n = facts.import_profile(doc, "own", str(req.get("name") or "own edition")[:120])  # its items as facts
+            write_json(root / "sources" / "review.json", {c["cid"]: "accepted" for c in facts.candidates()})  # all kept: the person wrote them
+            facts.rebuild()  # its profile and evidence
+            write_json(root / "own.json", {"langs": langs, "name": str(req.get("name") or "")[:120], "at": today()})  # what it is
+            from .tasks import OWN_FORM_KEYS  # the layout choices the form reads
+            form = req.get("form") if isinstance(req.get("form"), dict) else {}  # per language, as the edition was made
+            write_json(root / "form.json", {lang: {k: v for k, v in (form.get(lang) or {}).items() if k in OWN_FORM_KEYS}
+                                            for lang in langs if isinstance(form.get(lang), dict)})  # kept beside it
+            self.tasks.forget_own(jid)  # read afresh
+        return {"facts": n}
+
+    def add_edition(self, req: dict) -> str:
+        """A named general edition (one for headhunters, one per target role): no posting, never on the board. Returns its id."""
+        name = " ".join(str(req.get("name") or "").split())[:80]  # its name, on one line, bounded
+        if not name:  # a name is what tells it apart
+            raise ValueError("name")
+        jid = self.ws.new_edition_id(name)  # its folder name
+        n = len(self.ws.jobs(removed=True, kind="edition")) + 1  # a counter for the order of editions made the same day
+        with self.ws.change({"code": "undo_add_edition", "company": name}, self.ws.job_files(jid)):  # undo takes it away
+            self.ws.save_job({"id": jid, "kind": "edition", "name": name, "company": "", "role": name, "created": today(), "seq": n})  # its record
+        return jid
+
+    def stale(self, jid: str, b: dict) -> bool:
+        """Was this edition made from what there is now? An edition made from the job's own edition or own files follows those
+        (an older build that did not record them counts as current); any other follows the profile and the draft."""
+        own = self.tasks.own_stamp(jid)  # the job's own things, if any
+        if own:  # printed from them, not from the profile
+            return b.get("own") is not None and b.get("own") != own
+        return b.get("profile") != self.profile_hash() or b.get("draft", "") != self.tasks.draft_stamp(jid)  # facts or the draft changed since
+
+    def editions_view(self) -> list[dict]:
+        """Every named general edition with its last PDFs (the Documents view's picker and canvas read these)."""
+        from . import documents  # editions
+        out = []  # one per edition
+        for st in self.ws.editions():  # oldest first
+            builds = documents.editions(self.tasks, st["id"])  # per language
+            for b in builds.values():  # each edition
+                b["stale"] = self.stale(st["id"], b)  # facts, the draft or the job's own edition changed since
+            out.append({**st, "builds": builds, "own": self.tasks.own_langs(st["id"])})  # with the languages of the resume brought in for it
+        return out
+
+    OWN_KINDS = {"resume": (".pdf", ".docx"), "cover": (".pdf", ".docx"), "deck": (".pdf",)}  # what an own file may stand for, and its types
+
+    def own_file(self, jid: str, lang: str, kind: str, name: str, data: bytes) -> dict:
+        """A document the person made for this edition, kept as it is: a resume or a cover letter (PDF or Word) or a portfolio
+        (PDF) in one language. When the edition is made it stands for what Offerowl would typeset (tasks._build); a Word
+        file is turned into a PDF there. A second one of the same kind and language replaces the first."""
+        jid = self.need_job({"job": jid})  # which job or named edition
+        ext = Path(name).suffix.lower()  # its type, by its name
+        if lang not in ("ko", "en") or kind not in self.OWN_KINDS:  # an edition is Korean or English; three kinds of document
+            raise ValueError("bad_request")
+        if ext not in self.OWN_KINDS[kind] or not self.ws.sniff_ok(ext, data):  # a type this kind does not take, or bytes that are not it
+            raise ValueError("own_file_type")
+        d = self.ws.job_dir(jid) / "own" / "files"  # beside the job's own edition
+        d.mkdir(parents=True, exist_ok=True)
+        for old in d.glob(f"{kind}_{lang}.*"):  # the one before, whatever its type
+            old.unlink()
+        dest = d / f"{kind}_{lang}{ext}"  # one per kind and language
+        dest.write_bytes(data)  # kept as it came
+        return {"kind": kind, "lang": lang, "file": dest.name, "sha256": hashlib.sha256(data).hexdigest()}
+
+    def sent_file(self, jid: str, lang: str, kind: str, name: str, data: bytes) -> dict:
+        """A file that went out with this application (the resume, the portfolio, the cover letter as sent), kept as its
+        submitted copy: the lock's frozen folder for that language holds it byte for byte, and the job counts as submitted.
+        Each file comes on its own; the ones of one language gather in one folder."""
+        jid = self.need_job({"job": jid})  # which job
+        ext = Path(name).suffix.lower()  # its type, by its name
+        if lang not in ("ko", "en") or kind not in self.OWN_KINDS or ext not in (".pdf", ".docx", ".pptx") or not self.ws.sniff_ok(ext, data):
+            raise ValueError("own_file_type")  # three kinds; a PDF, a Word file or slides
+        with self.ws.lock:  # one writer
+            st = self.ws.job(jid)  # its record
+            rec = st.get("locked") if isinstance(st.get("locked"), dict) and st["locked"].get("brought") and st["locked"].get("lang") == lang else None
+            folder = rec["folder"] if rec else time.strftime("%Y%m%d-%H%M%S") + "-sent"  # the folder of this language's copies
+            dest = self.ws.job_dir(jid) / "submitted" / folder  # beside the locks made here
+            dest.mkdir(parents=True, exist_ok=True)
+            target = dest / (kind + ext)  # resume.pdf, deck.pdf, cover.pdf and the like
+            target.write_bytes(data)  # as it was sent
+            files = {**(rec or {}).get("files", {}), target.name: hashlib.sha256(data).hexdigest()}  # its hash with the others
+            write_json(dest / "hashes.json", files)  # beside the copies, as freeze() writes it
+            with self.ws.change({"code": "undo_lock"}, self.ws.job_files(jid)):  # undo unlocks; the copies stay
+                st = self.ws.job(jid)  # read again inside the step
+                st["locked"] = {"at": (rec or {}).get("at") or today(), "folder": folder, "files": files, "lang": lang, "brought": True, "name": name[:120]}
+                if st.get("stage") == "preparing":  # sent: on the board it moves on (a later stage stays)
+                    st["stage"] = "submitted"
+                    st.setdefault("dates", {})["submitted"] = today()
+                self.ws.save_job(st)  # the board moves with it
+        return {"kind": kind, "lang": lang, "file": target.name, "folder": folder}
 
     def keep_all(self) -> int:
         """Keep every fact still to confirm. Returns how many."""

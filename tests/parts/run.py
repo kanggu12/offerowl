@@ -7,7 +7,7 @@ deck) and the ledger-form fixture, then checks that every part docs/DOCUMENTS.md
   python3 tests/parts/run.py --no-build check the outputs already in output/
 
 Checks per build:
-  - the loader unit tests (tests/parts/loader_test.js)
+  - the loader unit tests (tests/parts/loader_test.js) and the layout choices (tests/parts/form_choices_test.js)
   - the document check passes on the build (src/check_documents.py: missing roles and projects, page cap, footer, overflow)
   - no raw markup or empty values in the PDF text ('==', '**', 'undefined', 'NaN', '[object', 'null', '\\n')
   - resume parts: tenure and total, evidence after competencies, structured sections, logos and figures embedded in the DOCX
@@ -96,6 +96,8 @@ def deck_checks(name, out, want_slides, words):
 def main():
     r = subprocess.run(["node", str(ROOT / "tests" / "parts" / "plain_test.js")], capture_output=True, text=True)  # the plain resume
     ok("plain resume tests", r.returncode == 0, (r.stdout + r.stderr).strip()[-400:])  # its summary line, or what failed
+    r = subprocess.run(["node", str(ROOT / "tests" / "parts" / "form_choices_test.js")], capture_output=True, text=True)  # the plain look and the older footer
+    ok("form choices tests", r.returncode == 0, (r.stdout + r.stderr).strip()[-400:])  # its summary line, or what failed
     r = subprocess.run(["node", str(ROOT / "tests" / "parts" / "loader_test.js")], capture_output=True, text=True)
     ok("loader unit tests", r.returncode == 0, r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-300:])
     def lum(h):  # a colour's relative luminance

@@ -34,6 +34,7 @@ FACT_FILES = ["sources/candidates.json", "sources/review.json", "sources/edits.j
               "sources/locks.json"]  # locked sentences: later drafts keep them
 # The person's own fields, edited in "Your details" and laid over the profile.
 DETAIL_KEYS = ("name", "name_en", "email", "phone", "tagline", "headline", "intro")  # the fields 'Your details' edits
+PERSON_KEYS = ("name", "name_en", "email", "phone")  # who the person is: the same in every edition (an application's own edition borrows them)
 # Kinds that come from an imported profile's summary and texts, beside the ingest kinds of src/ingest.py.
 TEXT_KINDS = ("card", "highlight", "layer", "competency", "about", "motivation")  # the summary texts an imported profile gives as facts
 # Section titles of an imported profile mapped to fact kinds (the rest are "other").
@@ -573,3 +574,25 @@ class Facts:
                   "dropped": sum(r["status"] == "rejected" for r in rows)}  # totals
         counts["to_confirm"] = counts["found"] - counts["kept"] - counts["dropped"]  # the rest
         return {"rows": rows, "counts": counts}  # everything the profile view draws
+
+
+class OwnFacts(Facts):
+    """An application's own edition: the facts of a resume the person already wrote for that job, brought in whole and kept
+    in the job's folder (jobs/<job>/own/, a workspace of its own) apart from the profile. The person is the same, so who they
+    are (PERSON_KEYS) comes from the profile; what this edition says of them (its tagline, headline, introduction) is its own."""
+
+    def __init__(self, ws: Workspace, main: Facts):
+        super().__init__(ws)  # its own profile, evidence and decisions
+        self.main = main  # the profile's facts
+
+    def details(self) -> dict:
+        main = self.main.details()  # the person, as typed once
+        return {**super().details(), **{k: main[k] for k in PERSON_KEYS if main.get(k)}}  # this edition's words, the person's name and ways to reach them
+
+    def set_details(self, fields: dict) -> None:
+        person = {k: v for k, v in fields.items() if k in PERSON_KEYS}  # typed once, for every edition
+        if person:
+            self.main.set_details(person)
+        mine = {k: v for k, v in fields.items() if k not in PERSON_KEYS}  # this edition's own words
+        if mine:
+            super().set_details(mine)

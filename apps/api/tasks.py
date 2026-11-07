@@ -227,6 +227,9 @@ def ledger_for_resume(prof: dict, style: dict, compact: int = 0, drop: int = 0) 
     return {**prof, "sections": out} if prof.get("sections") else prof
 
 
+# The layout choices an application's own edition may carry (app.own_edition, resume_form.js reads them under these names)
+OWN_FORM_KEYS = ("competencyFigure", "footerLabel", "skillsFocus", "skillsStrong", "skillsHighlight", "photo", "plain", "titleView")
+
 class Tasks:
     """Every long task of one panel. state() is what the panel shows."""
 
@@ -247,6 +250,7 @@ class Tasks:
         self.autopilot_stop = threading.Event()  # the person asked a run of apps/api/autopilot.py to stop
         self.autopilot_next = None  # a run asked for while one ran: it starts when that one ends (autopilot.chain)
         self.run_no = 0  # counts the tasks started, so a finished thread never ends the next run of its key
+        self._own_facts: dict[str, Facts] = {}  # each job's own edition, read once (own_dir)
 
     # ------------------------------------------------------------------ bookkeeping
 
@@ -531,6 +535,9 @@ class Tasks:
     def english_for(self, job_id: str | None) -> Path | None:
         """The English profile an English edition of this job can use: a full translation, or a partial one when the job's draft
         holds the English the partial one leaves out. None when the edition must ask for a translation first."""
+        own = self.own_dir(job_id)  # a job's own edition was written in its languages, and needs no translation
+        if own is not None:
+            return own / "profile" / "profile.json" if "en" in self.own_langs(job_id) else None
         p = self.english_profile()  # the translation of this very profile
         if p is None or self.profile_lang() == "en":  # none, or the profile is English itself
             return p  # as it is
@@ -728,6 +735,94 @@ class Tasks:
         s = self.card.settings_fn()  # the saved choices
         return {"form": s.get("form") if s.get("form") in FORMS else FORMS[0], "deckStyle": s.get("deck_style") if s.get("deck_style") in DECK_STYLES else DECK_STYLES[0]}  # the first of each is the default
 
+    def own_dir(self, job_id: str | None) -> Path | None:
+        """The folder of a job's own edition (a resume the person already wrote for it, brought in whole: app.own_edition),
+        or None when the job is drafted from the profile."""
+        if not job_id or job_id == "-general":  # no job, or the general edition (the profile itself)
+            return None
+        d = self.ws.job_dir(job_id) / "own"  # beside the job's other files
+        return d if (d / "profile" / "profile.json").is_file() else None
+
+    def own_langs(self, job_id: str | None) -> list:
+        """The languages a job's own edition was written in: its documents in another language need a translation."""
+        d = self.own_dir(job_id)  # the edition, if any
+        return list((read_json(d / "own.json", {}) or {}).get("langs") or []) if d else []
+
+    def own_form(self, job_id: str | None, lang: str) -> dict:
+        """The layout choices a job's own edition was made with, in this language (own/form.json, app.own_edition)."""
+        d = self.own_dir(job_id)  # the edition, if any
+        form = (read_json(d / "form.json", {}) or {}).get(lang) if d else None  # its choices for this language
+        return {k: v for k, v in (form or {}).items() if k in OWN_FORM_KEYS}  # only what the form reads
+
+    def edition_cfg(self, job_id: str | None, lang: str, theme: str) -> dict:
+        """What resume_form.js and deck_slides.js read for an edition (its job.json, without the output name, the page limit
+        and the photo). A job drafted from the profile takes the posting analysis's order and focus; a job's own edition
+        keeps its own order and adds the layout choices it was made with."""
+        own = self.own_dir(job_id) is not None  # the person's own edition prints as made
+        plan = {} if own or not job_id else read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
+        cfg = {"lang": lang, "theme": theme if theme in THEMES else "navy", "style": self.style_spec(), **self.look(),
+               **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}
+        cfg.update({k: v for k, v in self.own_form(job_id, lang).items() if k != "photo"})  # the photo is the build's to stage
+        return cfg
+
+    def own_src(self, job_id: str | None, lang: str) -> Path | str | None:
+        """The profile a job's own edition prints in this language, "own_lang" when it was brought in without that language,
+        or None when the job has no own edition."""
+        own = self.own_dir(job_id)  # the edition, if any
+        if own is None:
+            return None
+        return own / "profile" / "profile.json" if lang in self.own_langs(job_id) else "own_lang"
+
+    def own_file(self, job_id: str | None, kind: str, lang: str) -> Path | None:
+        """The document the person made for this edition (app.own_file): resume, cover or deck, in this language, or None."""
+        if not job_id:  # the general edition keeps its files in the profile (deck.pdf)
+            return None
+        d = self.ws.job_dir(job_id) / "own" / "files"  # where they are kept
+        return next((f for f in sorted(d.glob(f"{kind}_{lang}.*")) if f.suffix in (".pdf", ".docx")), None) if d.is_dir() else None
+
+    def _own_pdf(self, job_id: str | None, kind: str, lang: str, out_dir: Path) -> Path | None:
+        """The PDF of the person's own document for this edition: copied, or made from the Word file by LibreOffice (the
+        renderer's toolchain). None when there is none. Raises SystemExit like the typesetting when the conversion fails."""
+        import resume  # the toolchain
+        f = self.own_file(job_id, kind, lang)  # the file, if any
+        if f is None:
+            return None
+        pdf = out_dir / f"own_{kind}.pdf"  # where the edition's PDF of it goes
+        if f.suffix == ".pdf":  # already a PDF: as it is
+            shutil.copyfile(f, pdf)
+            return pdf
+        made = resume.docx_to_pdf(f)  # the Word file through LibreOffice, in the container when it is the renderer
+        shutil.copyfile(made, pdf)  # beside the edition
+        shutil.copyfile(f, out_dir / f"own_{kind}.docx")  # and the Word file it came from
+        return pdf
+
+    def own_stamp(self, job_id: str | None) -> str:
+        """What a job's own edition and own files are now (a short hash), "" when it has neither: an edition made from them is
+        stale when they change, and never because the profile changed."""
+        if not job_id or job_id == "-general":  # the general edition is the profile itself
+            return ""
+        d = self.ws.job_dir(job_id) / "own"  # the job's own things
+        files = sorted(f for f in (d / "files").glob("*") if f.is_file()) if (d / "files").is_dir() else []  # its own documents
+        prof = d / "profile" / "profile.json"  # its own edition's words
+        if not files and not prof.is_file():  # neither
+            return ""
+        return hashlib.sha256("|".join(file_hash(f) for f in [prof, *files]).encode()).hexdigest()[:16]
+
+    def facts_for(self, job_id: str | None) -> Facts:
+        """The facts a job's documents are made from: the job's own edition when it has one, else the profile's."""
+        d = self.own_dir(job_id)  # the edition, if any
+        if d is None:  # drafted from the profile
+            return self.facts
+        key = str(d)  # one reader per edition
+        if key not in self._own_facts:  # read once
+            from .facts import OwnFacts  # the job's own facts
+            self._own_facts[key] = OwnFacts(Workspace(d), self.facts)
+        return self._own_facts[key]
+
+    def forget_own(self, job_id: str) -> None:
+        """A job's own edition was brought in again or taken away: the next read starts fresh."""
+        self._own_facts.pop(str(self.ws.job_dir(job_id) / "own"), None)
+
     def _build(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, write_cover: bool = False) -> None:
         """The PDFs of an edition. It typesets what is there: only tailoring (write_cover) asks the agent for a new letter."""
         import resume  # src/resume.py: the existing pipeline
@@ -735,7 +830,7 @@ class Tasks:
         if lang not in LANGS or theme not in THEMES:  # the panel only offers these
             self._set(key, state="error", error={"code": "bad_request"})  # the page never sends these; a stale page might
             return  # nothing else to do
-        prof = self.facts.profile()  # the profile now
+        prof = self.facts_for(job_id).profile()  # the profile now: the job's own edition when it has one
         bad = problems(prof)  # what stops a resume
         if bad:  # a name, an email or a job is missing
             self._set(key, state="error", error={"code": bad[0]})  # the band names the first one
@@ -744,29 +839,34 @@ class Tasks:
         if why:  # no typesetting tools here
             self._set(key, state="error", error={"code": why})  # the band offers the fix
             return  # nothing else to do
-        src = self.ws.path("profile", "profile.json")  # the Korean profile
-        if lang == "en":  # the English edition needs the English profile
+        own = self.own_src(job_id, lang)  # the job's own edition, when the person brought one in
+        if own == "own_lang":  # brought in without this language
+            self._set(key, state="error", error={"code": "own_lang"})  # said in words: the person brings that language in too
+            return
+        src = own or self.ws.path("profile", "profile.json")  # the job's own, or the Korean profile
+        if lang == "en" and own is None:  # the English edition needs the English profile
             src = self.english_for(job_id)  # made from this profile, in full or with this job's draft
             if src is None:  # no English profile of this profile yet
                 self._set(key, state="error", error={"code": "needs_translation"})  # the band offers to translate
                 return  # nothing else to do
         out_dir = self.build_dir(job_id, lang)  # where this edition goes
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
-        plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
         name = "owl_" + self.short(job_id) + "_" + lang  # the engine's output name
-        cfg = {"out": name, "lang": lang, "theme": theme, "maxPages": max_pages, "style": self.style_spec(), **self.look(),  # what resume_form.js and deck_slides.js read
-               **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
-        photo = self.photo_for_build()  # the resume's photo, when there is one and it goes on the resume
+        cfg = {"out": name, "maxPages": max_pages, **self.edition_cfg(job_id, lang, theme)}  # job.json: what resume_form.js and deck_slides.js read
+        form = self.own_form(job_id, lang)  # a job's own edition: how it was made
+        photo = self.photo_for_build() if form.get("photo") is not False else None  # the resume's photo, unless the edition was made without one
         if photo:  # staged where the engine reads it, in the container too (resume.rel copies it into output/_inputs)
-            cfg["photo"] = {"file": resume.rel(str(photo)), "layout": "flush"}  # the photo fills its 3:4 cell
+            cfg["photo"] = {"file": resume.rel(str(photo)), "layout": "flush",  # the photo fills its 3:4 cell
+                            **{k: v for k, v in (form.get("photo") or {}).items() if k in ("layout", "w")}}  # or the edition's own cell
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)
         with self.render_lock:  # one rendering at a time
             try:
                 self._set(key, step="typesetting_resume")  # the step the page shows
-                pdf = resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # docx and PDF
+                mine = self._own_pdf(job_id, "resume", lang, out_dir)  # the person's own resume file stands for the typeset one
+                pdf = mine or resume.build(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # docx and PDF
                 import pdfmeta  # the page count, read from the PDF
-                if pdfmeta.pages(pdf) > max_pages:  # over the limit: the lists keep as many of their first parts as fit
+                if pdfmeta.pages(pdf) > max_pages and own is None and mine is None:  # over the limit: the lists keep as many of their first parts as fit (a person's own edition prints whole)
                     full = ledger_parts(read_json(out_dir / "profile.json", {}))  # the longest list's parts
                     tries = [(keep, 0) for keep in range(full - 1, 0, -1)] + [(1, n) for n in range(1, 4)]  # one part fewer each time; then the last lists, one at a time
                     for keep, drop in tries:  # so the last page stays as full as it can
@@ -775,7 +875,7 @@ class Tasks:
                         if pdfmeta.pages(pdf) <= max_pages:  # it fits
                             break
                 self._set(key, step="printing_deck")  # the step the page shows
-                deck = resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # 16:9 deck PDF
+                deck = self._own_pdf(job_id, "deck", lang, out_dir) or resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # 16:9 deck PDF, or the person's own
             except SystemExit as exc:  # resume.py stops with the tool's output
                 text = str(exc)  # its output
                 log.warning("build %s failed: %s", job_id, text[-3000:])  # in full, for the log only
@@ -784,16 +884,19 @@ class Tasks:
                 self._clean_engine(job_id, lang, out_dir)  # a failed build leaves nothing behind either
                 return  # nothing else to do
             self._set(key, step="checking")  # the step the page shows
-            issues, notes = self._check(str(out_dir / "profile.json"), pdf, deck, max_pages)  # the document checks
+            # the document checks; a resume the person made is theirs as it is: its pages are shown, not measured against the profile
+            issues, notes = ([], ["own_file"]) if mine else self._check(str(out_dir / "profile.json"), pdf, deck, max_pages)
             self._set(key, step="previews")  # the step the page shows
             for f in ("resume.pdf", "resume.docx", "resume_plain.docx", "resume.txt", "deck.pdf"):  # the last edition's files go first
                 (out_dir / f).unlink(missing_ok=True)  # an old file must never pass for a new one
             shutil.copyfile(pdf, out_dir / "resume.pdf")  # the resume
-            docx = pdf.with_suffix(".docx")  # its Word file
+            docx = out_dir / "own_resume.docx" if mine else pdf.with_suffix(".docx")  # its Word file (the person's own, when it came as one)
             if docx.is_file():  # the Word copy, when LibreOffice wrote it
                 shutil.copyfile(docx, out_dir / "resume.docx")  # beside the PDF
             shutil.copyfile(deck, out_dir / "deck.pdf")  # the deck
-            try:  # the same words in one column, for a job site that reads a file by itself
+            try:  # the same words in one column, for a job site that reads a file by itself (not for a resume the person made: its words are in its file)
+                if mine:
+                    raise OSError("own resume file")
                 plain_docx, plain_txt = resume.build_plain(str(out_dir / "profile.json"), str(out_dir / "job.json"))  # a Word file and a text file
                 shutil.copyfile(plain_docx, out_dir / "resume_plain.docx")  # beside the others
                 shutil.copyfile(plain_txt, out_dir / "resume.txt")  # and the text
@@ -805,10 +908,18 @@ class Tasks:
             (out_dir / f).unlink(missing_ok=True)  # they never stand for this edition's
         if with_cover and self.cover_available():  # the letter needs its own step text
             self._set(key, step="writing_cover" if write_cover else "typesetting_cover")  # the step the page shows
-        cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
+        own_cover = self._own_pdf(job_id, "cover", lang, out_dir)  # the person's own letter, when they made one for this edition
+        if own_cover:  # it is the letter: as it is
+            shutil.copyfile(own_cover, out_dir / "cover.pdf")
+            if (out_dir / "own_cover.docx").is_file():  # its Word file, when it came as one
+                shutil.copyfile(out_dir / "own_cover.docx", out_dir / "cover.docx")
+            cover = {"state": "done", "own": True, "issues": [], "notes": ["own_file"]}  # what the page reads of a letter
+        else:
+            cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
         hashes = {f: file_hash(out_dir / f) for f in ("resume.pdf", "deck.pdf", "cover.pdf") if (out_dir / f).is_file()}  # what was checked: only these bytes go out (export)
         info = {"lang": lang, "theme": theme, **self.look(), "pages": pages, "slides": slides, "issues": issues, "notes": notes, "hashes": hashes,  # what the inspector and the canvas show
                 "at": time.strftime("%Y-%m-%d %H:%M"), "profile": file_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile (stale editions are marked)
+                "own": self.own_stamp(job_id),  # and from which own edition or files, when the job has them
                 "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id)}  # what the panel shows; the draft it was made from
         write_json(out_dir / "build.json", info)  # kept with the edition
         self._clean_engine(job_id, lang, out_dir)  # the edition has its own copies now
@@ -854,7 +965,7 @@ class Tasks:
         """The deck as it will print, as one page for the canvas's frame: {"html", "slides"}, or {"missing": code} when it cannot be
         drawn yet. It reads the same profile the PDFs read, writes nothing to the edition (a locked job stays as submitted), and
         leaves nothing in the engine's folder. The answer is kept until the profile, the draft or the colours change."""
-        prof_now = self.facts.profile()  # the profile as kept
+        prof_now = self.facts_for(job_id).profile()  # the profile as kept: the job's own edition when it has one
         bad = problems(prof_now)  # what stops a resume stops its slides
         if bad:  # a name, an email or a job is missing
             return {"missing": bad[0]}  # the page names the first one
@@ -864,12 +975,13 @@ class Tasks:
         why = self.engine_ready()  # the engine's libraries, or a way to run them
         if why:  # no typesetting tools here
             return {"missing": why}  # the page offers the fix
-        src = self.ws.path("profile", "profile.json") if lang == "ko" or self.profile_lang() == "en" else self.english_for(job_id)  # the profile of this language
+        own = self.own_src(job_id, lang)  # the job's own edition, when the person brought one in
+        if own == "own_lang":  # brought in without this language
+            return {"missing": "own_lang"}
+        src = own or (self.ws.path("profile", "profile.json") if lang == "ko" or self.profile_lang() == "en" else self.english_for(job_id))  # the profile of this language
         if src is None:  # no English profile of this profile yet
             return {"missing": "needs_translation"}  # the page offers to translate
-        plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting's order and focus, as the PDFs use them
-        cfg = {"lang": lang, "theme": theme if theme in THEMES else "navy", "style": self.style_spec(), **self.look(),  # what deck_slides.js reads
-               **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # the job's own
+        cfg = self.edition_cfg(job_id, lang, theme)  # what deck_slides.js reads, as the PDFs use it
         from . import drafts as D  # where a draft is kept
         _, owner = D.load(self, job_id)  # the job's own draft, else the general edition's
         mine = [src] + ([self.ws.job_dir(owner) / "draft.json"] if owner else [])  # the files the page is made from
@@ -921,7 +1033,7 @@ class Tasks:
         """The profile an edition is typeset from: the facts' profile, with the job's draft in it when there is one. A draft's
         slides are the chapter layout: dividers, and each printed project with its lede, cards and figures."""
         from . import drafts as D  # where a draft is kept
-        d, _ = D.load(self, job_id)  # the job's own, else the general edition's
+        d, _ = D.load(self, job_id)  # the job's own, else the general edition's (none for a job's own edition: it prints as written)
         if d and lang in ((d.get("_draft") or {}).get("langs") or []):  # written in this language
             prof = D.merged(read_json(src, {}), d)  # the draft's sentences, the facts' names and dates
             cfg = read_json(out_dir / "job.json", {}) or {}  # the edition's settings
@@ -949,21 +1061,23 @@ class Tasks:
             issues = ["check_failed"]  # the page says the checks did not run
         return issues, notes  # defects and notes
 
-    def _previews(self, pdf: Path, folder: Path, prefix: str, dpi: int) -> int:
-        """One PNG per page (r-1.png, d-1.png ...) for the canvas's typeset view. Returns the number of pages."""
+    def _previews(self, pdf: Path, folder: Path, prefix: str, dpi: int, last: int | None = None) -> int:
+        """One PNG per page (r-1.png, d-1.png ...) for the canvas's typeset view, up to page `last` when it is given (a job's
+        long materials show their start). Returns the number of pages."""
         folder.mkdir(parents=True, exist_ok=True)  # the edition's preview folder
         for old in folder.glob(f"{prefix}-*.png"):  # the last edition's pages go
             old.unlink()  # pages of an older edition
         import pdftools  # the page pictures, with poppler or PDFium
         if pdftools.reader():  # either reader on this PC: no container needed
-            pages = pdftools.render_png(pdf, folder / prefix, dpi=dpi)  # named <prefix>-1.png ...
+            pages = pdftools.render_png(pdf, folder / prefix, dpi=dpi, last=last)  # named <prefix>-1.png ...
         else:  # the engine's container has poppler
             import resume
             tmp = ROOT / "output" / "_panel_preview"  # inside the repository, which the container sees
             shutil.rmtree(tmp, ignore_errors=True)  # a clean folder the container can see
             tmp.mkdir(parents=True)  # inside the repository
             shutil.copyfile(pdf, tmp / "in.pdf")  # the PDF where the container finds it
-            resume.sh(["pdftoppm", "-r", str(dpi), "-png", resume.rel(str(tmp / "in.pdf")), resume.rel(str(tmp / prefix))])  # drawn by the container's poppler
+            resume.sh(["pdftoppm", "-r", str(dpi), *(["-l", str(last)] if last else []), "-png",  # the page range, when there is one
+                       resume.rel(str(tmp / "in.pdf")), resume.rel(str(tmp / prefix))])  # drawn by the container's poppler
             for f in tmp.glob(f"{prefix}-*.png"):  # the pictures it drew
                 shutil.move(str(f), folder / f.name)  # into the edition's preview folder
             shutil.rmtree(tmp, ignore_errors=True)  # nothing left behind
@@ -1107,18 +1221,19 @@ class Tasks:
     def edition_inputs(self, job_id: str, lang: str, theme: str = "navy", max_pages: int = 3) -> Path | str:
         """Write an edition's profile.json and job.json (what the typesetting and the cover letter read). Returns the
         edition's folder, or an error code: a name or email missing, or the English profile not made."""
-        bad = problems(self.facts.profile())  # what stops a resume
+        bad = problems(self.facts_for(job_id).profile())  # what stops a resume
         if bad:  # a name, an email or a job is missing
             return bad[0]  # the band names the first one
-        src = self.ws.path("profile", "profile.json") if lang == "ko" or self.profile_lang() == "en" else self.english_for(job_id)  # the profile of this language
+        own = self.own_src(job_id, lang)  # the job's own edition, when the person brought one in
+        if own == "own_lang":  # brought in without this language
+            return "own_lang"
+        src = own or (self.ws.path("profile", "profile.json") if lang == "ko" or self.profile_lang() == "en" else self.english_for(job_id))  # the profile of this language
         if src is None:  # no English profile of this profile yet
             return "needs_translation"  # the band offers to translate
         out_dir = self.build_dir(job_id, lang)  # where this edition goes
         out_dir.mkdir(parents=True, exist_ok=True)  # jobs/<job>/resume/<lang>/
-        plan = read_json(self.ws.job_dir(job_id) / "plan.json", {})  # the posting analysis, if any
         name = "owl_" + self.short(job_id) + "_" + lang  # the engine's output name
-        cfg = {"out": name, "lang": lang, "theme": theme if theme in THEMES else "navy", "maxPages": max_pages, "style": self.style_spec(), **self.look(),  # what resume_form.js and deck_slides.js read
-               **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}  # job.json
+        cfg = {"out": name, "maxPages": max_pages, **self.edition_cfg(job_id, lang, theme)}  # job.json: what resume_form.js and deck_slides.js read
         write_json(out_dir / "job.json", cfg)  # kept with the edition
         self._edition_profile(job_id, src, lang, out_dir)  # the profile it was made from (the lock freezes it too)
         return out_dir  # ready for the cover letter and the typesetting
