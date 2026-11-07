@@ -83,16 +83,17 @@
 @keyframes scrim-in { from { opacity: 0; } }                                        /* the shade behind a drawer fades in */
 
 /* ---------------------------------------------------------------- making: add your files, the progress, the finished documents */
-/* Three columns whose cards line up row by row: each column's head and two cards take the rows of one grid (subgrid), so
-   the cards of a row start and end together, and a card's foot line sits on its foot (.fill) */
+/* Three columns: the heads share the first row, so every column's first card starts on one line; under its head each column
+   stacks its cards at their own height. Cards no longer grow to the tallest card beside them: that left blank feet under
+   short cards, which read as boxes pulled out of shape; the heads' shared row keeps the columns in line instead */
 .flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); column-gap: var(--gap-xl); row-gap: var(--gap-l); }
-.flow-col { position: relative; display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: var(--gap-l); min-width: 0; }   /* never a container: containment would end the subgrid */
-.flow-col > .card { display: flex; flex-direction: column; container: flowcard / inline-size; }   /* a card fills its row, and lays out by its own width */
-.flow-col > .card > .src { flex: 1 1 auto; display: flex; flex-direction: column; }  /* a card of controls, too */
-.flow-col > .card.conn { padding-block: var(--pad-m); }                              /* the same room as its neighbours */
-.flow-col > .agentcard .usage { flex: 0 0 auto; margin-top: auto; display: flex; flex-direction: column; }   /* the day's figures, bars and note together on the card's foot */
-.flow-col > .agentcard .callbars { flex: none; height: var(--ctl-h); }
-.flow-col > .agentcard .usage-sub { margin-top: auto; }                              /* the note stays on the card's foot */
+.flow-col { position: relative; display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: var(--gap-l); min-width: 0; }   /* the head's row and the cards' row; never a container: containment would end the subgrid */
+.flow-cards { display: flex; flex-direction: column; gap: var(--gap-l); align-self: start; min-width: 0; }   /* the column's cards, each its own height */
+.flow-cards > .card { display: flex; flex-direction: column; container: flowcard / inline-size; }   /* a card lays out by its own width */
+.flow-cards > .card > .src { display: flex; flex-direction: column; }               /* a card of controls, too */
+.flow-cards > .card.conn { padding-block: var(--pad-m); }                            /* the same room as its neighbours */
+.flow-cards > .agentcard .usage { flex: 0 0 auto; display: flex; flex-direction: column; }   /* the day's figures, bars and note together under the agent */
+.flow-cards > .agentcard .callbars { flex: none; height: var(--ctl-h); }
 .flow-col + .flow-col::before { content: ""; position: absolute; left: -18px; top: 12px; width: 12px; height: 12px;   /* the flow's arrow between two columns */
   border-top: 2px solid var(--rule-2); border-right: 2px solid var(--rule-2); transform: rotate(45deg); }
 .colhead { display: flex; align-items: center; gap: var(--gap-m); min-height: var(--ctl-h); }
@@ -197,6 +198,14 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .srclist li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; column-gap: var(--gap-s); align-items: baseline; font-size: var(--fs-sm); }
 .srclist .srcn { font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }   /* the number after the canvas's sentences */
 .srclist .nm { overflow-wrap: anywhere; }   /* a long file name wraps, never cut */
+/* the evidence in sight: under each fact its source's words and file; in the evidence tab each passage under the
+   number the canvas puts after the sentence */
+.fact-ev { display: grid; gap: 3px; margin-top: 4px; }
+.fact-ev q { display: block; padding-left: var(--gap-s); border-left: 2px solid var(--hl-line); font-size: var(--fs-xs); line-height: 1.6; color: var(--ink-2); font-weight: 400; quotes: none; }   /* closed, the first words only (views.js), so the list stays light and nothing is cut */
+.fact-src { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 400; color: var(--ink-3); }   /* quiet: the words above it are the evidence */
+.ev-note { position: relative; padding-left: calc(var(--gap-s) + 22px); }
+.ev-note .evn { position: absolute; left: var(--gap-s); top: var(--gap-s); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #5b6b8c; color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }   /* the same number as after the sentence */
 .s.edited { text-decoration: underline dotted #1a56c4; text-underline-offset: 3px; }   /* changed by you, still inside the evidence */
 .s:focus-visible { outline: 2px solid #1a56c4; outline-offset: 1px; }
 .s.typing { cursor: text; background: #fff; color: #111; outline: 2px solid #1a56c4; outline-offset: 2px; text-decoration: none; }   /* typed over where it stands */
@@ -252,6 +261,23 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .pager { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); }
 .details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-m) var(--gap-l); }
 .details-wrap { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--gap-l); align-items: start; }   /* the photo beside the fields */
+/* your details read as they print: the name large, the contacts with their signs, the headline and introduction drawn
+   with their highlights; the fields open only on Edit, each highlight field with how it reads under it */
+.details-read { display: grid; gap: var(--gap-s); align-content: start; min-width: 0; }
+.dr-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--gap-xs) var(--gap-s); }
+.dr-name b { font-size: var(--fs-xl); font-weight: 750; color: var(--ink); }          /* the name */
+.dr-name span { font-size: var(--fs-sm); color: var(--ink-3); }                      /* its English */
+.dr-contact { display: flex; flex-wrap: wrap; gap: var(--gap-xs) var(--gap-m); font-size: var(--fs-sm); color: var(--ink-2); }
+.dr-contact > span { display: inline-flex; align-items: center; gap: 6px; }          /* a sign and its value on one line */
+.dr-headline { margin: var(--gap-xs) 0 0; font-size: var(--fs-md); font-weight: 650; line-height: 1.55; color: var(--ink); }
+.dr-intro { margin: 0; font-size: var(--fs-sm); line-height: 1.7; color: var(--ink-2); }
+.rich-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-s); font-weight: 600; color: var(--ink-2); font-size: var(--fs-xs); }
+.md-label { font-size: var(--fs-xs); color: var(--ink-3); }                          /* "how it reads" */
+.dcite { margin-left: 2px; font-size: .62em; font-weight: 700; line-height: 0; color: var(--ink-3); cursor: help; }   /* a field's source number, as the canvas numbers evidence */
+.dr-src { display: flex; flex-wrap: wrap; gap: var(--gap-xs) var(--gap-m); margin-top: var(--gap-xs); padding-top: var(--gap-s); border-top: 1px solid var(--paper-line); font-size: var(--fs-xs); color: var(--ink-3); }
+.dr-src > span { display: inline-flex; align-items: center; gap: 5px; }
+.dr-src .evn { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #5b6b8c; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.md-preview { margin: 0; min-height: 1.6em; padding: var(--gap-s) var(--pad-s); border-radius: var(--r-lg); background: var(--well-in); font-size: var(--fs-sm); line-height: 1.65; color: var(--ink-2); }
 .photo-cell { display: grid; gap: var(--gap-s); justify-items: stretch; width: 120px; }
 .photo-cell img, .photo-none { display: grid; place-items: center; width: 120px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--r-lg);   /* a 3:4 portrait, as the resume prints it */
   background: var(--well-in); box-shadow: var(--well-ring); color: var(--ink-3); }
@@ -261,8 +287,8 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .details .wide { grid-column: 1 / -1; }
 
 /* ---------------------------------------------------------------- jobs: the list of jobs beside the one open, its parts in tabs */
-.jobsplit { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--gap-l); align-items: stretch; }   /* the list and the one open end together */
-.joblist { align-self: stretch; align-content: start; position: sticky; top: calc(var(--bar-h) + var(--gap-xl)); display: grid; padding: var(--gap-xs); max-height: calc(100vh - var(--bar-h) - 48px); overflow: auto; scrollbar-width: thin; }
+.jobsplit { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--gap-l); align-items: start; }   /* the list and the one open, each its own height (not stretched to each other) */
+.joblist { align-self: start; align-content: start; position: sticky; top: calc(var(--bar-h) + var(--gap-xl)); display: grid; padding: var(--gap-xs); max-height: calc(100vh - var(--bar-h) - 48px); overflow: auto; scrollbar-width: thin; }
 .jobrow { display: grid; align-content: start; gap: var(--gap-xs); padding: var(--pad-s); border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: inherit;
   text-align: left; cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
 .jobrow + .jobrow { margin-top: 2px; }
@@ -270,7 +296,7 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .jobrow[aria-current="true"] { background: var(--seg-on); border-color: var(--seg-on-line); box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }   /* the open job, as the open view */
 .jobrow .co { font-weight: 700; font-size: var(--fs-sm); } .jobrow .ro { font-size: var(--fs-xs); color: var(--ink-2); }
 .fitcount { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); }
-.jobdetail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-l); padding: var(--pad-l); min-width: 0; align-content: start; }   /* stretched to the list's height, its parts from the top */
+.jobdetail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-l); padding: var(--pad-l); min-width: 0; align-content: start; }   /* its own height, its parts from the top */
 .jd-back { display: flex; }                                                           /* on a phone: the way back to the list, on its own line */
 .jd-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-m) var(--gap-xl); }
 .jd-title { display: grid; gap: 2px; min-width: 0; } .jd-title h2 { font-size: var(--fs-xl); } .jd-title .ro { font-size: var(--fs-sm); color: var(--ink-2); }
@@ -313,21 +339,21 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .qa-add { display: grid; gap: var(--gap-s); }   /* the form's questions pasted across, its two keys on one line under them */
 
 /* ---------------------------------------------------------------- interview: the board, then the scripts listed beside the one read */
-.qboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--gap-m); }   /* the columns of a row end together */
+.qboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--gap-m); align-items: start; }   /* each card its own height */
 .qcol { padding: var(--pad-m); display: flex; flex-direction: column; gap: var(--gap-s); }
 .qcol > .hint { margin-top: auto; }                                                  /* "and N more" on the column's foot */
 .qcol ol { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--gap-s); }
 .qcol li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--gap-s); font-size: var(--fs-sm); align-items: baseline; }
 .scripts { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--gap-l); align-items: start; }
 .scripts-h { grid-column: 1 / -1; font-size: var(--fs-lg); }
-.scriptlist { align-self: stretch; align-content: start; position: sticky; top: calc(var(--bar-h) + var(--gap-xl)); display: grid; padding: var(--gap-xs); max-height: calc(100vh - var(--bar-h) - 48px); overflow: auto; scrollbar-width: thin; }
+.scriptlist { align-self: start; align-content: start; position: sticky; top: calc(var(--bar-h) + var(--gap-xl)); display: grid; padding: var(--gap-xs); max-height: calc(100vh - var(--bar-h) - 48px); overflow: auto; scrollbar-width: thin; }
 .scriptrow { display: grid; align-content: start; gap: 2px; justify-items: start; padding: var(--gap-s) var(--pad-s); border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: inherit;
   text-align: left; cursor: pointer; font-size: var(--fs-sm); }
 .scriptrow + .scriptrow { margin-top: 2px; }
 .scriptrow:hover { background: var(--pane-hover); }
 .scriptrow[aria-current="true"] { background: var(--seg-on); border-color: var(--seg-on-line); box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
 .scriptrow .ro { font-size: var(--fs-xs); color: var(--ink-3); }
-.script { align-self: stretch; padding: var(--pad-l); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-m); align-content: start; min-width: 0; }
+.script { align-self: start; padding: var(--pad-l); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-m); align-content: start; min-width: 0; }
 .script .t-en { font-weight: 750; font-size: var(--fs-lg); } .script .t-ko { font-size: var(--fs-sm); color: var(--ink-3); }
 .script .key { font-size: var(--fs-sm); } .script .key b { color: var(--ink-2); }
 .turn { display: grid; gap: 2px; } .turn .en { font-size: var(--fs-md); } .turn .ko { font-size: var(--fs-sm); color: var(--ink-3); }
@@ -386,7 +412,7 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
 .mat-frame { width: 100%; height: 70vh; border: 1px solid var(--paper-line); border-radius: var(--r-lg); background: #fff; }   /* a saved page is drawn on white, as a printed sheet is */
 
 /* ---------------------------------------------------------------- every application by stage, or by date */
-.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap-m); }   /* the four stages end together */
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap-m); align-items: start; }   /* the four stages, each its own height */
 .col { padding: var(--pad-m); display: grid; gap: var(--gap-s); min-height: 120px; align-content: start; }
 .col.over { outline: 2px dashed var(--blue); outline-offset: -4px; }
 .tcard { padding: var(--pad-s); display: grid; gap: var(--gap-xs); cursor: grab; transition: transform var(--t-mid) var(--ease), box-shadow var(--t-mid) var(--ease); }

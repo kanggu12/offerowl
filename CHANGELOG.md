@@ -19,8 +19,10 @@ cover letter and an interview kit from them.
 - **Panel:** Make, where files or a folder dropped on the page (or a pasted path) start one run that reads them, keeps the facts, writes,
   translates, typesets, checks and copies the PDFs to the Desktop with nothing to click, and a posting given with them or later tailors the
   documents to it; the agent's panel (the account, the model, the day's requests, their time and tokens); the resume written from your facts,
-  per job or in general; evidence on click; typing over a sentence on the canvas, or one press to make it shorter, plainer or lead with its
-  result; slides as they will print, without a PDF; a job added from one box (its posting or a link); applications, each with its
+  per job or in general; evidence in sight: every sentence numbered by the facts it rests on, the same numbers on its passages beside
+  it, every fact with its source's words and file under it, and your details read as they print with the file each one came from (the
+  fields open on Edit); typing over a sentence on the canvas, with a key that highlights the chosen words and a view of how it reads, or one
+  press to make it shorter, plainer or lead with its result; slides as they will print, without a PDF; a job added from one box (its posting or a link); applications, each with its
   fit, its documents (pages and slides per language, answers written, the interview kit), the form's questions, its interview and
   its progress (stage and its day, an offer, a rejection or a withdrawal, the next step, reminders) in tabs, beside the list of them
   or all of them by stage or by date, and on a phone the list or one application; the general edition picked in Documents. Long

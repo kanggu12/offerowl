@@ -35,11 +35,10 @@ function inspEvidence() {                                                       
     h("p", { class: "hint", text: t("This document is the file you brought in, shown and exported as it is. Evidence is shown for the editions Offerowl writes.") }))];
   const src = m ? sourcesOf(m) : [];                                                // the document's sources
   const sources = src.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Sources of this document") }),   // what it was retrieved from
-    h("ol", { class: "srclist" }, src.map((x, i) => h("li", {}, h("span", { class: "srcn", text: String(i + 1) }),   // the number the sentences carry
+    // the files, each with a file sign (the numbers after the sentences count the facts they rest on, not these files)
+    h("ol", { class: "srclist" }, src.map((x) => h("li", {}, h("span", { class: "srcn", "aria-hidden": "true" }, icon("file", 13)),
       h("span", { class: "nm", text: x.file }), h("span", { class: "hint", text: tn(x.n, "{n} sentence", "{n} sentences") }))))) : null;
-  if (!rec) return [sources, h("div", { class: "ins-sec" }, h("h3", { text: t("Click a sentence to see its evidence") }),
-    h("p", { class: "hint", text: t("Every sentence on the canvas rests on a fact from your files. The evidence shows the source's own words and the file they came from.") }),
-    h("p", { class: "hint", text: t("Double-click a sentence of the resume to change it where it stands.") })),
+  if (!rec) return [sources, h("div", { class: "ins-sec" }, h("h3", { text: t("Click a sentence to see its evidence") })),
     m && m.draft && m.draft.counts && m.draft.at ? h("div", { class: "ins-sec" }, h("p", { class: "hint", text: t("Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.", { at: m.draft.at, n: m.draft.counts.written || 0, r: m.draft.counts.rewritten || 0, d: m.draft.counts.dropped || 0 }) }),
       agentOn() && edition() ? h("div", {}, h("button", { class: "btn small", onclick: () => writeResume(edition().id), text: t("Write it again") })) : null) : null,
     m && m.counts ? h("dl", { class: "kv" }, h("dt", { text: t("Sentences") }), h("dd", { text: String(counts.sentences) }),
@@ -50,8 +49,7 @@ function inspEvidence() {                                                       
   const regen = task("regen:" + UI.sel);                                            // a regeneration of this sentence
   const busy = regen.state === "running";                                           // the agent is writing it
   const editor = UI.editing ? h("form", { style: "display:grid;gap:8px", onsubmit: (e) => { e.preventDefault(); saveSentence(e.target.elements.s.value); } },
-    h("label", { class: "field" }, h("span", { text: t("New words") }), h("textarea", { name: "s", "data-key": "sentence-edit", rows: 4 }, rec.text)),
-    h("p", { class: "hint", text: t("To highlight a phrase, put two equals signs before it and after it. A number, tool or name that the evidence does not have stops the export.") }),
+    ...sentenceEditor(rec.text),
     h("div", { class: "ev-actions" }, h("button", { class: "btn primary small", type: "submit", text: t("Save") }), h("button", { class: "btn small", type: "button", onclick: () => { UI.editing = false; forget("sentence-edit"); render(); }, text: t("Cancel") }))) : null;
   return [
     h("div", { class: "ins-sec" }, h("div", { class: "ev-state" }, pill(st[0], t(st[1])), rec.locked ? h("span", { class: "chip" }, icon("lock", 12), t("Locked")) : null,
@@ -69,10 +67,26 @@ function inspEvidence() {                                                       
     regen.state === "error" ? band(regen.error.code, { retry: () => regenerate(UI.sel) }) : null,
     h("div", { class: "ins-sec" }, h("h3", { text: t("Evidence") }),
       (rec.evidence || []).length ? h("div", { class: "ev-list" }, rec.evidence.map((e) => e.where === "details" ? h("div", { class: "note", text: t("You wrote this in Your details.") })
-        : h("div", { class: "note" }, h("q", {}, evidenceQuote(e.quote, rec.text)),
+        : h("div", { class: "note ev-note" }, m && evidenceIndex(m).has(evKey(e)) ? h("span", { class: "evn", text: String(evidenceIndex(m).get(evKey(e))) }) : null,   // the number the canvas shows
+          h("q", {}, evidenceQuote(e.quote, rec.text)),
           h("span", { class: "from", text: [e.where && e.where !== "profile" ? e.where : "", e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(" · ") }))))
         : h("p", { class: "hint", text: t("No fact backs this sentence. Edit it to say what your evidence says, regenerate it, or add the fact to your profile.") })),
   ];
+}
+// the sentence's words, a key that highlights the chosen ones (kept as ==...==, never typed), and how it reads: the marks the
+// documents keep are never shown as raw characters
+function sentenceEditor(text) {
+  const view = h("p", { class: "md-preview", "aria-live": "polite" }, marks(text, "hl"));   // drawn as the page draws it
+  const box = h("textarea", { name: "s", "data-key": "sentence-edit", rows: 4, "aria-label": t("New words"), oninput: (e) => view.replaceChildren(...marks(e.target.value, "hl")) }, text);
+  const mark = h("button", { class: "btn sm quiet", type: "button", title: t("Highlight the chosen words"), onclick: () => {
+    const a = box.selectionStart, b = box.selectionEnd;                             // the chosen words
+    if (a === b) { toast(t("Choose the words to highlight first.")); return; }
+    box.value = box.value.slice(0, a) + "==" + box.value.slice(a, b) + "==" + box.value.slice(b);
+    box.dispatchEvent(new Event("input")); box.focus();
+  } }, t("Highlight"));
+  return [h("div", { class: "field" }, h("span", { class: "rich-head" }, h("span", { text: t("New words") }), mark), box),
+    h("span", { class: "md-label", text: t("How it reads") }), view,
+    h("p", { class: "hint", text: t("A number, tool or name that the evidence does not have stops the export.") })];
 }
 function evidenceQuote(quote, sentence) {                                           // the quote with the sentence's own words on the highlighter
   const words = new Set(String(sentence || "").replace(/==/g, "").split(/[\s,.;:()·]+/).filter((w) => w.length >= 2));  // the sentence's words

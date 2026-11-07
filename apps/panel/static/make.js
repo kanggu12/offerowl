@@ -116,10 +116,13 @@ const RUN_STEPS = { collect: "Find the files", read: "Read the files", keep: "So
 function viewMake(host) {                                                           // the chain from your files to your documents, then the three columns
   const r = task("autopilot"), runs = (S.runs || []).filter((x) => x.state === "done");  // the run, the ones that finished
   fill(host, chainCard(), h("div", { class: "flow" },
-    h("div", { class: "flow-col" }, colHead(1, t("Add your sources"), t("Nothing to type: the files are the input")), inCard(r.state === "running"), materialsCard()),
-    h("div", { class: "flow-col" }, colHead(2, t("Grounded writing"), t("Facts from your files, and sentences from those facts only")), agentPanel(), runPanel(r)),
+    // each column: its head, then its cards stacked at their own height (the heads share a row, so the first cards start on one line)
+    h("div", { class: "flow-col" }, colHead(1, t("Add your sources"), t("Nothing to type: the files are the input")), h("div", { class: "flow-cards" }, inCard(r.state === "running"), materialsCard())),
+    // the run's card stands only while there is a run to show (an empty "waiting" card was one more block of words)
+    h("div", { class: "flow-col" }, colHead(2, t("Grounded writing"), t("Facts from your files, and sentences from those facts only")), h("div", { class: "flow-cards" }, agentPanel(),
+      r.state === "running" || r.state === "error" || (r.steps || []).length ? runPanel(r) : null)),
     h("div", { class: "flow-col" }, colHead(3, t("Finished documents"), t("Each sentence cites its source; the PDFs go to your Desktop")),
-      runs.length ? resultCard(runs[0]) : madeCard(), runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null)));
+      h("div", { class: "flow-cards" }, runs.length ? resultCard(runs[0]) : madeCard(), runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null))));
 }
 function editionsMade() {                                                           // every edition with PDFs: the jobs, the named editions and the general one
   const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [j.company, j.role].filter(Boolean).join(" · ") || j.id, builds: j.builds })),
@@ -147,12 +150,12 @@ function chainCard() {                                                          
   const open = () => { const want = jid || GENERAL; if (S.job !== want) { S.job = want; act("/api/v1/jobs/select", { job: want }); } go("documents"); };   // that edition, on its canvas, drawn at once
   const step = (n, label, line, where, bad) => h("button", { class: "chain-step", type: "button", onclick: () => (typeof where === "function" ? where() : go(where)) },
     h("b", { class: "chain-n", text: String(n) }), h("span", { class: "chain-label", text: label }),
-    h("span", { class: "chain-line" + (bad ? " bad" : ""), text: line }));
+    line ? h("span", { class: "chain-line" + (bad ? " bad" : ""), text: line }) : null);   // a line only for what needs a look
   return h("section", { class: "card chain", "aria-label": t("From your sources to your documents") },
-    step(mats, t("Sources"), t("the files you added"), "profile"),
-    step(kept, t("Facts"), t("each kept with its source's words"), "profile"),
-    step(c.sentences || 0, t("Sentences"), c.unsupported ? t("{n} without evidence", { n: c.unsupported }) : t("each citing the facts it rests on"), open, c.unsupported > 0),
-    step(docs, t("Documents"), t("checked against the facts, then exported"), "documents"));
+    step(mats, t("Sources"), null, "profile"),
+    step(kept, t("Facts"), null, "profile"),
+    step(c.sentences || 0, t("Sentences"), c.unsupported ? t("{n} without evidence", { n: c.unsupported }) : null, open, c.unsupported > 0),
+    step(docs, t("Documents"), null, "documents"));
 }
 function madeCard() {                                                               // with no run of this session: the documents made so far, newest first
   const rows = editionsMade().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6); // the latest editions with PDFs
@@ -164,11 +167,10 @@ function madeCard() {                                                           
       h("button", { class: "linkish nm", type: "button", onclick: () => open(x.id), text: x.name }),
       h("span", { class: "chip", text: x.lang === "en" ? "English" : "한국어" }),
       h("span", { class: "hint", text: x.at })))),
-    h("div", { class: "fill", "aria-hidden": "true" }),                               // the foot line sits on the card's foot
-    h("p", { class: "usage-sub" }, h("span", { text: t("Open one to see each sentence beside its source.") }), h("button", { class: "btn sm", onclick: () => go("documents"), text: t("Documents") })));
+    );
 }
 function colHead(n, title, sub) {                                                   // a column's number, name and one line
-  return h("div", { class: "colhead" }, h("span", { class: "colno", "aria-hidden": "true", text: String(n) }), h("div", {}, h("h2", { text: title }), h("p", { text: sub })));
+  return h("div", { class: "colhead", title: sub || null }, h("span", { class: "colno", "aria-hidden": "true", text: String(n) }), h("div", {}, h("h2", { text: title })));   // its line on hover
 }
 function inCard(running) {                                                          // the place to put things in
   const sending = UI.sending;                                                       // files on their way to the server
@@ -192,19 +194,18 @@ function inCard(running) {                                                      
   });
   const career = S.facts.counts.kept > 0;                                           // a career is kept: a posting alone can be tailored
   const sendPosting = () => { const p = String(UI.typed["mk-posting"] || "").trim(); if (!p) return; if (career) makeFrom({ posting: p }); else toast(t("Kept. It is used with the next files you add.")); };
-  const posting = field("mk-posting", t("A posting to apply to: its link or its text (optional)"), sendPosting, (text) => {   // a pasted link starts at once
+  // one line to paste into, not a box to type in: a link starts at once, pasted text keeps its lines
+  const posting = field("mk-posting", t("Paste a posting's link or text (optional)"), sendPosting, (text) => {   // a pasted link starts at once
     if (career && /^https?:\/\/\S+$/.test(text.trim())) { UI.typed["mk-posting"] = text.trim(); sendPosting(); return true; }
     return false;                                                                   // text: the person sends it when it is all there
-  }, true);
+  });
   const pathOpen = UI.pathOpen || !!String(UI.typed["mk-paths"] || "").trim();      // the path box, once asked for or while it holds words
   const pathKey = h("button", { class: "btn sm quiet mk-pathkey", type: "button", "aria-expanded": "false",   // a key that opens it: most people drop files
     onclick: () => { UI.pathOpen = true; render(); requestAnimationFrame(() => { const b = document.querySelector('[data-key="mk-paths"]'); if (b) b.focus(); }); } }, icon("folder"), t("Paste a path instead"));
   return h("section", { class: "card make-in", "aria-label": t("Add files or folders") }, zone,
     pathOpen ? [h("label", { class: "mk-label", text: t("Path") }), paths] : pathKey,
-    h("label", { class: "mk-label", text: t("Posting") }), posting,
-    h("p", { class: "hint", style: "margin-top:6px", text: career ? t("With a posting: the resume tailored to it, a cover letter and interview scripts.") : t("Optional. Add one and the documents are made for that job.") }),
-    h("div", { class: "fill", "aria-hidden": "true" }),                                       // the room a taller card in the same row leaves: the line below sits on the card's foot
-    h("div", { class: "sentrow" }, sentLine(agentOn()), h("span", { class: "hint", text: agentOn() ? t("The text of your files and the posting go to your AI agent.") : t("With no agent on, only an Offerowl profile file is read.") })));
+    posting,
+    h("div", { class: "sentrow" }, sentLine(agentOn(), agentOn() ? t("The text of your files and the posting go to your AI agent.") : t("With no agent on, only an Offerowl profile file is read."))));
 }
 async function seeExample() {                                                       // the fictional person, read and kept, then their resume
   if (!(await act("/api/v1/example", { lang: LANG }))) return;                      // read as a profile file: no agent
@@ -234,7 +235,7 @@ function materialsCard() {                                                      
       mats.length > 8 ? h("li", { class: "more" }, h("button", { class: "btn sm ghost", onclick: () => go("profile"), text: t("{n} more in your profile", { n: mats.length - 8 }) })) : null)
       : h("p", { class: "usage-none", text: t("Nothing read yet.") }),
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the foot line sits on the card's foot
-    c.kept ? h("p", { class: "usage-sub" }, h("span", { text: t("{n} career facts found, each with its source", { n: c.kept }) }), h("button", { class: "btn sm", onclick: () => go("profile"), text: t("Profile") })) : null);
+    null);                                                                            // each file's row already says how many facts it gave
 }
 function runPanel(r) {                                                              // the run as it goes: its steps, its clock, its stop
   const steps = r.steps || [];                                                      // its steps

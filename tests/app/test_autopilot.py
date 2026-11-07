@@ -226,6 +226,11 @@ class Run(unittest.TestCase):
         self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
         det = self.c.api.facts.details()  # "Your details"
         self.assertEqual(("한서윤", "seoyun.han@example.com", "010-1234-5678"), (det.get("name"), det.get("email"), det.get("phone")))
+        files = {m["name"] for m in self.c.get("/api/v1/state")["materials"]}  # the files the run read
+        for k in ("name", "email", "phone"):  # each field says which file it came from, and the words it was found in
+            self.assertIn(det["_src"][k]["file"], files, k)
+        self.assertIn("seoyun.han@example.com", det["_src"]["email"]["quote"])  # the address in its own line of the file
+        self.assertEqual(det["_src"], self.c.get("/api/v1/state")["details"]["_src"])  # the panel gets them
 
     def test_a_name_the_person_typed_stays(self):
         """The person's own words are never replaced by what a file says."""
@@ -234,6 +239,8 @@ class Run(unittest.TestCase):
         self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
         det = self.c.api.facts.details()  # after the run
         self.assertEqual(("서윤 한", "me@example.org", "010-1234-5678"), (det.get("name"), det.get("email"), det.get("phone")))  # only the empty one was filled
+        self.assertEqual(({"typed": True}, {"typed": True}), (det["_src"]["name"], det["_src"]["email"]))  # typed by the person
+        self.assertTrue(det["_src"]["phone"].get("file"))  # the one filled names its file
 
     def test_again_makes_one_editions_pdfs_once_more(self):
         """After the person fills in what was missing: the PDFs and the Desktop again, nothing else."""
@@ -318,9 +325,12 @@ class Run(unittest.TestCase):
         self.c.wait("ingest", 60)  # read as a profile file
         self.c.post("/api/v1/facts/keep-all", {})  # kept, as the example does
         self.assertEqual("seoyun@example.com", self.c.api.facts.details().get("email"))  # the example filled "Your details"
+        example = self.c.api.facts.details()["_src"]["email"]["file"]  # and said so
+        self.assertTrue(example)
         self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})  # then the person's own folder
         self.assertEqual("done", self.c.wait("autopilot", 600)["state"])
         self.assertEqual("seoyun.han@example.com", self.c.api.facts.details().get("email"))  # the address of the person's own files
+        self.assertIn(self.c.api.facts.details()["_src"]["email"]["file"], {"notes.md", "summary.txt"})  # and its source is theirs, not the example's
         names = {m["name"] for m in self.c.get("/api/v1/state")["materials"]}  # the files listed
         self.assertEqual({"notes.md", "summary.txt"}, names)  # the example's file is gone
         self.assertFalse([c for c in self.c.api.facts.candidates() if c.get("origin") == "profile"])  # and its facts

@@ -268,8 +268,19 @@ class Run:
                 v = re.sub(r"\s+", " ", str((out or {}).get(key) or "")).strip()  # the answer
                 if v and len(v) <= 40 and v in flat and not have(key):  # written in the files, and not set by the person
                     found[key] = v
-        if found:  # into "Your details", as the person would type them (one undo step)
-            api.details({"fields": found})
+        if found:  # into "Your details" (one undo step), with the file and the words each value was found in
+            names = {m.get("id"): m.get("name") for m in api.ws.materials()}  # material id -> its file name
+            src = {}
+            for key, v in found.items():
+                for m in mids:  # the first file that writes it
+                    text = t.read_texts.get(m, "")
+                    at = text.find(v)
+                    if at >= 0:
+                        src[key] = {"file": names.get(m) or "", "material": m, "quote": re.sub(r"\s+", " ", text[max(0, at - 40):at + len(v) + 40]).strip()}   # the words around it
+                        break
+                else:  # written in another shape (a phone's spaces): found in these files, the place not kept
+                    src[key] = {"file": names.get(mids[0]) or "", "material": mids[0], "quote": ""}
+            api.details({"fields": found, "src": src})
         return sorted(found)  # the fields filled
 
     def read_files(self, mids: list[str], paths: list[str]) -> dict | None:

@@ -661,7 +661,8 @@ class Api:
         fields = {k: v for k, v in (req.get("fields") or {}).items() if isinstance(v, str)}  # text only
         key = "details:" + ",".join(sorted(fields))  # one step while typing in the same field
         with self.ws.change({"code": "undo_details", "fields": sorted(fields)}, FACT_FILES, coalesce=key):  # pauses merge
-            self.facts.set_details(fields)  # saved as typed
+            src = req.get("src") if isinstance(req.get("src"), dict) else None  # a run says which file each field came from
+            self.facts.set_details(fields, src)  # saved, typed or found
             self.facts.rebuild()  # the profile follows
 
     def remove_material(self, mid: str) -> None:
@@ -676,6 +677,8 @@ class Api:
                     for k, v in details_from(json.loads(doc.read_text(encoding="utf-8"))).items():  # each field it fills
                         if v and det.get(k) == v:  # still the example's
                             det.pop(k)  # empty again
+                            if isinstance(det.get("_src"), dict):
+                                det["_src"].pop(k, None)  # and where it came from
                 write_json(self.ws.path("profile", "details.json"), det)  # saved
             kept = [c for c in self.facts.candidates() if (c.get("source") or {}).get("material") != mid]  # its facts go
             # was this material an imported profile file?

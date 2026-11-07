@@ -506,9 +506,12 @@ class Facts:
         self._save_cands(kept + cands)  # the new items after them
         write_json(self.ws.path("profile", "base.json"), base)  # the profile they point into
         det = self.details()  # what the person typed
+        where = det.get("_src") if isinstance(det.get("_src"), dict) else {}  # field -> where it came from
         for k, v in details_from(doc).items():  # fill only what is empty
             if v and not det.get(k):  # only what the person left empty
                 det[k] = v  # from the profile file
+                where[k] = {"file": name, "material": material, "quote": v}  # the file's own value is its evidence
+        det["_src"] = where
         write_json(self.ws.path("profile", "details.json"), det)  # saved
         return len(cands)  # how many items it gave
 
@@ -544,10 +547,16 @@ class Facts:
             ed[cid] = {**ed.get(cid, {}), **clean}  # merged with earlier edits
         write_json(self.ws.path("sources", "edits.json"), ed)  # saved
 
-    def set_details(self, fields: dict) -> None:
-        """The person's own fields."""
-        det = self.details()  # current
-        det.update({k: str(v)[:4000] for k, v in fields.items() if k in DETAIL_KEYS})  # known fields only
+    def set_details(self, fields: dict, src: dict | None = None) -> None:
+        """The person's own fields, with where each came from: src names a file and its words for fields a run found in the
+        files; without it the person typed them, and the field's source says so ("_src", shown beside "Your details")."""
+        det = read_json(self.ws.path("profile", "details.json"), {})  # this workspace's own file (an edition's holds only its own words)
+        got = {k: str(v)[:4000] for k, v in fields.items() if k in DETAIL_KEYS}  # known fields only
+        det.update(got)  # the values
+        where = det.get("_src") if isinstance(det.get("_src"), dict) else {}  # field -> its source
+        for k in got:  # each field set now
+            where[k] = (src or {}).get(k) or {"typed": True}  # from a file, or typed by the person
+        det["_src"] = where
         write_json(self.ws.path("profile", "details.json"), det)  # saved
 
     def add_typed(self, fields: dict) -> str:
@@ -586,13 +595,19 @@ class OwnFacts(Facts):
         self.main = main  # the profile's facts
 
     def details(self) -> dict:
-        main = self.main.details()  # the person, as typed once
-        return {**super().details(), **{k: main[k] for k in PERSON_KEYS if main.get(k)}}  # this edition's words, the person's name and ways to reach them
+        main, own = self.main.details(), super().details()  # the person, as typed once; this edition's own words
+        out = {**own, **{k: main[k] for k in PERSON_KEYS if main.get(k)}}  # this edition's words, the person's name and ways to reach them
+        mine = own.get("_src") if isinstance(own.get("_src"), dict) else {}  # where this edition's words came from
+        theirs = main.get("_src") if isinstance(main.get("_src"), dict) else {}  # where the person's came from
+        where = {**mine, **{k: v for k, v in theirs.items() if k in PERSON_KEYS and main.get(k)}}  # each borrowed field with its own source
+        if where:
+            out["_src"] = where
+        return out
 
-    def set_details(self, fields: dict) -> None:
+    def set_details(self, fields: dict, src: dict | None = None) -> None:
         person = {k: v for k, v in fields.items() if k in PERSON_KEYS}  # typed once, for every edition
         if person:
-            self.main.set_details(person)
+            self.main.set_details(person, src)  # with where a run found them
         mine = {k: v for k, v in fields.items() if k not in PERSON_KEYS}  # this edition's own words
         if mine:
-            super().set_details(mine)
+            super().set_details(mine, src)

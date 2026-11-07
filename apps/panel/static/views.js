@@ -10,9 +10,6 @@
 const saveDetails = debounce((fields) => act("/api/v1/details", { fields }), 700);  // typing saves on a pause
 function viewProfile(host) {                                                        // your details, your files, the facts
   const c = S.facts.counts, d = S.details || {};                                    // the totals and the person's own fields
-  const field = (key, label, opt = {}) => h("label", { class: "field" + (opt.wide ? " wide" : "") }, h("span", { text: t(label) }),
-    (opt.area ? h("textarea", { "data-key": "d-" + key, rows: opt.rows || 3, class: opt.rows ? "short" : null, oninput: (e) => saveDetails({ [key]: e.target.value }) }, d[key] || "")
-      : h("input", { "data-key": "d-" + key, type: opt.type || "text", value: d[key] || "", autocomplete: opt.auto || "off", oninput: (e) => saveDetails({ [key]: e.target.value }) })));
   if (!UI.filter) UI.filter = c.to_confirm ? "todo" : "kept";                       // nothing to confirm: the facts kept, not an empty list
   const reading = task("ingest").state === "running";                               // a reading runs now
   const rows = S.facts.rows.filter((r) => UI.filter === "all" || (UI.filter === "todo" ? !r.status : UI.filter === "kept" ? r.status === "accepted" : r.status === "rejected"));
@@ -20,21 +17,71 @@ function viewProfile(host) {                                                    
     h("div", { class: "viewhead" }, h("h1", { text: t("Profile") }),
       h("span", { class: "sub", text: t("{kept} kept, {todo} to confirm, {dropped} dropped", { kept: c.kept, todo: c.to_confirm, dropped: c.dropped }) })),
     h("div", { class: "split" }, h("div", { class: "split-side" },                    // details and files beside the facts on a wide screen
-    h("section", { class: "paper viewsheet", "aria-label": t("Your details") },
-      h("div", { class: "card-h" }, h("h3", { text: t("Your details") }), sentLine(false)),
-      h("div", { class: "details-wrap" }, photoCell(),                              // the photo beside the fields, as the resume's header puts it
-        h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
-          field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
-          field("headline", "Headline: one line on what you build and run", { wide: true, area: true, rows: 2 }), field("intro", "Introduction", { wide: true, area: true })))),
+    detailsSheet(d),
     h("section", { class: "glass viewsheet", "aria-label": t("Your files") },
-      h("div", { class: "card-h" }, h("h3", { text: t("Your files") }), sentLine(agentOn()),
-        h("span", { class: "hint", text: agentOn() ? t("The text of each file goes to the agent to find facts; a profile file is read without it.") : t("With no agent on, only an Offerowl profile file is read.") })),
+      h("div", { class: "card-h" }, h("h3", { text: t("Your files") }), sentLine(agentOn(), agentOn() ? t("The text of each file goes to the agent to find facts; a profile file is read without it.") : t("With no agent on, only an Offerowl profile file is read."))),
       dropZone(reading),
       S.materials.length ? h("div", { class: "rows" }, S.materials.map((m) => h("div", { class: "ob-file" },
         h("span", {}, h("b", { text: m.name }), " ", h("span", { class: "hint", text: materialState(m) })),
         h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/materials/remove", { id: m.id }, t("Removed. Undo brings it back.")), text: t("Remove") })))) : null,
       task("ingest").state === "error" ? band(task("ingest").error.code, { retry: () => act("/api/v1/materials/read", { ids: S.materials.map((m) => m.id) }) }) : null)),
     factsSheet(rows, c)));
+}
+// your details, read as they will print, so nothing waits to be typed; the fields open only on Edit. What is kept with marks
+// (==highlight==) is shown drawn, never as typed marks, and the editor shows how it reads
+function detailsSheet(d) {
+  const any = ["name", "email", "name_en", "phone", "headline", "intro"].some((k) => String(d[k] || "").trim());   // anything to read yet
+  const editing = UI.editDetails || !any;                                           // nothing yet: the fields at once
+  const head = h("div", { class: "card-h" }, h("h3", { text: t("Your details") }), sentLine(false), h("span", { class: "grow" }),
+    any ? h("button", { class: "btn sm", type: "button", "aria-pressed": editing ? "true" : "false", onclick: () => { UI.editDetails = !editing; render(); } },
+      icon(editing ? "check" : "edit"), editing ? t("Done") : t("Edit")) : null);   // Edit opens the fields, Done closes them (each word is saved as it is typed)
+  // where each field came from (a file a run read, or the person's typing), numbered as the documents number their evidence;
+  // the file's words on hover
+  const src = (d._src && typeof d._src === "object") ? d._src : {};                // field -> its source
+  const keyOf = (w) => w.typed ? "\u0000typed" : String(w.file || "");             // a file, or the person's own typing
+  const files = [];                                                                 // the sources, in the order the fields show them
+  for (const k of ["name", "name_en", "email", "phone", "headline", "intro"]) {     // the order they are read in
+    const w = src[k];
+    if (w && String(d[k] || "").trim() && !files.some((f) => f.key === keyOf(w))) files.push({ key: keyOf(w), file: w.file, typed: !!w.typed });
+  }
+  const many = files.length > 1;                                                    // one source says nothing new after every field: the line under them names it
+  const cite = (k) => {                                                             // the number after a field's value
+    const w = src[k];
+    if (!w || !many) return null;                                                   // no record (filled before sources were kept), or one source only
+    return h("sup", { class: "dcite", title: w.typed ? t("Typed by you") : (w.quote ? `${w.file}: ${String(w.quote).replace(/==/g, "")}` : w.file) },
+      String(files.findIndex((f) => f.key === keyOf(w)) + 1));
+  };
+  if (!editing) {
+    const name = h("div", { class: "dr-name" }, h("b", {}, d.name || "", cite("name")), d.name_en ? h("span", {}, d.name_en, cite("name_en")) : null);   // the name, and its English beside it
+    const contact = h("div", { class: "dr-contact" }, d.email ? h("span", {}, icon("mail", 15), d.email, cite("email")) : null, d.phone ? h("span", {}, icon("phone", 15), d.phone, cite("phone")) : null);
+    const headline = d.headline ? h("p", { class: "dr-headline" }, marks(d.headline, "hl"), cite("headline")) : null;   // the headline, its highlights drawn
+    const intro = d.intro ? h("p", { class: "dr-intro" }, marks(d.intro, "hl"), cite("intro")) : null;   // the introduction, its highlights drawn
+    return h("section", { class: "paper viewsheet", "aria-label": t("Your details") }, head,
+      h("div", { class: "details-wrap" }, photoCell(),                              // the photo beside them, as the resume's header puts it
+        h("div", { class: "details-read" }, name, contact, headline, intro,
+          files.length ? h("div", { class: "dr-src", "aria-label": t("Where these came from") }, files.map((f, i) => h("span", {},   // the numbers' sources, one line
+            many ? h("span", { class: "evn", text: String(i + 1) }) : null, f.typed ? [icon("edit", 12), t("Typed by you")] : [icon("file", 12), f.file]))) : null)));
+  }
+  const field = (key, label, opt = {}) => h("label", { class: "field" }, h("span", { text: t(label) }),   // a one-line field
+    h("input", { "data-key": "d-" + key, type: opt.type || "text", value: d[key] || "", autocomplete: opt.auto || "off", oninput: (e) => saveDetails({ [key]: e.target.value }) }));
+  const rich = (key, label, rows) => {                                              // a field that carries highlights: the words, a key, and how they read
+    const view = h("p", { class: "md-preview", "aria-live": "polite" }, marks(d[key] || "", "hl"));   // drawn as the documents draw it
+    const box = h("textarea", { "data-key": "d-" + key, rows, class: "short", "aria-label": t(label),
+      oninput: (e) => { saveDetails({ [key]: e.target.value }); view.replaceChildren(...marks(e.target.value, "hl")); } }, d[key] || "");
+    const mark = h("button", { class: "btn sm quiet", type: "button", title: t("Highlight the chosen words"), onclick: () => {   // marks the chosen words, so no mark is typed
+      const a = box.selectionStart, b = box.selectionEnd;                           // the chosen words
+      if (a === b) { toast(t("Choose the words to highlight first.")); return; }    // nothing chosen
+      box.value = box.value.slice(0, a) + "==" + box.value.slice(a, b) + "==" + box.value.slice(b);   // wrapped as the documents keep it
+      box.dispatchEvent(new Event("input")); box.focus();                           // saved and drawn
+    } }, t("Highlight"));
+    return h("div", { class: "field wide" }, h("span", { class: "rich-head" }, h("span", { text: t(label) }), mark), box,
+      h("span", { class: "md-label", text: t("How it reads") }), view);
+  };
+  return h("section", { class: "paper viewsheet", "aria-label": t("Your details") }, head,
+    h("div", { class: "details-wrap" }, photoCell(),
+      h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
+        field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
+        rich("headline", "Headline: one line on what you build and run", 2), rich("intro", "Introduction", 4))));
 }
 const FACT_PAGE = 25;                                                               // rows on one page of facts: a long list reads in pages, never as one scroll
 function factsSheet(rows, c) {                                                      // the facts: their state, a search, the kinds, one page of rows
@@ -100,7 +147,6 @@ function materialState(m) {                                                     
 function dropZone(reading) {                                                        // the place to drop files
   const z = h("div", { class: "drop", role: "group", "aria-label": t("Add files") },
     h("strong", { text: reading ? t("Reading your files…") : t("Drop your old resume, portfolio or notes here") }),
-    h("span", { class: "hint", text: t("PDF, Word, PowerPoint, pictures of pages, text, or an Offerowl profile") }),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
       h("button", { class: "btn primary", disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
       h("button", { class: "btn", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // not while a run reads the person's own
@@ -123,23 +169,27 @@ function factRow(r) {                                                           
     : null;
   const open = !editing && UI.factOpen === r.cid;                                   // its words and source shown
   const plain = (x) => String(x || "").replace(/==/g, "").replace(/…$/, "").trim(); // a text without marks, for comparing
-  const quoteSays = r.quote && !plain(v.statement).includes(plain(r.quote)) ? r.quote : null;   // the source's words, when they say more than the fact
-  const from = r.source && r.source.name ? t("From {file}", { file: r.source.name }) : t("Typed by you");   // where it came from
+  const said = r.quote && plain(r.quote) !== plain(v.title) ? plain(r.quote) : "";  // the source's words, unless they are the title itself
+  // closed, the first of those words and an ellipsis that says there is more; the row opens all of them (no box cuts a line)
+  const brief = (s, n = 60) => { if (s.length <= n) return s; const cut = s.slice(0, n), at = cut.lastIndexOf(" "); return (at > n * 0.6 ? cut.slice(0, at) : cut).trimEnd() + "…"; };
   return h("article", { class: "fact" + (dropped ? " dropped" : "") + (open || editing ? " open" : ""), "aria-label": `${t(KIND[r.kind] || "Other")}: ${v.title || ""}` },
     h("button", { class: "fact-row", type: "button", "aria-expanded": open ? "true" : "false", disabled: editing || null,   // the row opens its words
       onclick: () => { UI.factOpen = open ? null : r.cid; render(); } },
       h("span", { class: "kind", text: t(KIND[r.kind] || "Other") }),
       h("span", { class: "fact-main" }, h("b", { class: "fact-t", text: plain(v.title || v.statement) }),
-        (v.org || v.period) ? h("span", { class: "meta", text: [v.org, v.period].filter(Boolean).join(" · ") }) : null),
+        (v.org || v.period) ? h("span", { class: "meta", text: [v.org, v.period].filter(Boolean).join(" · ") }) : null,
+        // its evidence in sight, as a retrieval interface shows a claim with its source: the source's own words and the file,
+        // under every fact; before, they waited behind a click
+        h("span", { class: "fact-ev" }, said ? h("q", { title: open || brief(said) === said ? null : said, text: open ? said : brief(said) }) : null,   // all of them on hover too
+          h("span", { class: "fact-src" }, icon("file", 12), r.source && r.source.name ? r.source.name : t("Typed by you")))),
       r.edited ? h("span", { class: "chip", text: t("Edited") }) : null),
     editing ? null : h("div", { class: "acts" },
       h("button", { class: "btn small", "aria-pressed": kept ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: kept ? "reset" : "keep" }), text: kept ? t("Kept") : t("Keep") }),
       h("button", { class: "btn small", onclick: () => { UI.factEdit = r.cid; render(); }, text: t("Edit") }),
       h("button", { class: "btn small" + (dropped ? "" : " danger"), "aria-pressed": dropped ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: dropped ? "reset" : "drop" }), text: dropped ? t("Dropped") : t("Drop") })),
     editing ? h("div", { class: "fact-body" }, body)                                 // the edit form under its row
-      : open ? h("div", { class: "fact-body" },                                     // its words, and the source's when they say more
-        v.statement && plain(v.statement) !== plain(v.title) ? h("p", {}, marks(v.statement, "hl")) : null,
-        quoteSays ? h("div", { class: "note" }, h("q", { text: plain(quoteSays) }), h("span", { class: "from", text: from })) : h("span", { class: "hint", text: from })) : null);
+      : open && v.statement && plain(v.statement) !== plain(v.title) ? h("div", { class: "fact-body" }, h("p", {}, marks(v.statement, "hl")))   // its own words when they say more than its title (the source is on its row)
+      : null);
 }
 function saveFact(cid) {                                                            // the edit form's fields to the server
   const val = (k) => (document.querySelector(`[data-key="f-${k}"]`) || {}).value;  // one field's value
@@ -186,8 +236,9 @@ function jobForm() {                                                            
   const form = h("form", { class: "paper viewsheet", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
     h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false),
       h("span", { class: "hint", text: t("The fit is worked out on this PC. Tailoring with the agent sends the posting.") })),
-    h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), h("textarea", { name: "posting", "data-key": "j-posting", rows: 8, placeholder: t("Paste the posting's text or its link") })),
-    h("p", { class: "hint", text: t("The company, the role and any application questions are read from it.") }),
+    // a place to paste, not a page to type in: two rows, and a pasted link adds the job at once
+    h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), h("textarea", { name: "posting", "data-key": "j-posting", rows: 2, class: "short", placeholder: t("Paste the posting's text or its link"),
+      onpaste: (e) => { const v = (e.clipboardData || window.clipboardData).getData("text").trim(); if (/^https?:\/\/\S+$/i.test(v)) { e.preventDefault(); e.target.value = v; form.requestSubmit(); } } })),
     h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the job") })));
   return form;                                                                      // in the view
 }
@@ -248,7 +299,6 @@ function questionsCard(j) {                                                     
   return h("section", { class: "qcard", "aria-label": t("Application questions") },   // inside the job's tab: no box of its own
     h("div", { class: "card-h" }, sentLine(agentOn()),
       busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),
-    h("p", { class: "hint", text: t("Questions a posting lists come in with it. Paste the rest from the form: each limit is read too. Each answer is written from your facts and checked like every sentence.") }),
     qs.map((q) => answerRow(j, q)), add,
     qs.length ? h("div", { class: "nextkeys" },
       h("button", { class: "btn primary", disabled: busy || !agentOn() || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id }) }, icon("make"), qs.some((q) => q.answer) ? t("Write every answer again") : t("Write the answers")),

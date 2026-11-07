@@ -296,6 +296,31 @@ class OwnEditionTests(Base):
         self.assertEqual(["ko"], next(j for j in a.jobs_view() if j["id"] == jid)["own"])  # the page knows
         self.assertEqual(["needs_translation"], documents.resume(a.tasks, "en", "navy", jid)["missing"])  # no English brought in
         self.assertEqual(a.facts.details().get("email"), a.tasks.facts_for(jid).details().get("email"))  # the person is the same
+        self.assertEqual(a.facts.details()["_src"]["email"], a.tasks.facts_for(jid).details()["_src"]["email"])  # and where it came from
+
+    def test_an_edition_keeps_its_own_words_and_borrows_the_persons(self):
+        """A save to an application's own edition: the person's fields go to the profile with their sources, its own words stay
+        in its folder, and its folder gets no copy of the person's new ones."""
+        import json  # the edition, as a file would give it
+        from apps.api.routes import Router  # the table the page and the tools call
+        a = self.make()
+        a.add_example("ko")  # the profile: the fictional person
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})
+        own = json.loads((ROOT / "examples" / "sample_ko.json").read_text(encoding="utf-8"))  # the same person's resume for the job
+        status, body, _ = Router(a).handle("POST", "/api/v1/jobs/own", None, {"job": jid, "profile": own, "langs": ["ko"], "name": "감마판"})
+        self.assertEqual(200, status, body)
+        ed = a.tasks.facts_for(jid)  # the edition's facts
+        before = json.loads(ed.ws.path("profile", "details.json").read_text(encoding="utf-8"))  # the edition's own file, as brought in
+        ed.set_details({"phone": "010-9999-0000", "headline": "감마판 머리 문장"}, {"phone": {"file": "notes.md", "material": "m1", "quote": "010-9999-0000"}})
+        self.assertEqual("010-9999-0000", a.facts.details()["phone"])  # the person's phone, in the profile
+        self.assertEqual("notes.md", a.facts.details()["_src"]["phone"]["file"])  # with the file a run found it in
+        self.assertEqual("010-9999-0000", ed.details()["phone"])  # the edition reads it from there
+        self.assertEqual("notes.md", ed.details()["_src"]["phone"]["file"])  # with its source
+        self.assertEqual({"typed": True}, ed.details()["_src"]["headline"])  # the edition's own words, typed
+        kept = json.loads(ed.ws.path("profile", "details.json").read_text(encoding="utf-8"))  # the edition's own file after the save
+        self.assertEqual(before.get("phone"), kept.get("phone"))  # no copy of the person's new phone
+        self.assertEqual(before["_src"].get("phone"), kept["_src"].get("phone"))  # nor of its source
+        self.assertEqual("감마판 머리 문장", kept["headline"])  # its own words, kept there
 
 
 class OwnFormTests(Base):

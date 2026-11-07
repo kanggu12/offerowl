@@ -40,6 +40,9 @@ function icon(name, w) {                                                        
 const ICONS = {                                                                     // every icon of the page: each key that carries one is also labelled
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.9l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.9-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  edit: '<path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2 3 21l4.8-.8z"/><path d="m15 5 4 4"/>',   // a pencil: change what is shown
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-9 5.7a2 2 0 0 1-2 0L2 7"/>',   // an envelope: an email address
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',     // a handset: a phone number
   refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
   pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',
@@ -276,8 +279,8 @@ function agentOn() { return !!(S && S.agent && S.agent.state === "ready"); }    
 function sendNote(what) {                                                           // the line beside a button that asks the agent: what goes to it
   return agentOn() ? h("p", { class: "hint" }, sentLine(true), " ", what) : null;    // with no agent nothing is sent, so there is nothing to say
 }
-function sentLine(sent) {                                                           // what an action sends to the agent, or that nothing leaves the PC
-  return sent ? h("span", { class: "chip ai", text: t("Sent to the agent") }) : h("span", { class: "chip pc", text: t("Stays on this PC") });
+function sentLine(sent, why) {                                                      // what an action sends to the agent, or that nothing leaves the PC; its sentence on hover
+  return sent ? h("span", { class: "chip ai", title: why || null, text: t("Sent to the agent") }) : h("span", { class: "chip pc", title: why || null, text: t("Stays on this PC") });
 }
 function ago(ts) {                                                                  // a time as "3 min ago"
   const s = Math.max(0, Math.round(Date.now() / 1000 - ts));                        // seconds since

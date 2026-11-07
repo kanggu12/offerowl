@@ -8,7 +8,9 @@
 //   contrast   text under 4.5:1 against what is behind it (3:1 for large text), glass composited over the desk; the
 //              document's own print colours (inside .sheet) and disabled keys are left to their own checks (WCAG exempts them)
 //   align      rows and columns: keys, fields and menus side by side in one line that differ in height or sit off each
-//              other's middle, and cards of one kind that share a row but end at different heights
+//              other's middle, small cards of one kind (tiles) that share a row but end at different heights, and Make's
+//              columns whose heads leave one row or whose first cards start off one line (content cards end where their
+//              content does: none is stretched to a neighbour)
 // Text under a fixed or sticky bar (the bar at a phone's foot, the top bar, the first run's cover) is hidden by it, not
 // overlapping it, so it is left out of the overlap count. The argument lists the names the person gave their files.
 (allowedNames) => {                                                                 // page.evaluate passes the allowed names in
@@ -174,21 +176,22 @@
       else if (Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) > 1.5) out.align.push({ what: "keys off each other's middle", a: desc(ea), b: desc(eb) });
     }
   }
-  // align: Make's columns side by side hold their head and cards in the same rows (a subgrid that stopped working shows here)
+  // align: Make's columns side by side: their heads share a row (top and foot), and their first cards start on one line. The cards
+  // end where their content ends: a card stretched to the tallest beside it shows a blank foot, so none is
   for (const flow of document.querySelectorAll(".flow")) {
     const cols = [...flow.children].filter((c) => visible(c)).map((c) => [c, c.getBoundingClientRect()]);
     const side = cols.filter(([, r]) => Math.abs(r.top - cols[0][1].top) <= 1.5);  // the columns that stand side by side on the first row
     if (side.length < 2) continue;
-    for (let k = 0; k < 3; k++) {                                                   // the head, then each card
-      const items = side.map(([c]) => c.children[k]).filter((e) => e && visible(e)).map((e) => [e, e.getBoundingClientRect()]);
-      if (items.length < 2) continue;
-      const tops = items.map(([, r]) => r.top), feet = items.map(([, r]) => r.bottom);
-      if (Math.max(...tops) - Math.min(...tops) > 1.5 || Math.max(...feet) - Math.min(...feet) > 1.5)
-        out.align.push({ what: "Make's columns out of their rows", row: k, px: Math.round(Math.max(Math.max(...tops) - Math.min(...tops), Math.max(...feet) - Math.min(...feet))), a: desc(items[0][0]) });
-    }
+    const heads = side.map(([c]) => c.children[0]).filter((e) => e && visible(e)).map((e) => e.getBoundingClientRect());   // each column's head
+    const firsts = side.map(([c]) => c.querySelector(".flow-cards > *")).filter((e) => e && visible(e)).map((e) => e.getBoundingClientRect());   // each column's first card
+    const spread = (v) => v.length > 1 ? Math.max(...v) - Math.min(...v) : 0;
+    if (spread(heads.map((r) => r.top)) > 1.5 || spread(heads.map((r) => r.bottom)) > 1.5)
+      out.align.push({ what: "Make's column heads out of one row", px: Math.round(Math.max(spread(heads.map((r) => r.top)), spread(heads.map((r) => r.bottom)))) });
+    if (spread(firsts.map((r) => r.top)) > 1.5) out.align.push({ what: "Make's first cards not on one line", px: Math.round(spread(firsts.map((r) => r.top))) });
   }
-  // align: cards of one kind that share a row end together
-  for (const sel of [".flow-col > .card", ".tiles > .tile", ".board > .col", ".qboard > .qcol", ".scripts > .script", ".jobgrid > .jobcard", ".parts > *", ".board .tcard"]) {
+  // align: small cards of one kind that share a row end together (tiles and job cards are one size by design). The content cards (Make's
+  // columns, the stage board, the question board, the scripts) end where their content does and are not measured here
+  for (const sel of [".tiles > .tile", ".jobgrid > .jobcard", ".parts > *"]) {
     const rs = [...document.querySelectorAll(sel)].filter(visible).map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height > 0);
     const rows = [];                                                                // cards grouped by their top
     for (const x of rs) { const row = rows.find((g) => Math.abs(g[0][1].top - x[1].top) <= 1.5); if (row) row.push(x); else rows.push([x]); }

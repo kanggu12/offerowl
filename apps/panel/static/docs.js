@@ -62,11 +62,29 @@ function sourcesOf(m) {                                                         
   m._sources = [...seen.values()];                                                  // numbered from one, in order
   return m._sources;
 }
-function citeMark(m, rec) {                                                         // the numbers of a sentence's sources, after it, when the document has more than one
-  const src = sourcesOf(m);                                                         // the document's sources
-  if (src.length < 2) return null;                                                  // one source says nothing new on every line: the inspector names it
-  const nums = [...new Set((rec.evidence || []).map((e) => e && e.file).filter(Boolean))].map((f) => src.findIndex((x) => x.file === f) + 1).filter((n) => n > 0).sort((a, b) => a - b);
-  return nums.length ? h("sup", { class: "cite", "aria-hidden": "true", title: nums.map((n) => src[n - 1].file).join(", "), text: nums.join(",") }) : null;   // the file names on hover
+// a piece of evidence by what it is: a fact of the profile (its id), or a passage of an imported file; the person's own details cite nothing
+const evKey = (e) => (!e || e.where === "details") ? null : (e.unit || (e.file || "") + "|" + String(e.quote || "").slice(0, 80));
+function evidenceIndex(m) {                                                         // the document's evidence numbered in the order its sentences first cite it
+  if (m._evIndex) return m._evIndex;                                                // worked out once per model
+  const idx = new Map();                                                            // evidence -> its number
+  for (const rec of Object.values(m.sentences || {})) for (const e of rec.evidence || []) {   // every sentence, in the document's order
+    const k = evKey(e);
+    if (k && !idx.has(k)) idx.set(k, idx.size + 1);                                 // first cited: the next number
+  }
+  m._evIndex = idx;
+  return idx;
+}
+function evNums(m, rec) {                                                           // the numbers of the evidence one sentence rests on
+  const idx = evidenceIndex(m);
+  return [...new Set((rec.evidence || []).map(evKey).filter((k) => k && idx.has(k)).map((k) => idx.get(k)))].sort((a, b) => a - b);
+}
+// the numbers of a sentence's evidence after it, always, as a retrieval interface numbers its passages. They used to number the
+// files, and only when a document had two or more, so a workspace of one file showed none. Screen only: the PDF has none
+function citeMark(m, rec) {
+  const nums = evNums(m, rec);
+  if (!nums.length) return null;                                                    // the person's own words, or no evidence (drawn as such)
+  const first = (rec.evidence || []).find((e) => evKey(e));                         // the first passage, to read on hover
+  return h("sup", { class: "cite", "aria-hidden": "true", title: first ? String(first.quote || first.file || "").replace(/==/g, "").slice(0, 160) : null, text: nums.join(",") });
 }
 function sent(m, sid, extra) {                                                      // one sentence as a key on the page
   const rec = m.sentences[sid];                                                     // its record
@@ -419,8 +437,8 @@ function writeBand(m) {                                                         
   if (d && d.stale) return h("div", { class: "band" }, h("p", { text: t("Your facts changed after this was written. Write it again to use them.") }),  // the facts moved on
     agentOn() ? h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write it again") }) : null);
   if (own || !agentOn()) return error;                                              // written for this edition, or no agent to write it
-  const words = d ? t("This is your general resume. Write it for this job, from the same facts.") : t("These are the sentences of your facts. The agent can write a full resume from them: a headline, an introduction, your projects and your strengths.");
-  return h("div", { class: "band ai" }, h("p", { text: words }), sendNote(job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent.")),  // what it does and what it sends
+  const words = d ? t("This is your general resume. Write it for this job, from the same facts.") : t("Sentences straight from your facts.");
+  return h("div", { class: "band ai" }, h("p", { text: words }), sentLine(true, job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent.")),  // what it does; what it sends on hover
     h("button", { class: "btn primary small", onclick: () => writeResume(ed.id), text: t("Write the resume") }), error);
 }
 function writeResume(jid) { return act("/api/v1/jobs/write", { job: jid, lang: docLang() }); }  // the task starts; the band follows it

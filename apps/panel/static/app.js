@@ -131,13 +131,12 @@ function agentPanel() {                                                         
       h("span", { class: "stat" }, h("b", { text: kilo(c.tok_in) }), h("span", { class: "k", text: t("Tokens in") })),
       h("span", { class: "stat" }, h("b", { text: kilo(c.tok_out) }), h("span", { class: "k", text: t("Tokens out") }))),
     bars,
-    h("p", { class: "usage-sub" }, h("span", { text: t("Only Offerowl's own requests, counted on this PC") }))) : h("p", { class: "usage-none", style: "margin-top:10px", text: t("No requests yet today") });
+    h("p", { class: "usage-sub" }, h("span", { text: t("Only Offerowl's own requests, counted on this PC") }))) : null;   // no figures yet: nothing to say
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
     h("div", { class: "src", "data-state": lamp[0] },
       h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),
       who, help,
       a.state === "ready" ? facts([[t("Model"), c.model || t("Its default")]], true) : null,
-      jobs,                                                                         // what it takes on and what leaves the PC, in every state: the card says it before it is turned on
       c.calls ? null : h("div", { class: "fill", "aria-hidden": "true" }),                    // with no figures yet, the line sits on the card's foot (with figures, their bars grow instead)
       usage));
 }
@@ -155,7 +154,7 @@ function paneKey(name) {                                                        
     S.facts.counts, S.due, task("autopilot").state, (task("autopilot").steps || []).map((s) => s.state).join()]);
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel)]);
-  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
+  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
     UI.matOpen, UI.matSending, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),   // a job's materials: one added or taken off, one opened, an upload going
     UI.docsVer, S.materials, S.photo, S.engine, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
     UI.sending, UI.view === "make" && task("autopilot").state === "running" ? Math.floor(Date.now() / 5000) : 0]);   // the run's clock ticks on the make view

@@ -36,7 +36,8 @@ CATALOGS.ko = {
   "Review them first": "먼저 하나씩 보기", "Keep all and show my resume": "모두 남기고 이력서 보기",
   "This is your resume. Click any sentence to see where it came from.": "내 이력서입니다. 문장을 누르면 근거가 보입니다.",
   // files and facts
-  "Your details": "내 정보", "Name": "이름", "Email": "이메일", "Name in English": "영문 이름", "Phone": "전화",
+  "Your details": "내 정보", "Highlight": "강조", "Highlight the chosen words": "고른 말을 강조", "Choose the words to highlight first.": "강조할 말을 먼저 고르세요.",
+  "How it reads": "보이는 모양", "Sentences straight from your facts.": "사실 문장 그대로입니다.", "Where these came from": "출처", "A number, tool or name that the evidence does not have stops the export.": "근거에 없는 숫자, 도구, 이름이 들어가면 내보내기가 멈춥니다.", "Name": "이름", "Email": "이메일", "Name in English": "영문 이름", "Phone": "전화",
   "Headline: one line on what you build and run": "머리 문장: 만들고 운영하는 것을 한 줄로", "Introduction": "소개",
   "The text of each file goes to the agent to find facts; a profile file is read without it.": "파일마다 글을 에이전트에 보내 사실을 찾습니다. 프로필 파일은 에이전트 없이 읽습니다.",
   "Remove": "빼기", "Removed. Undo brings it back.": "뺐습니다. 되돌리기로 살릴 수 있습니다.", "Facts": "사실", "Show": "보기",
@@ -190,7 +191,7 @@ CATALOGS.ko = {
   "Locked. Exact copies of what you submitted are kept with this job.": "잠갔습니다. 제출한 파일의 사본을 이 지원에 보관합니다.",
   "Typesetting the cover letter": "커버레터 조판 중",
   // making: files in, documents out (make.js), and the rail's cards (app.js)
-  "A posting to apply to: its link or its text (optional)": "지원할 공고의 링크나 본문 (선택)",
+  "Paste a posting's link or text (optional)": "공고 링크나 본문 붙여넣기 (선택)",
   "Add files or folders": "파일이나 폴더 넣기",
   "Automatic run": "자동 만들기",
   "Choose a folder": "폴더 고르기",
