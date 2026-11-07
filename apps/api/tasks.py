@@ -604,7 +604,7 @@ class Tasks:
         self._set("setup", step="installing")  # the step the page shows
         env = {**os.environ, "OFFEROWL_NET": "1"}  # run.sh opens the network for this alone
         direct = Path("/.dockerenv").exists() or (not shutil.which("docker") and shutil.which("npm"))  # inside the container, or no Docker but npm on this PC
-        cmd = ["npm", "ci"] if direct else [str(ROOT / "run.sh"), "npm", "ci"]  # otherwise through the container
+        cmd = ["npm", "ci"] if direct else [str(ROOT / "render" / "run.sh"), "npm", "ci"]  # otherwise through the container
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=900)  # npm ci
         log.info("setup: %s", (r.stdout + r.stderr)[-2000:])  # its output, for the log only
         ok = r.returncode == 0 and (ROOT / "node_modules" / "docx").is_dir()  # really there

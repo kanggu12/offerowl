@@ -31,11 +31,11 @@ except ImportError:  # 3.10: the third-party backport, or the copy pip carries
 
 # Top-level folders of the repository that go into the package and the app image (the engine's tree). docs/assets is the one
 # part of docs/ that ships. Keep this list, pyproject.toml's package-data and deploy/docker/Dockerfile.dockerignore equal.
-SHIPPED = {"apps", "core", "src", "examples", "fonts"}
+SHIPPED = {"apps", "core", "src", "examples", "fonts", "render"}
 # Top-level folders that stay in the repository
 DEVELOPMENT_ONLY = {".github", "deploy", "docs", "tests", "tools"}
-# Files the package carries beside those folders (the launcher, the typesetting libraries' list, the render container's starter)
-ROOT_FILES = {"offerowl", "package.json", "package-lock.json", "run.sh", "Dockerfile", "compose.yaml"}
+# Files the package carries beside those folders (the launcher and the typesetting libraries' list)
+ROOT_FILES = {"offerowl", "package.json", "package-lock.json"}
 
 
 def pyproject() -> dict:
@@ -214,7 +214,7 @@ class WheelTest(unittest.TestCase):
                     "apps/panel/static/index.html", "docs/assets/icon.svg",  # page assets
                     "src/themes.json", "src/portfolio/deck.js", "src/interview/page.html",  # colour sets, the deck, the interview page
                     "examples/sample_ko.json",  # the example
-                    "package-lock.json", "run.sh", "Dockerfile", "offerowl", "src/doctor.py"):
+                    "package-lock.json", "render/run.sh", "render/Dockerfile", "offerowl", "src/doctor.py"):
             self.assertIn(rel, engine, rel)
 
     def test_nothing_generated_or_private_is_in_it(self):
@@ -223,7 +223,7 @@ class WheelTest(unittest.TestCase):
                 self.assertNotIn(bad, name, name)
 
     def test_the_scripts_keep_their_executable_bit(self):
-        for rel in ("offerowl/engine/run.sh", "offerowl/engine/offerowl"):
+        for rel in ("offerowl/engine/render/run.sh", "offerowl/engine/offerowl"):
             self.assertTrue(self.zip.getinfo(rel).external_attr >> 16 & 0o111, rel)  # run.sh is started as a program by the engine
 
     def test_the_entry_points_are_the_two_commands(self):

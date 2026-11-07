@@ -1985,13 +1985,13 @@ def print_check(res: dict, out=None) -> None:
 # build
 
 def in_container() -> bool:
-    """Inside the render container the tools are on the path, so ./run.sh is not needed."""
+    """Inside the render container the tools are on the path, so render/run.sh is not needed."""
     return pathlib.Path("/.dockerenv").exists()  # Docker creates this file in every container it starts
 
 
 def sh(cmd: list[str]) -> subprocess.CompletedProcess:
-    """Run a render tool: through ./run.sh on the host (LibreOffice and the fonts live in the container), directly inside it."""
-    full = cmd if in_container() else [str(ROOT / "run.sh")] + cmd  # on the host the run.sh script starts the container; inside it the tool runs as it is
+    """Run a render tool: through render/run.sh on the host (LibreOffice and the fonts live in the container), directly inside it."""
+    full = cmd if in_container() else [str(ROOT / "render" / "run.sh")] + cmd  # on the host the run.sh script starts the container; inside it the tool runs as it is
     return subprocess.run(full, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")  # run from the repository root so relative paths like src/ work; output is captured for the caller to read
 
 

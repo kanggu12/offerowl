@@ -65,8 +65,8 @@ version = { attr = "offerowl.__version__" }
 # Patterns are relative to the repository root. `**` is recursive.
 "offerowl.engine" = [
     "offerowl",  # the launcher
-    "package.json", "package-lock.json",  # the typesetting libraries (OFFEROWL_NET=1 ./run.sh npm ci installs them)
-    "run.sh", "Dockerfile", "compose.yaml",  # the render container's starter and its recipe, which ./run.sh needs on the host
+    "package.json", "package-lock.json",  # the typesetting libraries (OFFEROWL_NET=1 render/run.sh npm ci installs them)
+    "render/**",  # the render container: its starter, its recipe and the review screen's compose file
     "src/**",  # the engine: modules, scripts, prompts, styles, themes, the interview view and its fonts
     "apps/**",  # the panel and its page, the desktop app
     "core/**",  # the schemas of the profile, the job and the documents

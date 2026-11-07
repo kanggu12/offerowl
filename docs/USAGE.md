@@ -18,11 +18,11 @@ check run in a container and never call a model.
 ## First time
 
 ```bash
-OFFEROWL_NET=1 ./run.sh npm ci     # the typesetting libraries; the only step that needs the network
+OFFEROWL_NET=1 render/run.sh npm ci     # the typesetting libraries; the only step that needs the network
 ./offerowl selftest                # build the fictional example end to end and check it
 ```
 
-The first `./run.sh` builds the container image, which takes several minutes. The self-test then typesets the example
+The first `render/run.sh` builds the container image, which takes several minutes. The self-test then typesets the example
 resume and deck, runs the checks, plants a defect to see that the check catches it, and reads a scanned page with OCR.
 It ends with one line that says PASS or FAIL. `./offerowl selftest --if-changed` skips the run when nothing it depends on
 has changed since the last pass.
@@ -32,7 +32,7 @@ has changed since the last pass.
 ```bash
 ./offerowl init ~/my-application          # copy the example profile and settings; edit them from here
 ./offerowl ingest ~/my-material/          # (optional) fact candidates from old resumes, reports and slides; uses the AI backend
-docker compose up -d ui                   # (optional) review screen at http://127.0.0.1:8798: accept, drop and edit candidates
+docker compose -f render/compose.yaml up -d ui   # (optional) review screen at http://127.0.0.1:8798: accept, drop and edit candidates
 ./offerowl draft write ~/my-application/profile.json   # (optional) first sentences -> profile.draft.json
 ./offerowl draft jd ~/my-application/profile.json posting.txt     # (optional) what the posting stresses: skills first, competencies to move back, project order
 ./offerowl draft translate ~/my-application/profile.json          # (optional) English profile -> profile.en.json
@@ -46,7 +46,7 @@ docker compose up -d ui                   # (optional) review screen at http://1
 - A check result has two kinds of finding. "Things to polish" (a lone word on a line, an almost empty last page) go away
   when you tighten the text. "Defects" (a missing project, overflow, a broken figure) have to be fixed.
 - The fields of a profile are described in [The profile format](DOCUMENTS.md#the-profile-format). The example is `examples/sample_ko.json`.
-- `docker compose down` stops the review screen. It listens on 127.0.0.1 only and never restarts by itself.
+- `docker compose -f render/compose.yaml down` stops the review screen. It listens on 127.0.0.1 only and never restarts by itself.
 
 ## Commands
 
@@ -134,22 +134,22 @@ Settings are environment variables.
 | `OFFEROWL_DRY_RUN` | `1` makes `run.sh` print the docker command instead of running it | unset |
 | `OFFEROWL_PDF_READER` | `pdfium` reads PDFs with PDFium even where poppler is installed | poppler when it is installed |
 
-`./run.sh` hands these settings to the scripts in the container, along with `FRESH`, `NOLOGOS`, `PROFILE` and `LANG`.
+`render/run.sh` hands these settings to the scripts in the container, along with `FRESH`, `NOLOGOS`, `PROFILE` and `LANG`.
 
 Language: `OFFEROWL_LANG=ko ./offerowl --help` prints Korean. With no setting the locale decides (`ko_KR` gives Korean,
 anything else English). Put the setting in your shell profile to keep it.
 
 ## The review screen and the assets
 
-`docker compose up -d ui` starts the fact review screen at <http://127.0.0.1:8798>. It uses the same image as `./run.sh`,
+`docker compose -f render/compose.yaml up -d ui` starts the fact review screen at <http://127.0.0.1:8798>. It uses the same image as `render/run.sh`,
 listens on 127.0.0.1 only, and runs under the project name `offerowl` (container `offerowl-ui-1`).
 
 A folder of private assets is mounted only when you ask for it. Compose cannot skip a mount when a variable is unset, so
 the variant with assets is a second service behind a profile:
 
 ```bash
-OFFEROWL_ASSETS=~/my-assets docker compose --profile assets up -d ui-assets
-docker compose --profile assets down
+OFFEROWL_ASSETS=~/my-assets docker compose -f render/compose.yaml --profile assets up -d ui-assets
+docker compose -f render/compose.yaml --profile assets down
 ```
 
 Set `OFFEROWL_ASSETS` before you use that profile; without it the profile mounts the repository, which does nothing useful.

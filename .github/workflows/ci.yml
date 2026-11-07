@@ -45,7 +45,7 @@ jobs:
         # --require-tools: a tool that is missing on the runner fails the step instead of being skipped.
         run: python3 tests/cli/lint.py --require-tools
       - name: Compose file is valid
-        run: docker compose config --quiet
+        run: docker compose -f render/compose.yaml config --quiet
       - name: CLI tests (help, llm, init, settings, stand-in backends, run.sh, messages)
         run: python3 -m unittest discover -s tests/cli -v
       - name: Drafting, cover letters, the interview kit, decision backends (stand-in models only)
@@ -68,7 +68,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install the typesetting libraries (the only step that needs the network)
-        run: OFFEROWL_NET=1 ./run.sh npm ci
+        run: OFFEROWL_NET=1 render/run.sh npm ci
       - name: Self-test with backend none
         run: ./offerowl selftest
       - name: Every part of the resume and the deck, on the full example

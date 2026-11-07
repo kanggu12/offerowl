@@ -1,6 +1,6 @@
 # Offerowl app image: the panel, the engine, the interview view and the renderer in one container.
 #
-# The render image of ../../Dockerfile (used by ./run.sh) only holds the typesetting tools and gets the repository
+# The render image of ../../render/Dockerfile (used by render/run.sh) only holds the typesetting tools and gets the repository
 # mounted into it. This image is the finished app: the same tools, plus the code, the typesetting libraries and a
 # server that starts by itself. Build it from the repository root:
 #
@@ -9,9 +9,9 @@
 # or run it through deploy/docker/compose.yaml (docs/INSTALL.md).
 FROM node:22-bookworm-slim
 
-# The three tool layers below are copied word for word from ../../Dockerfile (tests/packaging checks that they stay the
+# The three tool layers below are copied word for word from ../../render/Dockerfile (tests/packaging checks that they stay the
 # same). Identical layers come out of the build cache when the render image was built on this machine, and the
-# typeset output of the container and of ./run.sh cannot drift apart.
+# typeset output of the container and of render/run.sh cannot drift apart.
 # python3-pil lets check_documents.py measure the page images, python3-pikepdf tidies PDF metadata,
 # poppler-utils reads and rasterises PDFs, the fonts keep the line breaks of a reader with Office, and LibreOffice turns
 # the DOCX into a PDF.
@@ -68,7 +68,7 @@ COPY . /work/
 #   `docker exec <container> offerowl-doctor` work.
 # - /.dockerenv is the file the engine looks at to know it runs inside the render container (src/resume.py and
 #   src/cover.py: in_container). Docker creates it itself, but Kubernetes with containerd does not, and without it the
-#   engine would look for ./run.sh and Docker inside the container.
+#   engine would look for render/run.sh and Docker inside the container.
 RUN mkdir -p /work/output /data \
     && chown 10001:10001 /work/output /data \
     && chmod 755 /work/deploy/docker/entrypoint.py /work/offerowl /work/src/doctor.py \

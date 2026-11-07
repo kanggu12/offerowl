@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run one command inside the Offerowl render container (Node, LibreOffice, Chromium, Tesseract and the fonts).
 # Everything that typesets or measures runs in there, so the host stays clean.
-#   ./run.sh node src/resume_form.js profile.json job.json
-#   ./run.sh python3 src/check_documents.py output/resume.pdf
-#   ./run.sh soffice --headless --convert-to pdf --outdir output output/resume.docx
+#   render/run.sh node src/resume_form.js profile.json job.json
+#   render/run.sh python3 src/check_documents.py output/resume.pdf
+#   render/run.sh soffice --headless --convert-to pdf --outdir output output/resume.docx
 #
 # Settings are environment variables.
 #   OFFEROWL_NET=1       open the network (only `npm ci` needs it; everything else runs with the network closed)
@@ -18,8 +18,8 @@
 #   OFFEROWL_DRY_RUN=1   print the docker command, one word per line, and stop (the tests use it; Docker is not needed)
 set -euo pipefail
 
-# The repository root, wherever this script is called from.
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# The repository root (this script sits in render/), wherever it is called from.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # setting NAME prints OFFEROWL_<NAME>, or nothing when it is unset.
 setting() {
@@ -29,7 +29,7 @@ setting() {
 
 # Tag the image by the content of the Dockerfile, so an edited Dockerfile builds a new image instead of silently
 # reusing a stale one.
-TAG="$(md5sum "$ROOT/Dockerfile" | cut -c1-12)"
+TAG="$(md5sum "$ROOT/render/Dockerfile" | cut -c1-12)"
 IMAGE="offerowl-render:$TAG"
 
 # Build the image when it is missing. The tag stays the same when LibreOffice or Chromium are updated by a rebuild, so the
@@ -39,7 +39,7 @@ if [ "${OFFEROWL_DRY_RUN:-0}" = "1" ]; then
 else
     if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
         echo "building $IMAGE" >&2
-        docker build -q -t "$IMAGE" "$ROOT" >&2
+        docker build -q -t "$IMAGE" "$ROOT/render" >&2   # the recipe copies nothing in: its folder alone is the build's context
     fi
     IMAGE_ID="$(docker image inspect -f '{{.Id}}' "$IMAGE")"
 fi

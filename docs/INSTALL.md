@@ -119,8 +119,8 @@ OFFEROWL_APP_IMAGE=ghcr.io/kanggu12/offerowl-app OFFEROWL_APP_TAG=0.1.0 \
   docker compose -f deploy/docker/compose.yaml up -d
 ```
 
-The project is called `offerowl-app`, so it runs beside the `compose.yaml` of the repository's root (the fact review
-screen, project `offerowl`). Both ports are opened on your PC's loopback only (127.0.0.1): the panel has no login and holds
+The project is called `offerowl-app`, so it runs beside `render/compose.yaml` (the fact review screen,
+project `offerowl`). Both ports are opened on your PC's loopback only (127.0.0.1): the panel has no login and holds
 your documents, so nobody else on your network can reach it. Nothing restarts by itself.
 
 Settings come from your shell or from a `.env` file next to `deploy/docker/compose.yaml`:

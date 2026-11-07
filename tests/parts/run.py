@@ -41,7 +41,7 @@ def text_of(pdf):
     try:
         return subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
     except FileNotFoundError:
-        return subprocess.run([str(ROOT / "run.sh"), "pdftotext", str(pdf.relative_to(ROOT)), "-"], cwd=ROOT, capture_output=True, text=True).stdout
+        return subprocess.run([str(ROOT / "render" / "run.sh"), "pdftotext", str(pdf.relative_to(ROOT)), "-"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
 def build(profile, job):

@@ -1,5 +1,5 @@
 # Offerowl render toolchain: typesets the documents and measures them.
-# Everything runs in here so the host stays clean. ./run.sh tags the image offerowl-render:<md5 of this file>, so an
+# Everything runs in here so the host stays clean. render/run.sh tags the image offerowl-render:<md5 of this file>, so an
 # edited Dockerfile builds a new image instead of silently reusing a stale one.
 FROM node:22-bookworm-slim
 

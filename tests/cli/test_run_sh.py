@@ -14,8 +14,8 @@ import unittest  # the test framework
 
 from support import ROOT, clean_env
 
-RUN_SH = ROOT / "run.sh"
-COMPOSE = ROOT / "compose.yaml"
+RUN_SH = ROOT / "render" / "run.sh"
+COMPOSE = ROOT / "render" / "compose.yaml"
 
 
 def dry_run(*extra_args: str, **env: str) -> subprocess.CompletedProcess:
@@ -38,7 +38,7 @@ class RunShTest(unittest.TestCase):
     def test_the_image_is_named_offerowl_render_with_the_dockerfile_hash(self):
         r = dry_run()
         self.assertEqual(r.returncode, 0, r.stderr)
-        tag = hashlib.md5((ROOT / "Dockerfile").read_bytes()).hexdigest()[:12]
+        tag = hashlib.md5((ROOT / "render" / "Dockerfile").read_bytes()).hexdigest()[:12]
         self.assertIn(f"offerowl-render:{tag}", words(r))
         self.assertRegex(tag, r"^[0-9a-f]{12}$")
 

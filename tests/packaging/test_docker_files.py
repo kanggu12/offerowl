@@ -38,12 +38,12 @@ class DockerfileTest(unittest.TestCase):
 
     def test_it_starts_from_the_render_images_base(self):
         base = [r for r in self.values("FROM")]
-        self.assertEqual(base, re.findall(r"^FROM (.+)$", (ROOT / "Dockerfile").read_text(encoding="utf-8"), re.M))
+        self.assertEqual(base, re.findall(r"^FROM (.+)$", (ROOT / "render" / "Dockerfile").read_text(encoding="utf-8"), re.M))
 
     def test_the_tool_layers_are_the_render_images_word_for_word(self):
-        # identical layers come out of the build cache when ./run.sh's image was built on this machine, and the typeset
-        # output of the container and of ./run.sh cannot drift apart
-        render = run_blocks((ROOT / "Dockerfile").read_text(encoding="utf-8"))
+        # identical layers come out of the build cache when render/run.sh's image was built on this machine, and the typeset
+        # output of the container and of render/run.sh cannot drift apart
+        render = run_blocks((ROOT / "render" / "Dockerfile").read_text(encoding="utf-8"))
         app = run_blocks(DOCKERFILE)
         self.assertGreaterEqual(len(render), 3)
         self.assertEqual(app[:len(render)], render)
@@ -104,8 +104,8 @@ class ComposeTest(unittest.TestCase):
         self.compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
         self.app = self.compose["services"]["app"]
 
-    def test_the_project_does_not_collide_with_the_root_compose_file(self):
-        root = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+    def test_the_project_does_not_collide_with_the_review_screens_compose_file(self):
+        root = yaml.safe_load((ROOT / "render" / "compose.yaml").read_text(encoding="utf-8"))
         self.assertEqual(self.compose["name"], "offerowl-app")
         self.assertNotEqual(self.compose["name"], root["name"])
         self.assertTrue(self.compose["name"].startswith("offerowl"))

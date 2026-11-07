@@ -428,7 +428,7 @@ Without a model, `draft` writes an empty skeleton (`why_empty` tells why), lists
 
 `build <profile> <cover.json> [--job job.json] [--dest folder]`
 
-Renders `output/<out>.docx` and `.pdf` inside the render container (`./run.sh`), using `src/cover_form.js` and the same
+Renders `output/<out>.docx` and `.pdf` inside the render container (`render/run.sh`), using `src/cover_form.js` and the same
 LibreOffice step as the resume. The renderer tries three spacing levels and stops at the first that fits one page;
 if even the tightest does not, `build` says by how much to shorten the letter. Files outside the repository are copied to
 `output/_inputs/` first, as `resume.py` does.

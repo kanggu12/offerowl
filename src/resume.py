@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """The commands that turn a profile into documents. Runs on the host. Typesetting runs in one of two renderers, chosen
-with OFFEROWL_RENDERER: `container` (the default) runs LibreOffice and Chromium in the render container (./run.sh);
+with OFFEROWL_RENDERER: `container` (the default) runs LibreOffice and Chromium in the render container (render/run.sh);
 `html` runs on the host with the Edge or Chrome already installed and needs no Docker (src/render_html, docs/ARCHITECTURE.md).
 The AI backends are CLIs that live on the host.
 
@@ -71,7 +71,7 @@ MSG = {
         "part_browser": "Chrome or Edge",
         "part_node": "Node.js",
         "part_pillow": "Pillow for Python",
-        "part_libs": "the typesetting libraries (OFFEROWL_NET=1 ./run.sh npm ci)",
+        "part_libs": "the typesetting libraries (OFFEROWL_NET=1 render/run.sh npm ci)",
         "part_fonts": "the font files",
         "bad_renderer": "OFFEROWL_RENDERER must be html or container, not {value}.",
         "file_missing": "File not found: {path}",
@@ -116,7 +116,7 @@ MSG = {
         "part_browser": "Chrome 또는 Edge",
         "part_node": "Node.js(자바스크립트 실행기)",
         "part_pillow": "Python용 Pillow",
-        "part_libs": "조판 라이브러리(OFFEROWL_NET=1 ./run.sh npm ci)",
+        "part_libs": "조판 라이브러리(OFFEROWL_NET=1 render/run.sh npm ci)",
         "part_fonts": "글꼴 파일",
         "bad_renderer": "OFFEROWL_RENDERER는 html 또는 container여야 한다. 지금 값: {value}",
         "file_missing": "파일이 없다: {path}",
@@ -175,7 +175,7 @@ def renderer() -> str:
 
 
 def in_container() -> bool:
-    """Inside the render container the tools are called directly, without ./run.sh"""
+    """Inside the render container the tools are called directly, without render/run.sh"""
     return pathlib.Path("/.dockerenv").exists()
 
 
@@ -185,14 +185,14 @@ def local() -> bool:
 
 
 def sh(cmd: list[str], env: dict | None = None) -> subprocess.CompletedProcess:
-    """Run a typesetting or measuring tool. With the container renderer it goes through ./run.sh, because LibreOffice and
+    """Run a typesetting or measuring tool. With the container renderer it goes through render/run.sh, because LibreOffice and
     the fonts live in the container. With the html renderer (and inside the container) it runs here; `python3` is then
     this Python, since Windows has no python3 command"""
     if local():
         full = [sys.executable] + cmd[1:] if cmd[:1] == ["python3"] else cmd
         env = dict(env or os.environ, PYTHONDONTWRITEBYTECODE="1")  # no .pyc files in the repository, as run.sh does
     else:
-        full = [str(ROOT / "run.sh")] + cmd
+        full = [str(ROOT / "render" / "run.sh")] + cmd
     return subprocess.run(full, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
 
 
@@ -516,14 +516,14 @@ def check(profile: str, cfg: str | None, pdf: pathlib.Path, deck: pathlib.Path |
 # the style packs), the example, the fonts, and the container recipe. If none of it changed, the last pass still holds.
 # A folder is used and not a list of file names, because a list goes stale as soon as a file is added.
 # Caches are left out: they change without the code changing.
-SELFTEST_INPUTS = ["src", "examples", "fonts", "Dockerfile", "run.sh", "package-lock.json"]
+SELFTEST_INPUTS = ["src", "examples", "fonts", "render/Dockerfile", "render/run.sh", "package-lock.json"]
 SELFTEST_MARK = ROOT / "output" / ".selftest.json"  # the input hash of the last pass
 
 
 def selftest_inputs_hash() -> str:
     """Fingerprint of the self-test inputs: file names and contents, and the id of the render image"""
     h = hashlib.sha256()
-    tag = hashlib.md5((ROOT / "Dockerfile").read_bytes()).hexdigest()[:12]  # the same image naming rule as run.sh
+    tag = hashlib.md5((ROOT / "render" / "Dockerfile").read_bytes()).hexdigest()[:12]  # the same image naming rule as run.sh
     try:
         img = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", f"offerowl-render:{tag}"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         image_id = img.stdout.strip()

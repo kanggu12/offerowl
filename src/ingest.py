@@ -96,8 +96,8 @@ def in_container(path: pathlib.Path, make_script) -> str:
     shutil.copy(path, src)
     rel = src.relative_to(ROOT)
     script = f"cd /work/{rel.parent} && " + make_script(src.name)
-    inside = pathlib.Path("/.dockerenv").exists()  # already inside a container (tests): run directly, on the host go through ./run.sh
-    r = subprocess.run((["bash", "-c", script.replace("/work/", str(ROOT) + "/")] if inside else [str(ROOT / "run.sh"), "bash", "-c", script]),
+    inside = pathlib.Path("/.dockerenv").exists()  # already inside a container (tests): run directly, on the host go through render/run.sh
+    r = subprocess.run((["bash", "-c", script.replace("/work/", str(ROOT) + "/")] if inside else [str(ROOT / "render" / "run.sh"), "bash", "-c", script]),
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     shutil.rmtree(work, ignore_errors=True)
     return r.stdout
@@ -150,7 +150,7 @@ def ocr(path: pathlib.Path, block: bool = False) -> str:
         if pdftools.reader():  # a scanned PDF: its pages as pictures first
             with tempfile.TemporaryDirectory() as tmp:
                 return "\n\n".join(win_ocr(p) for p in pdftools.render_png(path, pathlib.Path(tmp) / "pg", dpi=300))
-    if not (ROOT / "run.sh").is_file() or not shutil.which("docker"):  # the one-file app, or a PC without Docker: nothing can read a scan here
+    if not (ROOT / "render" / "run.sh").is_file() or not shutil.which("docker"):  # the one-file app, or a PC without Docker: nothing can read a scan here
         return ""
     return in_container(path, lambda n: (f"pdftoppm -r 300 -png {n} pg && for f in $(ls pg-*.png | sort -V); do tesseract $f stdout -l kor+eng 2>/dev/null; printf '\\n\\n'; done"
                                          if n.endswith(".pdf") else f"tesseract {n} stdout -l kor+eng {' '.join(psm)} 2>/dev/null"))

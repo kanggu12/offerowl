@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The fact review screen, folded into the panel: it is the profile view of apps/panel, with the same merge
-rules (src/review.py). This entry point stays for compose.yaml's `ui` service and for the command-line flow of
+rules (src/review.py). This entry point stays for render/compose.yaml's `ui` service and for the command-line flow of
 docs/USAGE.md, where `offerowl ingest` writes output/_ingest/candidates.json and this screen confirms them.
 
   python3 src/ui/server.py                 the panel on 127.0.0.1:8798 (OFFEROWL_UI_PORT changes the port)
-  docker compose up -d ui                  the same inside the render container (listens on 0.0.0.0 there)
+  docker compose -f render/compose.yaml up -d ui    the same inside the render container (listens on 0.0.0.0 there)
 
 Inside the container the workspace is output/panel/ in the repository, so it outlives the container. On the host it
 is the panel's own data folder. Candidates the command line found are added to the workspace each time this starts

@@ -107,7 +107,7 @@ MSG = {
         "render_down": "Docker is installed but its engine does not answer",
         "render_down_fix_linux": "Start it: sudo systemctl start docker (if it says permission denied: sudo usermod -aG docker $USER, then log in again).",
         "render_down_fix_other": "Start Docker Desktop and wait until it says it is running.",
-        "render_nobash": "bash was not found, and ./run.sh (which starts the container) is a bash script",
+        "render_nobash": "bash was not found, and render/run.sh (which starts the container) is a bash script",
         "render_nobash_fix": "On Windows run Offerowl inside WSL; elsewhere install bash.",
         "render_bad_choice": "OFFEROWL_RENDERER is {value}, which is not a renderer",
         "render_bad_choice_fix": "Set OFFEROWL_RENDERER to container (Docker) or html (this PC's Chrome or Edge), or unset it to use Docker where it is here and the browser where it is not.",
@@ -226,7 +226,7 @@ MSG = {
         "render_down": "Docker는 설치되어 있지만 엔진이 응답하지 않는다",
         "render_down_fix_linux": "켠다: sudo systemctl start docker (permission denied가 나오면 sudo usermod -aG docker $USER 뒤 다시 로그인한다).",
         "render_down_fix_other": "Docker Desktop을 켜고 실행 중이라고 나올 때까지 기다린다.",
-        "render_nobash": "bash를 찾지 못했다. 컨테이너를 띄우는 ./run.sh가 bash 스크립트다",
+        "render_nobash": "bash를 찾지 못했다. 컨테이너를 띄우는 render/run.sh가 bash 스크립트다",
         "render_nobash_fix": "Windows에서는 Offerowl을 WSL 안에서 실행하고, 그 밖에는 bash를 설치한다.",
         "render_bad_choice": "OFFEROWL_RENDERER가 {value}이다. 조판 방식이 아니다",
         "render_bad_choice_fix": "OFFEROWL_RENDERER를 container(Docker)나 html(이 PC의 Chrome이나 Edge)로 정하거나, 지워서 Docker가 있으면 Docker로, 없으면 브라우저로 조판한다.",
@@ -477,13 +477,13 @@ def check_libs() -> Check:
         return row("libs", "fail", t("libs_missing", path=ROOT), t("libs_image_fix"))
     if renderer_choice() == "html":  # no container: npm runs on this PC
         return row("libs", "fail", t("libs_missing", path=ROOT), t("libs_missing_fix_html", path=ROOT))
-    run_sh = ROOT / "run.sh"  # starts the container that installs them
+    run_sh = ROOT / "render" / "run.sh"  # starts the container that installs them
     return row("libs", "fail", t("libs_missing", path=ROOT), t("libs_missing_fix", command=f"OFFEROWL_NET=1 {run_sh} npm ci"))
 
 
 def render_image_built(docker: str) -> bool:  # tells the first build (slow) from a later one
-    """True when the image ./run.sh would use already exists (tagged by the md5 of the Dockerfile, as run.sh does)"""
-    dockerfile = ROOT / "Dockerfile"  # the render image's recipe
+    """True when the image render/run.sh would use already exists (tagged by the md5 of the Dockerfile, as run.sh does)"""
+    dockerfile = ROOT / "render" / "Dockerfile"  # the render image's recipe
     if not dockerfile.is_file():  # a tree without the recipe cannot have the image
         return False
     tag = hashlib.md5(dockerfile.read_bytes()).hexdigest()[:12]  # the rule of run.sh and src/resume.py

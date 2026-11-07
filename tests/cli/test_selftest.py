@@ -192,7 +192,7 @@ class InputsHashTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         for rel, text in (("src/a.js", "a"), ("src/sub/b.py", "b"), ("examples/e.json", "{}"), ("fonts/f.ttf", "f"),
-                          ("Dockerfile", "FROM x"), ("run.sh", "#!/bin/sh"), ("package-lock.json", "{}")):
+                          ("render/Dockerfile", "FROM x"), ("render/run.sh", "#!/bin/sh"), ("package-lock.json", "{}")):
             path = self.root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
@@ -218,7 +218,7 @@ class InputsHashTest(unittest.TestCase):
         self.assertNotEqual(resume.selftest_inputs_hash(), before)
 
     def test_the_example_the_fonts_and_the_recipe_count(self):
-        for rel in ("examples/e.json", "fonts/f.ttf", "Dockerfile", "run.sh", "package-lock.json"):
+        for rel in ("examples/e.json", "fonts/f.ttf", "render/Dockerfile", "render/run.sh", "package-lock.json"):
             before = resume.selftest_inputs_hash()
             (self.root / rel).write_text("changed " + rel, encoding="utf-8")
             self.assertNotEqual(resume.selftest_inputs_hash(), before, rel)

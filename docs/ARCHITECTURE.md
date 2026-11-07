@@ -22,7 +22,16 @@ files.
 | Engine | `src` | Reading files, drafting, typesetting, checks. Flat modules that also run from the command line. |
 | Interview kit | `src/interview` | The question map, scenes, audits, search view, practice and cue cards ([INTERVIEW.md](INTERVIEW.md)). |
 | Schemas | `core/schema` | JSON Schema for the profile, the job and each document. |
+| Render container | `render` | The image LibreOffice and Chromium typeset in (`Dockerfile`), the script that runs one command in it (`run.sh`), and the fact review screen's compose file. |
+| Examples | `examples` | A fictional person, postings, a cover letter and an interview kit, used by the tests, the self-test and the pictures. |
+| Fonts | `fonts` | Pretendard, which the documents and the panel set their text in. |
 | Packaging | `deploy` | The app image, the Helm chart and the Python package ([INSTALL.md](INSTALL.md)). |
+| Tests | `tests` | One folder per part: `app`, `cli`, `cover`, `decide`, `deck`, `desktop`, `interview`, `packaging`, `parts`, `render`, `write`. |
+| Docs | `docs` | These guides; `docs/assets` holds their pictures and `build.py`, which draws them. `tools/measure.py` measures the numbers they show. |
+
+At the root are only the launcher (`offerowl`, the one command), the files npm reads (`package.json`, `package-lock.json`)
+and pip reads (`pyproject.toml`), and the project's own pages: `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md` and
+`LICENSE`.
 
 ## The way of a sentence
 
@@ -285,7 +294,7 @@ and what still differs.
 
 | `OFFEROWL_RENDERER` | What typesets | Needs |
 |---|---|---|
-| `container` | LibreOffice turns the DOCX into a PDF and Chromium prints the deck, inside the render container (`./run.sh`) | Docker, bash |
+| `container` | LibreOffice turns the DOCX into a PDF and Chromium prints the deck, inside the render container (`render/run.sh`) | Docker, bash |
 | `html` | the PC's own Chrome or Edge prints both, on the host | a browser, Node.js, Python with Pillow |
 
 ```bash
@@ -387,7 +396,7 @@ version is read from the folder named after it next to the program.
 | A Chromium-family browser | prints the pages | the build stops: "is missing on this PC: Chrome or Edge" |
 | Node.js | `resume_form.js`, `deck_slides.js` and `cover_form.js` write the DOCX and the deck page | the build stops and names Node.js |
 | Python with Pillow | `overview_figures.py` draws the timeline and the hierarchy figures | the build stops and names Pillow |
-| `node_modules` | the docx package (`OFFEROWL_NET=1 ./run.sh npm ci` once) | the build stops and names the libraries |
+| `node_modules` | the docx package (`OFFEROWL_NET=1 render/run.sh npm ci` once) | the build stops and names the libraries |
 | A PDF reader: poppler, or pypdfium2 (`pipx inject offerowl pypdfium2`; the desktop app carries it) | the document check, the page previews and the self-test read the PDF (`src/pdftools.py`) | the check cannot run on that PC |
 
 `render.py doctor` (and `resume.renderers()` from Python) reports all of these for both renderers.
@@ -402,7 +411,7 @@ version is read from the folder named after it next to the program.
 | `OFFEROWL_KEEP_HTML` | `1` keeps the HTML page next to the PDF (`render.py docx`) for a look in a browser | off |
 | `PLAYWRIGHT_BROWSERS_PATH` | where Playwright keeps its browsers | Playwright's own |
 
-`./run.sh` hands `OFFEROWL_RENDERER` to the scripts in the container too; there `html` prints with the container's
+`render/run.sh` hands `OFFEROWL_RENDERER` to the scripts in the container too; there `html` prints with the container's
 Chromium.
 
 ### The parity gate

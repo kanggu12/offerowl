@@ -247,7 +247,7 @@ class SwitchTest(unittest.TestCase):
             return mock.Mock(returncode=0, stdout="", stderr="")
         with mock.patch.dict(os.environ, {"OFFEROWL_RENDERER": "html"}), mock.patch.object(self.resume.subprocess, "run", side_effect=fake_run):
             self.resume.sh(["python3", "src/check_documents.py", "a.json"])
-        self.assertEqual(seen["cmd"][0], sys.executable)  # not ./run.sh, and not a python3 that Windows lacks
+        self.assertEqual(seen["cmd"][0], sys.executable)  # not render/run.sh, and not a python3 that Windows lacks
 
     def test_the_container_still_goes_through_run_sh(self):
         seen = {}

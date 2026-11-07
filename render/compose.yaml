@@ -1,8 +1,9 @@
-# Fact review screen (src/ui/server.py). It runs in the same image that ./run.sh uses (see the Dockerfile).
-#   docker compose up -d ui                              open http://127.0.0.1:8798
-#   docker compose down                                  stop it
-#   docker compose --profile assets up -d ui-assets      same screen with OFFEROWL_ASSETS mounted (see below)
-#   docker compose --profile assets down                 stop the variant that has the assets
+# Fact review screen (src/ui/server.py). It runs in the same image that render/run.sh uses (see the Dockerfile beside it).
+# From the repository root:
+#   docker compose -f render/compose.yaml up -d ui                              open http://127.0.0.1:8798
+#   docker compose -f render/compose.yaml down                                  stop it
+#   docker compose -f render/compose.yaml --profile assets up -d ui-assets      same screen with OFFEROWL_ASSETS mounted (see below)
+#   docker compose -f render/compose.yaml --profile assets down                 stop the variant that has the assets
 # The port is opened on 127.0.0.1 only, so nobody outside this PC can reach it. Nothing restarts by itself.
 
 # The project name decides the names of containers, networks and volumes: offerowl-ui-1 and so on.
@@ -17,7 +18,7 @@ services:
     command: ["bash", "-c", "bash src/fonts.sh >/dev/null 2>&1; exec python3 src/ui/server.py"]
     working_dir: /work
     # Run as the owner of the repository files so that output/ stays writable for the host user.
-    # This PC is root; on another PC use OFFEROWL_UID=$(id -u) OFFEROWL_GID=$(id -g) docker compose up -d ui.
+    # This PC is root; on another PC use OFFEROWL_UID=$(id -u) OFFEROWL_GID=$(id -g) docker compose -f render/compose.yaml up -d ui.
     user: "${OFFEROWL_UID:-0}:${OFFEROWL_GID:-0}"
     environment:
       # LibreOffice and Chromium need a writable home; the repository is mounted read-write but must not collect .pyc files.
@@ -27,8 +28,8 @@ services:
       # server only accepts requests whose Host header names its own port.
       OFFEROWL_UI_PORT: "${OFFEROWL_UI_PORT:-8798}"
     volumes:
-      # The repository is the working folder, so profiles and outputs live on the host.
-      - .:/work
+      # The repository (the folder above this one) is the working folder, so profiles and outputs live on the host.
+      - ..:/work
     ports:
       # Host side and container side use one number (default 8798, the fact review screen's port).
       - "127.0.0.1:${OFFEROWL_UI_PORT:-8798}:${OFFEROWL_UI_PORT:-8798}"
@@ -47,4 +48,4 @@ services:
     extends: ui
     profiles: ["assets"]
     volumes:
-      - ${OFFEROWL_ASSETS:-.}:/offerowl-assets:ro
+      - ${OFFEROWL_ASSETS:-..}:/offerowl-assets:ro

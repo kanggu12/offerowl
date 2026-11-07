@@ -37,9 +37,9 @@ def ok(name, cond, detail=""):
 
 
 def sh(args: list, **kw) -> subprocess.CompletedProcess:
-    """A command inside the render container (./run.sh mounts the repository at /work), niced on the host"""
+    """A command inside the render container (render/run.sh mounts the repository at /work), niced on the host"""
     # Niced so a build never starves the desktop; output captured for the checks
-    return subprocess.run(["nice", "-n", "15", str(ROOT / "run.sh")] + args, cwd=ROOT, capture_output=True, text=True, **kw)
+    return subprocess.run(["nice", "-n", "15", str(ROOT / "render" / "run.sh")] + args, cwd=ROOT, capture_output=True, text=True, **kw)
 
 
 # Inside the container: draw the figures (timelines, logo tiles), the deck HTML, print it, open it again for the probe.

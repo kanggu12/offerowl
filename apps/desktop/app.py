@@ -84,7 +84,7 @@ def server_env(base: dict, data: Path, port: int, runtime=None) -> dict:  # one 
     }
     for key, value in defaults.items():  # each default is weighed against the caller's own values
         env.setdefault(key, value)  # a value already set wins
-    if FROZEN:  # the one-file app has no render container inside it (run.sh and the Dockerfile are not bundled)
+    if FROZEN:  # the one-file app has no render container inside it (render/, its starter and recipe, is not bundled)
         env["OFFEROWL_RENDERER"] = "html"  # so the PC's own Chrome or Edge typesets, whatever the person's shell says
     if runtime is not None:  # a Node.js to use: the one this app unpacked, or the one the person named
         env = runtime.apply(env)  # first on PATH, where src/resume.py looks for `node`, and named in OFFEROWL_NODE

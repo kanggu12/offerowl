@@ -13,11 +13,11 @@ page is the reference.
 | The desktop app, from a checkout | `python3 apps/desktop/app.py` | the same panel, opened for you, with an icon in the notification area |
 | The desktop app, built | `Offerowl.exe` (Windows), `Offerowl.app` (macOS), `Offerowl` (Linux) | the same |
 | The API alone, or one call | `python3 -m apps.api serve`, `python3 -m apps.api get /api/v1/state` | docs/ARCHITECTURE.md |
-| The fact review screen alone | `python3 src/ui/server.py`, or `docker compose up -d ui` | http://127.0.0.1:8798, on the profile |
+| The fact review screen alone | `python3 src/ui/server.py`, or `docker compose -f render/compose.yaml up -d ui` | http://127.0.0.1:8798, on the profile |
 
 The panel needs Python 3.10 or newer and nothing else to run. The built app carries its own Python. Typeset PDFs ("Make
 PDFs") print with the PC's Chrome or Edge in the built app; from a checkout they render in the render container through
-`./run.sh`, or with the PC's browser when `OFFEROWL_RENDERER=html` is set. The live canvas needs neither.
+`render/run.sh`, or with the PC's browser when `OFFEROWL_RENDERER=html` is set. The live canvas needs neither.
 
 Options of `apps/panel/server.py`:
 

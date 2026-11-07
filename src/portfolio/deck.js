@@ -89,7 +89,7 @@ const BLIND_CSS = lang => `
 `;
 
 const ROOT = path.join(__dirname, "..", "..");
-// A person's screen captures and logos stay outside the repository. run.sh mounts them at /offerowl-assets.
+// A person's screen captures and logos stay outside the repository. render/run.sh mounts them at /offerowl-assets.
 const ASSETS = fs.existsSync("/offerowl-assets") ? "/offerowl-assets" : (process.env.OFFEROWL_ASSETS || path.join(ROOT, "assets"));
 
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

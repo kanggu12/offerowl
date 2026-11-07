@@ -16,10 +16,9 @@
 !package-lock.json
 # The command line, started by the container as `offerowl`
 !offerowl
-# The self-test (offerowl selftest) fingerprints the render image's recipe and its starter, so it needs these two files
-# (src/resume.py: SELFTEST_INPUTS). Inside this image they are only read.
-!Dockerfile
-!run.sh
+# The render container: the self-test (offerowl selftest) fingerprints its recipe and its starter (src/resume.py:
+# SELFTEST_INPUTS). Inside this image they are only read.
+!render
 # The container's entrypoint
 !deploy/docker/entrypoint.py
 

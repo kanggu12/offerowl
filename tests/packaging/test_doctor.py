@@ -113,7 +113,7 @@ class ChecksTest(unittest.TestCase):
         with mock.patch.object(doctor, "ROOT", tree), mock.patch.object(doctor, "in_container", return_value=False):
             r = doctor.check_libs()
         self.assertEqual(r.status, "fail")
-        self.assertIn(f"OFFEROWL_NET=1 {tree / 'run.sh'} npm ci", r.fix)
+        self.assertIn(f"OFFEROWL_NET=1 {tree / 'render' / 'run.sh'} npm ci", r.fix)
         with mock.patch.object(doctor, "ROOT", tree), mock.patch.object(doctor, "in_container", return_value=True):
             self.assertIn("Dockerfile", doctor.check_libs().fix)  # inside the image the fix is another image
 

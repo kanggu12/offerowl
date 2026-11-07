@@ -96,7 +96,7 @@ scratch:
   outputSizeLimit: 2Gi
   tmpSizeLimit: 1Gi
 
-# Typesetting is the heavy part: a build runs LibreOffice and Chromium. These are the caps of ./run.sh and compose.yaml
+# Typesetting is the heavy part: a build runs LibreOffice and Chromium. These are the caps of render/run.sh and deploy/docker/compose.yaml
 # (OFFEROWL_CPUS, OFFEROWL_MEM).
 resources:
   requests:
