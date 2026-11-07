@@ -37,5 +37,27 @@ class KoreanLeft(unittest.TestCase):
         self.assertEqual([], self.check("한서윤\n" + "결제 플랫폼을 만들었습니다. " * 30 + "Alpha Pay\n"))  # mostly Hangul: a Korean edition
 
 
+class FormTests(unittest.TestCase):
+    """The education table's lines say alike things alike (check_documents.form_issues)."""
+
+    EDU = [{"school": {"ko": "가나대학교(서울)"}, "sub": {"ko": "일반대학원"}, "major": {"ko": "데이터공학"}},  # fictional schools
+           {"school": {"ko": "다라대학교(서울)"}, "sub": {"ko": "정보대학원"}, "major": {"ko": "컴퓨터공학 전공"}},
+           {"school": {"ko": "다라대학교(서울)"}, "sub": {"ko": ""}, "major": {"ko": "컴퓨터공학, 경영학 복수전공"}},
+           {"school": {"ko": "마바고등학교(서울)"}, "major": {"ko": "이과"}}]
+
+    def test_a_major_written_unlike_the_others_is_named(self):
+        bad = CD.form_issues({"education": self.EDU}, "ko")
+        self.assertEqual(1, len(bad), bad)  # only the first line: the high school has no major to compare
+        self.assertIn("데이터공학", bad[0])
+        self.assertIn("가나대학교", bad[0])
+
+    def test_lines_alike_and_english_editions_pass(self):
+        edu = [dict(e) for e in self.EDU]
+        edu[0] = {**edu[0], "major": {"ko": "데이터공학 전공"}}  # written as the others are
+        self.assertEqual([], CD.form_issues({"education": edu}, "ko"))
+        self.assertEqual([], CD.form_issues({"education": self.EDU}, "en"))  # the English fields name a major plainly
+        self.assertEqual([], CD.form_issues({"education": self.EDU[:1] + self.EDU[3:]}, "ko"))  # one degree: nothing to compare
+
+
 if __name__ == "__main__":
     unittest.main()

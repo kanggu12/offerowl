@@ -48,6 +48,7 @@ MSG = {  # what this check prints, in both languages with the same keys
         "slide_count": "the PDF has {pages} pages and the deck {slides} slides",
         "not_wide": "the page size is not 16:9",
         "slide": "slide {n} '{title}'",
+        "form_suffix": "the education table says '{value}' ({school}) where its other lines end in '{suffix}': write it as they do",
     },
     "ko": {
         "polish": "  다듬을 거리: {item}",
@@ -68,6 +69,7 @@ MSG = {  # what this check prints, in both languages with the same keys
         "slide_count": "PDF {pages}쪽, 장 {slides}개",
         "not_wide": "쪽 크기가 16:9 가 아니다",
         "slide": "{n}장 '{title}'",
+        "form_suffix": "학력 표에서 '{value}'({school})만 '{suffix}'로 끝나지 않는다. 다른 줄처럼 쓴다",
     },
 }
 # polish items (warnings): they go away only by editing someone else's text, so they are shown apart from defects (failures)
@@ -125,6 +127,28 @@ def _texts(v) -> list:
     return [x for x in v.values() if isinstance(x, str)] if isinstance(v, dict) else [v] if isinstance(v, str) else []
 
 
+FORM_SUFFIXES = ("전공", "대학원")  # words a field of the education table ends in, line after line
+
+
+def form_issues(prof: dict, edition: str) -> list:
+    """The education table's lines say alike things alike: when two or more lines' majors end in 전공 (or their parts of a
+    school in 대학원), a line whose does not is named: a table once printed one major bare under others that ended in 전공.
+    Korean editions only (the English fields name a major plainly); a high school's line has no major to compare."""
+    if edition != "ko":
+        return []
+    ko = lambda v: (v.get("ko") if isinstance(v, dict) else v) or ""  # noqa: E731  the Korean text of a field
+    rows = [e for e in prof.get("education") or [] if isinstance(e, dict) and "고등학교" not in ko(e.get("school"))]  # the degrees
+    out = []
+    for field in ("major", "sub"):  # the major, and the school's part (the graduate school)
+        vals = [(ko(e.get("school")).strip(), str(ko(e.get(field))).strip()) for e in rows]
+        vals = [(school, v) for school, v in vals if v]  # an empty field says nothing
+        for suffix in FORM_SUFFIXES:
+            ends = [v.endswith(suffix) for _, v in vals]
+            if sum(ends) >= 2 and not all(ends):  # the others say it one way and a line another
+                out += [t("form_suffix", school=school, value=v, suffix=suffix) for (school, v), e in zip(vals, ends) if not e]
+    return out
+
+
 def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
     """Resume checks. The list of problems"""
     text = P.text(pdf)
@@ -165,6 +189,7 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
     bad += CR.footer_clearance(pdf) + CR.number_unit_split(pdf)  # layout checks shared with the other paths
     if pages > 1 and last_fill(pdf) < LAST_FILL_MIN:  # a one-page resume may be short
         bad.append(t("empty_last", fill=last_fill(pdf), floor=LAST_FILL_MIN))
+    bad += form_issues(prof, edition)  # the lines of a table said alike
     return bad + style_issues(text, style)
 
 
