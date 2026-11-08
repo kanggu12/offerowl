@@ -24,7 +24,7 @@ files.
 | API | `apps/api` | One HTTP API that does everything the panel does ([The HTTP API](#the-http-api)). The command line can call the same table in its own process. |
 | Desktop app | `apps/desktop` | One file that starts the server as a child process, restarts it if it stops, opens the panel and keeps an icon in the notification area. |
 | Engine | `src` | Reading files, drafting, typesetting, checks. Flat modules that also run from the command line. |
-| Interview kit | `src/interview` | The question map, scenes, audits, search view, practice and cue cards ([INTERVIEW.md](INTERVIEW.md)). |
+| Interview kit | `src/interview` | The question map, scenes, audits, search view, practice, cue cards and the interview deck ([INTERVIEW.md](INTERVIEW.md)). |
 | Schemas | `core/schema` | JSON Schema for the profile, the job and each document. |
 | Render container | `render` | The image LibreOffice and Chromium typeset in (`Dockerfile`), and the script that runs one command in it (`run.sh`). |
 | Examples | `examples` | A fictional person, postings, a cover letter and an interview kit, used by the tests, the self-test and the pictures. |
@@ -195,7 +195,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs` | Every job |
 | `/api/v1/jobs/<job>` | One job with its posting |
 | `/api/v1/jobs/<job>/fit` | The fit (`job.schema.json#/$defs/fit`): a score from 0 to 100, each posting line rated strong, weak or none with the evidence that covers it, and the gaps. Worked out by words, with no model |
-| `/api/v1/jobs/<job>/interview?lang=ko` | The interview board (`documents/interview.schema.json`): the question map by category, the script cards with English first and the translation below, and the links to the kit's search view, practice mode and cue cards |
+| `/api/v1/jobs/<job>/interview?lang=ko` | The interview board (`documents/interview.schema.json`): the question map by category, the script cards with the dialogue first and its translation as one note below, and the links to the kit's search view, practice mode, cue cards and interview deck |
 | `/api/v1/workspace/backup` | The whole workspace as one zip file to save |
 | `/api/v1/jobs/<job>/deck/<lang>?theme=` | The deck as it will print, for the canvas's frame: `{html, slides}`, or `{missing}` when it cannot be drawn yet. The page holds its pictures and runs no script. Nothing stays in the engine's folder |
 | `/api/v1/jobs/<job>/files/<lang>/<name>` | A typeset edition's file: `resume.pdf`, `deck.pdf`, `cover.pdf`, `preview/r-1.png` (resume), `preview/d-1.png` (deck), `preview/c-1.png` (cover letter). The earlier `/doc/<job>/<lang>/<name>` still answers |

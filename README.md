@@ -137,7 +137,7 @@ checks stopped when the AI backend drafted for the fictional example:
 | Portfolio deck, 16:9, with figures drawn from your facts, or from slides you wrote | PDF, PPTX |
 | Cover letter, the posting's duties in the posting's order | PDF, DOCX with its fonts inside |
 | Answers to the application form's questions, within each limit | text |
-| Interview kit: the likely questions, scripts from your own documents, search, practice and cue cards | a local page, PDF |
+| Interview kit: the likely questions, scripts from your own documents, search, practice, cue cards and a deck to read before the day | a local page, PDF |
 | Application board: stages, dates, next steps, reminders | a local page, iCalendar |
 
 <p align="center">
@@ -168,7 +168,7 @@ products of Anthropic and OpenAI; Offerowl is an independent project.
 | [User guide](docs/README.md) | The panel, from your first files to a finished application |
 | [Installing](docs/INSTALL.md), [closed networks](docs/OFFLINE.md) | Every way to run it, updating and removing |
 | [Command line](docs/USAGE.md) | Every command, for scripts and automation, and the blind edition's table |
-| [Interview kit](docs/INTERVIEW.md) | The question map, scripts, search, practice and cue cards |
+| [Interview kit](docs/INTERVIEW.md) | The question map, scripts, search, practice, cue cards and the interview deck |
 | [Documents](docs/DOCUMENTS.md) | The resume's and the deck's parts, editions you bring in, the profile format |
 | [Drafting from evidence](docs/WRITING.md) | How every sentence is retrieved, written and checked |
 | [Architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) | The code, the data, the HTTP API and what was measured |

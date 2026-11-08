@@ -23,7 +23,7 @@ In this guide:
 | [Installing](INSTALL.md) | Each way to run it, the doctor, updating and removing |
 | [Closed networks](OFFLINE.md) | What to carry to a PC or cluster with no internet, and what cannot work there |
 | [The command line](USAGE.md) | Every command, for scripts and automation |
-| [The interview kit](INTERVIEW.md) | The question map, the scripts, search, practice and cue cards |
+| [The interview kit](INTERVIEW.md) | The question map, the scripts, search, practice, cue cards and the interview deck |
 | [The portfolio deck](DOCUMENTS.md#the-portfolio-deck) and [cover letters](DOCUMENTS.md#cover-letters) | The deck's slides and figures, and how a letter answers a posting |
 | [The panel and the app](APP.md) | Every view of the panel, the desktop app and its one-file build |
 | [Architecture](ARCHITECTURE.md) and [drafting](WRITING.md) | How Offerowl is built, and how each sentence is written from evidence |
@@ -242,6 +242,8 @@ before you rely on it: what it says you did is checked against your documents, a
   faster-whisper and its speech model on this PC (`OFFEROWL_WHISPER_DOWNLOAD=1` lets it download the model once); without them you type
   what you said.
 - **Cue cards to print**: one scene per card.
+- **Interview deck to print**: the posting line by line with its scripts, then one script per likely question in the
+  order an interview runs, on 16:9 pages to read before the day.
 
 **Your materials**, under the scripts, keeps what you prepared for this interview with other tools: explainer decks and their
 PDFs, study notes and company briefs, form answers, live-coding solutions and pictures (PDF, PowerPoint, Word, Markdown, HTML,
