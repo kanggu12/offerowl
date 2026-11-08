@@ -5,6 +5,30 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+### Fixed
+
+- **Windows:** when this PC's Chrome or Edge could not typeset (Node.js, Pillow or the fonts missing), the panel said to get
+  Docker, which cannot help there: it names what is missing and checks again. "Install them" started `npm` by a name Windows
+  only knows as `npm.cmd`, so the install failed every time: it starts npm by its full path, and says so when there is none.
+  With `OFFEROWL_RENDERER=container`, the cover letter stopped on a shell error and `offerowl doctor` called the renderer fine:
+  both say the container cannot start on Windows and what to set instead. The setup guide no longer says the PDFs are made in
+  Docker on a PC that makes them with its browser.
+- **Applications:** a result written in your own words (the API takes any) showed nowhere, and its lamp was green as if it were
+  an offer. The list, the board and the application's head show the words, the timeline and the Progress tab all of them, and
+  only an offer is green. The stages no longer borrow the colours that mean "stays on this PC" and "thin": a stage's lamp is
+  unlit before the application is sent and lit while it is on its way. The list keeps its place when the panel redraws and
+  brings the open application into sight.
+- **One main key per view:** the offers to write the resume or draw the deck's figures, the inspector's keys, an open
+  form's key beside the view's own, and an application's head beside a tab with its own main key all showed as main keys.
+  The navy key is now the one next step in sight: an open form's while it is open, an empty page's own, else the view's.
+  The offers sit in a quiet band, and orange is left to what goes to the agent. A question of the interview kit with no
+  script yet had the red lamp of a stopped check.
+- **Smaller things:** in the dark theme a held toggle (a kept fact, a done reminder) looked like the others; on a phone the
+  Documents keys stopped short of the row and the menus did not line up with the page's margin; Make's card counted
+  editions under the name of documents, beside the chain that counts documents; a backup over the size the panel takes was
+  sent whole before it was refused, and the same file could not be picked again. The guide's timeline is newest first, as
+  the panel shows it.
+
 ## [0.2.0] - 2026-11-08
 
 ### Changed

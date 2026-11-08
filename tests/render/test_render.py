@@ -281,6 +281,15 @@ class SwitchTest(unittest.TestCase):
             self.assertEqual(self.resume.renderer(), "html")  # the browser, and its own message when it lacks something
             self.assertFalse(self.resume.docker_missing())  # nothing asks for Docker
 
+    def test_the_cover_letter_says_the_same_on_windows(self):
+        import cover  # src/cover.py runs its own render tools
+        with mock.patch.dict(os.environ, {"OFFEROWL_LANG": "en"}), mock.patch.object(cover.sys, "platform", "win32"), \
+                mock.patch.object(cover, "in_container", return_value=False), mock.patch.object(cover.subprocess, "run") as run:
+            with self.assertRaises(SystemExit) as e:
+                cover.sh(["soffice", "--version"])
+        self.assertIn("WSL", str(e.exception))  # not an OSError from starting a shell script
+        run.assert_not_called()
+
     def test_the_container_named_on_windows_says_what_to_do(self):
         with mock.patch.dict(os.environ, {"OFFEROWL_RENDERER": "container", "OFFEROWL_LANG": "en"}), \
                 mock.patch.object(self.resume.sys, "platform", "win32"), mock.patch.object(self.resume, "in_container", return_value=False), \

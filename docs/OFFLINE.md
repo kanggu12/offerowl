@@ -78,7 +78,7 @@ On a connected PC with the same system and machine, from a checkout, for the rel
 ```bash
 mkdir carry
 cp offerowl-0.2.0-py3-none-any.whl carry/       # from the Releases page
-pip download pillow pypdfium2 -d carry
+pip download "pillow==11.3.0" "pypdfium2==5.14.0" -d carry   # the versions the release was tested with
 npm ci --omit=dev && tar -czf carry/node_modules.tar.gz node_modules
 ```
 
@@ -86,7 +86,7 @@ Carry the folder. On the closed side:
 
 ```bash
 python3 -m venv ~/offerowl-venv
-~/offerowl-venv/bin/pip install --no-index --find-links carry offerowl pillow pypdfium2
+~/offerowl-venv/bin/pip install --no-index --find-links carry offerowl "pillow==11.3.0" "pypdfium2==5.14.0"
 ENGINE=$(~/offerowl-venv/bin/python -c 'import offerowl, os; print(os.path.dirname(offerowl.__file__))')/engine
 tar -xzf carry/node_modules.tar.gz -C "$ENGINE"
 export OFFEROWL_RENDERER=html

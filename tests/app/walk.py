@@ -344,6 +344,12 @@ def main() -> int:  # 0 only when nothing was found
             w.shoot("tracker_board")  # the board, a due reminder
             page.evaluate("UI.jobsMode = 'timeline'; render()"); w.settle()  # the timeline
             w.shoot("tracker_timeline")  # every dated step
+            # a result in the person's own words, as the API takes it: short on the lamp, whole in the timeline and the progress
+            page.evaluate("act('/api/v1/tracker/edit', { job: S.job, stage: 'result', result: '2026-10-28 탈락(서류 합격, 1차 면접 뒤)' })"); w.settle(800)
+            w.shoot("tracker_timeline_result")  # the result's own words in the timeline
+            page.evaluate("UI.jobsMode = 'list'; UI.jobTab = 'progress'; go('jobs')"); w.settle()  # the application, on its progress
+            w.shoot("jobs_result_words")  # the lamp's short words, and all of them under the result's keys
+            page.evaluate("act('/api/v1/tracker/edit', { job: S.job, stage: 'submitted', result: '' })"); w.settle(800)  # back where it was, for the rest of the walk
 
             # ---- the inspector's tabs and the menu
             page.evaluate("go('documents'); UI.tab = 'fit'; render()"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")

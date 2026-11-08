@@ -74,7 +74,7 @@
   .barpop .barchip:has(.lit.ok) .barchip-i { color: var(--green); } .barpop .barchip:has(.lit.warn) .barchip-i { color: var(--amber); }
   .barpop .barchip:has(.lit.off) .barchip-i { color: var(--ink-3); } .barpop .barchip:has(.lit.busy) .barchip-i { color: var(--ink-2); animation: lamp 1.2s var(--ease) infinite; }
   .barchip { padding: 0 var(--ctl-px-sm); min-width: var(--ctl-h); justify-content: center; }   /* the lamp alone, still a finger's target */
-  .pop, .menu { position: fixed; top: var(--bar-h); left: 8px; right: 8px; width: auto; }   /* under the whole bar, not over the views' row */
+  .pop, .menu { position: fixed; top: var(--bar-h); left: var(--pad-x); right: var(--pad-x); width: auto; }   /* under the whole bar, not over the views' row */
   .layout { padding: var(--pad-s) var(--pad-s) 40px; gap: var(--gap-l); }
   .insp { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 78vh; transform: translateY(105%); }
   .scrim.open { inset: 0; }
@@ -472,7 +472,7 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   .viewhead .seg.modes { flex: 1 1 100%; }                                            /* list, board, timeline across */
   .facts-tools .grow { display: none; }                                               /* the add key under the choices, not alone at the right */
   .factlist .fact:not(.open) > .acts { display: none; }                               /* a row's keys once it is opened: rows stay one line or two */
-  .docacts { justify-content: flex-start; } .docacts .why { text-align: left; }       /* the actions from the left, as the rest of the page */
+  .docacts { justify-content: flex-start; } .docacts .why { text-align: left; } .viewhead .docacts { flex: 1 1 100%; }   /* the actions from the left and across the row, as the rest of the page */
   .viewhead > .btn, .viewhead .docacts > .btn, .drop-keys > .btn { flex: 1 1 40%; }   /* keys of a row share it evenly */
   .tl { grid-template-columns: 92px 14px minmax(0, 1fr); }
   /* the page reflows to the phone's width: the same document, read rather than laid out */

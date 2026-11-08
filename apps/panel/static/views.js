@@ -23,7 +23,7 @@ function viewProfile(host) {                                                    
     detailsSheet(d),
     h("section", { class: "glass viewsheet", "aria-label": t("Your files") },
       h("div", { class: "card-h" }, h("h3", { text: t("Your files") }), sentLine(agentOn(), agentOn() ? t("The text of each file goes to the agent to find facts; a profile file is read without it.") : t("With no agent on, only an Offerowl profile file is read."))),
-      dropZone(reading),
+      dropZone(reading, !c.to_confirm && !UI.factAdd && !UI.factEdit),   // its key is the main one when nothing else waits
       S.materials.length ? h("div", { class: "rows" }, S.materials.map((m) => h("div", { class: "ob-file" },
         h("span", {}, h("b", { text: m.name }), " ", h("span", { class: "hint", text: materialState(m) })),
         h("button", { class: "btn small quiet danger", "data-key": "mat-remove-" + m.id, onclick: () => act("/api/v1/materials/remove", { id: m.id }, t("Removed. Undo brings it back.")), text: t("Remove") })))) : null,
@@ -104,7 +104,7 @@ function factsSheet(rows, c) {                                                  
         h("button", { "aria-pressed": UI.filter === k ? "true" : "false", onclick: () => { UI.filter = k; UI.factPage = 0; render(); } }, t(w), " ", h("span", { class: "chip count", text: String(n) })))),
       h("span", { class: "grow" }),
       h("button", { class: "btn", "aria-expanded": UI.factAdd ? "true" : "false", onclick: () => { UI.factAdd = !UI.factAdd; render(); }, text: UI.factAdd ? t("Close the form") : t("Add a fact") }),
-      c.to_confirm ? h("button", { class: "btn primary", onclick: () => act("/api/v1/facts/keep-all", {}, t("Kept. Undo takes them back.")), text: t("Keep the remaining {n}", { n: c.to_confirm }) }) : null),
+      c.to_confirm ? h("button", { class: "btn" + (UI.factAdd || UI.factEdit ? "" : " primary"), onclick: () => act("/api/v1/facts/keep-all", {}, t("Kept. Undo takes them back.")), text: t("Keep the remaining {n}", { n: c.to_confirm }) }) : null),
     rows.length > FACT_PAGE || q || kind ? h("div", { class: "facts-tools" },              // a search and the kinds, once there are more facts than one page holds
       h("input", { class: "input fq", type: "search", "data-key": "fq", value: UI.factQuery || "", placeholder: t("Search your facts"), "aria-label": t("Search your facts"),
         oninput: (e) => { UI.factQuery = e.target.value; UI.factPage = 0; render(); } }),
@@ -132,7 +132,7 @@ function factForm() {                                                           
       h("label", { class: "field" }, h("span", { text: t("Company or place") }), h("input", { name: "org", "data-key": "f-add-org" })),
       h("label", { class: "field" }, h("span", { text: t("Period") }), h("input", { name: "period", "data-key": "f-add-period", placeholder: "2023.01 ~ 2023.09" })),
       h("label", { class: "field wide" }, h("span", { text: t("What it says") }), h("textarea", { name: "statement", "data-key": "f-add-statement", rows: 3 }))),
-    h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the fact") })));
+    h("div", {}, h("button", { class: "btn" + (UI.factEdit ? "" : " primary"), type: "submit", text: t("Add the fact") })));   // a fact's own Save leads while it is edited
   return form;                                                                      // under the filters
 }
 function photoCell() {                                                              // the resume's photo: a 3:4 cell, its keys and whether it is printed
@@ -147,11 +147,11 @@ function materialState(m) {                                                     
   return { new: t("Waiting"), reading: t("Reading"), done: tn(m.facts || 0, "{n} fact", "{n} facts"), no_text: t("No text in this file"),
     needs_agent: t("Needs the agent to read"), stopped: t("Stopped part way"), error: t("Not an Offerowl profile") }[m.state] || "";
 }
-function dropZone(reading) {                                                        // the place to drop files
+function dropZone(reading, lead = true) {                                           // the place to drop files (lead: its key is the view's main one)
   const z = h("div", { class: "drop", role: "group", "aria-label": t("Add files") },
     h("strong", { text: reading ? t("Reading your files…") : t("Drop your old resume, portfolio or notes here") }),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
-      h("button", { class: "btn primary", disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
+      h("button", { class: "btn" + (lead ? " primary" : ""), disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
       h("button", { class: "btn", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // not while a run reads the person's own
   z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("over"); });   // a file held over it
   z.addEventListener("dragleave", () => z.classList.remove("over"));                // moved away
@@ -215,6 +215,11 @@ function viewJobs(host) {                                                       
   const phone = PHONE.matches, alone = phone && UI.jobPhone && !!open;              // a phone shows the list or one application, never both squeezed
   const modes = jobs.length ? h("div", { class: "seg modes", "aria-label": t("View") }, [["list", "List"], ["board", "Board"], ["timeline", "Timeline"]].map(([k, w]) =>
     h("button", { "aria-pressed": mode === k ? "true" : "false", onclick: () => { UI.jobsMode = k; UI.jobPhone = false; render(); }, text: t(w) }))) : null;
+  const list = !jobs.length || mode !== "list" || alone ? null : h("nav", { class: "joblist paper", "aria-label": t("Applications"),   // the list beside the open one
+    onscroll: () => { UI.jobListTop = list.scrollTop; } },                          // where it is scrolled, kept through a redraw
+    jobs.map((j) => h("button", { class: "jobrow", "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },
+      h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+      h("span", { class: "fitcount" }, h("span", { class: "chip", text: t("Fit {n}", { n: j.fit.score }) }), stagePill(j)))));
   fill(host,
     h("div", { class: "viewhead" }, h("h1", { text: t("Applications") }),
       h("span", { class: "sub", text: jobs.length ? tn(jobs.length, "{n} application", "{n} applications") : t("Paste a posting to see how your profile fits it") }),
@@ -222,20 +227,38 @@ function viewJobs(host) {                                                       
     (S.due || []).length ? h("div", { class: "band info", role: "status" }, h("p", { text: t("Due now: {list}", { list: S.due.map((d) => `${d.name}: ${d.text}`).join("; ") }) })) : null,
     (UI.adding || !jobs.length) ? jobForm() : null,
     !jobs.length ? null : mode === "board" ? trackBoard(jobs) : mode === "timeline" ? trackTimeline() : h("div", { class: "jobsplit" },   // the jobs on the left, the one open on the right
-      alone ? null : h("nav", { class: "joblist paper", "aria-label": t("Applications") }, jobs.map((j) => h("button", { class: "jobrow", "aria-current": open && open.id === j.id ? "true" : "false",
-        onclick: () => openApplication(j.id) },
-        h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
-        h("span", { class: "fitcount" }, h("span", { class: "chip", text: t("Fit {n}", { n: j.fit.score }) }), pill(stageCls(j.stage, j.result), stageWords(j)))))),
-      phone && !alone ? null : jobDetail(open, phone)));
+      list, phone && !alone ? null : jobDetail(open, phone)));
+  if (list) keepListPlace(list, open);                                              // where the person left the list, with the open one in sight
+}
+function keepListPlace(list, open) {                                                // a redraw builds the list anew, at its top
+  list.scrollTop = UI.jobListTop || 0;                                              // back where it was scrolled
+  const cur = list.querySelector('[aria-current="true"]');                          // the open application
+  if (!cur || !open || UI.jobListShown === open.id || !list.clientHeight) return;   // brought into sight once already (the person's scrolling wins), or not laid out
+  UI.jobListShown = open.id;                                                        // once per application opened
+  const r = cur.getBoundingClientRect(), box = list.getBoundingClientRect();        // where it is, and the list (a phone's list does not scroll)
+  const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);     // the part of the list the window shows: its foot can sit below the window
+  if (r.top < top || r.bottom > bottom) { list.scrollTop += (r.top + r.bottom) / 2 - (top + bottom) / 2; UI.jobListTop = list.scrollTop; }   // to that part's middle, as far as the list scrolls
+  if (!PHONE.matches) requestAnimationFrame(() => {                                 // after go() has put the window at the top; a phone reads its list from the top
+    const at = cur.isConnected ? cur.getBoundingClientRect() : null;                // where the row ended up
+    if (at && (at.top < 0 || at.bottom > innerHeight)) cur.scrollIntoView({ block: "nearest" });   // the last rows under the window's edge: the page moves the rest
+  });
 }
 const WHERE = { skills: "Skills", summary: "Overview", strengths: "Strengths", education: "Education", lists: "Lists" };  // the profile's parts a fit line may cite
 const RESULT = { offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn" };   // how an application ended, once it reached its result
-const RESULT_CLS = { offer: "ok", rejected: "bad", withdrawn: "off" };            // its lamp
-function stageCls(stage, result) {                                                  // a stage's lamp; at the result, the result's own
-  if (stage === "result" && RESULT_CLS[result]) return RESULT_CLS[result];          // an offer, a rejection or a withdrawal
-  return { preparing: "off", submitted: "pc", interview: "warn", result: "ok" }[stage] || "off";
+const RESULT_CLS = { offer: "ok", rejected: "off", withdrawn: "off" };            // its lamp: an offer lights green, the other two ended
+// A stage has no colour of its own: the colours say where words go and how a check came out. Its lamp is unlit before the
+// application is sent, lit while it is on its way, and at the result the result's own (a result in the person's words ended it)
+function stageCls(stage, result) {
+  if (stage === "result") return RESULT_CLS[result] || (result ? "off" : "on");     // how it ended; no result yet: still waiting to hear
+  return stage === "preparing" ? "off" : "on";                                      // not sent yet, or sent and going
 }
-function stageWords(j) { return j.stage === "result" && RESULT[j.result] ? t(RESULT[j.result]) : t(STAGE[j.stage] || "Preparing"); }   // where it stands, in words
+function ownResult(j) { return j.stage === "result" && j.result && !RESULT[j.result] ? j.result : ""; }   // a result written in the person's own words
+function stageWords(j) {                                                            // where it stands, in words
+  if (j.stage === "result" && RESULT[j.result]) return t(RESULT[j.result]);         // one of the three
+  const own = ownResult(j), head = own.replace(/^\d{4}-\d{2}-\d{2}\s*/, "").split(/[(（]/)[0].trim();   // their words without the day in front or what is in brackets
+  return own && head && head.length <= 16 ? head : t(STAGE[j.stage] || "Preparing");   // short enough for the lamp, or the stage's own word
+}
+function stagePill(j) { const p = pill(stageCls(j.stage, j.result), stageWords(j)); if (ownResult(j)) p.title = ownResult(j); return p; }   // the lamp; all of their words on hover
 function jobForm() {                                                                // paste a posting or a link
   const form = h("form", { class: "paper viewsheet", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
     h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false),
@@ -331,12 +354,12 @@ function jobDetail(j, phone) {                                                  
     phone ? h("div", { class: "jd-back" }, h("button", { class: "btn sm quiet", type: "button", onclick: () => { UI.jobPhone = false; render(); } }, icon("back"), t("All applications"))) : null,
     h("header", { class: "jd-head" },
       h("div", { class: "jd-title" }, h("h2", { text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null),
-      h("button", { class: "pillkey", type: "button", onclick: () => { UI.jobTab = "progress"; render(); }, title: t("Progress") }, pill(stageCls(j.stage, j.result), stageWords(j))),   // where it stands, opening its progress
+      h("button", { class: "pillkey", type: "button", onclick: () => { UI.jobTab = "progress"; render(); }, title: t("Progress") }, stagePill(j)),   // where it stands, opening its progress
       h("div", { class: "jd-score", role: "img", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, h("span", { class: "hint", text: t("Fit") }),
         h("b", { text: String(f ? f.score : "…") }), h("small", { text: "/ 100" })),
       h("span", { class: "grow" }),
       h("div", { class: "jd-acts" },
-        h("button", { class: "btn primary", "data-act": "job-make", disabled: tk.state === "running" || j.locked || run || null, onclick: () => makeForJob(j.id),
+        h("button", { class: "btn" + ((tab === "fit" || tab === "docs") && !UI.adding ? " primary" : ""), "data-act": "job-make", disabled: tk.state === "running" || j.locked || run || null, onclick: () => makeForJob(j.id),   // the main key beside the fit and the documents; the other tabs have their own
           text: run ? t("A run is going") : t("Make this job's documents") }))),
     tabs,
     h("div", { class: "jd-body", role: "tabpanel", id: "jpane", "aria-labelledby": "jtab-" + tab }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : tab === "questions" ? questionsCard(j)
@@ -428,13 +451,15 @@ function speech(text) {                                                         
   return parts.length > 1 ? parts.map((p) => h("span", { class: "th" }, thought(p))) : thought(parts[0] || "");  // a line per thought
 }
 const COVERAGE = { strong: "A script answers it", weak: "A script answers part of it", none: "No script yet", draft: "A draft by the agent answers it" };  // a question's lamp, in words
+const COVERAGE_CLS = { strong: "ok", weak: "warn", none: "off", draft: "ai" };     // its lamp: a question with no script yet is still to do, not stopped
 function interviewPart(j) {                                                         // an application's interview: its question board, then its scripts beside the one read, then the person's own materials
   const b = boardOf(j.id);                                                          // its board
+  const practice = !!(b && b.ready && b.practice && b.practice.available);       // practice can start: the tab's main key
   const keys = h("div", { class: "part-keys" },                                     // what opens outside the panel, then the main key
     b && b.ready ? [h("button", { class: "btn", onclick: () => openKit(j.id, ""), text: t("Open the search view") }),
       b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue"), text: t("Cue cards to print") }) : null] : null,
     h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote")),   // scripts written before, in the kit's markdown
-    b && b.ready && b.practice && b.practice.available ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice"), text: t("Practice") }) : null);   // the main key, last
+    practice ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice"), text: t("Practice") }) : null);   // the main key, last
   if (!b) return h("div", { class: "ivpart" }, keys, h("p", { class: "hint", text: t("Reading the interview kit…") }), materialsPart(j));   // loading; the materials need no kit
   if (!b.ready) return h("div", { class: "ivpart" }, keys, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
@@ -447,14 +472,14 @@ function interviewPart(j) {                                                     
     h("p", { class: "hint", text: t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts }) +
       (b.counts.drafted ? " " + t("{n} of them are drafts by the agent: read them before you use them.", { n: b.counts.drafted }) : "") }),
     S.agent.state === "ready" && b.counts.uncovered > 0 && !j.locked ? h("div", { class: "band info" },
-      h("button", { class: "btn primary", disabled: writing || null, onclick: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }), text: writing ? t("Writing…") : t("Write 10 more scripts") }),
+      h("button", { class: "btn" + (practice ? "" : " primary"), disabled: writing || null, onclick: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }), text: writing ? t("Writing…") : t("Write 10 more scripts") }),
       writing ? h("span", { class: "hint", role: "status", text: t("{done} of {total} written. The search view shows each one as it is finished.", { done: tk.done || 0, total: tk.total || 0 }) })
         : h("span", { class: "hint", text: t("The likeliest questions come first. It takes the agent about ten minutes.") })) : null,
     tk.state === "done" && tk.result && tk.result.stopped ? band("agent_stopped", { retry: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }) }) : null,
     tk.state === "error" ? band(tk.error.code, { retry: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }) }) : null,
     h("div", { class: "qboard" }, b.categories.map((c) => h("section", { class: "qcol glass", "aria-label": t(CATEGORY[c.kind] || c.kind) },
       h("div", { class: "card-h" }, h("h3", { text: t(CATEGORY[c.kind] || c.kind) }), h("span", { class: "chip count", text: String(c.questions.length) })),
-      h("ol", {}, c.questions.slice(0, 5).map((q) => h("li", {}, h("span", { class: "lit " + (RATING_CLS[q.coverage] || "off"), title: t(COVERAGE[q.coverage] || COVERAGE.none) }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
+      h("ol", {}, c.questions.slice(0, 5).map((q) => h("li", {}, h("span", { class: "lit " + (COVERAGE_CLS[q.coverage] || "off"), title: t(COVERAGE[q.coverage] || COVERAGE.none) }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
         h("span", { text: (docLang() === "en" ? q.ask_en : q.ask_ko) || q.text })))),
       c.questions.length > 5 ? h("span", { class: "hint", text: t("and {n} more in the search view", { n: c.questions.length - 5 }) }) : null))),
     b.scripts.length ? scriptsPart(b.scripts) :
@@ -633,9 +658,10 @@ function progressPart(j) {                                                      
         onchange: (e) => act("/api/v1/tracker/edit", { job: j.id, date: e.target.value }) })),   // the day of the stage it is in, changed when it was not today
       j.stage === "result" ? h("div", { class: "field" }, h("span", { text: t("Result") }), h("div", { class: "seg results", role: "group", "aria-label": t("Result") },
         Object.keys(RESULT).map((k) => h("button", { type: "button", "aria-pressed": j.result === k ? "true" : "false",   // a second press takes it back
-          onclick: () => act("/api/v1/tracker/edit", { job: j.id, result: j.result === k ? "" : k }) }, h("span", { class: "lit " + RESULT_CLS[k], "aria-hidden": "true" }), t(RESULT[k]))))) : null,
+          onclick: () => act("/api/v1/tracker/edit", { job: j.id, result: j.result === k ? "" : k }) }, h("span", { class: "lit " + (j.result === k ? RESULT_CLS[k] : "off"), "aria-hidden": "true" }), t(RESULT[k]))))) : null,   // lit when chosen: an unchosen offer is no green
       h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `p-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"),
         oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }))),
+    ownResult(j) ? h("p", { class: "hint", text: t("Result") + ": " + ownResult(j) }) : null,   // a result the person wrote in words: a key above replaces it, undo brings it back
     reminders([j], j),
     h("div", { class: "jd-foot" }, h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));   // what takes it away, apart from the rest
 }
@@ -650,7 +676,7 @@ function trackBoard(jobs) {                                                     
         ondragstart: (e) => e.dataTransfer.setData("text/plain", j.id) },
         h("button", { class: "co tco", type: "button", onclick: () => openApplication(j.id), text: j.company || j.role || j.id }),   // the name opens the application
         j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
-        st === "result" && RESULT[j.result] ? pill(RESULT_CLS[j.result], t(RESULT[j.result])) : null,   // how it ended
+        st === "result" && j.result ? stagePill(j) : null,   // how it ended: one of the three, or the person's own words
         h("input", { class: "tnext", "data-key": `b-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"), "aria-label": t("Next step"),   // written in place, a box only while it is typed in
           oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }),
         h("div", { class: "tfoot" }, h("span", { class: "when", text: t("Since {date}", { date: (j.dates || {})[st] || j.created || "" }) }),
@@ -668,7 +694,7 @@ function trackTimeline() {                                                      
   const tl = [];                                                                    // from the jobs' dates and reminders
   for (const j of S.jobs) {                                                         // each job
     for (const st of S.stages) if ((j.dates || {})[st]) tl.push({ at: j.dates[st], kind: "stage", job: j.id, name: j.company || j.role || j.id,
-      text: st === "result" && RESULT[j.result] ? t(RESULT[j.result]) : t(STAGE[st]) });   // the result says how it ended
+      text: st === "result" && j.result ? (RESULT[j.result] ? t(RESULT[j.result]) : j.result) : t(STAGE[st]) });   // the result says how it ended, in the person's words when they wrote them
     for (const r of j.reminders || []) tl.push({ at: r.at, kind: "reminder", job: j.id, name: j.company || j.role || j.id, text: r.text, done: r.done,
       due: S.due.some((d) => d.job === j.id && d.id === r.id) });
   }

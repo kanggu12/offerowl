@@ -58,7 +58,7 @@ svg { flex: none; }                                                             
 .btn.big { min-height: var(--ctl-h-lg); padding: 0 var(--pad-l); font-size: var(--fs-md); }             /* the one large key of a view */
 a.btn { text-decoration: none; color: inherit; }                                     /* a link that looks like a key is a key */
 a.btn.primary { color: var(--primary-ink); }
-.btn[aria-pressed="true"] { box-shadow: var(--press); background: var(--pane-on); }   /* a held toggle */
+.btn[aria-pressed="true"] { box-shadow: var(--press), inset 0 0 0 1px var(--rule-2); background: var(--seg-on); }   /* a held toggle: pressed in, and a ring the dark theme shows too */
 
 /* ---------------------------------------------------------------- status pills: a lit lamp and a word on a faint wash */
 .pill { display: inline-flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; padding: 2px 10px 2px 8px;
@@ -66,7 +66,7 @@ a.btn.primary { color: var(--primary-ink); }
   color: var(--ink-2); background: color-mix(in srgb, currentColor 13%, transparent); }
 .pill::before { --lamp: var(--off); content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none;   /* the lamp: unlit is a ring */
   background: transparent; box-shadow: inset 0 0 0 1.5px var(--lamp); }
-.pill:is(.ok, .warn, .bad, .pc, .ai, .busy)::before { background: radial-gradient(circle at 40% 36%, color-mix(in srgb, var(--lamp) 80%, #fff), var(--lamp) 70%);   /* lit */
+.pill:is(.ok, .warn, .bad, .pc, .ai, .busy, .on)::before { background: radial-gradient(circle at 40% 36%, color-mix(in srgb, var(--lamp) 80%, #fff), var(--lamp) 70%);   /* lit */
   box-shadow: 0 0 5px color-mix(in srgb, var(--lamp) 35%, transparent); }
 .pill.ok { color: color-mix(in srgb, var(--green) 70%, var(--ink)); } .pill.ok::before { --lamp: var(--green); }       /* ready, done */
 .pill.warn { color: color-mix(in srgb, var(--amber) 75%, var(--ink)); } .pill.warn::before { --lamp: var(--amber); }   /* thin, waiting on you */
@@ -74,6 +74,7 @@ a.btn.primary { color: var(--primary-ink); }
 .pill.pc { color: color-mix(in srgb, var(--blue) 75%, var(--ink)); } .pill.pc::before { --lamp: var(--blue); }        /* stays here */
 .pill.ai { color: color-mix(in srgb, var(--orange) 75%, var(--ink)); } .pill.ai::before { --lamp: var(--orange); }    /* sent away */
 .pill.busy { color: var(--ink-2); } .pill.busy::before { --lamp: var(--ink-2); animation: lamp 1.2s var(--ease) infinite; animation-delay: var(--ph, 0ms); }   /* working; the phase goes on through a redraw (motion.js) */
+.pill.on { color: var(--ink); } .pill.on::before { --lamp: var(--ink-2); }   /* on its way: lit, with no colour of its own */
 .pill.off { color: var(--ink-2); }                                                    /* off: an unlit ring, its word still readable on the wash */
 @keyframes lamp { 50% { opacity: .25; } }
 
@@ -163,6 +164,7 @@ span.lit { display: inline-flex; align-items: center; }                         
 .lit.pc::before { background: var(--blue); box-shadow: 0 0 5px color-mix(in srgb, var(--blue) 45%, transparent); }
 .lit.busy::before { background: var(--ink-2); animation: lamp 1.2s var(--ease) infinite; animation-delay: var(--ph, 0ms); box-shadow: none; }
 .lit.bad::before { background: var(--red); box-shadow: none; }
+.lit.on::before { background: var(--ink-2); box-shadow: none; }
 .lit.skip::before { box-shadow: inset 0 0 0 1.5px var(--rule-2); }
 .usage { margin: var(--gap-m) 0 0; padding-top: var(--gap-m); border-top: 1px solid var(--pane-rule); font-variant-numeric: tabular-nums; }   /* the card's figures */
 .usage-top { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 var(--gap-m); white-space: nowrap; }
@@ -310,6 +312,7 @@ span.lit { display: inline-flex; align-items: center; }                         
 .band.info { background: var(--blue-soft); border-color: color-mix(in srgb, var(--blue) 30%, transparent); }
 .band.ai { background: var(--orange-soft); border-color: color-mix(in srgb, var(--orange) 30%, transparent); }
 .band.ok { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
+.band.offer { background: var(--pane-well); border-color: var(--pane-rule); }   /* what the agent could do: an offer, not a warning; its chip says what is sent */
 .band p { flex: 1 1 220px; }
 
 /* the room a taller card in the same row leaves, so a card's foot line sits on its foot (make.js) */

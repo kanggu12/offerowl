@@ -139,7 +139,7 @@ Settings are environment variables.
 | `OFFEROWL_UI_PORT` | Port of the review screen | 8798 |
 | `OFFEROWL_DRY_RUN` | `1` makes `run.sh` print the docker command instead of running it | unset |
 | `OFFEROWL_PDF_READER` | `pdfium` reads PDFs with PDFium even where poppler is installed | poppler when it is installed |
-| `OFFEROWL_RENDERER` | `container` typesets in the render container, `html` with the PC's Chrome or Edge | `container` when Docker is there, else `html` when a browser can typeset |
+| `OFFEROWL_RENDERER` | `container` typesets in the render container, `html` with the PC's Chrome or Edge | `container` when Docker is there, else `html` when a browser can typeset; `html` on Windows outside WSL |
 | `OFFEROWL_BLIND` | `1` makes a blind edition (below) | unset |
 | `OFFEROWL_BLIND_LANG` | `en` for the band and the label of an English blind edition | `ko` |
 | `OFFEROWL_BLIND_TABLE` | Your own table for the blind edition, a JSON file inside the repository (below) | `src/blind.json` |

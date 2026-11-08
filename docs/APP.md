@@ -17,7 +17,8 @@ page is the reference.
 
 The panel needs Python 3.10 or newer and nothing else to run. The built app carries its own Python. Typeset PDFs ("Make
 PDFs") print with the PC's Chrome or Edge in the built app; from a checkout they render in the render container through
-`render/run.sh` where Docker is there, else with the PC's browser, and `OFFEROWL_RENDERER` picks one by hand. The live
+`render/run.sh` where Docker is there (on Windows always with the PC's browser), else with the PC's browser, and
+`OFFEROWL_RENDERER` picks one by hand. The live
 canvas needs neither.
 
 Options of `apps/panel/server.py`:
@@ -259,10 +260,13 @@ every dated step.
 
 ### Progress, the board and the timeline
 
-- An application's Progress tab: its stage (one of four, chosen in place), its next step saved as you type, and its reminders.
+- An application's Progress tab: its stage (one of four, chosen in place), at the result how it ended (offer, rejected or
+  withdrawn; a result written in your own words through the API shows under them), its next step saved as you type, and its
+  reminders. A stage's lamp is unlit before the application is sent and lit while it is on its way; at the result only an offer
+  is green.
 - The board (Applications, Board): four columns (preparing, submitted, interview, result). Drag a card, or use its "Move to" key,
   which names the next column; a card's name opens its application. Each card has its next step, saved as you type.
-- A timeline of every dated step and reminder, oldest first.
+- A timeline of every dated step and reminder, newest first.
 - Reminders: a day (and a time) and a few words on a job. Due ones show in a band and in the navigation's count; with
   the person's permission the browser shows them as notifications on this PC; "Add them to your calendar" saves an
   iCalendar file. `GET /api/v1/reminders/due` lets the desktop app show them too.
@@ -297,7 +301,10 @@ every dated step.
 `apps/panel/static/tokens.css` holds the design tokens for both looks: the dotted desk, opaque paper for
 everything that is read, glass for status, neumorphic keys (raised, pressed when held), the highlighter, the amber
 bookmark on what is open, Pretendard. Colour carries meaning only, as in CONTRIBUTING.md: blue stays on this PC,
-orange is sent to the agent, yellow is the evidence, red is stopped by a check, green is ready or done. `components.css` builds the parts from them: keys, lamps (a dot and a word), toggles, chips,
+orange is sent to the agent, yellow is the evidence, red is stopped by a check, green is ready or done. The desk, the sheets, the
+cards and the words are neutral grays in both looks; navy is the one main key of a view and the focus ring; Make's chain gives
+each step its colour as a bar over it (your files blue, the facts yellow, the sentences orange, the documents green), the one
+place with coloured bars. `components.css` builds the parts from them: keys, lamps (a dot and a word), toggles, chips,
 segmented choices, tabs, fields, glass cards, paper, the note box, the drop zone, the ribbon, the number on a
 highlighter stroke, bands and the toast. There are no coloured stripes on card edges, no icon tiles before titles and
 no cards inside cards; the few icons sit on keys that also have a label.

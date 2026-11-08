@@ -116,14 +116,16 @@ const RUN_STEPS = { collect: "Find the files", read: "Read the files", keep: "So
   write: "Write the resume", english: "Make the English edition", figures: "Draw the figures", typeset: "Make the PDFs", interview: "Write interview scripts", export: "Save to the Desktop" };
 function viewMake(host) {                                                           // the chain from your files to your documents, then the three columns
   const r = task("autopilot"), runs = (S.runs || []).filter((x) => x.state === "done");  // the run, the ones that finished
+  const done = runs.length ? resultCard(runs[0]) : madeCard();                      // the third column's first card, made first:
+  const fixing = !!(done && done.querySelector && done.querySelector(".fixform"));    // its form to finish the PDFs is the main key then
   fill(host, chainCard(), h("div", { class: "flow" },
     // each column: its head, then its cards stacked at their own height (the heads share a row, so the first cards start on one line)
-    h("div", { class: "flow-col" }, colHead(1, t("Add your sources"), t("Nothing to type: the files are the input")), h("div", { class: "flow-cards" }, inCard(r.state === "running"), materialsCard())),
+    h("div", { class: "flow-col" }, colHead(1, t("Add your sources"), t("Nothing to type: the files are the input")), h("div", { class: "flow-cards" }, inCard(r.state === "running", !fixing), materialsCard())),
     // the run's card stands only while there is a run to show (an empty "waiting" card was one more block of words)
     h("div", { class: "flow-col" }, colHead(2, t("Grounded writing"), t("Facts from your files, and sentences from those facts only")), h("div", { class: "flow-cards" }, agentPanel(),
       r.state === "running" || r.state === "error" || (r.steps || []).length ? runPanel(r) : null)),
     h("div", { class: "flow-col" }, colHead(3, t("Finished documents"), t("Each sentence cites its source; the PDFs go to your Desktop")),
-      h("div", { class: "flow-cards" }, runs.length ? resultCard(runs[0]) : madeCard(), runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null))));
+      h("div", { class: "flow-cards" }, done, runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null))));
 }
 function editionsMade() {                                                           // every edition with PDFs: the jobs, the named editions and the general one
   const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [j.company, j.role].filter(Boolean).join(" · ") || j.id, builds: j.builds })),
@@ -163,7 +165,7 @@ function madeCard() {                                                           
   if (!rows.length) return emptyOut();                                              // before the first run: what will come out
   const open = async (id) => { await act("/api/v1/jobs/select", { job: id }); go("documents"); };   // that edition, in Documents
   return h("section", { class: "card", "aria-label": t("Your documents") },
-    h("h2", {}, icon("file"), t("Documents made"), h("span", { class: "n", text: String(editionsMade().length) })),
+    h("h2", {}, icon("file"), t("Editions made"), h("span", { class: "n", text: String(editionsMade().length) })),
     h("ul", { class: "matlist made" }, rows.map((x) => h("li", {},
       h("button", { class: "linkish nm", type: "button", onclick: () => open(x.id), text: x.name }),
       h("span", { class: "chip", text: x.lang === "en" ? t("English") : t("Korean") }),
@@ -173,13 +175,13 @@ function madeCard() {                                                           
 function colHead(n, title, sub) {                                                   // a column's number, name and one line
   return h("div", { class: "colhead", title: sub || null }, h("span", { class: "colno", "data-step": String(n), "aria-hidden": "true", text: String(n) }), h("div", {}, h("h2", { text: title })));   // its line on hover; its step's colour (app.css)
 }
-function inCard(running) {                                                          // the place to put things in
+function inCard(running, lead = true) {                                             // the place to put things in (lead: its key is the view's main one)
   const sending = UI.sending;                                                       // files on their way to the server
   const zone = h("div", { class: "drop", role: "group", "aria-label": t("Add files or folders") },
     icon("upload", 30), h("strong", { text: sending ? t("Sending {done} of {total} files…", sending) : t("Drop files or folders here") }),
     h("span", { class: "hint", text: t("Old resumes, portfolios, notes about your work, pictures of pages, a posting's link") }),
     h("div", { class: "drop-keys" },
-      h("button", { class: "btn primary", disabled: !!sending || null, onclick: () => $("filepick").click() }, icon("file"), t("Choose files")),
+      h("button", { class: "btn" + (lead ? " primary" : ""), disabled: !!sending || null, onclick: () => $("filepick").click() }, icon("file"), t("Choose files")),
       h("button", { class: "btn", disabled: !!sending || null, onclick: () => $("folderpick").click() }, icon("folder"), t("Choose a folder"))));
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });   // a file held over it
   zone.addEventListener("dragleave", () => zone.classList.remove("over"));          // moved away

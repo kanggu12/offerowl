@@ -59,8 +59,30 @@ class EngineReadyTests(Base):
             with mock.patch.object(resume, "renderers", return_value={"html": {"ok": True}}):
                 self.assertEqual("", a.tasks.engine_ready())  # ready, through the browser
                 self.assertEqual("html", os.environ.get("OFFEROWL_RENDERER"))  # and the builds use it
-            with mock.patch.object(resume, "renderers", return_value={"html": {"ok": False}}):
-                self.assertEqual("renderer_missing", a.tasks.engine_ready())  # the guide says what to install, not Docker
+            with mock.patch.object(resume, "renderers", return_value={"html": {"ok": False, "needs": ["node"]}}):
+                self.assertEqual("browser_missing", a.tasks.engine_ready())  # not "get Docker": Docker cannot help there
+                self.assertEqual(["node"], a.tasks.engine_needs)  # and the page names what the browser lacks
+                self.assertEqual(["node"], a.state()["engine_needs"])
+                self.assertEqual("html", a.state()["renderer"])  # and the guide says the browser makes them, not Docker
+
+    def test_on_windows_the_install_starts_npm_by_its_path_and_never_run_sh(self):
+        # npm is npm.cmd on Windows: a command list without a shell never finds "npm", and run.sh (a shell script) cannot start
+        a = self.make()
+        seen = []
+
+        def fake_run(cmd, **kw):
+            seen.append(cmd)
+            return mock.Mock(returncode=0, stdout="", stderr="")
+        which = {"npm": "C:/Program Files/nodejs/npm.cmd", "docker": "C:/Program Files/Docker/docker.exe"}
+        with mock.patch.object(sys, "platform", "win32"), mock.patch("shutil.which", side_effect=lambda n: which.get(n)), \
+                mock.patch("subprocess.run", side_effect=fake_run):
+            a.tasks._setup()
+        self.assertEqual([["C:/Program Files/nodejs/npm.cmd", "ci"]], seen)  # by its path, with Docker there too
+        seen.clear()
+        with mock.patch.object(sys, "platform", "win32"), mock.patch("shutil.which", return_value=None), mock.patch("subprocess.run", side_effect=fake_run):
+            a.tasks._setup()
+        self.assertEqual([], seen)  # nothing to start
+        self.assertEqual({"code": "setup_failed", "detail": "npm"}, a.tasks.state()["setup"]["error"])  # said, with its retry
 
 
 class MoveTests(unittest.TestCase):

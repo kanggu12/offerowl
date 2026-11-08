@@ -1990,7 +1990,11 @@ def in_container() -> bool:
 
 
 def sh(cmd: list[str]) -> subprocess.CompletedProcess:
-    """Run a render tool: through render/run.sh on the host (LibreOffice and the fonts live in the container), directly inside it."""
+    """Run a render tool: through render/run.sh on the host (LibreOffice and the fonts live in the container), directly inside it.
+    On Windows render/run.sh cannot start (a shell script), so OFFEROWL_RENDERER=container there says what to do, as resume.sh does."""
+    if not in_container() and sys.platform == "win32":  # the container named on Windows
+        import resume  # its message, in both languages
+        raise SystemExit(resume.t("container_on_windows"))
     full = cmd if in_container() else [str(ROOT / "render" / "run.sh")] + cmd  # on the host the run.sh script starts the container; inside it the tool runs as it is
     return subprocess.run(full, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")  # run from the repository root so relative paths like src/ work; output is captured for the caller to read
 

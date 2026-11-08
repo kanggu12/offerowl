@@ -185,7 +185,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | Path | Answer |
 |---|---|
 | `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1}` |
-| `/api/v1/state` | Everything the panel draws: settings, the agent card and the day's calls (`agent_calls`), materials, facts, details, problems, jobs with their fit summary and editions, the job in view, tasks, the finished runs (`runs`), undo, due reminders, and the names of the portfolio copies kept on the Desktop (`desk: {kept}`) |
+| `/api/v1/state` | Everything the panel draws: settings, the agent card and the day's calls (`agent_calls`), materials, facts, details, problems, jobs with their fit summary and editions, the job in view, tasks, the finished runs (`runs`), undo, due reminders, whether PDFs can be made here (`engine`, with what the browser lacks in `engine_needs`) and the renderer in use (`renderer`: `html` or `container`), and the names of the portfolio copies kept on the Desktop (`desk: {kept}`) |
 | `/api/v1/agent?refresh=1` | The agent card, read again |
 | `/api/v1/blind` | `{table, own, counts, stamp}`: the blind edition's table as kept (your own, else the shipped one), whether it is yours, how many patterns `mask`, `mask_whole` and `leak` hold, and a short hash of yours (an edition made with another table is stale). The state carries the same summary as `blind` |
 | `/api/v1/profile` | `{profile, problems, schema}`: the profile built from the kept facts, what stops a resume, and its schema problems |
@@ -257,7 +257,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/editions` | `{name}` | A named general edition: no posting, never on the board, listed in the state's `editions`. Returns `{job}`, its id, which the other job routes take |
 | `/api/v1/jobs/own-file?job=&lang=&kind=` | the file as the raw body, sent like a material | A document the person made for this edition: `kind` is `resume` or `cover` (PDF or Word) or `deck` (PDF). Making the PDFs uses it in place of the typeset one |
 | `/api/v1/jobs/sent-file?job=&lang=&kind=` | the file as the raw body, sent like a material | A file that went out with this application (PDF, Word or slides), kept byte for byte as its submitted copy; the job counts as submitted |
-| `/api/v1/tracker/edit` | `{job, stage, date, next, result, company, role}` | A card moved or edited |
+| `/api/v1/tracker/edit` | `{job, stage, date, next, result, company, role}` | A card moved or edited. `result` is `offer`, `rejected`, `withdrawn` or the person's own words |
 | `/api/v1/tracker/next` | `{job}` | A card moved one column on |
 | `/api/v1/reminders` | `{job, at, text}`, or `{job, id, done}` or `{job, id, remove: true}` | Adds a reminder (`at` is `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`), marks it done, or removes it |
 | `/api/v1/interview/kit` | `{job, lang}` | Makes the job's interview kit folder and its question map, with no model |
@@ -523,7 +523,7 @@ is none, or with `OFFEROWL_TEST_BROWSER=0`) and compares it with itself through 
    document. Nothing asks for a key or a command. The command line stays for automation and tests.
 6. **One design language.** The envelope mark in navy and amber; paper sheets and glass cards on a neutral dotted desk, the
    highlighter, Pretendard, light and dark, Korean and English. Colour carries meaning: blue stays on this PC, orange goes to the AI backend, yellow is the
-   evidence, red is stopped by a check.
+   evidence, red is stopped by a check, green is ready or done.
 7. **Checks you can run.** Every claim in these docs about quality comes from a script: the tests, `tools/measure.py` for the
    pictures, and `tests/decide/evaluate.py` for [decision models](DECISIONS.md). Fictional people only, so anyone can run them.
 

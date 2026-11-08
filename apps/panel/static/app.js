@@ -98,10 +98,12 @@ function drawMenu() {                                                           
     h("hr"),
     h("button", { class: "item", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with.")); } }, icon("folder"), t("Open the workspace folder")),
     h("a", { class: "item", href: "/api/v1/workspace/backup", download: "" }, icon("download"), t("Back up my files")),  // the browser saves it, in every way Offerowl runs
-    h("label", { class: "item" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => restoreBackup(e.target.files[0]) })));  // a label is the input's key
+    h("label", { class: "item" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); } })));   // emptied: the same file can be picked again  // a label is the input's key
 }
 async function restoreBackup(file) {                                               // a backup in the workspace's place, once the person agrees
-  if (!file || !confirm(t("Replace your files with this backup? The ones you have now stay in a folder beside them."))) return;  // nothing is sent without that
+  if (!file) return;                                                                // nothing picked
+  if (file.size > 500e6) { toast(t("This file is too large to be a backup.")); return; }   // over the server's limit (web.py MAX_BACKUP): said before it is sent
+  if (!confirm(t("Replace your files with this backup? The ones you have now stay in a folder beside them."))) return;  // nothing is sent without that
   let r;                                                                            // the answer
   try {
     r = await fetch("/api/v1/workspace/restore", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(file.name) } });  // the raw file
@@ -170,12 +172,12 @@ function paneKey(name) {                                                        
     S.facts.counts, S.due, task("autopilot").state, (task("autopilot").steps || []).map((s) => s.state).join()]);
   // the setup guide shows none of the workspace's history or the tasks' clocks, which change at every poll while a run goes:
   // a redraw then would close an open list and drop an address being typed
-  if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked()]);
+  if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, S.engine_needs, S.renderer, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked()]);
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel)]);
-  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
+  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
     UI.matOpen, UI.matSending, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),   // a job's materials: one added or taken off, one opened, an upload going
-    UI.docsVer, S.materials, S.photo, S.engine, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
+    UI.docsVer, S.materials, S.photo, S.engine, S.engine_needs, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
     UI.sending, UI.view === "make" && task("autopilot").state === "running" ? Math.floor(Date.now() / 5000) : 0]);   // the run's clock ticks on the make view
 }
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed

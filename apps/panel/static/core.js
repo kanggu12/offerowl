@@ -188,6 +188,10 @@ const rev = () => [S.history, S.undo && S.undo.code, (S.facts || {}).counts && J
   JSON.stringify((S.jobs || []).map((j) => [j.id, j.plan && j.plan.at, j.plan && (j.plan.projectOrder || []).join(), j.kit])),
   JSON.stringify(Object.entries(S.tasks || {}).map(([k, v]) => [k, v.state, v.t]))].join("|");
 
+const PARTS = { browser: "Chrome or Edge", node: "Node.js", pillow: "Pillow for Python", node_modules: "the typesetting libraries" };   // what PDFs need without Docker
+function partWords(needs) {                                                         // those parts in words, each once (fonts are named one by one)
+  return [...new Set((needs || []).map((n) => t(PARTS[n] || (String(n).startsWith("fonts:") ? "the font files" : n))))].join(", ") || t(PARTS.browser);
+}
 function errorInfo(code, ctx = {}) {                                                // what went wrong, in words, and the one fix for it
   const agent = t(AGENT_NAME[(S && S.agent && S.agent.backend) || "claude-code"]);  // the agent's name, in the page's language
   const E = {
@@ -201,7 +205,9 @@ function errorInfo(code, ctx = {}) {                                            
     email_missing: { msg: t("Your email address is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     no_roles: { msg: t("Keep at least one job you held."), fix: t("Open your profile"), go: () => go("profile") },
     engine_not_ready: { msg: t("The typesetting tools are not installed yet."), fix: t("Install them"), go: () => act("/api/v1/engine/setup", {}) },
-    renderer_missing: { msg: t("Making PDFs needs Docker on this PC for now. The live canvas shows the same document."), fix: t("Get Docker"), href: "https://docs.docker.com/get-docker/" },
+    renderer_missing: { msg: (S.engine_needs || []).length ? t("Making PDFs needs Docker on this PC. Without it they need: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) })
+      : t("Making PDFs needs Docker on this PC for now. The live canvas shows the same document."), fix: t("Get Docker"), href: "https://docs.docker.com/get-docker/" },
+    browser_missing: { msg: t("Making PDFs on this PC needs: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) }), fix: t("Check again"), go: () => refresh() },   // Windows: no Docker path
     locked: { msg: t("This sentence is locked. Unlock it to change it."), fix: null },
     regen_rejected: { msg: t("The agent's new words said something the evidence does not, so they were not used."), fix: t("Try again"), go: ctx.retry },
     no_evidence: { msg: t("There is no evidence to write from."), fix: null },

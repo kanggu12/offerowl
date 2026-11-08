@@ -84,7 +84,8 @@ function setupTypeset() {                                                       
   const fix = busy || !info || !info.fix ? null : info.href ? h("a", { class: "btn primary", "data-key": "setup-fix", href: info.href, target: "_blank", rel: "noopener" }, icon("open"), info.fix)
     : h("button", { class: "btn primary", type: "button", "data-key": "setup-fix", onclick: info.go }, icon(failed ? "refresh" : "download"), info.fix);
   return [
-    h("p", { class: "setup-lede", text: t("These tools make the PDFs: in Docker where it is installed, otherwise with this PC's Chrome or Edge.") }),
+    h("p", { class: "setup-lede", text: S.renderer === "html" ? t("These tools make the PDFs with this PC's Chrome or Edge.")   // Windows, and a PC without Docker
+      : t("These tools make the PDFs: in Docker where it is installed, otherwise with this PC's Chrome or Edge.") }),
     setupCard(t("Typesetting"), lamp, words,
       h("p", { class: "setup-note", text: busy ? t("Installing once, with the network. It takes a few minutes.") : info ? info.msg : t("The PDFs are made on this PC.") }),
       fix ? h("div", { class: "setup-act" }, fix, S.engine === "renderer_missing" ? h("button", { class: "btn", type: "button", "data-key": "setup-check", onclick: () => refresh() }, icon("refresh"), t("Check again")) : null) : null),

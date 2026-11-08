@@ -152,6 +152,18 @@ class ChecksTest(unittest.TestCase):
         with env_with(self.bin), mock.patch.object(doctor, "in_container", return_value=False):
             self.assertIn("image is built", doctor.check_render().detail)
 
+    def test_render_named_container_on_windows_fails_as_the_build_does(self):
+        # the build refuses the container on Windows (render/run.sh is a shell script); doctor said "ok" with Docker and bash there
+        script = 'case "$1" in version) echo 27.1.0;; image) exit 0;; esac'
+        fake_bin(self.bin, docker=script, bash="exit 0")
+        with env_with(self.bin, OFFEROWL_RENDERER="container"), mock.patch.object(doctor, "in_container", return_value=False), \
+                mock.patch.object(doctor.sys, "platform", "win32"):
+            r = doctor.check_render()
+        self.assertEqual(r.status, "fail")
+        self.assertIn("cannot start", r.detail)  # the reason, not a missing Docker (which("docker") on Windows looks for docker.exe)
+        self.assertIn("html", r.fix)  # and the two ways that work
+        self.assertIn("WSL", r.fix)
+
     def test_render_needs_bash_because_run_sh_is_a_bash_script(self):
         fake_bin(self.bin, docker='case "$1" in version) echo 27.1.0;; esac')
         with env_with(self.bin), mock.patch.object(doctor, "in_container", return_value=False):

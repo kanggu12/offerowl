@@ -264,7 +264,8 @@ yellow, the sentences orange, the documents green), and the columns under it num
 
 The pictures look like the documents Offerowl makes.
 
-- **Two copies of every picture but the badges:** `<name>-light.svg` and `<name>-dark.svg`. The README picks one with
+- **Two copies of every drawn picture and every view of the panel:** `<name>-light.svg` and `<name>-dark.svg`, or `-light.png`
+  and `-dark.png` for the panel's views; the badges, the banner and the gallery are one file each. The README picks one with
   `<picture><source media="(prefers-color-scheme: dark)">`.
 - **Format:**
   - Plain SVG with text as text, so it stays sharp and searchable. The exceptions are the wordmark and the mark, whose letters are
@@ -280,7 +281,7 @@ The pictures look like the documents Offerowl makes.
   - a chart's title is the resume's section title: a short blue bar, the title in navy, a thin rule under it.
 - Nearly square corners, arrows with short labels, and no colour without a meaning.
 - **Colour carries meaning, on a card's title bar, an arrow or a bar, with a legend:**
-  - Navy means it stays on your PC. An arrow that stays on your PC is the plain grey one.
+  - In the pictures, navy means it stays on your PC (the panel shows the same in blue). An arrow that stays on your PC is the plain grey one.
   - Amber (the highlighter) means the evidence.
   - Orange means sent to the AI backend.
   - Red means stopped by a check.

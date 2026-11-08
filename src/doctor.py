@@ -109,6 +109,8 @@ MSG = {
         "render_down_fix_other": "Start Docker Desktop and wait until it says it is running.",
         "render_nobash": "bash was not found, and render/run.sh (which starts the container) is a bash script",
         "render_nobash_fix": "On Windows run Offerowl inside WSL; elsewhere install bash.",
+        "render_container_windows": "OFFEROWL_RENDERER=container, but on Windows the container cannot start: render/run.sh is a shell script",
+        "render_container_windows_fix": "Leave OFFEROWL_RENDERER unset or set it to html to typeset with Chrome or Edge, or run Offerowl inside WSL.",
         "render_bad_choice": "OFFEROWL_RENDERER is {value}, which is not a renderer",
         "render_bad_choice_fix": "Set OFFEROWL_RENDERER to container (Docker) or html (this PC's Chrome or Edge), or unset it to use Docker where it is here and the browser where it is not.",
         "render_html_ok": "the browser renderer is ready: {browser} ({kind}), Node.js {node}",
@@ -228,6 +230,8 @@ MSG = {
         "render_down_fix_other": "Docker Desktop을 켜고 실행 중이라고 나올 때까지 기다린다.",
         "render_nobash": "bash를 찾지 못했다. 컨테이너를 띄우는 render/run.sh가 bash 스크립트다",
         "render_nobash_fix": "Windows에서는 Offerowl을 WSL 안에서 실행하고, 그 밖에는 bash를 설치한다.",
+        "render_container_windows": "OFFEROWL_RENDERER=container지만 Windows에서는 컨테이너를 띄울 수 없다. render/run.sh가 셸 스크립트다",
+        "render_container_windows_fix": "OFFEROWL_RENDERER를 비우거나 html로 두어 Chrome이나 Edge로 조판하거나, WSL 안에서 오퍼아울을 실행한다.",
         "render_bad_choice": "OFFEROWL_RENDERER가 {value}이다. 조판 방식이 아니다",
         "render_bad_choice_fix": "OFFEROWL_RENDERER를 container(Docker)나 html(이 PC의 Chrome이나 Edge)로 정하거나, 지워서 Docker가 있으면 Docker로, 없으면 브라우저로 조판한다.",
         "render_html_ok": "브라우저 조판이 준비되어 있다: {browser}({kind}), Node.js {node}",
@@ -533,6 +537,8 @@ def check_render() -> Check:
             return row("render", "fail", t("render_html_missing", what=what), fix)
         browser = Path(found.get("browser") or "").name or "?"
         return row("render", "ok", t("render_html_ok", browser=browser, kind=found.get("kind") or "?", node=str(found.get("node_version") or "?").lstrip("v")))
+    if sys.platform == "win32":  # the build refuses the container here (resume.sh): doctor says the same, not "ok"
+        return row("render", "fail", t("render_container_windows"), t("render_container_windows_fix"))
     # the container renderer: Docker, with the browser renderer named as the other way when it would work
     alternative = t("render_try_html", kind=found.get("kind") or "browser") if html_ready else ""
     kind = os_kind()  # for the fix lines

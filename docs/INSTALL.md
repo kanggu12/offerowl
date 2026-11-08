@@ -29,7 +29,8 @@ If something is missing, `offerowl doctor` says what and how to fix it ([5](#5-t
 **Typesetting.** The app prints with the Edge, Chrome or Chromium already on your PC. The container and the chart carry their
 own LibreOffice and Chromium. The package uses Docker where it is installed, and the browser otherwise and on Windows (then
 it also needs Node.js 22 or newer, Pillow, and poppler or `pipx inject offerowl pypdfium2 pillow`). `OFFEROWL_RENDERER=html` or
-`container` picks one; both give the same pages ([how they compare](ARCHITECTURE.md#the-renderer)).
+`container` picks one (on Windows only `html`: `container` there stops and points to the browser or WSL); both give the same
+pages ([how they compare](ARCHITECTURE.md#the-renderer)).
 
 **The AI.** One backend at a time ([The AI backend](USAGE.md#the-ai-backend)): Claude Code or Codex you are signed in to, on
 the PC that runs the app or the package; a model server with an OpenAI-compatible address (Ollama, vLLM, LM Studio), for any

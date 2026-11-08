@@ -113,7 +113,7 @@ async function regenerate(sid, way) {                                           
 function inspFit() {                                                                // the fit to the job in view
   const j = job();                                                                  // the job
   if (!j) return [h("div", { class: "ins-sec" }, h("h3", { text: t("No job in view") }), h("p", { class: "hint", text: t("Add a job to see how your profile fits its posting, line by line.") }),
-    h("div", {}, h("button", { class: "btn primary small", onclick: () => go("jobs"), text: t("Add a job") })))];
+    h("div", {}, h("button", { class: "btn small", onclick: () => go("jobs"), text: t("Add a job") })))];
   const f = fitOf(j.id);                                                            // its fit
   if (!f) return [h("p", { class: "hint", text: t("Working out the fit…") })];      // loading
   return [h("div", { class: "ins-sec" }, h("h3", { text: j.company || j.role || j.id }),
@@ -122,7 +122,7 @@ function inspFit() {                                                            
     f.gaps.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Gaps") }), h("ul", { style: "margin:0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm)" }, f.gaps.slice(0, 6).map((g) => h("li", { text: g })))) : null,
     sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
     h("div", { class: "ev-actions" }, h("button", { class: "btn small", onclick: () => { openApplication(j.id, "fit"); go("jobs"); }, text: t("See every line") }),
-      h("button", { class: "btn primary small", onclick: () => makeForJob(j.id), disabled: task("autopilot").state === "running" || null, text: t("Make this job's documents") }))];
+      h("button", { class: "btn small", onclick: () => makeForJob(j.id), disabled: task("autopilot").state === "running" || null, text: t("Make this job's documents") }))];
 }
 const RATING_COUNT = { strong: "{n} strong", weak: "{n} weak", none: "{n} none" };  // the fit's counts, each a sentence of its own
 function setDoc(key, value, store) { UI[key] = value; localStore(store, String(value)); render(); }  // a document setting, kept in this browser

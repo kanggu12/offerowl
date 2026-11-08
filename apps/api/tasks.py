@@ -623,9 +623,13 @@ class Tasks:
 
     # ------------------------------------------------------------------ 4. the documents
 
+    engine_needs: list = []  # what the browser renderer lacks, when engine_ready said so (the page names each)
+
     def engine_ready(self) -> str:
-        """'' when the typesetting can run here, else why not: 'engine_not_ready' (its libraries are not installed) or
-        'renderer_missing' (no container runtime, and not inside the container)."""
+        """'' when the typesetting can run here, else why not: 'engine_not_ready' (its libraries are not installed),
+        'renderer_missing' (no container runtime, not inside the container, and no browser that can typeset), or on Windows
+        'browser_missing' (the browser is the only way there; engine_needs says what it lacks)."""
+        self.engine_needs = []  # said afresh with each answer
         if not (ROOT / "node_modules" / "docx").is_dir():  # the resume writer's library
             return "engine_not_ready"  # the fix button installs them
         # no container runtime on this PC, or Windows, where the container's starter (render/run.sh, a shell script) cannot run
@@ -636,10 +640,21 @@ class Tasks:
                 if rep["html"]["ok"]:  # this PC's own Chrome or Edge can typeset
                     os.environ["OFFEROWL_RENDERER"] = "html"  # builds from this process use it from now on
                     return ""  # ready, through the browser
+                self.engine_needs = [str(n) for n in rep["html"].get("needs") or []]  # what it lacks: a browser, Node.js, Pillow, fonts
             except Exception as exc:  # a broken probe must not hide the real reason below
                 log.warning("renderer probe failed: %s", exc)  # for the log
+            if sys.platform == "win32":  # Docker cannot help here: the page names what the browser lacks
+                return "browser_missing"
             return "renderer_missing"  # neither Docker nor a usable browser: the fix button links to the guide
         return ""  # ready
+
+    def renderer_in_use(self) -> str:
+        """The renderer the PDFs are made with, as the build picks it: "html" (this PC's Chrome or Edge) or "container"."""
+        try:  # the build's own choice (src/resume.py): OFFEROWL_RENDERER, the browser on Windows, Docker where it is
+            import resume  # the renderer switch
+            return resume.renderer()  # cheap after the first answer: the browser's probe is kept
+        except (Exception, SystemExit):  # an unknown OFFEROWL_RENDERER stops a build with its message, not the page's state
+            return "container"  # the guide's general words
 
     def setup_engine(self) -> bool:
         """Install the typesetting libraries once (task "setup"): the one step that needs the network."""
@@ -648,8 +663,13 @@ class Tasks:
     def _setup(self) -> None:
         self._set("setup", step="installing")  # the step the page shows
         env = {**os.environ, "OFFEROWL_NET": "1"}  # run.sh opens the network for this alone
-        direct = Path("/.dockerenv").exists() or (not shutil.which("docker") and shutil.which("npm"))  # inside the container, or no Docker but npm on this PC
-        cmd = ["npm", "ci"] if direct else [str(ROOT / "render" / "run.sh"), "npm", "ci"]  # otherwise through the container
+        # inside the container, on Windows (render/run.sh is a shell script it cannot start), or no Docker but npm on this PC
+        direct = Path("/.dockerenv").exists() or sys.platform == "win32" or (not shutil.which("docker") and shutil.which("npm"))
+        npm = shutil.which("npm")  # its full path: on Windows npm is npm.cmd, which a command list without a shell never finds
+        if direct and npm is None:  # nothing here can install them
+            self._set("setup", state="error", step="", error={"code": "setup_failed", "detail": "npm"})  # the page says so, with its retry
+            return
+        cmd = [npm, "ci"] if direct else [str(ROOT / "render" / "run.sh"), "npm", "ci"]  # otherwise through the container
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=900)  # npm ci
         log.info("setup: %s", (r.stdout + r.stderr)[-2000:])  # its output, for the log only
         ok = r.returncode == 0 and (ROOT / "node_modules" / "docx").is_dir()  # really there

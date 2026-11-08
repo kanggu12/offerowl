@@ -291,7 +291,7 @@ function viewDocuments(host) {                                                  
   const exportBtn = h("button", { class: "btn" + (b ? " primary" : ""), disabled: why || null,   // export needs the PDFs, and evidence everywhere; the main key once they are there
     title: why, onclick: () => exportPdfs(), text: t("Export to Desktop") });
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
-  const makeBtn = h("button", { class: "btn" + (b ? "" : " primary"), disabled: !ed || building || null,   // the next step before any PDF
+  const makeBtn = h("button", { class: "btn" + (b || !ed ? "" : " primary"), disabled: !ed || building || null,   // the next step before any PDF, once there is an edition to make them of
     onclick: () => makePdfs(), text: building ? t("Making the PDFs…") : t("Make PDFs") });
   // The blind edition's switch: on, the PDFs are made again with the names of the person's table under bars. It shows what the
   // pages are, or while they are made, what was asked for them
@@ -316,6 +316,8 @@ function viewDocuments(host) {                                                  
     blindBand(b),                                                                   // a blind edition says what its pages are
     checksBand(b),                                                                  // the checks its typeset pages failed, which keep them home
     docBody(m, j));
+  // one main key in sight: an empty page's own next step, or the Save of a sentence being edited in the inspector, outranks the head's
+  if (UI.editing || host.querySelector(".btn.primary")) $("dochead").querySelectorAll(".btn.primary").forEach((k) => k.classList.remove("primary"));
   host.dataset.ready = "";                                                          // set again once the pages are drawn
 }
 function checksBand(b) {                                                            // the checks a typeset edition failed: what keeps its PDFs from going out
@@ -382,10 +384,10 @@ function figureBand(m) {                                                        
   const error = tk.state === "error" ? band(tk.error.code, { retry: () => drawFigures(ed.id) }) : null;  // why the last try stopped
   if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: t(d.drawn.added === 1 ? "{n} figure drawn, {m} left out by the checks." : "{n} figures drawn, {m} left out by the checks.", { n: d.drawn.added, m: d.drawn.left_out || 0 }) }), error);  // what the last run did
   if ((d && d.figures) || !agentOn()) return error;                                 // drawn, or no agent to draw them
-  if (!d) return h("div", { class: "band ai" }, h("p", { text: t("The slides use the resume's sentences. Write the resume first.") }),  // the words come first
-    h("button", { class: "btn primary small", onclick: () => { UI.doc = "resume"; writeResume(ed.id); }, text: t("Write the resume") }), error);
-  return h("div", { class: "band ai" }, h("p", { text: t("The agent can draw figures for each project from its evidence. A figure that says what the evidence does not is left out.") }),  // what it does
-    sendNote(t("Drawing sends each project's evidence to the agent.")), h("button", { class: "btn primary small", onclick: () => drawFigures(ed.id), text: t("Draw the figures") }), error);  // what it sends, and the button
+  if (!d) return h("div", { class: "band offer" }, h("p", { text: t("The slides use the resume's sentences. Write the resume first.") }),  // the words come first
+    h("button", { class: "btn small", onclick: () => { UI.doc = "resume"; writeResume(ed.id); }, text: t("Write the resume") }), error);
+  return h("div", { class: "band offer" }, h("p", { text: t("The agent can draw figures for each project from its evidence. A figure that says what the evidence does not is left out.") }),  // what it does
+    sendNote(t("Drawing sends each project's evidence to the agent.")), h("button", { class: "btn small", onclick: () => drawFigures(ed.id), text: t("Draw the figures") }), error);  // what it sends, and the button
 }
 function drawFigures(jid) { return act("/api/v1/jobs/figures", { job: jid, lang: docLang() }); }  // the task starts; the band follows it
 function select(sid) {                                                              // a sentence opens its evidence
@@ -451,8 +453,8 @@ function writeBand(m) {                                                         
     agentOn() ? h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write it again") }) : null);
   if (own || !agentOn()) return error;                                              // written for this edition, or no agent to write it
   const words = d ? t("This is your general resume. Write it for this job, from the same facts.") : t("Sentences straight from your facts.");
-  return h("div", { class: "band ai" }, h("p", { text: words }), sentLine(true, job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent.")),  // what it does; what it sends on hover
-    h("button", { class: "btn primary small", onclick: () => writeResume(ed.id), text: t("Write the resume") }), error);
+  return h("div", { class: "band offer" }, h("p", { text: words }), sentLine(true, job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent.")),  // what it does; what it sends on hover
+    h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write the resume") }), error);
 }
 function writeResume(jid) { return act("/api/v1/jobs/write", { job: jid, lang: docLang() }); }  // the task starts; the band follows it
 async function lockJob(jid) {                                                       // keep exact copies of what was sent
