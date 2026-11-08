@@ -149,8 +149,7 @@ the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   before they are written, the Unreleased ones.
 - **The repository's About.** Its description, website and topics (the five or so words a person looking for it types, never
   the stack) are kept in `.github/repo.json`: `sh .github/repo-meta.sh`
-  sets them on GitHub, once the repository is public and after the file changes. The social preview, `docs/assets/social.png`,
-  is uploaded by hand in Settings, General, Social preview.
+  sets them on GitHub, once the repository is public and after the file changes.
 
 ## Recipes
 
@@ -305,7 +304,7 @@ The pictures look like the documents Offerowl makes.
 | `diagram-modules` | The code as it is laid out: the programs a person starts, the engine by the part of the pipeline it serves, the interview kit | none |
 | `badges/*.svg` | The README's badges (release, license, systems): shields.io's static badges, kept as files because GitHub's image proxy gives up on a slow one | `sh .github/badges.sh`, the version from `deploy/python/offerowl/__init__.py` |
 | `screens-light.png`, `screens-dark.png` | Four views of the panel with the fictional person, two by two, each with a label and a line: Make (the band from the files to the documents), Profile, Documents (a sentence and its source), Applications (the fit) | `python3 docs/assets/scene.py DIR`, one good run of the example, then `python3 docs/assets/screens.py DIR` |
-| `banner.png`, `social.png` | The mark and the opening line on navy, and the Make view's band as a chain of its four steps: the guide's banner, and GitHub's social preview (1280 x 640) | the same script |
+| `banner.png` | The mark and the opening line on navy, and the Make view's band as a chain of its four steps: the guide's banner | the same script |
 | `gallery.png` | A resume page, two slides and a cover letter of the fictional person, as they print | the example's typeset pages, put together by hand |
 | `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, an application's fit, its interview tab, every application by stage, the inspector's theme tab, a phone | Make before, during and on a phone: `docs/assets/scene.py DIR --guide docs/assets`; the rest: `tests/app/walk.py --guide DIR` (the states in its GUIDE), in English |
 | `screenshot-interview-*.png` | The interview kit's search view | the kit's page with the example's kit, taken by hand |
@@ -316,7 +315,7 @@ The pictures look like the documents Offerowl makes.
   the links, `chart-factcheck` under "Every sentence is checked", `diagram-sentence` under "How it works" and `gallery` under
   "What it makes". A picture earns its place by showing how a sentence comes from your files, what was measured, or what a
   person gets: the pages as they print.
-- **User guide:** `banner.png` on top, then a screenshot of each view. **GitHub:** `social.png` as the social preview.
+- **User guide:** `banner.png` on top, then a screenshot of each view.
 - **[docs/WRITING.md](docs/WRITING.md):** `chart-factcheck` under "The checks".
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):** `diagram-pieces`, `diagram-sentence`, `diagram-modules` and `diagram-ways`.
 - **[docs/INSTALL.md](docs/INSTALL.md):** `diagram-ways`. **[docs/INTERVIEW.md](docs/INTERVIEW.md):** `diagram-interview` and the search view.

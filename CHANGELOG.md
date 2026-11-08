@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-08
+
 The first release. Offerowl reads your files, keeps the facts you confirm and, for each job, makes a resume, a 16:9 portfolio deck, a
 cover letter and an interview kit from them.
 
@@ -77,4 +79,5 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/commits/main
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/kanggu12/offerowl/releases/tag/v0.1.0

@@ -3,10 +3,6 @@
 # says what the README says. Run it once the repository is public, and again after repo.json changes:
 #
 #   sh .github/repo-meta.sh [owner/name]        # kanggu12/offerowl when none is given
-#
-# The social preview (docs/assets/social.png, 1280 x 640) has no API: upload it in the repository's Settings, General,
-# Social preview. After the first release, the container image and the chart on ghcr.io start private: make both packages
-# public in their own settings (the Packages of the repository), or docker pull and helm install are refused.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)   # the repository, wherever this is run from

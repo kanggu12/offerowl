@@ -1,14 +1,13 @@
 """The README's screens and the guide's banner, put together in Chrome from the panel in one run (docs/assets/scene.py):
 
     python3 docs/assets/scene.py /tmp/scene --guide docs/assets   # one good run of the fictional example, its views
-    python3 docs/assets/screens.py /tmp/scene                       # docs/assets/screens-light.png, screens-dark.png, banner.png, social.png
+    python3 docs/assets/screens.py /tmp/scene                       # docs/assets/screens-light.png, screens-dark.png, banner.png
 
 screens-*.png  four views of the panel, two by two, each with a label and one line under it, on a clear background so it
                sits on GitHub's light and dark pages alike: Make (the band from your files to your documents), Profile
                (the facts read from your files), Documents (a sentence and the words of its source), Applications (a
                posting rated line by line against your evidence)
 banner.png     the guide's banner: the mark, the line the README opens with, and the panel's own band of numbers
-social.png     the same at GitHub's social preview size (1280 x 640), uploaded by hand in the repository's settings
 
 The parts are Offerowl's own: the mark's navy and amber, Pretendard, and the letter-spaced labels the resume's section
 titles carry (OVERVIEW). Nothing is drawn by hand: run it again after the panel changes.
@@ -63,15 +62,14 @@ CHAIN = [("1", "Source", "the file you added"), ("31", "Facts", "each kept with 
          ("38", "Sentences", "each citing the facts it rests on"), ("4", "Documents", "checked against the facts, then exported")]
 
 
-# the banner's sizes in pixels, one set per format: the guide's wide banner and GitHub's social preview
-SIZES = {"banner": {"logo": 720, "tag": 50, "num": 66, "numw": 112, "name": 34, "line": 26, "pad": 150, "py": 26, "px": 44, "gap": 26, "r": 22},
-         "social": {"logo": 450, "tag": 34, "num": 50, "numw": 76, "name": 27, "line": 20, "pad": 72, "py": 22, "px": 34, "gap": 18, "r": 18}}
+# the banner's sizes in pixels, at its size of 2560 x 800
+SIZES = {"logo": 720, "tag": 50, "num": 66, "numw": 112, "name": 34, "line": 26, "pad": 150, "py": 26, "px": 44, "gap": 26, "r": 22}
 
 
 def banner_page(w: int, h: int) -> str:
     """The mark and the opening line on navy, and the Make view's band as a chain of its four steps, in the panel's parts:
     a large number, the step's name and its line, a chevron drawn between them (no arrow characters)."""
-    z = SIZES["banner" if w / h >= 3 else "social"]  # this format's sizes
+    z = SIZES  # its sizes
     mark = (HERE / "logo-dark.svg").read_text(encoding="utf-8")  # the lockup for dark ground
     steps = "".join(f'<div class="step"><b>{n}</b><span><i>{name}</i><em>{line}</em></span></div>' for n, name, line in CHAIN)
     return (f"<!doctype html><html><head><meta charset='utf-8'><style>{FACES}"
@@ -119,8 +117,7 @@ def main(argv=None) -> int:
     for theme in THEME:  # both looks, as the README picks one per reader
         render(screens_page(a.walk, theme), HERE / f"screens-{theme}.png", 2560, clear=True)
     render(banner_page(2560, 800), HERE / "banner.png", 2560, 800)
-    render(banner_page(1280, 640), HERE / "social.png", 1280, 640)
-    for f in ("screens-light.png", "screens-dark.png", "banner.png", "social.png"):
+    for f in ("screens-light.png", "screens-dark.png", "banner.png"):
         im = Image.open(HERE / f)
         print(f"{f}: {im.size[0]} x {im.size[1]}, {(HERE / f).stat().st_size // 1024} KB")
     return 0

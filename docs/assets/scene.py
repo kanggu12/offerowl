@@ -3,7 +3,7 @@ guide's pictures of Make. The walk (tests/app/walk.py) moves through fifty state
 so its pictures of Make come from different moments; this scene is a person's first good run, from start to end:
 
     python3 docs/assets/scene.py DIR [--guide docs/assets]   # DIR: the four views for docs/assets/screens.py
-    python3 docs/assets/screens.py DIR                        # docs/assets/screens-*.png, banner.png, social.png
+    python3 docs/assets/screens.py DIR                        # docs/assets/screens-*.png, banner.png
 
 1. A new workspace with the agent signed in (the stand-in behind a fictional Claude Code account, as the walk uses it).
 2. Make before any run (guide-make, guide-phone), once the setup guide that opens by itself is closed.
