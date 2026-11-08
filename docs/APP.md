@@ -111,7 +111,13 @@ CLI's login files. The panel stands in the middle of Make, and the agent's lamp 
 
 - **The bar**: the wordmark, the views (Make, Profile, Applications, Documents, with a count where one asks for
   attention), the job in view on Documents, the run's lamp while a run goes, the agent's lamp, Undo and Settings
-  (theme, language, the agent, the workspace folder, backup and restore).
+  (the setup guide, theme, language, the agent, the workspace folder, backup and restore).
+- **Setup guide** (`setup.js`): four steps over the page, the AI agent, the typesetting, the look and a first start. Each
+  step draws its state as the panel draws it elsewhere (the agent's lamp and keys, the typesetting's error and its fix, the
+  menu's language and theme), so a state the panel learns to say is said here with it. It opens by itself once in a
+  browser (`offerowl-setup-seen` in its storage) while the workspace holds no files and no facts, never while the browser
+  refuses storage (it would come back with every page), and from the top of Settings. The sheet hangs from a fixed line
+  and keeps one height on a wide window, so the steps and the keys at its foot stay under the pointer.
 - **Canvas**: the view itself. On Documents it shows the document as it will print.
 - **Inspector** (beside Documents only; the other views use the width themselves): Evidence, Fit, Style, Theme and History.
 
@@ -355,7 +361,8 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   every state (Make with the example, the resume, a selected sentence, an edit and an
   unsupported sentence, the profile, a fact being edited and one being typed in, the job form, the fit, the tailored job, the resume for
   the job, the cover letter without an agent, the typeset view without a PDF, the interview board and its scripts, the job's materials with a note open,
-  the tracker's board and timeline, each inspector tab, the menu, the agent on through the stand-in, the agent's panel, and a
+  the tracker's board and timeline, each inspector tab, the menu, the agent on through the stand-in, the agent's panel, the
+  setup guide's four steps the first time and its agent step from the menu, and a
   whole run from a dropped file: Make while it runs and when it is done) at 2560x1440,
   1440x900 and 390x844, light and dark, Korean and English, with `tests/app/audit.js`:
   - overflow: text outside its box, text cut by a box that does not scroll, a word broken across lines, the page

@@ -329,6 +329,8 @@ class Api:
         if req.get("theme") in ("auto", "light", "dark"):  # only a theme the page draws
             s["theme"] = req["theme"]  # kept for the next start
         choice = req.get("backend") if req.get("backend") in BACKENDS else None  # only a backend the menu offers
+        if choice == "none" and self.settings()["backend"] != "none":  # "No agent" picked from the list: remembered as the switch does,
+            s["backend_on"] = self.settings()["backend"]  # so "on" brings back the agent just used, not "auto"
         if req.get("agent") == "off":  # the switch: off, and it remembers what it switched off
             now = self.settings()["backend"]  # the choice in force
             if now != "none":  # switching off twice keeps the first choice
@@ -339,7 +341,7 @@ class Api:
         if choice:  # the menu or the switch chose
             s["backend"] = choice  # the agent the tasks will call
             self.start.pop("backend", None)  # from here on the choice wins over what was named at the start
-            self.card.at = 0.0  # look again with the new choice
+            self.card.look_again()  # look again with the new choice
         if req.get("form") in FORMS:  # only a form the resume has
             s["form"] = req["form"]  # kept for the next build
         if req.get("deck_style") in DECK_STYLES:  # only a look the deck has
@@ -359,6 +361,7 @@ class Api:
             if isinstance(req.get(k), str):  # a missing or odd value leaves it as it was
                 s[k] = req[k].strip()[:300]  # trimmed and bounded
                 self.start.pop(k, None)  # the menu wins from here on
+                self.card.look_again()  # whether the new address answers is said now, not at the next minute's look
         write_json(self.settings_file, s)  # saved
         if turned_on:  # an edition that passed already goes there now, not at the next build
             from . import delivery  # the portfolio kept on the Desktop

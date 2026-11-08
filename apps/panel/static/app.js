@@ -37,11 +37,15 @@ function drawBar(el) {                                                          
         UI.menu ? drawMenu() : null)));
 }
 function agentLamp() {                                                              // [lamp, words] of the agent's state
+  // A local model is a server at an address: the state says "missing" while no address is set and "signed_out" while nothing
+  // answers there (apps/api/agent.py, local_status), and neither is a thing to install or sign in to
+  if (S.agent.backend === "openai-compat" && S.agent.state === "missing") return ["off", "No address"];
+  if (S.agent.backend === "openai-compat" && S.agent.state === "signed_out") return ["warn", "Not answering"];
   return { ready: ["ok", "Ready"], signed_out: ["warn", "Not signed in"], missing: ["off", "Not installed"], off: ["off", "Off"], checking: ["busy", "Checking"] }[S.agent.state] || ["off", "Off"];
 }
 function agentChip() {                                                              // the agent's lamp in the bar; its control panel opens under it
   const a = S.agent, lamp = agentLamp();                                            // the card and its lamp
-  const name = a.backend === "none" ? t("AI agent") : AGENT_NAME[a.backend] || a.backend;  // its name
+  const name = a.backend === "none" ? t("AI agent") : t(AGENT_NAME[a.backend] || a.backend);  // its name, in the page's language (a local model is named, the two CLIs are names)
   return h("div", { class: "barpop" },
     h("button", { class: "barchip", "aria-expanded": UI.agentPop ? "true" : "false", "aria-haspopup": "dialog", title: t(lamp[1]),
       onclick: () => { UI.agentPop = !UI.agentPop; UI.menu = false; render(); } }, h("span", { class: "barchip-i", "aria-hidden": "true" }, icon("agent")), h("span", { class: "lit " + lamp[0], "aria-hidden": "true" }), h("span", { class: "barchip-w", text: name })),
@@ -60,25 +64,31 @@ function viewCount(k) {                                                         
   if (k === "jobs" && due) return [due, t("{n} due", { n: due }), "pc"];
   return null;                                                                      // nothing to count
 }
+function pickTheme(c) {                                                             // the theme, as the menu and the setup guide pick it
+  try { if (c === "auto") localStorage.removeItem("offerowl-theme"); else localStorage.setItem("offerowl-theme", c); } catch (_) { /* blocked */ }
+  applyTheme(c); redrawAll();
+}
+function pickLanguage(k) { setLang(k); act("/api/v1/settings", { lang: LANG }); redrawAll(); }   // the language, kept in this browser and told to the server
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files
   const s = S.settings || {}, found = (S.agent && S.agent.found) || [];             // the settings and the CLIs this PC has
   const options = [["auto", "Find it by itself"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "No agent"]];  // the backends
   const themeNow = document.documentElement.dataset.themeChoice || "auto";          // the theme's choice
-  const pickTheme = (c) => { try { if (c === "auto") localStorage.removeItem("offerowl-theme"); else localStorage.setItem("offerowl-theme", c); } catch (_) { /* blocked */ } applyTheme(c); redrawAll(); };
   const langNow = langPicked();                                                     // the language's choice
   const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
   const pickMotion = (m) => { try { localStorage.setItem("offerowl-motion", m); } catch (_) { /* blocked */ } applyMotion(m); redrawAll(); };
   return h("div", { class: "menu", id: "menu", role: "dialog", "aria-label": t("Settings") },
+    h("button", { class: "item", type: "button", onclick: () => openSetup(0) }, icon("make"), t("Setup guide")),   // the four steps again (setup.js)
+    h("hr"),
     h("h3", {}, icon("sun"), t("Theme")),
     h("div", { class: "seg" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, w]) =>
-      h("button", { type: "button", "aria-pressed": themeNow === k ? "true" : "false", onclick: () => pickTheme(k), text: t(w) }))),
+      h("button", { type: "button", "data-key": "m-theme-" + k, "aria-pressed": themeNow === k ? "true" : "false", onclick: () => pickTheme(k), text: t(w) }))),   // found again by its key: three rows have an "Auto"
     h("h3", {}, icon("motion"), t("Motion")),
     h("div", { class: "seg", id: "motion-seg" }, [["on", "On"], ["auto", "Auto"], ["off", "Off"]].map(([k, w]) =>   // on by default; auto follows the system
-      h("button", { type: "button", "aria-pressed": motionNow === k ? "true" : "false", onclick: () => pickMotion(k), text: t(w) }))),
+      h("button", { type: "button", "data-key": "m-motion-" + k, "aria-pressed": motionNow === k ? "true" : "false", onclick: () => pickMotion(k), text: t(w) }))),
     h("h3", {}, icon("globe"), t("Language")),
     h("div", { class: "seg" }, [["auto", "Auto"], ["ko", "한국어"], ["en", "English"]].map(([k, w]) =>
-      h("button", { type: "button", lang: k === "auto" ? null : k, "aria-pressed": langNow === k ? "true" : "false",
-        onclick: () => { setLang(k); act("/api/v1/settings", { lang: LANG }); redrawAll(); }, text: k === "auto" ? t(w) : w }))),
+      h("button", { type: "button", "data-key": "m-lang-" + k, lang: k === "auto" ? null : k, "aria-pressed": langNow === k ? "true" : "false",
+        onclick: () => pickLanguage(k), text: k === "auto" ? t(w) : w }))),
     h("h3", {}, icon("agent"), t("AI agent")),
     h("div", { class: "field" }, h("select", { "aria-label": t("AI agent"), "data-key": "m-backend", onchange: (e) => act("/api/v1/settings", { backend: e.target.value }) },
       options.map(([k, w]) => h("option", { value: k, selected: (s.backend || "auto") === k || null, text: t(w) + (found.includes(k) ? " · " + t("on this PC") : "") })))),
@@ -112,14 +122,17 @@ function facts(pairs, one) {                                                    
 function kilo(n) { return n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : String(n || 0); }   // 26110 as 26.1k
 function agentPanel() {                                                             // the agent: who it is, whether it answers, what it did today
   const a = S.agent, c = S.agent_calls || {}, lamp = agentLamp();                   // the card, the day's calls, its lamp
-  const name = a.backend === "none" ? t("AI agent") : AGENT_NAME[a.backend] || a.backend;  // its name
+  const name = a.backend === "none" ? t("AI agent") : t(AGENT_NAME[a.backend] || a.backend);  // its name, in the page's language (a local model is named, the two CLIs are names)
   const on = a.backend !== "none" && a.state !== "off";                             // the switch
-  const key = a.state === "signed_out" ? h("button", { class: "btn sm go", onclick: () => act("/api/v1/agent/login", {}), text: a.signing_in ? t("Signing in…") : t("Sign in") })
+  const local = a.backend === "openai-compat";                                       // a server at an address, with no sign-in
+  const key = a.state === "signed_out" && !local ? h("button", { class: "btn sm go", onclick: () => act("/api/v1/agent/login", {}), text: a.signing_in ? t("Signing in…") : t("Sign in") })
     : h("button", { class: "switch", role: "switch", "aria-checked": on ? "true" : "false", "aria-label": t("Use the agent"), onclick: () => act("/api/v1/settings", { agent: on ? "off" : "on" }) });
   const who = a.state === "ready" ? h("div", { class: "who-box" }, h("span", { class: "ava", "aria-hidden": "true", text: (a.email || name).trim().charAt(0).toUpperCase() }),
     h("span", { class: "mail", text: a.email || t("This PC's sign-in") }), h("span", { class: "how", text: [a.plan, a.backend === "codex" ? "Codex CLI" : a.backend === "openai-compat" ? t("Local model") : "Claude Code CLI"].filter(Boolean).join(" · ") })) : null;
-  const help = a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code."), " ",
-    h("a", { href: "https://code.claude.com/docs/en/setup", target: "_blank", rel: "noopener", text: t("How to get Claude Code") }))
+  const help = local && (a.state === "missing" || a.state === "signed_out") ? h("p", { class: "usage-none", style: "margin-top:8px",   // the address is the fix
+      text: a.state === "missing" ? t("Set the local server's address in the settings menu.") : t("Nothing answers at the local server's address. Check it in the settings menu.") })
+    : a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code."), " ",
+    a.install ? h("a", { href: a.install, target: "_blank", rel: "noopener", text: t("How to get {name}", { name }) }) : null)   // the chosen agent's own page, as the state names it
     : !on && a.state !== "signed_out" ? h("p", { class: "usage-none", style: "margin-top:8px", text: t("While it is off, only an Offerowl profile file is read. Turn it on to read your other files and write.") }) : null;   // what off means, in one line
   const jobs = h("div", { class: "agent-jobs" }, facts([[t("Reads"), t("the files you add")], [t("Writes"), t("every document")], [t("Sends"), t("file text and postings")]], true));   // what it takes on and what leaves the PC
   const bars = (c.recent || []).length ? h("div", { class: "callbars", role: "img", "aria-label": t("How long the last requests took") },
@@ -149,9 +162,13 @@ async function openDesktop() {                                                  
 // ---------------------------------------------------------------- drawing
 
 function paneKey(name) {                                                            // what a pane shows; it is drawn again only when this changes
-  const base = [LANG, document.documentElement.dataset.theme, document.documentElement.dataset.themeChoice, UI.offline, rev()];   // shared by all panes
+  const look = [LANG, document.documentElement.dataset.theme, document.documentElement.dataset.themeChoice, UI.offline];   // the page's language and look
+  const base = [...look, rev()];                                                    // shared by the panes that show the workspace
   if (name === "bar") return JSON.stringify([...base, UI.view, S.job, S.undo, UI.menu, UI.agentPop, S.settings, S.agent, S.agent_calls, (S.jobs || []).map((j) => [j.id, j.company, j.role]),
     S.facts.counts, S.due, task("autopilot").state, (task("autopilot").steps || []).map((s) => s.state).join()]);
+  // the setup guide shows none of the workspace's history or the tasks' clocks, which change at every poll while a run goes:
+  // a redraw then would close an open list and drop an address being typed
+  if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked()]);
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel)]);
   return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
@@ -173,11 +190,13 @@ function drawPane(el, name, fn) {                                               
   if (focus) restoreFocus(el, focus);                                               // the keyboard stays where it was
 }
 function keyOf(a) {                                                                 // how to find a focused element again after a redraw
-  return { key: a.dataset && (a.dataset.key || a.dataset.sid) ? (a.dataset.key ? `[data-key="${a.dataset.key}"]` : `[data-sid="${CSS.escape(a.dataset.sid)}"]`) : null,
+  return { id: a.id || null,                                                        // an id names it alone: the settings key and Undo are signs with no words to match by
+    key: a.dataset && (a.dataset.key || a.dataset.sid) ? (a.dataset.key ? `[data-key="${a.dataset.key}"]` : `[data-sid="${CSS.escape(a.dataset.sid)}"]`) : null,
     text: a.textContent, tag: a.tagName, start: a.selectionStart, end: a.selectionEnd, value: /^(INPUT|TEXTAREA)$/.test(a.tagName) ? a.value : undefined };
 }
 function restoreFocus(el, f) {                                                      // the same element, or a button with the same words
-  let n = f.key ? el.querySelector(f.key) : null;                                   // by its key
+  let n = f.id ? el.querySelector("#" + CSS.escape(f.id)) : null;                   // by its id
+  if (!n && f.key) n = el.querySelector(f.key);                                     // by its key
   if (!n) n = [...el.querySelectorAll(f.tag || "button")].find((x) => x.textContent === f.text);  // by its words
   if (!n) return;                                                                   // gone
   if (f.value !== undefined && /^(INPUT|TEXTAREA)$/.test(n.tagName) && n.value !== f.value) n.value = f.value;  // the words being typed stay
@@ -200,6 +219,8 @@ function render() {                                                             
   if (UI.view === "documents") drawPane($("inspector"), "insp", drawInspector);     // drawn when it shows
   $("scrim").classList.toggle("open", UI.drawer && UI.view === "documents");        // the shade behind an open drawer
   $("skip").textContent = t("Skip to the document");                                // the first key on the page
+  drawPane($("setup"), "setup", drawSetup);                                         // the setup guide over the page, when open (setup.js)
+  setupFirst();                                                                     // by itself once, for a workspace that holds nothing yet
   notifyDue();                                                                      // due reminders as notifications
 }
 
@@ -208,11 +229,13 @@ function render() {                                                             
 document.addEventListener("keydown", (e) => {                                       // keys that work everywhere
   const field = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;  // typing in a field
   if (e.key === "Escape") {                                                         // close what is open
+    if (UI.setup != null) { closeSetup(); return; }                                 // the setup guide, first: it lies over everything
     if (UI.menu || UI.agentPop) { UI.menu = false; UI.agentPop = false; render(); return; }   // the menu or the agent's panel
     if (UI.editing) { UI.editing = false; render(); return; }                       // an edit
     if (UI.drawer) { UI.drawer = false; render(); return; }                         // the drawer
     if (UI.sel) { UI.sel = null; render(); return; }                                // the selection
   }
+  if (UI.setup != null) return;                                                     // the guide is modal: no undo or view change behind it, unseen
   if (!field && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }  // undo outside a field
   if (!field && e.altKey && /^[1-9]$/.test(e.key) && Number(e.key) <= VIEWS.length) { e.preventDefault(); go(VIEWS[Number(e.key) - 1][0]); }  // Alt+1 and on: the views
 });

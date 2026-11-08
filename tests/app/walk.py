@@ -1,7 +1,8 @@
 """A browser walk through the panel on the fictional example: the make view and the example person (timed to the first resume), the workspace
 with the evidence of a sentence, an edit the evidence does not cover, the profile, a job with its fit, tailoring, the
 interview studio and the job's own materials, the tracker with reminders, every inspector tab and the menu, then the agent's own states through
-the stand-in, the agent's panel, and a whole automatic run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
+the stand-in, the agent's panel, the setup guide (its four steps the first time, and again from the menu), and a whole automatic
+run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
 dark, Korean and English, and kept as a screenshot.
 
     python3 tests/app/walk.py --out DIR [--render] [--keep] [--only STATE,...] [--guide DIR]
@@ -54,7 +55,8 @@ GUIDE = {"make_start": [("guide-make", (1600, 1000), ("light", "dark"), None), (
          "inspector_theme": [("guide-inspector-theme", (1600, 1000), ("light", "dark"), None)],
          "interview_board": [("guide-interview-board", (1600, 1000), ("light", "dark"), None)],
          "tracker_board": [("guide-tracker", (1600, 1000), ("light", "dark"), None)],
-         "agent_panel": [("guide-agent", (1600, 1000), ("light", "dark"), ".pop")]}
+         "agent_panel": [("guide-agent", (1600, 1000), ("light", "dark"), ".pop")],
+         "setup_agent_ready": [("guide-setup", (1600, 1000), ("light", "dark"), ".setup")]}
 # the page's motion (apps/panel/static/motion.js) ends before anything is measured: cards that rise in turn are not yet in place
 SETTLED = ("() => Promise.race([Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)"
            ".map((a) => a.finished.catch(() => null))), new Promise((ok) => setTimeout(ok, 3000))])")
@@ -233,6 +235,13 @@ def main() -> int:  # 0 only when nothing was found
             # ---- the make view before anything is added
             page.goto(base + "?lang=ko")  # the panel, in Korean first
             w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')")  # the make view
+            # ---- the setup guide: by itself over a workspace that holds nothing, its four steps, then its close key (which changes nothing)
+            w.wait("document.querySelector('#setup:not([hidden]) .setup')")  # it opened by itself
+            w.shoot("setup_agent")  # the agent: off here (backend none)
+            for i, name in ((1, "setup_typeset"), (2, "setup_look"), (3, "setup_start")):  # the other steps, by their tabs
+                page.locator("#setup .setup-step").nth(i).click(); w.settle(); w.shoot(name)
+            page.click("#setup .setup-close"); w.settle()  # closed as most people close it, with the pointer
+            w.wait("document.getElementById('setup').hidden")  # and gone
             w.shoot("make_start")  # nothing added yet
 
             # ---- the first look, timed: the make view, then the example person's resume (no AI)
@@ -439,6 +448,13 @@ def main() -> int:  # 0 only when nothing was found
             page.click(".barchip"); w.settle()  # the agent's lamp opens its panel
             w.shoot("agent_panel")  # who, the model, what it takes on, the day's calls
             page.keyboard.press("Escape"); w.settle()  # closed
+            # ---- the setup guide again, from the settings menu: the agent now signed in through the stand-in
+            page.evaluate("UI.menu = true; render()"); w.settle()  # the menu
+            page.click("#menu .item:has-text('설치 마법사')"); w.settle()  # its first item
+            w.wait("document.querySelector('#setup:not([hidden]) .setup')")  # open
+            w.shoot("setup_agent_ready")  # the agent's step, ready
+            page.keyboard.press("Escape"); w.settle()  # closed by the keyboard, which goes back to the settings key
+            page.evaluate("document.activeElement.blur()")  # or the keyboard's ring on that key stays in the next pictures
             page.set_input_files("#filepick", str(NOTES))  # notes, as if dropped: the run starts
             w.wait("S.tasks.autopilot && ((S.tasks.autopilot.steps || []).some((s) => s.id === 'typeset' && s.state === 'running') || S.tasks.autopilot.state !== 'running')", 300)  # at the PDFs
             w.shoot("make_running")  # the steps as they go

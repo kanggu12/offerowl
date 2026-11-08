@@ -200,7 +200,7 @@ const rev = () => [S.history, S.undo && S.undo.code, (S.facts || {}).counts && J
   JSON.stringify(Object.entries(S.tasks || {}).map(([k, v]) => [k, v.state, v.t]))].join("|");
 
 function errorInfo(code, ctx = {}) {                                                // what went wrong, in words, and the one fix for it
-  const agent = AGENT_NAME[(S && S.agent && S.agent.backend) || "claude-code"];     // the agent's name
+  const agent = t(AGENT_NAME[(S && S.agent && S.agent.backend) || "claude-code"]);  // the agent's name, in the page's language
   const E = {
     agent_unavailable: { msg: t("No agent is turned on, so the agent could not do this."), fix: t("Turn on the agent"), go: () => openAgentMenu() },
     agent_stopped: { msg: t("The agent stopped part way."), fix: t("Try again"), go: ctx.retry },

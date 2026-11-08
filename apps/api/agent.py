@@ -118,6 +118,7 @@ class AgentCard:
         self.lock = threading.Lock()  # one refresh at a time
         self.cache: dict = {"checking": True}  # shown until the first check ends
         self.at = 0.0  # when the sign-in state was read
+        self.asked = 0.0  # when the settings last changed what the card must look at (look_again)
         self.login_proc: subprocess.Popen | None = None  # a sign-in started from the panel
 
     def chosen(self, st: dict | None = None) -> str:
@@ -143,27 +144,37 @@ class AgentCard:
                 s = self.settings_fn()  # settings
                 st = {"claude": claude_status(), "codex": codex_status(),  # every option, so the menu knows what this PC has
                       "local": local_status(s.get("llm_url", ""), s.get("llm_model", ""))}  # every option
-                self.cache, self.at = st, now  # kept
+                # kept; a change of settings made while this look ran (look_again) is not overwritten: it is looked at next
+                self.cache, self.at = st, (now if self.asked <= now else 0.0)
             return self.card()
+
+    def look_again(self) -> None:
+        """The settings changed what the card shows (the backend, a local server's address or model): the next state looks
+        again, even when a look already running read the settings before the change."""
+        self.asked, self.at = time.time(), 0.0  # asked now; a look that started earlier leaves it due
 
     def card(self) -> dict:
         """What the panel draws: the backend, its state and the account. It never waits for a CLI: when the last look is old, or a
         sign-in has just ended, a new look starts behind it and the next state shows the result."""
         if self.login_proc is not None and self.login_proc.poll() is not None:  # the sign-in started from the panel has ended
-            self.login_proc, self.at = None, 0.0  # look again
+            self.login_proc = None  # done
+            self.look_again()  # look again, even past a look that began before it ended
         if time.time() - self.at > STATUS_EVERY and not self.lock.locked():  # old, and nobody is looking yet
             threading.Thread(target=self.refresh, daemon=True, name="agent").start()  # behind this answer
         name = self.chosen(self.cache)  # the backend in use
-        if name == "none" and (self.settings_fn().get("backend") or "auto") == "auto" and not self.cache.get("checking"):
+        want = self.settings_fn().get("backend") or "auto"  # the choice behind it
+        if name == "none" and want == "auto" and not self.cache.get("checking"):
             name = "claude-code"  # "auto" found no CLI: the default agent is shown as not installed, not as switched off
         st = {"claude-code": self.cache.get("claude"), "codex": self.cache.get("codex"),  # the chosen backend's own state
               "openai-compat": self.cache.get("local")}.get(name) or {}  # its state
         if name == "standin":  # the stand-in has nothing to sign in to
             state = "ready"  # the stand-in always answers
-        elif name == "none":  # the person turned the agent off
+        elif name == "none" and want == "none":  # the person turned the agent off: known without a look
             state = "off"  # no agent
-        elif self.cache.get("checking"):  # the first look has not ended
-            state = "checking"  # the pill says so
+        elif self.cache.get("checking"):  # the first look has not ended: with "auto" nothing is found yet, which is not off
+            state = "checking"  # the pill says so, and the page asks again soon
+        elif name == "none":  # no other choice resolves to none; kept so the card always says something
+            state = "off"
         elif not st.get("installed"):  # the CLI is not on this PC
             state = "missing"  # not on this PC
         else:
@@ -188,5 +199,5 @@ class AgentCard:
         flags = 0x08000000 if sys.platform == "win32" else 0  # no console window
         self.login_proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,  # detached: the browser flow may take minutes
                                            creationflags=flags, start_new_session=sys.platform != "win32")  # runs on its own
-        self.at = 0.0  # read the state again soon
+        self.look_again()  # read the state again soon
         return True

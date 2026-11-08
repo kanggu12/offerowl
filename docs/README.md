@@ -38,6 +38,23 @@ To read your files and write, Offerowl uses an AI agent you are signed in to: in
 in a terminal or with **Sign in** on the agent's panel ([8. The AI agent](#8-the-ai-agent), which also covers a local model).
 With none, an Offerowl profile file still becomes PDFs.
 
+The first time, while the workspace holds nothing, the **setup guide** opens over the page. Its four steps say how things
+stand, and each holds the one key that fixes what is missing; a step that works shows a tick.
+
+| Step | What it shows |
+|:---|:---|
+| AI agent | The agent this PC has and whether it is signed in, with **Sign in**, **Turn it on** or the page to get it from, and the choice of agent |
+| Typesetting | Whether the PDFs can be made on this PC, with **Install them** for the libraries (once, with the network) or **Get Docker** |
+| Look | The language and the theme |
+| Start | **Choose files** for your own, or **Try an example** for the fictional person's |
+
+It opens by itself once in a browser. **Setup guide**, the first item of the settings menu (the gear), opens it again.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-setup-dark.png">
+  <img alt="The setup guide: the owl's mark and its title, the four steps AI agent, Typesetting, Look and Start with ticks on those that work, and the AI agent step with Claude Code ready, its account, and the choice of agent" src="assets/guide-setup-light.png" width="560">
+</picture>
+
 ## 2. Make: your files in, your documents out
 
 The panel opens on **Make**. The band at the top follows your files to your documents with this workspace's own numbers: the
@@ -299,7 +316,7 @@ added, so keep it as you would the files themselves, and restore only one you ma
 |:---|:---|
 | Alt+1 to Alt+4 | Make, Profile, Applications, Documents |
 | Enter or Space | Open a sentence's evidence |
-| Arrows | Move between the inspector's tabs |
+| Arrows | Move between the inspector's tabs and the setup guide's steps |
 | Escape | Close what is open |
 | Ctrl+Z, outside a field | Undo |
 

@@ -76,6 +76,7 @@ async function makeFrom({ files = [], paths = [], posting } = {}) {             
     return;
   }
   if (UI.view !== "make") go("make");                                               // the run is followed here
+  closeSetup();                                                                     // files dropped over the setup guide start the run it leads to: the run in sight
   const ids = take.length ? await sendFiles(take) : [];                             // sent first
   const r = await act("/api/v1/autopilot", { ids, paths, ...postingParts(given), theme: UI.theme, max_pages: UI.maxPages });  // then the run, in the colour and length picked on the canvas
   if (!r) return;                                                                   // refused: the toast said why

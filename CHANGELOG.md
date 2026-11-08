@@ -30,6 +30,8 @@ cover letter and an interview kit from them.
   its size from one scale, and the words of every key sit in its middle. Rows and columns line up, and what changes moves once (the menu's Motion turns it off).
   The panel wears Offerowl's own colours: the owl's navy for the main key and the chain of sources, facts, sentences and documents, its amber for
   the evidence alone, a cool day desk in the light theme and the owl's night in the dark one.
+  A setup guide opens by itself the first time, over an empty workspace, and from the top of the settings menu after: the AI agent, the
+  typesetting, the look and a first start, each step saying how things stand with the one key that fixes what is missing.
 - **Documents:** resume in Korean and English (DOCX, PDF, and plain words for job sites), deck with a library of figures drawn from data and a cover drafted from the
   evidence, cover letter, interview kit with a question map that also holds the scenario and technical questions the agent expects, dialogue
   scripts written from the passages that share a question's rare words and using the resume's English names, audits, search, spoken practice

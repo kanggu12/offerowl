@@ -74,6 +74,49 @@ class StartChoiceTests(Base):
         a.set_settings({"llm_url": "http://127.0.0.1:10"})  # and the address
         self.assertEqual("http://127.0.0.1:10", a.settings()["llm_url"])  # as typed
 
+    def test_a_new_address_is_looked_at_again(self):
+        a = self.make({"backend": "openai-compat"})  # a local model with no address yet
+        self.assertEqual("missing", a.card.card()["state"])  # no address: the card says so
+        with mock.patch.object(agentmod, "local_status", return_value={"installed": True, "signed_in": False}):  # an address where nothing answers
+            a.set_settings({"llm_url": "http://127.0.0.1:9"})  # typed in the menu or the setup guide
+            a.card.refresh()  # the next look, not forced: due because the address changed
+            self.assertEqual("signed_out", a.card.card()["state"])  # said now, not after the minute between two looks
+
+    def test_a_change_during_a_look_is_looked_at_next(self):
+        a = self.make({"backend": "openai-compat"})  # a local model with no address yet
+        started, release = threading.Event(), threading.Event()  # a look that has read the settings, and the end of its wait
+
+        def slow(url, model):  # the local server asked with the settings read when the look began
+            started.set()
+            release.wait(5)
+            return {"installed": bool(url), "signed_in": False}  # set and answering nothing, or not set
+
+        with mock.patch.object(agentmod, "local_status", side_effect=slow):
+            look = threading.Thread(target=a.card.refresh, kwargs={"force": True})  # a look already running
+            look.start()
+            self.assertTrue(started.wait(5))  # it has read the settings: no address
+            a.set_settings({"llm_url": "http://127.0.0.1:9"})  # typed while it runs
+            release.set()
+            look.join(5)
+            self.assertEqual(0.0, a.card.at)  # still due: the look that ended read the old address
+            a.card.refresh()  # the next look, not forced
+            self.assertEqual("signed_out", a.card.card()["state"])  # the new address, said now
+
+    def test_the_first_look_reads_checking_not_off(self):
+        self.make()  # the patches and a clean environment
+        card = agentmod.AgentCard(lambda: {"backend": "auto"})  # before its first look
+        with card.lock:  # no look starts behind this answer
+            self.assertEqual("checking", card.card()["state"])  # nothing found yet is not known, which is not off
+        off = agentmod.AgentCard(lambda: {"backend": "none"})  # switched off
+        with off.lock:
+            self.assertEqual("off", off.card()["state"])  # known without a look
+
+    def test_no_agent_from_the_list_is_remembered_by_the_switch(self):
+        a = self.make(LOCAL)  # a local model
+        a.set_settings({"backend": "none"})  # "No agent" picked from the list
+        a.set_settings({"agent": "on"})  # the setup guide's "Turn it on", or the switch
+        self.assertEqual("openai-compat", a.card.chosen())  # the agent just used, not whatever "auto" finds
+
     def test_with_nothing_named_it_looks_for_an_agent(self):
         a = self.make()  # nothing named
         self.assertEqual("claude-code", a.card.chosen())  # the agent found

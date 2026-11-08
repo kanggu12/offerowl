@@ -482,6 +482,59 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   .r-table { font-size: 10.5px; }
 }
 
+/* ---------------------------------------------------------------- the setup guide (setup.js)
+   A sheet over the page on opaque paper: the owl's mark and the title, four steps, the step's pane, and Back and Next at the
+   foot. A step's number sits in a grey ring while nothing is known or it is a choice, on the warning's amber when something
+   comes first, and turns into a tick on green once it works; the step in view has the focus colour under it. The sheet
+   hangs from a fixed line, not the window's middle, and on a wide window keeps one height for the usual steps: centred, a
+   shorter step moved the steps' row and the foot's keys out from under the pointer. On a phone the sheet takes the
+   window's width and the steps stack their number over their name */
+#setup { position: fixed; inset: 0; z-index: 60; display: grid; place-items: start center; padding: min(12vh, 112px) var(--gap-l) var(--gap-l); overflow-y: auto; }   /* the scrim is fixed: a long step scrolled on a phone would leave the page bare under it */
+#setup[hidden] { display: none; }
+.setup-scrim { position: fixed; inset: 0; background: color-mix(in srgb, var(--desk) 60%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.setup { position: relative; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; width: min(640px, 100%); min-height: min(400px, calc(100dvh - min(12vh, 112px) - var(--gap-l)));
+  max-height: min(720px, calc(100dvh - min(12vh, 112px) - var(--gap-l))); border: 1px solid var(--paper-line); border-radius: 10px; background: var(--paper);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .55); overflow: hidden; }   /* opaque: it is read */
+.setup-head { display: flex; align-items: center; gap: var(--gap-m); padding: var(--pad-m) var(--pad-l) var(--gap-m); }
+.setup-mark { flex: none; width: 28px; height: 28px; }
+.setup-head h2 { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: 750; }
+.setup-head h2:focus { outline: none; }                                                  /* where the keyboard starts in the guide, a title and not a key */
+.setup-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap-xs); padding: 0 var(--pad-l) var(--gap-s); border-bottom: 1px solid var(--paper-line); }
+.setup-step { display: flex; align-items: center; gap: var(--gap-s); min-width: 0; min-height: var(--ctl-h); padding: 0 var(--gap-s); border: 0; border-radius: var(--r-sm);
+  background: transparent; color: var(--ink-3); font: inherit; font-size: var(--fs-sm); font-weight: 650; text-align: left; cursor: pointer; }
+.setup-step:hover { background: var(--pane-hover); color: var(--ink); }
+.setup-step[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--focus); border-radius: var(--r-sm) var(--r-sm) 0 0; }   /* the step in view */
+.setup-step .n { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 750;
+  color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--rule-2); }                     /* a choice, or not known yet */
+.setup-step[data-state="warn"] .n { color: var(--amber); background: var(--amber-soft); box-shadow: inset 0 0 0 1.5px var(--amber); }   /* something comes first */
+.setup-step[data-state="ok"] .n { color: #fff; background: var(--green); box-shadow: none; }   /* it works */
+.setup-step .name { min-width: 0; overflow-wrap: anywhere; }
+.setup-body { display: grid; gap: var(--gap-m); align-content: start; min-height: 0; padding: var(--pad-l); overflow-y: auto; }
+.setup-lede { margin: 0; font-size: var(--fs-md); line-height: 1.6; color: var(--ink-2); }
+.setup-card { display: grid; gap: var(--gap-s); padding: var(--pad-m); border: 1px solid var(--paper-line); border-radius: var(--r-md); background: var(--paper-2); }
+.setup-card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-m); }
+.setup-card-top b { min-width: 0; font-size: var(--fs-md); }
+.setup-note { margin: 0; font-size: var(--fs-sm); line-height: 1.6; color: var(--ink-3); }
+.setup-who { display: flex; align-items: center; gap: var(--gap-s); margin: 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.setup-who svg { color: var(--ink-3); }
+.setup-act, .setup-start { display: flex; flex-wrap: wrap; gap: var(--gap-s); }
+.setup-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-m); }
+.setup-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-s) var(--gap-m); }
+.setup-row-name { display: inline-flex; align-items: center; gap: var(--gap-s); font-size: var(--fs-sm); font-weight: 650; color: var(--ink-2); }
+.setup-row .seg { flex: 0 1 300px; }
+.setup-row .seg button { flex: 1 1 0; }                                                 /* the three choices share the row */
+.setup-foot { display: flex; justify-content: space-between; gap: var(--gap-s); padding: var(--gap-m) var(--pad-l); border-top: 1px solid var(--paper-line); background: var(--paper-2); }
+@media (max-width: 859px) {
+  #setup { padding: var(--gap-l) var(--gap-s) var(--gap-s); }
+  .setup { min-height: 0; max-height: none; }                                             /* the page scrolls a long step instead */
+  .setup-head { padding: var(--pad-s) var(--pad-m) var(--gap-s); }
+  .setup-steps { padding: 0 var(--pad-m) var(--gap-s); }
+  .setup-step { flex-direction: column; justify-content: center; gap: 2px; padding: var(--gap-xs) 2px; font-size: var(--fs-xs); text-align: center; }   /* the number over the name */
+  .setup-body { padding: var(--pad-m); }
+  .setup-pair { grid-template-columns: 1fr; }
+  .setup-foot { padding: var(--gap-s) var(--pad-m); }
+}
+
 /* ---------------------------------------------------------------- the words of a key in its middle
    The words of a one-line key sat about a pixel high: a key centres the font's whole box, and this font's ascent is taller than
    the ink of its letters (the walk's center check measured 0.9 to 1.4 px, the same in Korean and English). Two pixels above the
