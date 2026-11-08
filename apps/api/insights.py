@@ -14,7 +14,8 @@ from datetime import date, timedelta
 # A result's own words, read for what happened. The person writes them freely ("탈락", "closed after the second
 # round"), so the first kind whose words appear names it; a rejection is read before an offer, because
 # "서류 합격 뒤 탈락" passed one round and still ended in a rejection.
-RESULT_KINDS = (("rejected", re.compile(r"탈락|불합격|reject|declin|not selected", re.I)),
+RESULT_KINDS = (("rejected", re.compile(r"탈락|불합격|미합격|불합|합격\s*(?:하지\s*)?(?:못|안\s*됨|아님)|오퍼\s*(?:없|무산|취소)|reject|declin|not selected|no offer|"
+                                       r"not (?:moving|proceed)|hired (?:someone|another)", re.I)),
                 ("closed", re.compile(r"종료|정리|마감|철회|취소|포기|withdr|closed|ended|cancel", re.I)),
                 ("offer", re.compile(r"합격|오퍼|입사|offer|accepted|hired", re.I)))
 
@@ -35,16 +36,16 @@ AREAS = (("Linux & systems", ("linux", "kernel", "operating system", "unix", "sh
                                  "자동화", "배포", "파이프라인")),
          ("Observability & reliability", ("monitor", "observab", "prometheus", "grafana", "alert", "incident", "on-call", "after hours", "sre", "reliab",
                                           "uptime", "availability", "troubleshoot", "failure", "recovery", "capacity", "모니터링", "장애", "안정성", "가용성", "관측")),
-         ("ML & LLM", ("machine learning", "ml", "llm", "model", "inference", "training", "pytorch", "tensorflow", "mlops", "rag", "genai", "generative", "ai",
-                       "모델", "추론", "학습", "머신러닝", "딥러닝", "인공지능")),
+         ("ML & LLM", ("machine learning", "ml", "llm", "~(?<!business )(?<!operating )model", "inference", "training", "pytorch", "tensorflow", "mlops", "rag", "genai", "generative", "ai",
+                       "~(?<!비즈니스 )(?<!사업 )모델", "추론", "~(?:모델|머신러닝|딥러닝|분산)\\s*학습|학습\\s*(?:데이터|파이프라인|클러스터|인프라|작업)", "머신러닝", "딥러닝", "인공지능")),
          ("Data & analytics", ("~(?<![a-z0-9])data(?!\\s?cent)", "analytic", "analysis", "statistic", "kpi", "a/b", "experiment", "insight", "~데이터(?!\\s?센터)", "분석", "통계", "실험", "지표")),
          ("Software engineering", ("software", "code", "coding", "program", "api", "backend", "frontend", "full-stack", "python", "golang", "java",
-                                   "typescript", "schema", "개발", "코드", "소프트웨어", "프로그래밍")),
+                                   "typescript", "schema", "개발", "코드", "소프트웨어", "프로그래밍", "백엔드", "프론트엔드", "서버")),
          ("Security", ("security", "access control", "iam", "compliance", "encrypt", "보안", "인증", "권한")),
          ("Communication", ("english", "communicat", "written", "verbal", "presentation", "document", "영어", "커뮤니케이션", "소통", "발표", "문서")),
          ("Customers & business", ("customer", "client", "stakeholder", "pre-sales", "presales", "sales", "partner", "business", "billing", "payment",
                                    "고객", "영업", "파트너", "비즈니스", "사업")),
-         ("Leadership & ownership", ("lead", "mentor", "ownership", "result driven", "drive", "리드", "리더", "주도", "멘토")),
+         ("Leadership & ownership", ("lead", "mentor", "ownership", "result driven", "~(?<![a-z])driv(?:e|en|ing)(?![a-z])", "리드", "리더", "주도", "멘토")),
          ("Experience & education", ("years", "track record", "proven", "degree", "bachelor", "master", "phd", "certificat",
                                      "경력", "년 이상", "학위", "학사", "석사", "박사", "전공", "자격증")))
 
@@ -77,7 +78,7 @@ def reached(job: dict) -> dict:
     """How far one application got, as its dates and stage say: submitted, interviewed, offered."""
     d, st = job.get("dates") or {}, job.get("stage")                                # its dates by stage, and where it is
     end = result_kind(st, job.get("result") or "")                                  # how it ended, if it did
-    interview = bool(d.get("interview")) or st == "interview"                       # an interview date, or the card stands there
+    interview = bool(d.get("interview")) or st == "interview" or end == "offer"    # an interview date, the card there, or an offer that followed one
     submitted = interview or bool(d.get("submitted")) or st == "submitted" or end in ("rejected", "offer")   # a rejection or an offer answers a submission
     return {"submitted": submitted, "interview": interview, "offer": end == "offer"}
 
@@ -95,19 +96,31 @@ def plain_org(org) -> str:
     return s
 
 
-MONTH = re.compile(r"(\d{4}|\d{2})\s*[.\-/년]\s*(\d{1,2})")                          # 2026.04, 26.04, 2026-04, 2026년 4
+TOKEN = re.compile(r"(?<!\d)(\d{4}|\d{2})(?:\s*[.\-/년]\s*(0?[1-9]|1[0-2])(?!\d))?(?!\d)")   # a year, and its month when one follows it
+OPEN = re.compile(r"(?:~|–|—|-|\bto\b)\s*(?:현재|재직\s*중|present|now|current|today)?\s*$", re.I)   # a range that runs on: nothing, or "now", after its mark
+
 
 def span(period: str, today: date) -> tuple[date, date, bool] | None:
-    """(start, end, ongoing) of a period written "2026.04 ~ 2026.08", "26.04 ~", "2019.07 ~ 현재"; None when it has no month."""
-    found = MONTH.findall(period or "")                                             # every year and month in it
-    if not found:                                                                   # "2020", "three years": not a span to draw
+    """(start, end, ongoing) of a period written "2026.04 ~ 2026.08", "26.04 ~", "2019.07 ~ 현재", "2016-2019", "99.03 ~ 03.02";
+    None when it names no year. A year alone runs January to December; a period runs on only when it says so."""
+    found = [(m.group(1), m.group(2)) for m in TOKEN.finditer(period or "")]          # its years, with their months
+    if not found:                                                                   # "three years": not a span to draw
         return None
-    def at(y: str, m: str) -> date:                                                 # a month's first day; a two-digit year is this century's
-        return date(int(y) + (2000 if len(y) == 2 else 0), max(1, min(12, int(m))), 1)
-    start = at(*found[0])                                                           # where it began
-    if len(found) > 1:                                                              # where it ended
-        return start, at(*found[1]), False
-    return start, date(today.year, today.month, 1), True                            # "~" or "현재": until now
+    def year(y: str) -> int:                                                        # a two-digit year: this century's, unless that is in the future
+        if len(y) == 4:
+            return int(y)
+        v = 2000 + int(y)
+        return v - 100 if v > today.year else v
+    def at(tok, first: bool) -> date:                                               # a year's first or last month when no month is given
+        y, m = tok
+        return date(year(y), int(m) if m else (1 if first else 12), 1)
+    start = at(found[0], True)
+    if len(found) > 1:                                                              # it says where it ended
+        end = at(found[1], False)
+        return (start, end, False) if end >= start else (start, start, False)
+    if OPEN.search(period or ""):                                                   # "2023.03 ~", "2019.07 ~ 현재": until now
+        return start, date(today.year, today.month, 1), True
+    return start, at(found[0], False) if not found[0][1] else start, False          # one month, or one year
 
 
 def months(a: date, b: date) -> int:
@@ -216,7 +229,7 @@ def summary(api, today: date | None = None) -> dict:
     """Every number the Insights view draws, from the jobs, their fits, the facts and the interview kits."""
     today = today or date.today()                                                   # what "this week" and "until now" mean
     jobs = api.jobs_view()                                                          # every application with its fit's summary (cached fits)
-    rows = api.facts.view()["rows"]                                                 # every fact with its state
+    rows = [{**r, **(r.get("edit") or {})} for r in api.facts.view()["rows"]]      # every fact with its state, as the person edited it
     kept = [r for r in rows if r.get("status") == "accepted"]                       # what the documents are made from
 
     # ---- where the applications stand

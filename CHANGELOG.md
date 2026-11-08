@@ -18,11 +18,12 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
   filtered by kind, by owner and by name, a page of 14 rows at a time; each file opens, copies to the Desktop or comes
   off from its row, and the workspace's backup and restore are at the top. `GET /api/v1/library`, new file routes for
   a profile's file, a posting, a sent copy and a kit's file, and the MCP tool `library`.
-- The desk at night: the logo's owl at a desk with a laptop, a lamp, a resume and a mug, at the head of Make with the
-  hour on this PC, and where a view waits or a list is empty; it blinks, and while something is being made its eyes
-  read the screen and glow, as do the logo's eyes in the bar. Next to the next interview on Make, the time left to it.
-  One warm lamp from the top left lights the page (brighter after 20:00 on this PC), a paper grain on the desk, and a
-  highlighter's yellow for selected text.
+- The desk at night, in the boxes themselves: every card is a pane of glass under the same desk lamp, its light
+  falling from the card's top left corner, its rim lit warm, its shadow falling right and down, all of it brighter
+  after 20:00 on this PC; a paper grain on the desk; the logo's colours on the keys (the owl's blue on the main key,
+  its white brows in the dark theme) and its eyes' yellow where the keyboard is, on the view in use and for selected
+  text; the logo's eyes glow in the bar while something is being made. Next to the next interview on Make, the time
+  left to it.
 - Glass as Sidenote draws it: a light grey desk a step lighter at the top, cards of 72% white glass, blurred, with a
   lit rim on the top and left, standing off the desk with a shadow down and to the right and a light up and to the
   left (lit from the lamp's side); the dark theme lifts its surfaces off a deeper desk the same way.

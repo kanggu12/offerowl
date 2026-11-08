@@ -343,12 +343,27 @@ class Server:
         def insights(a):
             return p.get("/api/v1/insights")  # read as the view reads it
 
-        @tool("library", "Every file brought in or made, as the Library view lists it: the profile's files, each "
-                         "application's posting, materials and form questions, the PDFs made per edition and language, the "
-                         "copies that went out, the interview kits. Each row names the route that opens it and the routes "
-                         "that copy it to the Desktop or take it off.", S({}))
+        @tool("library", "Files brought in or made, as the Library view lists them: the profile's files, each application's "
+                         "posting, materials and form questions, the PDFs per edition and language, the copies that went out, "
+                         "the interview kits. Filter by `group` (source, input, made, sent, kit), `job` or `query` (a name's "
+                         "words); `offset` and `limit` page through (50 at most). Each row names the route that opens it and "
+                         "the routes that copy it to the Desktop or take it off.",
+              S({"group": {"type": "string", "enum": ["source", "input", "made", "sent", "kit"]}, "job": {"type": "string"},
+                 "query": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}}))
         def library(a):
-            return p.get("/api/v1/library")  # the list and its routes
+            d = p.get("/api/v1/library")  # the list and its routes
+            rows = d.get("rows") or []
+            if a.get("group"):  # one kind of file
+                rows = [r for r in rows if r.get("group") == a["group"]]
+            if a.get("job"):  # one application's or one edition's
+                rows = [r for r in rows if (r.get("owner") or {}).get("job") == a["job"] or (r.get("owner") or {}).get("edition") == a["job"]]
+            if a.get("query"):  # by the words of its name
+                q = str(a["query"]).lower()
+                rows = [r for r in rows if q in str(r.get("name") or "").lower() or q in str((r.get("owner") or {}).get("company") or "").lower()]
+            off = max(0, int(a.get("offset") or 0)); lim = max(1, min(int(a.get("limit") or 20), 50))  # a page that fits an answer
+            page = [{**{k: r.get(k) for k in ("group", "id", "name", "kind", "lang", "size", "date", "open", "export", "remove") if r.get(k) is not None},
+                     "owner": (r.get("owner") or {}).get("job") or (r.get("owner") or {}).get("edition") or "profile"} for r in rows[off:off + lim]]
+            return {"counts": d.get("counts"), "total": len(rows), "offset": off, "rows": page, "more": off + lim < len(rows)}
 
         @tool("task", "A task's state (the key a write tool returned, like tailor:<job>), or every task without `key`. "
                       "`wait` waits up to that many seconds for it to end.",

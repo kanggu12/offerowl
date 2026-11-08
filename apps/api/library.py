@@ -14,7 +14,7 @@ from pathlib import Path
 from .materials import KINDS, TEXT, decodes
 
 GROUPS = ("source", "input", "made", "sent", "kit")                                 # brought in for the profile, brought in for an application, made, sent, the interview kit
-KIT_FILE = re.compile(r"^[A-Za-z0-9_.-]{1,80}\.(md|json|txt)$")                     # a kit's own files: notes and tables, never a path
+KIT_FILE = re.compile(r"^[\w가-힣 .()-]{1,80}\.(md|json|txt)$")                   # a kit's own files: notes and tables, Hangul names too, never a path
 KIT_OUT = ("deck.pdf", "deck.html", "plan.md")                                      # what the kit's maker writes and a person opens
 SENT_FILE = re.compile(r"^(resume|deck|cover)\.(pdf|docx|pptx)$")                   # the copies a lock keeps (app.sent_file, tasks.freeze)
 BUILT = ("resume.pdf", "deck.pdf", "cover.pdf")                                     # an edition's printed files
@@ -65,8 +65,9 @@ def sent_file(ws, jid: str, name: str) -> Path | None:
     lk = (ws.job(jid) or {}).get("locked")                                          # what was submitted
     if not SENT_FILE.match(name) or not isinstance(lk, dict) or name not in (lk.get("files") or {}):
         return None
-    f = ws.job_dir(jid) / "submitted" / str(lk.get("folder") or "") / name          # the lock's folder
-    return f if f.is_file() else None
+    base = (ws.job_dir(jid) / "submitted").resolve()                               # where every lock keeps its copies
+    f = (base / Path(str(lk.get("folder") or "")).name / name).resolve()            # the folder's own name only: never a path from the record
+    return f if f.is_file() and base in f.parents else None
 
 
 def kit_file(ws, jid: str, name: str, out: bool = False) -> Path | None:
@@ -74,7 +75,7 @@ def kit_file(ws, jid: str, name: str, out: bool = False) -> Path | None:
     if out:                                                                         # the made deck and plan
         f = ws.path("out", "interview", jid, name) if name in KIT_OUT else None
     else:                                                                           # the kit's own notes
-        f = ws.job_dir(jid) / "interview" / name if KIT_FILE.match(name) else None
+        f = ws.job_dir(jid) / "interview" / name if KIT_FILE.match(name) and Path(name).name == name else None
     return f if f is not None and f.is_file() else None
 
 
@@ -87,7 +88,7 @@ def listing(api) -> dict:
         rows.append({"group": "source", "id": "source:" + m["id"], "name": m.get("name") or m.get("file"), "kind": ext(m.get("name") or ""),
                      "size": m.get("size") or 0, "date": m.get("added") or "", "owner": None,
                      "note": {"facts": m.get("facts") or 0, "state": m.get("state") or "", "error": m.get("error") or ""},
-                     "open": "/api/v1/materials/" + m["id"],
+                     "open": "/api/v1/materials/" + m["id"], "export": {"path": "/api/v1/library/export", "body": {"id": "source:" + m["id"]}},
                      "remove": {"path": "/api/v1/materials/remove", "body": {"id": m["id"]}, "undo": True}})   # its facts go with it, and undo brings both back
     ph = api.photo_file()                                                           # the resume's photo
     if ph:
@@ -104,7 +105,7 @@ def listing(api) -> dict:
                 rows.append({"group": "made", "id": f"made:{oid}:{lang}:{name}", "name": name, "kind": "pdf", "lang": lang, "size": f.stat().st_size,
                              "date": b.get("at") or stamp(f), "owner": owner, "note": {"count": count, "stale": bool(b.get("stale"))},
                              "open": f"/api/v1/jobs/{q(oid)}/files/{lang}/{name}",
-                             "export": {"path": "/api/v1/jobs/export", "body": {"job": oid, "lang": lang}}})   # the edition's PDFs to the Desktop
+                             "export": {"path": "/api/v1/library/export", "body": {"id": f"made:{oid}:{lang}:{name}"}}})   # this very PDF to the Desktop
 
     for j in api.jobs_view():                                                       # every application
         jid, jd = j["id"], ws.job_dir(j["id"])                                      # its id and folder
@@ -134,18 +135,20 @@ def listing(api) -> dict:
                     rows.append({"group": "sent", "id": f"sent:{jid}:{name}", "name": name, "kind": ext(name), "lang": lk.get("lang"), "size": f.stat().st_size,
                                  "date": lk.get("at") or stamp(f), "owner": owner, "note": {"sha256": str(digest)[:12]},
                                  "open": f"/api/v1/jobs/{q(jid)}/sent/{name}",
-                                 "export": {"path": "/api/v1/jobs/export", "body": {"job": jid, "lang": lk.get("lang")}}})   # the copies, as they went
+                                 "export": {"path": "/api/v1/library/export", "body": {"id": f"sent:{jid}:{name}"}}})   # this copy, as it went
         kd = jd / "interview"                                                       # the interview kit's notes
         if kd.is_dir():
             for f in sorted(kd.iterdir()):
                 if f.is_file() and KIT_FILE.match(f.name):
                     rows.append({"group": "kit", "id": f"kit:{jid}:{f.name}", "name": f.name, "kind": ext(f.name), "size": f.stat().st_size,
-                                 "date": stamp(f), "owner": owner, "note": {}, "open": f"/api/v1/jobs/{q(jid)}/kit/{f.name}"})
+                                 "date": stamp(f), "owner": owner, "note": {}, "open": f"/api/v1/jobs/{q(jid)}/kit/{q(f.name)}",
+                                 "export": {"path": "/api/v1/library/export", "body": {"id": f"kit:{jid}:{f.name}"}}})
             for name in KIT_OUT:                                                    # the deck and plan the kit's maker wrote
                 f = kit_file(ws, jid, name, out=True)
                 if f:
                     rows.append({"group": "kit", "id": f"kitout:{jid}:{name}", "name": name, "kind": ext(name), "size": f.stat().st_size,
-                                 "date": stamp(f), "owner": owner, "note": {"made": True}, "open": f"/api/v1/jobs/{q(jid)}/kit/out/{name}"})
+                                 "date": stamp(f), "owner": owner, "note": {"made": True}, "open": f"/api/v1/jobs/{q(jid)}/kit/out/{name}",
+                                 "export": {"path": "/api/v1/library/export", "body": {"id": f"kitout:{jid}:{name}"}}})
 
     g = api.general_view()                                                          # the edition with no posting
     built({"edition": g["id"], "name": ""}, g["id"], g.get("builds") or {})
@@ -154,3 +157,46 @@ def listing(api) -> dict:
 
     counts = Counter(r["group"] for r in rows)                                      # rows per group
     return {"rows": rows, "counts": {k: counts.get(k, 0) for k in GROUPS}, "bytes": sum(r.get("size") or 0 for r in rows)}
+
+
+def file_of(api, row_id: str) -> tuple[Path, str] | None:
+    """(file, name to save it under) of one Library row by its id, found the way the listing finds it; None when the id
+    names no file of the workspace."""
+    ws, t = api.ws, api.tasks
+    kind, _, rest = str(row_id).partition(":")                                      # "made:<job>:<lang>:<name>" and the like
+    if kind == "source":                                                            # a file brought in for the profile
+        return source_file(ws, rest)
+    if kind == "made":                                                              # an edition's printed file
+        oid, lang, name = rest.rsplit(":", 2) if rest.count(":") >= 2 else ("", "", "")
+        if name not in BUILT or lang not in ("ko", "en"):
+            return None
+        api.need_job({"job": oid})                                                  # it exists
+        f = t.build_dir(oid, lang) / name
+        return (f, f"{oid}-{lang}-{name}") if f.is_file() else None
+    if kind in ("sent", "kit", "kitout"):                                           # a copy that went out, a kit's note, what the kit's maker wrote
+        jid, _, name = rest.rpartition(":")
+        api.need_job({"job": jid})
+        f = sent_file(ws, jid, name) if kind == "sent" else kit_file(ws, jid, name, out=(kind == "kitout"))
+        return (f, f"{jid}-{name}") if f else None
+    return None
+
+
+def export(api, row_id: str) -> str:
+    """Copy one Library row's file to the Desktop, byte for byte, under a name of its own (never over another file).
+    Returns the name written; refuses a row with no file."""
+    import shutil                                                                   # the copy
+    from .tasks import desktop_dir                                                  # where the person looks
+    found = file_of(api, row_id)
+    if not found:                                                                   # no such row, or no file behind it
+        raise ValueError("no_file")
+    f, name = found
+    name = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]', "_", name)                        # a name every system accepts
+    dest_dir = desktop_dir()
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / name
+    n = 2
+    while dest.exists():                                                            # never over a file already there
+        dest = dest_dir / f"{Path(name).stem} ({n}){Path(name).suffix}"
+        n += 1
+    shutil.copyfile(f, dest)
+    return dest.name

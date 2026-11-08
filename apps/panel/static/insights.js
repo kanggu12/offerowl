@@ -14,15 +14,20 @@ function sv(tag, attrs, ...kids) {                                              
   return el;
 }
 const MET = { strong: "var(--met-strong)", weak: "var(--met-weak)", none: "var(--met-none)" };   // met, in part, not met: two poles and a neutral middle
-const MET_WORD = { strong: "Met", weak: "In part", none: "Not met" };              // their words, in every legend
+const MET_WORD = { strong: "Met", weak: "In part", none: "Not met" };
+const MET_SOLO = { strong: "var(--met-strong)", weak: "var(--ink-3)", none: "var(--met-none)" };   // a bar standing alone: "in part" darker than in a stack, so it still reads              // their words, in every legend
 const metTone = (v) => v === null || v === undefined ? "none" : v >= 60 ? "strong" : v >= 35 ? "weak" : "none";   // a share met, read as the three (the fit's own thresholds)
 const RESULT_COLOR = { offer: "var(--met-strong)", rejected: "var(--met-none)", closed: "var(--ink-3)", none: "var(--line-2, var(--line))" };   // how the ended ones ended
 const RESULT_WORD = { offer: "Offer", rejected: "Rejected", closed: "Closed", none: "No result written" };
 
-function insightsDoc() {                                                            // the numbers, fetched once per change of the jobs or the facts
-  const key = "insights|" + rev() + "|" + (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.kit, (j.fit || {}).score].join(":")).join();
-  if (!UI.docs[key]) getDoc(key, "/api/v1/insights");                              // fetched once
-  return UI.docs[key] || null;                                                      // null while it loads
+function insightsDoc() {                                                            // the numbers, fetched again only when what they count changed
+  const key = "insights|" + JSON.stringify([(S.facts || {}).rev, (S.facts || {}).counts, (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.dates, j.next, j.kit, (j.fit || {}).score, (j.questions || []).length])]);
+  if (!UI.docs[key]) {                                                              // new numbers to fetch: the old ones go, and stay drawn until the new arrive
+    for (const k of Object.keys(UI.docs)) if (k.startsWith("insights|") && k !== key && k !== UI.insKey) delete UI.docs[k];
+    getDoc(key, "/api/v1/insights");
+  }
+  if (UI.docs[key] && !UI.docs[key].error) UI.insKey = key;                         // the newest that came
+  return UI.docs[key] || (UI.insKey && UI.docs[UI.insKey]) || null;                 // the last numbers while new ones load
 }
 
 function insLayout() {                                                              // the grid at this width: its columns, a figure's span, the wide one's span
@@ -65,6 +70,17 @@ const ym = (s) => { const [y, m] = String(s).split("-").map(Number); return y + 
 function kpiRow(d) {
   const k = d.kpi || {};
   const years = Math.floor((k.career_months || 0) / 12), rest = (k.career_months || 0) % 12;   // as a resume writes a career: years and months
+  const st = d.stages || {}, f = d.funnel || {}, lanes = ((d.evidence || {}).lanes || []).filter((l) => l.kind === "role");
+  const mini = (parts) => h("span", { class: "ins-mini", "aria-hidden": "true" }, parts.filter((p) => p.n > 0).map((p) => h("i", { style: `flex-grow:${p.n};--c:${p.c}` })));   // a thin bar under a number: what it is made of
+  const minis = [                                                                   // one per number, in the tiles' order
+    mini(["preparing", "submitted", "interview", "result"].map((s) => ({ n: st[s] || 0, c: `var(--stage-${s})` }))),   // the applications by stage
+    mini([{ n: f.interview || 0, c: "var(--stage-interview)" }, { n: Math.max(0, (f.submitted || 0) - (f.interview || 0)), c: "var(--line-2)" }]),   // the share that reached an interview
+    k.fit_avg === null || k.fit_avg === undefined ? null : h("span", { class: "ins-mini scale", "aria-hidden": "true" },   // the average on a scale of 100, the best marked
+      h("i", { style: `width:${k.fit_avg}%;--c:var(--ink-2)` }), k.fit_best ? h("b", { style: `left:${k.fit_best.score}%` }) : null),
+    mini([{ n: k.projects || 0, c: "var(--blue-bar)" }, { n: Math.max(0, (k.facts || 0) - (k.projects || 0)), c: "var(--line-2)" }]),   // projects among the facts
+    mini(lanes.map((l) => ({ n: l.months, c: "var(--ink-3)" }))),                  // each company's months, in order
+    null,
+  ];
   const tiles = [
     ["case", t("Applications"), String(k.applications || 0), t("{n} still open", { n: k.open || 0 })],
     ["chat", t("Reached interview"), k.interview_rate === null || k.interview_rate === undefined ? "–" : k.interview_rate + "%",
@@ -74,9 +90,9 @@ function kpiRow(d) {
     ["person", t("Career length"), years || rest ? t("{y}y {m}m", { y: years, m: rest }) : "–", t("{n} companies", { n: k.companies || 0 })],
     ["clock", t("Submission to interview"), k.wait_days === null || k.wait_days === undefined ? "–" : t("{n} days", { n: k.wait_days }), t("the middle of every wait")],
   ];
-  return h("div", { class: "ins-kpis" }, tiles.map(([ic, w, n, sub]) =>
+  return h("div", { class: "ins-kpis" }, tiles.map(([ic, w, n, sub], i) =>
     h("div", { class: "ins-kpi" }, h("span", { class: "ins-ic", "aria-hidden": "true" }, icon(ic)),
-      h("div", { class: "ins-kpi-t" }, h("span", { class: "ins-kpi-w", text: w }), h("b", { class: "ins-kpi-n", text: n }), h("span", { class: "ins-kpi-s", text: sub })))));
+      h("div", { class: "ins-kpi-t" }, h("span", { class: "ins-kpi-w", text: w }), h("b", { class: "ins-kpi-n", text: n }), h("span", { class: "ins-kpi-s", text: sub }), minis[i]))));
 }
 
 // ---------------------------------------------------------------- the persona: who the evidence says the person is
@@ -87,12 +103,13 @@ function personaTile(d) {
   const strong = [...rated].sort((a, b) => b.met - a.met || b.demand - a.demand).slice(0, 3);   // met best
   const weak = [...rated].sort((a, b) => a.met - b.met || b.demand - a.demand).filter((a) => !strong.includes(a)).slice(0, 3);   // met least
   const row = (a) => h("li", { "data-tip": t("{area}: {s} met, {w} in part, {n} not met, of {d} lines in {p} postings", { area: t(a.area), s: a.strong, w: a.weak, n: a.none, d: a.demand, p: a.postings }), tabindex: "0" },
-    h("span", { class: "pa-name", text: t(a.area) }), h("span", { class: "pa-bar", "aria-hidden": "true" }, h("i", { style: `width:${a.met}%;--c:${MET[metTone(a.met)]}` })),
+    h("span", { class: "pa-name", text: t(a.area) }), h("span", { class: "pa-bar", "aria-hidden": "true" }, h("i", { style: `width:${a.met}%;--c:${MET_SOLO[metTone(a.met)]}` })),
     h("b", { text: a.met + "%" }));
   return h("section", { class: "ins-tile ins-persona", "aria-labelledby": "ins-persona-h" },
     h("div", { class: "pa-id" },
-      h("header", { class: "ins-head" }, h("span", { class: "ins-ic", "aria-hidden": "true" }, icon("person")), h("h3", { id: "ins-persona-h", text: t("Persona") }),
-        p.tagline ? h("span", { class: "ins-sub", text: p.tagline }) : null),
+      h("header", { class: "ins-head" }, h("span", { class: "ins-ic", "aria-hidden": "true" }, icon("person")), h("h3", { id: "ins-persona-h", text: t("Persona") })),
+      h("div", { class: "pa-who" }, S.photo && S.photo.on && S.photo.at ? h("img", { class: "pa-photo", src: `/api/v1/photo?w=160&v=${S.photo.at}`, alt: "" }) : null,   // an ID card: the photo, the name, the line under it
+        h("div", {}, p.name ? h("b", { text: p.name }) : null, p.tagline ? h("span", { text: p.tagline }) : null)),
       p.headline ? h("p", { class: "pa-head", text: p.headline }) : null,
       (p.competencies || []).length ? h("ul", { class: "pa-chips", "aria-label": t("Competencies") }, p.competencies.slice(0, 6).map((c) => h("li", { text: c }))) : null),
     (p.cards || []).length ? h("dl", { class: "pa-cards" }, p.cards.map((c) => h("div", { class: "pa-card" }, h("dt", { text: c.title }), h("dd", { text: c.text })))) : null,
@@ -133,11 +150,11 @@ function weeksTile(d, host) {
   const y = (n) => padT + (H - padT - padB) * (1 - n / top);                        // a count's height
   const cw = (W - padL) / Math.max(1, weeks.length);                                // one week's width
   const bw = Math.max(6, Math.min(22, cw - 8));                                     // a column: thin, with air between
-  const svg = sv("svg", { class: "ins-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("Moves by week") });
+  const svg = sv("svg", { class: "ins-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: `width:${W}px`, "data-w": W, role: "img", "aria-label": t("Moves by week") });
   for (let g = 0; g <= top; g += step) svg.append(sv("line", { class: "grid", x1: padL, x2: W, y1: y(g), y2: y(g) }), sv("text", { class: "ax", x: padL - 6, y: y(g) + 3, "text-anchor": "end" }, String(g)));
   weeks.forEach((w, i) => {
     const x = padL + i * cw + (cw - bw) / 2;                                        // the column's left edge
-    const g = sv("g", { class: "col", tabindex: "0", "data-tip": t("Week of {d}: {s} submitted, {i} interviews, {r} results", { d: w.week.slice(5).replace("-", "/"), s: w.submitted, i: w.interview, r: w.result }) });
+    const g = sv("g", { class: "col", tabindex: "0", "data-tip": t("Week of {d}: {s} submitted, {i} interviews, {r} results", { d: w.week.slice(5).replace("-", "."), s: w.submitted, i: w.interview, r: w.result }) });
     let base = 0;                                                                   // stacked from the axis up
     for (const [k, c] of [["submitted", "var(--ev-submitted)"], ["interview", "var(--ev-interview)"]]) {
       const n = w[k] || 0;
@@ -147,7 +164,7 @@ function weeksTile(d, host) {
       base += n;
     }
     g.append(sv("rect", { class: "hit", x: padL + i * cw, y: padT, width: cw, height: H - padT - padB }));   // the hover's target: the whole week
-    if ((weeks.length - 1 - i) % 2 === 0) g.append(sv("text", { class: "ax", x: x + bw / 2, y: H - 4, "text-anchor": "middle" }, w.week.slice(5).replace("-", "/")));
+    if ((weeks.length - 1 - i) % 2 === 0) g.append(sv("text", { class: "ax", x: x + bw / 2, y: H - 4, "text-anchor": "middle" }, w.week.slice(5).replace("-", ".")));
     svg.append(g);
   });
   const sums = weeks.reduce((s, w) => ({ s: s.s + w.submitted, i: s.i + w.interview }), { s: 0, i: 0 });
@@ -164,7 +181,7 @@ function mapTile(d, host) {
   const x = (v) => pl + (W - pl - pr) * v / maxD, y = (v) => pt + (H - pt - pb) * (1 - v / 100);   // demand across, the share met up
   const sorted = areas.map((a) => a.demand).sort((a, b) => a - b);
   const midD = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;           // the middle demand: left of it asked less often
-  const svg = sv("svg", { class: "ins-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("Strengths and gaps map") });
+  const svg = sv("svg", { class: "ins-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: `width:${W}px`, "data-w": W, role: "img", "aria-label": t("Strengths and gaps map") });
   for (const v of [0, 50, 100]) svg.append(sv("line", { class: "grid", x1: pl, x2: W - pr, y1: y(v), y2: y(v) }), sv("text", { class: "ax", x: pl - 6, y: y(v) + 3, "text-anchor": "end" }, v + "%"));
   svg.append(sv("line", { class: "mid", x1: x(midD), x2: x(midD), y1: pt, y2: H - pb }), sv("line", { class: "mid", x1: pl, x2: W - pr, y1: y(50), y2: y(50) }));
   const placed = areas.map((a) => ({ x: x(a.demand) - 7, y: y(a.met) - 7, w: 14, h: 14 }));   // every dot's box first: no label goes over a dot
@@ -216,16 +233,20 @@ function areasTile(d) {
 
 function gapsTile(d, host) {
   const fits = d.fits || [];
-  const W = tileW(host), H = 44, pl = 6, pr = 6;                                // a strip of the postings' scores
+  const stacks = {};                                                               // dots at about one score stack upward: the strip grows to hold them
+  for (const f of fits) { const k = Math.round(f.score / 3); stacks[k] = (stacks[k] || 0) + 1; }
+  const extra = Math.max(0, Math.max(0, ...Object.values(stacks)) - 1) * 9;        // the room the tallest stack needs above the axis
+  const W = tileW(host), H = 44 + extra, pl = 6, pr = 6;                           // a strip of the postings' scores
   const x = (v) => pl + (W - pl - pr) * v / 100;
-  const svg = sv("svg", { class: "ins-svg strip", width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("Fit per posting") });
-  svg.append(sv("line", { class: "axis", x1: pl, x2: W - pr, y1: 22, y2: 22 }));
-  for (const v of [0, 25, 50, 75, 100]) svg.append(sv("line", { class: "tick", x1: x(v), x2: x(v), y1: 18, y2: 26 }), sv("text", { class: "ax", x: x(v), y: 40, "text-anchor": v === 0 ? "start" : v === 100 ? "end" : "middle" }, String(v)));
+  const svg = sv("svg", { class: "ins-svg strip", width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: `width:${W}px`, "data-w": W, role: "img", "aria-label": t("Fit per posting") });
+  const ay = 22 + extra;                                                            // the axis, under the room the dots need
+  svg.append(sv("line", { class: "axis", x1: pl, x2: W - pr, y1: ay, y2: ay }));
+  for (const v of [0, 25, 50, 75, 100]) svg.append(sv("line", { class: "tick", x1: x(v), x2: x(v), y1: ay - 4, y2: ay + 4 }), sv("text", { class: "ax", x: x(v), y: ay + 18, "text-anchor": v === 0 ? "start" : v === 100 ? "end" : "middle" }, String(v)));
   const seen = {};                                                                  // dots at one score stack upward a little
   for (const f of fits) {
     const k = Math.round(f.score / 3), lift = (seen[k] = (seen[k] || 0) + 1) - 1;  // near the same score: lifted, not hidden
     svg.append(sv("g", { class: "dot", tabindex: "0", "data-tip": t("{c}: fit {n}, {s} met, {w} in part, {m} not met", { c: f.company, n: f.score, s: f.counts.strong, w: f.counts.weak, m: f.counts.none }) },
-      sv("circle", { class: "hit", cx: x(f.score), cy: 22 - lift * 9, r: 9 }), sv("circle", { class: "mk", cx: x(f.score), cy: 22 - lift * 9, r: 5, style: `--c:var(--stage-${f.stage})` })));
+      sv("circle", { class: "hit", cx: x(f.score), cy: ay - lift * 9, r: 9 }), sv("circle", { class: "mk", cx: x(f.score), cy: ay - lift * 9, r: 5, style: `--c:var(--stage-${f.stage})` })));
   }
   const pick = (d.areas || []).filter((a) => a.none > 0 && !a.soft).sort((a, b) => b.none - a.none || b.demand - a.demand).slice(0, 3);   // the craft's areas most often not met
   const soft = (d.areas || []).filter((a) => a.none > 0 && a.soft).sort((a, b) => b.none - a.none)[0];   // and the general one most often not met
@@ -248,7 +269,7 @@ function readyTile(d) {
       return h("li", { class: "rd-item", "data-stage": r.stage },
         mono(r.company, "sm", r.stage),
         h("button", { class: "rd-name", type: "button", onclick: () => goJob(r, "interview"), title: t("Open its interview tab") }, h("b", { text: r.company }), h("small", { text: t(STAGE[r.stage]) })),
-        h("span", { class: "rd-fit", "data-tip": r.fit === null ? null : t("Fit {n} / 100", { n: r.fit }) }, r.fit === null ? h("small", { text: t("No posting") }) : [h("b", { text: String(r.fit) }), h("i", { class: "rd-fitbar", style: `--w:${r.fit}%;--c:${MET[metTone(r.fit)]}`, "aria-hidden": "true" })]),
+        h("span", { class: "rd-fit", "data-tip": r.fit === null ? null : t("Fit {n} / 100", { n: r.fit }) }, r.fit === null ? h("small", { text: t("No posting") }) : [h("b", { text: String(r.fit) }), h("i", { class: "rd-fitbar", style: `--w:${r.fit}%;--c:${MET_SOLO[metTone(r.fit)]}`, "aria-hidden": "true" })]),
         h("span", { class: "rd-meta" },
           c ? h("span", { class: "rd-cov", tabindex: "0", "data-tip": t("Interview map: {s} met, {w} in part, {n} not met, {k} scripts", { s: c.strong, w: c.weak, n: c.none, k: r.scripts }) },
             h("span", { class: "rd-seg", "aria-hidden": "true" }, ["strong", "weak", "none"].map((k) => c[k] ? h("i", { style: `flex-grow:${c[k]};--c:${MET[k]}` }) : null)), h("small", { text: t("map {p}%", { p: pct(c.strong, sum) }) }))
@@ -267,12 +288,14 @@ function careerTile(d, host) {
   const H = pt + lanes.length * rowH + 18;
   const from = Math.floor(Math.min(...lanes.map((l) => ym(l.start)), 2020)), to = Math.ceil(Math.max(...lanes.map((l) => ym(l.end) + 1 / 12), from + 1));
   const x = (v) => pl + (W - pl - pr) * (v - from) / Math.max(1, to - from);
-  const svg = sv("svg", { class: "ins-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("Career and evidence") });
+  const svg = sv("svg", { class: "ins-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: `width:${W}px`, "data-w": W, role: "img", "aria-label": t("Career and evidence") });
   const every = to - from > 10 ? 2 : 1;                                             // a year's mark, every year or every other
   for (let yv = from; yv <= to; yv += every) svg.append(sv("line", { class: "grid v", x1: x(yv), x2: x(yv), y1: pt, y2: H - 16 }), sv("text", { class: "ax", x: x(yv), y: H - 4, "text-anchor": "middle" }, String(yv)));
   lanes.forEach((l, i) => {
     const y0 = pt + i * rowH, x0 = x(ym(l.start)), x1 = Math.max(x0 + 3, x(ym(l.end) + 1 / 12));   // the span, a month at least
-    const name = l.org.length > 18 ? l.org.slice(0, 17) + "…" : l.org;             // the lane's name, kept to its room
+    let name = l.org;                                                               // the lane's name, kept to its room (a phone's is narrow)
+    while (name.length > 2 && textW(name, 11) > pl - 12) name = name.slice(0, -1);
+    if (name !== l.org) name = name.slice(0, -1) + "…";
     const g = sv("g", { class: "lane " + l.kind, tabindex: "0", "data-tip": `${l.org} · ${l.title} · ${l.start.replace("-", ".")} ~ ${l.ongoing ? t("now") : l.end.replace("-", ".")} (${t("{n} months", { n: l.months })})` + (l.kind === "role" ? " · " + t("{n} facts", { n: l.facts }) : "") });
     g.append(sv("text", { class: "lb", x: pl - 8, y: y0 + 12, "text-anchor": "end" }, name),
       sv("rect", { class: "hit", x: 0, y: y0, width: W, height: rowH }),
@@ -295,7 +318,7 @@ function careerTile(d, host) {
 function viewInsights(host) {
   const d = insightsDoc();                                                          // the numbers
   if (!d) return fill(host, h("div", { class: "ins loading", "aria-busy": "true" }, h("div", { class: "ins-kpis" }, [1, 2, 3, 4, 5, 6].map(() => h("div", { class: "ins-kpi ghost" }))),
-    h("div", { class: "owl-wait" }, owlDesk({ size: "sm", reading: true }), h("p", { text: t("Counting…") }))));
+    h("p", { class: "ins-none", text: t("Counting…") })));
   if (d.error) return fill(host, h("div", { class: "ins" }, h("p", { class: "ins-none", text: t("The numbers could not be read.") })));
   const out = h("div", { class: "ins" },
     personaTile(d),
@@ -308,7 +331,15 @@ function viewInsights(host) {
   if (L.cols > 1) for (const el of out.querySelectorAll(".ins-grid > .ins-tile")) el.style.gridColumn = "span " + (el.classList.contains("ins-career") ? L.wide : L.tile);
   for (const el of out.querySelectorAll(".ins-tile")) el.dataset.viz = (el.className.split(" ")[1] || "") + ":" + hashText(el.textContent);   // its name and numbers: motion.js plays it again only when they change
   fill(host, out);
+  // drawn for the width the canvas had a moment ago (opening from Documents, whose inspector takes a side): when a
+  // figure's box turns out wider or narrower once laid out, the view is drawn again for it, once
+  requestAnimationFrame(() => {
+    const off = [...out.querySelectorAll(".ins-svg[data-w]")].some((svg) => Math.abs(svg.parentElement.clientWidth - padOf(svg.parentElement) - Number(svg.dataset.w)) > 6);
+    if (off && (UI.insRedrawn || 0) < 2) { UI.insRedrawn = (UI.insRedrawn || 0) + 1; host._key = null; render(); }
+    else UI.insRedrawn = 0;
+  });
 }
+function padOf(el) { const cs = getComputedStyle(el); return parseFloat(cs.paddingLeft || 0) + parseFloat(cs.paddingRight || 0); }   // a box's own padding, both sides
 function hashText(s) { let x = 0; for (const ch of s) x = (x * 31 + ch.codePointAt(0)) >>> 0; return x.toString(36); }   // a short stamp of what a tile says
 
 // the numbers are counted once in the background after the page starts, so the view opens with them: the first count

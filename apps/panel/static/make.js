@@ -144,11 +144,33 @@ function heroCard() {                                                           
       jobs.length ? stageBar(jobs, { compact: true }) : h("span", { text: t("None yet") }),   // every application by stage, its words and numbers beside it
       next ? h("b", { text: t("Next") }) : null,
       next ? h("span", {}, h("button", { class: "next", type: "button", onclick: () => goJob(next, next.stage === "interview" ? "interview" : "progress"),
-        text: `${next.company || next.id}, ${next.next}` }), untilWords(next) ? h("span", { class: "until", "data-until-job": next.id, text: untilWords(next) }) : null) : null,   // how long until it, kept current (owl.js)
+        text: `${next.company || next.id}, ${next.next}` }), untilWords(next) ? h("span", { class: "until", "data-until-job": next.id, text: untilWords(next) }) : null) : null,   // how long until it, kept current (untilWords)
       made ? h("b", { text: t("Latest documents") }) : null,
-      made ? h("span", { text: `${made.name}, ${made.lang === "en" ? t("English") : t("Korean")}, ${made.at}` }) : null),
-    h("div", { class: "rhead-desk" }, owlDesk(), h("span", { class: "owl-hour", text: owlHour() })));   // the owl at its desk, and the hour on this PC
+      made ? h("span", { text: `${made.name}, ${made.lang === "en" ? t("English") : t("Korean")}, ${made.at}` }) : null));
 }
+function untilWords(j) {                                                            // how long until an application's interview, or "" when none is ahead
+  const d = (j && j.dates && j.dates.interview) || "";                             // the interview's day, as the board records it
+  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d);
+  if (!m) return "";
+  const now = new Date(), day = new Date(+m[1], +m[2] - 1, +m[3]);                  // its day, and today
+  const days = Math.round((day - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);   // by the calendar
+  if (days < 0) return "";                                                          // passed
+  const next = String(j.next || ""), md = new RegExp(`(?:^|\\D)0?${+m[2]}[-./]0?${+m[3]}(?!\\d)`);   // the next step written for that very day
+  const tm = md.test(next) ? /(\d{1,2}):(\d{2})/.exec(next.slice(next.search(md))) : null;   // its hour, when written with the day
+  if (tm && days <= 1) {                                                            // today or tomorrow, at an hour: the hours left
+    const left = new Date(+m[1], +m[2] - 1, +m[3], +tm[1], +tm[2]) - now;
+    if (left <= 0) return "";
+    const hours = Math.floor(left / 3600000), mins = Math.floor((left % 3600000) / 60000);
+    return hours ? t("{h}h {m}m left", { h: hours, m: mins }) : t("{m}m left", { m: mins });
+  }
+  return days === 0 ? t("Today") : t("D-{n}", { n: days });                         // the days left
+}
+setInterval(() => {                                                                 // the time left moves on without a redraw
+  for (const el of document.querySelectorAll("[data-until-job]")) {
+    const w = untilWords(((S && S.jobs) || []).find((x) => x.id === el.dataset.untilJob));
+    if (el.textContent !== w) el.textContent = w;
+  }
+}, 30000);
 const STAGE_ORDER = { interview: 0, submitted: 1, preparing: 2 };                  // what needs the person first
 function activeStrip() {                                                            // the applications still going, as cards: stage, company, role, next step
   const list = (S.jobs || []).filter((j) => j.stage !== "result").sort((a, b) => (STAGE_ORDER[a.stage] ?? 3) - (STAGE_ORDER[b.stage] ?? 3) || String(b.created || "").localeCompare(String(a.created || ""))).slice(0, 12);   // every one still going (a dozen at most), as dense cards
@@ -156,14 +178,22 @@ function activeStrip() {                                                        
   const goJob = (j, tab) => { S.job = j.id; UI.jobTab = tab; act("/api/v1/jobs/select", { job: j.id }); go("jobs"); };
   return h("section", { class: "active", "aria-label": t("Applications in progress") },
     h("div", { class: "active-h" }, h("h2", {}, t("Applications in progress"), h("span", { class: "chip count", text: String(list.length) })), h("button", { class: "btn ghost sm", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); } }, icon("columns"), t("See the board"))),
-    h("div", { class: "active-row" }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },
-      h("div", { class: "ac-top" }, h("span", { class: "stage-chip", "data-stage": j.stage, text: t(STAGE[j.stage] || "Preparing") }),
-        (j.fit && j.fit.score) ? h("span", { class: "hint", text: t("Fit {n}", { n: j.fit.score }) }) : null),
+    h("div", { class: "active-row", style: `--cols:${Math.ceil(list.length / Math.ceil(list.length / 6))}` }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // nine cards are five and four, never six and three
       h("div", { class: "ac-name" }, mono(j.company || j.id, "", j.stage), h("div", {}, h("b", { class: "ac-co", text: j.company || j.id }), h("span", { class: "ac-role", text: j.role || "" }))),
       j.next ? h("p", { class: "ac-next", text: j.next }) : null,                     // its next step, when one is written
+      stageTrack(j),                                                                   // where it stands, across the card's foot: every card's at one height
       h("div", { class: "ac-keys" },
         h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "docs") }, icon("file"), t("Documents")),
-        h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "interview") }, icon("chat"), t("Interview")))))));
+        h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "interview") }, icon("chat"), t("Interview")),
+        (j.fit && j.fit.score) ? h("span", { class: "ac-fit", title: t("Fit {n}", { n: j.fit.score }) }, h("b", { text: String(j.fit.score) }), h("small", { text: t("Fit") })) : null)))));   // its fit, across from its keys
+}
+const TRACK = ["preparing", "submitted", "interview", "result"];                    // an application's way, in order
+function stageTrack(j) {                                                            // the stage as four steps across a card: the ones passed, the one it is at, the rest
+  const at = Math.max(0, TRACK.indexOf(j.stage));                                   // where it is
+  const day = ((j.dates || {})[j.stage] || "").slice(5).replace("-", ".");          // the day it got there, as 11.09
+  return h("div", { class: "ac-track", role: "img", "aria-label": t("Stage: {s}", { s: t(STAGE[j.stage] || "Preparing") }) },
+    h("span", { class: "ac-steps", "aria-hidden": "true" }, TRACK.map((st, i) => h("i", { class: i < at ? "done" : i === at ? "now" : null }))),
+    h("span", { class: "ac-stage", "aria-hidden": "true" }, t(STAGE[j.stage] || "Preparing"), day ? h("small", { text: day }) : null));
 }
 function editionsMade() {                                                           // every edition with PDFs: the jobs, the named editions and the general one
   const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [j.company, j.role].filter(Boolean).join(", ") || j.id, builds: j.builds })),

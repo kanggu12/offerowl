@@ -43,17 +43,20 @@ WORDS = {
            "org": "회사(소재)", "dept": "부서 / 직급", "tenure": "재직", "school": "학교", "major": "전공", "degree": "학위와 비고",
            "cat": "분류", "tech": "기술", "now": "재직 중", "phone": "연락처", "email": "이메일",
            "role": "직무(포지션)", "info": "인적사항", "location": "거주지",
-           "now_edu": "재학 중", "total": "총경력"},
+           "now_edu": "재학 중", "total": "총경력",
+           "resume": "이 력 서", "name": "성명", "service": "병역사항", "kind": "구분"},  # the table form's title, its name row and its service table
     "en": {"overview": "Overview", "highlights": "Selected Projects", "career": "Career Summary", "edu": "Education",
            "comp": "Core Competencies", "skills": "Technical Skills", "detail": "Professional Experience", "about": "About Me",
            "motivation": "Motivation", "period": "Period", "org": "Company (Location)", "dept": "Department / Title",
            "tenure": "Tenure", "school": "School", "major": "Major", "degree": "Degree", "cat": "Category", "tech": "Skills",
            "now": "Present", "phone": "Phone", "email": "Email",
-           "role": "Role", "info": "Personal", "location": "Location", "now_edu": "Present", "total": "total"},
+           "role": "Role", "info": "Personal", "location": "Location", "now_edu": "Present", "total": "total",
+           "resume": "Resume", "name": "Name", "service": "Military Service", "kind": "Type"},
 }
 # The faint English label at the right of each section, as the printed resume has it in both languages.
 EN_LABEL = {"overview": "OVERVIEW", "career": "CAREER SUMMARY", "edu": "EDUCATION", "comp": "CORE COMPETENCIES",
-            "skills": "TECHNICAL SKILLS", "detail": "PROFESSIONAL EXPERIENCE", "about": "ABOUT ME", "motivation": "MOTIVATION"}
+            "skills": "TECHNICAL SKILLS", "detail": "PROFESSIONAL EXPERIENCE", "about": "ABOUT ME", "motivation": "MOTIVATION",
+            "service": "MILITARY SERVICE"}
 # What src/factcheck.py says (in Korean), as codes the page words in either language.
 ISSUE_CODES = (("근거에 없는 숫자 낱말", "number_word"), ("근거에 없는 숫자", "number"), ("근거에 없는 영문 낱말", "latin"),
                ("근거에 없는 회사·기관 이름", "org"))  # the longer prefix first: "숫자 낱말" starts with "숫자"
@@ -90,9 +93,12 @@ def role_fields(r: dict, lang: str) -> dict:
     """A role's shown fields: its plain ones, with a ledger's career block filling what is missing, as src/profile_loader.js does."""
     c = r.get("career") if isinstance(r.get("career"), dict) else {}  # a ledger's career block
     half = c.get(lang) if isinstance(c.get(lang), dict) else {}  # its language half
+    full = c["full"].get(lang) if isinstance(c.get("full"), dict) and isinstance(c["full"].get(lang), dict) else {}  # a longer job title some roles carry
     own = lambda k: text_of(pick_lang(r.get(k), lang))  # noqa: E731  a field the role writes itself, once or per language (the loader's pickDeep)
     return {"org": text_of(r.get("org")) or text_of(half.get("name")) or text_of(r.get("heading")),  # the shown name
             "title": text_of(r.get("title")) or text_of(half.get("role")) or text_of(c.get("title")),  # the role in tables and bands
+            # the long title the English one-column form prints (src/profile_loader.js titleLong): the role's own, a career block's full one, then the short ones
+            "title_long": text_of(pick_lang(r.get("titleLong"), lang)) or text_of(full.get("role")) or text_of(c.get("title")) or text_of(r.get("title")) or text_of(half.get("role")),
             "dept": text_of(r.get("dept")) or text_of(half.get("dept")), "place": text_of(r.get("place")) or text_of(half.get("place")),  # department and place
             "note": own("note"),  # a grey second line under the name in the career table, after the place
             "sub": own("sub"), "desc": own("desc"),  # the band's underlined line and its grey line about the company
@@ -600,7 +606,7 @@ class Resume:
                 projs = [(pi, p) for pi, p in enumerate(r.get("projects") or []) if isinstance(p, dict) and p.get("resume") is not False and self.for_edition(p)]  # its projects on this edition's resume: a draft leaves some off
                 projs.sort(key=lambda x: (want.index(x[1].get("id")) if x[1].get("id") in want else len(want), x[0]))  # the job's order first
                 f = role_fields(r, L)  # its shown fields
-                self.blocks.append({"type": "role", "org": f["org"], "title": f["title"],  # the band
+                self.blocks.append({"type": "role", "org": f["org"], "title": f["title"], "title_long": f["title_long"],  # the band; the long title an English one-column line prints
                                     "dept": f["dept"], "period": period_text(f["start"], f["end"], L),  # its dates
                                     "place": f["place"], "tenure": tenure_text(months_between(f["start"], f["end"]), L),  # grey on the band's right, then the dates and (tenure)
                                     "sub": f["sub"] or " / ".join(x for x in (f["dept"], f["title"]) if x),  # the underlined line under the band, as resume_form.js writes it
@@ -632,6 +638,12 @@ class Resume:
                                     "en": text_of(sec.get("title_en")).upper()})  # the faint label
                 self.blocks.append({"type": "list", "groups": groups,  # captions, bullets, dated lines, tables and notes, in print order
                                     "items": [x for g in groups for x in g["items"] + g["lines"]]})  # every sentence of it, for a reader of the model as before
+        sv = P.get("service") if isinstance(P.get("service"), dict) else {}  # the military service record (src/profile_loader.js service)
+        sv_label = text_of(pick_lang(sv.get("label"), L)) or text_of((sv.get(L) if isinstance(sv.get(L), dict) else {}).get("chart"))  # what it was: its label, else the ledger's chart words
+        if sv_label:  # only the table form prints it, after the other lists (documents.for_form)
+            self.section("service")  # its heading
+            self.blocks.append({"type": "service", "label": sv_label,  # one row: when, and what (printed words, as a list table's cells)
+                                "period": " ~ ".join(x for x in (text_of(sv.get("start")), text_of(sv.get("end"))) if x)})  # the dates as written, joined as resume_form.js joins them
         about = self.lang_list(P.get("about"))  # about me
         if about:  # the about-me band
             self.section("about")  # its heading
@@ -665,7 +677,7 @@ class Resume:
                   "edited": sum(1 for s in self.sent.values() if s["state"] == "edited"),
                   "locked": sum(1 for s in self.sent.values() if s["locked"])}  # the margin's counts
         return {"kind": "resume", "lang": L, "theme": self.theme, "job": self.job, "colors": THEMES[self.theme],  # the model
-                "labels": {k: W[k] for k in ("period", "org", "dept", "role", "tenure", "school", "major", "degree", "cat", "tech")},  # table heads
+                "labels": {k: W[k] for k in ("period", "org", "dept", "role", "tenure", "school", "major", "degree", "cat", "tech", "resume", "name", "kind")},  # table heads; the table form's title and name row
                 "person": head, "blocks": self.blocks, "sentences": self.sent, "counts": counts}  # the rest
 
     def list_group(self, g: dict, base: str, caption: str | None) -> dict:

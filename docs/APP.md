@@ -125,7 +125,8 @@ CLI's login files. The panel stands in the middle of Make, and the agent's lamp 
 
 Where the window is narrow the bar takes a second row rather than squeezing the views. Below 1100 pixels the inspector becomes a
 drawer ("Inspector" in the view's head). Below 860 pixels (a phone) the six views stand two by two under the wordmark, the bar
-scrolls away with the page, the inspector opens as a sheet from below, and the pages reflow to the width.
+scrolls away with the page, the inspector opens as a sheet from below, and the resume's pages keep their printed layout,
+scaled down to the width (a pinch enlarges them).
 
 ### Profile
 
@@ -328,13 +329,13 @@ folder are at the top.
 
 ## The design system
 
-**The desk at night.** Offerowl is an owl working late at a desk on a resume and the interviews ahead. The logo's own
-owl (its ears, white brows and yellow eyes) sits at a desk with a laptop, a lamp, a resume and a mug (`owl.js`): at
-the head of Make with the hour on this PC, and where a view waits for its numbers or a list is empty. It blinks; while
-something is being made its eyes read the screen and glow (`data-working`, set by core.js), as do the logo's eyes in
-the bar. One warm lamp from the top left lights the page (brighter from 20:00 to 06:00 on this PC: `data-hour`), so
-every card stands off the desk with its shadow right and down and a light up and left: glass as Sidenote draws it
-(72% white, blurred, a lit rim), on a light grey desk with a paper grain. Selected text takes a highlighter's yellow. The light falls on the page and never fills
+**The desk at night.** Offerowl is someone working late at a desk on a resume and the interviews ahead, and the boxes
+themselves carry it: every card is a pane of glass under the same desk lamp, its light falling from the card's top
+left corner and fading across it, its rim lit warm, its shadow falling right and down (glass as Sidenote draws it,
+72% white and blurred, on a light grey desk with a paper grain). After dark on this PC (20:00 to 06:00, `data-hour`
+set by core.js) the lamp burns brighter. The colours come from the logo: the owl's blue on the main key (its white
+brows in the dark theme), its eyes' yellow where the keyboard is, on the view in use and for selected text; the
+logo's eyes in the bar glow while something is being made (`data-working`). No picture or character is drawn. The light falls on the page and never fills
 a surface with colour. Every field the AI reads carries a rainbow rim at rest, as an AI's input is drawn now; every
 other field shows it while in use.
 

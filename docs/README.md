@@ -273,6 +273,15 @@ Drag a card across the four columns, or use its **Move to** key; a card's name o
 Reminders show in a band and as a count beside **Applications** in the bar, and **Add them to your calendar** saves a file your calendar can
 read.
 
+**Insights** puts the whole search on one screen: who the evidence says you are, how far the applications got and how
+they moved week by week, how often the postings ask for each area and how much of it your evidence meets, the
+requirements to work on, and how ready each open application is for its interview. Hover a bar or a dot for its numbers.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-insights-dark.png">
+  <img alt="Insights: the persona strip, six numbers, the progress funnel, moves by week, the strengths and gaps map, each area of the postings met or not, the requirements to work on, interview readiness and the career's spans" src="assets/guide-insights-light.png">
+</picture>
+
 ## 8. The AI agent
 
 The agent's panel stands in the middle of **Make**, and its lamp in the bar opens it from any view. It shows
@@ -296,6 +305,15 @@ With an agent on, each action that sends something says so in orange, **Sent to 
 this PC** in blue. Practice says so beside its agent switch.
 
 ## 9. Your files
+
+**Library** lists every file you brought in and every file Offerowl made, in one table: filter it by kind, by
+application or by name, then open a file, copy it to the Desktop or take it off from its row. Backup and restore are at
+its top.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-library-dark.png">
+  <img alt="Library: every file in one table with its kind, its application, its size and date, and the keys to open it, copy it to the Desktop or take it off" src="assets/guide-library-light.png">
+</picture>
 
 Everything is in one folder of plain files:
 

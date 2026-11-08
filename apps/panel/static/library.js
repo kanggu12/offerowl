@@ -10,11 +10,15 @@ const LIB_KIND_ICON = { pdf: "file", md: "edit", txt: "edit", json: "list", png:
 const LIB_KIND_WORD = { md: "Markdown", txt: "Text", json: "JSON", html: "Web page", pdf: "PDF", pptx: "Slides", docx: "Word", png: "Picture", jpg: "Picture", py: "Code" };   // a file's kind in words
 const LIB_PAGE = 14;                                                                // rows to a page: one screen, never a long scroll
 
-function libraryDoc() {                                                             // the list, fetched once per change of the workspace
-  const key = "library|" + rev() + "|" + JSON.stringify([(S.materials || []).map((m) => m.id + m.state), S.photo, (S.jobs || []).map((j) => [j.id, j.kit, j.locked && j.locked.folder, (j.materials || []).length,
+function libraryDoc() {                                                             // the list, fetched again only when the files changed
+  const key = "library|" + JSON.stringify([(S.facts || {}).rev, S.history && S.history.length, (S.materials || []).map((m) => m.id + m.state), S.photo, (S.jobs || []).map((j) => [j.id, j.kit, j.locked && j.locked.folder, (j.materials || []).length,
     Object.values(j.builds || {}).map((b) => b.at).join()]), (S.editions || []).map((e) => Object.values(e.builds || {}).map((b) => b.at).join()), ((S.general || {}).builds && Object.values(S.general.builds).map((b) => b.at).join())]);
-  if (!UI.docs[key]) getDoc(key, "/api/v1/library");                               // fetched once
-  return UI.docs[key] || null;                                                      // null while it loads
+  if (!UI.docs[key]) {                                                              // a new list to fetch: the old one goes, and stays drawn until the new arrives
+    for (const k of Object.keys(UI.docs)) if (k.startsWith("library|") && k !== key && k !== UI.libKey) delete UI.docs[k];
+    getDoc(key, "/api/v1/library");
+  }
+  if (UI.docs[key] && !UI.docs[key].error) UI.libKey = key;
+  return UI.docs[key] || (UI.libKey && UI.docs[UI.libKey]) || null;                 // the last list while a new one loads
 }
 
 function bytes(n) {                                                                 // a size in the unit that reads best
@@ -30,7 +34,7 @@ function ownerWords(o) {                                                        
 }
 function rowWords(r) {                                                              // what a row is, beyond its name
   const n = r.note || {};
-  const lang = r.lang ? (r.lang === "ko" ? "한국어" : "English") : "";
+  const lang = r.lang ? (r.lang === "ko" ? t("Korean") : t("English")) : "";
   if (r.group === "source") return n.photo ? t("Resume photo") : n.error ? t("Could not be read") : t("{n} facts", { n: n.facts || 0 });
   if (r.kind === "posting") return t("{n} characters", { n: (n.chars || 0).toLocaleString() });
   if (r.kind === "questions") return t("{a} of {n} answered", { a: n.answered || 0, n: n.total || 0 });
@@ -47,7 +51,8 @@ function fileName(r) {                                                          
 async function libDo(r, what) {                                                     // a row's action: the route the list named, asked first when it cannot be undone
   if (what === "export") {
     const a = await act(r.export.path, r.export.body);                              // copied to the Desktop
-    if (a) toast(t("On the Desktop: {name}", { name: [].concat(a.exported || []).map((x) => String(x).split(/[\\/]/).pop()).join(", ") || fileName(r) }));
+    const names = a ? [].concat(a.exported || []).map((x) => String(x).split(/[\\/]/).pop()).filter(Boolean) : [];
+    if (a) toast(names.length ? t("On the Desktop: {name}", { name: names.join(", ") }) : t("Nothing was copied."));
     return;
   }
   if (what === "remove") {
@@ -59,7 +64,7 @@ async function libDo(r, what) {                                                 
 
 function viewLibrary(host) {
   const d = libraryDoc();                                                           // the files
-  if (!d) return fill(host, h("div", { class: "lib loading", "aria-busy": "true" }, h("div", { class: "owl-wait" }, owlDesk({ size: "sm", reading: true }), h("p", { text: t("Listing your files…") }))));
+  if (!d) return fill(host, h("div", { class: "lib loading", "aria-busy": "true" }, h("p", { class: "ins-none", text: t("Listing your files…") })));
   if (d.error) return fill(host, h("div", { class: "lib" }, h("p", { class: "ins-none", text: t("The list could not be read.") })));
   const rows = d.rows || [];
   const group = UI.libGroup || "all", owner = UI.libOwner || "", q = (UI.libQuery || "").trim().toLowerCase();
@@ -107,7 +112,7 @@ function viewLibrary(host) {
           r.open ? h("a", { class: "btn icon small", href: r.open, target: "_blank", rel: "noopener", title: t("Open"), "aria-label": t("Open {name}", { name: fileName(r) }) }, icon("open")) : h("span", { class: "lib-slot", "aria-hidden": "true" }),
           r.export ? h("button", { class: "btn icon small", type: "button", title: t("Copy to the Desktop"), "aria-label": t("Copy {name} to the Desktop", { name: fileName(r) }), onclick: () => libDo(r, "export") }, icon("desktop")) : h("span", { class: "lib-slot", "aria-hidden": "true" }),
           r.remove ? h("button", { class: "btn icon small danger", type: "button", title: t("Take off"), "aria-label": t("Take {name} off", { name: fileName(r) }), onclick: () => libDo(r, "remove") }, icon("close")) : h("span", { class: "lib-slot", "aria-hidden": "true" }))))
-        : h("div", { class: "owl-wait" }, owlDesk({ size: "sm" }), h("p", { text: t("No file matches.") }))),
+        : h("p", { class: "ins-none lib-none", text: t("No file matches.") })),
     h("div", { class: "lib-pager" },
       h("span", { text: match.length ? t("{a}–{b} of {n}", { a: page * LIB_PAGE + 1, b: page * LIB_PAGE + shown.length, n: match.length }) : "" }),
       h("button", { class: "btn icon small", type: "button", disabled: page <= 0 || null, "aria-label": t("Previous page"), onclick: () => setUI("libPage", page - 1) }, icon("back")),

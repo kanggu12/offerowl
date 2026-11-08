@@ -99,7 +99,7 @@ function detailsSheet(d) {
         field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
         rich("headline", "Headline: one line on what you build and run", 2), rich("intro", "Introduction", 4))));
 }
-const KIND_COLOR = { role: "var(--band-ink, var(--ink))", project: "var(--blue)", education: "var(--green)", skill: "var(--violet)", layer: "var(--violet)", competency: "var(--violet)",   // a kind's colour, as its chip
+const KIND_COLOR = { role: "var(--band-ink, var(--ink))", project: "var(--blue)", education: "var(--green)", skill: "var(--violet)", layer: "var(--violet)", competency: "var(--teal)",   // a kind's colour, as its chip: the big kinds each their own
   paper: "var(--amber)", patent: "var(--amber)", award: "var(--amber)", certificate: "var(--amber)", card: "var(--orange)", highlight: "var(--orange)", about: "var(--orange)",
   motivation: "var(--orange)", profile: "var(--orange)", typed: "var(--ink-2)", other: "var(--ink-3)" };
 const FACT_PAGE = 25;                                                               // rows on one page of facts: a long list reads in pages, never as one scroll
@@ -116,7 +116,8 @@ function factsSheet(rows, c) {                                                  
   const turn = (p) => { UI.factPage = p; render(); requestAnimationFrame(() => { const s = $("canvas").querySelector(".facts-sheet"); if (s) s.scrollIntoView({ block: "start" }); }); };  // a page, read from its top
   const kinds = Object.entries(byKind).sort((a, b) => b[1] - a[1]);                 // the kinds, the most first
   return h("section", { class: "paper facts-sheet", "aria-label": t("Facts") },
-    rows.length ? h("div", { class: "facts-viz" }, segBar(kinds.map(([k, n]) => ({ n, words: t(KIND[k] || "Other"), color: KIND_COLOR[k] || "var(--ink-3)" })),
+    rows.length ? h("div", { class: "facts-viz" }, segBar([...kinds.slice(0, 5).map(([k, n]) => ({ n, words: t(KIND[k] || "Other"), color: KIND_COLOR[k] || "var(--ink-3)" })),   // the five biggest kinds, then the rest together
+      ...(kinds.length > 5 ? [{ n: kinds.slice(5).reduce((s, [, n]) => s + n, 0), words: t("Other"), color: "var(--line-2)" }] : [])],
       { label: t("Facts by kind"), id: "kinds" })) : null,
     h("div", { class: "facts-tools" },
       h("div", { class: "seg", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
@@ -236,9 +237,10 @@ function viewJobs(host) {                                                       
     h("button", { "aria-pressed": mode === k ? "true" : "false", onclick: () => { UI.jobsMode = k; UI.jobPhone = false; render(); } }, icon(ic), t(w)))) : null;
   const list = !jobs.length || mode !== "list" || alone ? null : h("nav", { class: "joblist paper", "aria-label": t("Applications"),   // the list beside the open one
     onscroll: () => { UI.jobListTop = list.scrollTop; } },                          // where it is scrolled, kept through a redraw
-    jobs.map((j) => h("button", { class: "jobrow", "data-stage": j.stage, "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },
+    jobs.map((j, i) => [j.stage === "result" && (i === 0 || jobs[i - 1].stage !== "result") ? h("div", { class: "jl-sep", role: "presentation" }, h("span", { text: t("Ended") }), h("span", { class: "chip count", text: String(jobs.filter((x) => x.stage === "result").length) })) : null,
+      h("button", { class: "jobrow", "data-stage": j.stage, "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },
       mono(j.company || j.role || j.id, "", j.stage), h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
-      h("span", { class: "fitcount" }, stagePill(j), j.fit && j.fit.score ? h("span", { class: "fitnum", text: t("Fit {n}", { n: j.fit.score }) }) : null))));
+      h("span", { class: "fitcount" }, stagePill(j), j.fit && j.fit.score ? h("span", { class: "fitnum", text: t("Fit {n}", { n: j.fit.score }) }) : null))]));
   fill(host,
     h("div", { class: "viewhead" }, h("h1", { text: t("Applications") }),
       h("span", { class: "sub", text: jobs.length ? tn(jobs.length, "{n} application", "{n} applications") : t("Paste a posting to see how your profile fits it") }),
@@ -273,13 +275,20 @@ function stageCls(stage, result) {
   return stage === "preparing" ? "off" : "on";                                      // not sent yet, or sent and going
 }
 function ownResult(j) { return j.stage === "result" && j.result && !RESULT[j.result] ? j.result : ""; }   // a result written in the person's own words
-function stageWords(j) {                                                            // where it stands, in words
+function resultKind(words) {                                                       // how an application ended, read from the person's words as the Insights read them (apps/api/insights.py)
+  const w = String(words || "");
+  if (/탈락|불합격|미합격|불합|합격\s*(?:하지\s*)?(?:못|안\s*됨|아님)|오퍼\s*(?:없|무산|취소)|reject|declin|not selected|no offer|not (?:moving|proceed)|hired (?:someone|another)/i.test(w)) return "rejected";
+  if (/종료|정리|마감|철회|취소|포기|withdr|closed|ended|cancel/i.test(w)) return "closed";
+  if (/합격|오퍼|입사|offer|accepted|hired/i.test(w)) return "offer";
+  return "none";                                                                    // ended with no words for how
+}
+function stageWords(j) {                                                            // where it stands, in one word the same on every screen
   if (j.stage === "result" && RESULT[j.result]) return t(RESULT[j.result]);         // one of the three
-  const own = ownResult(j), head = own.replace(/^\d{4}-\d{2}-\d{2}\s*/, "").split(/[(（]/)[0].trim();   // their words without the day in front or what is in brackets
-  return own && head && head.length <= 16 ? head : t(STAGE[j.stage] || "Preparing");   // short enough for the lamp, or the stage's own word
+  if (j.stage === "result") return t({ rejected: "Rejected", closed: "Closed", offer: "Offer", none: "Ended" }[resultKind(ownResult(j))]);   // the person's own words stay on the hover
+  return t(STAGE[j.stage] || "Preparing");
 }
 function stagePill(j) {                                                            // where it stands: the stage's dot and its word (an offer in green), all of the person's words on hover
-  return h("span", { class: "st-tag", "data-stage": j.stage, "data-result": j.stage === "result" ? (j.result || "waiting") : null, title: ownResult(j) || null, text: stageWords(j) });
+  return h("span", { class: "st-tag", "data-stage": j.stage, "data-result": j.stage === "result" ? (RESULT[j.result] ? j.result : resultKind(ownResult(j))) : null, title: ownResult(j) || null, text: stageWords(j) });
 }
 function jobForm() {                                                                // paste a posting or a link
   const form = h("form", { class: "paper viewsheet", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
@@ -382,7 +391,8 @@ function jobDetail(j, phone) {                                                  
         h("b", { text: String(f ? f.score : "…") }), h("small", { text: "/ 100" })),
       h("span", { class: "grow" }),
       h("div", { class: "jd-acts" },
-        h("button", { class: "btn" + ((tab === "fit" || tab === "docs") && !UI.adding ? " primary" : ""), "data-act": "job-make", disabled: tk.state === "running" || j.locked || run || null, onclick: () => makeForJob(j.id),   // the main key beside the fit and the documents; the other tabs have their own
+        j.locked ? h("button", { class: "btn", type: "button", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("See what was sent") })   // submitted: its documents are the sent copies, kept as they went
+        : h("button", { class: "btn primary", "data-act": "job-make", disabled: tk.state === "running" || run || null, onclick: () => makeForJob(j.id),   // the main key, the same on every tabr own
           text: run ? t("A run is going") : t("Make this job's documents") }))),
     tabs,
     h("div", { class: "jd-body", role: "tabpanel", id: "jpane", "aria-labelledby": "jtab-" + tab }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : tab === "questions" ? questionsCard(j)
@@ -396,7 +406,7 @@ function fitPart(j, f) {                                                        
   const groups = [];                                                                // the posting's own sections, in its order
   for (const x of lines) { const g = groups[groups.length - 1]; if (g && g.sec === (x.ln.section || "")) g.items.push(x); else groups.push({ sec: x.ln.section || "", items: [x] }); }
   return h("div", { class: "fitpart" },
-    h("div", { class: "fit-viz" }, scoreBar(f.score, t("Fit")),                    // the score as long as it is, and the posting's lines by how well the evidence answers them
+    h("div", { class: "fit-viz" },                                                  // the posting's lines by how well the evidence answers them (the score is in the head)
       segBar(["strong", "weak", "none"].map((k) => ({ n: f.counts[k] || 0, words: t(RATING_WORD[k]), color: RATING_COLOR[k] })), { label: t("The posting's lines"), id: "fit-" + j.id })),
     h("div", { class: "fit-tools" },
       h("div", { class: "seg", "aria-label": t("Show") }, [["all", t("All {n}", { n: f.lines.length })], ...["strong", "weak", "none"].map((k) => [k, t(RATING_COUNT[k], { n: f.counts[k] })])].map(([k, w]) =>

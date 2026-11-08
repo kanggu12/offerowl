@@ -55,7 +55,9 @@ GUIDE = {"profile_facts": [("guide-profile", (1600, 1000), ("light", "dark"), No
          "interview_board": [("guide-interview-board", (1600, 1000), ("light", "dark"), None)],
          "tracker_board": [("guide-tracker", (1600, 1000), ("light", "dark"), None)],
          "agent_panel": [("guide-agent", (1600, 1000), ("light", "dark"), ".pop")],
-         "setup_agent_ready": [("guide-setup", (1600, 1000), ("light", "dark"), ".setup")]}
+         "setup_agent_ready": [("guide-setup", (1600, 1000), ("light", "dark"), ".setup")],
+         "insights": [("guide-insights", (1600, 1000), ("light", "dark"), None)],   # the whole search on one screen
+         "library": [("guide-library", (1600, 1000), ("light", "dark"), None)]}   # every file in and out
 # the page's motion (apps/panel/static/motion.js) ends before anything is measured: cards that rise in turn are not yet in place
 SETTLED = ("() => Promise.race([Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)"
            ".map((a) => a.finished.catch(() => null))), new Promise((ok) => setTimeout(ok, 3000))])")

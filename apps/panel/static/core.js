@@ -208,7 +208,7 @@ const KIND = { role: "Employment", project: "Project", education: "Education", s
   competency: "Strength", about: "About me", motivation: "Motivation", typed: "Typed by you", profile: "Profile" };
 const STAGE = { preparing: "Preparing", submitted: "Submitted", interview: "Interview", result: "Result" };  // the tracker's columns
 const RATING = { strong: "Strong", weak: "Weak", none: "None" };                    // how well a posting line is covered
-const RATING_CLS = { strong: "ok", weak: "warn", none: "bad", draft: "ai" };                     // its lamp
+const RATING_CLS = { strong: "rate strong", weak: "rate weak", none: "rate none", draft: "ai" };   // its lamp: met, in part, not met, as the figures colour them
 const CATEGORY = { posting: "Posting lines", resume: "Resume lines", portfolio: "Portfolio pages", term: "Terms", behavioral: "Behavioral",  // the question map's kinds
   company: "Company", opening: "Opening", scenario: "Scenarios", technical: "Technical questions" };
 const AGENT_NAME = { "claude-code": "Claude Code", codex: "Codex", "openai-compat": "Local model", none: "No agent", standin: "Stand-in" };  // names a person knows

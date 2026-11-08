@@ -18,9 +18,10 @@ from .workspace import read_json, write_json  # files
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 DOC_LANGS = ("ko", "en")  # the editions
-# The canvas's parts for each form, in the order src/resume_form.js prints them (the detailed form takes them all, as they come)
+# The canvas's parts for each form, in the order src/resume_form.js prints them (the detailed form takes them all, as they come,
+# but the service record, which only the table form prints)
 FORM_PARTS = {"compact": ("top", "detail", "skills", "edu", "other"),
-              "table": ("edu", "career", "other", "skills", "detail", "about", "motivation")}
+              "table": ("edu", "career", "other", "service", "skills", "detail", "about", "motivation")}
 SID = re.compile(r"^[a-z][a-z0-9_.]{0,80}$")  # a sentence id as the model writes them
 
 
@@ -53,14 +54,14 @@ def drawn(tasks, prof: dict, lang: str, job: str | None) -> dict:
 def for_form(blocks: list, form: str) -> list:
     """The canvas's blocks in the order a form prints them, without the parts it leaves out."""
     order = FORM_PARTS.get(form)  # what this form prints
-    if not order:  # the detailed form
-        return blocks  # as they are
     groups, now = {"top": []}, "top"  # the blocks by part; what comes before the first heading is the top
     for b in blocks:  # in the model's order
         if b.get("type") == "section":  # a heading starts a part
             now = b.get("key") or "other"  # a list of the profile has no key of its own
             groups.setdefault(now, [])  # its place
         groups[now].append(b)  # with its heading
+    if not order:  # the detailed form: every part in the model's order, but the service record it does not print
+        return [b for part, bs in groups.items() if part != "service" for b in bs]
     return [b for part in order for b in groups.get(part, [])]  # in the form's order
 
 
@@ -90,14 +91,16 @@ def pictures(tasks, out: dict, job: str | None, lang: str, theme: str) -> None:
     """The pictures of the printed resume in the canvas's model, as addresses the panel serves: the photo in the header
     (person.photo), the overview timeline and the hierarchy figure as figure blocks where src/resume_form.js prints them
     (after the overview heading, after the core competencies heading), and each company's and school's logo tile (logo
-    on a career, education or role row). The detailed form only, as only it prints them; a blind edition's photo is the
-    build's to leave out, the canvas shows the words as they are."""
-    if out["form"] != "detailed":  # the compact and table forms print no figure, logo or photo
+    on a career, education or role row). The detailed form prints them all; the table form its logos only (its career,
+    education and experience are the detailed form's, its head has no photo, and it prints no overview or competencies,
+    where the figures go); the one-column form none. A blind edition's photo is the build's to leave out, the canvas shows
+    the words as they are."""
+    if out["form"] not in ("detailed", "table"):  # the one-column form prints no figure, logo or photo
         return
     jid = job or D.GENERAL  # whose figures: the job in view, else the edition with no job
     q = lambda name, v: f"/api/v1/jobs/{quote(jid, safe='')}/figures/{lang}/{name}.png?theme={theme}&v={v}"  # noqa: E731  one picture's address, new with each drawing
     form = tasks.own_form(job, lang) if job else {}  # how a job's own edition was made: it may have gone without the photo or the hierarchy figure
-    photo = tasks.photo_for_build() if form.get("photo") is not False else None  # the photo, when the setting puts it on the resume
+    photo = tasks.photo_for_build() if out["form"] == "detailed" and form.get("photo") is not False else None  # the photo, when the setting puts it on the resume (the detailed form's name band only)
     if photo:  # in the name band's left cell, as printed
         out["person"]["photo"] = f"/api/v1/photo?v={int(photo.stat().st_mtime)}&w=240"  # the canvas draws it 76 px wide: a small copy (the PDF reads the file itself)
     try:

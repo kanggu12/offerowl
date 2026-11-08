@@ -30,6 +30,12 @@ FULL = ROOT / "examples" / "sample_full_ko.json"  # a fictional person with ever
 # itself is the self-test's RESUME_PAGES, which ./offerowl selftest checks against the PDF it makes.
 PDF_SECTIONS = [[("개요", 181.7), ("경력요약", 650.1), ("학력사항", 790.6), ("핵심역량", 879.0)],
                 [("보유기술", 116.1), ("상세경력사항", 289.8), ("자격증", 558.3), ("자기소개", 620.1), ("지원 동기", 789.7)]]
+# The same person in the other two forms (src/resume_form.js FORMS), from the PDFs the panel made in each: the
+# one-column form on one page, the table form on two
+FORM_SECTIONS = {"compact": [[("상세경력사항", 169.8), ("보유기술", 372.3), ("학력사항", 508.7), ("자격증", 571.3)]],
+                 "table": [[("학력사항", 162.1), ("경력요약", 250.5), ("자격증", 391.0), ("보유기술", 452.7), ("상세경력사항", 626.6), ("자기소개", 895.0)],
+                           [("지원 동기", 22.7)]]}
+FORM_MARK = {"compact": ".r-pname", "table": ".r-title"}  # what only that form's first page draws: its head
 NEAR = 2.0  # px: the canvas sets each line where the PDF does to a fraction of a pixel; a drifted spacing moves a heading further
 
 
@@ -141,19 +147,43 @@ class LivePagesBreakAsThePdf(unittest.TestCase):
         cls.srv.wait(timeout=20)
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def test_the_example_has_its_pdf_s_pages_and_their_sections(self):
-        import resume  # src/resume.py: the example's page count the self-test checks on its PDF
-        pages = self.page.evaluate("""[...document.querySelectorAll('.pages .sheet')].map((s) => {
+    def headings(self) -> list:
+        """Each page's section headings and where they start, in the page's own px."""
+        return self.page.evaluate("""[...document.querySelectorAll('.pages .sheet')].map((s) => {
           const zoom = parseFloat(getComputedStyle(s).zoom) || 1, top = s.getBoundingClientRect().top;   // the page, drawn at its zoom
           return [...s.querySelectorAll('.r-sec')].map((e) => [e.querySelector('h2').firstChild.textContent.trim(), (e.getBoundingClientRect().top - top) / zoom]);
-        })""")  # each page's headings and where they start, in the page's own px
-        self.assertEqual(resume.RESUME_PAGES, len(pages))  # as many pages as the PDF
-        self.assertEqual([[t for t, _ in pg] for pg in PDF_SECTIONS], [[t for t, _ in pg] for pg in pages])  # each page starting the sections the PDF's does
-        for want, got in zip(PDF_SECTIONS, pages):  # and each heading where the PDF has it
-            for (title, y), (_, live) in zip(want, got):
+        })""")
+
+    def assert_pages(self, want: list, pages: list) -> None:
+        """The PDF's pages: each starting the sections the PDF's does, each heading where the PDF has it."""
+        self.assertEqual([[t for t, _ in pg] for pg in want], [[t for t, _ in pg] for pg in pages])  # as many pages, the same sections on each
+        for wpg, gpg in zip(want, pages):
+            for (title, y), (_, live) in zip(wpg, gpg):
                 self.assertLessEqual(abs(live - y), NEAR, f"{title}: the PDF's at {y} px, the canvas's at {live:.1f} px")
+
+    def test_the_example_has_its_pdf_s_pages_and_their_sections(self):
+        import resume  # src/resume.py: the example's page count the self-test checks on its PDF
+        pages = self.headings()  # what the canvas laid out
+        self.assertEqual(resume.RESUME_PAGES, len(pages))  # as many pages as the PDF
+        self.assert_pages(PDF_SECTIONS, pages)  # and the same sections on each, where the PDF has them
         feet = self.page.evaluate("[...document.querySelectorAll('.pages .sheet .r-foot')].map((f) => f.textContent)")  # the name and the page on every foot
         self.assertEqual([f"홍길동  Gildong Hong{i} / {len(pages)}" for i in range(1, len(pages) + 1)], feet)
+        self.assertEqual([], self.errors)  # and the page raised nothing
+
+    def test_the_other_forms_have_their_pdf_s_pages_and_sections(self):
+        # the one-column and the table forms draw their own parts (a line per company, a key table, a service table): the same
+        # check on each, switched as the person switches it, and the detailed form back for the other tests
+        try:
+            for form, want in FORM_SECTIONS.items():
+                with self.subTest(form=form):
+                    self.page.evaluate("(f) => api('/api/v1/settings', { form: f }).then(schedule)", form)  # the page's own call
+                    self.page.wait_for_function(f"document.querySelector('.pages .sheet {FORM_MARK[form]}')", timeout=60000)  # drawn in that form
+                    self.page.wait_for_timeout(600)
+                    self.assert_pages(want, self.headings())
+        finally:
+            self.page.evaluate("api('/api/v1/settings', { form: 'detailed' }).then(schedule)")  # as it was
+            self.page.wait_for_function("document.querySelector('.pages .sheet .r-head')", timeout=60000)
+            self.page.wait_for_timeout(600)
         self.assertEqual([], self.errors)  # and the page raised nothing
 
     def test_a_number_never_takes_room_in_a_line(self):

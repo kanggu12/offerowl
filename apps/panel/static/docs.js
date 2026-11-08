@@ -7,9 +7,9 @@
 "use strict";                                                                       // catches undeclared names and silent writes early
 
 const A4 = { w: 793.73, h: 1122.53, top: 22.67, bottom: 72 };                       // the page and its margins in CSS px (11906 x 16838 twips; 340 and 1080 twips: layout.js render)
-const ROOM = A4.h - A4.top - A4.bottom;                                             // the height a page's text may take
+const ROOM = (16838 - 340 - 1080) / 15;                                             // the height a page's text may take, to the twip
 const KEEP_LINES = 2;                                                               // the lines a broken paragraph keeps at a page's foot and at the next one's head (LibreOffice's orphans and widows)
-const PHONE = window.matchMedia("(max-width: 859px)");                              // a phone: the page reflows
+const PHONE = window.matchMedia("(max-width: 859px)");                              // a phone: the pages are scaled to its width
 const MARGIN_NAME = { overview: "Overview", career: "Career", edu: "Education", comp: "Strengths", skills: "Skills",  // the margin's labels, in the app's language
   detail: "Experience", about: "About me", motivation: "Motivation", list: "Lists", head: "Profile" };
 
@@ -116,11 +116,20 @@ function para(m, sids, cls) {                                                   
 const TWIPS_W = 10406;                                                              // the text's width in twips (layout.js CONTENT_W)
 function resumeUnits(m) {                                                           // [{el, keep, label, sids, split}] for the pager
   const U = [], P = m.person || {}, L = m.labels || {}, ko = m.lang !== "en";      // the units, the person, the table heads; the faint English labels are the Korean edition's only
+  const form = m.form || "detailed", plain = form === "compact";                   // the form it prints in (src/resume_form.js FORMS); the one-column form draws lines where the others draw tables
   const add = (el, opt = {}) => U.push({ el, keep: !!opt.keep, label: opt.label || null, sids: opt.sids || [], split: opt.split || null });  // one unit
   const bullet = () => h("span", { class: "b", text: "•" });                        // a bullet and its tab
   const words = (sids) => sids.flatMap((sid, i) => { const s = sent(m, sid); return s ? (i ? [" ", s] : [s]) : []; });   // sentences in a line, a space between
   const two = /\n/.test(P.tagline || "");                                            // a tagline written on two lines sits further in
-  add(h("div", { class: "r-head" + (P.photo ? " photo" : "") },                     // the photo, the name band and the contacts, as printed
+  if (plain) {                                                                      // the one-column form (resume_form.js plainHead): the name, what the person is, one line of contacts
+    add(h("p", { class: "r-pname" }, h("b", { text: P.name || t("Your name") }), P.name_en ? h("span", { text: "  " + P.name_en }) : null), { label: "head" });   // 20 pt, the other spelling 10 pt grey
+    if (P.tagline) add(h("p", { class: "r-ptag", text: P.tagline }));               // 8.5 pt bold in the accent
+    add(h("p", { class: "r-pcon", text: (P.contacts || []).map((c) => c[1]).filter(Boolean).join("   |   ") }));   // the values only, as a reader's eye and a program both find them
+  } else if (form === "table") {                                                    // the table form (resume_form.js tableHead): the document's name, then who and how to reach them in a key table
+    add(h("p", { class: "r-title", text: L.resume || "" }), { label: "head" });     // 18 pt bold, centred
+    add(rtable([2000, TWIPS_W - 2000], null, [[{ kids: [L.name || ""], cls: "k" }, { kids: [[P.name || t("Your name"), P.name_en].filter(Boolean).join("  ")], cls: "pre" }],   // the name row: both spellings two spaces apart
+      ...(P.contacts || []).map(([k, v]) => [{ kids: [k], cls: "k" }, { kids: [v] }])]), { split: "rows" });   // a label and its value per row
+  } else add(h("div", { class: "r-head" + (P.photo ? " photo" : "") },             // the photo, the name band and the contacts, as printed
     P.photo ? h("div", { class: "r-ph" }, h("img", { class: "r-photo", src: P.photo, alt: "" })) : null,
     h("div", { class: "r-name" + (two ? " two" : "") }, h("p", { class: "n" }, h("b", { text: P.name || t("Your name") }), P.name_en ? h("span", { text: "  " + P.name_en }) : null),
       P.tagline ? h("p", { class: "tag", text: P.tagline }) : null),
@@ -146,12 +155,25 @@ function resumeUnits(m) {                                                       
         b.items.slice(0, n).map((c, i) => h("div", { class: "r-hlb", style: `--o:${2 * i + 1}` }, c.rows.map((r) => [h("b", { text: r.label }), h("p", {}, sent(m, r.sid))])))),   // the bodies in the next
         { sids: b.items.flatMap((c) => c.rows.map((r) => r.sid)) });
     } else if (b.type === "career") add(careerTable(m, b, L), { sids: b.rows.map((r) => r.sid), split: "rows" });
+    else if (b.type === "education" && plain) for (const r of b.rows) add(frow(sent(m, r.sid), [r.major, r.degree, r.note].filter(Boolean).join(", "), r.period),   // a line per school (plainEducation)
+      { sids: [r.sid], keep: true });
     else if (b.type === "education") add(educationTable(m, b, L), { sids: b.rows.map((r) => r.sid), split: "rows" });
     else if (b.type === "competencies") for (const c of b.items) add(h("p", { class: "r-bul" }, bullet(), c.head ? h("b", { text: c.head + ": " }) : null,   // a strength: its name, its text
       sent(m, c.sid), c.evidence ? " " + c.evidence : null), { sids: [c.sid], split: "lines" });   // and the projects behind it, as printed
+    else if (b.type === "skills" && plain) for (const r of b.rows) add(h("p", { class: "r-bul after30" }, bullet(), h("b", { text: r.category + ": " }), sent(m, r.sid)),   // a bullet per category (plainSkills)
+      { sids: [r.sid], split: "lines" });
     else if (b.type === "skills") add(rtable([2000, TWIPS_W - 2000], [L.cat, L.tech], b.rows.map((r) => [{ kids: [r.category], cls: "k" }, { kids: [sent(m, r.sid)] }])),
       { sids: b.rows.map((r) => r.sid), split: "rows" });
-    else if (b.type === "role") {                                                   // a company: its band, the line under it, a grey line, then its projects
+    else if (b.type === "service") add(rtable([2000, TWIPS_W - 2000], [L.period, L.kind], [[{ kids: [b.period] }, { kids: [b.label] }]], ["c", "l"]), { split: "rows" });   // the table form's service record: when, and what
+    else if (b.type === "role" && plain) {                                          // the one-column form (plainWork): the company's line, its grey line, then its projects
+      add(frow(m.sentences[b.sid] ? sent(m, b.sid) : b.org, [ko ? b.title || b.title_long : b.title_long || b.title, b.place].filter(Boolean).join(", "), b.period), { sids: [b.sid], keep: true });   // the edition's own word for the role, and the place
+      if (b.desc) add(h("p", { class: "r-desc a40", text: b.desc }), { keep: true });   // the company in a line, kept with the first project
+      for (const p of b.projects) {                                                 // each project as in the detailed form, 70 twips after
+        const head = p.title + (p.period ? ` (${p.period})` : "");                 // its name and dates
+        add(p.sids.length ? h("p", { class: "r-bul after70" }, bullet(), h("b", { text: head + ": " }), words(p.sids))
+          : h("p", { class: "r-bul after40" }, bullet(), head), { sids: p.sids, split: "lines" });   // one with no summary yet shows its title alone
+      }
+    } else if (b.type === "role") {                                                 // a company: its band, the line under it, a grey line, then its projects
       if (b.logo) add(h("div", { class: "r-gap" }), { keep: true });               // the band's 200 twips above it are a paragraph of their own
       add(h("div", { class: "r-band" + (b.logo ? "" : " plain") }, b.logo ? h("img", { class: "r-logo", src: b.logo, alt: "" }) : null,
         h("b", { text: b.org }), b.badge ? h("span", { class: "badge", text: b.badge }) : null,
@@ -168,10 +190,13 @@ function resumeUnits(m) {                                                       
       if (g.caption) add(h("p", { class: "r-cap", text: g.caption }), { keep: true }); // a group's caption, kept with its first line
       for (const it of g.items || []) add(h("p", { class: "r-bul after40" }, bullet(), sent(m, it.sid)), { sids: [it.sid], split: "lines" });
       (g.lines || []).forEach((ln, i, all) => add(h("p", { class: "r-line" }, h("span", { class: "b", text: "•  " }), dated(m, ln)),   // a dated line, kept with the next one of its group
-        { sids: [ln.sid], keep: i < all.length - 1 }));
-      if (g.table) add(rtable(g.table.widths, g.table.head, g.table.rows.map((r) => r.map((c) => ({ kids: [c.t], cls: [c.bold ? "bold" : "", c.accent ? "acc" : ""].join(" ").trim() }))),
+        { sids: [ln.sid], keep: !plain && i < all.length - 1 }));                   // (the one-column form keeps none)
+      const say = (c) => (c && c.t) || "";                                          // a table cell's words
+      if (g.table && plain) for (const r of g.table.rows) add(h("p", { class: "r-line" }, h("span", { class: "b", text: "•  " }),   // the one-column form: a row is a dated line
+        dateLine(say(r[0]), r.slice(1, -1).map(say).filter(Boolean).join(", "), r.length > 1 ? say(r[r.length - 1]) : "")));   // the first cell, the middle ones, the last on the right
+      else if (g.table) add(rtable(g.table.widths, g.table.head, g.table.rows.map((r) => r.map((c) => ({ kids: [c.t], cls: [c.bold ? "bold" : "", c.accent ? "acc" : ""].join(" ").trim() }))),
         g.table.align), { split: "rows" });
-      if (g.note) add(h("p", { class: "r-note", text: g.note }));                   // a grey note under a table or a list
+      if (g.note && !plain) add(h("p", { class: "r-note", text: g.note }));         // a grey note under a table or a list (not in the one-column form)
     } else if (b.type === "about") for (const a of b.items) {                         // about me: a stage title, then its paragraphs on a rail
       add(h("p", { class: "r-stage" }, h("span", { text: a.title })), { keep: true }); // the stage's shaded title, kept with its first paragraph
       const paras = a.paras || [a.sids];                                            // an older model has its sentences in one paragraph
@@ -214,7 +239,18 @@ function dated(m, ln) {                                                         
   const rec = m.sentences[ln.sid];                                                  // its record
   const whole = [ln.main, ln.org, ln.date].filter(Boolean).join(" ");               // the sentence as the model made it from the parts
   if (!rec || rec.text !== whole) return sent(m, ln.sid);                           // changed since: its words as they are now
-  return sent(m, ln.sid, null, [ln.date ? h("span", { class: "date", text: ln.date }) : null, ln.main, ln.org ? h("span", { class: "org", text: "   " + ln.org }) : null]);
+  return sent(m, ln.sid, null, dateLine(ln.main, ln.org, ln.date));                 // its parts
+}
+// A dated line's words (layout.js fline): the main words, the organization in grey after three spaces, then the date at the
+// right tab. The date comes last and floats right: it sits on the line's last line where it fits there, else on a line of
+// its own under it, as LibreOffice moves a right tab's words that do not fit. The three spaces are a text of their own, so
+// a line that wraps before the organization leaves them at its end and the name whole on the next (one text would read as
+// a word broken across two lines)
+function dateLine(main, org, date) {
+  return [main, org ? h("span", { class: "org" }, "   ", org) : null, date ? h("span", { class: "date", text: date }) : null];
+}
+function frow(main, sub, right) {                                                   // a line of the one-column form (layout.js frow): the name in bold, its details, the dates at the right tab
+  return h("p", { class: "r-row" }, main, sub ? h("span", { class: "sub" }, "   ", sub) : null, right ? h("span", { class: "date", text: right }) : null);
 }
 function sectionKey(b) {                                                            // which margin label a section heading gets
   const byEn = { OVERVIEW: "overview", "CAREER SUMMARY": "career", EDUCATION: "edu", "CORE COMPETENCIES": "comp", "TECHNICAL SKILLS": "skills",
@@ -235,13 +271,22 @@ function themeVars(m) {                                                         
 // between two units is the larger of the one's after and the other's before, and none above a page's first unit; a unit
 // kept with the next one goes to the next page when the next one's start does not fit beside it; a paragraph breaks between
 // lines with two lines at least on either side, and a table between rows, its head row printed again on the next page
+// Writer lays a page out in whole twips (1/15 px), the browser in 1/64 px: a 250-twip line is 16.6667 px in the PDF and
+// 16.671875 px on the screen, and sixty of them end a page 0.3 px lower, enough to keep a line the PDF moves on. So the
+// pager counts in twips: each height, spacing and line pitch at its nearest twip, a paragraph as its lines times the pitch
+const TW = (px) => Math.round(px * 15) / 15;                                        // a length at the PDF's grain
+const FIT = 0.05;                                                                   // what a unit may pass the page's foot by and still fit: less than a twip
 function measure(u) {                                                               // a unit's height, its spacing, and its lines or rows
   const r = u.el.getBoundingClientRect(), cs = getComputedStyle(u.el);              // its box and its style
-  const m = { h: r.height, mt: parseFloat(cs.marginTop) || 0, mb: parseFloat(cs.marginBottom) || 0, pt: parseFloat(cs.paddingTop) || 0, pb: parseFloat(cs.paddingBottom) || 0 };
-  if (u.split === "lines") { m.lh = parseFloat(cs.lineHeight) || 16; m.n = Math.max(1, Math.round((m.h - m.pt - m.pb) / m.lh)); }   // its lines, all of one height
+  const m = { h: TW(r.height), mt: TW(parseFloat(cs.marginTop) || 0), mb: TW(parseFloat(cs.marginBottom) || 0), pt: TW(parseFloat(cs.paddingTop) || 0), pb: TW(parseFloat(cs.paddingBottom) || 0) };
+  if (u.split === "lines") {                                                        // its lines, all of one height
+    const lh = parseFloat(cs.lineHeight) || 16;                                     // the pitch as the browser draws it
+    m.n = Math.max(1, Math.round((r.height - m.pt - m.pb) / lh));                   // how many
+    m.lh = TW(lh); m.h = m.pt + m.n * m.lh + m.pb;                                  // the pitch and the height as the PDF has them
+  }
   if (u.split === "rows") {                                                         // a table: its head and its rows
-    m.head = u.el.tHead ? u.el.tHead.getBoundingClientRect().height : 0;            // its head row, printed again on each page
-    m.rows = [...((u.el.tBodies[0] || {}).rows || [])].map((tr) => tr.getBoundingClientRect().height); // each row, never broken
+    m.head = u.el.tHead ? TW(u.el.tHead.getBoundingClientRect().height) : 0;        // its head row, printed again on each page
+    m.rows = [...((u.el.tBodies[0] || {}).rows || [])].map((tr) => TW(tr.getBoundingClientRect().height)); // each row, never broken
   }
   return m;                                                                         // for the placing
 }
@@ -298,9 +343,9 @@ function paginate(units, style) {                                               
       const first = !pages[pages.length - 1].length;                                // the page's first unit has no space above it
       const top = first ? 0 : y + Math.max(mb, m.mt);                              // where it would start
       const kept = u.keep ? Math.max(m.mb, (M[i + 1] || {}).mt || 0) + lead(units, M, i + 1) : 0;   // what it must take with it
-      if (top + m.h + kept <= ROOM + 0.5) { place(u, m); break; }                   // it fits, with what it is kept with
+      if (top + m.h + kept <= ROOM + FIT) { place(u, m); break; }                   // it fits, with what it is kept with
       if (u.split === "lines" && !u.keep) {                                         // a paragraph breaks between lines
-        let k = Math.floor((ROOM + 0.5 - top - m.pt) / m.lh);                       // the lines that fit here
+        let k = Math.floor((ROOM + FIT - top - m.pt) / m.lh);                       // the lines that fit here
         if (m.n - k < KEEP_LINES) k = m.n - KEEP_LINES;                             // two go on together at the next page's head
         if (k >= KEEP_LINES && k < m.n) {                                           // and two stay at this page's foot
           const tail = cutLines(u.el, m, k);                                        // the lines that go on
@@ -313,7 +358,7 @@ function paginate(units, style) {                                               
       }
       if (u.split === "rows") {                                                     // a table breaks between rows
         let k = 0, h0 = m.pt + m.head;                                              // its head row comes first on every page
-        while (k < m.rows.length && top + h0 + m.rows[k] <= ROOM + 0.5) h0 += m.rows[k++];   // the rows that fit here
+        while (k < m.rows.length && top + h0 + m.rows[k] <= ROOM + FIT) h0 += m.rows[k++];   // the rows that fit here
         if (k > 0 && k < m.rows.length) {                                           // one at least, and not all
           const tail = cutRows(u.el, k);                                            // the rows that go on, under the same head
           place(u, { ...m, h: h0, mb: 0 }); turn();
@@ -330,14 +375,7 @@ function paginate(units, style) {                                               
   return pages;                                                                     // pages of placed units
 }
 function drawResume(m, host) {                                                      // the resume's pages, with the margin
-  document.body.dataset.form = m.form || "detailed";                                // the head of each form (app.css)
   const style = themeVars(m);                                                       // its colours
-  if (PHONE.matches) {                                                              // a phone: one reflowed sheet
-    host.append(h("div", { class: "pages" }, h("div", { class: "pagewrap" }, h("div", { class: "marginal", "aria-hidden": "true" }),
-      h("article", { class: "sheet rs reflow", style, "aria-label": t("Resume") }, resumeUnits(m).map((u) => u.el)))));
-    $("canvas").dataset.ready = "resume";                                           // the first-run timer waits for this
-    return;
-  }
   // measured in the printed face only: a page laid out before Pretendard has loaded would break its lines elsewhere. With the
   // face there (every redraw after the first) the pages are drawn at once, in the frame the canvas keeps the reader's place in
   const faces = ["400 12px Pretendard", "700 12px Pretendard"];                     // the regular and the bold the resume prints in
@@ -345,9 +383,9 @@ function drawResume(m, host) {                                                  
     if (!host.isConnected || host.childElementCount) return;                        // the canvas moved on while the face loaded
     const units = resumeUnits(m);                                                   // its parts
     const pages = paginate(units, style);                                           // laid onto A4
-    const width = host.clientWidth || 900;                                          // the canvas's room
-    const twoUp = pages.length > 1 && width >= 2 * (A4.w * 0.86 + 104) + 24;        // a wide screen shows a spread
-    const zoom = Math.max(0.5, Math.min(1.12, ((twoUp ? (width - 24) / 2 : width) - 104) / A4.w));  // the page as large as fits
+    const width = host.clientWidth || 900, phone = PHONE.matches;                   // the canvas's room; a phone's pages are scaled down whole (fitPhone)
+    const twoUp = !phone && pages.length > 1 && width >= 2 * (A4.w * 0.86 + 104) + 24;   // a wide screen shows a spread
+    const zoom = phone ? 1 : Math.max(0.5, Math.min(1.12, ((twoUp ? (width - 24) / 2 : width) - 104) / A4.w));  // the page as large as fits
     const grid = h("div", { class: "pages", style: `--cols:${twoUp ? 2 : 1}` });    // one or two columns
     const P = m.person || {};                                                       // whose pages: the name on every foot
     pages.forEach((placed, i) => {                                                  // each page
@@ -373,12 +411,32 @@ function drawResume(m, host) {                                                  
       grid.append(h("div", { class: "pagewrap" }, margin, sheet));                  // the margin, then the page
     });
     host.append(grid);                                                              // on the desk
+    if (phone) fitPhone(grid);                                                      // a phone: each page at A4, scaled to the phone's width
     placeCites(grid, m);                                                            // the source numbers beside the sentences, once the lines are where they print
     $("canvas").dataset.ready = "resume";                                           // the first-run timer waits for this
   };
   if (faces.every((f) => document.fonts.check(f))) draw();                          // loaded: now
   else Promise.all(faces.map((f) => document.fonts.load(f).catch(() => null))).then(draw);   // else once they are
 }
+// A phone shows the same A4 pages as the desk, laid out at their printed size and scaled down as one picture (the deck's
+// slides are shown so): its lines break where the PDF breaks them, and a pinch enlarges them. The scale is the room across
+// the page grid over the page's width; the negative margins give the scaled page the room it takes, so the grid neither
+// leaves the A4 height under it nor runs past the window. Measured twice, as the deck is: the first pages can bring a scroll
+// bar that takes its own width from the window
+function fitPhone(grid) {
+  for (let pass = 0; pass < 2; pass++) {
+    const cs = getComputedStyle(grid);                                              // the grid's own padding is not room for the page
+    const room = grid.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    const k = Math.min(1, room / A4.w) || 0.4;                                      // never enlarged
+    for (const sheet of grid.querySelectorAll(".sheet.rs")) {                       // every page alike
+      sheet.dataset.fit = k.toFixed(4);                                             // read by placeCites (pageScale)
+      sheet.style.transform = `scale(${k})`;                                        // the page as one picture
+      sheet.style.marginRight = `${(-(1 - k) * A4.w).toFixed(2)}px`;                // the room it takes across
+      sheet.style.marginBottom = `${(-(1 - k) * A4.h).toFixed(2)}px`;               // and down
+    }
+  }
+}
+const pageScale = (sheet) => (parseFloat(getComputedStyle(sheet).zoom) || 1) * (parseFloat(sheet.dataset.fit) || 1);   // screen px per page px: the desk's zoom, a phone's scale
 function placeCites(grid, m) {                                                      // each sentence's source numbers where the PDF has white space
   const last = new Map();                                                           // a sentence's last piece (one broken across two pages has two)
   for (const s of grid.querySelectorAll(".rs .s[data-sid]")) last.set(s.dataset.sid, s);
@@ -386,12 +444,16 @@ function placeCites(grid, m) {                                                  
   for (const [sid, s] of last) {                                                    // each sentence once
     const rec = m.sentences[sid], mark = rec && citeMark(m, rec);                   // its numbers, if it rests on any
     if (!mark) continue;                                                            // the person's own words, or none to show
-    const sheet = s.closest(".sheet"), zoom = parseFloat(getComputedStyle(sheet).zoom) || 1;   // its page, drawn at the page's zoom
+    const sheet = s.closest(".sheet"), zoom = pageScale(sheet);                     // its page, drawn at the page's zoom or a phone's scale
     const box = sheet.getBoundingClientRect(), rects = s.getClientRects();          // the page and the sentence's lines
     const r = rects[rects.length - 1];                                              // its last line
     if (!r) continue;                                                               // not laid out
     const block = s.parentElement.closest("p, td, th, div"), bs = getComputedStyle(block);   // the paragraph or cell it ends in
-    const right = block.getBoundingClientRect().right - (parseFloat(bs.paddingRight) || 0) * zoom;   // where that line may end
+    let right = block.getBoundingClientRect().right - (parseFloat(bs.paddingRight) || 0) * zoom;   // where that line may end:
+    for (const d of block.querySelectorAll(".date")) {                              // before a date at the right tab on the same line
+      const q = d.getBoundingClientRect();
+      if (Math.abs(q.top - r.top) < 3 * zoom) right = Math.min(right, q.left);
+    }
     const after = document.createRange();                                           // whatever follows it in that paragraph or cell:
     after.setStartAfter(s); after.setEnd(block, block.childNodes.length);           // the next sentence, or words that are no sentence (a strength's projects)
     const goesOn = [...after.getClientRects()].some((q) => q.width > .5 && Math.abs(q.top - r.top) < 3 * zoom);   // on its last line: the number would lie over them
@@ -591,8 +653,7 @@ function figureBand(m) {                                                        
   const error = tk.state === "error" ? band(tk.error.code, { retry: () => drawFigures(ed.id) }) : null;  // why the last try stopped
   if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: t(d.drawn.added === 1 ? "{n} figure drawn, {m} left out by the checks." : "{n} figures drawn, {m} left out by the checks.", { n: d.drawn.added, m: d.drawn.left_out || 0 }) }), error);  // what the last run did
   if ((d && d.figures) || !agentOn()) return error;                                 // drawn, or no agent to draw them
-  if (!d) return h("div", { class: "band offer" }, h("p", { text: t("The slides use the resume's sentences. Write the resume first.") }),  // the words come first
-    h("button", { class: "btn small", onclick: () => { UI.doc = "resume"; writeResume(ed.id); }, text: t("Write the resume") }), error);
+  if (!d) return h("div", { class: "band offer" }, h("p", { text: t("When the agent writes the resume, its sentences go into the slides.") }), error);   // no draft yet: the slides take the facts' words until one is written (the head's key writes it, as on the resume tab)
   return h("div", { class: "band offer" }, h("p", { text: t("The agent can draw figures for each project from its evidence. A figure that says what the evidence does not is left out.") }),  // what it does
     sendNote(t("Drawing sends each project's evidence to the agent.")), h("button", { class: "btn small", onclick: () => drawFigures(ed.id), text: t("Draw the figures") }), error);  // what it sends, and the button
 }
@@ -665,7 +726,7 @@ function writeBand(m) {                                                         
     h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write the resume") }), error);
 }
 function writeKey() {                                                              // the agent writes the resume: a key in the head when no band says so over the page
-  const ed = edition(), m = UI.doc === "resume" ? resumeModel() : null;             // the edition and its model
+  const ed = edition(), m = UI.doc === "resume" || UI.doc === "deck" ? resumeModel() : null;   // the edition and its model; the deck's slides take the resume's sentences, so its tab has the same key
   if (!ed || !m || m.draft || !agentOn() || (job() && job().locked) || (ed.own || []).includes(docLang()) || ownFileIn(ed)) return null;   // a draft exists, or nothing to write
   const busy = task("write:" + ed.id).state === "running";                         // writing now
   return h("button", { class: "btn agent", disabled: busy || null, title: job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent."),

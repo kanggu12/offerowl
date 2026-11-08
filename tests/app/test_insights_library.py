@@ -5,6 +5,7 @@ file the Library offers to open answering, and a path that is not one of its fil
 
     python3 -m unittest tests/app/test_insights_library.py -v
 """
+import os  # the Desktop the tests use
 import pathlib  # paths
 import sys  # the import path
 import unittest  # the runner
@@ -29,17 +30,23 @@ class TestReading(unittest.TestCase):
         self.assertEqual("offer", I.result_kind("result", "최종 합격"))
         self.assertEqual("none", I.result_kind("result", "지원 기간 끝남"))   # ended, nothing said of how
         self.assertEqual("open", I.result_kind("interview", "탈락"))   # a card still going has no end yet
+        for words in ("1차 면접 미합격", "No offer", "오퍼 없음", "합격하지 못함"):   # words that hold 합격 or offer and say the opposite
+            self.assertEqual("rejected", I.result_kind("result", words), words)
 
     def test_how_far(self):
         self.assertEqual({"submitted": True, "interview": True, "offer": False}, I.reached({"stage": "interview", "dates": {}}))
         self.assertEqual({"submitted": True, "interview": False, "offer": False}, I.reached({"stage": "result", "result": "탈락", "dates": {}}))   # a rejection answers a submission
         self.assertEqual({"submitted": False, "interview": False, "offer": False}, I.reached({"stage": "result", "result": "정리", "dates": {}}))
+        self.assertEqual({"submitted": True, "interview": True, "offer": True}, I.reached({"stage": "result", "result": "최종 합격", "dates": {}}))   # an offer went through both: the funnel never grows
 
     def test_spans(self):
         today = date(2026, 11, 9)
         self.assertEqual((date(2026, 4, 1), date(2026, 8, 1), False), I.span("26.04 ~ 26.08", today))   # a two-digit year is this century's
         self.assertEqual((date(2023, 3, 1), date(2026, 11, 1), True), I.span("2023.03 ~", today))   # open: until now
-        self.assertIsNone(I.span("3년", today))   # no month: no span to draw
+        self.assertIsNone(I.span("3년", today))   # no year: no span to draw
+        self.assertEqual((date(2016, 1, 1), date(2019, 12, 1), False), I.span("2016-2019", today))   # the second year is not a month of the first
+        self.assertEqual((date(1999, 3, 1), date(2003, 2, 1), False), I.span("99.03 ~ 03.02", today))   # a two-digit year in the future is last century's
+        self.assertEqual((date(2019, 2, 1), date(2019, 2, 1), False), I.span("2019.02", today))   # one month, never "until now" without a mark
         self.assertEqual(5, I.months(date(2026, 4, 1), date(2026, 8, 1)))   # April to August is five months, as a resume counts it
 
     def test_areas(self):
@@ -88,6 +95,13 @@ class TestInsightsAndLibrary(PanelCase):
         for r in [r for r in rows if r.get("open")][:6]:   # what it offers to open answers
             ctype, body = self.raw_get(r["open"])
             self.assertTrue(body, r["open"])
+        made = next((r for r in rows if r.get("export") and r["group"] == "source"), None)   # copying a row copies that very file
+        if made:
+            name = self.post(made["export"]["path"], made["export"]["body"])["exported"][0]
+            desk = pathlib.Path(os.environ["OFFEROWL_DESKTOP"])
+            self.assertTrue((desk / name).is_file(), name)
+            self.assertEqual(self.raw_get(made["open"])[1], (desk / name).read_bytes())   # byte for byte what the row opens
+        self.post("/api/v1/library/export", {"id": "made:nothing:ko:resume.pdf"}, expect=400)   # a row with no file is refused, never "copied"
         for r in rows:   # every action names a write route
             for k in ("export", "remove"):
                 if r.get(k):

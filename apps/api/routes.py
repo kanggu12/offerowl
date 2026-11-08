@@ -22,7 +22,7 @@ JSON = "application/json; charset=utf-8"  # most answers
 FILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/files/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|resume\.txt|deck\.pdf|cover\.pdf)$")  # an edition's files
 DECK = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/deck/(ko|en)$")  # a job's deck as it will print, for the canvas
 FIGURE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/figures/(ko|en)/(timeline|stack|logo_[A-Za-z0-9_-]{1,80})\.png$")  # a picture the printed resume carries, for the canvas
-JOBFILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/(posting|sent/[A-Za-z0-9_.-]{1,80}|kit/(?:out/)?[A-Za-z0-9_.-]{1,80})$")  # a job's posting, a copy that went out, a file of its interview kit
+JOBFILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/(posting|sent/[A-Za-z0-9_.-]{1,80}|kit/(?:out/)?[A-Za-z0-9_.%()-]{1,240})$")  # a job's posting, a copy that went out, a file of its interview kit
 SOURCE = re.compile(r"^/api/v1/materials/(m\d{1,6})$")  # a file brought in for the profile, as it came
 JOBPART = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)(?:/(fit|interview))?$")  # one job, its fit or its interview board
 MATERIAL = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/materials(?:/(m\d{1,6})(?:/(preview|pages/(\d{1,4})\.png))?)?$")  # a job's materials, one of them, its preview or a page picture of it
@@ -168,7 +168,7 @@ class Router:
             elif part.startswith("sent/"):  # only a copy the lock recorded
                 f, name = library.sent_file(a.ws, jid, part[5:]), part[5:]
             else:  # kit/<name> or kit/out/<name>
-                rest = part[4:]  # after "kit/"
+                rest = urllib.parse.unquote(part[4:])  # after "kit/": a Hangul name comes percent-encoded
                 f = library.kit_file(a.ws, jid, rest[4:], out=True) if rest.startswith("out/") else library.kit_file(a.ws, jid, rest)
                 name = rest.rsplit("/", 1)[-1]
             if not f or not f.is_file():  # not there, or not one of its files
@@ -355,6 +355,9 @@ class Router:
         if path == "/api/v1/jobs/materials/remove":  # a job's material off its list (its file stays, and undo brings it back)
             materials.remove(a.ws, a.need_job(req), str(req.get("id") or ""))  # one undo step
             return None  # the new state is the whole answer
+        if path == "/api/v1/library/export":  # one Library row's file on the Desktop, exactly that file
+            from . import library  # the Library's file rules
+            return {"exported": [library.export(a, str(req.get("id") or ""))]}  # the name written
         if path == "/api/v1/jobs/materials/export":  # a copy of a job's material on the Desktop, byte for byte
             return {"exported": materials.export(a.ws, a.need_job(req), str(req.get("id") or ""))}  # the name written, for the page's message
         if path == "/api/v1/translate":  # the English profile for English editions

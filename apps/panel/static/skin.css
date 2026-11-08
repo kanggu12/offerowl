@@ -445,7 +445,6 @@ html[data-motion="off"] .combo-list { animation: none; }
 :root { --lamp-now: var(--lamp); }
 :root[data-hour="night"] { --lamp-now: var(--lamp-night); }
 body::before { background: radial-gradient(1200px 640px at 3% -8%, var(--lamp-now), transparent 64%), var(--grain), var(--desk) !important; }
-.rhead { background: radial-gradient(560px 260px at 0% 0%, var(--lamp-now), transparent 72%), var(--card-glass); }   /* the page on the desk, under the lamp */
 ::selection { background: color-mix(in srgb, var(--eye) 42%, transparent); color: inherit; }   /* a highlighter's yellow */
 input, textarea { caret-color: var(--eye-mark); }
 /* the owl is awake while something is made: its eyes glow over the logo's own (a 28px mark: the eyes sit 10px and 19.5px in) */
@@ -528,7 +527,7 @@ html[data-motion="off"] .ins-kpi.ghost { animation: none; }
 .ins-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
 .ins-grid > .ins-tile { grid-column: span 4; }
 .ins-grid > .ins-career { grid-column: 1 / -1; }
-.ins-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ins-svg { display: block; max-width: 100%; height: auto; overflow: visible; }   /* drawn at its own width (insights.js): its words never grow with the box */
 .ins-svg text { font-family: inherit; }
 .ins-svg .grid { stroke: var(--line); stroke-width: 1; } .ins-svg .grid.v { stroke-dasharray: 2 3; }
 .ins-svg .mid { stroke: var(--line-2); stroke-dasharray: 3 3; } .ins-svg :is(.axis, .tick) { stroke: var(--line-2); }
@@ -704,43 +703,221 @@ html { background: var(--desk); }
 :root[data-theme="dark"] :is(.card, .glass, .dochead, .jobs-viz, .col, .active-card, .rhead, .ins-tile, .ins-kpi, .lib-top) {
   -webkit-backdrop-filter: blur(22px) brightness(1.06); backdrop-filter: blur(22px) brightness(1.06); }
 
-/* ================================================================ the owl at its desk (owl.js) */
-.rhead { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; }   /* the name, the numbers, the owl at its desk */
-.rhead-desk { display: grid; justify-items: center; align-content: end; gap: 4px; padding: 10px 22px 10px 8px; }
-.owl-hour { font-size: 12px; font-weight: 500; letter-spacing: .02em; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* ================================================================ the time left to the next interview, beside it on Make */
 .rhead-facts .until { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 7px; font-size: 12px; font-weight: 600; white-space: nowrap; border-radius: 2px;
   color: var(--amber); background: color-mix(in srgb, var(--amber) var(--soft), var(--surface)); vertical-align: 1px; }
-.owl-desk { display: block; overflow: visible; }
-.owl-desk.md { width: 168px; height: 100px; } .owl-desk.sm { width: 118px; height: 70px; }
-.owl-desk .od-fur, .owl-desk .od-body { fill: #2a4a78; }                          /* the logo's own owl */
-.owl-desk .od-brow { fill: none; stroke: #e9eef6; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
-.owl-desk .od-eye { fill: var(--eye); transform-box: fill-box; transform-origin: center; animation: od-blink 6.5s infinite; }
-.owl-desk .od-eye + .od-eye { animation-delay: .04s; }
-.owl-desk .od-pupils { fill: #16263e; }
-.owl-desk .od-glow { opacity: .35; transition: opacity .6s; }
-.owl-desk .od-lamp path, .owl-desk .od-mug path, .owl-desk .od-desk { fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.owl-desk .od-lamp rect, .owl-desk .od-base { fill: var(--ink-3); }
-.owl-desk .od-lamp .od-shade { fill: var(--ink-2); stroke: none; }
-.owl-desk .od-cone { opacity: .5; transition: opacity .6s; }
-.owl-desk .od-lid { fill: var(--surface-2); stroke: var(--ink-3); stroke-width: 1.4; }
-.owl-desk .od-led { fill: var(--line-2); transition: fill .3s; }
-.owl-desk .od-mug path:first-child { fill: var(--surface); }
-.owl-desk .od-paper rect { fill: var(--surface); stroke: var(--ink-3); stroke-width: 1.2; } .owl-desk .od-paper path { stroke: var(--ink-3); stroke-width: 1; stroke-linecap: round; }
-.owl-desk .od-steam path { fill: none; stroke: var(--ink-3); stroke-width: 1.2; stroke-linecap: round; opacity: 0; animation: od-steam 4s ease-in-out infinite; }
-.owl-desk .od-steam path + path { animation-delay: 1.6s; }
-:root[data-hour="night"] .owl-desk .od-cone { opacity: 1; }                       /* after dark the lamp burns brighter */
-:root[data-hour="night"] .owl-desk .od-glow { opacity: .8; }
-:root[data-working="on"] .owl-desk .od-pupils, .owl-desk.reading .od-pupils { animation: od-read 2.2s ease-in-out infinite; }   /* at work: its eyes read the screen */
-:root[data-working="on"] .owl-desk .od-eye, .owl-desk.reading .od-eye { filter: drop-shadow(0 0 2.5px rgba(242, 199, 68, .9)); }
-:root[data-working="on"] .owl-desk .od-led, .owl-desk.reading .od-led { fill: var(--eye); }
-:root[data-working="on"] .owl-desk .od-glow, .owl-desk.reading .od-glow { opacity: 1; }
-@keyframes od-blink { 0%, 92%, 100% { transform: none; } 94% { transform: scaleY(.1); } }
-@keyframes od-read { 0%, 100% { transform: translateX(-1.8px); } 50% { transform: translateX(1.8px); } }
-@keyframes od-steam { 0% { opacity: 0; transform: translateY(3px); } 35% { opacity: .55; } 100% { opacity: 0; transform: translateY(-6px); } }
-html[data-motion="off"] .owl-desk * { animation: none !important; }
-.owl-wait { display: grid; justify-items: center; gap: 8px; padding: 28px 12px 24px; }
-.owl-wait p { margin: 0; font-size: 13px; color: var(--ink-3); }
-@media (max-width: 900px) {
-  .rhead { grid-template-columns: minmax(0, 1fr); }
-  .rhead-desk { display: none; }                                                    /* a phone keeps the head to the name and the numbers */
+
+/* ================================================================ the lamp in every box, the logo's colours on the keys
+   Every box is a pane of glass under the same desk lamp: its light falls from the box's top left corner and fades
+   across it, its rim is lit warm on the top and left, its shadow falls right and down. Brighter after dark (core.js sets
+   data-hour). Colour comes from the logo alone: the owl's blue on the main key by day, the owl's white brows with its
+   blue on the main key in the dark theme, and the yellow of its eyes only where the keyboard is and on the view in use. */
+:root, :root[data-theme="light"] {
+  --lamp-box: rgba(255, 190, 110, .075); --lamp-box-night: rgba(255, 184, 100, .12);
+  --card-lit: inset 1px 1px 0 rgba(255, 246, 232, .95), inset -1px -1px 0 rgba(29, 28, 29, .06);
+  --primary: #2a4a78; --primary-ink: #ffffff; --focus: #2a4a78;                    /* the owl's blue */
+  --owl-eye-ink: #8a6400;                                                           /* the eyes' yellow, dark enough to read on white */
+}
+:root[data-theme="dark"] {
+  --lamp-box: rgba(255, 176, 86, .055); --lamp-box-night: rgba(255, 172, 80, .09);
+  --card-lit: inset 1px 1px 0 rgba(255, 220, 170, .12), inset -1px -1px 0 rgba(0, 0, 0, .35);
+  --primary: #e9eef6; --primary-ink: #16263e; --focus: #f2c744;                     /* the owl's brows and its blue; the eyes where the keyboard is */
+  --owl-eye-ink: #f2c744;
+}
+:root { --lamp-box-now: var(--lamp-box); }
+:root[data-hour="night"] { --lamp-box-now: var(--lamp-box-night); }
+.card, .glass, .dochead, .jobs-viz, .col, .active-card, .rhead, .ins-tile, .ins-kpi, .lib-top {
+  background: radial-gradient(140% 120% at 0% 0%, var(--lamp-box-now), transparent 55%), var(--card-glass); }
+.views button[aria-current="page"] svg { color: var(--owl-eye-ink); }               /* the view in use: its mark lit */
+
+/* ================================================================ badges, calm: a neutral chip with a rim, its meaning on its dot
+   A column of coloured words pulls the eye to one side of a screen, and a fill of a tenth of a colour barely shows on
+   the surface (measured 1.02:1). So a badge is a neutral chip with a hairline rim, its words in the secondary ink, and
+   its meaning on its dot: the stage's colour; met, in part or not met as the figures draw them. A company's mark is
+   neutral too, its stage being on its badge. Colour stays whole on the keys, the figures, and the one chip that asks
+   for attention, the time left to an interview. The big counts of the evidence's way are ink; their bars keep colour. */
+:root, :root[data-theme] { --badge-bg: color-mix(in srgb, var(--ink) 5%, var(--surface)); --badge-rim: color-mix(in srgb, var(--ink) 12%, transparent); }
+:root, :root[data-theme="light"] { --met-none: #c0504a; }                           /* not met, a calmer red (validate_palette.js passes) */
+:root[data-theme="dark"] { --met-none: #d0635b; }
+.st-tag, .stage-chip, :root[data-theme] .st-tag, :root[data-theme] .stage-chip { color: var(--ink-2); background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); }
+.st-tag::before, .stage-chip::before { width: 7px; height: 7px; }
+.pill.rate { color: var(--ink-2); background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); font-weight: 500; }
+:is(.pill, .lit).rate::before { box-shadow: none; }
+:is(.pill, .lit).rate.strong::before { --lamp: var(--met-strong); background: var(--met-strong); }
+:is(.pill, .lit).rate.weak::before { --lamp: var(--ink-3); background: var(--met-weak); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); }
+:is(.pill, .lit).rate.none::before { --lamp: var(--met-none); background: var(--met-none); }
+.mono, .mono[data-stage], .mono[data-stage="result"] { color: var(--ink-2); background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); }
+.mono.sm { font-size: 11px; }
+.ps-n { color: var(--ink); }
+.ar-bar i, .rd-seg i { min-width: 2px; } .ar-track { height: 10px; }
+.jobrow[data-stage="result"] .mono { font-size: 11px; }
+.chip.count, .seg button .chip.count, :root[data-theme] .chip.count { background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); color: var(--ink-2); }
+
+/* ================================================================ the desk mat under the glass
+   Glass reads only over something: a desk mat's grid of 48 px, sharp in the gaps and blurred under each card, the
+   lamp's warmth spreading from the top left and the desk falling into shade toward the bottom right. The cards are
+   thinner glass so the grid and the light show through them. */
+:root, :root[data-theme="light"] { --mat-line: rgba(29, 28, 29, .07); --lamp-wide: rgba(255, 184, 96, .2); --shade: rgba(40, 30, 20, .07); --card-glass: rgba(255, 255, 255, .58); }
+:root[data-theme="dark"] { --mat-line: rgba(255, 255, 255, .055); --lamp-wide: rgba(255, 170, 80, .14); --shade: rgba(0, 0, 0, .4); --card-glass: rgba(29, 30, 33, .55); }
+body::before { background: radial-gradient(1500px 1000px at 0% -10%, var(--lamp-wide), transparent 62%), radial-gradient(1400px 900px at 110% 120%, var(--shade), transparent 60%),
+  var(--grain), linear-gradient(180deg, var(--desk-top) 0, var(--desk) 42%, var(--desk-low) 100%) !important; }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--mat-line) 1px, transparent 1px), linear-gradient(90deg, var(--mat-line) 1px, transparent 1px); background-size: 48px 48px; background-position: -1px -1px;
+  -webkit-mask-image: linear-gradient(160deg, #000 0, rgba(0, 0, 0, .6) 55%, rgba(0, 0, 0, .25) 100%); mask-image: linear-gradient(160deg, #000 0, rgba(0, 0, 0, .6) 55%, rgba(0, 0, 0, .25) 100%); }
+.card, .glass, .dochead, .jobs-viz, .col, .active-card, .rhead, .ins-tile, .ins-kpi, .lib-top, :root[data-theme="dark"] :is(.card, .glass, .dochead, .jobs-viz, .col, .active-card, .rhead, .ins-tile, .ins-kpi, .lib-top) {
+  -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3); }
+
+/* ================================================================ each box after its own kind
+   An application's card carries its way as four steps across it (passed, now, still ahead) with the stage's name and
+   day at the end, and its fit across from its name: nothing heavy sits in one corner. The persona is an ID card. */
+.active-card { --sc: var(--stage-preparing); gap: 8px; }
+.active-card[data-stage="submitted"] { --sc: var(--stage-submitted); } .active-card[data-stage="interview"] { --sc: var(--stage-interview); }
+.active-card .ac-track { margin-top: auto; }                                        /* the way, then the keys, at the card's foot */
+.active-card .ac-keys { align-items: center; min-height: 32px; margin-top: 0; padding-top: 0; }   /* one height with or without a fit beside the keys */
+.ac-fit { display: grid; justify-items: end; gap: 3px; margin-left: auto; line-height: 1; }
+.ac-fit b { font-size: 17px; font-weight: 650; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ac-fit small { font-size: 11px; color: var(--ink-3); }
+.ac-track { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.ac-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.ac-steps i { height: 4px; background: var(--line-2); }
+.ac-steps i.done { background: color-mix(in srgb, var(--sc) 45%, var(--line-2)); }
+.ac-steps i.now { background: var(--sc); }
+.ac-stage { display: inline-flex; align-items: baseline; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.ac-stage small { font-size: 11px; font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pa-who { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.pa-who > div { display: grid; gap: 3px; min-width: 0; }
+.pa-who b { font-size: 18px; font-weight: 650; letter-spacing: -.02em; color: var(--ink); }
+.pa-who span { font-size: 11px; font-weight: 500; letter-spacing: .04em; color: var(--ink-3); overflow-wrap: anywhere; }
+.pa-photo { width: 48px; height: 60px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px var(--badge-rim); }
+.ins-kpi-t { flex: 1; }
+.ins-mini { position: relative; display: flex; gap: 2px; width: 100%; height: 4px; margin-top: 5px; }   /* a number's parts, thin, under it */
+.ins-mini i { flex-basis: 0; min-width: 2px; background: var(--c); transform-origin: left; }
+.ins-mini.scale { display: block; background: var(--well); }
+.ins-mini.scale i { position: absolute; inset: 0 auto 0 0; }
+.ins-mini.scale b { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--met-strong); }   /* the best posting's fit */
+
+/* ================================================================ one look for badges, notes and keys in every view
+   Every status pill is the calm badge too; a kind of file is told by its icon and its words, not by a column of one
+   colour; the agent's orange is an orange, not a red; a card's mark keeps to its top line however long the role. */
+.pill, :root[data-theme] .pill { color: var(--ink-2); background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); font-weight: 500; }
+.lib-ic, :root[data-theme] .lib-ic { color: var(--ink-2); background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); }
+:root, :root[data-theme="light"] { --orange: #b9460c; }
+.active-card .ac-name { align-items: flex-start; }
+
+/* ================================================================ notes on a board: the applications as sticky notes
+   An application in progress is a note stuck on the board: square, opaque paper in a pale tint of its stage (a pale
+   yellow while it is being prepared, a pale blue once submitted, a pale peach at the interview, grey once ended), no
+   rim, lifted at its foot as a sticky note is. The notes sit on a board of their own (Make's "Applications in progress",
+   the Board's columns), so they read as one group. */
+:root, :root[data-theme="light"] {
+  --note-preparing: #fbf3cf; --note-submitted: #e5eef9; --note-interview: #fbe7d3; --note-result: #ececeb;
+  --note-shadow: 0 1px 1px rgba(60, 50, 30, .08), 0 9px 12px -9px rgba(60, 45, 20, .32);
+  --note-key: rgba(255, 255, 255, .62); --note-key-rim: rgba(29, 28, 29, .12);
+  --board: rgba(29, 28, 29, .028); --board-rim: rgba(29, 28, 29, .07);
+}
+:root[data-theme="dark"] {
+  --note-preparing: #34322a; --note-submitted: #272b31; --note-interview: #362d26; --note-result: #29292b;
+  --note-shadow: 0 1px 1px rgba(0, 0, 0, .4), 0 10px 14px -9px rgba(0, 0, 0, .7);
+  --note-key: rgba(255, 255, 255, .06); --note-key-rim: rgba(255, 255, 255, .1);
+  --board: rgba(255, 255, 255, .022); --board-rim: rgba(255, 255, 255, .06);
+}
+:where(.active-card, .tcard) { --note: var(--note-preparing); }                    /* a note's paper: its stage's below decides */
+.active-card, .tcard, :root[data-theme] .active-card, :root[data-theme] .tcard {
+  background: linear-gradient(180deg, var(--note) 0, var(--note) 86%, color-mix(in srgb, var(--note) 94%, #000) 100%);
+  border: 0; border-radius: 1px; box-shadow: var(--note-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:is(.active-card, .tcard)[data-stage="submitted"] { --note: var(--note-submitted); }
+:is(.active-card, .tcard)[data-stage="interview"] { --note: var(--note-interview); }
+:is(.active-card, .tcard)[data-stage="result"] { --note: var(--note-result); }
+:is(.active-card, .tcard) :is(.btn, .mono) { background: var(--note-key); box-shadow: inset 0 0 0 1px var(--note-key-rim); border-color: transparent; }
+:is(.active-card, .tcard) .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--note-key) 60%, #fff); }
+.active-row { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); }
+.active { padding: 14px 16px 16px; background: var(--board); box-shadow: inset 0 0 0 1px var(--board-rim); border-radius: 2px; }   /* the board the notes are stuck on */
+.active .active-h { margin: 0 0 12px; }
+.col.glass, :root[data-theme] .col.glass { background: var(--board); box-shadow: inset 0 0 0 1px var(--board-rim); border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (max-width: 1100px) { .active-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .active-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .active-card { padding: 10px; } .active-card .ac-role { display: none; } }
+
+/* ================================================================ each part in its own area: a head, then what belongs to it
+   Words that only follow one another lose where one part ends. So each part of a view sits in an area of its own: a
+   faint panel with a hairline rim, its head on top. Make's three steps, the fit's groups of lines, the interview's
+   columns, the timeline's days. */
+.flow-col { padding: 14px 16px 16px; background: var(--board); box-shadow: inset 0 0 0 1px var(--board-rim); border-radius: 2px; }
+.flow-col::before { display: none; }
+.fl-group { padding: 10px 12px 6px; background: var(--board); box-shadow: inset 0 0 0 1px var(--board-rim); border-radius: 2px; }
+.fl-group + .fl-group { margin-top: 10px; }
+.fl-sec { margin: 0 0 4px; }
+.qboard { align-items: stretch; }                                                   /* a row of columns, one height */
+.qcol.glass { display: flex; flex-direction: column; }
+.tl.day { padding: 10px 12px; border-radius: 2px; }
+.tl.day:nth-child(odd) { background: var(--board); }
+.tl i { align-self: start; margin-top: 4px; }                                      /* the day's dot on its first line */
+.tl-ev { text-align: left; }
+
+/* ================================================================ one look for badges, notes and keys, part two */
+.band.info, .band.ai, .band.ok, :root[data-theme] :is(.band.info, .band.ai, .band.ok) { background: var(--board); border-color: var(--board-rim); }   /* a note, never a coloured panel */
+.chip.ok, .chip.bad, .chip.warn, .chip.pc, .chip.ai, :root[data-theme] :is(.chip.ok, .chip.bad, .chip.warn, .chip.pc, .chip.ai) {
+  color: var(--ink-2); background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); }
+.combo.fk .combo-btn { height: var(--ctl-h); }                                      /* a list beside a search field, the same height */
+.jobrow .fitcount { align-self: start; }
+.jl-sep { display: flex; align-items: center; gap: 8px; padding: 12px 10px 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.menu hr { border-top-color: var(--line); }
+.lib-keys .btn.danger, .factlist .acts .btn.danger, .btn.icon.danger { border-color: var(--line); }
+.fit-viz { display: block; }
+.rhead-facts .until { margin-left: 0; }
+.rhead-facts > span:has(.until) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.rhead-facts > b { align-self: start; padding-top: 2px; }
+.vb-key.zero i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); }   /* a part of nothing: an empty ring in its colour */
+@media (max-width: 859px) {
+  .jobsplit { grid-template-columns: minmax(0, 1fr); }
+  .viewhead .seg.modes { flex: 1 1 100%; } .viewhead .seg.modes button { flex: 1 1 0; justify-content: center; }
+  .fact:not(.open) > .fact-row::after { content: "›"; align-self: center; padding-left: 8px; color: var(--ink-3); font-size: 18px; line-height: 1; }   /* the row opens: its keys are inside */
+}
+.fact-row .kind, :root[data-theme] .fact-row .kind { color: var(--ink-2); background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); }   /* the kind of a fact: words on a calm chip, no column of colour */
+.fact-row .kind::before { content: ""; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--k, var(--ink-3)); flex: none; }   /* its kind's colour, as the kinds' bar draws it */
+.fact-row .kind[data-kind="competency"] { --k: var(--teal); }
+
+/* ================================================================ shapes after their kind: a note, a ribbon, a folder, a badge
+   Each kind of box has a shape of its own, kept small. A sticky note lifts at its two bottom corners, so its shadow
+   curls under them. The evidence's way is a ribbon of four arrows pointing on. The Library's head is a folder with its
+   tab. The persona is a badge with the slot its lanyard goes through. */
+.active-row, .col { position: relative; z-index: 0; }                               /* the notes' own layer: their curled shadows lie under them, over the board */
+.active-card, .tcard { position: relative; }
+.active-card, .tcard, :root[data-theme] .active-card, :root[data-theme] .tcard { box-shadow: 0 1px 1px rgba(60, 50, 30, .1); }
+:root[data-theme="dark"] :is(.active-card, .tcard) { box-shadow: 0 1px 1px rgba(0, 0, 0, .45); }
+:is(.active-card, .tcard)::before, :is(.active-card, .tcard)::after {               /* the two bottom corners, lifted off the board */
+  content: ""; position: absolute; z-index: -1; bottom: 9px; width: 44%; height: 16%; max-height: 34px; pointer-events: none;
+  box-shadow: 0 12px 9px rgba(60, 42, 15, .26); }
+:is(.active-card, .tcard)::before { left: 7px; transform: rotate(-3.2deg); }
+:is(.active-card, .tcard)::after { right: 7px; transform: rotate(3.2deg); }
+:root[data-theme="dark"] :is(.active-card, .tcard)::before, :root[data-theme="dark"] :is(.active-card, .tcard)::after { box-shadow: 0 12px 10px rgba(0, 0, 0, .65); }
+.tcard.lifted::before, .tcard.lifted::after { display: none; }
+
+.card.chain.pipe { gap: 6px; padding: 6px; background: transparent; box-shadow: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pipe-step, :root[data-theme] .pipe-step { --tip: 14px; padding: 12px calc(18px + var(--tip)) 14px calc(16px + var(--tip)); border: 0;
+  background: radial-gradient(140% 120% at 0% 0%, var(--lamp-box-now), transparent 55%), var(--card-glass); -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3);
+  clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%, var(--tip) 50%); }   /* an arrow: notched behind, pointing on */
+.pipe-step:first-child { padding-left: 16px; clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%); }
+.pipe-step:last-child { padding-right: 16px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, var(--tip) 50%); }
+.pipe-step + .pipe-step { border-left: 0; margin-left: calc(-1 * var(--tip) + 2px); }
+.pipe-step + .pipe-step::before { display: none; }
+.pipe-step:hover { background: radial-gradient(140% 120% at 0% 0%, var(--lamp-box-now), transparent 55%), color-mix(in srgb, var(--sc) 6%, var(--card-glass)); }
+@media (max-width: 900px) { .pipe-step, .pipe-step:first-child, .pipe-step:last-child { clip-path: none; padding: 12px 16px 14px; margin-left: 0; } .card.chain.pipe { gap: 8px; } }
+
+.lib-top { position: relative; margin-top: 14px; }                                  /* a folder: its tab on top */
+.lib-top::before { content: ""; position: absolute; left: -1px; top: -14px; width: 132px; height: 14px; background: inherit; border: 1px solid var(--card-rim); border-bottom: 0;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%); -webkit-backdrop-filter: inherit; backdrop-filter: inherit; }
+
+.ins-persona { position: relative; }
+.ins-persona::before { content: ""; position: absolute; top: 9px; left: 50%; width: 42px; height: 7px; margin-left: -21px; border-radius: 2px;   /* the badge's slot for its lanyard */
+  background: var(--desk); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .28), 0 1px 0 rgba(255, 255, 255, .6); }
+:root[data-theme="dark"] .ins-persona::before { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .7), 0 1px 0 rgba(255, 255, 255, .06); }
+@media (max-width: 720px) { .ins-persona::before { display: none; } }
+
+/* ================================================================ a phone keeps to one screen's width and a short scroll */
+@media (max-width: 720px) {
+  .board { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 86%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: 6px; }   /* the board's columns side by side, one at a time */
+  .board > .col { scroll-snap-align: start; }
+  .tabs.jtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }      /* an application's tabs on one line that slides */
+  .tabs.jtabs::-webkit-scrollbar { display: none; }
+  .tabs.jtabs [role="tab"] { flex: none; }
 }
