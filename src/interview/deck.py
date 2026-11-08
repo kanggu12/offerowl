@@ -134,6 +134,29 @@ def pick(rows, scenes, kinds=None, ids=None, n=None):
     return chosen
 
 
+TIED_KINDS = ("opening", "behavioral", "company", "closing")  # the questions a file-order deck names under a script
+
+
+def file_order(rows, scenes):
+    """[[part, [rows], scene id]] for a kit written for one call: every question script once, in the file's own order,
+    under its file's heading; the questions the map ties to a script follow its own first question."""
+    tied = {}  # scene id -> the map's questions that lead to it
+    for r in rows:  # every question of the map
+        sid = (kind_of(r) == "closing" and closing_scene(scenes)) or best(r, scenes)  # the script that answers it
+        score = dict((c[0], c[1]) for c in r.get("covered_by") or []).get(sid, 0)  # how well the map thinks it answers
+        if sid and kind_of(r) in TIED_KINDS and score >= 0.75 and len(tied.get(sid, [])) < 4:  # a sure match among the common questions, a few
+            tied.setdefault(sid, []).append(r)  # named under it
+    chosen = []  # the pages
+    for sid, (it, pairs, _) in scenes.items():  # in file order
+        if it.get("role") != "scenes":  # deep dives, terms and references are looked up, not rehearsed
+            continue
+        first = next((en for who, en, _ in pairs if who == "면접관"), "")  # the script's own question
+        own = {"text": re.sub(r"\*\*|==", "", first) or it.get("ten") or it.get("tko") or sid}  # as the writer put it
+        part = re.sub(r"^[A-Z]{1,2}\.\s*", "", it.get("cat") or "")  # the file's heading, without its letter
+        chosen.append([part, [own] + tied.get(sid, []), sid])  # the script and what else it answers
+    return chosen
+
+
 def is_english(scenes):
     """True when the scripts are spoken in English: their lines carry a translation."""
     return any(tr for _, pairs, _ in scenes.values() for _, _, tr in pairs)  # any translated line
@@ -215,7 +238,7 @@ code { font: 500 .92em/1 "JetBrains Mono", Consolas, monospace; }
 .note.memo, .note.also { break-inside: avoid; }   /* a short note is never cut between two columns; the translation may be */
 .stall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3mm 9mm; }
 .stall div { break-inside: avoid; border-top: 1px solid var(--rule); padding-top: 2mm; }
-.stall p { margin: 0; } .stall span { display: block; margin-top: 1mm; font-size: 9pt; color: var(--off); }
+.stall p { margin: 0; } .stall div > span { display: block; margin-top: 1mm; font-size: 9pt; color: var(--off); }
 .empty { max-width: 297mm; margin: 40px auto; color: var(--off); }
 @page { size: 297mm 167.06mm; margin: 9mm 11mm; }
 @page cover { margin: 0; }
@@ -315,7 +338,8 @@ def page(job, kinds=None, ids=None, n=None, lang=None, fonts="/fonts"):
     rows = rows_of(job)  # the question map
     want_kinds = {k.strip() for k in kinds.split(",") if k.strip()} if kinds else None  # parts asked for
     want_ids = {i.strip() for i in ids.split(",") if i.strip()} if ids else None  # scripts asked for
-    pages = pick(rows, scenes, want_kinds, want_ids, n)  # what the deck prints
+    in_file_order = (job.kit.get("deck") or {}).get("order") == "file" and not want_kinds and not want_ids  # kit.json "deck": {"order": "file"}
+    pages = file_order(rows, scenes) if in_file_order else pick(rows, scenes, want_kinds, want_ids, n)  # what the deck prints
     english = is_english(scenes)  # spoken in English
     st = record(job)  # the application's record
     co = job.kit.get("company") or {}  # the kit's company name

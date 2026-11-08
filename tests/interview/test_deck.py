@@ -87,5 +87,20 @@ class DeckTest(unittest.TestCase):
         self.assertEqual("K6", deck.closing_scene(scenes))  # your questions at the end
         self.assertIsNone(deck.best({"covered_by": []}, scenes))  # no script yet
 
+    def test_a_kit_can_ask_for_its_own_order(self):
+        """"deck": {"order": "file"} prints every question script once, in the file's order, under its heading."""
+        self.job.kit["deck"] = {"order": "file"}  # as kit.json would set it
+        text = deck.page(self.job, lang="ko")  # the deck
+        ids = re.findall(r'<section class="scene" data-id="([^"]+)"', text)  # printed, in order
+        want = [sid for sid, (it, _, _) in deck.scenes_of(self.job).items() if it.get("role") == "scenes"]  # every question script, in file order
+        self.assertEqual(want, ids)  # all of them, each once, as written
+        self.assertNotIn('<div class="part"></div>', text)  # each under its file heading
+
+    def test_breath_marks_stay_inline_on_the_last_page(self):
+        """The use under each line is a block; the breath marks inside the line are not."""
+        self.assertIn(".stall div > span { display: block", self.html)  # only the use label
+        self.assertNotIn(".stall span { display: block", self.html)  # never the faint slash
+
+
 if __name__ == "__main__":  # the file can also run on its own
     unittest.main()

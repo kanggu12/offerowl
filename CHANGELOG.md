@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+### Added
+
+- Interview deck: a kit can set `"deck": {"order": "file"}` to print every question script in the file's own order,
+  for a short call prepared by hand, where the question map would leave scripts out.
+
+### Fixed
+
+- Interview deck: the last page's breath marks no longer break each line apart.
+
 ## [0.3.0] - 2026-11-08
 
 ### Added

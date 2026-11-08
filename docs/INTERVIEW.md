@@ -235,6 +235,11 @@ Scripts run on from one page to the next, so no page ends half empty. `?kinds=po
 `?lang=ko` the deck's own words; the panel's Interview tab opens it in the panel's language. The browser's print dialog
 saves it as a PDF; `deck --pdf` writes `deck.pdf` with Playwright.
 
+A kit written by hand for one call, with every script in the order you expect it, can set `"deck": {"order": "file"}`
+in kit.json. The deck then prints every question script once, in the file's order, under its file heading, with up to
+four common questions the map surely ties to it; deep dives, terms and references stay out. `?kinds` and `?ids` still
+pick from the map as above.
+
 ## Checks
 
 `check` reads every scene (an item with 면접관, 나 or 해석 lines) and reports, per scene:
