@@ -5,6 +5,42 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+### Added
+
+- **The interview deck:** one printable deck per application on 16:9 pages, from the kit's question map and scripts. The
+  cover names the company and the role; the posting comes line by line with the script that answers each line and how
+  well; then the likeliest questions in the order an interview runs (the opening, the introduction and the questions
+  about you, why this company, the posting, the resume, the portfolio, situations, technical questions, your questions
+  at the end), one script each: the question as asked, the dialogue with the interviewer's lines grey and yours at full
+  size with stress, the highlighter and breaths, the translation as one note after the dialogue, the follow-ups written
+  under the script and the other questions it answers. An English deck ends with the lines that ask again and buy time.
+  The Interview tab's "Interview deck to print" opens it; `src/interview/cli.py deck --pdf` writes the PDF.
+
+### Changed
+
+- **The panel's look is its own:** the desk is gray, a little lighter at the top (the dot grid and the light pool are
+  gone); cards inside a page are opaque paper with a one-pixel edge, a little off the desk, their titles ruled under as
+  the resume's section titles; glass stays on what floats over the page. Make's chain is a groove with a lit node per
+  step in its colour, a ring until the step holds something, in a panel pressed into the desk instead of a box with four
+  bars. No icons before card titles and no sparkle anywhere; the gray tiles before the first run, the columns' number
+  dots and the agent card's bars are gone; the highlighter marks evidence only (the fit score is plain ink); a view fades
+  in once instead of its cards rising one by one; words are joined by commas, not middle dots. The README's pictures
+  follow, their labels in plain bold.
+- **The panel's Korean** reads as written in Korean: 157 lines rewritten where they were translated word for word,
+  coined, colloquial or mixed in tone (적합도 for the fit, 예상 질문 for the question map, 범용판, 영문판 and
+  자기소개서 throughout, Word, PowerPoint, Markdown and Python in their own letters); a file name is never followed by a
+  wrong particle.
+- **Script cards:** the dialogue comes first and its translation follows as one note, as the search view shows it,
+  instead of a Korean line under every English one.
+
+### Fixed
+
+- A submitted application could not get its interview scripts written, though the interview comes after the
+  application is sent: the scripts go to the kit's own folder and the submitted copies stay as they went.
+- An edition the person wrote or brought in gave the interview kit no resume lines, so the map asked nothing about the
+  resume: the kit reads the lines its PDF printed, without the name, the headings or the contact lines.
+- The panel's Korean wrote the product's name as 오퍼아울 in two places; it is Offerowl, as everywhere else.
+
 ## [0.2.1] - 2026-11-08
 
 ### Fixed

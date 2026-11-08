@@ -119,6 +119,13 @@ def cmd_cue(a):  # the cue subcommand
     return cue.main(job, ids=a.ids, sections=a.sec, roles=a.roles, out=a.out, pdf=a.pdf)  # a file to print, and a PDF when asked
 
 
+def cmd_deck(a):  # the deck subcommand
+    """The printable interview deck."""
+    from interview import deck  # the deck
+    job = open_job(a)  # the job, with the message language set
+    return deck.main(job, kinds=a.kinds, ids=a.ids, n=a.n, out=a.out, pdf=a.pdf, lang=a.lang)  # a file to print, and a PDF when asked
+
+
 def utf8_stdio() -> None:
     """Print UTF-8 whatever the console's code page: the kit's lines hold Korean, which a Windows pipe or a redirected file in
     cp1252 would refuse at the first Hangul letter."""
@@ -219,6 +226,15 @@ def main(argv=None):  # the entry point, also called by the tests
     p.add_argument("--roles", default="scenes", help="which kinds of item get cards (scenes, deep, terms; default scenes)")  # deep dives and terms on request
     p.add_argument("--pdf", action="store_true", help="also print the page to PDF (Playwright)")  # a file to send to a printer
     p.set_defaults(fn=cmd_cue)  # main runs cmd_cue for this command
+
+    p = sub.add_parser("deck", help="the printable interview deck (16:9 pages)")  # the posting's lines, then one script per question
+    job_args(p)  # the shared job options
+    p.add_argument("--kinds", help="only these parts, comma-separated (opening, behavioral, company, posting, resume, portfolio, scenario, technical, closing)")
+    p.add_argument("--ids", help="only these scripts, comma-separated")  # the scripts to print
+    p.add_argument("--n", type=int, help="scripts per part (default: a few of each, the likeliest first)")  # a longer or shorter deck
+    p.add_argument("--lang", choices=("ko", "en"), help="the deck's own words (default: the kit's)")  # the labels, not the scripts
+    p.add_argument("--pdf", action="store_true", help="also print the page to PDF (Playwright)")  # a file to send or print
+    p.set_defaults(fn=cmd_deck)  # main runs cmd_deck for this command
 
     a = ap.parse_args(argv)  # argv lets the tests call main without a shell
     return a.fn(a)  # run the chosen command; its return value is the exit code

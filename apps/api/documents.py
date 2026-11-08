@@ -185,7 +185,30 @@ def resume_text(tasks, lang: str = "ko", job: str | None = None) -> str:
             t = (m["sentences"].get(sid) or {}).get("text", "").replace("==", "")  # its words without marks
             if t:  # only real text
                 lines.append("- " + t)  # a list item: the question map reads list items
+    if not lines and job:  # an edition printed as written (the person's own) has no sentences of ours: the words its PDF printed
+        lines = printed_lines(tasks, job, lang)
     return "\n".join(lines) + "\n"  # one text
+
+
+CONTACT = re.compile(r"@|https?://|www\.|\||(?:^|\s)\+?\d{2,4}[- ]\d{3,4}[- ]\d{4}")  # an email, a link, a row of contacts, a phone number
+
+
+def printed_lines(tasks, job: str, lang: str) -> list[str]:
+    """The claims of a typeset resume, from the text its build printed (resume.txt beside its PDF), the kit's language first:
+    lines long enough to be a claim, without the name, the headings and the contact lines."""
+    for lg in (lang, "en" if lang == "ko" else "ko"):  # the language asked for, else the other one the edition has
+        f = tasks.build_dir(job, lg) / "resume.txt"  # what the PDF printed
+        if not f.is_file():  # not made in this language
+            continue
+        out = []  # its claims
+        for raw in f.read_text(encoding="utf-8").splitlines():  # one printed line each
+            t = raw.strip().lstrip("-•·* ").strip()  # without a list mark
+            caps = bool(re.search(r"[A-Za-z]", t)) and not re.search(r"[a-z]", t)  # a title in capitals, such as a role line
+            if len(t) >= 25 and not caps and not CONTACT.search(t):  # a sentence, not a heading, a name or a contact
+                out.append("- " + t)  # a list item, as the sentences above are
+        if out:  # this language had some
+            return out
+    return []
 
 
 def cover(tasks, job: str, lang: str = "ko") -> dict:

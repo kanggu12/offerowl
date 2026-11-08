@@ -69,7 +69,8 @@ def board(tasks, job_id: str, lang: str = "ko") -> dict:
     up = health(url) if ready and (tasks.interview_srv is not None or tasks.interview_up()) else None
     base = {"search": {"up": bool(up), "url": url},  # the search view
             "practice": {"available": (KIT / "practice.py").is_file(), "url": url + "#practice"},  # practice opens directly at #practice
-            "cue": {"available": (KIT / "cue.py").is_file(), "url": url + "cue"}}  # the printable cue cards
+            "cue": {"available": (KIT / "cue.py").is_file(), "url": url + "cue"},  # the printable cue cards
+            "deck": {"available": (KIT / "deck.py").is_file(), "url": url + "deck"}}  # the printable interview deck
     if not ready:  # no kit yet
         return {"ready": False, "categories": [], "scripts": [], "counts": {"questions": 0, "scripts": 0, "uncovered": 0}, **base}  # the page offers to make it
     from interview import corpus  # the scene files

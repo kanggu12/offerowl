@@ -115,7 +115,7 @@ MSG = {
                            "  입력이 그대로면 건너뛴다."),
         "need_docker": "Docker를 찾지 못했다. 조판은 컨테이너에서 돈다. Docker를 설치한 뒤 다시 하거나, OFFEROWL_RENDERER=html을 설정해 Chrome이나 Edge로 조판한다.",
         "need_html": "브라우저 조판(OFFEROWL_RENDERER=html)에 필요한 것이 이 PC에 없다: {what}",
-        "container_on_windows": "컨테이너 조판은 셸 스크립트 render/run.sh로 시작하는데, Windows는 그것을 실행하지 못한다. OFFEROWL_RENDERER를 비우거나 html로 두어 Chrome이나 Edge로 조판하거나, WSL 안에서 오퍼아울을 실행한다.",
+        "container_on_windows": "컨테이너 조판은 셸 스크립트 render/run.sh로 시작하는데, Windows는 그것을 실행하지 못한다. OFFEROWL_RENDERER를 비우거나 html로 두어 Chrome이나 Edge로 조판하거나, WSL 안에서 Offerowl을 실행한다.",
         "part_browser": "Chrome 또는 Edge",
         "part_node": "Node.js(자바스크립트 실행기)",
         "part_pillow": "Python용 Pillow",

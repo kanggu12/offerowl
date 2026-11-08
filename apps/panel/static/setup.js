@@ -70,7 +70,7 @@ function setupAgent() {                                                         
     setupCard(name, lamp, words, who, note ? h("p", { class: "setup-note", text: note }) : null, key ? h("div", { class: "setup-act" }, key) : null),   // what it is, then what fixes it
     h("label", { class: "field" }, h("span", { text: t("AI agent") }),
       h("select", { "data-key": "s-backend", onchange: (e) => act("/api/v1/settings", { backend: e.target.value }) },
-        options.map(([k, w]) => h("option", { value: k, selected: (s.backend || "auto") === k || null, text: t(w) + (found.includes(k) ? " · " + t("on this PC") : "") })))),
+        options.map(([k, w]) => h("option", { value: k, selected: (s.backend || "auto") === k || null, text: t(w) + (found.includes(k) ? ", " + t("on this PC") : "") })))),
     s.backend === "openai-compat" ? h("div", { class: "setup-pair" },
       h("label", { class: "field" }, h("span", { text: t("Local server address") }), h("input", { "data-key": "s-url", value: s.llm_url || "", placeholder: "http://127.0.0.1:11434", onchange: (e) => act("/api/v1/settings", { llm_url: e.target.value }) })),
       h("label", { class: "field" }, h("span", { text: t("Model name") }), h("input", { "data-key": "s-model", value: s.llm_model || "", onchange: (e) => act("/api/v1/settings", { llm_model: e.target.value }) }))) : null,

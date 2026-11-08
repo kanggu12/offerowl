@@ -128,7 +128,7 @@ function viewMake(host) {                                                       
       h("div", { class: "flow-cards" }, done, runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null))));
 }
 function editionsMade() {                                                           // every edition with PDFs: the jobs, the named editions and the general one
-  const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [j.company, j.role].filter(Boolean).join(" · ") || j.id, builds: j.builds })),
+  const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [j.company, j.role].filter(Boolean).join(", ") || j.id, builds: j.builds })),
     ...(S.editions || []).map((e) => ({ id: e.id, name: e.name, builds: e.builds })),
     ...(S.general ? [{ id: GENERAL, name: t("General edition"), builds: S.general.builds }] : [])];
   return all.flatMap((e) => Object.entries(e.builds || {}).map(([lang, b]) => ({ ...e, lang, at: b.at || "",   // one row per language made
@@ -151,10 +151,10 @@ function chainCard() {                                                          
   const jid = bandEdition(), m = bandModel(jid), c = (m && m.counts) || {};         // the sentences of the edition the result is about
   const docs = editionsMade().reduce((n, x) => n + x.n, 0);                         // the PDFs made so far
   const open = () => { const want = jid || GENERAL; if (S.job !== want) { S.job = want; act("/api/v1/jobs/select", { job: want }); } go("documents"); };   // that edition, on its canvas, drawn at once
-  const step = (kind, n, label, line, where, bad) => h("button", { class: "chain-step", "data-kind": kind, type: "button", onclick: () => (typeof where === "function" ? where() : go(where)) },   // kind: its meaning colour (app.css)
-    h("b", { class: "chain-n", text: String(n) }), h("span", { class: "chain-label", text: label }),
+  const step = (kind, n, label, line, where, bad) => h("button", { class: "chain-step" + (n > 0 ? " has" : ""), "data-kind": kind, type: "button", onclick: () => (typeof where === "function" ? where() : go(where)) },   // kind: its meaning colour (app.css); has: its node is filled
+    h("span", { class: "chain-fig" }, h("b", { class: "chain-n", text: String(n) }), h("span", { class: "chain-label", text: label })),
     line ? h("span", { class: "chain-line" + (bad ? " bad" : ""), text: line }) : null);   // a line only for what needs a look
-  return h("section", { class: "card chain", "aria-label": t("From your sources to your documents") },
+  return h("section", { class: "card chain", "aria-label": t("From your sources to your documents") },   // a line with a node per step, in its own panel
     step("sources", mats, tn(mats, "Source", "Sources"), null, "profile"),         // the name follows its number: "1 Source", "2 Sources"
     step("facts", kept, tn(kept, "Fact", "Facts"), null, "profile"),
     step("sentences", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"), c.unsupported ? t("{n} without evidence", { n: c.unsupported }) : null, open, c.unsupported > 0),
@@ -165,7 +165,7 @@ function madeCard() {                                                           
   if (!rows.length) return emptyOut();                                              // before the first run: what will come out
   const open = async (id) => { await act("/api/v1/jobs/select", { job: id }); go("documents"); };   // that edition, in Documents
   return h("section", { class: "card", "aria-label": t("Your documents") },
-    h("h2", {}, icon("file"), t("Editions made"), h("span", { class: "n", text: String(editionsMade().length) })),
+    h("h2", {}, t("Editions made"), h("span", { class: "n", text: String(editionsMade().length) })),
     h("ul", { class: "matlist made" }, rows.map((x) => h("li", {},
       h("button", { class: "linkish nm", type: "button", onclick: () => open(x.id), text: x.name }),
       h("span", { class: "chip", text: x.lang === "en" ? t("English") : t("Korean") }),
@@ -173,7 +173,7 @@ function madeCard() {                                                           
     );
 }
 function colHead(n, title, sub) {                                                   // a column's number, name and one line
-  return h("div", { class: "colhead", title: sub || null }, h("span", { class: "colno", "data-step": String(n), "aria-hidden": "true", text: String(n) }), h("div", {}, h("h2", { text: title })));   // its line on hover; its step's colour (app.css)
+  return h("div", { class: "colhead", title: sub || null }, h("div", {}, h("h2", { text: title })));   // its line on hover; its step's colour (app.css)
 }
 function inCard(running, lead = true) {                                             // the place to put things in (lead: its key is the view's main one)
   const sending = UI.sending;                                                       // files on their way to the server
@@ -233,7 +233,7 @@ function materialsCard() {                                                      
   const mats = (S.materials || []).filter((m) => !m.removed);                       // the files kept
   const c = S.facts.counts;                                                         // the facts
   return h("section", { class: "card", "aria-label": t("Files read") },
-    h("h2", {}, icon("file"), t("Files added"), h("span", { class: "n", text: String(mats.length) })),
+    h("h2", {}, t("Files added"), h("span", { class: "n", text: String(mats.length) })),
     mats.length ? h("ul", { class: "matlist" }, mats.slice(0, 8).map((m) => h("li", {}, h("span", { class: "nm", text: m.name, title: m.name }),
       m.state === "reading" ? pill("busy", t("Reading")) : h("span", { class: "chip" + (m.state === "done" ? " ok" : ""), text: materialState(m) }))),
       mats.length > 8 ? h("li", { class: "more" }, h("button", { class: "btn sm ghost", onclick: () => go("profile"), text: t("{n} more in your profile", { n: mats.length - 8 }) })) : null)
@@ -261,7 +261,7 @@ function runPanel(r) {                                                          
   };
   const lampOf = { running: "busy", done: "ok", failed: "bad", skipped: "skip", waiting: "" };   // its lamp
   const pct = steps.length ? Math.round((100 * done) / steps.length) : 0;           // how far
-  const head = h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("make"), h("span", { text: t("This run") })), pill(lamp[0], lamp[1]), stop);
+  const head = h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("refresh"), h("span", { text: t("This run") })), pill(lamp[0], lamp[1]), stop);
   if (!steps.length && !err) return h("section", { class: "card conn", "aria-label": t("Automatic run") }, h("div", { class: "src", "data-state": lamp[0] }, head,
     h("p", { class: "usage-none", style: "margin-top:8px", text: t("Drop files and the run shows here, step by step.") })));
   const secs = running ? Date.now() / 1000 - (r.started || r.t || Date.now() / 1000) : (r.result || {}).seconds || 0;   // its time
@@ -269,7 +269,7 @@ function runPanel(r) {                                                          
     err ? h("div", { class: "band", role: "alert", style: "margin-top:8px" }, h("p", { text: err.msg }), err.fix ? h("button", { class: "btn small", onclick: err.go, text: err.fix }) : null) : null,
     h("div", { class: "meter", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-label": t("Steps") }, h("i", { style: `width:${pct}%` })),
     h("ol", { class: "stepper" }, steps.map((s) => h("li", { class: "lit " + (lampOf[s.state] || ""), "data-step": s.id, "aria-current": s.state === "running" ? "step" : null },
-      h("b", { text: t(RUN_STEPS[s.id] || s.id) }), h("span", { text: [word[s.state] || "", detail(s)].filter(Boolean).join(" · ") })))),
+      h("b", { text: t(RUN_STEPS[s.id] || s.id) }), h("span", { text: [word[s.state] || "", detail(s)].filter(Boolean).join(", ") })))),
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the figures sit on the card's foot
     h("div", { class: "usage" }, h("div", { class: "usage-top" },
       h("span", { class: "stat" }, h("b", { text: clock(secs) }), h("span", { class: "k", text: t("Time") })),
@@ -298,7 +298,7 @@ function docTiles(run) {                                                        
 function resultCard(run) {                                                          // the last run: its documents and where the copies are
   const general = run.job === GENERAL;                                           // no posting
   const j = general ? S.general : (S.jobs || []).find((x) => x.id === run.job);     // the edition it made
-  const name = general ? t("General edition") : j ? [j.company, j.role].filter(Boolean).join(" · ") || j.id : run.job;  // its name
+  const name = general ? t("General edition") : j ? [j.company, j.role].filter(Boolean).join(", ") || j.id : run.job;  // its name
   const at = new Date((run.at || 0) * 1000);                                        // when it ended
   const grid = docTiles(run);                                                       // the PDFs, by language and document
   const tiles = grid.rows.length && grid.kinds.length;                              // anything to show
@@ -322,7 +322,7 @@ function resultCard(run) {                                                      
     h("button", { class: "btn primary", type: "submit" }, icon("refresh"), t("Make the PDFs again"))) : null;
   const ivDone = !general && (run.problems || []).every((p) => p.step !== "interview");   // the scripts were written
   return h("section", { class: "card", "aria-label": t("Your documents") },
-    h("h2", {}, icon("check"), t("Made"), h("span", { class: "n", text: at.toLocaleString(LANG === "ko" ? "ko-KR" : "en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) })),
+    h("h2", {}, t("Made"), h("span", { class: "n", text: at.toLocaleString(LANG === "ko" ? "ko-KR" : "en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) })),
     h("p", { class: "jobline", text: name, title: name }),                          // which edition: a job's name, or the general one
     fix,
     tiles ? h("div", { class: "tiles matrix", style: `--cols:${grid.kinds.length}` },   // rows by language, columns by document: each lines up with its pair
@@ -333,7 +333,7 @@ function resultCard(run) {                                                      
       ivDone ? h("button", { class: "tile tile-iv", onclick: () => { openApplication(run.job, "interview"); go("jobs"); } },   // a row of its own, across: the application's interview
         h("span", { class: "thumb" }, icon("chat", 22)), h("span", { class: "iv-words" }, h("b", { text: t("Interview scripts") }), h("span", { class: "sub", text: t("Search and practice") })), icon("open", 16)) : null)
       : h("p", { class: "usage-none", text: t("No PDF was made.") }),
-    probs.length && !needs.length ? h("ul", { class: "problist" }, probs.map((p) => h("li", { class: "lit bad", text: [t(RUN_STEPS[p.step] || p.step), p.lang ? (p.lang === "ko" ? t("Korean") : t("English")) : "", problemWords(p.why)].filter(Boolean).join(" · ") }))) : null,
+    probs.length && !needs.length ? h("ul", { class: "problist" }, probs.map((p) => h("li", { class: "lit bad", text: [t(RUN_STEPS[p.step] || p.step), p.lang ? (p.lang === "ko" ? t("Korean") : t("English")) : "", problemWords(p.why)].filter(Boolean).join(", ") }))) : null,
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the Desktop line and the keys sit on the card's foot
     h("div", { class: "usage-sub" }, h("span", { text: files.length ? tn(files.length, "{n} file saved to your Desktop", "{n} files saved to your Desktop") : t("Nothing was copied.") }),
       files.length ? h("button", { class: "btn sm", onclick: openDesktop }, icon("folder"), t("Open the Desktop folder")) : null),
@@ -342,19 +342,17 @@ function resultCard(run) {                                                      
 }
 function emptyOut() {                                                               // before the first run: what will come out
   return h("section", { class: "card", "aria-label": t("Your documents") },
-    h("h2", {}, icon("file"), t("Nothing made yet")),
-    h("div", { class: "tiles ghost" }, [["file", "Resume"], ["desktop", "Portfolio"], ["send", "Cover letter"], ["chat", "Interview scripts"]].map(([ic, w]) =>
-      h("div", { class: "tile" }, h("span", { class: "thumb" }, icon(ic, 28)), h("b", { text: t(w) })))),
+    h("h2", {}, t("Nothing made yet")),
     h("p", { class: "usage-none", text: t("A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.") }),
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the key sits on the card's foot
     h("div", { class: "nextkeys" }, h("button", { class: "btn", "data-act": "example", disabled: task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // what comes out, before any file of one's own; not while a run reads the person's own
 }
 function olderRuns(runs) {                                                          // the runs before, one line each
   return h("section", { class: "card", "aria-label": t("Earlier runs") },
-    h("h2", {}, icon("refresh"), t("Earlier runs")),
+    h("h2", {}, t("Earlier runs")),
     h("ul", { class: "matlist" }, runs.map((x) => {
       const j = x.job === GENERAL ? null : (S.jobs || []).find((y) => y.id === x.job);   // its job
-      return h("li", {}, h("span", { class: "nm", text: x.job === GENERAL ? t("General edition") : j ? [j.company, j.role].filter(Boolean).join(" · ") : x.job }),
+      return h("li", {}, h("span", { class: "nm", text: x.job === GENERAL ? t("General edition") : j ? [j.company, j.role].filter(Boolean).join(", ") : x.job }),
         h("span", { class: "chip", text: tn((x.files || []).length, "{n} file", "{n} files") }));
     })));
 }

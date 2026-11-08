@@ -181,7 +181,7 @@ function factRow(r) {                                                           
       onclick: () => { UI.factOpen = open ? null : r.cid; render(); } },
       h("span", { class: "kind", text: t(KIND[r.kind] || "Other") }),
       h("span", { class: "fact-main" }, h("b", { class: "fact-t", text: plain(v.title || v.statement) }),
-        (v.org || v.period) ? h("span", { class: "meta", text: [v.org, v.period].filter(Boolean).join(" · ") }) : null,
+        (v.org || v.period) ? h("span", { class: "meta", text: [v.org, v.period].filter(Boolean).join(", ") }) : null,
         // its evidence in sight, as a retrieval interface shows a claim with its source: the source's own words and the file,
         // under every fact; before, they waited behind a click
         h("span", { class: "fact-ev" }, said ? h("q", { title: open || brief(said) === said ? null : said, text: open ? said : brief(said) }) : null,   // all of them on hover too
@@ -328,7 +328,7 @@ function questionsCard(j) {                                                     
       busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),
     qs.map((q) => answerRow(j, q)), add,
     qs.length ? h("div", { class: "nextkeys" },
-      h("button", { class: "btn primary", disabled: busy || !agentOn() || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id }) }, icon("make"), qs.some((q) => q.answer) ? t("Write every answer again") : t("Write the answers")),
+      h("button", { class: "btn primary", disabled: busy || !agentOn() || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id }) }, icon("edit"), qs.some((q) => q.answer) ? t("Write every answer again") : t("Write the answers")),
       qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: () => navigator.clipboard.writeText(qs.filter((q) => q.answer).map((q, i) => `${i + 1}. ${q.text}\n\n${q.answer}`).join("\n\n")).then(() => toast(t("Copied."))) }, icon("copy"), t("Copy all")) : null,
       qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: async () => { const r = await act("/api/v1/jobs/questions/export", { job: j.id }); if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] })); } }, icon("download"), t("Save to the Desktop")) : null) : null,
     tk.state === "error" ? band(tk.error.code, { retry: () => act("/api/v1/jobs/questions/write", { job: j.id }) }) : null);
@@ -393,7 +393,7 @@ function fitLine(j, ln, i) {                                                    
       pill(RATING_CLS[ln.rating], t(RATING[ln.rating])), h("span", { class: "fl-txt", text: ln.text }),
       h("span", { class: "fl-n", text: n ? tn(n, "{n} source", "{n} sources") : t("No evidence") })),
     open ? h("div", { class: "fl-ev" }, n ? ln.evidence.slice(0, 3).map((e) => h("div", { class: "note" }, h("q", { text: unmarked(e.quote) }),
-      h("span", { class: "from", text: [WHERE[e.where] ? t(WHERE[e.where]) : e.where, e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(" · ") })))
+      h("span", { class: "from", text: [WHERE[e.where] ? t(WHERE[e.where]) : e.where, e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(", ") })))
       : h("p", { class: "hint", text: t("No evidence in your profile covers this line.") }),
       ln.missing && ln.missing.length ? h("p", { class: "hint", text: t("Not shown anywhere: {words}", { words: ln.missing.join(", ") }) }) : null) : null);
 }
@@ -457,7 +457,8 @@ function interviewPart(j) {                                                     
   const practice = !!(b && b.ready && b.practice && b.practice.available);       // practice can start: the tab's main key
   const keys = h("div", { class: "part-keys" },                                     // what opens outside the panel, then the main key
     b && b.ready ? [h("button", { class: "btn", onclick: () => openKit(j.id, ""), text: t("Open the search view") }),
-      b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue"), text: t("Cue cards to print") }) : null] : null,
+      b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue"), text: t("Cue cards to print") }) : null,
+      b.deck && b.deck.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "deck?lang=" + LANG), text: t("Interview deck to print") }) : null] : null,   // the deck's own words in the panel's language
     h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote")),   // scripts written before, in the kit's markdown
     practice ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice"), text: t("Practice") }) : null);   // the main key, last
   if (!b) return h("div", { class: "ivpart" }, keys, h("p", { class: "hint", text: t("Reading the interview kit…") }), materialsPart(j));   // loading; the materials need no kit
@@ -471,7 +472,7 @@ function interviewPart(j) {                                                     
   return h("div", { class: "ivpart" }, keys,
     h("p", { class: "hint", text: t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts }) +
       (b.counts.drafted ? " " + t("{n} of them are drafts by the agent: read them before you use them.", { n: b.counts.drafted }) : "") }),
-    S.agent.state === "ready" && b.counts.uncovered > 0 && !j.locked ? h("div", { class: "band info" },
+    S.agent.state === "ready" && b.counts.uncovered > 0 ? h("div", { class: "band info" },   // a submitted application still gets ready for its interview
       h("button", { class: "btn" + (practice ? "" : " primary"), disabled: writing || null, onclick: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }), text: writing ? t("Writing…") : t("Write 10 more scripts") }),
       writing ? h("span", { class: "hint", role: "status", text: t("{done} of {total} written. The search view shows each one as it is finished.", { done: tk.done || 0, total: tk.total || 0 }) })
         : h("span", { class: "hint", text: t("The likeliest questions come first. It takes the agent about ten minutes.") })) : null,
@@ -622,7 +623,9 @@ function scriptsPart(list) {                                                    
         s.draft ? h("span", { class: "chip ai", text: t("Draft by the agent") }) : null),
       s.key ? h("p", { class: "key" }, h("b", { text: t("Key") + " " }), speech(s.key)) : null,
       s.turns.map((tn) => h("div", { class: "turn " + tn.who }, h("span", { class: "who", text: tn.who === "me" ? t("You") : t("Interviewer") }),
-        h("span", { class: "en" }, speech(tn.en)), tn.ko ? h("span", { class: "ko", text: tn.ko.replace(/\*\*|==/g, "") }) : null))));
+        h("span", { class: "en" }, speech(tn.en)))),
+      s.turns.some((tn) => tn.ko) ? h("div", { class: "notes", "aria-label": t("Translation") },   // the translation after the dialogue, as a note: the spoken lines come first
+        s.turns.filter((tn) => tn.ko).map((tn) => h("p", { class: tn.who }, h("b", { text: (tn.who === "me" ? t("You") : t("Interviewer")) + " " }), tn.ko.replace(/\*\*|==/g, "")))) : null));
 }
 async function openKit(jid, hash) {                                                 // the kit's own page, started when nothing answers there
   const tab = window.open("", "_blank");                                            // opened in the click itself: after the waits below the browser would block it

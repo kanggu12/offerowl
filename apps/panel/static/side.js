@@ -69,7 +69,7 @@ function inspEvidence() {                                                       
       (rec.evidence || []).length ? h("div", { class: "ev-list" }, rec.evidence.map((e) => e.where === "details" ? h("div", { class: "note", text: t("You wrote this in Your details.") })
         : h("div", { class: "note ev-note" }, m && evidenceIndex(m).has(evKey(e)) ? h("span", { class: "evn", text: String(evidenceIndex(m).get(evKey(e))) }) : null,   // the number the canvas shows
           h("q", {}, evidenceQuote(e.quote, rec.text)),
-          h("span", { class: "from", text: [e.where && e.where !== "profile" ? e.where : "", e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(" · ") }))))
+          h("span", { class: "from", text: [e.where && e.where !== "profile" ? e.where : "", e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(", ") }))))
         : h("p", { class: "hint", text: t("No fact backs this sentence. Edit it to say what your evidence says, regenerate it, or add the fact to your profile.") })),
   ];
 }

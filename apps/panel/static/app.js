@@ -1,7 +1,7 @@
 // Offerowl's panel, part 6: the bar (the wordmark, the views, the agent's lamp, the run's lamp, undo and the settings
 // menu), the agent's control panel (shown on the make view and from the bar's lamp), the drawing of the panes, the
-// keyboard and the start. The parts take Sidenote's look: square keys, cards with an icon, a name, a lit pill and a
-// switch, then name and value pairs and figures. A pane is drawn again only when what it shows changed, so typing, focus
+// keyboard and the start. A control card holds a name, a lit pill and a switch, then name and value pairs and its
+// figures. A pane is drawn again only when what it shows changed, so typing, focus
 // and scrolling survive the state's polling.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
@@ -16,7 +16,7 @@ function drawBar(el) {                                                          
         h("option", { value: GENERAL, selected: (!job() && !named()) || null, text: t("General edition") }),
         eds.map((e) => h("option", { value: e.id, selected: e.id === S.job || null, text: e.name }))),   // each named one, by its name
       jobs.length ? h("optgroup", { label: t("Applications") },                     // then each application
-        jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: [j.company, j.role].filter(Boolean).join(" · ") || j.id }))) : null)) : null;
+        jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: [j.company, j.role].filter(Boolean).join(", ") || j.id }))) : null)) : null;
   const undoText = S.undo ? undoLabel(S.undo) : "";                                 // what undo takes back
   const views = h("nav", { class: "views", "aria-label": t("Navigation") }, VIEWS.map(([k, w]) => {  // the views, as keys of one choice
     const n = viewCount(k);                                                         // a number that asks for attention
@@ -77,7 +77,7 @@ function drawMenu() {                                                           
   const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
   const pickMotion = (m) => { try { localStorage.setItem("offerowl-motion", m); } catch (_) { /* blocked */ } applyMotion(m); redrawAll(); };
   return h("div", { class: "menu", id: "menu", role: "dialog", "aria-label": t("Settings") },
-    h("button", { class: "item", type: "button", onclick: () => openSetup(0) }, icon("make"), t("Setup guide")),   // the four steps again (setup.js)
+    h("button", { class: "item", type: "button", onclick: () => openSetup(0) }, icon("check"), t("Setup guide")),   // the four steps again (setup.js)
     h("hr"),
     h("h3", {}, icon("sun"), t("Theme")),
     h("div", { class: "seg" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, w]) =>
@@ -91,7 +91,7 @@ function drawMenu() {                                                           
         onclick: () => pickLanguage(k), text: k === "auto" ? t(w) : w }))),
     h("h3", {}, icon("agent"), t("AI agent")),
     h("div", { class: "field" }, h("select", { "aria-label": t("AI agent"), "data-key": "m-backend", onchange: (e) => act("/api/v1/settings", { backend: e.target.value }) },
-      options.map(([k, w]) => h("option", { value: k, selected: (s.backend || "auto") === k || null, text: t(w) + (found.includes(k) ? " · " + t("on this PC") : "") })))),
+      options.map(([k, w]) => h("option", { value: k, selected: (s.backend || "auto") === k || null, text: t(w) + (found.includes(k) ? ", " + t("on this PC") : "") })))),
     s.backend === "openai-compat" ? [h("label", { class: "field" }, h("span", { text: t("Local server address") }), h("input", { "data-key": "m-url", value: s.llm_url || "", placeholder: "http://127.0.0.1:11434",
       onchange: (e) => act("/api/v1/settings", { llm_url: e.target.value }) })), h("label", { class: "field" }, h("span", { text: t("Model name") }), h("input", { "data-key": "m-model", value: s.llm_model || "",
         onchange: (e) => act("/api/v1/settings", { llm_model: e.target.value }) }))] : null,
@@ -133,28 +133,25 @@ function agentPanel() {                                                         
   const key = a.state === "signed_out" && !local ? h("button", { class: "btn sm go", onclick: () => act("/api/v1/agent/login", {}), text: a.signing_in ? t("Signing in…") : t("Sign in") })
     : h("button", { class: "switch", role: "switch", "aria-checked": on ? "true" : "false", "aria-label": t("Use the agent"), onclick: () => act("/api/v1/settings", { agent: on ? "off" : "on" }) });
   const who = a.state === "ready" ? h("div", { class: "who-box" }, h("span", { class: "ava", "aria-hidden": "true", text: (a.email || name).trim().charAt(0).toUpperCase() }),
-    h("span", { class: "mail", text: a.email || t("This PC's sign-in") }), h("span", { class: "how", text: [a.plan, a.backend === "codex" ? "Codex CLI" : a.backend === "openai-compat" ? t("Local model") : "Claude Code CLI"].filter(Boolean).join(" · ") })) : null;
+    h("span", { class: "mail", text: a.email || t("This PC's sign-in") }), h("span", { class: "how", text: [a.plan, a.backend === "codex" ? "Codex CLI" : a.backend === "openai-compat" ? t("Local model") : "Claude Code CLI"].filter(Boolean).join(", ") })) : null;
   const help = local && (a.state === "missing" || a.state === "signed_out") ? h("p", { class: "usage-none", style: "margin-top:8px",   // the address is the fix
       text: a.state === "missing" ? t("Set the local server's address in the settings menu.") : t("Nothing answers at the local server's address. Check it in the settings menu.") })
     : a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code."), " ",
     a.install ? h("a", { href: a.install, target: "_blank", rel: "noopener", text: t("How to get {name}", { name }) }) : null)   // the chosen agent's own page, as the state names it
     : !on && a.state !== "signed_out" ? h("p", { class: "usage-none", style: "margin-top:8px", text: t("While it is off, only an Offerowl profile file is read. Turn it on to read your other files and write.") }) : null;   // what off means, in one line
-  const bars = (c.recent || []).length ? h("div", { class: "callbars", role: "img", "aria-label": t("How long the last requests took") },
-    (c.recent || []).map((s) => h("i", { style: `height:${Math.max(8, Math.min(100, Math.round((100 * s) / Math.max(...c.recent, 1))))}%`, title: `${s} s` }))) : null;
   const usage = c.calls ? h("div", { class: "usage" },
     h("div", { class: "usage-top" },
       h("span", { class: "stat" }, h("b", { text: String(c.calls) }), h("span", { class: "k", text: t("Requests today") })),
       h("span", { class: "stat" }, h("b", { text: c.median != null ? `${c.median} s` : "-" }), h("span", { class: "k", text: t("Usual time") })),
       h("span", { class: "stat" }, h("b", { text: kilo(c.tok_in) }), h("span", { class: "k", text: t("Tokens in") })),
       h("span", { class: "stat" }, h("b", { text: kilo(c.tok_out) }), h("span", { class: "k", text: t("Tokens out") }))),
-    bars,
     h("p", { class: "usage-sub" }, h("span", { text: t("Only Offerowl's own requests, counted on this PC") }))) : null;   // no figures yet: nothing to say
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
     h("div", { class: "src", "data-state": lamp[0] },
       h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),
       who, help,
       a.state === "ready" ? facts([[t("Model"), c.model || t("Its default")]], true) : null,
-      c.calls ? null : h("div", { class: "fill", "aria-hidden": "true" }),                    // with no figures yet, the line sits on the card's foot (with figures, their bars grow instead)
+      c.calls ? null : h("div", { class: "fill", "aria-hidden": "true" }),                    // with no figures yet, the line sits on the card's foot
       usage));
 }
 function clock(sec) { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }  // minutes:seconds

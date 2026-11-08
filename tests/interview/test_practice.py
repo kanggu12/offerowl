@@ -264,6 +264,10 @@ class ServerPracticeTest(unittest.TestCase):  # the practice routes over real HT
         self.assertIn('class="tr"', page)  # the translation under my lines
         self.assertNotIn("==", page)  # no raw marks
         self.assertEqual(self.call("/cue?sec=Z")[1].count('<article class="cue"'), 0)  # no such section: no cards
+        code, page = self.call("/deck?ids=A1&lang=ko")  # the interview deck, one script
+        self.assertEqual((code, page.count('<section class="scene"')), (200, 1))
+        self.assertIn("@page { size: 297mm 167.06mm", page)  # 16:9 pages
+        self.assertEqual(self.call("/deck?n=x&lang=zz")[0], 200)  # odd values fall back, never an error
 
 
 class CueTest(unittest.TestCase):  # the cue command

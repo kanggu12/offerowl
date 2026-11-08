@@ -238,11 +238,14 @@ every dated step.
 
 - The question board, on the application's Interview tab: the question map by category (posting lines, resume lines, terms, behavioral, company, opening),
   each question with a lamp for whether a script answers it.
-- The scripts, listed beside the one read: English first with the translation below, the key line, the interviewer dimmed, and the speech
+- The scripts, listed beside the one read: the key line, the dialogue in English first with the interviewer dimmed, then its
+  translation as one note under the dialogue (never line by line between the spoken lines), and the speech
   marks drawn as the interview view draws them (a faint slash for a breath, a new line for a sentence end, stress in
   bold, the key phrase on the highlighter).
-- "Open the search view", "Practice" (the kit's practice mode at `#practice`) and "Cue cards to print" open the kit's
-  own pages on its own port; the API serves the kit for the job in its own process.
+- "Open the search view", "Practice" (the kit's practice mode at `#practice`), "Cue cards to print" and "Interview deck
+  to print" (the posting line by line, then one script per likely question, on 16:9 pages: [the interview deck](INTERVIEW.md#the-interview-deck))
+  open the kit's own pages on its own port; the API serves the kit for the job in its own process. A submitted
+  application still gets its scripts written: they go to the kit's own folder, and the submitted copies stay as they went.
 - "Add scenes you wrote" takes scene files in the kit's markdown into the job's kit folder (`POST /api/v1/interview/scenes`):
   a file with no scene is refused, a name already there gets a number, and files named `deep…`, `terms…` or `notes…` keep
   those roles in kit.json.
@@ -303,11 +306,13 @@ everything that is read, glass for status, neumorphic keys (raised, pressed when
 bookmark on what is open, Pretendard. Colour carries meaning only, as in CONTRIBUTING.md: blue stays on this PC,
 orange is sent to the agent, yellow is the evidence, red is stopped by a check, green is ready or done. The desk, the sheets, the
 cards and the words are neutral grays in both looks; navy is the one main key of a view and the focus ring; Make's chain gives
-each step its colour as a bar over it (your files blue, the facts yellow, the sentences orange, the documents green), the one
-place with coloured bars. `components.css` builds the parts from them: keys, lamps (a dot and a word), toggles, chips,
-segmented choices, tabs, fields, glass cards, paper, the note box, the drop zone, the ribbon, the number on a
-highlighter stroke, bands and the toast. There are no coloured stripes on card edges, no icon tiles before titles and
-no cards inside cards; the few icons sit on keys that also have a label.
+each step its colour as a node on a groove in a sunken panel (your files blue, the facts yellow, the sentences orange, the
+documents green): a ring while the step holds nothing, lit once it does, the groove coloured between two lit steps. `components.css` builds the parts from them: keys, lamps (a dot and a word), toggles, chips,
+segmented choices, tabs, fields, cards of opaque paper with their titles ruled under, the note box, the drop zone, bands
+and the toast. The desk is gray, a little lighter at the top, with no pattern; glass is kept for what floats over the page (the bar once the
+page slides under it, the menus, the toast, the guide). There are no coloured stripes on card edges, no icons before
+titles and no cards inside cards; the highlighter marks evidence only, and the few icons sit on keys that also have a
+label.
 
 - Rows and columns line up. Keys, fields, menus and segmented choices are one height (34 pixels; 28 for the small
   keys inside cards) and share a middle when they stand in one line. Cards that share a row end together: Make's three
@@ -315,10 +320,9 @@ no cards inside cards; the few icons sit on keys that also have a label.
   foot line (its figures, its keys) sits on its foot. The run's documents stand a row per language and a column per
   document. The tracker's stages, the interview board's columns and its script cards do the same. The layout audit
   measures it (`align` in tests/app/audit.js).
-- Motion (`motion.js`) says what changed, once: a view's cards rise in turn as it opens, a finished step's lamp lights
+- Motion (`motion.js`) says what changed, once: a view fades in as a whole when it opens, a finished step's lamp lights
   with a little weight, the run's bar goes on to its new length, a run's documents rise tile by tile, the agent's
-  figures count to their values and its call bars stand up, a switch's knob travels, the open job's bookmark drops, a
-  menu opens. Nothing moves at rest, and nothing loops but a lamp at work, whose pulse goes on through a redraw. The
+  figures count to their values, a switch's knob travels, the open job's bookmark drops, a menu opens. Nothing moves at rest, and nothing loops but a lamp at work, whose pulse goes on through a redraw. The
   page draws itself again on every poll, so each motion is played with the Web Animations API after a draw, and only
   when what it shows is new. Motion is on by default; the menu's Motion turns it off, or **Auto** follows the system's
   request for less.

@@ -253,12 +253,15 @@ How the README's and the guides' pictures are made, and the brand they share.
   (the lockup), `brand-light.svg` and `brand-dark.svg` (this board). The desktop app draws the same mark in code for its icon by
   the clock and for the Windows and macOS app icons (`apps/desktop/app.py`, `tray_image`).
 
-The panel's parts (keys, switches, status lamps, cards and the menu) share the look of the Classic panel of
-[Sidenote](https://github.com/kanggu12/sidenote), read from that panel as it renders. Its layout is Offerowl's own: add your files, the progress, the finished documents.
-Its desk, sheets, cards and words are neutral grays in both themes, so colour shows only where it means something: navy is the
-one main key of a view and the focus ring; blue stays on this PC, orange goes to the AI agent, yellow is the evidence, red is
-stopped by a check and green is ready or done; the Make view's chain gives each step its colour (your files blue, the facts
-yellow, the sentences orange, the documents green), and the columns under it number theirs the same way.
+The panel takes its looks from the documents it makes. The desk is gray, a little lighter at the top, with no pattern; cards inside a page are opaque paper
+with a one-pixel edge, a little off the desk, their titles ruled under as the resume's section titles; a printed page lies on the
+desk with one shadow. Glass is kept for what floats over the page (the bar once the page slides under it, the menus, the
+toast, the setup guide) and raised keys for what is pressed. No patterns, no icons before titles, no highlighter but on
+evidence. Its layout is Offerowl's own: add your files, the progress, the finished documents. The desk, sheets, cards and
+words are neutral grays in both themes, so colour shows only where it means something: navy is the one main key of a
+view and the focus ring; blue stays on this PC, orange goes to the AI agent, yellow is the evidence, red is stopped by a
+check and green is ready or done; the Make view's chain is a groove in a sunken panel with a node per step in its colour (your files
+blue, the facts yellow, the sentences orange, the documents green), lit once the step holds something.
 
 ### The house style of the pictures
 

@@ -18,6 +18,7 @@ python3 src/interview/cli.py plan  --job <workspace>/jobs/<job>          # quest
 python3 src/interview/cli.py draft --job <workspace>/jobs/<job>          # new scenes for planned questions (model); --limit caps them, --jobs writes several at a time
 python3 src/interview/cli.py audit --job <workspace>/jobs/<job>          # posting coverage and portfolio claims; consistency with --consistency (model)
 python3 src/interview/cli.py cue   --job <workspace>/jobs/<job>          # printable cue cards
+python3 src/interview/cli.py deck  --job <workspace>/jobs/<job>          # the printable interview deck (16:9); --pdf prints it
 ```
 
 `--job` takes the job folder or its `interview/` folder. Every command also takes `--kit` (a kit.json kept somewhere
@@ -212,6 +213,27 @@ card: the title, each interviewer line small and grey, my lines at full size wit
 해석 under each of my lines in small type. Cards flow in two columns on A4 with dashed edges to cut along, and a card
 breaks only when it is longer than a page; on a phone the page is one column. `cue --pdf` prints the page to
 `cue_cards.pdf` with Playwright.
+
+## The interview deck
+
+`/deck` on the search view and the `deck` command print one deck for the application on 16:9 pages, to read through
+before the day:
+
+- the cover: the company and the role, how many scripts the deck holds and which questions they answer;
+- the posting, line by line, with the script that answers each line and how well (answered, in part, a draft, none yet);
+- the likeliest questions in the order an interview runs: the opening minutes, the introduction and the questions about
+  you, why this company, the posting's lines, the resume, the portfolio, the expected situations, the technical
+  questions and the questions you ask at the end. Each prints one script: the question as it is asked (its Korean under
+  it in an English deck), the dialogue with the interviewer's lines small and grey and mine at full size (the cue cards'
+  marks: stress, the highlighter, breaths, a new line per sentence mark), then the translation as one note after the
+  dialogue, the notes written under the script (the key line, what to say if they dig further) and the other questions
+  the same script answers. A script prints once; a question script comes before a resume's deep dive;
+- in an English deck, a last page with the lines that ask again and buy time.
+
+Scripts run on from one page to the next, so no page ends half empty. `?kinds=posting,resume` keeps some parts,
+`?ids=A1,B2` prints those scripts, `?n=8` sets the scripts per part (a few of each by default, the likeliest first) and
+`?lang=ko` the deck's own words; the panel's Interview tab opens it in the panel's language. The browser's print dialog
+saves it as a PDF; `deck --pdf` writes `deck.pdf` with Playwright.
 
 ## Checks
 

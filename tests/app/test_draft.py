@@ -458,6 +458,36 @@ class Draft(unittest.TestCase):
         self.assertEqual(20, len(items))  # twenty, none written twice
         self.assertEqual(20, len({it["id"] for it in items}))  # with their own ids
 
+    def test_a_submitted_application_still_gets_its_interview_scripts(self):
+        """Interviews come after the application is sent: a locked job writes its scripts into the kit's folder."""
+        jid = self.c.post("/api/v1/jobs", {"company": "감마", "posting": POSTING})["job"]  # a job
+        self.c.wait(f"analyze:{jid}")  # ordered by words
+        card = self.tmp / "workspace" / "jobs" / jid / "status.json"  # its record
+        st = json.loads(card.read_text(encoding="utf-8"))  # as saved
+        st["locked"] = {"at": "2026-11-07", "folder": "sent", "files": {}, "lang": "ko"}  # submitted, as the lock records it
+        card.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")  # saved
+        got = self.c.post("/api/v1/interview/scripts", {"job": jid, "lang": "ko"})  # the button
+        self.assertEqual(f"scripts:{jid}", got.get("task"), got)  # started, not refused
+        done = self.c.wait(f"scripts:{jid}")  # finished
+        self.assertEqual("done", done["state"], done)  # written
+        self.assertEqual(10, done["result"]["drafted"], done)  # one click's worth
+
+    def test_an_edition_printed_as_written_gives_the_kit_its_printed_lines(self):
+        """An edition the person wrote has no sentences of ours: the kit asks about the lines its PDF printed, in the language
+        it has, and never about the name, the headings or the contact lines."""
+        from apps.api import documents  # the resume's text for the kit
+        jid = self.c.post("/api/v1/jobs", {"company": "감마", "posting": POSTING})["job"]  # a job
+        out = self.c.api.tasks.build_dir(jid, "en")  # its English edition, the only one made
+        out.mkdir(parents=True, exist_ok=True)  # made
+        (out / "resume.txt").write_text("Jin Kim\nHPC / AI INFRASTRUCTURE DEVOPS ENGINEER\n+82 10-1234-5678 | jin@example.com | Seoul\n\nOverview\n"
+                                        "- Built Linux HPC clusters for customers with operations as code\n"
+                                        "Ran the GPU nodes of an AI cloud on Kubernetes, from the racks to the scheduler\n"
+                                        "010-1234-5678 is my number for the interview day\n", encoding="utf-8")  # as a build prints it
+        with mock.patch.object(documents, "resume", return_value={"blocks": [], "sentences": {}}):  # an edition printed as written
+            text = documents.resume_text(self.c.api.tasks, "ko", jid)  # asked in Korean, which this edition lacks
+        self.assertEqual(["- Built Linux HPC clusters for customers with operations as code",
+                          "- Ran the GPU nodes of an AI cloud on Kubernetes, from the racks to the scheduler"], text.splitlines())  # the claims only
+
     def test_no_agent_writes_nothing(self):
         os.environ.pop("OFFEROWL_PANEL_AGENT", None)  # the stand-in off
         self.c.post("/api/v1/settings", {"backend": "none"})  # no agent

@@ -1,19 +1,16 @@
-/* Offerowl's components, on the tokens of tokens.css, in the parts of Sidenote's Classic panel: keys and square
-   icon keys, status pills with a lit lamp, switches, choices of a few, the settings menu, control cards (a title row of
-   icon, name, pill and switch, then name and value pairs, then figures), the notebook sheet with its red margin and
-   punched holes, the paste box with its coloured edge, chips, fields, the evidence note, the drop zone and the toast.
-   No decoration without a meaning: no coloured stripes on card edges, no icon tiles before titles, no cards in cards. */
+/* Offerowl's components, on the tokens of tokens.css: keys and square icon keys, status pills with a lit lamp, switches,
+   choices of a few, the settings menu, cards of paper (a title ruled under, then name and value pairs, then figures),
+   chips, fields, the evidence note, the drop zone and the toast.
+   No decoration without a meaning: no patterns, no coloured stripes on card edges, no icons before titles, no cards in
+   cards, the highlighter on evidence only. */
 
 *, *::before, *::after { box-sizing: border-box; }                                   /* sizes include padding */
 html { font-family: var(--font); font-size: var(--fs-md); line-height: var(--lh); color: var(--ink); background: var(--desk);
   -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; }
 body { margin: 0; min-height: 100vh; overflow-wrap: break-word; word-break: keep-all; background: transparent;   /* Korean breaks between words, as print does */
   font-size: var(--fs-sm); line-height: 1.6; font-feature-settings: "tnum" 1; }
-body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;   /* the desk: light from the top left */
-  background: radial-gradient(1100px 620px at 12% -8%, var(--lamp-glow), transparent 70%), linear-gradient(180deg, var(--desk-top) 0, var(--desk) 42%, var(--desk-low) 100%); }
-body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;   /* the dot grid, fading toward the foot */
-  background-image: radial-gradient(var(--desk-dot) 1px, transparent 1.3px); background-size: 22px 22px;
-  -webkit-mask-image: linear-gradient(#000 0, rgba(0, 0, 0, .55) 45%, transparent 92%); mask-image: linear-gradient(#000 0, rgba(0, 0, 0, .55) 45%, transparent 92%); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;   /* the desk: lighter at the top, no pattern */
+  background: linear-gradient(180deg, var(--desk-top) 0, var(--desk) 340px, var(--desk-low) 100%); }
 button, input, select, textarea { font: inherit; color: inherit; }                    /* controls speak the page's type */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }             /* every control shows where the keyboard is */
 .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* for screen readers only */
@@ -137,7 +134,7 @@ a.btn.primary { color: var(--primary-ink); }
 
 /* ---------------------------------------------------------------- control cards on the rail */
 .card { position: relative; min-width: 0; padding: var(--pad-m); border: 1px solid; border-color: var(--card-line); border-radius: var(--r-lg);
-  background: var(--card-bg); box-shadow: var(--card-shadow); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
+  background: var(--card-bg); box-shadow: var(--card-shadow); }
 .card.conn { padding-block: var(--pad-s); }                                                   /* a card of controls: a little tighter */
 .src + .src { margin-top: var(--pad-s); padding-top: var(--pad-s); border-top: 1px solid var(--pane-rule); }   /* two sources in one card */
 .src-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--gap-s); align-items: center; min-height: var(--ctl-h-sm); }   /* icon and name, pill, switch */
@@ -179,20 +176,16 @@ span.lit { display: inline-flex; align-items: center; }                         
 .usage-sub b { font-size: var(--fs-xs); font-weight: 560; color: var(--ink); }
 .usage-none { margin: 0; font-size: var(--fs-xs); font-weight: 500; color: var(--ink-3); }
 .who-box { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: auto auto; gap: 2px 12px; align-items: center;   /* the signed-in account */
-  margin: var(--gap-s) 0 var(--gap-xs); padding: var(--pad-s); border: 1px solid var(--pane-rule); border-radius: var(--r-lg); background: var(--well-in); box-shadow: var(--well-ring); }
+  margin: var(--gap-s) 0 var(--gap-xs); }   /* the account on the card itself, no box of its own */
 .who-box .ava { grid-row: 1 / 3; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-weight: 700; font-size: var(--fs-md);
-  color: var(--ink); background: color-mix(in srgb, var(--blue) 18%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--blue) 55%, transparent); }
+  color: var(--ink); background: var(--pane-on); box-shadow: inset 0 0 0 1.5px var(--rule-2); }   /* the initial on a gray ring: blue means something else here */
 .who-box .mail { font-size: var(--fs-sm); font-weight: 700; overflow-wrap: anywhere; }
 .who-box .how { font-size: var(--fs-xs); color: var(--ink-3); overflow-wrap: anywhere; }
-.card > h2 { display: flex; align-items: center; gap: var(--gap-s); min-height: var(--ctl-h-sm); margin: 0 0 var(--gap-m); font-size: var(--fs-md); font-weight: 700; letter-spacing: -.005em; }   /* a plain card's title */
-.card > h2 svg { width: 15px; height: 15px; color: var(--ink-3); }
-.card > h2::after { content: ""; flex: 1; height: 1px; background: var(--pane-rule); }   /* a thin line runs to the edge */
-.card > h2 .n { order: 2; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); }
-.card > h2 .n + * { order: 3; }
+.card > h2 { display: flex; align-items: center; gap: var(--gap-s); min-height: var(--ctl-h-sm); margin: 0 0 var(--gap-m); padding-bottom: var(--gap-xs);
+  border-bottom: 1px solid var(--pane-rule); font-size: var(--fs-md); font-weight: 700; letter-spacing: -.005em; }   /* a plain card's title, ruled under as the resume's section titles */
+.card > h2 .n { margin-left: auto; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3); }   /* its count at the row's end */
 
 /* ---------------------------------------------------------------- the agent's panel: what it takes on, and its last calls */
-.callbars { display: flex; align-items: flex-end; gap: 3px; height: var(--ctl-h); margin-top: var(--gap-m); }   /* the last calls' times, as Sidenote's answer bars */
-.callbars i { flex: 1; min-width: 3px; border-radius: 2px 2px 0 0; background: linear-gradient(color-mix(in srgb, var(--blue) 85%, #fff), var(--blue)); opacity: .85; }
 
 /* ---------------------------------------------------------------- the bar's lamps and their panel */
 .barpop { position: relative; }
@@ -226,7 +219,7 @@ span.lit { display: inline-flex; align-items: center; }                         
 .tile { display: grid; gap: 2px; align-content: start; padding: var(--gap-s); border-radius: var(--r-lg); border: 1px solid var(--pane-rule); background: var(--well-in);
   text-decoration: none; color: var(--ink); text-align: left; cursor: pointer;
   transition: background-color var(--t-fast) var(--ease), transform var(--t-mid) var(--ease), box-shadow var(--t-mid) var(--ease); }
-.tile:hover { background: var(--pane-hover); transform: translateY(-2px); box-shadow: var(--float); }   /* lifted toward the hand */
+.tile:hover { background: var(--pane-hover); }   /* a quiet hover, no lift */
 .tile .thumb { display: grid; place-items: center; aspect-ratio: 210 / 148; overflow: hidden; border-radius: var(--r-lg); margin-bottom: var(--gap-s);   /* a page's top, or a slide */
   background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); color: var(--ink-3); }
 .tile .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
@@ -267,8 +260,7 @@ span.lit { display: inline-flex; align-items: center; }                         
 .hint { font-size: var(--fs-xs); color: var(--ink-3); }                                /* a line under a field */
 
 /* ---------------------------------------------------------------- surfaces */
-.glass { background: var(--card-bg); border: 1px solid; border-color: var(--card-line); border-radius: var(--r-lg); box-shadow: var(--card-shadow);
-  -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }   /* status cards inside a view */
+.glass { background: var(--card-bg); border: 1px solid; border-color: var(--card-line); border-radius: var(--r-lg); box-shadow: var(--card-shadow); }   /* status cards inside a view: paper, as the cards */
 .paper { background: var(--paper); border: 1px solid var(--pane-edge); border-radius: var(--r-lg); box-shadow: var(--card-shadow); }  /* reading surfaces: opaque, one sheet */
 .well { background: var(--well-in); border-radius: var(--r-lg); box-shadow: var(--well-ring); }   /* a sunken area inside a card */
 .card-h { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-s) var(--gap-m); min-height: var(--ctl-h-sm); }        /* a card's title row */
@@ -285,9 +277,8 @@ span.lit { display: inline-flex; align-items: center; }                         
 .ribbon { position: absolute; top: -1px; right: 18px; width: 11px; height: 26px; background: #f2c744;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%); }
 
-/* a number on a highlighter stroke */
-.num { display: inline-block; font-size: var(--fs-num); font-weight: 800; line-height: 1.05; letter-spacing: -.02em;
-  background: linear-gradient(transparent 58%, var(--hl-strong) 58%, var(--hl-strong) 92%, transparent 92%); padding: 0 4px; }
+/* a figure */
+.num { display: inline-block; font-size: var(--fs-num); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }   /* a figure in ink: the highlighter marks evidence only */
 .num small { font-size: .45em; font-weight: 700; }
 
 /* the drop zone */

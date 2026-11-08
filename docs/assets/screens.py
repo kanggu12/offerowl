@@ -9,7 +9,7 @@ screens-*.png  four views of the panel, two by two, each with a label and one li
                posting rated line by line against your evidence)
 banner.png     the guide's banner: the mark, the line the README opens with, and the panel's own band of numbers
 
-The parts are Offerowl's own: the mark, Pretendard, the letter-spaced labels the resume's section titles carry (OVERVIEW),
+The parts are Offerowl's own: the mark, Pretendard, each view's name in bold before its line,
 neutral grays, and colour only where it means something, as in the panel (apps/panel/static/tokens.css): the chain's steps
 in the colours the Make view gives them. Nothing is drawn by hand: run it again after the panel changes.
 """
@@ -27,10 +27,10 @@ CHARCOAL = "#18181B"  # the banner's ground: a neutral near black, as the panel'
 # (blue), the facts are the evidence (yellow), the sentences are the agent's (orange), the documents are done (green)
 STEP_COLOURS = ("#A3C5FB", "#ECB22E", "#F5A262", "#5AD9A2")
 # each view: its picture's state in the scene's folder, its label, the line under it
-VIEWS = [("make_run", "MAKE", "Drop your files. The band follows them to your documents."),
-         ("profile_facts", "PROFILE", "Every fact read from a file, kept with its words."),
-         ("evidence_selected", "DOCUMENTS", "Click a sentence: the words of its source beside it."),
-         ("jobs_fit", "APPLICATIONS", "A posting, line by line, against your evidence.")]
+VIEWS = [("make_run", "Make", "Drop your files. The band follows them to your documents."),
+         ("profile_facts", "Profile", "Every fact read from a file, kept with its words."),
+         ("evidence_selected", "Documents", "Click a sentence: the words of its source beside it."),
+         ("jobs_fit", "Applications", "A posting, line by line, against your evidence.")]
 # the page's colours on GitHub's light and dark pages: neutral words, and each picture framed in the page's own border colour
 THEME = {"light": {"label": "#27272A", "text": "#52525B", "line": "#D0D7DE"},
          "dark": {"label": "#F4F4F5", "text": "#D4D4D8", "line": "#30363D"}}
@@ -57,7 +57,7 @@ def screens_page(walk: pathlib.Path, theme: str) -> str:
             "figure{margin:0}"
             f"img{{display:block;width:100%;border-radius:16px;border:2px solid {c['line']}}}"
             f"figcaption{{margin-top:22px;font-size:34px;font-weight:400;color:{c['text']};white-space:nowrap}}"
-            f"b{{display:inline-block;margin-right:22px;font-weight:700;letter-spacing:.2em;color:{c['label']}}}"
+            f"b{{display:inline-block;margin-right:14px;font-weight:700;color:{c['label']}}}"
             f"</style></head><body><div class='grid'>{tiles}</div></body></html>")
 
 

@@ -178,6 +178,17 @@
           "type": "string"
         }
       }
+    },
+    "deck": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "url": {
+          "type": "string"
+        }
+      }
     }
   }
 }

@@ -231,7 +231,7 @@ MSG = {
         "render_nobash": "bash를 찾지 못했다. 컨테이너를 띄우는 render/run.sh가 bash 스크립트다",
         "render_nobash_fix": "Windows에서는 Offerowl을 WSL 안에서 실행하고, 그 밖에는 bash를 설치한다.",
         "render_container_windows": "OFFEROWL_RENDERER=container지만 Windows에서는 컨테이너를 띄울 수 없다. render/run.sh가 셸 스크립트다",
-        "render_container_windows_fix": "OFFEROWL_RENDERER를 비우거나 html로 두어 Chrome이나 Edge로 조판하거나, WSL 안에서 오퍼아울을 실행한다.",
+        "render_container_windows_fix": "OFFEROWL_RENDERER를 비우거나 html로 두어 Chrome이나 Edge로 조판하거나, WSL 안에서 Offerowl을 실행한다.",
         "render_bad_choice": "OFFEROWL_RENDERER가 {value}이다. 조판 방식이 아니다",
         "render_bad_choice_fix": "OFFEROWL_RENDERER를 container(Docker)나 html(이 PC의 Chrome이나 Edge)로 정하거나, 지워서 Docker가 있으면 Docker로, 없으면 브라우저로 조판한다.",
         "render_html_ok": "브라우저 조판이 준비되어 있다: {browser}({kind}), Node.js {node}",

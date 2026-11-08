@@ -47,10 +47,9 @@ function afterDraw(el, name) {                                                  
   keepPhase(el);                                                                    // lamps first: they show at once
   if (name === "bar") return barMotion(el);                                         // the bar's own
   if (name !== "canvas") return;                                                    // the inspector has none of its own
-  if (SEEN.view !== UI.view) {                                                      // a view opened: its cards rise in turn
-    const first = SEEN.view === null;                                               // the page's first view: the same
+  if (SEEN.view !== UI.view) {                                                      // a view opened: it comes in once, as a whole
     SEEN.view = UI.view;                                                            // remembered
-    riseIn(el.querySelectorAll(".viewhead, .colhead, .flow-col > .card, .stage-cards > *, .split-side > *, .notebook, .jobgrid > *, .fitcard, .qboard > *, .scripts > *, .board > *, .remind, .timeline, .doctools, .pagewrap"), first ? 40 : 45);
+    play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });                  // one moment for the view, not a card at a time
   }
   if (UI.view === "make") makeMotion(el);                                           // the run's own
   ribbonMotion(el);                                                                 // the open job's bookmark
@@ -85,13 +84,6 @@ function makeMotion(el) {                                                       
     const was = SEEN.figs === null ? null : SEEN.figs.split("|");                   // the old values
     figs.forEach((b, i) => { const old = was ? numberOf(was[i]) : { n: 0 }; if (!was || was[i] !== b.textContent) countTo(b, old ? old.n : 0); });
     SEEN.figs = now;
-  }
-  const bars = [...el.querySelectorAll(".agentcard .callbars i")];                  // the calls' bars
-  const shape = bars.map((b) => b.style.height).join();                             // as drawn
-  if (shape !== SEEN.bars) {                                                        // first drawn, or a new call
-    const first = SEEN.bars === null;                                               // all of them stand up, else the newest
-    (first ? bars : bars.slice(-1)).forEach((b, i) => play(b, [{ transform: "scaleY(0)" }, { transform: "none" }], { duration: 460, delay: first ? i * 16 : 0 }));
-    SEEN.bars = shape;
   }
 }
 

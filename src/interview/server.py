@@ -2,7 +2,8 @@
 
 The page ranks by keywords (BM25) in the browser, so this server only has to read the scene files and hand them over.
 It uses the standard library only. The similarity model is optional (`--model DIR`, see dense.py) and off by default.
-Practice mode (practice.py) answers under /api/practice/, and /cue serves the printable cue cards (cue.py).
+Practice mode (practice.py) answers under /api/practice/, /cue serves the printable cue cards (cue.py) and /deck the
+printable interview deck (deck.py).
 
     python3 src/interview/cli.py serve --job <workspace>/jobs/<job> [--port 8796]
 
@@ -21,7 +22,7 @@ import sys  # the import path when this file is started as a script
 if __package__ in (None, ""):  # started as a script (the panel runs src/interview/server.py): make the package importable
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))  # src/, where the interview package lives
 
-from interview import corpus, cue, i18n, practice  # scene parsing; cue cards; strings; practice mode
+from interview import corpus, cue, deck, i18n, practice  # scene parsing; cue cards; the interview deck; strings; practice mode
 
 HERE = pathlib.Path(__file__).resolve().parent  # src/interview
 PAGE = HERE / "page.html"  # the single-page template
@@ -184,6 +185,13 @@ class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server bi
             qs = urllib.parse.parse_qs(url.query)  # ?ids=A1,B2 or ?sec=A,B, and ?roles=scenes,deep
             roles = tuple(r for r in (qs.get("roles", ["scenes"])[0] or "scenes").split(",") if r)  # which kinds of item get cards
             body = cue.page(self.index.job, qs.get("ids", [""])[0] or None, qs.get("sec", [""])[0] or None, roles)  # the page
+            self._send(200, body, "text/html; charset=utf-8")  # printed by the browser
+        elif url.path == "/deck":  # the printable interview deck
+            qs = urllib.parse.parse_qs(url.query)  # ?kinds=posting,resume  ?ids=A1,B2  ?n=6  ?lang=ko
+            n = qs.get("n", [""])[0]  # scripts per part
+            lang = qs.get("lang", [""])[0]  # the deck's own words
+            body = deck.page(self.index.job, qs.get("kinds", [""])[0] or None, qs.get("ids", [""])[0] or None,  # the page
+                             int(n) if n.isdigit() else None, lang if lang in ("ko", "en") else None)  # a bad value falls back
             self._send(200, body, "text/html; charset=utf-8")  # printed by the browser
         elif url.path in PRACTICE_GET:  # practice reads
             self._practice(url.path, {})  # no body
