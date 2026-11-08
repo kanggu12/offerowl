@@ -479,8 +479,11 @@ class Api:
         return {"done": done, "step": prefs.get("onboarding_step") or "welcome", "started": prefs.get("onboarding_started")}  # the page resumes there
 
     def state(self) -> dict:
-        """Everything the page draws, in one answer."""
+        """Everything the page draws, in one answer. The tasks are read first: a task writes its files before it says it has
+        ended, so what is read after them is at least as new, and one answer never says a task is done beside what was there
+        before it ran (read last, an analysis that ended while the rest was read came back "done" with the words' old plan)."""
         from . import tracker  # due reminders
+        tasks = self.tasks.state()  # first, as the docstring says
         prof = self.facts.profile()  # the profile
         prefs = self.ws.prefs()  # the job in view, the guide
         jobs = self.jobs_view()  # the jobs
@@ -491,7 +494,7 @@ class Api:
         return {  # one answer redraws the whole page
             "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "styles": self.style_names(), "blind": self.blind_view(), "desk": self.desk_view(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
             "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
-            "jobs": jobs, "job": current, "general": self.general_view(), "editions": editions, "tasks": self.tasks.state(), "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
+            "jobs": jobs, "job": current, "general": self.general_view(), "editions": editions, "tasks": tasks, "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
             "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
             "features": {"cover": self.tasks.cover_available(), "interview": self.tasks.interview_available()},
             "undo": self.ws.undo_label(), "history": len(self.ws.history()), "themes": list(THEMES), "stages": list(STAGES),

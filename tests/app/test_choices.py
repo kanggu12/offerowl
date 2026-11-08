@@ -96,6 +96,55 @@ class MoveTests(unittest.TestCase):
             self.assertEqual(1, len(tries))  # no waiting where an open file never stops a move
 
 
+class StateOrderTests(Base):
+    """One answer of /api/v1/state never says a task has ended while it shows what was there before the task ran."""
+
+    def test_an_analysis_that_ends_while_the_state_is_read_is_not_ended_with_its_old_plan(self):
+        # macOS CI, once: the poll read the job's plan (the words'), the agent's analysis wrote its own and ended, then the
+        # poll read the tasks: "done" beside the old plan, and the test of the analysis saw "words"
+        import draft  # src/draft.py: the agent's analysis
+        a = self.make()
+        os.environ["OFFEROWL_PANEL_AGENT"] = "standin"  # the agent answers: the stand-in
+        a.add_example("ko")  # the fictional person
+        for _ in range(400):  # read
+            if (a.tasks.state().get("ingest") or {}).get("state") not in (None, "running"):
+                break
+            time.sleep(0.05)
+        a.keep_all()  # its facts kept
+        jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})
+        key = f"analyze:{jid}"  # the analysis' task
+        self.assertTrue(a.tasks.analyze(jid, agent=False))  # first by words, as adding a job does
+        for _ in range(400):
+            if a.tasks.state()[key]["state"] == "done":
+                break
+            time.sleep(0.05)
+        read, real_jobs, real_jd = threading.Event(), a.jobs_view, draft.task_jd
+
+        def jobs_then_the_end():  # the plans as they are, and then the agent's analysis ends before the rest is read
+            out = real_jobs()
+            read.set()  # the analysis may answer now
+            for _ in range(500):  # and it ends
+                if a.tasks.state()[key]["state"] == "done":
+                    break
+                time.sleep(0.01)
+            return out
+
+        def jd_after_the_read(prof, posting):  # the agent answers once the plans were read
+            read.wait(10)
+            return real_jd(prof, posting)
+        with mock.patch.object(a, "jobs_view", jobs_then_the_end), mock.patch.object(draft, "task_jd", jd_after_the_read):
+            self.assertTrue(a.tasks.analyze(jid))  # the agent's turn
+            st = a.state()  # read while it ends
+        seen = (st["tasks"][key]["state"], next(j for j in st["jobs"] if j["id"] == jid)["plan"]["by"])
+        self.assertIn(seen, [("running", "words"), ("done", "agent")])  # never "done" beside the words' plan
+        for _ in range(400):  # the end
+            if a.tasks.state()[key]["state"] == "done":
+                break
+            time.sleep(0.05)
+        st = a.state()
+        self.assertEqual(("done", "agent"), (st["tasks"][key]["state"], next(j for j in st["jobs"] if j["id"] == jid)["plan"]["by"]))
+
+
 class StartChoiceTests(Base):
     """A local model named when starting is what gets used, even with an agent on the PC."""
 
