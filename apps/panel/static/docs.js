@@ -243,11 +243,16 @@ function drawLiveDeck(d, host) {                                                
   wrap.append(frame);                                                               // in place
   host.append(wrap);                                                                // on the canvas
   const fit = () => {                                                               // a slide is 1280 wide: the frame is scaled, so the slides stay as they print
-    const scale = Math.min(wrap.clientWidth, 960) / 1280 || 0.5;                    // 960 at most, as the typeset slides are shown
-    frame.style.transform = `scale(${scale})`;                                      // the whole frame
+    let scale = 0.5;                                                                // until measured
     frame.style.height = `${d.slides * (720 + 24)}px`;                              // every slide and its gap
-    wrap.style.height = `${Math.ceil((d.slides * (720 + 24) - 24) * scale)}px`;     // the space it takes on the canvas
-    wrap.style.width = `${Math.ceil(1280 * scale)}px`;                              // and across
+    // measured twice: the first height can make the page tall enough for a scroll bar, which on Windows takes its own width
+    // from the pane (overlay scroll bars take none), and the second measure fits what is left
+    for (let pass = 0; pass < 2; pass++) {
+      scale = Math.min(wrap.clientWidth, 960) / 1280 || 0.5;                        // 960 at most, as the typeset slides are shown
+      frame.style.transform = `scale(${scale})`;                                    // the whole frame
+      wrap.style.height = `${Math.ceil((d.slides * (720 + 24) - 24) * scale)}px`;   // the space it takes on the canvas
+    }
+    wrap.style.width = `${Math.floor(1280 * scale)}px`;                             // and across, never a pixel past the pane
   };
   requestAnimationFrame(() => { wrap.style.width = "100%"; fit(); });               // measured once in the page; the pane is drawn again when its width changes
 }

@@ -466,6 +466,7 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   /* tabs and choices as grids, every one in sight: a long word wraps inside its key rather than off the screen */
   .seg button, .tabs [role="tab"] { white-space: normal; text-align: center; line-height: 1.25; padding-inline: var(--gap-s); }
   .jtabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } .jtabs > * { grid-column: span 2; justify-content: center; } .jtabs > :nth-child(n + 4) { grid-column: span 3; }   /* three, then two */
+  .jtabs > * { flex-wrap: wrap; row-gap: 2px; }                                           /* a count goes under its word when a third of the row is too narrow for both (Windows' wider glyphs) */
   .fit-tools .seg, .facts-tools .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }   /* two by two */
   .doctools .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }   /* the documents, then the views, each across */
   .viewhead .seg.modes { flex: 1 1 100%; }                                            /* list, board, timeline across */
@@ -524,6 +525,10 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
 .setup-row .seg { flex: 0 1 300px; }
 .setup-row .seg button { flex: 1 1 0; }                                                 /* the three choices share the row */
 .setup-foot { display: flex; justify-content: space-between; gap: var(--gap-s); padding: var(--gap-m) var(--pad-l); border-top: 1px solid var(--paper-line); background: var(--paper-2); }
+@media (min-width: 860px) and (max-height: 520px) {                                     /* a short wide window: the whole sheet scrolls, at its own height */
+  #setup { padding-top: var(--gap-l); }                                                  /* held to the window, the pane between the steps and the foot went to nothing */
+  .setup { min-height: 0; max-height: none; }
+}
 @media (max-width: 859px) {
   #setup { padding: var(--gap-l) var(--gap-s) var(--gap-s); }
   .setup { min-height: 0; max-height: none; }                                             /* the page scrolls a long step instead */

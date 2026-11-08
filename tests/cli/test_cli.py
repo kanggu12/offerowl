@@ -59,6 +59,14 @@ class HelpTest(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("Usage: offerowl init <folder> [--force] [--dry-run]", r.stdout)
 
+    def test_each_command_s_help_names_the_launcher(self):
+        for cmd, usage in (("ingest", "offerowl ingest"), ("draft", "offerowl draft write"), ("import", "offerowl import"),
+                           ("export", "offerowl export"), ("cover", "offerowl cover")):
+            r = run_launcher(cmd, "--help", env=clean_env(OFFEROWL_LANG="en"))
+            self.assertIn(usage, r.stdout, cmd)  # the way a person runs it
+            self.assertNotIn("python3 src/", r.stdout, cmd)  # never a script's path to type
+            self.assertNotRegex(r.stdout, r"usage: \S+\.py", cmd)  # nor a script's name as the command
+
     def test_an_unknown_command_gets_a_suggestion_and_exit_code_2(self):
         r = run_launcher("biuld", env=clean_env(OFFEROWL_LANG="en"))
         self.assertEqual(r.returncode, 2)

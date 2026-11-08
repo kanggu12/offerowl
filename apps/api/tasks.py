@@ -255,6 +255,10 @@ class Tasks:
         self.live_lock = threading.Lock()  # one live deck at a time, which also makes a second request wait for the first one's answer
         self.live_decks: dict[tuple, dict] = {}  # (job, language, colours) -> the last live page and what it was made from
         self.standin = None  # the stand-in server, started when the stand-in backend is used
+        # what the person's environment said at the start: a local model's address and name are set here while one is in use,
+        # and these come back when another backend is chosen (codex takes OFFEROWL_LLM_MODEL as its -m)
+        self.env0 = {k: os.environ.get(k) for k in ("OFFEROWL_LLM_URL", "OFFEROWL_LLM_MODEL")}
+        self.unstick()  # a file left "reading" by a reading that never ended (the app was closed, or it broke)
         self.interview_srv = None  # the interview kit's server, when this API started it
         self.write_ask = None  # a test's stand-in for the model in the resume draft
         self.figure_ask = None  # and in the figure step
@@ -319,6 +323,12 @@ class Tasks:
         elif name == "openai-compat":  # a local model server
             os.environ["OFFEROWL_LLM_URL"] = s.get("llm_url", "")  # the address from the menu
             os.environ["OFFEROWL_LLM_MODEL"] = s.get("llm_model", "") or "default"  # a name is required by the request
+        else:  # an agent CLI, or none: the local model's values go, and what the start was given comes back
+            for k, v in self.env0.items():
+                if v is None:
+                    os.environ.pop(k, None)  # not set at the start
+                else:
+                    os.environ[k] = v  # set at the start, by the person
         os.environ["OFFEROWL_LLM"] = name  # draft.py's calls take no backend argument; the OFFEROWL_ name wins in llm.py
         return name  # what ingest.extract takes
 
@@ -328,7 +338,21 @@ class Tasks:
         """Read the listed materials and add the facts found (task "ingest")."""
         return self.start("ingest", self._ingest, list(mids))  # a copy of the ids: the caller's list may change
 
+    def unstick(self, mids=None) -> None:
+        """Files still marked "reading" go back to "new" (all of them, or those named): no reading is running for them, and
+        the row would otherwise turn forever. They can be read again."""
+        for m in self.ws.all_materials():  # every record, removed ones too
+            if m.get("state") == "reading" and (mids is None or m.get("id") in mids):
+                self.ws.update_material(m["id"], state="new")  # not read
+
     def _ingest(self, mids: list[str], stop=None) -> None:
+        try:
+            self._read(mids, stop)  # the reading itself
+        except BaseException:  # it broke or was stopped hard: no file of it stays "reading"
+            self.unstick(mids)
+            raise  # the task records the error as before
+
+    def _read(self, mids: list[str], stop=None) -> None:
         import ingest  # src/ingest.py
         recs = {m["id"]: m for m in self.ws.materials() if m["id"] in mids}  # the materials asked for
         profiles = [m for m in recs.values() if m["kind"] == "profile"]  # Offerowl profile files

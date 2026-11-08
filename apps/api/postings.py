@@ -122,7 +122,10 @@ def fetch(url: str, allow_local: bool = False) -> dict:
         raise ValueError("unreachable") from exc  # one code for all of them
     if len(data) > MAX_BYTES:  # over the cap
         raise ValueError("too_large")  # refused
-    body = data.decode(charset, errors="replace")  # text
+    try:
+        body = data.decode(charset, errors="replace")  # text
+    except LookupError:  # a charset Python does not know (a made-up or mistyped name): read as UTF-8, the web's usual one
+        body = data.decode("utf-8", errors="replace")
     if ctype.startswith("text/plain"):  # already text
         text, title = body.strip(), ""  # as it is
     else:  # HTML

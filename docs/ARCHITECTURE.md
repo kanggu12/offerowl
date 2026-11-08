@@ -148,9 +148,8 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 |---|---|
 | With the panel (the usual way) | `python3 apps/panel/server.py` (or `./offerowl panel`): the page and the API on 127.0.0.1:8797 |
 | The API alone | `python3 -m apps.api serve --port N`: no page, the same rules |
-| One call from a shell, no server | `python3 -m apps.api get /api/v1/state`, `python3 -m apps.api post /api/v1/jobs '{"posting": "..."}'` |
+| One call from a shell, no server | `python3 -m apps.api get /api/v1/state`, `python3 -m apps.api post /api/v1/jobs '{"posting": "..."}'`: a write waits for the tasks it starts, which run in that process, and prints how they ended |
 | A file from disk, then read it | `python3 -m apps.api add-file cv.pdf` |
-| Wait for a task | `python3 -m apps.api wait tailor:<job>` |
 
 `--data DIR` names another data folder (the default is the app's: `%LOCALAPPDATA%\Offerowl`,
 `~/Library/Application Support/Offerowl` or `~/.local/share/offerowl`).

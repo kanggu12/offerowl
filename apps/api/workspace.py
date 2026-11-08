@@ -112,6 +112,18 @@ class Workspace:
         """The undo snapshots, oldest first."""
         return sorted(self.path(".history").glob("*.json"))  # names are zero-padded counters
 
+    # Lists that also grow outside any undo step (a file added is listed at once, before it is read): an undo puts back the
+    # records it had and drops the ones the step itself made, and keeps the records added since, whose files stay on disk.
+    MERGED = ("sources/materials.json",)
+
+    @staticmethod
+    def _ids(text: str | None) -> list:
+        """The ids of the records in a merged list's text."""
+        try:
+            return [m.get("id") for m in (json.loads(text) if text else []) if isinstance(m, dict)]  # each record's id
+        except ValueError:  # a broken file has no records to keep apart
+            return []
+
     @contextlib.contextmanager
     def change(self, label: dict, rels, coalesce: str | None = None):
         """Make a change that one undo can take back. `rels` names every file (relative to the workspace) the change
@@ -123,16 +135,19 @@ class Workspace:
             after = self._snapshot_files(rels)  # the files as they are now
             if after == before:  # nothing changed: no undo step
                 return
+            made = {rel: self._ids(after[rel]) for rel in self.MERGED if rel in after}  # what each merged list held right after the step
             hist = self._history()  # existing steps
             if coalesce and hist:  # typing in the same field again
                 last = read_json(hist[-1], {})  # newest step
                 if last.get("coalesce") == coalesce and time.time() - float(last.get("t") or 0) < COALESCE_S:
                     last["t"] = time.time()  # extend the window; keep the older 'before'
+                    for rel, ids in made.items():  # the records this longer step made
+                        last.setdefault("made", {})[rel] = sorted(set((last.get("made") or {}).get(rel) or []) | set(ids), key=str)
                     write_json(hist[-1], last)  # the same step covers this edit too
                     return
             n = int(hist[-1].stem) + 1 if hist else 1  # next counter
             write_json(self.path(".history", f"{n:06d}.json"),
-                       {"t": time.time(), "label": label, "coalesce": coalesce, "files": before})  # the restore point
+                       {"t": time.time(), "label": label, "coalesce": coalesce, "files": before, "made": made})  # the restore point
             for old in self._history()[:-HISTORY_MAX]:  # keep the newest HISTORY_MAX
                 old.unlink(missing_ok=True)  # the oldest steps go
 
@@ -160,8 +175,17 @@ class Workspace:
                 p = self.root / rel  # absolute path
                 if not p.resolve().is_relative_to(self.root.resolve()):  # never write outside the workspace: a sibling folder shares its name's start
                     continue
-                if text is None:  # it did not exist before the change
+                if rel in self.MERGED:  # the records it had, and those added since the step
+                    known = set(self._ids(text)) | set((step.get("made") or {}).get(rel) or [])  # before the step, or made by it
+                    since = [m for m in read_json(p, []) if isinstance(m, dict) and m.get("id") not in known]  # added after it
+                    write_json(p, (json.loads(text) if text else []) + since)  # the step's own records go back as they were
+                elif text is None:  # it did not exist before the change
                     p.unlink(missing_ok=True)  # so it goes
+                    if p.parent.parent == self.path("jobs"):  # a job's folder the step made: gone with its last file, so its name is free again
+                        try:
+                            p.parent.rmdir()  # only when nothing else is in it
+                        except OSError:  # files of later work stay, and the folder with them
+                            pass
                 else:
                     write_text(p, text)  # its old text back
             hist[-1].unlink(missing_ok=True)  # the step is used
@@ -194,7 +218,8 @@ class Workspace:
         """Keep one file in sources/ under a safe name and list it. Returns its record."""
         with self.lock:  # one writer
             items = self.all_materials()  # existing
-            n = 1 + max([int(m["id"][1:]) for m in items if re.fullmatch(r"m\d+", m.get("id", ""))] or [0])  # next id
+            on_disk = [int(m.group(1)) for f in self.path("sources").glob("m*_*") if (m := re.match(r"m(\d+)_", f.name))]  # files kept, listed or not
+            n = 1 + max([int(m["id"][1:]) for m in items if re.fullmatch(r"m\d+", m.get("id", ""))] + on_disk or [0])  # next id, never one a file already has
             mid = f"m{n}"  # material id
             base = re.sub(r"[^\w가-힣.() -]+", "_", Path(name).name).strip() or "file"  # safe file name, no folders
             stored = f"{mid}_{base}"[:120]  # unique by the id prefix

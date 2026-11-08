@@ -62,7 +62,7 @@ python3 src/figure_draft.py propose ~/my-application/profile.json   # (optional)
 | `interview ...` | Prepares the interview kit: question map, scenes, audits, search view | see `offerowl interview --help` |
 | `panel` | Opens the local web panel | see `offerowl panel --help` |
 | `open [--port N]` | Brings up the panel that runs on this PC (the app, a container, a port-forward or `panel`) in your browser, and prints its address; on a computer with no screen the address is the way in | a running panel |
-| `api serve\|get\|post\|add-file\|wait ...` | Serves Offerowl's HTTP API alone, or calls one endpoint from the shell ([The HTTP API](ARCHITECTURE.md#the-http-api)) | see `offerowl api --help` |
+| `api serve\|get\|post\|add-file ...` | Serves Offerowl's HTTP API alone, or calls one endpoint from the shell ([The HTTP API](ARCHITECTURE.md#the-http-api)) | see `offerowl api --help` |
 | `import <resume.json> [-o profile.json]` | Reads a JSON Resume file into a new profile | nothing |
 | `export <profile.json> [--lang ko\|en] [-o resume.json]` | Writes a profile as a JSON Resume file | nothing |
 | `selftest [--if-changed]` | Builds the fictional example end to end and checks it | Docker, or Chrome or Edge with `OFFEROWL_RENDERER=html` |

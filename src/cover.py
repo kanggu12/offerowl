@@ -5,17 +5,17 @@
 A cover letter answers the lines of one job posting, in the posting's order, with facts from the person's profile. It
 repeats no sentence of the resume, carries no numbers unless the style pack allows them, and fits one page.
 
-  python3 src/cover.py plan  <profile.json> <posting.md> [-o plan.json] [--lang ko|en] [--company X] [--role Y]
+  offerowl cover plan  <profile.json> <posting.md> [-o plan.json] [--lang ko|en] [--company X] [--role Y]
         split the posting into duties and requirements, match each line to evidence ids, mark what the profile
         cannot show (strength none, or tools named but missing)
-  python3 src/cover.py draft <profile.json> <plan.json> [-o cover.json] [--style pack] [--resume file]
+  offerowl cover draft <profile.json> <plan.json> [-o cover.json] [--style pack] [--resume file]
         write the paragraphs through llm.run(); every sentence carries evidence ids and the fact check drops any
         sentence with a number, name or tool that its evidence lacks
-  python3 src/cover.py build <profile.json> <cover.json> [--job job.json] [--dest dir]
+  offerowl cover build <profile.json> <cover.json> [--job job.json] [--dest dir]
         render DOCX and PDF in the container (src/cover_form.js, then LibreOffice); retries tighter spacing for one page
-  python3 src/cover.py check <profile.json> <cover.json> [--pdf cover.pdf] [--resume file] [--style pack]
+  offerowl cover check <profile.json> <cover.json> [--pdf cover.pdf] [--resume file] [--style pack]
         fact check, no resume sentence repeated, duties covered in the posting's order, style, one page
-  python3 src/cover.py run   <profile.json> <posting.md> [--dir out] [--resume file]     all four in a row
+  offerowl cover run   <profile.json> <posting.md> [--dir out] [--resume file]     all four in a row
 
 The backend comes from llm.run(): the signed-in Claude Code CLI by default, `--backend none` for no model. Without a
 model `plan` still works (word matching), and `draft` writes an empty skeleton for a person to fill.
@@ -2156,7 +2156,7 @@ def cmd_run(a) -> int:  # the run command: all four steps in a row
 
 
 def main(argv=None) -> int:  # entry point: builds the parser, picks the handler and returns its exit code
-    ap = argparse.ArgumentParser(prog="cover.py", description="Cover letters: plan, draft, build and check.")  # prog is fixed, so help does not show a path
+    ap = argparse.ArgumentParser(prog="offerowl cover", description="Cover letters: plan, draft, build and check.")  # named as the launcher calls it, never a path
     sub = ap.add_subparsers(dest="cmd", required=True)  # required, so a bare call prints usage instead of failing later
     # plan: profile and posting are positional, the rest are options
     p = sub.add_parser("plan", help="posting -> lines matched to evidence")

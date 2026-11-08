@@ -38,7 +38,7 @@ class Base(unittest.TestCase):
                   mock.patch.dict(os.environ, {})):  # Tasks.backend writes the environment, which goes back afterwards
             p.start()
             self.addCleanup(p.stop)
-        for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND"):  # a class run earlier must not count
+        for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_LLM_URL", "OFFEROWL_LLM_MODEL"):  # a class run earlier must not count (the stand-in leaves its address and name)
             os.environ.pop(k, None)
         api = appmod.Api(self.tmp)  # the object the routes call
         api.card.refresh(force=True)  # looked up now, so the test does not race the first look
@@ -116,6 +116,25 @@ class StartChoiceTests(Base):
         a.set_settings({"backend": "none"})  # "No agent" picked from the list
         a.set_settings({"agent": "on"})  # the setup guide's "Turn it on", or the switch
         self.assertEqual("openai-compat", a.card.chosen())  # the agent just used, not whatever "auto" finds
+
+    def test_a_local_model_s_name_is_not_handed_to_codex(self):
+        a = self.make(LOCAL)  # a local model in use
+        self.assertEqual("openai-compat", a.tasks.backend())  # its address and name are set for llm.py
+        self.assertEqual("small", os.environ.get("OFFEROWL_LLM_MODEL"))
+        a.set_settings({"backend": "codex"})  # then Codex is chosen
+        self.assertEqual("codex", a.tasks.backend())
+        self.assertIsNone(os.environ.get("OFFEROWL_LLM_MODEL"))  # codex gets no -m of the local model's
+        self.assertIsNone(os.environ.get("OFFEROWL_LLM_URL"))  # nor its address
+
+    def test_a_signed_out_claude_code_gives_way_to_codex(self):
+        a = self.make()  # nothing named
+        with mock.patch.object(agentmod, "claude_status", return_value={"installed": True, "signed_in": False}), \
+                mock.patch.object(agentmod, "codex_status", return_value={"installed": True, "signed_in": True}):
+            a.card.refresh(force=True)  # looked at again with these two
+            self.assertEqual("codex", a.card.chosen())  # as llm.py's own default order picks: the tasks would fail on the signed-out one
+        with mock.patch.object(agentmod, "claude_status", return_value={"installed": True, "signed_in": False}):
+            a.card.refresh(force=True)  # no Codex this time
+            self.assertEqual("claude-code", a.card.chosen())  # the card offers its sign-in
 
     def test_with_nothing_named_it_looks_for_an_agent(self):
         a = self.make()  # nothing named
@@ -256,6 +275,31 @@ class RedirectTests(unittest.TestCase):
             got = postings.fetch(self.url)  # followed
         self.assertTrue(self.page.reached)  # the page was read
         self.assertIn("word", got["text"])  # its text
+
+
+class CharsetTests(unittest.TestCase):
+    """A posting page that names a charset Python does not know is still read."""
+
+    def test_an_unknown_charset_is_read_as_utf8(self):
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = "<html><title>공고</title><body>".encode() + "백엔드 엔지니어를 찾습니다. ".encode() * 5 + b"</body></html>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=x-made-up")  # a name no codec has
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):  # quiet
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with mock.patch.object(postings, "public_host", lambda host: True), mock.patch.dict(os.environ, {"no_proxy": "*"}):
+            got = postings.fetch(f"http://127.0.0.1:{srv.server_address[1]}/job")  # not a 500
+        self.assertIn("백엔드 엔지니어", got["text"])  # read as UTF-8
 
 
 class KitDeckTests(Base):
@@ -782,6 +826,7 @@ class DesktopDataFolderTests(unittest.TestCase):
             env = app.server_env(os.environ, data, 8797)  # what the server is given
         self.assertTrue(pathlib.Path(env["OFFEROWL_DATA_DIR"]).is_absolute())  # never relative to the server's working folder
         self.assertEqual(str(data), env["OFFEROWL_DATA_DIR"])  # the same folder the app's logs use
+        self.assertEqual(str(data / "logs" / "calls.jsonl"), env["OFFEROWL_LLM_LOG"])  # the agent's call log with them, kept across starts
 
     def test_on_macos_the_folders_are_the_mac_ones_and_finder_opens_them(self):
         """The macOS branches, run here with the system's name changed: the app and the server agree on Application Support,

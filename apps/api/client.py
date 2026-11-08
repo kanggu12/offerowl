@@ -46,11 +46,25 @@ class Client:
         return out  # the action's fields
 
     def wait(self, key: str, timeout: float = 900) -> dict:
-        """Wait until a task ends (done or error) and return its record."""
-        end = time.time() + timeout  # give up after this
+        """Wait until a task ends (done or error) and return its record. Only a task of this process can be waited for:
+        one this process never started is said at once, not after the timeout."""
+        start = time.time()  # for the grace below
+        end = start + timeout  # give up after this
         while time.time() < end:  # until the deadline
             rec = self.api.tasks.state().get(key) or {}  # the task now
             if rec.get("state") in ("done", "error"):  # ended either way
                 return rec  # its record
+            if not rec and time.time() - start > 2:  # never started here: tasks live in the process that starts them
+                raise RuntimeError(f"no task {key} in this process")
             time.sleep(0.2)  # not a busy loop
         raise TimeoutError(key)  # a hung task
+
+    def settle(self, timeout: float = 900) -> dict:
+        """Wait until no task of this process runs, and return how each one ended ({key: state})."""
+        end = time.time() + timeout  # give up after this
+        while time.time() < end:  # until the deadline
+            tasks = self.api.tasks.state()  # every task this process knows
+            if not any(t.get("state") == "running" for t in tasks.values()):  # all ended
+                return {k: t.get("state") for k, t in tasks.items()}  # how
+            time.sleep(0.2)  # not a busy loop
+        raise TimeoutError("tasks still running")  # a hung task

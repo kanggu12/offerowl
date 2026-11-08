@@ -150,7 +150,10 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             if path == "/api/v1/jobs/materials":  # a deck, notes or a brief for a job's materials, sent the same way
                 return self.job_material()  # the same checks
             req = self.read_json()  # every other write is JSON
-        except PermissionError as exc:  # origin, type or size refused
+        except PermissionError as exc:  # origin, type or size refused, or the system refusing a file
+            if exc.errno is not None:  # the system's own refusal: its words hold a path, which never goes to the page
+                log.exception("POST %s", path)  # kept in the log
+                return self.send(500, {"error": "unexpected"})  # the page shows a general error
             return self.send(403, {"error": str(exc)})  # names the check that refused
         except ValueError:  # not JSON, not an object, or a bad length header
             return self.send(400, {"error": "bad_request"})  # nothing was done

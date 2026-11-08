@@ -118,6 +118,11 @@ def main(argv: list | None = None) -> int:  # the command line; argv lets a call
     ap.add_argument("--data", type=Path, default=None, help=argparse.SUPPRESS)  # tests
     ap.add_argument("--open", action="store_true", help="open the panel in the browser")  # no address to copy by hand
     a = ap.parse_args(argv)  # None reads the real command line
+    # the agent's call log (the figures on its card) goes with the data, which is always writable and stays across starts,
+    # not into the engine's folder, which a package install may keep read-only and the one-file app unpacks anew each start
+    os.environ.setdefault("OFFEROWL_LLM_LOG", str(Path(a.data or data_dir()) / "logs" / "calls.jsonl"))
+    if "llm" in sys.modules:  # already read the setting when it was imported
+        sys.modules["llm"].LOG = Path(os.environ["OFFEROWL_LLM_LOG"])
     srv = serve(a.port, a.host, a.data, a.workspace)  # bound
     url = f"http://127.0.0.1:{srv.server_address[1]}/"  # its address
     print(url, flush=True)  # for whoever started it

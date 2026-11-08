@@ -81,6 +81,7 @@ def server_env(base: dict, data: Path, port: int, runtime=None) -> dict:  # one 
         "OFFEROWL_PANEL_PORT": str(port),  # the port it listens on
         "PYTHONUTF8": "1",  # the children print Korean and English; a Windows console code page fails on either
         "PYTHONIOENCODING": "utf-8",  # stdio stays UTF-8 even if UTF-8 mode is switched off
+        "OFFEROWL_LLM_LOG": str(Path(data) / "logs" / "calls.jsonl"),  # the agent's call log with the data: the app's own folder is unpacked anew each start
     }
     for key, value in defaults.items():  # each default is weighed against the caller's own values
         env.setdefault(key, value)  # a value already set wins

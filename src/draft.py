@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 """AI drafts: every resume part, posting fit, translation and portfolio figures.
 
-  python3 src/draft.py write <profile.json> [--job posting.md] [--style pack] [--langs ko,en] [--parts ...]
+  offerowl draft write <profile.json> [--job posting.md] [--style pack] [--langs ko,en] [--parts ...]
         every part the resume prints (headline, introduction, cards, selected projects, competencies, items, about,
         motivation) in Korean and English, each sentence with its evidence ids, saved as <profile>.draft.json (src/write_resume.py)
-  python3 src/draft.py check <profile.draft.json> [--style pack]
+  offerowl draft check <profile.draft.json> [--style pack]
         hold every drafted sentence against its evidence again (facts, claim strength, style, text without evidence)
 
 The other tasks (jd, translate, figures) are described below.
@@ -24,9 +24,9 @@ They serve the builders only (anyone's profile).
 - Each task is asked separately (several output formats in one prompt made the remaining reads worse in extraction trials)
 - When the LLM stops midway (limit, timeout), the suggestions and the record so far are kept
 
-  python3 src/draft.py jd <profile.json> <JD.txt>              skill categories to put first, competencies to send back, project order
-  python3 src/draft.py translate <profile.json>                English profile (<name>.en.json)
-  python3 src/draft.py figures <profile.json> [--cands ...]    portfolio figure data for each project
+  offerowl draft jd <profile.json> <JD.txt>              skill categories to put first, competencies to send back, project order
+  offerowl draft translate <profile.json>                English profile (<name>.en.json)
+  offerowl draft figures <profile.json> [--cands ...]    portfolio figure data for each project
 The LLM is chosen with OFFEROWL_LLM (claude-code, codex, openai-compat, none), see src/llm.py. It runs on the host.
 """
 import copy  # copies of the profile

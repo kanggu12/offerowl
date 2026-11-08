@@ -233,6 +233,23 @@ class ServerPracticeTest(unittest.TestCase):  # the practice routes over real HT
         self.assertEqual(self.call("/api/practice/answer", {"sid": "../../etc", "qid": "q1"}, own)[0], 404)  # no such session
         self.assertEqual(self.call("/api/practice/transcribe", raw=b"", ctype="audio/webm", origin=own)[0], 413)  # no recording
 
+    def test_a_null_origin_reads_nothing(self):
+        """Origin "null" is a saved copy, or any web site's sandboxed frame: it learns that the server is up and nothing more."""
+        def raw(path, method="GET", origin="null", body=None):  # (status, the CORS header, the body) as that origin gets them
+            req = urllib.request.Request(self.base + path, data=body, method=method, headers={"Origin": origin, "Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    return r.status, r.headers.get("Access-Control-Allow-Origin"), r.read().decode("utf-8")
+            except urllib.error.HTTPError as e:
+                return e.code, e.headers.get("Access-Control-Allow-Origin"), e.read().decode("utf-8", "replace")
+        self.assertEqual(raw("/api/health"), (200, "null", '{"ok": true}'))  # up, and no counts, model or memory
+        code, cors, page = raw("/")  # the kit's page with the person's scenes
+        self.assertEqual((code, cors), (200, None))  # served, but no other origin may read it
+        self.assertIsNone(raw("/api/practice/history")[1])  # nor the practice history
+        self.assertEqual(raw("/api/practice/start", "OPTIONS")[0], 403)  # no preflight for a POST
+        self.assertEqual(raw("/api/practice/start", "POST", body=b'{"n": 1}')[0], 403)  # nor the POST itself
+        self.assertEqual(raw("/api/health", origin=self.base)[1], self.base)  # the server's own page is answered as before
+
     def test_page_and_cue_cards(self):
         """The page carries the practice key, its pane, the phone rule and the inlined script; /cue prints the scenes."""
         code, html = self.call("/")  # the page

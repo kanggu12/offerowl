@@ -98,6 +98,55 @@ class WindowsCommandTest(unittest.TestCase):
         self.assertNotIn("--system-prompt", seen["cmd"])
 
 
+class LocalServerProxyTest(unittest.TestCase):
+    """A model server on this PC is asked directly: a web proxy set in the environment never receives the prompts."""
+
+    def serve(self, answer: bytes) -> tuple[int, list]:
+        """A server on a free port that answers every POST with `answer`; returns its port and the paths it was asked."""
+        asked = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):  # the chat request, or a proxied one
+                asked.append(self.path)  # what reached this server
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))  # the body, read so the client is not cut off
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(answer)
+
+            def log_message(self, *a):  # quiet
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return srv.server_address[1], asked
+
+    def test_a_local_server_is_not_reached_through_the_proxy(self):
+        model, model_asked = self.serve(b'{"choices": [{"message": {"content": "ok"}}]}')  # the model on this PC
+        proxy, proxy_asked = self.serve(b"{}")  # a web proxy that would see the prompt
+        env = {"OFFEROWL_LLM_URL": f"http://127.0.0.1:{model}", "OFFEROWL_LLM_MODEL": "m", "OFFEROWL_LLM_REASONING": "",
+               "http_proxy": f"http://127.0.0.1:{proxy}", "HTTP_PROXY": f"http://127.0.0.1:{proxy}", "no_proxy": "", "NO_PROXY": ""}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual("ok", llm._openai_compat("a sentence from a resume", None, 10))
+        self.assertEqual(["/v1/chat/completions"], model_asked)  # asked directly
+        self.assertEqual([], proxy_asked)  # the proxy saw nothing
+
+    def test_which_addresses_count_as_local(self):
+        for url in ("http://127.0.0.1:11434", "http://localhost:8000/v1", "http://[::1]:8080", "http://192.168.0.5:1234",
+                    "http://10.1.2.3", "http://ollama.local:11434"):
+            self.assertTrue(llm.is_local(url), url)  # this PC or its network
+        for url in ("https://api.example.com/v1", "http://8.8.8.8"):
+            self.assertFalse(llm.is_local(url), url)  # elsewhere: the proxy may be the way out
+
+
+class CallLogTest(unittest.TestCase):
+    def test_a_log_that_cannot_be_written_never_fails_the_call(self):
+        with mock.patch.object(llm, "LOG", pathlib.Path("/dev/null/offerowl/calls.jsonl")):  # a folder that can never exist
+            llm._log({"t": 0, "backend": "none", "task": "test", "sec": 0})  # skipped, not raised
+
+
 class SettingNamesTest(unittest.TestCase):
     def test_a_setting_is_read_and_its_source_named(self):
         for name in SETTINGS:

@@ -45,6 +45,7 @@ import tempfile  # scratch folder for Codex's answer file
 import threading  # one usage record per calling thread
 import time  # how long a call took
 import urllib.error  # HTTP errors from the OpenAI-compatible server
+import urllib.parse  # the host of the OpenAI-compatible server
 import urllib.request  # the OpenAI-compatible request itself
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
@@ -306,12 +307,16 @@ def _run(cmd: list, text_in: str | None, timeout: int, cwd: str | None = None) -
 
 
 def _log(rec: dict) -> None:
-    """Append one call to the log and rotate it once when it grows past the limit"""
-    LOG.parent.mkdir(parents=True, exist_ok=True)  # the log folder
-    if LOG.exists() and LOG.stat().st_size > LOG_MAX:  # too big
-        LOG.replace(LOG.with_suffix(".jsonl.1"))  # keep exactly one older file
-    with LOG.open("a", encoding="utf-8") as f:  # append, one JSON object per line
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    """Append one call to the log and rotate it once when it grows past the limit. A log that cannot be written (an engine
+    folder installed read-only) is skipped: the answer the call got still counts."""
+    try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)  # the log folder
+        if LOG.exists() and LOG.stat().st_size > LOG_MAX:  # too big
+            LOG.replace(LOG.with_suffix(".jsonl.1"))  # keep exactly one older file
+        with LOG.open("a", encoding="utf-8") as f:  # append, one JSON object per line
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except OSError:  # no place to keep it: the figures of this call are not counted
+        pass
 
 
 USAGE = threading.local()  # what the last call of this thread reported: tokens, the model, the cost (run() logs it)
@@ -408,11 +413,14 @@ def _openai_compat(prompt: str, system: str | None, timeout: int, json_mode: boo
     headers = {"Content-Type": "application/json"}
     if setting("LLM_KEY"):  # only servers that ask for a key
         headers["Authorization"] = "Bearer " + setting("LLM_KEY")
+    # a server on this PC or the local network is asked directly: a proxy set for the web (http_proxy, HTTPS_PROXY) would
+    # otherwise receive the prompts, the person's files among them, on their way to a model that never leaves the PC
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if is_local(url) else urllib.request.build_opener()
     for with_effort in ([True, False] if effort else [False]):  # with the option first, then without
         body = dict(req, **({"reasoning_effort": effort} if with_effort else {}))
         r = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers)
         try:
-            with urllib.request.urlopen(r, timeout=timeout) as resp:  # send and wait
+            with opener.open(r, timeout=timeout) as resp:  # send and wait
                 return (json.loads(resp.read())["choices"][0]["message"].get("content") or "").strip()
         except urllib.error.HTTPError as e:
             if e.code in (400, 422) and with_effort:  # the server does not know reasoning_effort: ask again without it
@@ -420,6 +428,19 @@ def _openai_compat(prompt: str, system: str | None, timeout: int, json_mode: boo
             fail = CallFailed if e.code == 429 or e.code >= 500 else LLMUnavailable  # busy or broken for a moment, or a request it will refuse again
             raise fail(t("openai_failed", code=e.code, err=repr(e.read()[:200])))
     raise LLMUnavailable(t("openai_no_answer"))
+
+
+def is_local(url: str) -> bool:
+    """True for a server on this PC or the local network: localhost, a loopback or private address, a .local name."""
+    import ipaddress  # only here
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()  # without the port and brackets
+    if host in ("localhost", "host.docker.internal") or host.endswith((".localhost", ".local")):  # names that stay on this PC or network
+        return True
+    try:
+        ip = ipaddress.ip_address(host)  # a literal address
+    except ValueError:  # a name: it may be anywhere
+        return False
+    return ip.is_loopback or ip.is_private or ip.is_link_local  # 127.0.0.1, ::1, 10/8, 172.16/12, 192.168/16, fe80::/10
 
 
 def extract_json(text: str):

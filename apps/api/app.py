@@ -58,6 +58,15 @@ def merge_requests(old: tuple | None, new: tuple) -> tuple:
     posting, url = (new[2], new[3]) if (new[2].strip() or new[3].strip()) else (old[2], old[3])  # the newer posting, else the older
     return (mids, paths, posting, url, new[4] or old[4], new[5], new[6], new[7] or old[7])  # the newer choices
 
+def is_day(text: str) -> bool:
+    """A calendar day written YYYY-MM-DD, as the board's date field sends it."""
+    import datetime  # only here
+    try:
+        return len(text) == 10 and datetime.date.fromisoformat(text).isoformat() == text  # 2026-02-30 and abcd-efghi are not days
+    except ValueError:
+        return False
+
+
 class Api:
     """Everything one running Offerowl holds: the settings, the workspace, the facts, the agent card and the tasks."""
 
@@ -717,7 +726,8 @@ class Api:
             role = role[:80]  # bounded
         jid = self.ws.new_job_id(company, role or posting.splitlines()[0])  # its folder name
         n = len(self.ws.jobs(removed=True)) + 1  # a counter for the order of jobs made the same day
-        with self.ws.change({"code": "undo_add_job", "company": company or role}, self.ws.job_files(jid)):  # undo takes the job away
+        # undo takes the job away, the questions a posting brought along with it
+        with self.ws.change({"code": "undo_add_job", "company": company or role}, self.ws.job_files(jid) + [f"jobs/{jid}/questions.json"]):
             write_text(self.ws.job_dir(jid) / "posting.md", posting + "\n")  # the posting as pasted
             from . import answers as A  # a posting that lists the form's questions brings them along
             asked = A.parse_questions(posting, strict=True)  # only questions with a limit, or under a questions heading
@@ -791,7 +801,7 @@ class Api:
             if req.get("stage") in STAGES and req["stage"] != st.get("stage"):  # a move
                 st["stage"] = req["stage"]  # the new column
                 st.setdefault("dates", {})[req["stage"]] = today()  # the day it moved
-            if isinstance(req.get("date"), str) and len(req["date"]) in (0, 10) and (not req["date"] or req["date"][4] == "-"):  # a day, or empty to clear
+            if isinstance(req.get("date"), str) and (not req["date"] or is_day(req["date"])):  # a real day (YYYY-MM-DD), or empty to clear
                 st.setdefault("dates", {})[st["stage"]] = req["date"]  # the date of the stage it is in
             for k in ("next", "result", "company", "role"):  # the card's free text fields
                 if isinstance(req.get(k), str):  # only the fields that were sent

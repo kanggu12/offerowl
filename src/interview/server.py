@@ -108,14 +108,17 @@ class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server bi
         return  # drop the line
 
     def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):  # every answer goes through here
-        """Send one response with its length; the API also answers a saved page (Origin: null)."""
+        """Send one response with its length. Only this server's own pages may read the answers; a saved copy (Origin: null)
+        may read /api/health alone, which says nothing but that the server is up."""
         data = body.encode("utf-8") if isinstance(body, str) else body  # bytes on the wire
         self.send_response(code)  # the status line
         self.send_header("Content-Type", ctype)  # tells the browser how to read the body
         self.send_header("Content-Length", str(len(data)))  # so the browser knows where the body ends
         self.send_header("Cache-Control", "no-store")  # the page changes when the files do
-        origin = self.headers.get("Origin")  # a saved copy calls from file:// (Origin: null)
-        if origin and origin in self.origins:  # only our own pages
+        origin = self.headers.get("Origin")  # a page of another origin, or a saved copy from file:// (Origin: null)
+        # "null" is also what a sandboxed frame on any web site sends: it may learn that the server is up, never read the kit
+        saved = origin == "null" and urllib.parse.urlsplit(self.path).path == "/api/health"
+        if origin and (origin in self.origins or saved):  # our own pages, and a saved copy's health check
             self.send_header("Access-Control-Allow-Origin", origin)  # lets that page read the answer
             self.send_header("Access-Control-Allow-Private-Network", "true")  # Chrome's private-network check for 127.0.0.1
         for k, v in (extra or {}).items():  # route-specific headers
@@ -139,10 +142,13 @@ class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server bi
         return False  # the caller stops here
 
     def do_OPTIONS(self):  # the browser asks before a cross-origin POST
-        """The CORS preflight of a saved copy's POST."""
+        """The CORS preflight: granted to this server's own pages alone (a saved copy moves to the live page instead)."""
         if not self._host_ok():  # the same Host rule as every method
             return
-        # no body; allow the methods and headers a saved copy sends
+        if self.headers.get("Origin") not in self.origins:  # another site, or "null", which any site's sandboxed frame can send
+            self._send(403, "forbidden", "text/plain; charset=utf-8")  # no POST is granted
+            return
+        # no body; allow the methods and headers the page sends
         self._send(204, b"", "text/plain", {"Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "*"})
 
     def do_HEAD(self):  # a HEAD request runs the GET route
@@ -163,6 +169,8 @@ class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server bi
                 self._send(200, f.read_bytes(), "font/woff2", {"Cache-Control": "max-age=86400"})  # fonts do not change, so the browser may keep them a day
             else:
                 self._send(404, "not found", "text/plain; charset=utf-8")  # any other name
+        elif url.path == "/api/health" and self.headers.get("Origin") == "null":  # a saved copy asking whether to move to the live page
+            self._json(200, {"ok": True})  # up, and nothing else: "null" may be any site's sandboxed frame
         elif url.path == "/api/health":  # liveness, the model's state and the index size
             self.index.ensure()  # build on first call; pick up edits
             d = self.dense  # None without a model
@@ -318,8 +326,8 @@ def make_server(job, port=8796, host="127.0.0.1", model_dir=None, threads=6, emb
     names = {f"127.0.0.1:{shown}", f"localhost:{shown}", f"[::1]:{shown}"}  # accepted Host headers
     prac = practice.Practice(job, out_dir or job.out_path(), backend=backend, ask=practice_ask, stt=stt)  # practice mode; writes only when a session starts
     handler = type("BoundHandler", (Handler,), {"index": index, "dense": d, "hosts": names, "practice": prac,  # a subclass per server, so two servers in one process keep their own state
-                                                # origins allowed to call the API: a saved copy (null) and this server's own page
-                                                "origins": {"null", f"http://127.0.0.1:{shown}", f"http://localhost:{shown}"}})
+                                                # origins allowed to call the API: this server's own page under its two names
+                                                "origins": {f"http://127.0.0.1:{shown}", f"http://localhost:{shown}"}})
     srv.RequestHandlerClass = handler  # bind this job's index to the handler
     index.ensure()  # parse once before the first request
     return srv, index

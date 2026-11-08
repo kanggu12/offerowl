@@ -220,6 +220,21 @@ class Run(unittest.TestCase):
         names = {m["name"] for m in self.c.get("/api/v1/state")["materials"]}  # what the workspace kept
         self.assertEqual({"notes.md", "summary.txt"}, names)  # the documents and nothing from .git or node_modules
 
+    def test_an_engine_that_exits_leaves_no_build_running(self):
+        """The engine stops with SystemExit when a conversion fails: the run says so, and the PDFs key is free again."""
+        # over the stand-in that makes PDFs: this one stops the way resume.py does when a conversion fails
+        stop = mock.patch.object(self.c.api.tasks, "_build", side_effect=SystemExit("The documents could not be made."))
+        stop.start()
+        self.addCleanup(stop.stop)
+        got = self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))], "posting": POSTING})  # one run
+        self.assertTrue(got["started"])
+        rec = self.c.wait("autopilot", 600)  # it ends
+        st = self.steps(rec)
+        self.assertEqual("failed", st["typeset"], rec)  # said on its step
+        builds = {k: v.get("state") for k, v in self.c.api.tasks.state().items() if k.startswith("build:")}  # every build key
+        self.assertTrue(builds)
+        self.assertNotIn("running", builds.values(), builds)  # none left running: Make PDFs takes a new press
+
     def test_the_name_and_contact_come_from_the_files(self):
         """The top of an old resume fills "Your details": the email and phone by their shape, the name as the files write it."""
         self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})  # one action

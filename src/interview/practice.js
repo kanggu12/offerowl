@@ -32,7 +32,7 @@ let prTick = 0;  // the timer that redraws the clocks
 
 async function prApi(path, body) {  // one call to the practice API; JSON in and out
   const opt = body === undefined ? { cache: "no-store" } : { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-  const r = await fetch(API + "/api/practice/" + path, opt);  // the server that served the page (or the local one for a saved copy)
+  const r = await fetch(API + "/api/practice/" + path, opt);  // the server that served the page (a saved copy moves to it first)
   const j = await r.json().catch(() => ({}));  // an error page is not JSON
   if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));  // the server's reason
   return j;

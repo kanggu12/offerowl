@@ -8,8 +8,8 @@ is checked against the real source text, and a candidate whose quote is not ther
 invented facts). A person confirms the remaining candidates before they move into the profile (docs/DOCUMENTS.md).
 This script never edits the profile.
 
-  OFFEROWL_LLM=claude-code python3 src/ingest.py <folder or file> ...   # output/_ingest/candidates.json
-  python3 src/ingest.py --text <file>                                    # only the text conversion, no LLM (to check the conversion)
+  offerowl ingest <folder or file> ...     # the candidates go to output/_ingest/candidates.json
+  offerowl ingest --text <file>            # only the text conversion, no LLM (to check the conversion)
 
 It runs on the host (the LLM CLI is on the host). Without an LLM (OFFEROWL_LLM=none) it stops after the text conversion.
 """
@@ -84,23 +84,33 @@ def t(key: str, **kw) -> str:
     return llm.message(MSG, key, **kw)
 
 
+CONTAINER_TIMEOUT = 600  # seconds one file may take in the image (a long scan at 300 dpi), so a hung tool never holds a reading
+
+
 def in_container(path: pathlib.Path, make_script) -> str:
     """Reads one file with the tools of the typesetting image (tesseract, pdftotext). The container sees only the repository,
-    so the file is copied to output/_ingest/_ocr/ for a moment and removed afterwards.
+    so the file is copied to a folder of its own under output/_ingest/ for a moment and removed afterwards: two readings at
+    once (a material and a form's screenshot) never share it. Empty text when the tools hang past the time limit.
     make_script(file name) returns the shell line to run inside that folder"""
     import shutil  # temporary copy
-    work = ROOT / "output" / "_ingest" / "_ocr"
-    shutil.rmtree(work, ignore_errors=True)
-    work.mkdir(parents=True)
-    src = work / ("in" + path.suffix.lower())
-    shutil.copy(path, src)
-    rel = src.relative_to(ROOT)
-    script = f"cd /work/{rel.parent} && " + make_script(src.name)
-    inside = pathlib.Path("/.dockerenv").exists()  # already inside a container (tests): run directly, on the host go through render/run.sh
-    r = subprocess.run((["bash", "-c", script.replace("/work/", str(ROOT) + "/")] if inside else [str(ROOT / "render" / "run.sh"), "bash", "-c", script]),
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    shutil.rmtree(work, ignore_errors=True)
-    return r.stdout
+    import tempfile  # a folder of this call's own
+    base = ROOT / "output" / "_ingest"
+    base.mkdir(parents=True, exist_ok=True)
+    work = pathlib.Path(tempfile.mkdtemp(prefix="_ocr-", dir=base))  # unique, inside the repository the container mounts
+    try:
+        src = work / ("in" + path.suffix.lower())
+        shutil.copy(path, src)
+        rel = src.relative_to(ROOT)
+        script = f"cd /work/{rel.parent} && " + make_script(src.name)
+        inside = pathlib.Path("/.dockerenv").exists()  # already inside a container (tests): run directly, on the host go through render/run.sh
+        try:
+            r = subprocess.run((["bash", "-c", script.replace("/work/", str(ROOT) + "/")] if inside else [str(ROOT / "render" / "run.sh"), "bash", "-c", script]),
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=CONTAINER_TIMEOUT)
+        except subprocess.TimeoutExpired:  # a hung tool: the file counts as one without text, and the reading goes on
+            return ""
+        return r.stdout
+    finally:
+        shutil.rmtree(work, ignore_errors=True)  # the copy goes, whatever happened
 
 
 def win_ocr(picture) -> str:
@@ -124,13 +134,20 @@ def ocr(path: pathlib.Path, block: bool = False) -> str:
     Pages are separated by two blank lines. Empty text when neither is here: the caller reports a file it could not read.
     block reads a screenshot of a form as one block of lines in order (tesseract's --psm 6), from a copy twice the size,
     since a screen's small letters read badly at their own size"""
+    import tempfile  # a folder for this reading's copies, removed with it
+    with tempfile.TemporaryDirectory(prefix="offerowl-ocr-") as scratch:  # the enlarged copy of a person's screenshot never stays behind
+        return _ocr(path, block, pathlib.Path(scratch))
+
+
+def _ocr(path: pathlib.Path, block: bool, scratch: pathlib.Path) -> str:
+    """ocr(), with a folder for its copies."""
     import shutil  # is tesseract here?
     import tempfile  # the page pictures
     psm = ["--psm", "6"] if block else []  # a form's lines in order, never split into columns
     if block and path.suffix.lower() != ".pdf":  # a screenshot: twice the size, when Pillow is here
         try:
             from PIL import Image  # the enlarging
-            big = pathlib.Path(tempfile.mkdtemp()) / ("big" + path.suffix.lower())  # a copy beside nothing of the person's
+            big = scratch / ("big" + path.suffix.lower())  # a copy beside nothing of the person's, gone with the folder
             im = Image.open(path)
             im.resize((im.width * 2, im.height * 2), Image.LANCZOS).save(big)
             path = big
@@ -138,7 +155,11 @@ def ocr(path: pathlib.Path, block: bool = False) -> str:
             pass
     if shutil.which("tesseract") and pdftools.reader():  # on this PC, with no container
         def read(picture) -> str:  # one picture's words
-            r = subprocess.run(["tesseract", str(picture), "stdout", "-l", "kor+eng", *psm], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            try:
+                r = subprocess.run(["tesseract", str(picture), "stdout", "-l", "kor+eng", *psm], capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", timeout=CONTAINER_TIMEOUT)  # a hung tesseract never holds the reading
+            except subprocess.TimeoutExpired:  # read as a picture without text
+                return ""
             return r.stdout if r.returncode == 0 else ""
         if path.suffix.lower() != ".pdf":  # an image is read directly
             return read(path)

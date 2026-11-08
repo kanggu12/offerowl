@@ -370,7 +370,7 @@ def write_json(path, data) -> None:
 
 def main(argv=None) -> int:
     """import and export; exit 0 when done, 1 when the input is not what it should be."""
-    ap = argparse.ArgumentParser(prog="write_jsonresume.py", description="JSON Resume import and export for Offerowl profiles.")  # prog is fixed, so help shows no path
+    ap = argparse.ArgumentParser(prog="offerowl", description="JSON Resume import and export for Offerowl profiles.")  # "offerowl import" and "offerowl export", as the launcher calls them
     sub = ap.add_subparsers(dest="cmd", required=True)  # a bare call prints usage
     i = sub.add_parser("import", help="JSON Resume -> Offerowl profile")  # JSON Resume in
     i.add_argument("resume"), i.add_argument("-o", "--out")  # the input and an optional output

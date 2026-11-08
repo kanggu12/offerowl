@@ -455,6 +455,31 @@ class TestClientAndSchemas(unittest.TestCase):
         finally:
             os.environ.pop("OFFEROWL_PANEL_BACKEND", None)  # the next class starts clean
 
+    def test_a_shell_write_waits_for_its_tasks(self):
+        import subprocess  # the command line as a person runs it: its own process
+        with tempfile.TemporaryDirectory() as d:  # a data folder of its own
+            posting = (ROOT / "tests" / "app" / "fixtures" / "posting_ko.md").read_text(encoding="utf-8")  # a fictional posting
+            env = {**os.environ, "OFFEROWL_PANEL_BACKEND": "none", "PYTHONDONTWRITEBYTECODE": "1"}  # no agent
+            r = subprocess.run([sys.executable, "-m", "apps.api", "post", "/api/v1/jobs", json.dumps({"posting": posting}), "--data", d],
+                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)  # one write, then the process ends
+            self.assertEqual(0, r.returncode, r.stderr)
+            out = json.loads(r.stdout)  # the answer with the tasks it started
+            self.assertIn("done", out["tasks"].values())  # the posting's analysis ended before the command did
+            self.assertTrue(list(pathlib.Path(d).glob("workspace/jobs/*/plan.json")), "the analysis was cut off")  # and left its plan
+
+    def test_a_folder_the_system_refuses_is_not_named(self):
+        from unittest import mock  # the system's refusal, made up
+        from apps.api.client import Client  # the API in this process
+        with tempfile.TemporaryDirectory() as d:
+            c = Client(pathlib.Path(d))
+            denied = PermissionError(13, "Permission denied", "/home/someone/Desktop/resume.pdf")  # what the system says
+            with mock.patch.object(c.api, "set_settings", side_effect=denied):
+                code, body, _ = c.router.handle("POST", "/api/v1/settings", {}, {"lang": "en"})
+            self.assertEqual(500, code)  # a general error
+            self.assertNotIn("/home/someone", json.dumps(body))  # the path stays in the log
+            with mock.patch.object(c.api, "set_settings", side_effect=PermissionError("locked")):  # a rule of the API's own
+                self.assertEqual((403, {"error": "locked"}), c.router.handle("POST", "/api/v1/settings", {}, {"lang": "en"})[:2])
+
     def test_examples_fit_their_schemas(self):
         for f in ("sample_ko.json", "sample_full_ko.json", "sample_full_en.json"):  # the fictional profiles
             self.assertEqual([], validate.check_file("profile", ROOT / "examples" / f), f)  # each one fits
@@ -637,6 +662,96 @@ class TestBackup(PanelCase):
 
     def test_another_site_cannot_send_one(self):
         self.assertEqual(403, self.send_file(b"x", origin="https://evil.example")[0])  # refused before the body is read
+
+
+class TestUndoKeepsLaterFiles(unittest.TestCase):
+    """The list of added files grows outside the undo steps: undoing a step keeps the files added after it, and puts the
+    step's own records back as they were."""
+
+    def setUp(self):
+        from apps.api.workspace import Workspace  # the class itself
+        self.root = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-undo-"))  # a workspace of its own
+        self.addCleanup(shutil.rmtree, self.root, True)  # gone afterwards
+        self.ws = Workspace(self.root)  # made
+
+    def test_a_file_added_after_a_step_stays_listed(self):
+        from apps.api.facts import FACT_FILES  # the files a fact step snapshots, the list of files among them
+        with self.ws.change({"code": "undo_keep"}, FACT_FILES):  # a fact kept
+            (self.root / "sources" / "review.json").write_text('{"kept": ["c1"]}', encoding="utf-8")  # its own change
+        self.ws.add_material("old_resume.txt", b"a fictional resume")  # a file added after it, outside any step
+        self.ws.undo()  # the fact step is undone
+        self.assertEqual(["old_resume.txt"], [m["name"] for m in self.ws.materials()])  # the file is still listed
+        self.assertEqual("m2", self.ws.add_material("notes.txt", b"more")["id"])  # and its id is not handed out again
+
+    def test_the_step_s_own_records_go_back(self):
+        from apps.api.facts import FACT_FILES  # as above
+        first = self.ws.add_material("a.txt", b"one")  # listed before the step
+        with self.ws.change({"code": "undo_add_material"}, FACT_FILES):  # a step that changes a record and lists a new one
+            self.ws.update_material(first["id"], state="done", facts=3)  # read
+            self.ws.add_material("b.txt", b"two")  # and one more, inside the step
+        self.ws.add_material("c.txt", b"three")  # after the step
+        self.ws.undo()  # the step is undone
+        self.assertEqual([("a.txt", "new"), ("c.txt", "new")], [(m["name"], m["state"]) for m in self.ws.materials()])  # a as it was, b gone with its step, c kept
+
+
+class TestJobUndoAndBoard(unittest.TestCase):
+    """Undoing the adding of a job leaves no folder behind, and the board takes real days only."""
+
+    def setUp(self):
+        from apps.api.client import Client  # the API in this process
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-job-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        os.environ["OFFEROWL_PANEL_BACKEND"] = "none"  # no agent
+        self.addCleanup(os.environ.pop, "OFFEROWL_PANEL_BACKEND", None)
+        self.c = Client(self.tmp)
+        self.posting = (ROOT / "tests" / "app" / "fixtures" / "posting_ko.md").read_text(encoding="utf-8") + "\n\n## 지원서 문항\n\n1. 지원 동기를 쓰세요. (500자 이내)\n"  # with a form's question
+
+    def test_an_undone_job_leaves_its_name_free(self):
+        jid = self.c.post("/api/v1/jobs", {"posting": self.posting}).get("job") or self.c.get("/api/v1/state")["job"]
+        self.c.settle()  # its analysis ends (an undo step of its own)
+        self.assertTrue((self.c.api.ws.job_dir(jid) / "questions.json").is_file())  # the posting's question came along
+        self.c.post("/api/v1/undo", {})  # the analysis
+        self.c.post("/api/v1/undo", {})  # the job itself
+        self.assertFalse(self.c.api.ws.job_dir(jid).exists())  # nothing of it left
+        again = self.c.post("/api/v1/jobs", {"posting": self.posting}).get("job") or self.c.get("/api/v1/state")["job"]
+        self.c.settle()
+        self.assertEqual(jid, again)  # the same name, not a -2
+
+    def test_the_board_takes_real_days(self):
+        jid = self.c.post("/api/v1/jobs", {"posting": self.posting}).get("job") or self.c.get("/api/v1/state")["job"]
+        self.c.settle()
+        self.c.post("/api/v1/tracker/edit", {"job": jid, "date": "2026-03-01"})  # a day
+        for bad in ("abcd-efghi", "2026-02-30", "2026/03/01"):
+            self.c.post("/api/v1/tracker/edit", {"job": jid, "date": bad})  # refused quietly, the day stays
+        st = self.c.api.ws.job(jid)
+        self.assertEqual("2026-03-01", st["dates"][st["stage"]])  # only the real day was kept
+
+
+class TestNoFileStaysReading(unittest.TestCase):
+    """A file shows "reading" only while it is read: not after the reading broke, and not after a restart."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-reading-"))  # a data folder of its own
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        os.environ["OFFEROWL_PANEL_BACKEND"] = "none"  # no agent
+        self.addCleanup(os.environ.pop, "OFFEROWL_PANEL_BACKEND", None)
+
+    def test_a_reading_that_breaks(self):
+        from unittest import mock  # one step made to fail
+        from apps.api.client import Client  # the API in this process
+        c = Client(self.tmp)
+        rec = c.post("/api/v1/materials/file", {"path": str(SAMPLE)})["material"]  # a file
+        with mock.patch.object(c.api.facts, "import_profile", side_effect=RuntimeError("a bug")):  # the reading breaks part way
+            c.post("/api/v1/materials/read", {"ids": [rec["id"]]})
+            self.assertEqual("error", c.wait("ingest")["state"])  # the task says so
+        self.assertEqual("new", c.get("/api/v1/state")["materials"][0]["state"])  # and the file can be read again
+
+    def test_a_restart_after_a_reading_that_never_ended(self):
+        from apps.api.client import Client  # as above
+        c = Client(self.tmp)
+        rec = c.post("/api/v1/materials/file", {"path": str(SAMPLE)})["material"]
+        c.api.ws.update_material(rec["id"], state="reading")  # as a closed app left it
+        self.assertEqual("new", Client(self.tmp).get("/api/v1/state")["materials"][0]["state"])  # the next start shows it unread
 
 
 if __name__ == "__main__":  # run as a script

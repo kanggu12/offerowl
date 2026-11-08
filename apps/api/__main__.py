@@ -2,9 +2,11 @@
 
     python3 -m apps.api serve [--port N] [--data DIR]           the API on 127.0.0.1 (no page)
     python3 -m apps.api get /api/v1/state [--data DIR]          one read, printed as JSON
-    python3 -m apps.api post /api/v1/jobs '{"posting": "..."}'  one write (JSON body), printed as JSON
+    python3 -m apps.api post /api/v1/jobs '{"posting": "..."}'  one write (JSON body), printed as JSON with the tasks it started
     python3 -m apps.api add-file cv.pdf                         a file from disk as material, then read it
-    python3 -m apps.api wait tailor:gamma                       wait for a task and print its record
+
+Tasks run in the process that starts them, so a write waits for the tasks it started before this command ends; a later
+command could not see them.
 
 The panel's server is the same API with the page beside it (apps/panel/server.py).
 """
@@ -26,9 +28,9 @@ from .client import Client  # noqa: E402  the API in this process
 
 def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser(prog="offerowl api", description="Offerowl's API: serve it, or call one endpoint.")  # named as a launcher would call it
-    ap.add_argument("cmd", choices=("serve", "get", "post", "add-file", "wait"))  # what to do
-    ap.add_argument("arg", nargs="?", default="")  # the path, the file or the task key
-    ap.add_argument("body", nargs="?", default="{}")  # a write's JSON body
+    ap.add_argument("cmd", choices=("serve", "get", "post", "add-file"), help="serve the API, read, write, or add a file from disk")  # what to do
+    ap.add_argument("arg", nargs="?", default="", help="get and post: the path (/api/v1/...); add-file: the file")  # the path or the file
+    ap.add_argument("body", nargs="?", default="{}", help="post: the JSON body (default: {})")  # a write's JSON body
     ap.add_argument("--port", type=int, default=0, help="serve: the port on 127.0.0.1 (default: a free one)")  # serve only
     ap.add_argument("--data", type=Path, default=None, help="the data folder (default: the app's)")  # tests and other setups
     a = ap.parse_args(argv)  # the options
@@ -49,12 +51,13 @@ def main(argv: list | None = None) -> int:
             out = c.get(a.arg)  # the answer
         elif a.cmd == "post":  # one write
             out = c.post(a.arg, json.loads(a.body))  # the answer, without the state
-        elif a.cmd == "add-file":  # a file from disk
+            ended = c.settle()  # the tasks it started run in this process: they end before it does
+            if ended and isinstance(out, dict):  # said with the answer
+                out = {**out, "tasks": ended}
+        else:  # a file from disk
             rec = c.post("/api/v1/materials/file", {"path": a.arg})["material"]  # kept
             c.post("/api/v1/materials/read", {"ids": [rec["id"]]})  # read
             out = c.wait("ingest")  # until the reading ends
-        else:  # wait for a task
-            out = c.wait(a.arg)  # its record
     except (RuntimeError, ValueError, OSError, TimeoutError) as exc:  # refused, unreadable, missing, hung
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)  # one line on stderr
         return 1  # a failure

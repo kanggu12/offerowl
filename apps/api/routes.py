@@ -77,7 +77,10 @@ class Router:
             return 405, {"error": "method"}, JSON  # only GET and POST
         except NotFound:  # no such path or file
             return 404, {"error": "not_found"}, JSON  # an unknown path
-        except PermissionError as exc:  # refused by a rule (a locked job)
+        except PermissionError as exc:  # refused by a rule (a locked job), or the system refusing a file
+            if exc.errno is not None:  # the system's own refusal (a folder that cannot be written): its words hold the path
+                log.exception("%s %s", method, path)  # the path goes to the log, never to the page
+                return 500, {"error": "unexpected"}, JSON  # the page shows a general error
             return 403, {"error": str(exc)}, JSON  # names the rule
         except ValueError as exc:  # an action refused the request
             return 400, {"error": "bad_request", "what": str(exc)}, JSON  # "what" names the check

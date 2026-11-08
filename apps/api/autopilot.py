@@ -231,7 +231,7 @@ class Run:
         self.t._set(key, state="running", error=None)  # an earlier run's ending must not be read as this one's
         try:
             fn()  # the step
-        except Exception as exc:  # a bug in the step: its key must not stay running, or its button refuses until a restart
+        except (Exception, SystemExit) as exc:  # a bug, or the engine stopping with a message (resume.py exits so): its key must not stay running, or its button refuses until a restart
             self.t._set(key, state="error", error={"code": "unexpected", "detail": type(exc).__name__})
             raise  # the caller says which step failed
         got = self.t.state().get(key) or {}  # how it ended
@@ -407,7 +407,7 @@ class Run:
                     made.append(lang)
                 else:  # the build's own reason, such as a missing name or translation
                     self.problems.append({"step": "typeset", "why": res.get("state"), "lang": lang})
-            except Exception as exc:  # noqa: BLE001  one language may fail alone
+            except (Exception, SystemExit) as exc:  # noqa: BLE001  one language may fail alone, also when the engine exits with a message
                 log.exception("autopilot typeset %s failed", lang)
                 self.problems.append({"step": "typeset", "why": type(exc).__name__, "lang": lang})
         self.step("typeset", "done" if made else "failed", ", ".join(made) if made else next((p["why"] for p in self.problems if p["step"] == "typeset"), ""))

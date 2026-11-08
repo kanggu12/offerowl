@@ -130,9 +130,10 @@ class AgentCard:
         if want != "auto":  # a choice in the menu wins
             return want
         st = st or self.cache  # last known states
-        if (st.get("claude") or {}).get("installed"):  # Claude Code first, as llm.py's default order
-            return "claude-code"
-        if (st.get("codex") or {}).get("installed"):  # then Codex
+        claude, codex = st.get("claude") or {}, st.get("codex") or {}  # the two CLIs as last seen
+        if claude.get("installed") and (claude.get("signed_in") or not codex.get("installed")):  # Claude Code first, as llm.py's default order:
+            return "claude-code"  # signed in, or with no Codex to fall back on (the card then offers its sign-in)
+        if codex.get("installed"):  # then Codex, also when Claude Code is there but signed out, as llm.py does
             return "codex"
         return "none"
 
