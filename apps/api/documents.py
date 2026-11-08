@@ -6,14 +6,17 @@ Every change goes through Workspace.change() with the fact files, so one undo ta
 """
 from __future__ import annotations
 
+import logging  # the panel's log
 import re  # sentence ids
 from pathlib import Path  # paths
+from urllib.parse import quote  # a job's id in a picture's address
 
 from . import drafts as D  # a job's drafted resume
 from . import evidence as E  # the resume model and the sentence rules
 from .facts import FACT_FILES, text_of  # the files a fact change touches, plain text
 from .workspace import read_json, write_json  # files
 
+log = logging.getLogger("offerowl.panel")  # the panel's log
 DOC_LANGS = ("ko", "en")  # the editions
 # The canvas's parts for each form, in the order src/resume_form.js prints them (the detailed form takes them all, as they come)
 FORM_PARTS = {"compact": ("top", "detail", "skills", "edu", "other"),
@@ -39,6 +42,8 @@ def drawn(tasks, prof: dict, lang: str, job: str | None) -> dict:
     if not d or lang not in ((d.get("_draft") or {}).get("langs") or []):  # no draft in this language
         return {"prof": prof, "evmap": facts.evidence(), "locks": facts.locks(), "draft": None, "owner": None, "live": None}  # the facts as they are
     now = D.merged(prof, d)  # the draft's sentences in the facts' profile
+    if owner == job and job and not job.startswith("-") and (d.get("_draft") or {}).get("posting"):  # written for this posting:
+        now = {k: v for k, v in now.items() if k not in ("motivationTitle", "motivationSub")}  # its motivation prints under the form's own title, as the build's copy (tasks._edition_profile)
     current = D.with_ids(facts.profile())  # the facts as they are now
     stale = D.base_hash(current) != (d.get("_draft") or {}).get("from")  # changed since the draft
     return {"prof": now, "evmap": D.moved(facts.evidence(), prof, now), "locks": (d.get("_locks") or {}).get(lang) or {}, "draft": d, "owner": owner,  # its own locks
@@ -73,11 +78,55 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
                  edits=facts.edits(), locks=w["locks"], details=facts.details(), plan=plan, job=job, translated=translated, draft=w["draft"], live=w["live"])
     out = R.build()  # blocks, sentences, counts
     out["form"] = tasks.look()["form"]  # the form chosen in the panel
+    pictures(tasks, out, job, lang, theme)  # the photo, the figures and the logos the printed resume carries
     out["blocks"] = for_form(out["blocks"], out["form"])  # shown as it will print
     out["draft"] = D.summary(tasks, w["owner"], bool(w["live"]), job) if w["draft"] else None  # who wrote it, when, and whether the facts moved on
     out["missing"] = problems(facts.profile())  # a name, an email, one role
     out["profile_lang"] = tasks.profile_lang()  # the language the profile itself is written in
     return out  # what the canvas draws
+
+
+def pictures(tasks, out: dict, job: str | None, lang: str, theme: str) -> None:
+    """The pictures of the printed resume in the canvas's model, as addresses the panel serves: the photo in the header
+    (person.photo), the overview timeline and the hierarchy figure as figure blocks where src/resume_form.js prints them
+    (after the overview heading, after the core competencies heading), and each company's and school's logo tile (logo
+    on a career, education or role row). The detailed form only, as only it prints them; a blind edition's photo is the
+    build's to leave out, the canvas shows the words as they are."""
+    if out["form"] != "detailed":  # the compact and table forms print no figure, logo or photo
+        return
+    jid = job or D.GENERAL  # whose figures: the job in view, else the edition with no job
+    q = lambda name, v: f"/api/v1/jobs/{quote(jid, safe='')}/figures/{lang}/{name}.png?theme={theme}&v={v}"  # noqa: E731  one picture's address, new with each drawing
+    form = tasks.own_form(job, lang) if job else {}  # how a job's own edition was made: it may have gone without the photo or the hierarchy figure
+    photo = tasks.photo_for_build() if form.get("photo") is not False else None  # the photo, when the setting puts it on the resume
+    if photo:  # in the name band's left cell, as printed
+        out["person"]["photo"] = f"/api/v1/photo?v={int(photo.stat().st_mtime)}&w=240"  # the canvas draws it 76 px wide: a small copy (the PDF reads the file itself)
+    try:
+        figs = tasks.resume_figures(jid, lang, theme)  # drawn from the edition's profile, kept until it changes
+    except Exception as exc:  # noqa: BLE001  the canvas draws without them rather than not at all
+        log.warning("resume figures failed: %s", exc)
+        return
+    files, v = figs.get("files") or {}, figs.get("stamp") or "0"
+    for b in out["blocks"]:  # a logo beside each company and school
+        for r in (b.get("rows") or []) if b.get("type") in ("career", "education") else [b] if b.get("type") == "role" else []:
+            if r.get("logo_id") and f"logo_{r['logo_id']}" in files:
+                r["logo"] = q(f"logo_{r['logo_id']}", v)
+    blocks = out["blocks"]
+    def put(kind: str, section: str, before: tuple) -> None:  # one figure, right after its section's heading
+        if kind not in files:  # not drawn for this resume
+            return
+        w, h = int.from_bytes(files[kind][16:20], "big"), int.from_bytes(files[kind][20:24], "big")  # its size from the PNG header: the page keeps its room before it loads
+        fig = {"type": "figure", "key": kind, "src": q(kind, v), "w": w, "h": h}
+        at = next((i for i, b in enumerate(blocks) if b.get("type") == "section" and b.get("key") == section), None)
+        if at is not None:
+            blocks.insert(at + 1, fig)
+            return
+        # no such section yet (an overview of the timeline alone, a hierarchy without bullets): the heading and the figure go
+        # where the printed resume has them, before the first of the sections that follow it
+        at = next((i for i, b in enumerate(blocks) if b.get("type") == "section" and b.get("key") in before), len(blocks))
+        blocks[at:at] = [{"type": "section", "key": section, "title": E.WORDS[lang][section], "en": E.EN_LABEL[section]}, fig]
+    put("timeline", "overview", ("career", "edu", "comp", "skills", "detail", "about", "motivation"))
+    if tasks.edition_cfg(job, lang, theme).get("competencyFigure") is not False:  # an edition made without the hierarchy figure keeps going without it
+        put("stack", "comp", ("skills", "detail", "about", "motivation"))
 
 
 def model(tasks, lang: str = "ko", job: str | None = None) -> E.Resume:

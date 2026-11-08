@@ -84,6 +84,7 @@ class Api:
         self._fit_lock = threading.Lock()  # the page's polls and a write may ask for the same fit at once
         self._restoring = threading.Lock()  # one restore at a time
         threading.Thread(target=self.card.refresh, kwargs={"force": True}, daemon=True, name="agent").start()  # first look
+        threading.Thread(target=self.tasks.letter_pages_all, daemon=True, name="letters").start()  # the pages of letters brought in before the build drew them
 
     # ------------------------------------------------------------------ settings
 
@@ -481,7 +482,20 @@ class Api:
     def state(self) -> dict:
         """Everything the page draws, in one answer. The tasks are read first: a task writes its files before it says it has
         ended, so what is read after them is at least as new, and one answer never says a task is done beside what was there
-        before it ran (read last, an analysis that ended while the rest was read came back "done" with the words' old plan)."""
+        before it ran (read last, an analysis that ended while the rest was read came back "done" with the words' old plan).
+        The facts come as their counts and a stamp: the rows are most of the bytes and only the profile view draws them, from
+        /api/v1/facts when the stamp changes."""
+        with self.tasks.one_read():  # the deck source's stamp worked out once for every edition, not once per edition
+            return self._state()
+
+    def facts_summary(self) -> dict:
+        """The facts as the state carries them: the counts, and a stamp of the rows (a short hash of them) that changes with any
+        fact's state, edit or text, so the profile view knows when to read the rows again."""
+        v = self.facts.view()  # rows and counts
+        return {"counts": v["counts"], "rev": hashlib.sha1(json.dumps(v["rows"], ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:12]}
+
+    def _state(self) -> dict:
+        """state, inside one read."""
         from . import tracker  # due reminders
         tasks = self.tasks.state()  # first, as the docstring says
         prof = self.facts.profile()  # the profile
@@ -493,7 +507,7 @@ class Api:
         current = pick if pick == GENERAL or any(j["id"] == pick for j in jobs + editions) else (jobs[-1]["id"] if jobs else None)
         return {  # one answer redraws the whole page
             "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "styles": self.style_names(), "blind": self.blind_view(), "desk": self.desk_view(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
-            "facts": self.facts.view(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
+            "facts": self.facts_summary(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
             "jobs": jobs, "job": current, "general": self.general_view(), "editions": editions, "tasks": tasks, "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
             "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
             "engine_needs": list(self.tasks.engine_needs),  # what the browser renderer lacks, when "engine" says so

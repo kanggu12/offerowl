@@ -135,6 +135,15 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
   background-image: radial-gradient(var(--dot) 1px, transparent 1.3px); background-size: 22px 22px;
   -webkit-mask-image: linear-gradient(180deg, #000 0, rgba(0, 0, 0, .55) 45%, transparent 92%);
   mask-image: linear-gradient(180deg, #000 0, rgba(0, 0, 0, .55) 45%, transparent 92%); }
+/* Inside the Offerowl panel (?embed=1): the panel's own desk shows through, so the kit reads as a part of it, not a page on a page.
+   Its keys take the panel's look there: square, flat, a hairline rim (apps/panel/static/skin.css); the cards, the board and
+   the colours of the words (Korean blue, English teal, the key line amber, a caution rose) stay the kit's own */
+html.embedded { background: transparent;
+  --key-fill: #ffffff; --key-line: #ebebeb; --key-shadow: none; }
+html.embedded[data-theme="dark"] { --key-fill: #121212; --key-line: #262626; }
+@media (prefers-color-scheme: dark) { html.embedded:not([data-theme="light"]) { --key-fill: #121212; --key-line: #262626; } }
+html.embedded body::before, html.embedded body::after { display: none; }
+html.embedded :is(kbd, .seg button, .menu button, .icon-btn, .engine, .search, .key, .pr-chip) { border-radius: 2px; box-shadow: none; }
 button { font: inherit; color: inherit; letter-spacing: inherit; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }   /* Classic's focus ring is the ink, not a blue */
 kbd { display: inline-block; font: 600 11px/1 var(--mono); padding: 3px 6px; margin: 0 2px; border-radius: 5px; color: var(--ink); background: var(--key-fill); border: 1px solid var(--key-line); box-shadow: var(--key-shadow); }
@@ -1166,7 +1175,10 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { me
 
 // ---------- start ----------
 (function start() {
-  const th = store.get("theme", ""); if (th) document.documentElement.dataset.theme = th;  // remembered theme
+  const q = new URLSearchParams(location.search);                                   // ?embed=1&theme=dark: shown inside the panel
+  if (q.get("embed") === "1") document.documentElement.classList.add("embedded");   // the panel's desk behind it
+  const th = ["light", "dark"].includes(q.get("theme")) ? q.get("theme") : store.get("theme", "");   // the panel's theme, else the one remembered
+  if (th) document.documentElement.dataset.theme = th;
   if (history.state && history.state.view) history.replaceState(null, "");  // a reload starts at the contents
   document.querySelectorAll(".seg button[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));  // remembered language
   applyPrefs();  // remembered type size and column width

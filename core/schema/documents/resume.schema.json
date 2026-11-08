@@ -21,7 +21,8 @@
         "name": {"type": "string"},
         "name_en": {"type": "string"},
         "tagline": {"type": "string"},
-        "contacts": {"type": "array", "items": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}}
+        "contacts": {"type": "array", "items": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}},
+        "photo": {"type": "string", "description": "The resume's photo (GET /api/v1/photo), when the setting puts it on the resume; the detailed form only."}
       }
     },
     "blocks": {"type": "array", "items": {"$ref": "#/$defs/block"}},
@@ -44,14 +45,27 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": {"enum": ["headline", "intro", "section", "cards", "highlights", "career", "education", "competencies", "skills", "role", "list", "about", "motivation"]},
+        "type": {"enum": ["headline", "intro", "section", "cards", "highlights", "career", "education", "competencies", "skills", "role", "list", "about", "motivation", "figure"]},
         "title": {"type": "string"},
         "en": {"type": "string"},
         "sid": {"$ref": "#/$defs/sid"},
         "sids": {"type": "array", "items": {"$ref": "#/$defs/sid"}},
         "items": {"type": "array"},
-        "rows": {"type": "array"},
-        "projects": {"type": "array"}
+        "rows": {"type": "array", "description": "Career rows also carry name, place, department and role (the printed table's own columns); career and education rows carry logo_id (the tile's name) and logo (its address), education rows sub, majorSub and note."},
+        "projects": {"type": "array"},
+        "key": {"type": "string", "description": "A section's part (overview, career, edu, comp, ...); a figure's name: timeline or stack."},
+        "src": {"type": "string", "description": "A figure's address: GET /api/v1/jobs/{job}/figures/{lang}/{name}.png, drawn from the edition's profile as the PDF prints it."},
+        "w": {"type": "integer", "minimum": 1, "description": "A figure's width in pixels, so the page keeps its room before it loads."},
+        "h": {"type": "integer", "minimum": 1},
+        "logo": {"type": "string", "description": "A role band's logo tile address (logo_id names the tile)."},
+        "note": {"type": "string", "description": "A section heading's grey words after its title, as printed: the career summary's total, \"(총경력 7년 2개월)\"."},
+        "place": {"type": "string", "description": "A role band's place, grey before its dates; career rows carry sub, the grey line under the company's name (place, then the role's note)."},
+        "tenure": {"type": "string", "description": "A role band's or a career row's time there, as the loader writes it (\"1년\", \"2 yrs 3 mos\")."},
+        "sub": {"type": "string", "description": "A role band's underlined line (the role's own, else department / title)."},
+        "desc": {"type": "string", "description": "A role band's grey line about the company."},
+        "badge": {"type": "string", "description": "A role band's small mark beside the name (co-founder and the like)."},
+        "groups": {"type": "array", "description": "A list's printed parts in order: {caption, items: [{sid}], lines: [{sid, main, org, date}], table: {head, rows: [[{t, bold, accent}]], widths (twips), align} or null, note}. items holds every sentence of them too."},
+        "paras": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/sid"}}, "description": "About me (per item) and the motivation: the sentence ids of each printed paragraph."}
       }
     },
     "sentence": {

@@ -89,7 +89,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | Drafting, claim strength, style packs, JSON Resume | `python3 -m unittest discover -s tests/write` | seconds |
 | The cover letter | `python3 -m unittest discover -s tests/cover` | seconds |
 | The interview kit | `python3 -m unittest discover -s tests/interview` | seconds |
-| The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_blind.py tests/app/test_deck_source.py` | seconds |
+| The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_blind.py tests/app/test_deck_source.py tests/app/test_mcp.py` | seconds |
 | How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` | minutes |
 | Where the keyboard and the page stay when the panel redraws | `python3 -m unittest tests/app/test_panel_keys.py` (headless Chromium through Playwright) | seconds |
 | The renderer, or how a PDF is read | `python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py tests/render/test_blind_figures.py` | seconds |
@@ -253,15 +253,19 @@ How the README's and the guides' pictures are made, and the brand they share.
   (the lockup), `brand-light.svg` and `brand-dark.svg` (this board). The desktop app draws the same mark in code for its icon by
   the clock and for the Windows and macOS app icons (`apps/desktop/app.py`, `tray_image`).
 
-The panel takes its looks from the documents it makes. The desk is gray, a little lighter at the top, with no pattern; cards inside a page are opaque paper
-with a one-pixel edge, a little off the desk, their titles ruled under as the resume's section titles; a printed page lies on the
-desk with one shadow. Glass is kept for what floats over the page (the bar once the page slides under it, the menus, the
-toast, the setup guide) and raised keys for what is pressed. No patterns, no icons before titles, no highlighter but on
-evidence. Its layout is Offerowl's own: add your files, the progress, the finished documents. The desk, sheets, cards and
-words are neutral grays in both themes, so colour shows only where it means something: navy is the one main key of a
-view and the focus ring; blue stays on this PC, orange goes to the AI agent, yellow is the evidence, red is stopped by a
-check and green is ready or done; the Make view's chain is a groove in a sunken panel with a node per step in its colour (your files
-blue, the facts yellow, the sentences orange, the documents green), lit once the step holds something.
+The panel's look (`apps/panel/static/skin.css`, over `tokens.css` and `components.css`) is restrained: an even
+near-white page (near-black in the dark theme), boxes with a hairline rim, square corners, type set tight, and keys that
+are flat. The values were measured from a design system known for that restraint (Vercel's Geist) and kept with
+Offerowl's own choices. What holds controls is glass (a translucent face, a blur, a lit top edge and one soft shadow:
+the cards, the board's columns, the bar once the page slides under it, menus); what holds words to read is opaque (your
+details, the facts, the documents). Colour is for meaning only, never a background: a key's colour says what it does
+(the one main key near-black, keeping green, what goes to the AI agent orange, dropping red, a move the colour of the
+stage it goes to); a stage or a result is a badge of a pale fill and a strong word (preparing gray, submitted blue,
+interview amber, finished gray, an offer green); a company's mark takes its stage's colour; the figures (stages, the
+fit, the facts by kind, scripts by coverage) draw counts the page already has, with their words beside them.
+Dropdowns are drawn by the panel (`combo.js`). Make opens with the resume's head (the name, and beside it where the
+applications stand, the next date and the latest documents), then the sunken chain from your files to your documents,
+every application still going, and the three columns.
 
 ### The house style of the pictures
 

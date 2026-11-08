@@ -5,10 +5,15 @@ PNG may carry text chunks and its own EXIF. None of it belongs in a file sent to
 would carry the photo as it was given. This takes those blocks out, byte by byte, with no image library, and keeps
 the picture itself untouched (no new encoding, so no loss). The one thing kept is the orientation: a portrait photo a
 phone stored on its side would print on its side without it, so it stays, alone, in a minimal EXIF block of its own.
+
+The panel shows the photo small; thumbnail() makes that small copy with Pillow when it is installed. Only the panel's
+own display asks for it: every document is made from the kept file.
 """
 from __future__ import annotations
 
+import io  # the small copy's bytes (thumbnail)
 import struct  # the fields of the blocks
+import threading  # the small copies, asked for by request threads at once
 import zlib  # a PNG chunk's checksum
 
 JPEG_KEEP = {0xE0, 0xE2, 0xEE}  # APP0 (JFIF), APP2 (the colour profile), APP14 (Adobe's colour transform): what the picture needs
@@ -113,3 +118,52 @@ def clean_png(data: bytes) -> bytes:
 def clean(data: bytes, kind: str) -> bytes:
     """The photo's bytes without its metadata, by its kind ("jpg" or "png")."""
     return clean_jpeg(data) if kind == "jpg" else clean_png(data)
+
+
+# ---------------------------------------------------------------- the panel's small copy
+
+THUMB_MAX = 480  # the widest small copy a request may ask for: the panel shows the photo about 120 px wide, twice that on a sharp screen
+_thumbs: dict = {}  # (path, inode, mtime, size, width) -> (bytes, type): one photo at a time, so it never grows past a few entries
+_thumbs_lock = threading.Lock()  # request threads ask at the same time
+
+
+def thumbnail(path, width: int):
+    """A small copy of the photo file at path for the panel's own display, at most width pixels wide: (bytes, type), or None
+    when the original should be sent instead (Pillow is not installed, the photo is that small already, or it cannot be read).
+    The resume, the PDF and the Word file read the original file itself and never this copy. Remembered while the file is
+    unchanged, so the page's every draw does not decode the picture again."""
+    try:
+        st = path.stat()  # which version of the file
+    except OSError:  # gone meanwhile
+        return None
+    key = (str(path), st.st_ino, st.st_mtime_ns, st.st_size, width)  # a new photo is a new file (set_photo removes the old one first)
+    with _thumbs_lock:
+        if key in _thumbs:  # made before from this very file
+            return _thumbs[key]
+    made = _make_thumbnail(path.read_bytes(), width)  # outside the lock: decoding takes a moment
+    with _thumbs_lock:
+        _thumbs.clear()  # older photos' copies go: only the one kept now is asked for
+        _thumbs[key] = made  # None is remembered too: the original is sent without trying again
+    return made
+
+
+def _make_thumbnail(data: bytes, width: int):
+    """The small copy itself: upright (the orientation the clean file kept is applied, as the copy carries no EXIF), JPEG for
+    a picture without transparency, PNG for one with it."""
+    try:
+        from PIL import Image, ImageOps  # optional (the pdf and tray extras install it); without it the original is sent
+    except ImportError:
+        return None
+    try:
+        im = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))  # decoded, and turned upright as the browser would turn the original
+        if im.width <= width:  # small already: the original is no larger than a copy would be
+            return None
+        im.thumbnail((width, width * 4), Image.LANCZOS)  # the width it may have, the height following its shape
+        out = io.BytesIO()  # the copy's bytes
+        if im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info):  # see-through parts stay see-through
+            im.save(out, "PNG", optimize=True)
+            return out.getvalue(), "image/png"
+        im.convert("RGB").save(out, "JPEG", quality=85, optimize=True)  # a photograph: a JPEG is a tenth of a PNG's size
+        return out.getvalue(), "image/jpeg"
+    except Exception:  # noqa: BLE001  a file Pillow cannot read: the original goes as it is, and the browser shows what it can
+        return None

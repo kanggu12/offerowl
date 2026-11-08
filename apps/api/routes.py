@@ -21,6 +21,9 @@ log = logging.getLogger("offerowl.api")  # the API's log
 JSON = "application/json; charset=utf-8"  # most answers
 FILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/files/(ko|en)/(preview/[rdc]-\d+\.png|resume\.pdf|resume\.txt|deck\.pdf|cover\.pdf)$")  # an edition's files
 DECK = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/deck/(ko|en)$")  # a job's deck as it will print, for the canvas
+FIGURE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/figures/(ko|en)/(timeline|stack|logo_[A-Za-z0-9_-]{1,80})\.png$")  # a picture the printed resume carries, for the canvas
+JOBFILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/(posting|sent/[A-Za-z0-9_.-]{1,80}|kit/(?:out/)?[A-Za-z0-9_.-]{1,80})$")  # a job's posting, a copy that went out, a file of its interview kit
+SOURCE = re.compile(r"^/api/v1/materials/(m\d{1,6})$")  # a file brought in for the profile, as it came
 JOBPART = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)(?:/(fit|interview))?$")  # one job, its fit or its interview board
 MATERIAL = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/materials(?:/(m\d{1,6})(?:/(preview|pages/(\d{1,4})\.png))?)?$")  # a job's materials, one of them, its preview or a page picture of it
 
@@ -101,6 +104,12 @@ class Router:
             f = a.photo_file()  # the file, if any
             if not f:  # none kept
                 raise NotFound(path)  # 404
+            if q.get("w"):  # ?w=240: the panel's small copy, a fraction of the bytes the page would decode to draw it 120 px wide
+                from . import photo  # the copy is made there
+                w = int(q["w"]) if str(q["w"]).isdigit() else 0  # a width in pixels
+                small = photo.thumbnail(f, max(16, min(w, photo.THUMB_MAX))) if w else None  # None: no Pillow, or small already
+                if small:
+                    return 200, small[0], small[1]  # JPEG, or PNG for one with see-through parts
             return 200, f.read_bytes(), "image/jpeg" if f.suffix == ".jpg" else "image/png"  # as it was sent
         if path == "/api/v1/blind":  # the blind edition's mask table: the person's own, else the shipped one
             return 200, a.blind_read(), JSON  # {table, own, counts, stamp}
@@ -140,9 +149,40 @@ class Router:
                 return 200, f.read_bytes(), "image/png"  # the picture
             data, ctype, headers = materials.answer(a.ws, jid, rec)  # the file byte for byte, with its type and name
             return 200, FileAnswer(data, headers), ctype  # web.py adds the headers
+        m = FIGURE.match(path)  # one of the resume's pictures: its timeline, its hierarchy figure, a logo tile
+        if m:  # drawn from the edition's profile, as the PDF has it
+            jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
+            f = a.tasks.resume_figures(jid, m.group(2), theme_of(q.get("theme")))["files"].get(m.group(3))  # kept until the profile changes
+            if not f:  # this resume has no such picture
+                raise NotFound(path)  # 404
+            return 200, f, "image/png"  # the picture
         m = DECK.match(path)  # the live deck
         if m:  # the job in view, or the general edition
             return 200, a.tasks.deck_live(a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2), theme_of(q.get("theme"))), JSON  # a page, or why there is none yet
+        m = JOBFILE.match(path)  # the Library's files of one job
+        if m:  # the posting, a sent copy, a kit's file
+            from . import library  # the Library's file rules
+            jid, part = a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2)  # it exists
+            if part == "posting":  # the posting as it was read
+                f, name = a.ws.job_dir(jid) / "posting.md", "posting.md"
+            elif part.startswith("sent/"):  # only a copy the lock recorded
+                f, name = library.sent_file(a.ws, jid, part[5:]), part[5:]
+            else:  # kit/<name> or kit/out/<name>
+                rest = part[4:]  # after "kit/"
+                f = library.kit_file(a.ws, jid, rest[4:], out=True) if rest.startswith("out/") else library.kit_file(a.ws, jid, rest)
+                name = rest.rsplit("/", 1)[-1]
+            if not f or not f.is_file():  # not there, or not one of its files
+                raise NotFound(path)  # 404
+            data, ctype, headers = library.answer(f, name)  # with its type and its name
+            return 200, FileAnswer(data, headers), ctype
+        m = SOURCE.match(path)  # a file brought in for the profile
+        if m:
+            from . import library  # the Library's file rules
+            found = library.source_file(a.ws, m.group(1))  # listed, not taken off
+            if not found:
+                raise NotFound(path)  # 404
+            data, ctype, headers = library.answer(*found)  # byte for byte, under the name it came with
+            return 200, FileAnswer(data, headers), ctype
         m = JOBPART.match(path)  # one job
         if m:  # /jobs/<id>, /jobs/<id>/fit, /jobs/<id>/interview
             jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
@@ -159,6 +199,12 @@ class Router:
             if f.is_file():  # an edition not made yet answers 404
                 return 200, f.read_bytes(), {".png": "image/png", ".txt": "text/plain; charset=utf-8"}.get(f.suffix, "application/pdf")  # a page picture, the plain text or a PDF
             raise NotFound(path)  # not made
+        if path == "/api/v1/insights":  # the Insights view's numbers: progress, evidence, fit by area, readiness
+            from . import insights  # counted on demand
+            return 200, insights.summary(a), JSON
+        if path == "/api/v1/library":  # every file brought in or made, with what can be done to each
+            from . import library  # listed on demand
+            return 200, library.listing(a), JSON
         if path == "/api/v1/tracker":  # the board, the timeline and what is due
             jobs = a.jobs_view()  # every job
             return 200, {"stages": ["preparing", "submitted", "interview", "result"], "jobs": jobs,  # the columns and cards

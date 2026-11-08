@@ -7,12 +7,102 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ### Added
 
+- Insights view: the whole search on one screen. A persona strip (the headline, the profile's own summary cards, the
+  competencies, the strongest areas and the ones to build), six headline numbers, the progress funnel with the stages
+  now and how the ended ones ended, the moves per week, a strengths and gaps map (how often the postings ask for an
+  area against how much of it is met), every area's lines met, in part and not met with the facts behind it, the unmet
+  requirements to work on, each open application's interview readiness, and the career's spans with the facts by kind.
+  Every mark answers a hover with its numbers. `GET /api/v1/insights` and the MCP tool `insights` give the same numbers.
+- Library view: every file brought in or made in one table (the profile's files and photo, each application's posting,
+  materials and form questions, the PDFs per edition and language, the copies that went out, the interview kits),
+  filtered by kind, by owner and by name, a page of 14 rows at a time; each file opens, copies to the Desktop or comes
+  off from its row, and the workspace's backup and restore are at the top. `GET /api/v1/library`, new file routes for
+  a profile's file, a posting, a sent copy and a kit's file, and the MCP tool `library`.
+- The desk at night: the logo's owl at a desk with a laptop, a lamp, a resume and a mug, at the head of Make with the
+  hour on this PC, and where a view waits or a list is empty; it blinks, and while something is being made its eyes
+  read the screen and glow, as do the logo's eyes in the bar. Next to the next interview on Make, the time left to it.
+  One warm lamp from the top left lights the page (brighter after 20:00 on this PC), a paper grain on the desk, and a
+  highlighter's yellow for selected text.
+- Glass as Sidenote draws it: a light grey desk a step lighter at the top, cards of 72% white glass, blurred, with a
+  lit rim on the top and left, standing off the desk with a shadow down and to the right and a light up and to the
+  left (lit from the lamp's side); the dark theme lifts its surfaces off a deeper desk the same way.
+- A rainbow rim on every field the AI reads (the composer, a pasted posting, a form's questions, an answer, a
+  sentence's new words), and on every other field while it is in use.
+
 - Interview deck: a kit can set `"deck": {"order": "file"}` to print every question script in the file's own order,
   for a short call prepared by hand, where the question map would leave scripts out.
+- `offerowl mcp`: an MCP server on stdio that lets Claude Code and other AI agents drive the running panel through
+  typed tools (jobs, fit, documents, deck, interview kit search, tasks, board moves), with `--read-only`; docs/MCP.md has a `claude mcp add` line.
+- Agent card: from Offerowl's own call log, the effort last named, the time to the first token, tokens a second, the
+  cost the CLI reports, and failed calls with the last one's code and time (new keys in `state.agent_calls`, the old ones
+  unchanged). The card draws them as Sidenote's does: the account and plan, the model and effort, four figures and a bar
+  per recent call. Offerowl still never opens a CLI's login files.
+- Make: every application still going under the chain, as dense cards with their stage, fit, next step and keys to
+  their documents and interview; a row's keys stand on one line.
+- Make: the chain from your files to your documents is a row of four steps, each its count and a bar of what it is made
+  of (the facts by source, the kept facts by kind, the sentences by evidence, the documents by kind with the editions by
+  language), the bars of the four on one line; the head shows the resume's photo beside the name.
+- An application's interview tab shows the kit's search view and its interview deck inside the panel, beside the
+  question map and scripts; the kit starts for that job on its own.
+- The interview deck in file order can name the files that lead (`"deck": {"order": "file", "files": ["qa.md"]}`);
+  the kit's other scripts follow as the map ranks them.
 
 ### Fixed
 
+- The live resume on Documents breaks into the same pages as the typeset PDF, each section on the same page and at the
+  same height within about a pixel: the PDF's margins, type sizes, line heights and gaps, its page-break rules
+  (paragraphs split between lines, tables between rows with the header again), and what it prints (the career's
+  total, each company's place, tenure and description, projects as one bullet, the credentials' tables, the footer).
+  Evidence numbers no longer take room in a line: after the sentence where it ends, else in the right margin.
 - Interview deck: the last page's breath marks no longer break each line apart.
+- Documents of a submitted application: they open in the language it went out in; the live view shows the submitted
+  edition's sentences, or, when there is nothing to draw (or the person's own PDFs went out), the copies that went out
+  with their dates and hashes and a key that exports them as they went; Make PDFs is off, Export gives the submitted
+  copies, and the typeset view is never hidden behind the English edition's translation band any more.
+- Applications: with the general edition in view, the list opens the first application still going, not the last one.
+- The inspector falls back to its Evidence tab instead of failing to draw when its tab is unknown.
+- Density: the page takes a wide screen (a document shows as a spread of two pages), the timeline is a row a day with a
+  badge per step, a finished application is one line in the list (two dozen fit a screen with no scroll of their own),
+  and the toast sits in the corner, off the run's steps.
+- Live deck: a picture a slide draws as SVG `<image href>` (a deck source's timeline logo tiles) is in the page; the
+  frame showed it broken.
+- Resume model (`/api/v1/documents/resume`): the pictures the PDF prints are in it, for the canvas to draw: `person.photo`,
+  `figure` blocks for the overview timeline and the hierarchy figure (served at `/api/v1/jobs/{job}/figures/{lang}/{name}.png`),
+  logo tiles on career, education and role rows; the header's contacts are the printed rows (personal details, links kept
+  as `linkedin`/`scholar` keys); the career rows carry the printed table's columns; a role that prints nowhere (no name, no
+  career block) is no longer an empty row, and roles come newest first as printed.
+
+- Board: a card is moved by dragging it from anywhere on it; it moves on the page at once and the page no longer
+  redraws under a card being dragged. A card's next step is its words until clicked, so they no longer start a text
+  selection instead of a drag.
+- Documents: the general resume has no band over its page any more ("Sentences straight from your facts."); the agent's
+  "Write the resume" key is in the head with the other keys.
+
+### Changed
+
+- Panel look: restrained and square. An even near-white page (near-black in the dark), boxes with a hairline rim, tight
+  type and flat keys, with values measured from Vercel's Geist; glass for what holds controls, opaque surfaces for what
+  is read. Colour is for meaning only and never a background: keys by what they do (the main key near-black, keeping
+  green, the agent's work orange, dropping red, a move in the colour of its stage), stages and results as badges of a
+  pale fill and a strong word, a company's mark in its stage's colour (apps/panel/static/skin.css).
+- Icons on the views, the choices, the application's tabs and the keys that name a thing to do; a company's initials as
+  its mark in the lists, on the board and on Make.
+- Figures that draw the counts the page already has, each with its words and numbers beside it (apps/panel/static/viz.js):
+  the applications by stage (Make's head, the applications), the posting's lines by rating and the fit's score on its
+  bar (the fit, the inspector), the facts by kind (the profile), each kind of interview question by how much a script
+  answers it, and the document's sentences by their evidence.
+- Motion that says what changed, once: a view's blocks rise in turn and its figures count up, a figure's bars grow when
+  its numbers change, an application's other tab slides in, a card dropped on the board settles into its column, and a
+  dropdown's list opens with a short drop. Nothing moves at rest; the menu's Motion turns it off.
+- Dropdowns are drawn by the panel (apps/panel/static/combo.js): a key with the choice and a chevron, and a list of the
+  panel's own with the groups' names and a tick on the choice, by mouse or keyboard. The system's grey box and its list
+  in the system's colours are gone; the views still read the hidden `<select>`.
+- Panel: the state it polls is about a third of its size and a fifth of its time to make. `/api/v1/state` now carries
+  the facts' counts and a stamp (`facts: {counts, rev}`); the profile view reads the rows from `/api/v1/facts` when the
+  stamp changes. The state comes with an `ETag` (a poll that finds nothing changed is a `304` with no body) and gzip for
+  a client that asks for it. The profile's language and the deck source's stamp are worked out once per change instead
+  of on every poll, a hidden tab stops polling until it is shown again (a slow poll stays while reminders can show as
+  notifications), and the profile shows a small copy of the photo (`/api/v1/photo?w=240`).
 
 ## [0.3.0] - 2026-11-08
 

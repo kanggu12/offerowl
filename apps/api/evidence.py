@@ -21,6 +21,7 @@ it goes back into the draft.
 from __future__ import annotations
 
 import json  # the themes file
+import math  # JavaScript's rounding, for the list tables' column widths
 import re  # sentences and marks
 import sys  # the engine on the import path
 from datetime import date  # tenure up to today
@@ -40,13 +41,15 @@ WORDS = {
     "ko": {"overview": "개요", "highlights": "대표 프로젝트", "career": "경력요약", "edu": "학력사항", "comp": "핵심역량",
            "skills": "보유기술", "detail": "상세경력사항", "about": "자기소개", "motivation": "지원 동기", "period": "기간",
            "org": "회사(소재)", "dept": "부서 / 직급", "tenure": "재직", "school": "학교", "major": "전공", "degree": "학위와 비고",
-           "cat": "분류", "tech": "기술", "now": "재직 중", "phone": "연락처", "email": "이메일", "years": "{y}년 {m}개월",
-           "months": "{m}개월"},
+           "cat": "분류", "tech": "기술", "now": "재직 중", "phone": "연락처", "email": "이메일",
+           "role": "직무(포지션)", "info": "인적사항", "location": "거주지",
+           "now_edu": "재학 중", "total": "총경력"},
     "en": {"overview": "Overview", "highlights": "Selected Projects", "career": "Career Summary", "edu": "Education",
            "comp": "Core Competencies", "skills": "Technical Skills", "detail": "Professional Experience", "about": "About Me",
            "motivation": "Motivation", "period": "Period", "org": "Company (Location)", "dept": "Department / Title",
            "tenure": "Tenure", "school": "School", "major": "Major", "degree": "Degree", "cat": "Category", "tech": "Skills",
-           "now": "Present", "phone": "Phone", "email": "Email", "years": "{y} yr {m} mo", "months": "{m} mo"},
+           "now": "Present", "phone": "Phone", "email": "Email",
+           "role": "Role", "info": "Personal", "location": "Location", "now_edu": "Present", "total": "total"},
 }
 # The faint English label at the right of each section, as the printed resume has it in both languages.
 EN_LABEL = {"overview": "OVERVIEW", "career": "CAREER SUMMARY", "edu": "EDUCATION", "comp": "CORE COMPETENCIES",
@@ -87,9 +90,13 @@ def role_fields(r: dict, lang: str) -> dict:
     """A role's shown fields: its plain ones, with a ledger's career block filling what is missing, as src/profile_loader.js does."""
     c = r.get("career") if isinstance(r.get("career"), dict) else {}  # a ledger's career block
     half = c.get(lang) if isinstance(c.get(lang), dict) else {}  # its language half
+    own = lambda k: text_of(pick_lang(r.get(k), lang))  # noqa: E731  a field the role writes itself, once or per language (the loader's pickDeep)
     return {"org": text_of(r.get("org")) or text_of(half.get("name")) or text_of(r.get("heading")),  # the shown name
             "title": text_of(r.get("title")) or text_of(half.get("role")) or text_of(c.get("title")),  # the role in tables and bands
             "dept": text_of(r.get("dept")) or text_of(half.get("dept")), "place": text_of(r.get("place")) or text_of(half.get("place")),  # department and place
+            "note": own("note"),  # a grey second line under the name in the career table, after the place
+            "sub": own("sub"), "desc": own("desc"),  # the band's underlined line and its grey line about the company
+            "badge": own("badge") if "badge" in r else text_of(half.get("badge")),  # a small mark beside the name; an empty one written on the role hides the career block's
             "start": r.get("start") or c.get("start") or "", "end": r.get("end") if r.get("end") not in ("", None) else c.get("end", r.get("end"))}  # None means still there
 
 
@@ -138,6 +145,12 @@ def issue_codes(found: list) -> list[dict]:
     return out  # for the sentence's issues
 
 
+def ym_number(v) -> int | None:
+    """A year and month as one number to sort by (2022.03 -> 202203), or None when unreadable (src/profile_loader.js ym)."""
+    m = re.match(r"(\d{4})(?:[./-](\d{1,2}))?", str(v or ""))  # 2022.03, 2022-3, 2022
+    return int(m.group(1)) * 100 + int(m.group(2) or 1) if m else None
+
+
 def months_between(start: str, end) -> int | None:
     """Whole months from a start to an end ("2022.03" to "2024.06", None meaning today), or None when unreadable."""
     def ym(v):  # a year and month from the usual spellings
@@ -151,19 +164,96 @@ def months_between(start: str, end) -> int | None:
 
 
 def tenure_text(n: int | None, lang: str) -> str:
-    """Months as the career table writes them ("4년 9개월", "2 yr 3 mo")."""
-    if n is None:  # unknown
-        return ""  # an empty cell
-    y, m = divmod(n, 12)  # years and months
-    w = WORDS[lang]  # the document's words
-    return w["years"].format(y=y, m=m) if y else w["months"].format(m=m)  # years only when there is at least one
+    """Months as the printed career table writes them (src/profile_loader.js tenureText): "4년 9개월", "1년", "11개월",
+    "2 yrs 3 mos", "1 yr". A part that is zero is left out, as the PDF leaves it out ("1년 0개월" never prints)."""
+    if not n:  # unknown, or no month at all: an empty cell, as the loader writes it
+        return ""
+    y, m = divmod(n, 12)  # whole years and the months left over
+    if lang == "en":  # English abbreviations, singular for one
+        return " ".join(x for x in (f"{y} {'yr' if y == 1 else 'yrs'}" if y else "", f"{m} {'mo' if m == 1 else 'mos'}" if m else "") if x)
+    return " ".join(x for x in (f"{y}년" if y else "", f"{m}개월" if m else "") if x)  # Korean years and months
+
+
+def norm_side(s, prev_year: str | None = None, first_had_day: bool = False) -> tuple[str, str | None, bool]:
+    """One side of a period as the printed resume writes it (src/profile_loader.js normSide): '26.04' -> '2026.04',
+    '2023.03.15' -> '2023.03', a bare year as it is, anything else as written. Returns (text, its year, whether it had a day)."""
+    t = str(s or "").strip()  # the side as text
+    m = re.match(r"^((?:19|20)\d{2})[.\-/](\d{1,2})(?:[.\-/]\d{1,2})?$", t)  # the four-digit year form
+    if m:  # year and month, a day dropped
+        return f"{m.group(1)}.{int(m.group(2)):02d}", m.group(1), bool(re.search(r"[.\-/]\d{1,2}[.\-/]\d{1,2}$", t))
+    m = re.match(r"^(\d{2})[.\-/](\d{1,2})([.\-/]\d{1,2})?$", t)  # the two-part or three-part short form
+    if m and first_had_day and prev_year and not m.group(3):  # MM.DD after a first side that had a day: its year
+        return f"{prev_year}.{int(m.group(1)):02d}", prev_year, True
+    if m:  # YY.MM(.DD)
+        return f"20{m.group(1)}.{int(m.group(2)):02d}", f"20{m.group(1)}", bool(m.group(3))
+    m = re.match(r"^((?:19|20)\d{2})$", t)  # a bare year
+    if m:
+        return m.group(1), m.group(1), False
+    return t, prev_year, False  # anything else is shown as written
+
+
+def norm_period(p, lang: str) -> str:
+    """A written period ('26.04 ~ 26.06', '2023.08') with its sides normalized and the edition's range mark, as the printed
+    resume writes a project's dates (src/profile_loader.js normPeriod)."""
+    if not p:  # no period
+        return ""
+    p = str(p)  # as text
+    if "," in p:  # several ranges are already written out: kept as given
+        return p
+    parts = re.split(r"\s*[~–—]\s*|\s+-\s+", p)  # split on the range mark
+    a = norm_side(parts[0])  # the first side
+    out = [a[0]]  # the sides as printed
+    if len(parts) > 1:  # a second side may take the first side's year
+        out.append(norm_side(parts[1], a[1], a[2])[0])
+    if len(out) == 2 and out[0] == out[1]:  # '2026.05 ~ 2026.05' reads as one month
+        out.pop()
+    return (" - " if lang == "en" else " ~ ").join(out)  # the edition's range mark
+
+
+def period_of(start, end, lang: str, now_word: str) -> str:
+    """A role's or a school's dates as one line (src/profile_loader.js periodOf): end None means ongoing ('2022.03 ~ 재직 중'),
+    an empty end is unknown and reads '2023.03 ~'; the English edition writes ' - '."""
+    if not start:  # nothing known
+        return ""
+    mark = " - " if lang == "en" else " ~ "  # the edition's range mark
+    return (norm_side(start)[0] + mark + (now_word if end is None else norm_side(end)[0] if end else "")).rstrip()  # an open end keeps its mark
+
+
+CONTENT_W = 11906 - 750 - 750  # the printed page's text width in twips (src/layout.js CONTENT_W)
+
+
+def auto_widths(head: list, rows: list, fixed=None) -> list[int]:
+    """A list table's column widths in twips, as src/resume_form.js autoWidths gives them: the profile's own (fractions of the
+    width or twips, the last column taking the rounding), else wider columns for longer text, none under 900 twips."""
+    jsround = lambda x: int(math.floor(x + 0.5))  # noqa: E731  JavaScript's Math.round, not Python's even rounding
+    if fixed:  # the profile gives them
+        tw = [jsround(f * CONTENT_W) if f <= 1 else f for f in fixed]
+        tw[-1] = CONTENT_W - sum(tw[:-1])  # the last column takes the rounding
+        return tw
+    span = lambda s: sum(2 if "ㄱ" <= ch <= "힣" else 1 for ch in str(s or ""))  # noqa: E731  Hangul is about two Latin letters wide
+    need = [max([span(h)] + [min(60, span(r[i] if i < len(r) else "")) for r in rows]) for i, h in enumerate(head)]  # the longest cell, capped
+    total = sum(need) or 1
+    w = [max(900, jsround(CONTENT_W * x / total)) for x in need]  # proportional, floored
+    if w:  # the floor may push the sum over the width: the widest column gives it back
+        w[w.index(max(w))] -= sum(w) - CONTENT_W
+    return w
+
+
+def clean_name(name: str, name_en: str = "") -> tuple[str, str]:
+    """A person's name as the printed resume writes it (src/profile_loader.js cleanName): a Latin name in brackets becomes the
+    English name when none is given ('홍길동 (Gildong Hong)'), and Hangul syllables spaced apart are joined ('홍 길 동')."""
+    n, en = str(name or "").strip(), name_en or ""  # as written
+    m = re.match(r"^(.*?)\s*\(([A-Za-z][A-Za-z .,'-]+)\)$", n)  # 'Name (Latin Name)'
+    if m:  # the Latin name split off
+        n, en = m.group(1).strip(), en or m.group(2).strip()
+    if re.fullmatch(r"[가-힣](\s[가-힣])+", n):  # '홍 길 동' -> '홍길동'
+        n = n.replace(" ", "")
+    return n, en
 
 
 def period_text(start, end, lang: str) -> str:
-    """A role's or a school's dates as one line ("2022.03 ~ 재직 중", "2019.07 ~ 2022.02")."""
-    s = str(start or "").strip()  # the start
-    e = WORDS[lang]["now"] if end is None and s else str(end or "").strip()  # None after a start means still there
-    return f"{s} ~ {e}".strip(" ~") if (s or e) else ""  # one line, or nothing
+    """A role's dates as one line ("2022.03 ~ 재직 중", "2019.07 ~ 2022.02"), as the printed resume writes them."""
+    return period_of(start, end, lang, WORDS[lang]["now"])  # a role's ongoing word
 
 
 class Resume:
@@ -183,6 +273,7 @@ class Resume:
         self.links = drafts.links_of(draft, lang)  # the draft's sentences by their words
         self.link_of: dict[str, dict] = {}  # sentence id -> its link in the draft
         self._units = self._live_units = self._ctx = self._files = None  # worked out when first needed
+        self.logo_ids: dict[int, str] = {}  # a role's place in the profile -> the logo tile name overview_figures.py draws for it
 
     def at(self, place: str):
         """The object at a place of the profile being drawn ("summary.highlights.0"), or None."""
@@ -391,12 +482,20 @@ class Resume:
         """The whole model (resume.schema.json)."""
         P, L, W = self.prof, self.lang, WORDS[self.lang]  # the profile, the language, its words
         person = P.get("person") or {}  # who
-        contacts = [[W["phone"], text_of(person.get("phone"))], [W["email"], text_of(person.get("email"))]]  # the header's right side
+        # a person's field, written once or per language; per language it is this language's only (src/profile_loader.js
+        # pickDeep): an English location left empty in Korean is not printed in the Korean header
+        field = lambda k: text_of(person[k].get(L) if isinstance(person.get(k), dict) else person.get(k))  # noqa: E731
+        # the header's right side in the printed order (src/resume_form.js): personal details, where they live, phone, email, links
+        contacts = [[W["info"], field("info")], [W["location"], field("location")], [W["phone"], field("phone")], [W["email"], field("email")]]
         contacts += [[text_of(x[0]), text_of(x[1])] for x in person.get("links") or [] if isinstance(x, (list, tuple)) and len(x) >= 2]  # links
-        head = {"name": text_of(person.get("name")), "name_en": text_of(person.get("name_en")),  # the name band
-                "tagline": text_of(person.get("tagline")), "contacts": [c for c in contacts if c[1]]}  # only filled contacts
-        if L == "en" and head["name_en"]:  # the English edition leads with the English name, as the printed one does
-            head["name"], head["name_en"] = head["name_en"], ""  # one name
+        for k, label in (("linkedin", "LinkedIn"), ("github", "GitHub"), ("scholar", "Scholar"), ("homepage", "Web")):  # a ledger keeps these as keys
+            if field(k) and not any(c[0] == label for c in contacts):  # shown without the scheme, as the loader does
+                contacts.append([label, re.sub(r"^https?://(www\.)?", "", field(k))])
+        name, name_en = clean_name(text_of(person.get("name")), text_of(person.get("name_en")))  # '홍 길 동 (Gildong Hong)' as the loader reads it
+        head = {"name": name, "name_en": field("name_en_ko") or name_en,  # the name band: the Korean edition writes the English name as the person asked
+                "tagline": field("tagline"), "contacts": [c for c in contacts if c[1]]}  # only filled contacts
+        if L == "en" and name_en:  # the English edition leads with the English name, as the printed one does
+            head["name"], head["name_en"] = name_en, ""  # one name
         S = P.get("summary") if isinstance(P.get("summary"), dict) else {}  # the summary block
         if text_of(pick_lang(S.get("headline"), L)):  # the headline
             self.blocks.append({"type": "headline", "sid": self.add("summary.headline", text_of(pick_lang(S.get("headline"), L)))})  # one line
@@ -408,46 +507,81 @@ class Resume:
         hls = [h for h in self.lang_list(S.get("highlights")) if isinstance(h, dict)]  # key project cards
         if cards or hls:  # the overview
             self.section("overview")  # its heading
+        # a card and a key project's row print their second element only (layout.js fcards and fhighlights read [head, text]):
+        # a third one is the deck's longer wording, and the canvas showed it too, so its cards ran longer than the PDF's
+        second = lambda r: text_of(r[1]) if len(r) > 1 else ""  # noqa: E731
         if cards:  # two-column cards
-            self.blocks.append({"type": "cards", "items": [{"title": text_of(r[0]), "sid": self.add(f"summary.cards.{i}", text_of(r[1:]))}
+            self.blocks.append({"type": "cards", "items": [{"title": text_of(r[0]), "sid": self.add(f"summary.cards.{i}", second(r))}
                                                            for i, r in enumerate(cards)]})  # title and text
         if hls:  # selected projects
             items = []  # one card each
             for i, h in enumerate(hls[:4]):  # four at most, as printed
                 rows = [r for r in h.get("rows") or [] if isinstance(r, (list, tuple)) and r]  # [[label, text], ...]
                 items.append({"title": text_of(h.get("title")), "where": text_of(h.get("where")),  # the card's head
-                              "rows": [{"label": text_of(r[0]), "sid": self.add(f"summary.highlights.{i}.rows.{k}", text_of(r[1:]))}
+                              "rows": [{"label": text_of(r[0]), "sid": self.add(f"summary.highlights.{i}.rows.{k}", second(r))}
                                        for k, r in enumerate(rows)]})  # its rows
             self.blocks.append({"type": "highlights", "title": W["highlights"], "items": items})  # the cards
-        roles = [r for r in P.get("roles") or [] if isinstance(r, dict)]  # employers
+        # employers, as src/profile_loader.js keeps them: a role with neither a name nor a career block (a ledger's note of a
+        # company that is not on the resume) prints nowhere, so the canvas does not show it either. Each keeps its place in the
+        # profile (its sentence ids) and the logo tile name overview_figures.py draws for it
+        roles = [(ri, r) for ri, r in enumerate(P.get("roles") or []) if isinstance(r, dict) and (text_of(r.get("org")) or isinstance(r.get("career"), dict))]
+        for n, (ri, r) in enumerate(roles):  # the tile's name: the role's key, else its place among the kept roles
+            c = r["career"] if isinstance(r.get("career"), dict) else {}
+            self.logo_ids[ri] = "role_" + re.sub(r"[^A-Za-z0-9_-]", "_", str(r.get("key") or c.get("key") or f"role{n + 1}"))
+        roles.sort(key=lambda x: -(ym_number(role_fields(x[1], L)["start"]) or 0))  # newest first, as printed; equal starts keep the written order
         if roles:  # the career summary table
             self.section("career")  # its heading
-            rows = []  # one per role
-            for ri, r in enumerate(roles):  # each employer
+            rows, months = [], 0  # one per role; the months of them all, for the total beside the heading
+            for ri, r in roles:  # each employer
                 f = role_fields(r, L)  # its shown fields
-                org = f["org"] + (f" ({f['place']})" if f["place"] else "")  # company (place)
+                org = f["org"] + (f" ({f['place']})" if f["place"] else "")  # company (place), for a reader of the model as before
                 dept = " / ".join(x for x in (f["dept"], f["title"]) if x)  # department / title
+                n = months_between(f["start"], f["end"])  # how long, in months (both ends counted)
+                months += n or 0  # the loader sums the roles' months the same way
                 rows.append({"period": period_text(f["start"], f["end"], L), "org": org, "dept": dept,  # the row's cells
-                             "tenure": tenure_text(months_between(f["start"], f["end"]), L),  # how long
-                             "sid": self.add(f"roles.{ri}", org)})  # the company is the row's sentence; its department and title sit beside it
+                             "name": f["org"], "place": f["place"], "department": f["dept"], "role": f["title"],  # the printed table's own columns
+                             "sub": ", ".join(x for x in (f["place"], f["note"]) if x),  # the grey line under the name: the place, then the note
+                             "tenure": tenure_text(n, L),  # how long
+                             "logo_id": self.logo_ids[ri],  # its tile
+                             "sid": self.add(f"roles.{ri}", f["org"])})  # the company's name is the row's sentence: the place prints under it, the department and title beside it
+            if any(r["tenure"] for r in rows) and tenure_text(months, L):  # the total, as the heading prints it when the table has a tenure column
+                self.blocks[-1]["note"] = f"({W['total']} {tenure_text(months, L)})"  # "(총경력 7년 2개월)", grey after the title
             self.blocks.append({"type": "career", "rows": rows})  # the table
         edu = [e for e in P.get("education") or [] if isinstance(e, dict)]  # schools
         if edu:  # the education table
             self.section("edu")  # its heading
+            # its dates as the loader writes them: an end left out is unknown ('2023.03 ~'), an empty end (None) is still there,
+            # unless the timeline fades the bar out (an unfinished degree), which reads as unknown too
+            ends = lambda e: "" if (e.get("fadeTo") or e.get("chart_fade_to")) and e.get("end", "") is None else e.get("end", "")  # noqa: E731
             self.blocks.append({"type": "education", "rows": [{  # one row per school
-                "period": period_text(e.get("start"), e.get("end") if e.get("end") is not None else "", L),  # its dates
+                "period": period_of(e.get("start"), ends(e), L, W["now_edu"]),  # its dates
                 **school_fields(e, L),  # its cells
+                "sub": text_of(pick_lang(e.get("sub"), L)), "majorSub": text_of(pick_lang(e.get("majorSub"), L)),  # the grey second lines the printed table has
+                "note": text_of(pick_lang(e.get("note"), L)),
+                "logo_id": "edu_" + re.sub(r"[^A-Za-z0-9_-]", "_", str(e.get("key") or ei + 1)),  # its tile, named as src/profile_loader.js names it
                 "sid": self.add(f"education.{ei}", school_fields(e, L)["school"])}
                 for ei, e in enumerate(edu)]})  # each school once
         comps = self.lang_list(P.get("competencies"))  # strengths
         if comps:  # core competencies
             self.section("comp")  # its heading
             weak = set(self.plan.get("competencyWeak") or [])  # strengths this job puts back
+            names = {}  # a project's id and title -> the short name a competency's evidence prints (src/profile_loader.js projectIndex)
+            for _, r in roles:  # every printed role's projects
+                for pi, p in enumerate(r.get("projects") or []):
+                    if isinstance(p, dict):
+                        short = text_of(pick_lang(p.get("short"), L)) or text_of(pick_lang(p.get("title"), L))  # its short name, else its title
+                        for k in (text_of(p.get("id")), text_of(pick_lang(p.get("title"), L))):
+                            names.setdefault(k, short)
             items = []  # one per strength
             for i, c in enumerate(comps):  # each one
-                headw, text = (text_of(c.get("name")), text_of(c.get("text"))) if isinstance(c, dict) else (text_of(c[0]), text_of(c[1:])) if isinstance(c, (list, tuple)) and c else ("", "")  # both shapes
+                # the pair form prints its second element (layout.js reads [name, text]); the named form its text, then its evidence
+                # projects in brackets, which the canvas draws after the sentence so the sentence's own words stay as written
+                headw, text = (text_of(c.get("name")), text_of(c.get("text"))) if isinstance(c, dict) else (text_of(c[0]), text_of(c[1]) if len(c) > 1 else "") if isinstance(c, (list, tuple)) and c else ("", "")  # both shapes
+                ev = [names.get(text_of(e), text_of(e)) for e in (c.get("evidence") or [])] if isinstance(c, dict) else []  # its evidence projects by name
                 if headw or text:  # a real entry
-                    items.append({"head": headw, "sid": self.add(f"competencies.{i}", text), "weak": headw in weak})  # dimmed when the job puts it back
+                    items.append({"head": headw, "sid": self.add(f"competencies.{i}", text), "weak": headw in weak,  # a job may put it back
+                                  **({"evidence": f"({', '.join(ev)})"} if ev else {})})  # printed after it
+            items.sort(key=lambda x: x["weak"])  # what the job puts back goes last, as printed (nothing is faded or dropped)
             self.blocks.append({"type": "competencies", "items": items})  # the bullets
         skills = [s for s in P.get("skills") or [] if isinstance(s, dict) and s.get("category") and self.for_edition(s)]  # skill groups of this edition
         if skills:  # the skills table
@@ -462,34 +596,42 @@ class Resume:
         if roles:  # the experience, role by role
             self.section("detail")  # its heading
             want = [x for x in self.plan.get("projectOrder") or []]  # the job's project order
-            for ri, r in enumerate(roles):  # each employer
+            for ri, r in roles:  # each employer, newest first
                 projs = [(pi, p) for pi, p in enumerate(r.get("projects") or []) if isinstance(p, dict) and p.get("resume") is not False and self.for_edition(p)]  # its projects on this edition's resume: a draft leaves some off
                 projs.sort(key=lambda x: (want.index(x[1].get("id")) if x[1].get("id") in want else len(want), x[0]))  # the job's order first
                 f = role_fields(r, L)  # its shown fields
                 self.blocks.append({"type": "role", "org": f["org"], "title": f["title"],  # the band
                                     "dept": f["dept"], "period": period_text(f["start"], f["end"], L),  # its dates
-                                    "sid": f"roles.{ri}",  # the band's evidence is the role's
+                                    "place": f["place"], "tenure": tenure_text(months_between(f["start"], f["end"]), L),  # grey on the band's right, then the dates and (tenure)
+                                    "sub": f["sub"] or " / ".join(x for x in (f["dept"], f["title"]) if x),  # the underlined line under the band, as resume_form.js writes it
+                                    "desc": f["desc"], "badge": f["badge"],  # the grey line about the company; the small mark beside the name
+                                    "sid": f"roles.{ri}", "logo_id": self.logo_ids[ri],  # the band's evidence is the role's; its tile
                                     "projects": [{"pid": text_of(p.get("id")), "title": text_of(pick_lang(p.get("title"), L)),  # each project
-                                                  "period": text_of(p.get("period")),  # its dates
+                                                  "period": norm_period(text_of(pick_lang(p.get("period"), L)), L),  # its dates, normalized as printed
                                                   "sids": self.paragraph(f"roles.{ri}.projects.{pi}.summary", pick_lang(p.get("summary"), L))}  # its sentences
                                                  for pi, p in projs]})  # in order
+        skills_like = re.compile(r"^(기술\s*스택|기술|보유\s*기술|skills?|technical skills|tech stack)$", re.I)  # a list that repeats the skills table (src/profile_loader.js)
         for si, sec in enumerate(P.get("sections") or []):  # certificates, awards and other lists
             if not isinstance(sec, dict) or not self.for_edition(sec):  # a broken entry, or one written for the other language's edition
                 continue  # skipped, as src/profile_loader.js skips it
-            lines = []  # (sid, text)
-            for ii, it in enumerate(sec.get("items") or []):  # each line
-                lines.append((f"sections.{si}.items.{ii}", text_of(it) if not isinstance(it, dict) else text_of(it.get("text") or it.get("title"))))  # plain or richer lines
-            for gi, g in enumerate(sec.get("groups") or []):  # the richer shape: groups of lines
-                for li, ln in enumerate(g.get("lines") or [] if isinstance(g, dict) else []):  # each line of a group
-                    lines.append((f"sections.{si}.groups.{gi}.lines.{li}", " ".join(text_of(x) for x in (ln if isinstance(ln, list) else [ln]) if text_of(x))))  # one line
-            if not lines and sec.get("body_md") and sec.get("resume") is not False:  # the ledger form: a text body, printed as a table or a list
+            if sec.get("resume") is False:  # a list the profile keeps out of resumes: resume_form.js prints none of it
+                continue
+            title = text_of(pick_lang(sec.get("title"), L))  # its heading as written
+            if P.get("skills") and skills_like.match(title.strip()):  # the skills table already says it once: the loader leaves it out
+                continue
+            groups = [self.list_group(sec, f"sections.{si}", None)]  # its own lines, as resume_form.js bodyOf prints them
+            groups += [self.list_group(g, f"sections.{si}.groups.{gi}", text_of(pick_lang(g.get("title"), L)))  # then each group under its caption
+                       for gi, g in enumerate(sec.get("groups") or []) if isinstance(g, dict)]
+            if not any(g["items"] or g["lines"] or g["table"] or g["note"] for g in groups) and sec.get("body_md"):  # the ledger form: a text body
                 import cover as C  # the same lines the checks read
-                lines = [(f"sections.{si}.body.{li}", b) for li, b in enumerate(C.split_blocks(sec["body_md"]))]  # one sentence per line, resting on the section's card
-            lines = [(sid, t) for sid, t in lines if t]  # only lines with words
-            if lines:  # a list worth printing
-                self.blocks.append({"type": "section", "title": text_of(sec.get("title")) if L == "ko" or not sec.get("title_en") else text_of(sec.get("title_en")),  # its heading
+                groups = [{"caption": None, "items": [{"sid": self.add(f"sections.{si}.body.{li}", b)} for li, b in enumerate(C.split_blocks(sec["body_md"])) if b],  # one sentence per line, resting on the section's card
+                           "lines": [], "table": None, "note": ""}]
+            groups = [g for g in groups if g["items"] or g["lines"] or g["table"] or g["note"]]  # a group with nothing to print has no caption either
+            if groups:  # a list worth printing
+                self.blocks.append({"type": "section", "title": title,  # its heading as resume_form.js prints it (the list's own title in either edition)
                                     "en": text_of(sec.get("title_en")).upper()})  # the faint label
-                self.blocks.append({"type": "list", "items": [{"sid": self.add(sid, t)} for sid, t in lines]})  # its lines
+                self.blocks.append({"type": "list", "groups": groups,  # captions, bullets, dated lines, tables and notes, in print order
+                                    "items": [x for g in groups for x in g["items"] + g["lines"]]})  # every sentence of it, for a reader of the model as before
         about = self.lang_list(P.get("about"))  # about me
         if about:  # the about-me band
             self.section("about")  # its heading
@@ -498,22 +640,57 @@ class Resume:
                 if isinstance(a, (list, tuple)) and a:  # [title, paragraph or paragraphs]
                     body = a[1] if len(a) > 1 else ""  # one or several paragraphs
                     paras = body if isinstance(body, list) else [body]  # always a list
-                    sids = []  # the sentences of every paragraph
-                    for k, para in enumerate(paras):  # each paragraph
-                        sids += self.paragraph(f"about.{i}" + (f".p{k}" if len(paras) > 1 else ""), para)  # numbered per paragraph
-                    items.append({"title": text_of(a[0]), "sids": sids})  # one band
+                    groups = [self.paragraph(f"about.{i}" + (f".p{k}" if len(paras) > 1 else ""), para) for k, para in enumerate(paras)]  # numbered per paragraph
+                    items.append({"title": text_of(a[0]), "sids": [x for g in groups for x in g],  # one band, and every sentence under it
+                                  "paras": [g for g in groups if g]})  # its paragraphs, each printed as its own block
             self.blocks.append({"type": "about", "items": items})  # the bands
         mot = pick_lang(P.get("motivation"), L)  # why this role
-        mot = " ".join(map(text_of, mot)) if isinstance(mot, list) else text_of(mot)  # one paragraph
-        if mot:  # a motivation
+        paras = [text_of(x) for x in mot if text_of(x)] if isinstance(mot, list) else [text_of(mot)] if text_of(mot) else []  # one paragraph or several
+        if paras:  # a motivation
+            # a general edition prints the person's own name for it (motivationTitle, its English in motivationSub); a draft written for
+            # a posting drops it (documents.drawn), and the form's own title is printed instead (src/resume_form.js)
+            own = text_of(pick_lang(P.get("motivationTitle"), L))
             self.section("motivation")  # its heading
-            self.blocks.append({"type": "motivation", "sids": self.paragraph("motivation", mot)})  # its sentences
+            if own:  # the person's own title, and its faint English label
+                self.blocks[-1].update(title=own, en=(text_of(P.get("motivationSub")) or text_of(pick_lang(P.get("motivationTitle"), "en")) or own).upper())
+            sids = self.paragraph("motivation", " ".join(paras))  # its sentences, numbered over the whole text as before
+            split, at = [], 0  # the sentences of each printed paragraph
+            for para in paras:  # a paragraph's own sentences, in order
+                n = len(sentences(para))
+                split.append(sids[at:at + n])
+                at += n
+            self.blocks.append({"type": "motivation", "sids": sids,  # its sentences
+                                "paras": split if at == len(sids) else [sids]})  # its paragraphs, when the sentences fall on their boundaries
         counts = {"sentences": len(self.sent), "unsupported": sum(1 for s in self.sent.values() if s["state"] == "unsupported"),  # the totals
                   "edited": sum(1 for s in self.sent.values() if s["state"] == "edited"),
                   "locked": sum(1 for s in self.sent.values() if s["locked"])}  # the margin's counts
         return {"kind": "resume", "lang": L, "theme": self.theme, "job": self.job, "colors": THEMES[self.theme],  # the model
-                "labels": {k: W[k] for k in ("period", "org", "dept", "tenure", "school", "major", "degree", "cat", "tech")},  # table heads
+                "labels": {k: W[k] for k in ("period", "org", "dept", "role", "tenure", "school", "major", "degree", "cat", "tech")},  # table heads
                 "person": head, "blocks": self.blocks, "sentences": self.sent, "counts": counts}  # the rest
+
+    def list_group(self, g: dict, base: str, caption: str | None) -> dict:
+        """One part of a list section as resume_form.js bodyOf prints it: bullets (items), dated lines ([main, org, date]: the
+        line is one sentence, its parts drawn apart as printed), a table (head, rows, column widths in twips, alignment; its
+        cells are printed words, not sentences) and a grey note, under a caption for a group."""
+        L = self.lang  # the edition's language
+        said = lambda it: text_of(it) if not isinstance(it, dict) else text_of(it.get("text") or it.get("title"))  # noqa: E731  plain or richer bullets
+        items = [{"sid": self.add(f"{base}.items.{ii}", said(it))} for ii, it in enumerate(g.get("items") or []) if said(it)]  # each bullet with words
+        lines = []  # the dated lines
+        for li, ln in enumerate(g.get("lines") or []):  # each [main, org, date]
+            ln = ln if isinstance(ln, list) else [ln]  # a plain line is its main part
+            words = " ".join(text_of(x) for x in ln if text_of(x))  # the line as one sentence, as before
+            if words:  # only lines with words
+                lines.append({"sid": self.add(f"{base}.lines.{li}", words), "main": text_of(ln[0]),  # the line, and its parts as printed
+                              "org": text_of(ln[1]) if len(ln) > 1 else "", "date": text_of(ln[2]) if len(ln) > 2 else ""})
+        table = None  # a table, when the group has rows
+        rows = [r for r in g.get("rows") or [] if isinstance(r, list)]  # its rows
+        if rows:  # printed as a table (layout.js ftable)
+            cell = lambda c: {"t": text_of(c.get("t")), "bold": bool(c.get("bold")), "accent": bool(c.get("accent"))} if isinstance(c, dict) else {"t": text_of(c)}  # noqa: E731
+            head = [text_of(pick_lang(h, L)) for h in g.get("head") or []] or None  # its head row, if it has one
+            table = {"head": head, "rows": [[cell(c) for c in r] for r in rows],  # the cells as printed
+                     "widths": auto_widths(head or ["" for _ in rows[0]], [[cell(c)["t"] for c in r] for r in rows], g.get("widths")),  # resume_form.js autoWidths
+                     "align": g.get("align") or None}  # c, l or r per column
+        return {"caption": caption or None, "items": items, "lines": lines, "table": table, "note": text_of(pick_lang(g.get("note"), L))}
 
     def section(self, key: str) -> None:
         """A section heading in the document's language with its faint English label."""

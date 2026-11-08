@@ -10,7 +10,8 @@
 
 const EASE = "cubic-bezier(.22, .61, .36, 1)";                                      // the panel's curve (tokens.css --ease)
 const SPRING = "cubic-bezier(.34, 1.56, .64, 1)";                                   // a little past, then back: a knob, a lamp
-const SEEN = { view: null, tab: null, made: false, steps: new Set(), runs: null, pct: null, figs: null, bars: null, ribbon: null, menu: false, pop: false, knobs: new Map() };  // what has been shown
+const SEEN = { view: null, tab: null, made: false, steps: new Set(), runs: null, pct: null, figs: null, bars: null, ribbon: null, menu: false, pop: false, knobs: new Map(),
+  viz: new Set(), jobTab: null, ivPart: null };                                    // what has been shown: the figures by their numbers, the application's tab, the interview's part
 
 function moving() {                                                                 // motion on now
   return document.documentElement.dataset.motion !== "off";                        // theme.js resolved the choice
@@ -43,14 +44,24 @@ function keepPhase(root) {                                                      
   for (const el of root.querySelectorAll(".pill.busy, .lit.busy")) el.style.setProperty("--ph", `-${Date.now() % 1200}ms`);
 }
 
+const BLOCKS = ".rhead, .card.chain, .active-card, .flow-col > .colhead, .flow-cards > .card, .viewsheet, .facts-sheet, .joblist, .jobdetail, .col, .jobs-viz, .dochead, .pagewrap, .ins-persona, .ins-kpi, .ins-grid > .ins-tile, .lib-top, .lib-table";   // what rises when a view opens
 function afterDraw(el, name) {                                                      // drawPane calls this after it draws a pane
   keepPhase(el);                                                                    // lamps first: they show at once
   if (name === "bar") return barMotion(el);                                         // the bar's own
-  if (name !== "canvas") return;                                                    // the inspector has none of its own
-  if (SEEN.view !== UI.view) {                                                      // a view opened: it comes in once, as a whole
+  if (name !== "canvas") return vizMotion(el);                                      // the inspector: its figures only
+  if (SEEN.view !== UI.view) {                                                      // a view opened: its blocks rise in turn, once
     SEEN.view = UI.view;                                                            // remembered
-    play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });                  // one moment for the view, not a card at a time
+    play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 180 });                  // the view itself
+    SEEN.viz.clear();                                                               // its figures stand up again with it
+    riseIn(el.querySelectorAll(BLOCKS), 35);                                        // then its blocks, one after another
+    countIn(el);                                                                    // and its figures count up to their values
+  } else if (UI.view === "jobs" && (SEEN.jobTab !== UI.jobTab || SEEN.ivPart !== UI.ivPart)) {   // an application's other tab, or the interview's other part
+    const body = el.querySelector(".jd-body, .jobdetail");                          // what changed
+    if (body && SEEN.jobTab !== null) play(body, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240 });
   }
+  SEEN.jobTab = UI.jobTab; SEEN.ivPart = UI.ivPart;                                 // remembered
+  vizMotion(el);                                                                    // the figures that are new or changed
+  landMotion(el);                                                                   // a card just moved on the board
   if (UI.view === "make") makeMotion(el);                                           // the run's own
   ribbonMotion(el);                                                                 // the open job's bookmark
 }
@@ -113,4 +124,27 @@ function knobMotion(root) {                                                     
       sw.animate([{ transform: `translateX(${on ? 0 : 16}px)` }, { transform: `translateX(${on ? 16 : 0}px)` }], { duration: 260, easing: SPRING, pseudoElement: "::after" });
     SEEN.knobs.set(name, on);
   }
+}
+
+function countIn(el) {                                                              // a view's figures count up from nothing when it opens
+  for (const b of el.querySelectorAll(".chain-n, .ps-n, .rhead-facts .figs em, .ins-kpi-n")) countTo(b, 0);
+}
+function vizMotion(el) {                                                            // a figure's bars stand up when they are new or their numbers changed, once
+  for (const fig of el.querySelectorAll(".viz[data-viz], .ins-tile[data-viz], .ins-persona[data-viz]")) {
+    const key = fig.dataset.viz;                                                    // its name and numbers
+    if (SEEN.viz.has(key)) continue;                                                // shown with these numbers before
+    SEEN.viz.add(key);
+    fig.querySelectorAll(".vb-seg, .sc-fill, .fn-bar, .ar-bar i, .pa-bar i, .rd-seg i, .lane .mk").forEach((seg, i) =>   // part by part, from the left
+      play(seg, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 520, delay: 60 + Math.min(i, 14) * 45 }));
+    fig.querySelectorAll(".col .mk").forEach((seg, i) =>                            // a week's column, from the axis up
+      play(seg, [{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: 460, delay: 60 + Math.min(i, 14) * 40 }));
+    fig.querySelectorAll(".dot circle.mk").forEach((dot, i) =>                       // a dot of the map or the strip, settling in
+      play(dot, [{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "none" }], { duration: 340, delay: 80 + Math.min(i, 16) * 30 }));
+  }
+}
+function landMotion(el) {                                                           // a card dropped into another column settles there
+  if (!UI.justMoved) return;
+  const card = el.querySelector(`.tcard[data-job="${CSS.escape(UI.justMoved)}"]`);  // where it went
+  UI.justMoved = null;                                                              // once
+  if (card) play(card, [{ opacity: .4, transform: "translateY(-8px) scale(.98)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: SPRING });
 }

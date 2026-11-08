@@ -1,13 +1,11 @@
-/* Offerowl's design tokens, shared by the components (components.css) and the layout (app.css).
-   The panel takes its looks from the documents it makes: a plain desk, cards of opaque paper with a one-pixel edge,
-   titles ruled under as the resume's section titles, and a printed page with one shadow. Glass is kept for what floats
-   over the page (the bar once the page slides under it, menus, the toast, the guide), raised keys for what is pressed.
+/* Offerowl's design tokens, shared by the components (components.css), the layout (app.css) and the skin (skin.css).
    The desk, the sheets, the cards and the words are neutral grays in both themes, so colour is seen where it means
    something, the same in the app and in the pictures (CONTRIBUTING.md):
      blue    stays on this PC          orange  sent to the AI agent
      yellow  evidence (the highlighter) red     stopped by a check
      green   ready or done              gray    everything else
-   The owl's navy is the brand: the one main key of a view, the focus ring and the mark, nothing behind the words.
+   skin.css sets the final values over these (an even near-white page, hairline rims, near-black main keys, square
+   corners, glass for what holds controls); the meanings of the colours stay these.
    Every pair of text and surface below was measured at 4.5:1 or more in both themes (tests/app/audit.js checks it). */
 
 @font-face { font-family: "Pretendard"; font-weight: 100 900; font-display: swap;            /* one variable file covers every weight */

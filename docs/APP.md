@@ -111,7 +111,7 @@ CLI's login files. The panel stands in the middle of Make, and the agent's lamp 
 
 ## The other views
 
-- **The bar**: the wordmark, the views (Make, Profile, Applications, Documents, with a count where one asks for
+- **The bar**: the wordmark, the views (Make, Profile, Applications, Documents, Insights, Library, with a count where one asks for
   attention), the job in view on Documents, the run's lamp while a run goes, the agent's lamp, Undo and Settings
   (the setup guide, theme, language, the agent, the workspace folder, backup and restore).
 - **Setup guide** (`setup.js`): four steps over the page, the AI agent, the typesetting, the look and a first start. Each
@@ -124,7 +124,7 @@ CLI's login files. The panel stands in the middle of Make, and the agent's lamp 
 - **Inspector** (beside Documents only; the other views use the width themselves): Evidence, Fit, Style, Theme and History.
 
 Where the window is narrow the bar takes a second row rather than squeezing the views. Below 1100 pixels the inspector becomes a
-drawer ("Inspector" in the view's head). Below 860 pixels (a phone) the four views stand two by two under the wordmark, the bar
+drawer ("Inspector" in the view's head). Below 860 pixels (a phone) the six views stand two by two under the wordmark, the bar
 scrolls away with the page, the inspector opens as a sheet from below, and the pages reflow to the width.
 
 ### Profile
@@ -274,6 +274,33 @@ every dated step.
   the person's permission the browser shows them as notifications on this PC; "Add them to your calendar" saves an
   iCalendar file. `GET /api/v1/reminders/due` lets the desktop app show them too.
 
+### Insights
+
+The whole search on one screen (`insights.js`, numbers from `GET /api/v1/insights`). At the top a persona strip: the
+headline, the profile's own summary cards, the competencies, and the three areas the postings ask for that are met
+best and least. Then six numbers (applications and how many are open, the share that reached an interview, the average
+fit and the best, the facts kept, the career's length, the middle wait from submission to interview) and the figures:
+the progress funnel with where the cards stand now and how the ended ones ended; the moves per week (submissions and
+interviews); a strengths and gaps map, where each dot is an area, placed by how many requirement lines ask for it and
+how much of them is met (a ring is an area of any trade, such as communication); every area's lines met, in part and
+not met, with the facts that back it; the unmet lines of the areas asked most, with the fit of every posting on one
+strip; each open application's readiness (its fit, its interview map's coverage, its form answers, its next step); and
+the career's spans with the facts by kind. A requirement line is sorted into an area by its words, the same words
+that sort the facts; the profile's skill groups add their tools to the area their group's name belongs to, and a line
+about the hiring itself (how to apply, the rounds) is left out. Colour carries one meaning each: a stage's colour, or
+met (teal), in part (neutral) and not met (red), checked with the dataviz palette validator in both themes; every mark
+answers a hover with its numbers. Four figures to a row on a wide screen, three on a laptop, two on a tablet, one on a
+phone, and the figures are drawn for the width they get.
+
+### Library
+
+Every file brought in or made, in one table (`library.js`, the list from `GET /api/v1/library`): the profile's files and
+photo; each application's posting, materials and form questions; the PDFs of every edition and language; the copies
+that went out; the interview kits. Filter by kind, by owner or by name; 14 rows to a page. Each row opens its file,
+copies it to the Desktop or takes it off (a removal undo can take back says so; the photo, which nothing brings back,
+asks first), in three fixed places so a key stands in the same column on every row. Backup, restore and the workspace
+folder are at the top.
+
 ### Inspector
 
 - **Evidence**: the selected sentence, as above; with nothing selected, the counts (sentences, edited, locked,
@@ -301,18 +328,28 @@ every dated step.
 
 ## The design system
 
-`apps/panel/static/tokens.css` holds the design tokens for both looks: the dotted desk, opaque paper for
-everything that is read, glass for status, neumorphic keys (raised, pressed when held), the highlighter, the amber
-bookmark on what is open, Pretendard. Colour carries meaning only, as in CONTRIBUTING.md: blue stays on this PC,
-orange is sent to the agent, yellow is the evidence, red is stopped by a check, green is ready or done. The desk, the sheets, the
-cards and the words are neutral grays in both looks; navy is the one main key of a view and the focus ring; Make's chain gives
-each step its colour as a node on a groove in a sunken panel (your files blue, the facts yellow, the sentences orange, the
-documents green): a ring while the step holds nothing, lit once it does, the groove coloured between two lit steps. `components.css` builds the parts from them: keys, lamps (a dot and a word), toggles, chips,
-segmented choices, tabs, fields, cards of opaque paper with their titles ruled under, the note box, the drop zone, bands
-and the toast. The desk is gray, a little lighter at the top, with no pattern; glass is kept for what floats over the page (the bar once the
-page slides under it, the menus, the toast, the guide). There are no coloured stripes on card edges, no icons before
-titles and no cards inside cards; the highlighter marks evidence only, and the few icons sit on keys that also have a
-label.
+**The desk at night.** Offerowl is an owl working late at a desk on a resume and the interviews ahead. The logo's own
+owl (its ears, white brows and yellow eyes) sits at a desk with a laptop, a lamp, a resume and a mug (`owl.js`): at
+the head of Make with the hour on this PC, and where a view waits for its numbers or a list is empty. It blinks; while
+something is being made its eyes read the screen and glow (`data-working`, set by core.js), as do the logo's eyes in
+the bar. One warm lamp from the top left lights the page (brighter from 20:00 to 06:00 on this PC: `data-hour`), so
+every card stands off the desk with its shadow right and down and a light up and left: glass as Sidenote draws it
+(72% white, blurred, a lit rim), on a light grey desk with a paper grain. Selected text takes a highlighter's yellow. The light falls on the page and never fills
+a surface with colour. Every field the AI reads carries a rainbow rim at rest, as an AI's input is drawn now; every
+other field shows it while in use.
+
+
+`apps/panel/static/tokens.css` holds the base tokens and `components.css` builds the parts from them: keys, lamps (a
+dot and a word), toggles, chips, segmented choices, tabs, fields, cards, the note box, the drop zone, bands and the
+toast. `skin.css` lays the look over both, as CONTRIBUTING.md describes it: a near-white page, hairline rims, square
+corners, flat keys coloured by what they do, stage badges of a pale fill and a strong word, glass for what holds
+controls and opaque surfaces for what is read. `combo.js` draws every dropdown (a key and a list of the panel's own, by
+mouse and keyboard) and leaves the `<select>` hidden in place, so the views read its value and its `change` as before.
+`viz.js` draws the figures: a bar of parts with its legend (the applications by stage, the posting's lines by rating,
+the facts by kind, a kind of question by how much a script answers it) and the fit's score on its bar. Make opens with
+the resume's head (the name, where the applications stand, the next date and the latest documents), then the chain,
+every application still going and the three columns; an application's interview tab frames the kit's search view and
+deck in the panel's theme (`?embed=1&theme=`).
 
 - Rows and columns line up. Keys, fields, menus and segmented choices are one height (34 pixels; 28 for the small
   keys inside cards) and share a middle when they stand in one line. Cards that share a row end together: Make's three
@@ -362,6 +399,9 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   after the removal stays), copied to the Desktop and read back, left out of a backup's pictures, and previewed by kind; a deck
   and a Word file are printed in the render container where its image is built (skipped elsewhere), and the converter's command
   is checked without Docker.
+- `test_mcp.py`: the MCP server of `offerowl mcp` against a real panel on the fictional example: the protocol over stdio through
+  the launcher, every reading tool, tailoring, the kit and its search, board moves and reminders, read-only mode, the
+  address check, and the error a missing panel gives ([MCP.md](MCP.md)).
 - `test_panel.py`, with the agent off or the stand-in, and no model: the onboarding record; the resume model and its schema;
   the evidence of a sentence (file and quote); an edit with a number the evidence does not hold (marked, export
   refused, undone); locks and the history; a job's fit and its schema; tailoring (resume done, cover letter needs the

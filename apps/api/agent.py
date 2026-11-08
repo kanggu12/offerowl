@@ -83,10 +83,12 @@ def local_status(url: str, model: str) -> dict:
 
 
 def calls_summary(day_seconds: int = 86400, keep: int = 24, backend: str | None = None) -> dict:
-    """What the agent did for Offerowl on this PC in the last day, from src/llm.py's call log (sizes and timings, never
-    text): the calls, their median time, the tokens read and written, the model last used, and the last calls' times for
-    the card's bars. Read from the log's tail, so a long log costs nothing. With backend, only that agent's calls count:
-    the card is one agent's, and a local model or a test's stand-in server writes to the same log."""
+    """What the agent did for Offerowl on this PC in the last day, from src/llm.py's call log (sizes, timings and error codes,
+    never text): the answered calls, their median time, the tokens read and written, the model and effort last named, the
+    average time to the first token and tokens a second while writing, the cost the CLI reported, the failed calls with the
+    last one's code and time, and the last calls' times for the card's bars. Read from the log's tail, so a long log costs
+    nothing. With backend, only that agent's calls count: the card is one agent's, and a local model or a test's stand-in
+    server writes to the same log."""
     import llm  # src/llm.py: its log's place
     now = time.time()  # the day's end
     rows = []  # the day's calls
@@ -103,11 +105,37 @@ def calls_summary(day_seconds: int = 86400, keep: int = 24, backend: str | None 
                     rows.append(r)
     except OSError:  # no log yet
         pass
+    failed = [r for r in rows if r.get("error")]  # src/llm.py's error rows: a code, no answer
+    rows = [r for r in rows if not r.get("error")]  # the answered calls: every figure below counts only these, as it always did
     secs = sorted(float(r.get("sec") or 0) for r in rows)  # their times
     model = next((r.get("model") for r in reversed(rows) if r.get("model")), "")  # the model last named
+    effort = next((str(r.get("effort")) for r in reversed(rows) if r.get("effort")), "")  # the effort last named; empty when none was set
+
+    def num(v):  # a figure from the log, or None for a missing or broken one
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else None
+    ttfts = [num(r.get("ttft")) for r in rows if num(r.get("ttft")) is not None]  # only calls whose CLI said its first token
+    rates = []  # tokens a second while writing, per call
+    for r in rows:
+        sec, ttft, out = num(r.get("sec")) or 0.0, num(r.get("ttft")) or 0.0, int(num(r.get("tok_out")) or 0)  # one call's figures
+        writing = sec - ttft if 0 < ttft < sec else sec  # its writing time, or the whole call when the first token is not known
+        if out and writing > 0:  # a call that wrote something in measurable time
+            rates.append(out / writing)
+    costs = [num(r.get("cost")) for r in rows if num(r.get("cost")) is not None]  # the CLI's own figure, where it gave one
+    last = failed[-1] if failed else None  # the latest failure
+    bars = []  # the card's bars: each call's time, split at its first token when known
+    for r in rows[-keep:]:
+        sec, ttft = round(num(r.get("sec")) or 0.0, 1), num(r.get("ttft"))  # the call's time and its wait
+        bars.append({"sec": sec, **({"ttft": round(min(ttft, sec), 1)} if ttft is not None else {})})  # the wait never longer than the call
     return {"calls": len(rows), "median": round(secs[len(secs) // 2], 1) if secs else None,  # how many, how long
             "tok_in": sum(int(r.get("tok_in") or 0) for r in rows), "tok_out": sum(int(r.get("tok_out") or 0) for r in rows),  # what they read and wrote
-            "model": model, "recent": [round(float(r.get("sec") or 0), 1) for r in rows[-keep:]]}  # the bars: the last calls' times
+            "model": model, "recent": [round(float(r.get("sec") or 0), 1) for r in rows[-keep:]],  # the bars as before: the last calls' times
+            "effort": effort,  # "high", or empty
+            "ttft_avg": round(sum(ttfts) / len(ttfts), 2) if ttfts else None,  # seconds to the first token, over the calls that said it
+            "tps_avg": round(sum(rates) / len(rates), 1) if rates else None,  # output tokens a second while writing
+            "cost": round(sum(costs), 4) if costs else None,  # US dollars as the CLI reports them (on a subscription: what the API would charge)
+            "errors": len(failed),  # failed calls, each try counted
+            "last_error": {"code": str(last.get("error"))[:32], "t": int(num(last.get("t")) or 0)} if last else None,  # the latest failure's code and time
+            "bars": bars}  # the bars with their split
 
 
 class AgentCard:

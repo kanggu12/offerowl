@@ -26,6 +26,7 @@ In this guide:
 | [The interview kit](INTERVIEW.md) | The question map, the scripts, search, practice, cue cards and the interview deck |
 | [The portfolio deck](DOCUMENTS.md#the-portfolio-deck) and [cover letters](DOCUMENTS.md#cover-letters) | The deck's slides and figures, and how a letter answers a posting |
 | [The panel and the app](APP.md) | Every view of the panel, the desktop app and its one-file build |
+| [AI agents (MCP)](MCP.md) | Letting Claude Code or another agent drive Offerowl through typed tools |
 | [Architecture](ARCHITECTURE.md) and [drafting](WRITING.md) | How Offerowl is built, and how each sentence is written from evidence |
 
 ## 1. Start Offerowl
@@ -316,7 +317,7 @@ added, so keep it as you would the files themselves, and restore only one you ma
 
 | Key | What it does |
 |:---|:---|
-| Alt+1 to Alt+4 | Make, Profile, Applications, Documents |
+| Alt+1 to Alt+6 | Make, Profile, Applications, Documents, Insights, Library |
 | Enter or Space | Open a sentence's evidence |
 | Arrows, Home, End | Move between the inspector's tabs, an application's tabs and the setup guide's steps |
 | F2 | Type over the sentence in view on the canvas |
@@ -324,7 +325,7 @@ added, so keep it as you would the files themselves, and restore only one you ma
 | Ctrl+Z, outside a field | Undo |
 
 The panel runs from a phone to a 2560-pixel screen. Make's three columns become two below 1280 pixels and one on a phone, the inspector
-becomes a drawer below 1100, and on a phone the four views stand two by two under the wordmark. It works with a keyboard and a screen
+becomes a drawer below 1100, and on a phone the six views stand two by two under the wordmark. It works with a keyboard and a screen
 reader, in Korean and English, light and dark. The gear menu picks the theme, the language and **Motion**: what changes moves
 once (a view's cards rise in turn, a finished step lights, the documents arrive tile by tile, the figures count up), and
 nothing moves at rest. It is on by default; **Off** stops it, and **Auto** follows your system's setting for less motion.

@@ -810,7 +810,7 @@ class LongFormTests(Base):
         self.assertTrue(lines)  # drawn
         self.assertTrue(all(m["sentences"][k]["evidence"] for k in lines))  # each rests on the section's card
         self.assertNotIn("옮기지 않는다", " ".join(m["sentences"][k]["text"] for k in lines))  # the comment in it stays out
-        card = next(r for r in c.get("/api/v1/state")["facts"]["rows"] if r.get("title") == "자격증")  # its one card
+        card = next(r for r in c.get("/api/v1/facts")["rows"] if r.get("title") == "자격증")  # its one card
         c.post("/api/v1/facts/decide", {"cid": card["cid"], "action": "drop"})  # dropped
         self.assertEqual([], a.facts.profile()["sections"])  # the section goes with it
 

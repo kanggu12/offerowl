@@ -156,48 +156,134 @@
 .mdot.bad { border-color: var(--red); background: var(--red); } .mdot.lock { border-color: var(--ink); background: var(--ink); }
 .sheet { width: var(--a4-w); min-height: var(--a4-h); background: #fff; color: #1f1f1f; box-shadow: var(--sheet-shadow); border-radius: 2px;
   padding: 52px 56px 48px; font-size: 12.5px; line-height: 1.5; position: relative; zoom: var(--zoom, 1); }
-.sheet .pno { position: absolute; bottom: 18px; right: 56px; font-size: 10px; color: #6b6b6b; }
 
-/* the printed resume, mirrored from src/resume_form.js (its colours come from the theme: --c-* set per sheet) */
+/* the printed resume, mirrored from src/resume_form.js and src/layout.js with the PDF's own measures (measured on the PDFs
+   LibreOffice makes in the render container): a point is 4/3 px and a twip 1/15 px, so every size below is the printed one
+   (9 pt body = 12 px, a 230-twip line = 15.33 px). LibreOffice sets a line given in twips at exactly that height and a
+   single-spaced line at the font's own height (Pretendard's ascent and descent, 2444/2048 em: line-height 1.19336, exact
+   where CSS's normal rounds), the space between two paragraphs at the larger of the one's after and the other's before (CSS
+   margins collapse the same way), and no space before at the top of a page (.top0). A table's line sits on the boundary
+   between two columns, and a cell's words run from half a line's width and the cell's margin after its left edge to half a
+   line's width less the cell's margin after its right edge. In a line of a fixed height LibreOffice puts the baseline at
+   1950/2444 of it and in a single-spaced one at the font's ascent; Chrome puts it at half the spare height after the ascent,
+   both rounded to whole pixels. Each kind of line below is moved down by the difference, measured in Chrome for that size and
+   height (position: relative; top), which moves no other line. Its colours come from the theme: --c-* set per sheet */
+.sheet.rs { width: 793.73px; min-height: 0; height: 1122.53px; padding: 22.67px 50px 72px; border-radius: 0;   /* A4, 11906 x 16838 twips; margins 340, 750, 1080 twips */
+  font-size: 12px; line-height: 1.19336; color: #1f1f1f; font-feature-settings: normal; font-kerning: none; text-rendering: geometricPrecision; }   /* 9 pt;
+  figures as the font draws them (the panel's tabular ones are wider), no pair kerning, and every glyph at the font's own width
+  (a hinting Linux browser rounds them wider at these sizes), as LibreOffice set them: each line then holds the PDF's words */
+.rs .top0 { margin-top: 0; }                                                          /* the first paragraph of a page: no space before, as LibreOffice drops it */
+/* the name band (layout.js fheader): photo 1215 twips, name 4700 twips less the photo, contacts the rest, at least 81 pt high */
+.r-head { display: grid; grid-template-columns: 313.33px 380.4px; background: var(--c-band); }   /* the name's 4700 twips, the contacts' 5706 */
+.r-head.photo { grid-template-columns: 81px 232.33px 380.4px; min-height: 108px; }   /* the photo's 1215 twips taken from the name's */
+.r-ph { background: var(--c-name); display: flex; align-items: center; padding-left: .67px; }   /* the photo, flush, 0.5 pt in from the card's edge */
+.r-photo { display: block; width: 80.33px; height: 106.67px; object-fit: cover; }   /* its cell less the inset, 80 pt high */
+.r-name { background: var(--c-name); color: var(--c-name-ink); padding: 10.67px 13.33px 10.67px 18.67px; display: flex; flex-direction: column; justify-content: center; }   /* 160, 200 and 280 twips, centred */
+.r-head.photo .r-name { padding: 0 6.67px 0 9.33px; }                                 /* beside a photo: no margin above and below, the name nearer the photo */
+.r-head.photo .r-name.two { padding-left: 22px; }                                     /* a tagline of two written lines sits further in */
+.r-name .n { margin-bottom: 2px; white-space: nowrap; }                               /* the name, then its English beside it, 30 twips above the tagline */
+.r-name .n b { font-size: 29.33px; font-weight: 700; letter-spacing: 1.33px; }        /* 22 pt, 1 pt apart */
+.r-name .n span { font-size: 13.33px; white-space: pre; }                             /* 10 pt, after two spaces */
+.r-name .tag { font-size: 9.33px; font-weight: 700; letter-spacing: 1.07px; white-space: pre-line; }   /* 7 pt, 0.8 pt apart; a line break in it is kept */
+.r-contacts { padding: 0 13.33px 0 17.33px; display: flex; flex-direction: column; justify-content: center; }   /* 260 and 200 twips at the sides, centred */
+.r-head:not(.photo) .r-contacts { padding: 10.67px 13.33px 10.67px 17.33px; }        /* 100 twips asked, but LibreOffice gives every cell of a row the row's largest margin: the name's 160 */
+.r-contacts p { display: grid; grid-template-columns: 83.33px minmax(0, 1fr); line-height: 16px; margin-bottom: 1.33px; position: relative; top: 1.77px; }   /* a tab at 1250 twips; 240-twip lines, 20 apart */
+.r-contacts b { font-size: 10px; font-weight: 700; color: var(--c-acc); position: relative; top: -1px; }   /* 7.5 pt, whose baseline sits a pixel higher than the 8 pt value's */
+.r-contacts span { font-size: 10.67px; color: #1f1f1f; overflow-wrap: anywhere; }     /* 8 pt; a long address wraps, never cut */
+/* paragraphs */
+.r-headline { font-size: 16px; font-weight: 700; color: #1f1f1f; margin: 10.67px 0 4px; white-space: pre-line; position: relative; top: .23px; }   /* 12 pt, 160 twips before, 60 after */
+.r-prose { font-size: 12px; color: #333; line-height: 17.6px; text-align: justify; margin-bottom: 4px; position: relative; top: 2.35px; }   /* 264-twip lines, 60 after */
+.r-prose.rail { margin: 0 0 0 -2px; padding: 0 0 4px 15.33px; }                     /* about me: the words at 200 twips; the rail runs on between a stage's paragraphs */
+.r-prose.rail.last { padding-bottom: 0; margin-bottom: 4px; }                        /* and stops at the stage's last line */
+.r-prose.rail::before { content: ""; position: absolute; left: 0; top: -2.35px; bottom: 2.35px; width: 2px; background: var(--c-rule); }   /* a 1.5 pt rule 10 pt before the words, where the paragraph is, not where its letters moved */
+.r-sec { display: flex; align-items: baseline; margin: 16.67px 0 6px -4.67px; padding: 0 12px 4px 8px; border-left: 6px solid var(--c-acc2);   /* 250 twips before, 90 after; a 4.5 pt bar 6 pt before the words */
+  border-bottom: 1px solid var(--c-rule); font-size: 14.67px; }                       /* and a 0.75 pt rule 3 pt under them */
+.r-sec h2 { margin: 0; font-size: 14.67px; font-weight: 700; line-height: inherit; color: var(--c-sec); }   /* 11 pt, single-spaced (not the panel's heading line) */
+.r-sec h2, .r-sec small { position: relative; top: .97px; }                          /* the words moved, not the bar and the rule */
+.r-sec h2 span { font-size: 12px; font-weight: 400; color: #6b6b6b; white-space: pre; }   /* the total beside it, 9 pt grey after two spaces */
+.r-sec small { margin-left: auto; font-size: 9.33px; color: #8a94a3; letter-spacing: 2.67px; }   /* 7 pt, 2 pt apart, ending at 10226 twips */
+.r-fig { display: block; width: 694px; max-width: none; height: auto; margin: 2.67px 0 1.33px; }   /* a figure at 694 px, 40 twips before, 20 after */
+.r-fig.f-stack { margin-bottom: 5.33px; }                                               /* the hierarchy figure: 80 after */
+.r-cap { font-size: 12.67px; font-weight: 700; color: var(--c-acc); margin: 9.33px 0 3.33px; position: relative; top: .19px; }   /* 9.5 pt, 140 twips before, 50 after */
+.r-bul { font-size: 12px; color: #333; line-height: 16.67px; text-align: justify; padding-left: 20px; text-indent: -13.33px; margin-bottom: 3.33px;   /* 250-twip lines, 50 after; */
+  position: relative; top: 1.3px; }                                                   /* the text at 300 twips, the bullet 200 before it */
+.r-bul.cont { text-indent: 0; }                                                       /* a paragraph's lines carried to the next page */
+.r-bul.after90 { margin-bottom: 6px; } .r-bul.after40 { margin-bottom: 2.67px; }      /* a project's 90 twips after; a list item's 40 */
+.r-bul > .b, .r-line > .b { display: inline-block; text-indent: 0; color: var(--c-acc2); }
+.r-bul > .b { width: 13.33px; }                                                       /* the bullet, then a tab to 300 twips */
+.r-bul > b { font-weight: 700; color: var(--c-acc); }                                 /* a project's or a strength's name */
+.cut { text-align-last: justify; }                                                    /* a paragraph's last line before a page break is still a full line */
+.r-line { font-size: 12px; color: #333; line-height: 16px; padding-left: 6.67px; margin-bottom: 2px; position: relative; top: .94px; }   /* a dated line: 240-twip lines, 30 after */
+.r-line > .b { font-size: 11.33px; white-space: pre; line-height: 1; }                 /* the bullet and two spaces, 8.5 pt; line-height 1 keeps a smaller face's line box inside the 240-twip line */
+.r-line .org { font-size: 10.67px; color: #6b6b6b; white-space: pre-wrap; line-height: 1; }   /* the organization, 8 pt grey after three spaces */
+.r-line .date { float: right; margin-right: 2.67px; font-size: 10.67px; color: #6b6b6b; position: relative; top: .9px; }   /* the date at the right tab, 10366 twips, on the line's baseline */
+.r-note { font-size: 10.67px; color: #6b6b6b; margin: 3.33px 0 2.67px; position: relative; top: 1.16px; }   /* 8 pt grey, 50 twips before, 40 after */
+/* the overview cards and the key projects: tables with 4.5 pt white lines; a cell's fill starts after its line, its words half
+   a line and the cell's margin after the column's edge */
+.r-cards { display: grid; grid-template-columns: 340.87px 340.87px; gap: 6px; padding: 6px 0 6px 6px; }   /* two columns of 5203 twips less their lines */
+.r-card { background: var(--c-band); padding: 4px 7.67px 4px 7.67px; }              /* 60-twip margins above and below, 160 at the sides */
+.r-card b { display: block; font-size: 10.67px; font-weight: 700; color: var(--c-acc2); margin-bottom: 2.67px; position: relative; top: 1.16px; }   /* 8 pt, 40 twips after */
+.r-card p { font-size: 11.33px; color: #1f1f1f; line-height: 16.67px; position: relative; top: 1.3px; }   /* 8.5 pt on 250-twip lines */
+.r-hls { display: grid; column-gap: 6px; padding: 6px 0 6px 6px; }                  /* columns set per table (docs.js), no line between head and body */
+.r-hlh { background: var(--c-head); color: var(--c-head-ink); padding: 5.33px 5px 5.33px 6.33px; }   /* 80-twip margins above and below, 140 and 120 at the sides */
+.r-hlh b { display: block; font-size: 11.33px; font-weight: 700; margin-bottom: .67px; position: relative; top: .79px; }   /* 8.5 pt, 10 twips after */
+.r-hlh small { display: block; font-size: 9.33px; white-space: pre-wrap; }          /* 7 pt; its two spaces between company and years kept, as printed */
+.r-hlb { background: var(--c-band); padding: 5.33px 5px 6px 6.33px; }               /* 80 twips above, 90 below */
+.r-hlb b { display: block; font-size: 9.33px; font-weight: 700; color: var(--c-acc); margin-top: 2px; }   /* 7 pt, 30 twips before */
+.r-hlb p { font-size: 10.67px; color: #1f1f1f; line-height: 16px; margin-bottom: 1.33px; position: relative; top: 1.97px; }   /* 8 pt on 240-twip lines, 20 after */
+/* tables (layout.js ftable): 0.5 pt grey lines drawn inside each cell's right and bottom edge and the table's top and left,
+   so a column is its twips wide; 100-twip margins at the sides, 40 above and below, 230-twip lines */
+.r-table { box-sizing: border-box; width: 694.4px; table-layout: fixed; border-collapse: separate; border-spacing: 0; padding: .67px 0 0 .67px;
+  box-shadow: inset .67px .67px 0 #c8c8c8; font-size: 11.33px; color: #333; }
+.r-table th, .r-table td { padding: 4.14px 7px 1.87px 6.33px; line-height: 15.33px; vertical-align: middle; text-align: left; font-weight: 400;
+  box-shadow: inset -.67px -.67px 0 #c8c8c8; overflow-wrap: anywhere; }
+.r-table th { background: var(--c-head); color: var(--c-head-ink); font-weight: 700; text-align: center; }   /* the head row */
+.r-table td.k { background: var(--c-key); color: var(--c-acc); font-weight: 700; }   /* the category column */
+.r-table .c { text-align: center; } .r-table .r { text-align: right; }              /* a column's alignment (resume_form.js align) */
+.r-table .g { color: #6b6b6b; }                                                       /* a cell's second line, grey */
+.r-table .bold { font-weight: 700; } .r-table .acc { color: var(--c-acc2); }           /* a list table's marked cell: bold, or in the accent (a first author) */
+.r-table td.lg { padding-top: 4.23px; padding-bottom: 1.77px; }                         /* a name beside its logo: 30-twip margins and a 1 pt line after the inner table */
+.r-org { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; }   /* the logo's 420-twip column, then the name */
+.r-org .g { font-size: 10.67px; }                                                     /* the place or the school's second line, 8 pt */
+.r-logo { display: block; width: 22px; height: 22px; object-fit: contain; }         /* a table's logo tile, 22 px high */
+.r-org .r-logo { position: relative; top: -2.23px; }                                   /* centred on the name's lines, not on their letters moved down */
+/* the experience: a band per company with its logo, badge, place and dates, the line under it, a grey line, then bullets */
+.r-gap { height: 13.33px; }                                                           /* the band's 200 twips above it, a paragraph of its own */
+.r-band { position: relative; display: flex; align-items: baseline; height: 32px; padding: 7px 2.67px 7px 37.33px; line-height: 18px;   /* 24 pt: 5 pt and a 0.25 pt line above and below an 18 px line */
+  background: var(--c-band); margin-bottom: 3.33px; white-space: nowrap; }           /* the name at a tab of 560 twips, the dates at 10366 */
+.r-band .r-logo { position: absolute; left: 5.33px; top: 4px; width: 24px; height: 24px; }   /* 18 pt, 4 pt in, 3 pt down */
+.r-band b { font-size: 14.67px; font-weight: 700; color: var(--c-band-ink); position: relative; top: .36px; }   /* 11 pt */
+.r-band .badge { align-self: center; height: 12px; line-height: 12px; margin-left: 6.67px; padding: 0 2.7px; background: var(--c-acc2); color: #fff; font-size: 10px; font-weight: 700; }   /* src/badge.py: 9 pt high, 7.5 pt bold, 5 pt after the name */
+.r-band .place { margin-left: auto; font-size: 10.67px; color: #6b6b6b; position: relative; top: -1.2px; white-space: pre; }   /* 8 pt, raised (2 pt asked, 1.2 printed), three spaces before the dates */
+.r-band .when { font-size: 12px; font-weight: 700; color: #1f1f1f; position: relative; top: -.4px; }   /* 9 pt, raised (1 pt asked, 0.6 printed) */
+.r-band.plain { height: 20px; padding: 0 2.67px 0 0; line-height: 20px; margin: 13.33px 0 3.33px; }   /* a company without a logo: a shaded 300-twip line, 200 twips before */
+.r-band.plain b { font-size: 13.33px; }                                               /* 10 pt */
+.r-band.plain .place, .r-band.plain .when, .r-band.plain b { top: .96px; }             /* on the line, not raised; seated as in a 300-twip line */
+.r-sub { font-size: 12px; font-weight: 700; color: var(--c-acc); text-decoration: underline; margin: 3.33px 0 4.67px; position: relative; top: .43px; }   /* 50 twips before, 70 after */
+.r-sub.ink { color: #2b2b2b; }                                                        /* a theme whose accent is the ink */
+.r-desc { font-size: 10.67px; color: #6b6b6b; margin-bottom: 4px; position: relative; top: 1.16px; }   /* 8 pt grey, 60 after */
+/* about me: a shaded stage title with a 4.5 pt bar, then its paragraphs with a thin rail */
+.r-stage { margin: 6.67px 0 3.33px -4.67px; padding-left: 10.67px; border-left: 6px solid var(--c-acc); background: var(--c-band); line-height: 20px;   /* 100 twips before, 50 after, 300-twip line */
+  font-size: 13.33px; font-weight: 700; color: var(--c-band-ink); }
+.r-stage span { position: relative; top: .49px; }                                    /* seated in its 300-twip line, then raised as printed */
+.r-foot { position: absolute; left: 50px; right: 50px; bottom: 47.2px; padding-top: 8.67px; display: flex; align-items: baseline;   /* 708 twips from the foot; a 0.5 pt rule 6 pt above */
+  box-shadow: inset 0 .67px 0 var(--c-rule); font-size: 10px; color: #9a9a9a; white-space: pre; }
+.r-foot b { font-weight: 700; color: var(--c-acc); }                                  /* the name and the page, 7.5 pt */
+.r-foot > * { position: relative; top: .52px; }                                       /* the words moved, not the rule */
+.r-foot .en, .r-foot .of { font-size: 8.67px; }                                       /* 6.5 pt */
+.r-foot .pg { margin-left: auto; margin-right: 2.67px; }                              /* at the right tab */
+.sheet mark.dochl { background: #fff0a0; color: inherit; font-weight: inherit; }       /* the highlighter as printed: a pale yellow field behind the words */
+/* the compact and the table forms keep the detailed form's parts in their own order; their heads and lists as they print */
 body[data-form="compact"] .r-head { display: block; background: none; }  /* one column: the name and one contact line, as it prints */
-body[data-form="compact"] .r-name { background: none; color: var(--ink, inherit); padding: 0 0 4px 0; }
-body[data-form="compact"] .r-contacts { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 0 0 6px 0; }
+body[data-form="compact"] .r-name { background: none; color: #1f1f1f; padding: 0 0 4px 0; }   /* the print ink on the paper, in either theme */
+body[data-form="compact"] .r-head .r-contacts { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 0 0 6px 0; }
 body[data-form="compact"] .r-contacts b { display: none; }
+body[data-form="compact"] .r-contacts p { display: block; top: 0; }  /* a value alone, at its own width: no label column */
 body[data-form="compact"] .r-table thead { display: none; }  /* its lists print as lines, not as tables */
-body[data-form="compact"] .r-table td, body[data-form="compact"] .r-table td.k { background: none; border: 0; padding: 1px 6px 1px 0; }
+body[data-form="compact"] .r-table td, body[data-form="compact"] .r-table td.k { background: none; border: 0; box-shadow: none; padding: 1px 6px 1px 0; }
 body[data-form="table"] .r-head { display: block; background: none; }  /* tables: the name and its rows */
 body[data-form="table"] .r-name { background: var(--c-band); color: inherit; padding: 8px 12px; }
-body[data-form="table"] .r-contacts { padding: 8px 12px; }
-.r-head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); background: var(--c-band); border-radius: 2px; }
-.r-name { background: var(--c-name); color: var(--c-name-ink); padding: 18px 20px; display: grid; gap: 2px; align-content: center; }
-.r-name .n { font-size: 26px; font-weight: 800; letter-spacing: -.01em; } .r-name .n small { font-size: 13px; font-weight: 600; margin-left: 8px; }
-.r-name .tag { font-size: 10px; font-weight: 700; letter-spacing: .12em; }
-.r-contacts { padding: 12px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; align-content: center; font-size: 11px; }
-.r-contacts b { color: var(--c-sec); font-weight: 700; }
-.r-contacts span { overflow-wrap: anywhere; }
-.r-headline { font-size: 15.5px; font-weight: 800; margin: 16px 0 6px; }
-.r-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--c-rule); }
-.r-sec h2 { font-size: 14px; font-weight: 800; color: var(--c-sec); padding-left: 8px; border-left: 4px solid var(--c-acc2); line-height: 1.2; }
-.r-sec small { font-size: 8.5px; letter-spacing: .2em; color: #808080; font-weight: 600; }
-.r-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.r-card { background: var(--c-band); padding: 7px 10px; } .r-card b { display: block; color: var(--c-acc2); font-size: 11px; }
-.r-hls { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
-.r-hl { background: var(--c-band); } .r-hl header { background: var(--c-head); color: var(--c-head-ink); padding: 6px 9px; }
-.r-hl header b { display: block; font-size: 11.5px; } .r-hl header small { font-size: 9.5px; opacity: .9; }
-.r-hl .rows { padding: 6px 9px; display: grid; gap: 3px; } .r-hl .rows b { display: block; font-size: 9.5px; color: var(--c-sec); }
-.r-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-.r-table th { background: var(--c-head); color: var(--c-head-ink); font-weight: 700; padding: 4px 6px; text-align: center; }
-.r-table td { border-bottom: 1px solid var(--c-rule); padding: 5px 6px; vertical-align: top; }
-.r-table td.k { background: var(--c-key); white-space: nowrap; }
-.r-comp { display: grid; gap: 4px; } .r-comp div { display: grid; grid-template-columns: 9px minmax(0, 1fr); gap: 6px; }
-.r-comp div::before { content: "•"; color: var(--c-acc2); } .r-comp .weak { opacity: .55; }
-.r-skills td.focus { font-weight: 700; }
-.r-role { margin: 12px 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding-bottom: 3px; border-bottom: 1.5px solid #1f1f1f; }
-.r-role b { font-size: 13.5px; } .r-role .when { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: #4a4a4a; }
-.r-proj { margin: 6px 0 2px; } .r-proj .t { display: flex; align-items: baseline; gap: 10px; font-weight: 700; font-size: 12px; }
-.r-proj .t .when { flex: none; white-space: nowrap; margin-left: auto; font-family: var(--mono); font-weight: 400; font-size: 10.5px; color: #4a4a4a; }
-.r-list { display: grid; gap: 2px; } .r-about { display: grid; gap: 8px; } .r-about b { display: block; color: var(--c-sec); font-size: 12px; }
-.sheet mark.dochl { background: linear-gradient(transparent 60%, #f6d35b 60%, #f6d35b 95%, transparent 95%); color: inherit; font-weight: 700; }
+body[data-form="table"] .r-head .r-contacts { padding: 8px 12px; }
 .c-letter { display: grid; gap: 12px; font-size: 13px; line-height: 1.75; } .c-letter .sig { margin-top: 18px; font-weight: 700; text-align: right; }
 .c-letter h2 { font-size: 20px; color: var(--c-sec); }
 
@@ -208,6 +294,12 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .s.sel .cite { background: #f2c744; }                                               /* its numbers, the ones the inspector lists */
 .s.unsupported { text-decoration: underline wavy #c8102e; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }   /* stopped: no evidence */
 .s .cite { margin-left: 2px; padding: 1px 3px; border-radius: 3px; background: #fbe8a4; font-size: .6em; font-weight: 700; line-height: 0; color: #1f1f1f; user-select: none; }   /* the numbers of a sentence's sources: the evidence's amber, on paper in both themes; the PDF has none */
+/* on the laid-out pages the numbers take no room in the line, which breaks where the PDF breaks it: each sits after its
+   sentence where that line ends with it and has room, else in the page's right margin beside that line (docs.js placeCites) */
+.rs:not(.reflow) .s > .cite { display: none; }                                  /* (.reflow: a phone's one sheet keeps them in the line) */
+.rs .cite.over { position: absolute; z-index: 1; margin: 0; padding: 1px 3px; border-radius: 3px; background: #fbe8a4; font-size: 7.5px; font-weight: 700; line-height: 1;
+  color: #1f1f1f; white-space: nowrap; user-select: none; cursor: pointer; }
+.rs .cite.over.sel { background: #f2c744; }                                           /* the selected sentence's numbers, the ones the inspector lists */
 .srclist { margin: 0; padding: 0; list-style: none; display: grid; row-gap: 4px; }
 .srclist li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; column-gap: var(--gap-s); align-items: baseline; font-size: var(--fs-sm); }
 .srclist .srcn { font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }   /* the number after the canvas's sentences */
@@ -487,9 +579,16 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   /* the page reflows to the phone's width: the same document, read rather than laid out */
   .pagewrap { grid-template-columns: minmax(0, 1fr); } .marginal { display: none; }
   .sheet { width: auto; min-height: 0; padding: 20px 16px 44px; zoom: 1; }   /* room at the foot for the page's number */
-  .sheet .pno { bottom: 16px; right: 16px; }
-  .r-head { grid-template-columns: 1fr; } .r-cards, .r-hls { grid-template-columns: 1fr; }
-  .r-table { font-size: 10.5px; }
+  .sheet.rs { width: auto; height: auto; padding: 16px 12px 24px; }                   /* one sheet the phone's width, as long as the resume */
+  .r-head, .r-head.photo { grid-template-columns: minmax(0, 1fr); } .r-ph { display: none; }   /* the band's cells stacked; the photo stays on the Profile view */
+  .r-name { padding: 12px; } .r-contacts, .r-head:not(.photo) .r-contacts { padding: 8px 12px; } .r-name .n { white-space: normal; }
+  .r-cards, .r-hls { grid-template-columns: minmax(0, 1fr) !important; padding: 6px 0; }   /* a card under the other, across the sheet */
+  .r-hls > * { order: var(--o, 0); } .r-sec { margin-left: 0; padding-right: 0; } .r-sec small { display: none; }   /* each key project's head over its body; no faint label crowding a title */
+  .r-fig { width: 100%; height: auto !important; }                                    /* a figure at the phone's width */
+  .r-table { width: 100%; font-size: 10.5px; } .r-table col { width: auto !important; }   /* the columns share the width */
+  .r-band { height: auto; flex-wrap: wrap; white-space: normal; padding: 6px 8px 6px 36px; } .r-band .place { margin-left: 0; }   /* the dates under the name where the band is narrow */
+  .rs .cite.over { display: none; } .rs:not(.reflow) .s > .cite { display: inline; }   /* laid-out pages kept while a sentence is typed on a phone: the numbers back in the line */
+  .r-foot { position: static; margin-top: 16px; }                                    /* the foot under the words, not over them */
 }
 
 /* ---------------------------------------------------------------- the setup guide (setup.js)

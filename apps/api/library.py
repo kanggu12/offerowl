@@ -1,0 +1,156 @@
+"""Offerowl's API, the Library: every file the person brought in and every file Offerowl made, in one list. Each row
+names its file, whose it is (an application, an edition, or the profile), its size and date, and what can be done to
+it as the routes that do it: open it, copy it to the Desktop, take it off. The panel's Library view draws this list and
+calls those routes; GET /api/v1/library gives a program the same list and the same routes."""
+
+from __future__ import annotations
+
+import re
+import time
+import urllib.parse
+from collections import Counter
+from pathlib import Path
+
+from .materials import KINDS, TEXT, decodes
+
+GROUPS = ("source", "input", "made", "sent", "kit")                                 # brought in for the profile, brought in for an application, made, sent, the interview kit
+KIT_FILE = re.compile(r"^[A-Za-z0-9_.-]{1,80}\.(md|json|txt)$")                     # a kit's own files: notes and tables, never a path
+KIT_OUT = ("deck.pdf", "deck.html", "plan.md")                                      # what the kit's maker writes and a person opens
+SENT_FILE = re.compile(r"^(resume|deck|cover)\.(pdf|docx|pptx)$")                   # the copies a lock keeps (app.sent_file, tasks.freeze)
+BUILT = ("resume.pdf", "deck.pdf", "cover.pdf")                                     # an edition's printed files
+
+
+def q(jid: str) -> str:
+    """A job id in a path: Hangul and the rest percent-encoded, as the routes read it."""
+    return urllib.parse.quote(jid, safe="")
+
+
+def stamp(f: Path) -> str:
+    """A file's date as 'YYYY-MM-DD HH:MM', from when it was last written."""
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(f.stat().st_mtime))
+
+
+def ext(name: str) -> str:
+    """A file's kind by its name: pdf, md, json and the like."""
+    return Path(name).suffix.lower().lstrip(".")
+
+
+def answer(f: Path, name: str | None = None) -> tuple[bytes, str, dict]:
+    """(bytes, type, headers) of a file the library opens: text with its character set, its own name for Save as, and a
+    web page sandboxed so it runs nothing at the panel's address (materials.answer does the same for a job's files)."""
+    data = f.read_bytes()                                                           # byte for byte
+    kind = ext(f.name)                                                              # by its name
+    ctype = {**KINDS, "json": "application/json", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}.get(kind, "application/octet-stream")
+    if kind in TEXT or kind == "json":                                              # text: the browser must know how to read it
+        ctype += next((f"; charset={label}" for label, enc in (("utf-8", "utf-8"), ("euc-kr", "cp949")) if decodes(data, enc)), "")
+    shown = name or f.name                                                          # the name it is saved under
+    plain = re.sub(r'[^\x20-\x7e]|["\\]', "_", shown)                               # for an old browser: plain letters only
+    headers = {"Content-Disposition": f"inline; filename=\"{plain}\"; filename*=UTF-8''{urllib.parse.quote(shown, safe='')}"}
+    if kind == "html":                                                              # a page at the panel's own address
+        headers["Content-Security-Policy"] = "sandbox"                              # no script, no form, an origin of its own
+    return data, ctype, headers
+
+
+def source_file(ws, mid: str) -> tuple[Path, str] | None:
+    """(file, name) of a file brought in for the profile, by its id, or None when it is not on the list."""
+    rec = next((m for m in ws.materials() if m.get("id") == mid), None)             # listed, not removed
+    if not rec:
+        return None
+    f = ws.path("sources", str(rec.get("file") or ""))                              # kept under its safe name
+    return (f, str(rec.get("name") or f.name)) if f.is_file() and f.parent == ws.path("sources") else None
+
+
+def sent_file(ws, jid: str, name: str) -> Path | None:
+    """A copy that went out with an application, by its name, or None: only the files the lock recorded."""
+    lk = (ws.job(jid) or {}).get("locked")                                          # what was submitted
+    if not SENT_FILE.match(name) or not isinstance(lk, dict) or name not in (lk.get("files") or {}):
+        return None
+    f = ws.job_dir(jid) / "submitted" / str(lk.get("folder") or "") / name          # the lock's folder
+    return f if f.is_file() else None
+
+
+def kit_file(ws, jid: str, name: str, out: bool = False) -> Path | None:
+    """One file of a job's interview kit: its notes (jobs/<job>/interview) or what its maker wrote (out/interview/<job>)."""
+    if out:                                                                         # the made deck and plan
+        f = ws.path("out", "interview", jid, name) if name in KIT_OUT else None
+    else:                                                                           # the kit's own notes
+        f = ws.job_dir(jid) / "interview" / name if KIT_FILE.match(name) else None
+    return f if f is not None and f.is_file() else None
+
+
+def listing(api) -> dict:
+    """Every file, inputs first, then what was made from them."""
+    ws, t = api.ws, api.tasks                                                       # the files and the builder
+    rows: list[dict] = []                                                           # in the order the view reads them
+
+    for m in ws.materials():                                                        # brought in for the profile
+        rows.append({"group": "source", "id": "source:" + m["id"], "name": m.get("name") or m.get("file"), "kind": ext(m.get("name") or ""),
+                     "size": m.get("size") or 0, "date": m.get("added") or "", "owner": None,
+                     "note": {"facts": m.get("facts") or 0, "state": m.get("state") or "", "error": m.get("error") or ""},
+                     "open": "/api/v1/materials/" + m["id"],
+                     "remove": {"path": "/api/v1/materials/remove", "body": {"id": m["id"]}, "undo": True}})   # its facts go with it, and undo brings both back
+    ph = api.photo_file()                                                           # the resume's photo
+    if ph:
+        rows.append({"group": "source", "id": "photo", "name": ph.name, "kind": ext(ph.name), "size": ph.stat().st_size, "date": stamp(ph), "owner": None,
+                     "note": {"photo": True}, "open": "/api/v1/photo", "remove": {"path": "/api/v1/photo/remove", "body": {}, "undo": False}})   # no undo: the view asks first
+
+    def built(owner: dict, oid: str, builds: dict) -> None:                          # an edition's printed files, per language
+        for lang, b in sorted((builds or {}).items()):
+            for name in BUILT:
+                f = t.build_dir(oid, lang) / name                                   # jobs/<id>/resume/<lang>/<name>
+                if not f.is_file():                                                 # this edition has no such file
+                    continue
+                count = b.get("pages") if name == "resume.pdf" else b.get("slides") if name == "deck.pdf" else None   # how long it is
+                rows.append({"group": "made", "id": f"made:{oid}:{lang}:{name}", "name": name, "kind": "pdf", "lang": lang, "size": f.stat().st_size,
+                             "date": b.get("at") or stamp(f), "owner": owner, "note": {"count": count, "stale": bool(b.get("stale"))},
+                             "open": f"/api/v1/jobs/{q(oid)}/files/{lang}/{name}",
+                             "export": {"path": "/api/v1/jobs/export", "body": {"job": oid, "lang": lang}}})   # the edition's PDFs to the Desktop
+
+    for j in api.jobs_view():                                                       # every application
+        jid, jd = j["id"], ws.job_dir(j["id"])                                      # its id and folder
+        owner = {"job": jid, "company": j.get("company") or jid, "role": j.get("role") or "", "stage": j.get("stage")}
+        posting = jd / "posting.md"                                                 # the posting as it was read
+        if posting.is_file() and posting.stat().st_size:
+            rows.append({"group": "input", "id": "posting:" + jid, "name": "posting.md", "kind": "posting", "size": posting.stat().st_size,
+                         "date": stamp(posting), "owner": owner, "note": {"chars": j.get("posting_chars") or 0, "head": j.get("posting_head") or ""},
+                         "open": f"/api/v1/jobs/{q(jid)}/posting"})
+        for m in j.get("materials") or []:                                          # decks, notes and briefs for its interview
+            rows.append({"group": "input", "id": f"material:{jid}:{m['id']}", "name": m.get("name") or m.get("title"), "kind": m.get("kind") or ext(m.get("name") or ""),
+                         "size": m.get("size") or 0, "date": m.get("added") or "", "owner": owner, "note": {},
+                         "open": f"/api/v1/jobs/{q(jid)}/materials/{m['id']}",
+                         "export": {"path": "/api/v1/jobs/materials/export", "body": {"job": jid, "id": m["id"]}},
+                         "remove": {"path": "/api/v1/jobs/materials/remove", "body": {"job": jid, "id": m["id"]}, "undo": True}})   # off the list; the file stays
+        qs = j.get("questions") or []                                               # the application form's questions
+        if qs:
+            rows.append({"group": "input", "id": "questions:" + jid, "name": "questions", "kind": "questions", "size": 0,
+                         "date": "", "owner": owner, "note": {"answered": sum(1 for x in qs if str(x.get("answer") or "").strip()), "total": len(qs)},
+                         "export": {"path": "/api/v1/jobs/questions/export", "body": {"job": jid}}})   # the questions and answers as a text file
+        built(owner, jid, j.get("builds") or {})                                    # its editions
+        lk = j.get("locked")                                                        # what went out
+        if isinstance(lk, dict) and lk.get("folder"):
+            for name, digest in sorted((lk.get("files") or {}).items()):
+                f = sent_file(ws, jid, name)                                        # only a recorded copy
+                if f:
+                    rows.append({"group": "sent", "id": f"sent:{jid}:{name}", "name": name, "kind": ext(name), "lang": lk.get("lang"), "size": f.stat().st_size,
+                                 "date": lk.get("at") or stamp(f), "owner": owner, "note": {"sha256": str(digest)[:12]},
+                                 "open": f"/api/v1/jobs/{q(jid)}/sent/{name}",
+                                 "export": {"path": "/api/v1/jobs/export", "body": {"job": jid, "lang": lk.get("lang")}}})   # the copies, as they went
+        kd = jd / "interview"                                                       # the interview kit's notes
+        if kd.is_dir():
+            for f in sorted(kd.iterdir()):
+                if f.is_file() and KIT_FILE.match(f.name):
+                    rows.append({"group": "kit", "id": f"kit:{jid}:{f.name}", "name": f.name, "kind": ext(f.name), "size": f.stat().st_size,
+                                 "date": stamp(f), "owner": owner, "note": {}, "open": f"/api/v1/jobs/{q(jid)}/kit/{f.name}"})
+            for name in KIT_OUT:                                                    # the deck and plan the kit's maker wrote
+                f = kit_file(ws, jid, name, out=True)
+                if f:
+                    rows.append({"group": "kit", "id": f"kitout:{jid}:{name}", "name": name, "kind": ext(name), "size": f.stat().st_size,
+                                 "date": stamp(f), "owner": owner, "note": {"made": True}, "open": f"/api/v1/jobs/{q(jid)}/kit/out/{name}"})
+
+    g = api.general_view()                                                          # the edition with no posting
+    built({"edition": g["id"], "name": ""}, g["id"], g.get("builds") or {})
+    for e in api.editions_view():                                                   # the named general editions
+        built({"edition": e["id"], "name": e.get("name") or e["id"]}, e["id"], e.get("builds") or {})
+
+    counts = Counter(r["group"] for r in rows)                                      # rows per group
+    return {"rows": rows, "counts": {k: counts.get(k, 0) for k in GROUPS}, "bytes": sum(r.get("size") or 0 for r in rows)}

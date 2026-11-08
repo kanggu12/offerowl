@@ -228,7 +228,7 @@ class Draft(unittest.TestCase):
         self.write()  # written
         m = self.resume()  # the canvas
         self.assertFalse(m["draft"]["stale"])  # current
-        rows = self.c.get("/api/v1/state")["facts"]["rows"]  # the facts
+        rows = self.c.get("/api/v1/facts")["rows"]  # the facts (the state carries only their counts)
         cid = next(c["cid"] for c in rows if c.get("kind") == "project")  # one project's fact
         self.c.post("/api/v1/facts/decide", {"cid": cid, "action": "edit", "fields": {"title": "다르게 고친 제목"}})  # changed
         m = self.resume()  # the canvas now
@@ -299,6 +299,68 @@ class Draft(unittest.TestCase):
         self.assertNotIn("bm90IGZvciB0aGUgcGFnZQ==", out)  # a file from elsewhere is not read
         self.assertEqual(2, out.count('src=""'))  # and draws nothing
         self.assertNotIn("<script", out)  # the frame runs nothing
+
+    def test_the_canvas_has_the_pictures_the_pdf_prints(self):
+        # 2026-11-09: the live resume showed no photo, no timeline, no hierarchy figure and no logos, all of which the PDF
+        # prints; the model now names them, the panel serves them, and the contacts are the printed header's rows
+        import io  # a photo made here
+        from PIL import Image  # its pixels
+        buf = io.BytesIO()
+        Image.new("RGB", (30, 40), "#335577").save(buf, "PNG")  # a stand-in photo, no person in it
+        self.c.api.set_photo(buf.getvalue())  # on the resume
+        m = self.resume(GENERAL)  # the canvas
+        self.assertTrue(m["person"]["photo"].startswith("/api/v1/photo?v="))  # in the name band
+        figs = {b["key"]: b for b in m["blocks"] if b["type"] == "figure"}  # the figures, by name
+        self.assertIn("timeline", figs)  # the overview timeline
+        at = m["blocks"].index(figs["timeline"])  # where it sits
+        self.assertEqual(("section", "overview"), (m["blocks"][at - 1]["type"], m["blocks"][at - 1].get("key")))  # right after the overview heading, as printed
+        png = self.c.get(figs["timeline"]["src"].split("?")[0])  # served by the panel
+        self.assertEqual(b"\x89PNG", png[:4])  # a picture
+        self.assertEqual(figs["timeline"]["w"], int.from_bytes(png[16:20], "big"))  # of the size the model gave
+        rows = [r for b in m["blocks"] if b["type"] in ("career", "education") for r in b["rows"]]  # the tables
+        for r in rows:  # each logo the model names is one the panel has
+            if r.get("logo"):
+                self.assertEqual(b"\x89PNG", self.c.get(r["logo"].split("?")[0])[:4])
+        with self.assertRaises(RuntimeError):  # a picture this resume does not have
+            self.c.get(f"/api/v1/jobs/{GENERAL}/figures/ko/logo_nothing.png")
+        career = next(b for b in m["blocks"] if b["type"] == "career")["rows"]  # the career summary
+        self.assertTrue(all("role" in r and "department" in r for r in career))  # the printed table's own columns
+        self.assertNotIn("live", [p.name for p in (self.tmp / "workspace" / "jobs" / GENERAL).iterdir()] if (self.tmp / "workspace" / "jobs" / GENERAL).is_dir() else [])  # nothing left on disk
+        self.c.post("/api/v1/settings", {"photo": False})  # taken off the resume
+        self.assertNotIn("photo", self.resume(GENERAL)["person"])  # and off the canvas
+
+    def test_a_role_that_prints_nowhere_is_not_on_the_canvas(self):
+        # a ledger's note of a company that has neither a name nor a career block: src/profile_loader.js leaves it out of the
+        # PDF, and the canvas showed it as an empty row and an empty band
+        from apps.api import evidence as E  # the model itself
+        prof = {"person": {"name": "홍길동", "email": "gildong@example.com", "info": {"ko": "1990년생", "en": ""}, "location": {"ko": "", "en": "Seoul"},
+                           "linkedin": "https://www.linkedin.com/in/example"},
+                "roles": [{"heading": "예전 회사 (Old)", "org": "", "career": None},  # prints nowhere
+                          {"org": "가나다랩", "start": "2019.01", "end": "2020.12", "title": "엔지니어"},
+                          {"org": "라마바", "start": "2021.03", "end": None, "title": "리드"}]}
+        m = E.Resume(prof, "ko", "navy", evmap={}, cands=[], base=None, edits={}, locks={}, details={}).build()
+        career = next(b for b in m["blocks"] if b["type"] == "career")["rows"]
+        self.assertEqual(["라마바", "가나다랩"], [r["name"] for r in career])  # the empty one out, newest first as printed
+        self.assertEqual(["roles.2", "roles.1"], [r["sid"] for r in career])  # each keeps its place in the profile
+        self.assertEqual(["role_role2", "role_role1"], [r["logo_id"] for r in career])  # tiles named as the loader names them
+        self.assertEqual([["인적사항", "1990년생"], ["이메일", "gildong@example.com"], ["LinkedIn", "linkedin.com/in/example"]], m["person"]["contacts"])  # the printed rows; an English-only location stays off the Korean header
+
+    def test_an_svg_picture_on_a_slide_is_in_the_page(self):
+        # 2026-11-09: a person's own deck draws its timeline's logo tiles as SVG <image href="file://...">; the frame showed
+        # them broken because only <img src> was put in the page
+        from apps.api.tasks import live_html  # the page for the frame
+        pics = self.tmp / "pics"  # where pictures come from
+        pics.mkdir()
+        (pics / "tile.png").write_bytes(b"tile bytes")  # one logo tile
+        secret = self.tmp / "secret.png"  # a picture outside it
+        secret.write_bytes(b"not for the page")
+        page = (f'<head></head><svg><image x="1" href="file://{pics}/tile.png"/><image xlink:href="file://{pics}/tile.png"/>'  # both spellings
+                f'<image href="file://{secret}"/></svg><a href="file://{pics}/tile.png">a link</a>')  # one from elsewhere, and a link
+        out = live_html(page, (pics,))  # the frame's page
+        self.assertEqual(2, out.count('href="data:image/png;base64,dGlsZSBieXRlcw=="'))  # both tiles in the page
+        self.assertNotIn("bm90IGZvciB0aGUgcGFnZQ==", out)  # a file from elsewhere is not read
+        self.assertIn('<image href=""/>', out)  # and draws nothing
+        self.assertIn(f'<a href="file://{pics}/tile.png">', out)  # a link stays a link: only pictures are read
 
     def test_the_deck_is_shown_as_it_will_print_without_a_pdf(self):
         d = self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")  # the facts' deck, before anything is written

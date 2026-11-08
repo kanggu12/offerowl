@@ -18,6 +18,7 @@ saves it as a PDF. `deck --pdf` writes the same page to deck.pdf with Playwright
 import datetime  # the day it was made
 import html  # escaping
 import json  # the map and the job's record
+from pathlib import Path  # a script's file name
 import re  # marks in the notes
 
 from interview import check, corpus, i18n  # scenes, items, strings
@@ -137,7 +138,7 @@ def pick(rows, scenes, kinds=None, ids=None, n=None):
 TIED_KINDS = ("opening", "behavioral", "company", "closing")  # the questions a file-order deck names under a script
 
 
-def file_order(rows, scenes):
+def file_order(rows, scenes, files=None):
     """[[part, [rows], scene id]] for a kit written for one call: every question script once, in the file's own order,
     under its file's heading; the questions the map ties to a script follow its own first question."""
     tied = {}  # scene id -> the map's questions that lead to it
@@ -149,6 +150,8 @@ def file_order(rows, scenes):
     chosen = []  # the pages
     for sid, (it, pairs, _) in scenes.items():  # in file order
         if it.get("role") != "scenes":  # deep dives, terms and references are looked up, not rehearsed
+            continue
+        if files and Path(str(it.get("path") or "")).name not in files:  # kit.json "deck": {"files": [...]}: only the call's own scripts
             continue
         first = next((en for who, en, _ in pairs if who == "면접관"), "")  # the script's own question
         own = {"text": re.sub(r"\*\*|==", "", first) or it.get("ten") or it.get("tko") or sid}  # as the writer put it
@@ -339,7 +342,14 @@ def page(job, kinds=None, ids=None, n=None, lang=None, fonts="/fonts"):
     want_kinds = {k.strip() for k in kinds.split(",") if k.strip()} if kinds else None  # parts asked for
     want_ids = {i.strip() for i in ids.split(",") if i.strip()} if ids else None  # scripts asked for
     in_file_order = (job.kit.get("deck") or {}).get("order") == "file" and not want_kinds and not want_ids  # kit.json "deck": {"order": "file"}
-    pages = file_order(rows, scenes) if in_file_order else pick(rows, scenes, want_kinds, want_ids, n)  # what the deck prints
+    if in_file_order:  # the call's own scripts first, as written
+        files = (job.kit.get("deck") or {}).get("files")  # only these files lead, when named
+        pages = file_order(rows, scenes, files)  # in the file's order
+        if files:  # the kit's other scripts follow as the map ranks them, as in a deck made from the map alone
+            printed = {sid for _, _, sid in pages}  # already in
+            pages += [pg for pg in pick(rows, scenes, None, None, n) if pg[2] not in printed]  # the posting, the resume, the technical questions
+    else:  # the map's likeliest questions, part by part
+        pages = pick(rows, scenes, want_kinds, want_ids, n)  # what the deck prints
     english = is_english(scenes)  # spoken in English
     st = record(job)  # the application's record
     co = job.kit.get("company") or {}  # the kit's company name

@@ -102,5 +102,19 @@ class DeckTest(unittest.TestCase):
         self.assertNotIn(".stall span { display: block", self.html)  # never the faint slash
 
 
+    def test_named_files_lead_and_the_map_follows(self):
+        """"deck": {"order": "file", "files": [...]} prints the named file's scripts first, in its order, then the kit's
+        other scripts as the map ranks them, each once."""
+        scenes = deck.scenes_of(self.job)  # every script
+        first = next(iter(scenes.values()))[0]["path"]  # the file of the first script
+        name = __import__("pathlib").Path(str(first)).name  # its name, as kit.json would give it
+        self.job.kit["deck"] = {"order": "file", "files": [name]}  # that file leads
+        text = deck.page(self.job, lang="ko")
+        ids = re.findall(r'<section class="scene" data-id="([^"]+)"', text)  # printed, in order
+        own = [sid for sid, (it, _, _) in scenes.items() if it.get("role") == "scenes" and __import__("pathlib").Path(str(it["path"])).name == name]
+        self.assertEqual(own, ids[:len(own)])  # the named file's scripts first, as written
+        self.assertEqual(len(ids), len(set(ids)))  # none twice
+
+
 if __name__ == "__main__":  # the file can also run on its own
     unittest.main()

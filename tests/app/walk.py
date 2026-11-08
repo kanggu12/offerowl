@@ -318,7 +318,7 @@ def main() -> int:  # 0 only when nothing was found
             w.api("/api/v1/jobs/select", {"job": page.evaluate("S.jobs[0].id")})  # back to the job
 
             # ---- the application's interview tab: the board, then scripts from the fictional kit
-            page.evaluate("go('interview')"); w.wait("boardOf(S.job) && boardOf(S.job).ready")  # the board, on the application's Interview tab
+            page.evaluate("go('interview'); UI.ivPart = 'map'; render()"); w.wait("boardOf(S.job) && boardOf(S.job).ready")  # the board, on the application's Interview tab (its map part: the walk has no kit server for the search view's frame)
             w.shoot("interview_board")  # questions by category, no scripts yet
             jid = w.state()["job"]  # the job's folder name
             ivdir = data / "workspace" / "jobs" / jid / "interview"  # its kit folder
@@ -350,6 +350,12 @@ def main() -> int:  # 0 only when nothing was found
             page.evaluate("UI.jobsMode = 'list'; UI.jobTab = 'progress'; go('jobs')"); w.settle()  # the application, on its progress
             w.shoot("jobs_result_words")  # the lamp's short words, and all of them under the result's keys
             page.evaluate("act('/api/v1/tracker/edit', { job: S.job, stage: 'submitted', result: '' })"); w.settle(800)  # back where it was, for the rest of the walk
+            page.evaluate("go('insights')"); w.wait("document.querySelector('.ins-kpi:not(.ghost)') !== null"); w.settle(700)   # the numbers counted
+            w.shoot("insights")  # the persona, the numbers and every figure of the search
+            page.evaluate("UI.libGroup = 'all'; UI.libQuery = ''; go('library')"); w.wait("document.querySelector('.lib-table') !== null"); w.settle(500)
+            w.shoot("library")  # every file brought in or made, with its keys
+            page.evaluate("UI.libGroup = 'made'; render()"); w.settle(400)
+            w.shoot("library_made")  # one kind of file
 
             # ---- the inspector's tabs and the menu
             page.evaluate("go('documents'); UI.tab = 'fit'; render()"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")

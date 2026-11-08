@@ -185,7 +185,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | Path | Answer |
 |---|---|
 | `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1}` |
-| `/api/v1/state` | Everything the panel draws: settings, the agent card and the day's calls (`agent_calls`), materials, facts, details, problems, jobs with their fit summary and editions, the job in view, tasks, the finished runs (`runs`), undo, due reminders, whether PDFs can be made here (`engine`, with what the browser lacks in `engine_needs`) and the renderer in use (`renderer`: `html` or `container`), and the names of the portfolio copies kept on the Desktop (`desk: {kept}`) |
+| `/api/v1/state` | Everything the panel draws: settings, the agent card and the day's calls (`agent_calls`), materials, the facts' counts and a stamp of their rows (`facts: {counts, rev}`; the rows themselves are `/api/v1/facts`), details, problems, jobs with their fit summary and editions, the job in view, tasks, the finished runs (`runs`), undo, due reminders, whether PDFs can be made here (`engine`, with what the browser lacks in `engine_needs`) and the renderer in use (`renderer`: `html` or `container`), and the names of the portfolio copies kept on the Desktop (`desk: {kept}`). It carries an `ETag`: a request with that tag in `If-None-Match` gets `304` with no body while nothing changed, and a client that sends `Accept-Encoding: gzip` gets it compressed |
 | `/api/v1/agent?refresh=1` | The agent card, read again |
 | `/api/v1/blind` | `{table, own, counts, stamp}`: the blind edition's table as kept (your own, else the shipped one), whether it is yours, how many patterns `mask`, `mask_whole` and `leak` hold, and a short hash of yours (an edition made with another table is stale). The state carries the same summary as `blind` |
 | `/api/v1/profile` | `{profile, problems, schema}`: the profile built from the kept facts, what stops a resume, and its schema problems |
@@ -204,10 +204,35 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/<job>/materials/<id>/preview` | What the panel shows of it: `{view: "pages", pages, of, more, wide}` (PDF, PowerPoint, Word; the first 60 pages), `{view: "blocks", blocks, cut}` (Markdown), `{view: "text", text, cut}` (text, Python), `{view: "frame", html}` (HTML, scripts taken out) or `{view: "image"}` (PNG, JPG); `{missing: no_tools \| unreadable \| too_large}` when it cannot be shown here. Pages are drawn once and kept |
 | `/api/v1/jobs/<job>/materials/<id>/pages/<n>.png` | One page picture of that preview |
 | `/api/v1/tracker` | `{stages, jobs, timeline, due}`: the board's columns, every card, every dated step in order, and the reminders due now |
+| `/api/v1/insights` | `{kpi, stages, results, funnel, weeks, fits, areas, unsorted, evidence, ready, persona}`: the Insights view's numbers. `areas` sorts every requirement line of every posting into an area by its words (the profile's skill groups add their tools to the area their name belongs to) with the lines met, in part and not met, and the facts that back each area; lines about the hiring itself and lines of no area are counted in `unsorted` |
+| `/api/v1/library` | `{rows, counts, bytes}`: every file brought in or made (`source`, `input`, `made`, `sent`, `kit`), each with its owner, size, date, the route that opens it and the write routes that copy it to the Desktop or take it off |
+| `/api/v1/materials/<id>` | A file brought in for the profile, byte for byte under its own name |
+| `/api/v1/jobs/<id>/posting`, `/sent/<name>`, `/kit/<name>`, `/kit/out/<name>` | A job's posting as read, a copy that went out (only one its lock recorded), a note of its interview kit, the deck and plan the kit's maker wrote |
 | `/api/v1/reminders/due` | The reminders that are due and not done (the desktop app can ask this to show them) |
 | `/api/v1/reminders.ics` | Every open reminder as an iCalendar file |
 | `/api/v1/history` | The undo steps, newest first: `{n, t, label}` |
 | `/api/v1/schema/<name>` | A schema: `profile`, `job`, `plan`, `fit`, `resume`, `cover`, `interview`, `edition` |
+
+### The agent card and the day's calls
+
+`state.agent` (also `/api/v1/agent`) is the card: `{backend, state, email, plan, found, install, signing_in}`.
+`state` is `checking`, `ready`, `signed_out`, `missing` or `off`; `email` and `plan` are what `claude auth status` (or
+`codex login status`) reports. Offerowl never opens a CLI's login files and never sees a token, so the card has no
+meters of the plan's limits.
+
+`state.agent_calls` counts the card's own agent's calls over the last day, from `src/llm.py`'s call log. The log holds
+sizes, times, tokens and error codes, never text. The keys from before stay the same: `calls`, `median` (seconds,
+p50), `tok_in`, `tok_out`, `model` and `recent` (the last 24 calls' seconds) count answered calls only. The new keys:
+
+| Key | What |
+|---|---|
+| `effort` | The effort last named: Claude Code's `CLAUDE_CODE_EFFORT_LEVEL`, else `effortLevel` in its settings file; a local server's `reasoning_effort`. Empty when none was set |
+| `ttft_avg` | Mean seconds to the first token, over the calls whose CLI reported `ttft_ms` in its result; `null` when none did |
+| `tps_avg` | Mean output tokens a second while writing (the call's time less its first-token wait, or the whole call when the wait is not known); `null` with no tokens |
+| `cost` | The sum of the CLI's `total_cost_usd`, in US dollars. On a subscription this is what the API would charge. `null` when no call reported one |
+| `errors` | Failed tries, each try counted (a failure that is asked again counts twice). An answer in the wrong shape is an answered call, not an error |
+| `last_error` | `{code, t}`: the latest failure's short code (`timeout`, `exit 1`, `is_error`, `http 429`, `login`, ...) and its epoch seconds, or `null` |
+| `bars` | The last 24 answered calls as `{sec, ttft?}`: `ttft` is there only when the CLI reported it, and is never more than `sec` |
 
 ### Writes (POST)
 
@@ -216,7 +241,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/autopilot` | `{ids, paths, posting, url, theme, max_pages}` or `{again: job}` | `max_pages` is 1 to 7. One run from files to finished documents (task `autopilot`, apps/api/autopilot.py): the uploaded `ids` and the files under `paths`, read, kept, written, translated, typeset, and copied to the Desktop; with a posting, its job, the cover letter and ten interview scripts. A posting alone tailors the facts already kept. `again` makes one edition's PDFs once more; `job` makes the documents of a job already added. While a run goes, a new one waits for it (`queued: true`), and several that wait are merged (their files together, the newer posting). Answers the files found, those skipped and an estimate of calls and minutes. The finished run's `result` names the editions it made (`langs`), the files on the Desktop and `stopped` |
 | `/api/v1/style` | `{name, pack}` | A person's own style pack, checked, kept in the workspace's `style/` folder and chosen. Answers `{style}` |
 | `/api/v1/blind` | `{table}` or `{table: null}` | Replaces the blind edition's table with your own, kept as the workspace's `blind.json`, or takes it away (the shipped table applies again); one undo step. A table must be an object of at most 200,000 characters whose `mask`, `mask_whole` and `leak` hold at most 500 patterns of at most 300 characters, each compiling alike in Python and JavaScript and none matching empty text, with colours of six hex digits and short words for the band, the label and the contacts to unlink. Refused with `blind_table`, or `blind_pattern:<list>:<n>` for the first pattern that cannot be used. Answers `{blind}`, the summary |
-| `/api/v1/photo` | the picture's raw bytes (`application/octet-stream`, `X-File-Name`) | The resume's photo, a JPEG or a PNG by its bytes, kept as `profile/photo.jpg` or `.png` and put on the resume. `GET` answers the picture |
+| `/api/v1/photo` | the picture's raw bytes (`application/octet-stream`, `X-File-Name`) | The resume's photo, a JPEG or a PNG by its bytes, kept as `profile/photo.jpg` or `.png` and put on the resume. `GET` answers the picture; `GET ?w=240` a small copy at most that wide for the panel's own display (with Pillow installed; else the picture itself) |
 | `/api/v1/photo/remove` | `{}` | The photo taken away (settings `{photo: false}` only takes it off the resume) |
 | `/api/v1/jobs/questions` | `{job, questions: [{text, limit, unit}]}` | A job's application questions in order (at most 12; `unit` is `chars` or `words`); an unchanged question keeps its answer |
 | `/api/v1/jobs/questions/paste` | `{job, text}` | A form's questions pasted as the form shows them, read with their limits and added after the ones kept. Answers `{added}` |

@@ -21,7 +21,7 @@ function drawBar(el) {                                                          
   const views = h("nav", { class: "views", "aria-label": t("Navigation") }, VIEWS.map(([k, w]) => {  // the views, as keys of one choice
     const n = viewCount(k);                                                         // a number that asks for attention
     return h("button", { "aria-current": UI.view === k ? "page" : null, onclick: () => go(k), "aria-label": n ? `${t(w)}, ${n[1]}` : t(w) },
-      h("span", { text: t(w) }), n ? h("span", { class: "chip count " + n[2], "aria-hidden": "true", text: String(n[0]) }) : null);
+      icon(VIEW_ICON[k] || "file"), h("span", { text: t(w) }), n ? h("span", { class: "chip count " + n[2], "aria-hidden": "true", text: String(n[0]) }) : null);
   }));
   fill(el,
     h("div", { class: "bar-in" },
@@ -36,6 +36,7 @@ function drawBar(el) {                                                          
           onclick: () => { UI.menu = !UI.menu; UI.agentPop = false; render(); } }, icon("gear")),
         UI.menu ? drawMenu() : null)));
 }
+const VIEW_ICON = { make: "layers", profile: "person", jobs: "case", documents: "file", insights: "chart", library: "folder" };   // each view's mark on the bar
 function agentLamp() {                                                              // [lamp, words] of the agent's state
   // A local model is a server at an address: the state says "missing" while no address is set and "signed_out" while nothing
   // answers there (apps/api/agent.py, local_status), and neither is a thing to install or sign in to
@@ -139,20 +140,26 @@ function agentPanel() {                                                         
     : a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code."), " ",
     a.install ? h("a", { href: a.install, target: "_blank", rel: "noopener", text: t("How to get {name}", { name }) }) : null)   // the chosen agent's own page, as the state names it
     : !on && a.state !== "signed_out" ? h("p", { class: "usage-none", style: "margin-top:8px", text: t("While it is off, only an Offerowl profile file is read. Turn it on to read your other files and write.") }) : null;   // what off means, in one line
-  const usage = c.calls ? h("div", { class: "usage" },
+  const sec = (v) => (v == null ? "-" : `${v} s`);
+  const stats = a.state === "ready" ? h("div", { class: "usage" },
     h("div", { class: "usage-top" },
-      h("span", { class: "stat" }, h("b", { text: String(c.calls) }), h("span", { class: "k", text: t("Requests today") })),
-      h("span", { class: "stat" }, h("b", { text: c.median != null ? `${c.median} s` : "-" }), h("span", { class: "k", text: t("Usual time") })),
-      h("span", { class: "stat" }, h("b", { text: kilo(c.tok_in) }), h("span", { class: "k", text: t("Tokens in") })),
-      h("span", { class: "stat" }, h("b", { text: kilo(c.tok_out) }), h("span", { class: "k", text: t("Tokens out") }))),
-    h("p", { class: "usage-sub" }, h("span", { text: t("Only Offerowl's own requests, counted on this PC") }))) : null;   // no figures yet: nothing to say
+      h("span", { class: "stat" }, h("b", { text: String(c.calls || 0) }), h("span", { class: "k", text: t("Requests today") })),
+      h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Response p50") })),
+      h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Avg TTFT") })),
+      h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "-" : String(c.tps_avg) }), h("span", { class: "k", text: t("Avg TPS") }))),
+    (c.bars || []).length ? h("div", { class: "ag-bars", "aria-hidden": "true" }, (() => { const max = Math.max(...c.bars.map((b) => b.sec || 0), 1);   // the day's calls: first token, then writing
+      return c.bars.map((b) => h("i", { style: `height:${Math.max(8, (b.sec / max) * 100)}%`, title: `${b.sec} s` },
+        b.ttft ? h("b", { style: `height:${Math.min(100, (b.ttft / b.sec) * 100)}%` }) : null)); })()) : null,
+    h("p", { class: "usage-sub" },
+      h("span", {}, t("In {i}, out {o} tokens", { i: kilo(c.tok_in), o: kilo(c.tok_out) })),
+      c.cost != null ? h("b", { text: `$${Number(c.cost).toFixed(2)}` }) : h("span", { text: t("Only Offerowl's own requests") })),
+    c.errors ? h("p", { class: "ag-err", text: t("{n} errors, last {code}", { n: c.errors, code: (c.last_error && c.last_error.code) || "" }) }) : null) : null;
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
     h("div", { class: "src", "data-state": lamp[0] },
       h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),
       who, help,
-      a.state === "ready" ? facts([[t("Model"), c.model || t("Its default")]], true) : null,
-      c.calls ? null : h("div", { class: "fill", "aria-hidden": "true" }),                    // with no figures yet, the line sits on the card's foot
-      usage));
+      a.state === "ready" ? facts([[t("Model"), c.model || t("Its default")], [t("Effort"), c.effort || t("Its default")]]) : null,
+      stats));
 }
 function clock(sec) { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }  // minutes:seconds
 async function openDesktop() {                                                      // the Desktop folder in the file manager
@@ -172,15 +179,17 @@ function paneKey(name) {                                                        
   if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, S.engine_needs, S.renderer, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked()]);
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel)]);
-  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.jobTab, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
-    UI.matOpen, UI.matSending, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),   // a job's materials: one added or taken off, one opened, an upload going
+  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.nextEdit, UI.jobTab, UI.ivPart, JSON.stringify(UI.ivStarted || {}), UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
+    UI.matOpen, UI.matSending, UI.libGroup, UI.libOwner, UI.libQuery, UI.libPage, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),
+    (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.next]),                     // a card moved on the board, or its next step changed: drawn at once   // a job's materials: one added or taken off, one opened, an upload going
     UI.docsVer, S.materials, S.photo, S.engine, S.engine_needs, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
     UI.sending, UI.view === "make" && task("autopilot").state === "running" ? Math.floor(Date.now() / 5000) : 0]);   // the run's clock ticks on the make view
 }
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed
   const key = paneKey(name);                                                        // what it would show
   if (el._key === key) return;                                                      // the same: typing and focus stay
-  if (UI.inplace && el.id === "canvas") return;                                     // a sentence is being typed on the page: drawn again when it ends
+  if (UI.inplace && el.id === "canvas") return;
+  if (UI.dragging && el.id === "canvas") return;                                    // a card is held on the board: a redraw would drop it from the hand                                     // a sentence is being typed on the page: drawn again when it ends
   if (UI.composing && el.contains(document.activeElement)) return;                  // a Korean syllable is being put together here: a new box would break it
   const focus = document.activeElement && el.contains(document.activeElement) ? keyOf(document.activeElement) : null;  // where the keyboard was
   const scroll = el.scrollTop;                                                      // where a scrolling pane was
@@ -190,6 +199,7 @@ function drawPane(el, name, fn) {                                               
   const winY = window.scrollY;                                                      // where the reader was
   if (same) el.style.minHeight = `${el.offsetHeight}px`;                            // held until the pages land
   fn(el);                                                                           // drawn
+  if (window.comboDress) window.comboDress(el);                                     // its dropdowns dressed now (combo.js), so the keyboard can go back to one
   el._key = key;                                                                    // remembered
   if (el.id === "canvas") el._at = `${UI.view}|${UI.doc}`;                          // what it shows, for the next draw
   afterDraw(el, name);                                                              // what is new in it moves, once (motion.js)
@@ -225,7 +235,7 @@ function render() {                                                             
   if (UI.view === "interview" || UI.view === "tracker") go(UI.view);                // a view remembered from before: now a part of the applications
   if (!VIEWS.some(([k]) => k === UI.view)) UI.view = "make";                       // a view this page no longer has
   drawPane($("top"), "bar", drawBar);                                               // the bar
-  drawPane($("canvas"), "canvas", (el) => ({ make: viewMake, profile: viewProfile, jobs: viewJobs, documents: viewDocuments }[UI.view] || viewMake)(el));
+  drawPane($("canvas"), "canvas", (el) => ({ make: viewMake, profile: viewProfile, jobs: viewJobs, documents: viewDocuments, insights: viewInsights, library: viewLibrary }[UI.view] || viewMake)(el));
   $("canvas").setAttribute("aria-label", t(VIEWS.find(([k]) => k === UI.view)?.[1] || "Make"));  // the main area's name
   $("canvas").dataset.view = UI.view;                                               // the layout reads which view it is
   $("work").dataset.view = UI.view;                                                 // only a document has an inspector beside it

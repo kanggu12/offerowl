@@ -10,6 +10,8 @@ the same handler; `python3 -m apps.api serve` runs the API alone. (Named web.py,
 """
 from __future__ import annotations
 
+import gzip  # the state, compressed for a browser that takes it
+import hashlib  # the state's ETag
 import http.server  # the server
 import json  # bodies
 import logging  # errors to the log
@@ -24,8 +26,12 @@ MAX_JSON = 2_000_000  # bytes of a JSON request
 MAX_UPLOAD = 60_000_000  # bytes of one uploaded file
 MAX_BACKUP = 500_000_000  # bytes of a workspace's backup, which holds every file and document: a real one is tens of megabytes
 MAX_PHOTO = 10_000_000  # bytes of a resume photo: a phone's full-size picture fits
+GZIP_MIN = 1024  # bytes below which compressing costs more than it saves
+GZIP_LEVEL = 6  # zlib's usual trade: a few milliseconds for a 100 KB state, a quarter of its bytes
 log = logging.getLogger("offerowl.api")  # the API's log
+IV_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the interview kit's own server (apps/api/tasks.py), shown inside the panel's interview tab
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
+       f"frame-src 'self' http://127.0.0.1:{IV_PORT} http://localhost:{IV_PORT}; "  # the kit's search view and deck, framed in the interview tab; nothing else
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")  # nothing loads from elsewhere, nothing frames the page
 
 
@@ -54,11 +60,49 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------------ plumbing
 
-    def send(self, code: int, body, ctype: str = JSON, cache: bool = False, name: str | None = None) -> None:
-        """Send one answer."""
-        data = dumps(body)  # bytes
+    def takes_gzip(self) -> bool:
+        """The client said it reads gzip (Accept-Encoding), and did not refuse it with q=0. A browser always says so; urllib
+        and the panel's own tools do not, and get plain bytes."""
+        for part in (self.headers.get("Accept-Encoding") or "").split(","):  # each coding it names
+            name, _, params = part.strip().partition(";")  # gzip;q=0.8
+            if name.strip().lower() in ("gzip", "*"):  # gzip itself, or any coding
+                q = params.strip().lower().replace(" ", "")  # "q=0.5", or "" for no weight
+                try:
+                    return not q.startswith("q=") or float(q[2:]) > 0  # no weight is 1; q=0 refuses it
+                except ValueError:  # a weight that is not a number: taken as given
+                    return True
+        return False  # not named: plain bytes
+
+    def send_state(self, code: int, body) -> None:
+        """The state, which the panel asks for every few seconds: with an ETag, so a poll that finds nothing changed gets a
+        304 with no body (If-None-Match), and compressed for a client that takes gzip."""
+        data = dumps(body)  # the bytes the ETag names
+        if code != 200:  # a failed state: sent as any other answer
+            return self.send(code, body)
+        tag = 'W/"' + hashlib.sha1(data).hexdigest()[:20] + '"'  # weak: the same state is the same tag compressed or not
+        asked = [t.strip() for t in (self.headers.get("If-None-Match") or "").split(",")]  # the tags the client holds
+        if tag in asked or tag[2:] in asked or "*" in asked:  # it holds this very state (a strong spelling of the tag matches too)
+            self.send_response(304)  # nothing changed: no body
+            self.send_header("ETag", tag)  # the tag it already holds
+            self.send_header("Cache-Control", "no-store")  # as every answer: the page asks again itself
+            self.send_header("Vary", "Accept-Encoding")  # the bytes depend on the coding asked for
+            self.end_headers()  # a 304 has no body
+            return
+        return self.send(200, data, etag=tag)  # the state itself, compressed by send when the client takes it
+
+    def send(self, code: int, body, ctype: str = JSON, cache: bool = False, name: str | None = None, etag: str | None = None) -> None:
+        """Send one answer. An answer with an ETag (the state) is compressed for a client that takes gzip."""
+        data = dumps(body)  # bytes (send_state hands them over already made, and dumps keeps bytes as they are)
+        zipped = bool(etag) and len(data) >= GZIP_MIN and self.takes_gzip()  # only the state is compressed (the page polls it)
+        if zipped:
+            data = gzip.compress(data, GZIP_LEVEL, mtime=0)  # mtime=0: the same state gives the same bytes
         self.send_response(code)  # the status line
         self.send_header("Content-Type", ctype)  # JSON unless the route says otherwise
+        if etag:  # the state's tag and how its bytes are coded
+            self.send_header("ETag", etag)  # the page sends it back as If-None-Match
+            self.send_header("Vary", "Accept-Encoding")  # the bytes depend on the coding asked for
+        if zipped:
+            self.send_header("Content-Encoding", "gzip")  # the browser unpacks it before the page reads it
         self.send_header("Content-Length", str(len(data)))  # the browser knows where the answer ends
         self.send_header("Cache-Control", "max-age=86400" if cache else "no-store")  # fonts may be cached, nothing else
         self.send_header("X-Content-Type-Options", "nosniff")  # the browser keeps the type, never guesses one
@@ -140,6 +184,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if not path.startswith("/api/") and path != "/health":  # not the API's
             return self.send(404, {"error": "not_found"})  # nothing here
         code, body, ctype = self.router.handle("GET", path, self.query())  # the API answers
+        if path == "/api/v1/state":  # polled every few seconds: a 304 when unchanged, compressed when not
+            return self.send_state(code, body)
         name = "offerowl-reminders.ics" if ctype.startswith("text/calendar") else None  # the calendar is a file to save
         name = f"offerowl-backup-{time.strftime('%Y-%m-%d')}.zip" if ctype == "application/zip" else name  # and so is a backup
         return self.send(code, body, ctype, name=name)  # sent

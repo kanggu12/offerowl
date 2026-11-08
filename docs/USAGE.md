@@ -63,14 +63,15 @@ python3 src/figure_draft.py propose ~/my-application/profile.json   # (optional)
 | `panel` | Opens the local web panel | see `offerowl panel --help` |
 | `open [--port N]` | Brings up the panel that runs on this PC (the app, a container, a port-forward or `panel`) in your browser, and prints its address; on a computer with no screen the address is the way in | a running panel |
 | `api serve\|get\|post\|add-file ...` | Serves Offerowl's HTTP API alone, or calls one endpoint from the shell ([The HTTP API](ARCHITECTURE.md#the-http-api)) | see `offerowl api --help` |
+| `mcp [--url ...] [--read-only]` | Serves Offerowl's tools to an AI agent over MCP on stdio, driving the running panel ([MCP.md](MCP.md)) | a running panel |
 | `import <resume.json> [-o profile.json]` | Reads a JSON Resume file into a new profile | nothing |
 | `export <profile.json> [--lang ko\|en] [-o resume.json]` | Writes a profile as a JSON Resume file | nothing |
 | `selftest [--if-changed]` | Builds the fictional example end to end and checks it | Docker, or Chrome or Edge with `OFFEROWL_RENDERER=html` |
 | `llm [--list \| --probe <backend>]` | Shows which AI backend is in use and why; `--probe` makes one tiny test call | nothing |
 | `doctor [--json] [--only ...]` | Checks what Offerowl needs on this PC and says what to do about what is missing | nothing |
 
-`cover`, `interview`, `panel`, `api` and `doctor` are separate programs (`src/cover.py`, `src/interview/cli.py`,
-`apps/panel/server.py`, `apps/api/__main__.py`, `src/doctor.py`), and `import` and `export` are `src/write_jsonresume.py`.
+`cover`, `interview`, `panel`, `api`, `mcp` and `doctor` are separate programs (`src/cover.py`, `src/interview/cli.py`,
+`apps/panel/server.py`, `apps/api/__main__.py`, `apps/mcp/__main__.py`, `src/doctor.py`), and `import` and `export` are `src/write_jsonresume.py`.
 The launcher passes your arguments and the exit code through. When a file is missing it prints "not installed", names
 the file, and exits with code 3.
 

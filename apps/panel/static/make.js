@@ -118,7 +118,7 @@ function viewMake(host) {                                                       
   const r = task("autopilot"), runs = (S.runs || []).filter((x) => x.state === "done");  // the run, the ones that finished
   const done = runs.length ? resultCard(runs[0]) : madeCard();                      // the third column's first card, made first:
   const fixing = !!(done && done.querySelector && done.querySelector(".fixform"));    // its form to finish the PDFs is the main key then
-  fill(host, chainCard(), h("div", { class: "flow" },
+  fill(host, heroCard(), chainCard(), activeStrip(), h("div", { class: "flow" },
     // each column: its head, then its cards stacked at their own height (the heads share a row, so the first cards start on one line)
     h("div", { class: "flow-col" }, colHead(1, t("Add your sources"), t("Nothing to type: the files are the input")), h("div", { class: "flow-cards" }, inCard(r.state === "running", !fixing), materialsCard())),
     // the run's card stands only while there is a run to show (an empty "waiting" card was one more block of words)
@@ -126,6 +126,44 @@ function viewMake(host) {                                                       
       r.state === "running" || r.state === "error" || (r.steps || []).length ? runPanel(r) : null)),
     h("div", { class: "flow-col" }, colHead(3, t("Finished documents"), t("Each sentence cites its source; the PDFs go to your Desktop")),
       h("div", { class: "flow-cards" }, done, runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null))));
+}
+function heroCard() {                                                               // the front door: the resume's own head, the name on the band and where things stand beside it
+  const d = S.details || {}, jobs = S.jobs || [];                                   // the person, the applications
+  const open = jobs.filter((j) => j.stage !== "result");                            // still going
+  const next = open.find((j) => j.stage === "interview" && j.next) || open.find((j) => j.next);   // the next date the person wrote down, an interview's first
+  const made = editionsMade().sort((a, b) => b.at.localeCompare(a.at))[0];          // the newest edition with PDFs
+  const goJob = (j, tab) => { S.job = j.id; UI.jobTab = tab; act("/api/v1/jobs/select", { job: j.id }); go("jobs"); };   // that application, on its tab
+  return h("section", { class: "rhead", "aria-label": t("Where things stand") },
+    h("div", { class: "rhead-name" },
+      S.photo && S.photo.on && S.photo.at ? h("img", { class: "rhead-photo", src: `/api/v1/photo?w=240&v=${S.photo.at}`, alt: "" }) : null,   // the resume's own photo, as its head prints it
+      d.name ? h("div", { class: "n" }, d.name, d.name_en ? h("small", { text: d.name_en }) : null)
+        : h("div", { class: "owl" }, h("img", { src: "/brand/icon.svg", alt: "", "aria-hidden": "true" }), h("span", { class: "n", text: "Offerowl" })),
+      d.tagline ? h("div", { class: "tagline", text: d.tagline }) : null),
+    h("div", { class: "rhead-facts" },
+      h("b", { text: t("Applications") }),
+      jobs.length ? stageBar(jobs, { compact: true }) : h("span", { text: t("None yet") }),   // every application by stage, its words and numbers beside it
+      next ? h("b", { text: t("Next") }) : null,
+      next ? h("span", {}, h("button", { class: "next", type: "button", onclick: () => goJob(next, next.stage === "interview" ? "interview" : "progress"),
+        text: `${next.company || next.id}, ${next.next}` }), untilWords(next) ? h("span", { class: "until", "data-until-job": next.id, text: untilWords(next) }) : null) : null,   // how long until it, kept current (owl.js)
+      made ? h("b", { text: t("Latest documents") }) : null,
+      made ? h("span", { text: `${made.name}, ${made.lang === "en" ? t("English") : t("Korean")}, ${made.at}` }) : null),
+    h("div", { class: "rhead-desk" }, owlDesk(), h("span", { class: "owl-hour", text: owlHour() })));   // the owl at its desk, and the hour on this PC
+}
+const STAGE_ORDER = { interview: 0, submitted: 1, preparing: 2 };                  // what needs the person first
+function activeStrip() {                                                            // the applications still going, as cards: stage, company, role, next step
+  const list = (S.jobs || []).filter((j) => j.stage !== "result").sort((a, b) => (STAGE_ORDER[a.stage] ?? 3) - (STAGE_ORDER[b.stage] ?? 3) || String(b.created || "").localeCompare(String(a.created || ""))).slice(0, 12);   // every one still going (a dozen at most), as dense cards
+  if (!list.length) return null;                                                    // nothing going: no strip
+  const goJob = (j, tab) => { S.job = j.id; UI.jobTab = tab; act("/api/v1/jobs/select", { job: j.id }); go("jobs"); };
+  return h("section", { class: "active", "aria-label": t("Applications in progress") },
+    h("div", { class: "active-h" }, h("h2", {}, t("Applications in progress"), h("span", { class: "chip count", text: String(list.length) })), h("button", { class: "btn ghost sm", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); } }, icon("columns"), t("See the board"))),
+    h("div", { class: "active-row" }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },
+      h("div", { class: "ac-top" }, h("span", { class: "stage-chip", "data-stage": j.stage, text: t(STAGE[j.stage] || "Preparing") }),
+        (j.fit && j.fit.score) ? h("span", { class: "hint", text: t("Fit {n}", { n: j.fit.score }) }) : null),
+      h("div", { class: "ac-name" }, mono(j.company || j.id, "", j.stage), h("div", {}, h("b", { class: "ac-co", text: j.company || j.id }), h("span", { class: "ac-role", text: j.role || "" }))),
+      j.next ? h("p", { class: "ac-next", text: j.next }) : null,                     // its next step, when one is written
+      h("div", { class: "ac-keys" },
+        h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "docs") }, icon("file"), t("Documents")),
+        h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "interview") }, icon("chat"), t("Interview")))))));
 }
 function editionsMade() {                                                           // every edition with PDFs: the jobs, the named editions and the general one
   const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [j.company, j.role].filter(Boolean).join(", ") || j.id, builds: j.builds })),
@@ -145,30 +183,53 @@ function bandModel(jid) {                                                       
   if (!UI.docs[key]) getDoc(key, `/api/v1/documents/resume?lang=${lang}&theme=${UI.theme}` + (jid ? `&job=${enc(jid)}` : ""));   // fetched once, drawn when it lands
   return UI.docs[key] || null;                                                      // nothing yet while it loads
 }
-function chainCard() {                                                              // files, facts, sentences, documents: what this workspace holds at each step
-  const mats = (S.materials || []).filter((m) => !m.removed).length;                // the sources added
+function chainCard() {                                                              // the evidence's way from your files to your documents: each step's count and what it is made of
+  const mats = (S.materials || []).filter((m) => !m.removed);                       // the sources added
   const kept = (S.facts && S.facts.counts && S.facts.counts.kept) || 0;             // the facts kept, each with its quote
+  const kinds = {};                                                                 // the kept facts by kind (the rows come from /api/v1/facts, views.js)
+  for (const r of factRows()) if (r.status === "accepted") kinds[r.kind] = (kinds[r.kind] || 0) + 1;
   const jid = bandEdition(), m = bandModel(jid), c = (m && m.counts) || {};         // the sentences of the edition the result is about
-  const docs = editionsMade().reduce((n, x) => n + x.n, 0);                         // the PDFs made so far
-  const open = () => { const want = jid || GENERAL; if (S.job !== want) { S.job = want; act("/api/v1/jobs/select", { job: want }); } go("documents"); };   // that edition, on its canvas, drawn at once
-  const step = (kind, n, label, line, where, bad) => h("button", { class: "chain-step" + (n > 0 ? " has" : ""), "data-kind": kind, type: "button", onclick: () => (typeof where === "function" ? where() : go(where)) },   // kind: its meaning colour (app.css); has: its node is filled
-    h("span", { class: "chain-fig" }, h("b", { class: "chain-n", text: String(n) }), h("span", { class: "chain-label", text: label })),
-    line ? h("span", { class: "chain-line" + (bad ? " bad" : ""), text: line }) : null);   // a line only for what needs a look
-  return h("section", { class: "card chain", "aria-label": t("From your sources to your documents") },   // a line with a node per step, in its own panel
-    step("sources", mats, tn(mats, "Source", "Sources"), null, "profile"),         // the name follows its number: "1 Source", "2 Sources"
-    step("facts", kept, tn(kept, "Fact", "Facts"), null, "profile"),
-    step("sentences", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"), c.unsupported ? t("{n} without evidence", { n: c.unsupported }) : null, open, c.unsupported > 0),
-    step("documents", docs, tn(docs, "Document", "Documents"), null, "documents"));
+  const made = editionsMade();                                                      // every edition with PDFs, a row per language
+  const per = { r: 0, d: 0, c: 0 }, langs = { ko: 0, en: 0 };                       // the documents by kind and the editions by language
+  for (const x of made) {
+    const pv = ((x.builds || {})[x.lang] || {}).previews || {};                     // what that edition printed
+    for (const k of ["r", "d", "c"]) if ((pv[k] || 0) > 0) per[k]++;
+    langs[x.lang === "en" ? "en" : "ko"]++;
+  }
+  const docs = per.r + per.d + per.c;                                               // the PDFs made so far
+  const open = () => { const want = jid || GENERAL; if (S.job !== want) { S.job = want; act("/api/v1/jobs/select", { job: want }); } go("documents"); };   // that edition, on its canvas
+  const step = (kind, ic, n, label, body, where, bad) => h("button", { class: "pipe-step" + (n > 0 ? " has" : "") + (bad ? " bad" : ""), "data-kind": kind, type: "button",
+    onclick: () => (typeof where === "function" ? where() : go(where)) },
+    h("span", { class: "ps-head" }, h("span", { class: "ps-icon", "aria-hidden": "true" }, icon(ic)), h("span", { class: "ps-label", text: label }), h("b", { class: "ps-n", text: String(n) })),
+    body);
+  const top = Object.entries(kinds).sort((a, b) => b[1] - a[1]);                   // the kinds, the most first
+  const rest = top.slice(4).reduce((s, [, v]) => s + v, 0);                         // the smaller kinds together
+  return h("section", { class: "card chain pipe", "aria-label": t("From your sources to your documents") },
+    step("sources", "folder", mats.length, tn(mats.length, "Source", "Sources"),   // each file as long as the facts it gave
+      mats.length ? segBar([...mats.slice(0, 4).map((x, i) => ({ n: x.facts || 0, words: x.name, color: `color-mix(in srgb, var(--blue-bar) ${[100, 70, 48, 32][i]}%, var(--surface))` })),
+        ...(mats.length > 4 ? [{ n: mats.slice(4).reduce((s, x) => s + (x.facts || 0), 0), words: t("and {n} more", { n: mats.length - 4 }), color: "var(--ink-3)" }] : [])],
+        { label: t("Facts by source"), id: "chain-files", compact: true }) : h("p", { class: "ps-none", text: t("Drop your files below.") }), "profile"),
+    step("facts", "check", kept, tn(kept, "Fact", "Facts"),
+      top.length ? segBar([...top.slice(0, 4).map(([k, v]) => ({ n: v, words: t(KIND[k] || "Other"), color: KIND_COLOR[k] || "var(--ink-3)" })),
+        ...(rest ? [{ n: rest, words: t("Other"), color: "var(--ink-3)" }] : [])], { label: t("Facts by kind"), id: "chain-kinds", compact: true })
+        : h("p", { class: "ps-none", text: t("Kept facts show here by kind.") }), "profile"),
+    step("sentences", "edit", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"),
+      c.sentences ? segBar([{ n: c.sentences - (c.unsupported || 0), words: t("With evidence"), color: "var(--amber-bar)" }, { n: c.unsupported || 0, words: t("Without evidence"), color: "var(--red-bar)" }],
+        { label: t("Sentences"), id: "chain-ev", compact: true }) : h("p", { class: "ps-none", text: t("Each sentence cites its facts.") }), open, c.unsupported > 0),
+    step("documents", "file", docs, tn(docs, "Document", "Documents"),
+      docs ? h("div", { class: "ps-docs" }, segBar([["r", t("Resume"), 100], ["d", t("Portfolio deck"), 66], ["c", t("Cover letter"), 40]].map(([k, w, pc]) =>   // the documents by kind
+        ({ n: per[k], words: w, color: `color-mix(in srgb, var(--green-bar) ${pc}%, var(--surface))` })), { label: t("Documents"), id: "chain-docs", compact: true }),
+        h("span", { class: "ps-langs", text: t("Korean {k}, English {e}", { k: langs.ko, e: langs.en }) })) : h("p", { class: "ps-none", text: t("The PDFs show here.") }), "documents"));
 }
 function madeCard() {                                                               // with no run of this session: the documents made so far, newest first
-  const rows = editionsMade().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6); // the latest editions with PDFs
+  const rows = editionsMade().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 7);  // the latest editions with PDFs: as many as sit beside the other columns' first cards
   if (!rows.length) return emptyOut();                                              // before the first run: what will come out
   const open = async (id) => { await act("/api/v1/jobs/select", { job: id }); go("documents"); };   // that edition, in Documents
   return h("section", { class: "card", "aria-label": t("Your documents") },
     h("h2", {}, t("Editions made"), h("span", { class: "n", text: String(editionsMade().length) })),
     h("ul", { class: "matlist made" }, rows.map((x) => h("li", {},
       h("button", { class: "linkish nm", type: "button", onclick: () => open(x.id), text: x.name }),
-      h("span", { class: "chip", text: x.lang === "en" ? t("English") : t("Korean") }),
+      h("span", { class: "lang", text: x.lang === "en" ? t("English") : t("Korean") }),
       h("span", { class: "hint", text: x.at })))),
     );
 }

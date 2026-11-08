@@ -231,7 +231,7 @@
   }
   // center: the words and signs of a one-line key in its middle (see the head of this file)
   const ink = document.createElement("canvas").getContext("2d");                    // the font's own measure of its glyphs
-  const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ""); return m ? (m[1].split(",")[3] === undefined ? 1 : parseFloat(m[1].split(",")[3])) : 0; };
+  const alpha = (c) => fillAlpha(c || "");                                          // rgb(), rgba() and color(srgb ... / a): a badge filled with color-mix() is drawn too
   for (const k of document.querySelectorAll("button, a.btn, [role=tab], .chip, .pill, .barchip")) {
     if (!visible(k) || k.closest(".sheet")) continue;                               // the document's own words are not keys
     const B = k.getBoundingClientRect(), cs = getComputedStyle(k);

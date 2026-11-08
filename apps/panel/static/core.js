@@ -66,7 +66,27 @@ const ICONS = {                                                                 
   chat: '<path d="M4.5 5.5h15v10h-9l-4.5 4v-4h-1.5z"/>',
   motion: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
   back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  layers: '<path d="M12 3.5 21 8l-9 4.5L3 8z"/><path d="m3 12.5 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>',   // Make: what goes in, stacked into documents
+  case: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 12.5h18"/>',   // an application: a briefcase
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  columns: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="9.5" y="4" width="5" height="11" rx="1"/><rect x="16" y="4" width="5" height="8" rx="1"/>',   // a board of stages
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  slides: '<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M12 16.5V20M8.5 20h7M7 9h6M7 12h10"/>',   // a deck to print
+  map: '<path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z"/><path d="M9 4.5v13M15 6.5v13"/>',   // the question map
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',   // practice out loud
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  chart: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',   // the Insights view: columns on a baseline
 };
+// a company's mark: its initials on a square of its own colour, so a list of applications reads by face as well as by name
+const MONO_HUES = ["#2f6eba", "#0f766e", "#7c3aed", "#b45309", "#be185d", "#4d7c0f", "#475569", "#9a3412"];   // dark enough for white letters (4.5:1); never the brand navy, which the list itself is
+function mono(name, size, stage) {
+  const s = String(name || "?").trim();                                             // the company's name
+  const words = s.split(/[\s,()]+/).filter(Boolean);                               // its words
+  const ini = /^[A-Za-z0-9]/.test(s) ? (words.length > 1 ? words[0][0] + words[1][0] : s.slice(0, 2)).toUpperCase() : s.slice(0, 1);   // two Latin letters, or one Hangul syllable
+  let hsh = 0; for (const ch of s) hsh = (hsh * 31 + ch.codePointAt(0)) >>> 0;       // the same name, the same colour, on every screen
+  return h("span", { class: "mono" + (size ? " " + size : ""), "data-stage": stage || null, style: stage ? null : `--mc:${MONO_HUES[hsh % MONO_HUES.length]}`, "aria-hidden": "true", text: ini });   // a stage given: its colour, which means something
+}
 const debounce = (fn, ms) => { let tm = null; return (...a) => { clearTimeout(tm); tm = setTimeout(() => fn(...a), ms); }; };  // the last call wins
 function localStore(key, value) {                                                   // localStorage that may be blocked
   try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (_) { /* blocked */ }
@@ -135,16 +155,36 @@ async function act(path, body, okText) {                                        
   try { const j = await api(path, body); if (okText) toast(okText); schedule(); return j; }  // done, and polled while a task runs
   catch (e) { if (e.message !== "offline") toast(errorText(e)); return null; }      // the reason in words
 }
+let stateTag = { tag: "", of: null };                                               // the ETag of the state drawn, and that very state object
 async function refresh() {                                                          // the state again
-  try { S = await api("/api/v1/state"); render(); } catch (_) { /* shown as offline */ }
+  // the tag is sent only while S is still the state it came with: a write, or another read, that put a newer S in place
+  // asks for the whole state again, or a 304 could keep that S beside a server that went back to the tagged one
+  const tag = stateTag.of === S && S ? stateTag.tag : "";                           // "" asks for the whole state
+  try {
+    const r = await fetch("/api/v1/state", { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {} });  // no-store: the tag is ours, not the browser cache's
+    setOffline(false);                                                              // any answer at all means the server is back
+    if (r.ok) {                                                                     // a new state (a 304 is not ok: nothing changed, nothing to draw)
+      S = await r.json();                                                           // unpacked by the browser when it came compressed
+      stateTag = { tag: r.headers.get("ETag") || "", of: S };                       // for the next poll
+      render();                                                                     // drawn
+    }
+  } catch (_) { setOffline(true); }                                                 // no server at all: the band says so
   schedule();                                                                       // and again later
 }
 let pollTimer = null;                                                               // the next refresh
 function schedule() {                                                               // fast while something runs
   clearTimeout(pollTimer);                                                          // one pending refresh at a time, never a pile
+  // a hidden tab does not poll: it asks once when it is shown again (below). Only with notifications on does it keep a slow
+  // poll, so a reminder that falls due still shows while the tab is in the background (views.js notifyDue)
+  const notes = typeof Notification !== "undefined" && Notification.permission === "granted";   // reminders can show as notifications
+  if (document.hidden && !notes) return;                                            // nothing to show anyone until the tab is back
   const running = S && (Object.values(S.tasks || {}).some((x) => x.state === "running") || S.agent.state === "checking" || S.agent.signing_in);  // anything in progress
-  pollTimer = setTimeout(refresh, running ? 900 : 8000);                            // a second, or eight
+  pollTimer = setTimeout(refresh, document.hidden ? 60000 : running ? 900 : 8000);  // a minute in the background, else a second or eight
+  document.documentElement.dataset.working = running ? "on" : "";                    // the owl's eyes glow while something is made (skin.css)
+  const hr = new Date().getHours();                                                 // the hour on this PC
+  document.documentElement.dataset.hour = hr >= 20 || hr < 6 ? "night" : "day";     // after dark the desk's lamp is on (skin.css)
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });   // shown again: the state now, then the poll goes on
 function setOffline(off) {                                                          // the band that says the server is gone
   if (UI.offline === off) return;                                                   // no redraw when nothing changed
   UI.offline = off;                                                                 // the views read this flag
@@ -172,7 +212,7 @@ const RATING_CLS = { strong: "ok", weak: "warn", none: "bad", draft: "ai" };    
 const CATEGORY = { posting: "Posting lines", resume: "Resume lines", portfolio: "Portfolio pages", term: "Terms", behavioral: "Behavioral",  // the question map's kinds
   company: "Company", opening: "Opening", scenario: "Scenarios", technical: "Technical questions" };
 const AGENT_NAME = { "claude-code": "Claude Code", codex: "Codex", "openai-compat": "Local model", none: "No agent", standin: "Stand-in" };  // names a person knows
-const VIEWS = [["make", "Make"], ["profile", "Profile"], ["jobs", "Applications"], ["documents", "Documents"]];   // an application holds its fit, questions, interview and progress  // the navigation, in order: making first
+const VIEWS = [["make", "Make"], ["profile", "Profile"], ["jobs", "Applications"], ["documents", "Documents"], ["insights", "Insights"], ["library", "Library"]];   // an application holds its fit, questions, interview and progress  // the navigation, in order: making first
 const ISSUE = { number: "a number the evidence does not have: {w}", number_word: "a counted word the evidence does not have: {w}",  // why a sentence is stopped
   latin: "a tool or name the evidence does not have: {w}", org: "a company the evidence does not have: {w}", no_evidence: "no fact backs this sentence",
   claim: "it says {w}, the evidence says {said}", other: "something the evidence does not say: {w}" };
@@ -182,8 +222,8 @@ const named = () => (S.editions || []).find((e) => e.id === S.job) || null;     
 const jobId = () => (job() || named() ? S.job : undefined);                         // the job or named edition a request names: none for the general edition
 const edition = () => job() || named() || S.general || null;                        // what PDFs are made for: the job in view, a named edition, else the general edition
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
-const docLang = () => UI.docLang || S.profile_lang || "ko";                         // the document's language
-const rev = () => [S.history, S.undo && S.undo.code, (S.facts || {}).counts && JSON.stringify(S.facts.counts),  // what changes when the profile changes
+const docLang = () => UI.docLang || (typeof job === "function" && job() && job().locked && job().locked.lang) || S.profile_lang || "ko";   // the document's language: chosen, else what a submitted application went out in
+const rev = () => [S.history, S.undo && S.undo.code, (S.facts || {}).counts && JSON.stringify(S.facts.counts), (S.facts || {}).rev,  // what changes when the profile changes (rev: any fact's rows)
   JSON.stringify((S.jobs || []).map((j) => [j.id, j.plan && j.plan.at, j.plan && (j.plan.projectOrder || []).join(), j.kit])),
   JSON.stringify(Object.entries(S.tasks || {}).map(([k, v]) => [k, v.state, v.t]))].join("|");
 
@@ -268,7 +308,7 @@ function band(code, ctx) {                                                      
   const e = errorInfo(code, ctx);                                                   // the words
   return h("div", { class: "band", role: "alert" }, h("p", { text: e.msg }), e.sent ? sendNote(e.sent) : null,
     e.fix ? (e.href ? h("a", { class: "btn small", href: e.href, target: "_blank", rel: "noopener", text: e.fix })
-      : h("button", { class: "btn small", onclick: () => e.go && e.go(), text: e.fix })) : null);
+      : h("button", { class: "btn small" + (e.sent ? " agent" : ""), onclick: () => e.go && e.go(), text: e.fix })) : null);   // a fix that sends to the agent is orange
 }
 function agentOn() { return !!(S && S.agent && S.agent.state === "ready"); }         // an agent that would answer now: the only case in which anything is sent
 function sendNote(what) {                                                           // the line beside a button that asks the agent: what goes to it

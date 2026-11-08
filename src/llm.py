@@ -178,6 +178,10 @@ def t(key: str, **kw) -> str:
 class LLMUnavailable(RuntimeError):
     """The backend is missing or switched off. The caller moves on to the path where a person fills in the facts"""
 
+    def __init__(self, message: str = "", code: str = ""):
+        super().__init__(message)  # the words a person reads, as before
+        self.code = code  # a short code for the call log ("timeout", "exit 1", "http 429"): the agent card shows the last one, never the words
+
 
 class CallFailed(LLMUnavailable):
     """The backend was there and answered with an error: an overloaded service, a dropped connection on its side, a refusal.
@@ -296,13 +300,13 @@ def _run(cmd: list, text_in: str | None, timeout: int, cwd: str | None = None) -
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", cwd=cwd,  # UTF-8 whatever the system's locale says
                              **SPAWN)
     except OSError as e:  # not executable, vanished since which() looked
-        raise LLMUnavailable(t("cannot_start", cmd=cmd[0], err=e))
+        raise LLMUnavailable(t("cannot_start", cmd=cmd[0], err=e), code="no_start")
     try:
         out, err = p.communicate(text_in, timeout=timeout)  # send the prompt, wait for the answer
     except subprocess.TimeoutExpired:
         _kill_tree(p)  # the CLI and what it started
         p.communicate()  # reap it and close the pipes
-        raise LLMUnavailable(t("timed_out", cmd=cmd[0], sec=timeout))
+        raise LLMUnavailable(t("timed_out", cmd=cmd[0], sec=timeout), code="timeout")
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
@@ -317,6 +321,25 @@ def _log(rec: dict) -> None:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     except OSError:  # no place to keep it: the figures of this call are not counted
         pass
+
+
+def _log_error(backend: str, task: str, t0: float, attempt: int, code: str) -> None:
+    """One failed call in the log: when, how long it ran and a short code. Never the error's words, which may quote the CLI's
+    output. calls_summary (apps/api/agent.py) counts these apart from the answered calls."""
+    _log({"t": int(t0), "backend": backend, "task": task, "sec": round(time.time() - t0, 1), "attempt": attempt, "error": code})
+
+
+def claude_effort() -> str:
+    """The effort Claude Code runs at when the person set one: CLAUDE_CODE_EFFORT_LEVEL, else effortLevel in its settings
+    file, as the CLI itself reads them. Empty when neither is set (the model's own default, which nothing names)."""
+    effort = os.environ.get("CLAUDE_CODE_EFFORT_LEVEL", "").strip()  # the environment wins, as in the CLI
+    if not effort:  # then the person's settings file
+        folder = pathlib.Path(os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home() / ".claude")  # where the CLI keeps its settings
+        try:
+            effort = str(json.loads((folder / "settings.json").read_text(encoding="utf-8")).get("effortLevel") or "")  # its key
+        except (OSError, ValueError, AttributeError):  # no file, not JSON, not an object
+            effort = ""
+    return effort[:16]  # a word such as "high"; a long value is not one
 
 
 USAGE = threading.local()  # what the last call of this thread reported: tokens, the model, the cost (run() logs it)
@@ -336,7 +359,7 @@ def _claude(prompt: str, system: str | None, timeout: int) -> str:
             cmd += ["--system-prompt", system]
         r = _run(cmd, prompt, timeout)  # the prompt goes through stdin, so its length is not limited by the command line
     if r.returncode != 0:  # for example a sign-in that expired
-        raise CallFailed(t("claude_failed", code=r.returncode, err=(r.stderr.strip() or r.stdout.strip())[:200]))  # the CLI prints some refusals on stdout
+        raise CallFailed(t("claude_failed", code=r.returncode, err=(r.stderr.strip() or r.stdout.strip())[:200]), code=f"exit {r.returncode}")  # the CLI prints some refusals on stdout
     try:
         ev = json.loads(r.stdout)  # the result object
     except ValueError:  # plain text, from a CLI without the JSON form
@@ -344,16 +367,22 @@ def _claude(prompt: str, system: str | None, timeout: int) -> str:
     if isinstance(ev, list):  # verbose on (a flag, or the person's own settings): every message, the result last
         ev = next((m for m in reversed(ev) if isinstance(m, dict) and m.get("type") == "result"), None)  # the result object
         if ev is None:  # a list with no result in it
-            raise CallFailed(t("claude_failed", code=r.returncode, err="no result in the answer"))
+            raise CallFailed(t("claude_failed", code=r.returncode, err="no result in the answer"), code="no_result")
     if not isinstance(ev, dict):  # not the result object
         return r.stdout.strip()
     if ev.get("is_error"):  # a refusal, a limit or a run that failed, said in the result (which may have no text)
-        raise CallFailed(t("claude_failed", code=r.returncode, err=str(ev.get("result") or ev.get("subtype") or "")[:200]))
+        sub = str(ev.get("subtype") or "")  # "error_max_turns" and the like; a limit comes as "success" with is_error set
+        raise CallFailed(t("claude_failed", code=r.returncode, err=str(ev.get("result") or sub)[:200]),
+                         code=sub[:32] if sub and sub != "success" else "is_error")  # the kind only: the result's words may quote the prompt
     if "result" not in ev:  # some other object
         return r.stdout.strip()
     u = ev.get("usage") if isinstance(ev.get("usage"), dict) else {}  # tokens of this call
     models = list((ev.get("modelUsage") or {}).keys()) if isinstance(ev.get("modelUsage"), dict) else []  # the model or models it ran on
-    USAGE.last = {"tok_in": int(u.get("input_tokens") or 0) + int(u.get("cache_read_input_tokens") or 0) + int(u.get("cache_creation_input_tokens") or 0),  # everything it read
+    ttft = ev.get("ttft_ms")  # time to the first token, which newer CLIs put in the result; older ones leave it out
+    effort = claude_effort()  # the effort the CLI runs at, when the person set one
+    USAGE.last = {**({"ttft": round(ttft / 1000, 2)} if isinstance(ttft, (int, float)) and ttft >= 0 else {}),  # so the card can split waiting from writing
+                  **({"effort": effort} if effort else {}),  # shown beside the model
+                  "tok_in": int(u.get("input_tokens") or 0) + int(u.get("cache_read_input_tokens") or 0) + int(u.get("cache_creation_input_tokens") or 0),  # everything it read
                   "tok_out": int(u.get("output_tokens") or 0), "model": models[0] if models else "", "cost": ev.get("total_cost_usd")}  # what it wrote, on which model
     return str(ev.get("result") or "").strip()  # the answer's text
 
@@ -367,7 +396,7 @@ def _codex(prompt: str, system: str | None, timeout: int, schema: dict | None = 
     text = (system + "\n\n" + prompt) if system else prompt  # exec has no system-instruction slot, so put it first
     base = codex_cmd()
     if not base:
-        raise LLMUnavailable(t("codex_missing"))
+        raise LLMUnavailable(t("codex_missing"), code="missing")
     with tempfile.TemporaryDirectory() as tmp:  # holds the answer file and the schema file
         last = pathlib.Path(tmp) / "last.txt"
         cmd = base + ["exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "-o", str(last)]
@@ -390,8 +419,8 @@ def _codex(prompt: str, system: str | None, timeout: int, schema: dict | None = 
                 return last.read_text(encoding="utf-8").strip()
             err = (r.stderr or r.stdout).strip()
             if re.search(r"\b401\b|Unauthorized|not logged in", err, re.I):  # asking again will not fix a login ("401" must be a whole word, so "14012 tokens" does not match)
-                raise LLMUnavailable(t("codex_login_needed", code=r.returncode, err=err[-200:]))
-        raise CallFailed(t("codex_failed", code=r.returncode, err=err[-200:]))  # a login problem was raised above, and is not asked again
+                raise LLMUnavailable(t("codex_login_needed", code=r.returncode, err=err[-200:]), code="login")
+        raise CallFailed(t("codex_failed", code=r.returncode, err=err[-200:]), code=f"exit {r.returncode}")  # a login problem was raised above, and is not asked again
 
 
 def _openai_compat(prompt: str, system: str | None, timeout: int, json_mode: bool = False) -> str:
@@ -421,13 +450,15 @@ def _openai_compat(prompt: str, system: str | None, timeout: int, json_mode: boo
         r = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers)
         try:
             with opener.open(r, timeout=timeout) as resp:  # send and wait
-                return (json.loads(resp.read())["choices"][0]["message"].get("content") or "").strip()
+                answer = (json.loads(resp.read())["choices"][0]["message"].get("content") or "").strip()  # the text
+            USAGE.last = {"effort": effort} if with_effort else {}  # the reasoning effort the server took, for the agent card
+            return answer
         except urllib.error.HTTPError as e:
             if e.code in (400, 422) and with_effort:  # the server does not know reasoning_effort: ask again without it
                 continue
             fail = CallFailed if e.code == 429 or e.code >= 500 else LLMUnavailable  # busy or broken for a moment, or a request it will refuse again
-            raise fail(t("openai_failed", code=e.code, err=repr(e.read()[:200])))
-    raise LLMUnavailable(t("openai_no_answer"))
+            raise fail(t("openai_failed", code=e.code, err=repr(e.read()[:200])), code=f"http {e.code}")
+    raise LLMUnavailable(t("openai_no_answer"), code="no_answer")
 
 
 def is_local(url: str) -> bool:
@@ -474,6 +505,7 @@ def run(task: str, prompt: str, *, system: str | None = None, want_json: bool = 
     for attempt in range(retries + 1):  # the first ask, then the retries
         t0 = time.time()
         for again in (False, True):  # a failed call is asked once more
+            USAGE.last = {}  # nothing reported by this try yet: a failed try before it must not lend it its figures
             try:
                 if name == "openai-compat":  # takes the JSON-mode switch
                     out = call(prompt, system, timeout, want_json)
@@ -482,13 +514,18 @@ def run(task: str, prompt: str, *, system: str | None = None, want_json: bool = 
                 else:
                     out = call(prompt, system, timeout)
                 break  # answered
-            except CallFailed:  # the backend answered with an error, which often passes
+            except CallFailed as e:  # the backend answered with an error, which often passes
+                _log_error(name, task, t0, attempt, e.code or "failed")  # counted on the agent card, retried or not
                 if again:  # the second failure stands
                     raise
                 time.sleep(RETRY_PAUSE)  # a moment for an overloaded service
                 t0 = time.time()  # the call's time starts again
+            except LLMUnavailable as e:  # a timeout, a CLI that would not start, a sign-in it needs
+                _log_error(name, task, t0, attempt, e.code or "unavailable")  # the card's last error
+                raise
             except (OSError, http.client.HTTPException, json.JSONDecodeError, KeyError, IndexError) as e:  # refused connection, dropped connection, timeout, damaged answer
-                raise LLMUnavailable(f"{name}: {type(e).__name__}: {e}")
+                _log_error(name, task, t0, attempt, type(e).__name__[:32])  # the kind of failure, not its words
+                raise LLMUnavailable(f"{name}: {type(e).__name__}: {e}", code=type(e).__name__[:32])
         _log({"t": int(t0), "backend": name, "task": task, "sec": round(time.time() - t0, 1),
               "in_chars": len(prompt), "out_chars": len(out), "attempt": attempt,  # no text, only sizes
               **(getattr(USAGE, "last", None) or {})})  # tokens and the model, when the backend said them

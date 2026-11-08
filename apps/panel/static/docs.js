@@ -1,10 +1,14 @@
 // Offerowl's panel, part 2: the canvas. The resume is drawn from GET /api/v1/documents/resume as it will print: A4
-// sheets, the blocks in the order src/resume_form.js prints them, the theme's colours. The blocks are measured once
-// and laid onto pages; the notebook's margin beside each page names its sections and marks a sentence without
-// evidence in red. Every sentence is a key: a click (or Enter) opens its evidence in the inspector.
+// sheets with the PDF's own margins, type sizes and line heights (src/layout.js, app.css .rs), the blocks in the order
+// src/resume_form.js prints them, the theme's colours. The blocks are measured once and laid onto pages as LibreOffice
+// lays the PDF: a heading kept with what follows, a table broken between rows with its head again, a paragraph broken
+// between lines with two of them at least on either side. The notebook's margin beside each page names its sections and
+// marks a sentence without evidence in red. Every sentence is a key: a click (or Enter) opens its evidence in the inspector.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
-const A4 = { w: 794, h: 1123, top: 52, bottom: 48 };                                // the page and its margins, in CSS pixels at 96 dpi
+const A4 = { w: 793.73, h: 1122.53, top: 22.67, bottom: 72 };                       // the page and its margins in CSS px (11906 x 16838 twips; 340 and 1080 twips: layout.js render)
+const ROOM = A4.h - A4.top - A4.bottom;                                             // the height a page's text may take
+const KEEP_LINES = 2;                                                               // the lines a broken paragraph keeps at a page's foot and at the next one's head (LibreOffice's orphans and widows)
 const PHONE = window.matchMedia("(max-width: 859px)");                              // a phone: the page reflows
 const MARGIN_NAME = { overview: "Overview", career: "Career", edu: "Education", comp: "Strengths", skills: "Skills",  // the margin's labels, in the app's language
   detail: "Experience", about: "About me", motivation: "Motivation", list: "Lists", head: "Profile" };
@@ -86,12 +90,12 @@ function citeMark(m, rec) {
   const first = (rec.evidence || []).find((e) => evKey(e));                         // the first passage, to read on hover
   return h("sup", { class: "cite", "aria-hidden": "true", title: first ? unmarked(first.quote || first.file).slice(0, 160) : null, text: nums.join(",") });
 }
-function sent(m, sid, extra) {                                                      // one sentence as a key on the page
+function sent(m, sid, extra, kids) {                                                // one sentence as a key on the page; kids: its words drawn in parts (a dated line)
   const rec = m.sentences[sid];                                                     // its record
   if (!rec) return null;                                                            // not in this model
   const cls = ["s", rec.state === "unsupported" ? "unsupported" : "", rec.state === "edited" ? "edited" : "", UI.sel === sid ? "sel" : ""].filter(Boolean).join(" ");
   const el = h("span", { class: cls, "data-sid": sid, tabindex: "0", role: "button", "aria-pressed": UI.sel === sid ? "true" : "false",  // a key with its state
-    "aria-label": rec.state === "unsupported" ? t("No evidence: {text}", { text: unmarked(rec.text) }) : null }, marks(rec.text));
+    "aria-label": rec.state === "unsupported" ? t("No evidence: {text}", { text: unmarked(rec.text) }) : null }, kids || marks(rec.text));
   const cite = citeMark(m, rec);                                                    // which sources it rests on
   if (cite) el.append(cite);                                                        // right after its words
   if (extra) el.append(extra);                                                      // a space or a mark after it
@@ -105,120 +109,307 @@ function para(m, sids, cls) {                                                   
 
 // ---------------------------------------------------------------- the resume's units, in print order
 
-function resumeUnits(m) {                                                           // [{el, keep, label, sids}] for the pager
-  const U = [], P = m.person || {}, L = m.labels || {};                             // the units, the person, the table heads
-  const add = (el, opt = {}) => U.push({ el, keep: !!opt.keep, label: opt.label || null, sids: opt.sids || [] });  // one unit
-  const head = h("div", { class: "r-head" },                                        // the name band and the contacts
-    h("div", { class: "r-name" }, h("div", { class: "n" }, P.name || t("Your name"), P.name_en ? h("small", { text: P.name_en }) : null),
-      P.tagline ? h("div", { class: "tag", text: P.tagline }) : null),
-    h("div", { class: "r-contacts" }, (P.contacts || []).map(([k, v]) => [h("b", { text: k }), h("span", { text: v })])));
-  add(head, { label: "head" });                                                     // the first unit, page one
+// A unit is one paragraph or one table of the printed resume, in the order src/resume_form.js prints them:
+// {el, keep, label, sids, split}. keep: it stays on the page of what follows (a heading, a company's band, a dated line);
+// split: "lines" for a paragraph LibreOffice may break between its lines, "rows" for a table it may break between rows.
+// The classes carry the printed measures (app.css .rs); the widths of a table's columns are resume_form.js's own.
+const TWIPS_W = 10406;                                                              // the text's width in twips (layout.js CONTENT_W)
+function resumeUnits(m) {                                                           // [{el, keep, label, sids, split}] for the pager
+  const U = [], P = m.person || {}, L = m.labels || {}, ko = m.lang !== "en";      // the units, the person, the table heads; the faint English labels are the Korean edition's only
+  const add = (el, opt = {}) => U.push({ el, keep: !!opt.keep, label: opt.label || null, sids: opt.sids || [], split: opt.split || null });  // one unit
+  const bullet = () => h("span", { class: "b", text: "•" });                        // a bullet and its tab
+  const words = (sids) => sids.flatMap((sid, i) => { const s = sent(m, sid); return s ? (i ? [" ", s] : [s]) : []; });   // sentences in a line, a space between
+  const two = /\n/.test(P.tagline || "");                                            // a tagline written on two lines sits further in
+  add(h("div", { class: "r-head" + (P.photo ? " photo" : "") },                     // the photo, the name band and the contacts, as printed
+    P.photo ? h("div", { class: "r-ph" }, h("img", { class: "r-photo", src: P.photo, alt: "" })) : null,
+    h("div", { class: "r-name" + (two ? " two" : "") }, h("p", { class: "n" }, h("b", { text: P.name || t("Your name") }), P.name_en ? h("span", { text: "  " + P.name_en }) : null),
+      P.tagline ? h("p", { class: "tag", text: P.tagline }) : null),
+    h("div", { class: "r-contacts" }, (P.contacts || []).map(([k, v]) => h("p", {}, h("b", { text: k }), h("span", { text: v }))))), { label: "head" });
   let section = null;                                                               // the current section, for the margin
   for (const b of m.blocks || []) {                                                 // in print order
-    if (b.type === "headline") add(h("p", { class: "r-headline" }, sent(m, b.sid)), { sids: [b.sid] });  // one line
-    else if (b.type === "intro") add(para(m, b.sids), { sids: b.sids });             // the introduction
+    if (b.type === "headline") add(h("p", { class: "r-headline" }, sent(m, b.sid)), { sids: [b.sid] });  // one line, or two where it was written so
+    else if (b.type === "intro") add(h("p", { class: "r-prose" }, words(b.sids)), { sids: b.sids, split: "lines" });   // the introduction
+    else if (b.type === "figure") add(h("img", { class: "r-fig f-" + b.key, src: b.src, alt: "",   // the timeline or the hierarchy figure at 694 px, as printed (f-: the tracker owns .timeline)
+      style: `height:${Math.round(b.h * 694 / b.w)}px` }));
     else if (b.type === "section") {                                                // a heading: kept with what follows
       section = sectionKey(b);                                                      // for the margin label
-      add(h("div", { class: "r-sec" }, h("h2", { text: b.title }), b.en ? h("small", { text: b.en }) : null), { keep: true, label: section });
-    } else if (b.type === "cards") add(h("div", { class: "r-cards" }, b.items.map((c) => h("div", { class: "r-card" }, h("b", { text: c.title }), sent(m, c.sid)))),
+      add(h("div", { class: "r-sec" }, h("h2", {}, b.title, b.note ? h("span", { text: "  " + b.note }) : null), ko && b.en ? h("small", { text: b.en }) : null),
+        { keep: true, label: section });
+    } else if (b.type === "cards") add(h("div", { class: "r-cards" }, b.items.map((c) => h("div", { class: "r-card" }, h("b", { text: c.title }), h("p", {}, sent(m, c.sid))))),
       { sids: b.items.map((c) => c.sid) });
-    else if (b.type === "highlights") add(h("div", {}, h("div", { class: "r-sec", style: "border:0;margin:10px 0 0" }, h("h2", { text: b.title, style: "border:0;padding:0;font-size:12.5px" })),
-      h("div", { class: "r-hls", style: `--n:${Math.min(b.items.length, 4)}` }, b.items.map((c) => h("div", { class: "r-hl" },
-        h("header", {}, h("b", { text: c.title }), c.where ? h("small", { text: c.where }) : null),
-        h("div", { class: "rows" }, c.rows.map((r) => h("div", {}, h("b", { text: r.label }), sent(m, r.sid)))))))),
-      { sids: b.items.flatMap((c) => c.rows.map((r) => r.sid)) });
-    else if (b.type === "career") add(h("table", { class: "r-table" },                // the career summary
-      h("thead", {}, h("tr", {}, [L.period, L.org, L.dept, L.tenure].map((x) => h("th", { text: x })))),
-      h("tbody", {}, b.rows.map((r) => h("tr", {}, h("td", { class: "k", text: r.period }), h("td", {}, sent(m, r.sid)), h("td", { text: r.dept }), h("td", { text: r.tenure }))))),
-      { sids: b.rows.map((r) => r.sid) });
-    else if (b.type === "education") add(h("table", { class: "r-table" },
-      h("thead", {}, h("tr", {}, [L.period, L.school, L.major, L.degree].map((x) => h("th", { text: x })))),
-      h("tbody", {}, b.rows.map((r) => h("tr", {}, h("td", { class: "k", text: r.period }), h("td", {}, sent(m, r.sid)), h("td", { text: r.major }), h("td", { text: r.degree }))))),
-      { sids: b.rows.map((r) => r.sid) });
-    else if (b.type === "competencies") add(h("div", { class: "r-comp" }, b.items.map((c) => h("div", { class: c.weak ? "weak" : null },
-      h("span", {}, h("b", { text: c.head + " " }), sent(m, c.sid))))), { sids: b.items.map((c) => c.sid) });
-    else if (b.type === "skills") add(h("table", { class: "r-table r-skills" },
-      h("thead", {}, h("tr", {}, [L.cat, L.tech].map((x) => h("th", { text: x })))),
-      h("tbody", {}, b.rows.map((r) => h("tr", {}, h("td", { class: "k" + (r.focus ? " focus" : ""), text: r.category }), h("td", { class: r.focus ? "focus" : null }, sent(m, r.sid)))))),
-      { sids: b.rows.map((r) => r.sid) });
-    else if (b.type === "role") {                                                   // an employer, then each project as its own unit
-      add(h("div", { class: "r-role" }, h("b", { text: b.org }), h("span", { text: [b.dept, b.title].filter(Boolean).join(" · ") }), h("span", { class: "when", text: b.period })),
-        { keep: true, sids: [] });
-      for (const p of b.projects) add(h("div", { class: "r-proj" }, h("div", { class: "t" }, h("span", { text: p.title }), h("span", { class: "when", text: p.period })),
-        para(m, p.sids)), { sids: p.sids });
-    } else if (b.type === "list") add(h("div", { class: "r-list" }, b.items.map((x) => h("div", {}, "· ", sent(m, x.sid)))), { sids: b.items.map((x) => x.sid) });
-    else if (b.type === "about") for (const a of b.items) add(h("div", { class: "r-about" }, h("div", {}, h("b", { text: a.title }), para(m, a.sids))), { sids: a.sids });
-    else if (b.type === "motivation") add(para(m, b.sids), { sids: b.sids });
+    else if (b.type === "highlights") {                                             // the key projects: a caption, then a card each
+      add(h("p", { class: "r-cap", text: b.title }), { keep: true });               // the caption, kept with the cards
+      const n = Math.min(b.items.length, 4), w = Math.floor(TWIPS_W / n);          // four at most, in columns of equal twips, the last one taking the rest
+      const fills = Array.from({ length: n }, (_, i) => (i < n - 1 ? w : TWIPS_W - w * (n - 1)) / 15 - 6);   // each card's fill: its column less the 4.5 pt line before it
+      add(h("div", { class: "r-hls", style: `grid-template-columns:${fills.map((x) => x.toFixed(2) + "px").join(" ")}` },
+        b.items.slice(0, n).map((c, i) => h("div", { class: "r-hlh", style: `--o:${2 * i}` }, h("b", { text: c.title }), h("small", { text: c.where || "\u00a0" }))),   // the heads in one row (on a phone, each over its body)
+        b.items.slice(0, n).map((c, i) => h("div", { class: "r-hlb", style: `--o:${2 * i + 1}` }, c.rows.map((r) => [h("b", { text: r.label }), h("p", {}, sent(m, r.sid))])))),   // the bodies in the next
+        { sids: b.items.flatMap((c) => c.rows.map((r) => r.sid)) });
+    } else if (b.type === "career") add(careerTable(m, b, L), { sids: b.rows.map((r) => r.sid), split: "rows" });
+    else if (b.type === "education") add(educationTable(m, b, L), { sids: b.rows.map((r) => r.sid), split: "rows" });
+    else if (b.type === "competencies") for (const c of b.items) add(h("p", { class: "r-bul" }, bullet(), c.head ? h("b", { text: c.head + ": " }) : null,   // a strength: its name, its text
+      sent(m, c.sid), c.evidence ? " " + c.evidence : null), { sids: [c.sid], split: "lines" });   // and the projects behind it, as printed
+    else if (b.type === "skills") add(rtable([2000, TWIPS_W - 2000], [L.cat, L.tech], b.rows.map((r) => [{ kids: [r.category], cls: "k" }, { kids: [sent(m, r.sid)] }])),
+      { sids: b.rows.map((r) => r.sid), split: "rows" });
+    else if (b.type === "role") {                                                   // a company: its band, the line under it, a grey line, then its projects
+      if (b.logo) add(h("div", { class: "r-gap" }), { keep: true });               // the band's 200 twips above it are a paragraph of their own
+      add(h("div", { class: "r-band" + (b.logo ? "" : " plain") }, b.logo ? h("img", { class: "r-logo", src: b.logo, alt: "" }) : null,
+        h("b", { text: b.org }), b.badge ? h("span", { class: "badge", text: b.badge }) : null,
+        b.place ? h("span", { class: "place", text: b.place + "   " }) : null, h("span", { class: "when", text: (b.period || "") + (b.tenure ? ` (${b.tenure})` : "") })),
+        { keep: true });
+      if (b.sub) add(h("p", { class: "r-sub" + ((m.colors || {}).acc === "1F1F1F" ? " ink" : ""), text: b.sub }), { keep: true }); // the underlined line under the band
+      if (b.desc) add(h("p", { class: "r-desc", text: b.desc }), { keep: true });   // the grey line about the company, kept with the first project
+      for (const p of b.projects) {                                                 // each project as a bullet: 'Title (period): summary'
+        const head = p.title + (p.period ? ` (${p.period})` : "");                 // its name and dates
+        add(p.sids.length ? h("p", { class: "r-bul after90" }, bullet(), h("b", { text: head + ": " }), words(p.sids))
+          : h("p", { class: "r-bul" }, bullet(), head), { sids: p.sids, split: "lines" });   // one with no summary yet shows its title alone
+      }
+    } else if (b.type === "list") for (const g of b.groups || [{ items: b.items, lines: [] }]) {   // a list: under each caption, its bullets, dated lines, table and note
+      if (g.caption) add(h("p", { class: "r-cap", text: g.caption }), { keep: true }); // a group's caption, kept with its first line
+      for (const it of g.items || []) add(h("p", { class: "r-bul after40" }, bullet(), sent(m, it.sid)), { sids: [it.sid], split: "lines" });
+      (g.lines || []).forEach((ln, i, all) => add(h("p", { class: "r-line" }, h("span", { class: "b", text: "•  " }), dated(m, ln)),   // a dated line, kept with the next one of its group
+        { sids: [ln.sid], keep: i < all.length - 1 }));
+      if (g.table) add(rtable(g.table.widths, g.table.head, g.table.rows.map((r) => r.map((c) => ({ kids: [c.t], cls: [c.bold ? "bold" : "", c.accent ? "acc" : ""].join(" ").trim() }))),
+        g.table.align), { split: "rows" });
+      if (g.note) add(h("p", { class: "r-note", text: g.note }));                   // a grey note under a table or a list
+    } else if (b.type === "about") for (const a of b.items) {                         // about me: a stage title, then its paragraphs on a rail
+      add(h("p", { class: "r-stage" }, h("span", { text: a.title })), { keep: true }); // the stage's shaded title, kept with its first paragraph
+      const paras = a.paras || [a.sids];                                            // an older model has its sentences in one paragraph
+      paras.forEach((ps, k) => add(h("p", { class: "r-prose rail" + (k === paras.length - 1 ? " last" : "") }, words(ps)), { sids: ps, split: "lines" }));
+    } else if (b.type === "motivation") for (const ps of b.paras || [b.sids]) add(h("p", { class: "r-prose" }, words(ps)), { sids: ps, split: "lines" });
   }
   return U;                                                                         // in print order
+}
+function rtable(widths, head, rows, align) {                                        // a table as layout.js ftable prints it: widths in twips, a head row, rows of {kids, cls}
+  return h("table", { class: "r-table" }, h("colgroup", {}, widths.map((w) => h("col", { style: `width:${(w / 15).toFixed(3)}px` }))),   // each column its twips wide
+    head ? h("thead", {}, h("tr", {}, head.map((x) => h("th", { text: x })))) : null,
+    h("tbody", {}, rows.map((r) => h("tr", {}, r.map((c, i) => h("td", { class: [c.cls || "", { c: "c", r: "r" }[(align || [])[i]] || ""].join(" ").trim() || null }, c.kids))))));
+}
+function lines(...items) {                                                          // a cell's lines, the empty ones left out: the first as written, the later ones grey
+  return items.filter((x) => x !== null && x !== undefined && x !== "").map((x, i) => (i ? h("div", { class: "g", text: x }) : h("div", {}, x))); // each a paragraph of the cell
+}
+function nameCell(logo, kids) {                                                     // a table's name cell: the logo tile at its left, centred on the lines
+  return logo ? { kids: [h("div", { class: "r-org" }, h("img", { class: "r-logo", src: logo, alt: "" }), h("div", {}, kids))], cls: "lg" } : { kids }; // no logo: the lines alone
+}
+function careerTable(m, b, L) {                                                     // the career summary with resume_form.js's columns and widths
+  const en = m.lang === "en", logos = b.rows.some((r) => r.logo);                   // the edition; a logo column needs a wider name column
+  const dept = b.rows.some((r) => r.department), tenure = b.rows.some((r) => r.tenure);   // the columns the table has
+  const full = en ? [1700, 3300, 2550, 1650] : logos ? [1850, 2850, 2600, 2100] : [1850, 2400, 3000, 2100];   // period, company, department, role
+  const preset = dept ? (tenure ? full : [full[0], full[1] + 350, full[2] + 300]) : (tenure ? [full[0], full[1] + 750, full[2] + full[3] - 750] : [full[0], full[1] + 1350]);
+  const widths = [...preset, TWIPS_W - preset.reduce((a, x) => a + x, 0)];         // the last column takes the rest
+  const head = [L.period, L.org, ...(dept ? [L.dept] : []), L.role || L.dept, ...(tenure ? [L.tenure] : [])]; // the head row
+  const align = ["c", "l", "l", "l", "c"].slice(0, head.length - 1).concat(tenure ? ["c"] : ["l"]);   // dates and tenure centred
+  if (!b.rows.some((r) => "role" in r)) return rtable([1850, 2850, 3600, TWIPS_W - 8300], [L.period, L.org, L.dept, L.tenure],   // an older model: four columns
+    b.rows.map((r) => [{ kids: [r.period] }, { kids: [sent(m, r.sid)] }, { kids: [r.dept] }, { kids: [r.tenure] }]), ["c", "l", "l", "c"]);
+  return rtable(widths, head, b.rows.map((r) => [{ kids: [r.period] }, nameCell(r.logo, lines(sent(m, r.sid), r.sub)),
+    ...(dept ? [{ kids: [r.department || ""] }] : []), { kids: [r.role || ""] }, ...(tenure ? [{ kids: [r.tenure || ""] }] : [])]), align);
+}
+function educationTable(m, b, L) {                                                  // the schools with resume_form.js's widths
+  const logos = b.rows.some((r) => r.logo);                                         // a logo column needs a wider school column
+  const preset = m.lang === "en" ? [1630, 3530, 2715] : logos ? [1650, 3200, 3000] : [1650, 2850, 3300]; // period, school, major; the degree takes the rest
+  return rtable([...preset, TWIPS_W - preset.reduce((a, x) => a + x, 0)], [L.period, L.school, L.major, L.degree],
+    b.rows.map((r) => [{ kids: [r.period] }, nameCell(r.logo, lines(sent(m, r.sid), r.sub)), { kids: lines(r.major, r.majorSub) }, { kids: lines(r.degree, r.note) }]), ["c", "l", "l", "l"]);
+}
+function dated(m, ln) {                                                             // a dated line: one sentence, its parts drawn as printed (the date at the right tab)
+  const rec = m.sentences[ln.sid];                                                  // its record
+  const whole = [ln.main, ln.org, ln.date].filter(Boolean).join(" ");               // the sentence as the model made it from the parts
+  if (!rec || rec.text !== whole) return sent(m, ln.sid);                           // changed since: its words as they are now
+  return sent(m, ln.sid, null, [ln.date ? h("span", { class: "date", text: ln.date }) : null, ln.main, ln.org ? h("span", { class: "org", text: "   " + ln.org }) : null]);
 }
 function sectionKey(b) {                                                            // which margin label a section heading gets
   const byEn = { OVERVIEW: "overview", "CAREER SUMMARY": "career", EDUCATION: "edu", "CORE COMPETENCIES": "comp", "TECHNICAL SKILLS": "skills",
     "PROFESSIONAL EXPERIENCE": "detail", "ABOUT ME": "about", MOTIVATION: "motivation" };
-  return byEn[b.en] || "list";                                                      // other lists share one label
+  return { overview: "overview", career: "career", edu: "edu", comp: "comp", skills: "skills", detail: "detail", about: "about", motivation: "motivation" }[b.key]
+    || byEn[b.en] || "list";                                                        // other lists share one label
 }
 function themeVars(m) {                                                             // the theme's colours as the sheet's custom properties
   const c = m.colors || {}, hex = (k, d) => "#" + (c[k] || d);                      // a colour or its default
   return `--c-name:${hex("nameFill", "1B2E4B")};--c-name-ink:${hex("nameText", "FFFFFF")};--c-sec:${hex("sec", "1B2E4B")};--c-rule:${hex("rule", "C9D4E3")};` +
-    `--c-band:${hex("band", "EEF3F9")};--c-head:${hex("head", "1B2E4B")};--c-head-ink:${hex("headText", "FFFFFF")};--c-key:${hex("key", "F5F8FC")};` +
-    `--c-acc2:${hex("acc2", c.acc || "2F6EBA")}`;                                   // every colour the resume prints with
+    `--c-band:${hex("band", "EEF3F9")};--c-band-ink:${hex("bandText", "1B2E4B")};--c-head:${hex("head", "1B2E4B")};--c-head-ink:${hex("headText", "FFFFFF")};` +
+    `--c-key:${hex("key", "F5F8FC")};--c-acc:${hex("acc", "1B2E4B")};--c-acc2:${hex("acc2", c.acc || "2F6EBA")}`;   // every colour the resume prints with
 }
 
 // ---------------------------------------------------------------- the pager
 
+// The units are measured once in a page-wide column off screen, then laid onto pages as LibreOffice lays the PDF: the space
+// between two units is the larger of the one's after and the other's before, and none above a page's first unit; a unit
+// kept with the next one goes to the next page when the next one's start does not fit beside it; a paragraph breaks between
+// lines with two lines at least on either side, and a table between rows, its head row printed again on the next page
+function measure(u) {                                                               // a unit's height, its spacing, and its lines or rows
+  const r = u.el.getBoundingClientRect(), cs = getComputedStyle(u.el);              // its box and its style
+  const m = { h: r.height, mt: parseFloat(cs.marginTop) || 0, mb: parseFloat(cs.marginBottom) || 0, pt: parseFloat(cs.paddingTop) || 0, pb: parseFloat(cs.paddingBottom) || 0 };
+  if (u.split === "lines") { m.lh = parseFloat(cs.lineHeight) || 16; m.n = Math.max(1, Math.round((m.h - m.pt - m.pb) / m.lh)); }   // its lines, all of one height
+  if (u.split === "rows") {                                                         // a table: its head and its rows
+    m.head = u.el.tHead ? u.el.tHead.getBoundingClientRect().height : 0;            // its head row, printed again on each page
+    m.rows = [...((u.el.tBodies[0] || {}).rows || [])].map((tr) => tr.getBoundingClientRect().height); // each row, never broken
+  }
+  return m;                                                                         // for the placing
+}
+function lead(units, M, j) {                                                        // what of unit j must stand on the page of the unit before it
+  const u = units[j], m = M[j];                                                     // the unit and its measures
+  if (!u) return 0;                                                                 // the document's end
+  let first = m.h;                                                                  // all of it, unless it can break
+  if (u.split === "lines" && m.n >= 2 * KEEP_LINES) first = m.pt + KEEP_LINES * m.lh;   // a paragraph's first two lines
+  if (u.split === "rows" && m.rows.length > 1) first = m.pt + m.head + m.rows[0];   // a table's head and first row
+  return u.keep ? m.h + Math.max(m.mb, (M[j + 1] || {}).mt || 0) + lead(units, M, j + 1) : first;   // a kept unit takes the next one's start with it
+}
+function cutLines(el, m, k) {                                                       // the paragraph's lines after its k-th moved into a paragraph of their own
+  const top = el.getBoundingClientRect().top + m.pt + k * m.lh - 1;                 // where the (k+1)-th line starts
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange(); // its text, letter by letter
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {                           // each piece of text, in order
+    if (n.parentElement.closest(".cite, .b")) continue;                             // a source number or the bullet starts no line
+    for (let i = 0; i < n.length; i++) {                                            // each letter
+      if (/\s/.test(n.data[i])) continue;                                           // a space ends a line, it starts none
+      range.setStart(n, i); range.setEnd(n, i + 1);                                 // one letter
+      const r = range.getClientRects()[0];                                          // where it stands
+      if (!r || r.top < top) continue;                                              // still on the lines that stay
+      range.setStart(n, i); range.setEndAfter(el.lastChild);                        // from that letter to the paragraph's end
+      const tail = el.cloneNode(false);                                             // the same paragraph's look
+      tail.append(range.extractContents());                                         // the sentence cut there is cloned with its id: both halves are its key
+      tail.classList.add("cont");                                                   // no bullet, no indent
+      el.classList.add("cut");                                                      // its last line here is a full line
+      el.after(tail);                                                               // measured at the page's width beside it
+      return tail;                                                                  // the lines that go on
+    }
+  }
+  return null;                                                                      // no line starts there
+}
+function cutRows(el, k) {                                                           // the table's rows after its k-th moved into a table of their own with the same head
+  const tail = el.cloneNode(false);                                                 // the same table
+  for (const part of el.children) if (part.tagName !== "TBODY") tail.append(part.cloneNode(true));   // its columns and its head row, again
+  const body = h("tbody", {});                                                      // the rows that go on
+  body.append(...[...el.tBodies[0].rows].slice(k));                                 // moved from the table above
+  tail.append(body);
+  el.after(tail);                                                                   // measured beside it
+  return tail;
+}
 function paginate(units, style) {                                                   // the units laid onto A4 pages: [[{unit, top}]]
-  const probe = h("div", { class: "sheet", style: style + ";position:absolute;left:-12000px;top:0;visibility:hidden;min-height:0;zoom:1" });  // a page to measure in
+  const probe = h("article", { class: "sheet rs", style: style + ";position:absolute;left:-12000px;top:0;visibility:hidden;height:auto;zoom:1" });  // a page to measure in
   document.body.append(probe);                                                      // laid out off screen
-  const room = A4.h - A4.top - A4.bottom - 14;                                      // the content height of one page (the page number below)
+  units.forEach((u) => probe.append(u.el));                                         // in print order, at the page's width
+  const M = units.map(measure);                                                     // each unit measured once
   const pages = [[]];                                                               // the first page
-  let y = 0;                                                                        // the height used on the current page
-  const heights = units.map((u) => { probe.append(u.el); const r = u.el.getBoundingClientRect(); const cs = getComputedStyle(u.el);  // each unit's height with its margins
-    return r.height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom); });
+  let y = 0, mb = 0;                                                                // the height used on this page, and the space after its last unit
+  const place = (unit, m) => { const top = pages[pages.length - 1].length ? y + Math.max(mb, m.mt) : 0; pages[pages.length - 1].push({ unit, top }); y = top + m.h; mb = m.mb; };
+  const turn = () => { pages.push([]); y = 0; mb = 0; };                           // a new page
+  for (let i = 0; i < units.length; i++) {                                          // in order
+    let u = units[i], m = M[i];                                                     // the unit, or what is left of it after a break
+    for (;;) {                                                                      // until all of it is placed
+      const first = !pages[pages.length - 1].length;                                // the page's first unit has no space above it
+      const top = first ? 0 : y + Math.max(mb, m.mt);                              // where it would start
+      const kept = u.keep ? Math.max(m.mb, (M[i + 1] || {}).mt || 0) + lead(units, M, i + 1) : 0;   // what it must take with it
+      if (top + m.h + kept <= ROOM + 0.5) { place(u, m); break; }                   // it fits, with what it is kept with
+      if (u.split === "lines" && !u.keep) {                                         // a paragraph breaks between lines
+        let k = Math.floor((ROOM + 0.5 - top - m.pt) / m.lh);                       // the lines that fit here
+        if (m.n - k < KEEP_LINES) k = m.n - KEEP_LINES;                             // two go on together at the next page's head
+        if (k >= KEEP_LINES && k < m.n) {                                           // and two stay at this page's foot
+          const tail = cutLines(u.el, m, k);                                        // the lines that go on
+          if (tail) {
+            place(u, { ...m, h: m.pt + k * m.lh, mb: 0 }); turn();                  // the first lines here, the rest on the next page
+            u = { ...u, el: tail, label: null }; m = { ...m, h: (m.n - k) * m.lh + m.pb, mt: 0, pt: 0, n: m.n - k };
+            continue;                                                               // the rest, which may break again
+          }
+        }
+      }
+      if (u.split === "rows") {                                                     // a table breaks between rows
+        let k = 0, h0 = m.pt + m.head;                                              // its head row comes first on every page
+        while (k < m.rows.length && top + h0 + m.rows[k] <= ROOM + 0.5) h0 += m.rows[k++];   // the rows that fit here
+        if (k > 0 && k < m.rows.length) {                                           // one at least, and not all
+          const tail = cutRows(u.el, k);                                            // the rows that go on, under the same head
+          place(u, { ...m, h: h0, mb: 0 }); turn();
+          const rest = m.rows.slice(k);                                             // what is left
+          u = { ...u, el: tail, label: null }; m = { ...m, rows: rest, h: m.pt + m.head + rest.reduce((a, x) => a + x, 0), mt: 0 };
+          continue;                                                                 // which may break again
+        }
+      }
+      if (first) { place(u, m); break; }                                            // too tall for any page: it stays here, as the PDF lets it run on
+      turn();                                                                       // the next page, where it starts at the top
+    }
+  }
   probe.remove();                                                                   // measured
-  units.forEach((u, i) => {                                                         // in order
-    const need = heights[i] + (u.keep && units[i + 1] ? heights[i + 1] : 0);        // a heading needs its first item beside it
-    if (y > 0 && y + need > room) { pages.push([]); y = 0; }                        // a new page
-    pages[pages.length - 1].push({ unit: u, top: y });                              // placed
-    y += heights[i];                                                                // the page fills
-  });
   return pages;                                                                     // pages of placed units
 }
 function drawResume(m, host) {                                                      // the resume's pages, with the margin
   document.body.dataset.form = m.form || "detailed";                                // the head of each form (app.css)
   const style = themeVars(m);                                                       // its colours
-  const units = resumeUnits(m);                                                     // its parts
   if (PHONE.matches) {                                                              // a phone: one reflowed sheet
     host.append(h("div", { class: "pages" }, h("div", { class: "pagewrap" }, h("div", { class: "marginal", "aria-hidden": "true" }),
-      h("article", { class: "sheet", style, "aria-label": t("Resume") }, units.map((u) => u.el)))));
+      h("article", { class: "sheet rs reflow", style, "aria-label": t("Resume") }, resumeUnits(m).map((u) => u.el)))));
     $("canvas").dataset.ready = "resume";                                           // the first-run timer waits for this
-    return 1;                                                                       // one sheet
+    return;
   }
-  const pages = paginate(units, style);                                             // laid onto A4
-  const width = host.clientWidth || 900;                                            // the canvas's room
-  const twoUp = pages.length > 1 && width >= 2 * (A4.w * 0.86 + 104) + 24;          // a wide screen shows a spread
-  const zoom = Math.max(0.5, Math.min(1.12, ((twoUp ? (width - 24) / 2 : width) - 104) / A4.w));  // the page as large as fits
-  const grid = h("div", { class: "pages", style: `--cols:${twoUp ? 2 : 1}` });      // one or two columns
-  pages.forEach((placed, i) => {                                                    // each page
-    const margin = h("div", { class: "marginal", "aria-hidden": "true" });          // the notebook's margin beside it
-    let lastLabel = null;                                                           // one label per section
-    for (const { unit, top } of placed) {                                           // each unit on it
-      const y = (A4.top + top) * zoom;                                              // its top on screen
-      if (unit.label && unit.label !== lastLabel) {                                 // a section starts here
-        margin.append(h("div", { class: "mlabel", style: `top:${y}px`, text: t(MARGIN_NAME[unit.label] || "Lists") }));  // its name, in the app's language
-        lastLabel = unit.label;                                                     // once
+  // measured in the printed face only: a page laid out before Pretendard has loaded would break its lines elsewhere. With the
+  // face there (every redraw after the first) the pages are drawn at once, in the frame the canvas keeps the reader's place in
+  const faces = ["400 12px Pretendard", "700 12px Pretendard"];                     // the regular and the bold the resume prints in
+  const draw = () => {
+    if (!host.isConnected || host.childElementCount) return;                        // the canvas moved on while the face loaded
+    const units = resumeUnits(m);                                                   // its parts
+    const pages = paginate(units, style);                                           // laid onto A4
+    const width = host.clientWidth || 900;                                          // the canvas's room
+    const twoUp = pages.length > 1 && width >= 2 * (A4.w * 0.86 + 104) + 24;        // a wide screen shows a spread
+    const zoom = Math.max(0.5, Math.min(1.12, ((twoUp ? (width - 24) / 2 : width) - 104) / A4.w));  // the page as large as fits
+    const grid = h("div", { class: "pages", style: `--cols:${twoUp ? 2 : 1}` });    // one or two columns
+    const P = m.person || {};                                                       // whose pages: the name on every foot
+    pages.forEach((placed, i) => {                                                  // each page
+      const margin = h("div", { class: "marginal", "aria-hidden": "true" });        // the notebook's margin beside it
+      let lastLabel = null;                                                         // one label per section
+      for (const { unit, top } of placed) {                                         // each unit on it
+        const y = (A4.top + top) * zoom;                                            // its top on screen
+        if (unit.label && unit.label !== lastLabel) {                               // a section starts here
+          margin.append(h("div", { class: "mlabel", style: `top:${y}px`, text: t(MARGIN_NAME[unit.label] || "Lists") }));  // its name, in the app's language
+          lastLabel = unit.label;                                                   // once
+        }
+        const bad = unit.sids.some((sid) => (m.sentences[sid] || {}).state === "unsupported");  // a sentence without evidence here
+        const locked = unit.sids.some((sid) => (m.sentences[sid] || {}).locked);    // a locked sentence here
+        if (bad) margin.append(h("div", { class: "mlabel bad", style: `top:${y + 18 * zoom}px`, text: t("No evidence") }));  // said in words, not by colour alone
+        if (bad || locked) margin.append(h("div", { class: "mdot " + (bad ? "bad" : "lock"), style: `top:${y + 3}px` }));  // the dot on the margin line
       }
-      const bad = unit.sids.some((sid) => (m.sentences[sid] || {}).state === "unsupported");  // a sentence without evidence here
-      const locked = unit.sids.some((sid) => (m.sentences[sid] || {}).locked);      // a locked sentence here
-      if (bad) margin.append(h("div", { class: "mlabel bad", style: `top:${y + 18 * zoom}px`, text: t("No evidence") }));  // said in words, not by colour alone
-      if (bad || locked) margin.append(h("div", { class: "mdot " + (bad ? "bad" : "lock"), style: `top:${y + 3}px` }));  // the dot on the margin line
+      if (placed.length) placed[0].unit.el.classList.add("top0");                   // no space above a page's first paragraph, as printed
+      const foot = h("div", { class: "r-foot", "aria-hidden": "true" }, h("b", { text: P.name || "" }),   // the name and the page on every foot (layout.js setFooterName)
+        m.lang !== "en" && P.name_en ? h("span", { class: "en", text: "  " + P.name_en }) : null,
+        h("span", { class: "pg" }, h("b", { text: String(i + 1) }), h("span", { class: "of", text: ` / ${pages.length}` })));
+      const sheet = h("article", { class: "sheet rs", style: `${style};--zoom:${zoom}`, "aria-label": t("Page {n} of {m}", { n: i + 1, m: pages.length }) },
+        placed.map((p) => p.unit.el), foot);
+      grid.append(h("div", { class: "pagewrap" }, margin, sheet));                  // the margin, then the page
+    });
+    host.append(grid);                                                              // on the desk
+    placeCites(grid, m);                                                            // the source numbers beside the sentences, once the lines are where they print
+    $("canvas").dataset.ready = "resume";                                           // the first-run timer waits for this
+  };
+  if (faces.every((f) => document.fonts.check(f))) draw();                          // loaded: now
+  else Promise.all(faces.map((f) => document.fonts.load(f).catch(() => null))).then(draw);   // else once they are
+}
+function placeCites(grid, m) {                                                      // each sentence's source numbers where the PDF has white space
+  const last = new Map();                                                           // a sentence's last piece (one broken across two pages has two)
+  for (const s of grid.querySelectorAll(".rs .s[data-sid]")) last.set(s.dataset.sid, s);
+  const used = new Map();                                                           // the right margin's room taken on each line, per page
+  for (const [sid, s] of last) {                                                    // each sentence once
+    const rec = m.sentences[sid], mark = rec && citeMark(m, rec);                   // its numbers, if it rests on any
+    if (!mark) continue;                                                            // the person's own words, or none to show
+    const sheet = s.closest(".sheet"), zoom = parseFloat(getComputedStyle(sheet).zoom) || 1;   // its page, drawn at the page's zoom
+    const box = sheet.getBoundingClientRect(), rects = s.getClientRects();          // the page and the sentence's lines
+    const r = rects[rects.length - 1];                                              // its last line
+    if (!r) continue;                                                               // not laid out
+    const block = s.parentElement.closest("p, td, th, div"), bs = getComputedStyle(block);   // the paragraph or cell it ends in
+    const right = block.getBoundingClientRect().right - (parseFloat(bs.paddingRight) || 0) * zoom;   // where that line may end
+    const after = document.createRange();                                           // whatever follows it in that paragraph or cell:
+    after.setStartAfter(s); after.setEnd(block, block.childNodes.length);           // the next sentence, or words that are no sentence (a strength's projects)
+    const goesOn = [...after.getClientRects()].some((q) => q.width > .5 && Math.abs(q.top - r.top) < 3 * zoom);   // on its last line: the number would lie over them
+    mark.classList.add("over"); mark.dataset.for = sid;                             // a number laid over the page
+    if (UI.sel === sid) mark.classList.add("sel");                                  // the one the inspector shows
+    sheet.append(mark);                                                             // measured once on the page
+    const w = mark.getBoundingClientRect().width / zoom;                            // its width in the page's own px
+    const top = (r.top - box.top) / zoom - 1;                                       // its line, a little raised
+    if (!goesOn && r.right + (2 + w) * zoom <= right) mark.style.cssText = `left:${((r.right - box.left) / zoom + 2).toFixed(2)}px;top:${top.toFixed(2)}px`;   // after the words, where the line ends with them
+    else {                                                                          // the line goes on: beside it, in the right margin
+      const taken = used.get(sheet) || new Map(); used.set(sheet, taken);           // the margin's room already taken on this page, per line
+      let key = String(Math.round(top)), dy = 0;                                    // the line's row of numbers
+      if ((taken.get(key) || 0) && (taken.get(key) || 0) + w > 44) { key += "+"; dy = 9.5; }   // a full row: the next number goes under it, not off the page
+      const x = taken.get(key) || 0;                                                // where in its row
+      mark.style.cssText = `left:${(A4.w - 47 + x).toFixed(2)}px;top:${(top + dy).toFixed(2)}px`;
+      taken.set(key, x + w + 2);                                                    // the next one goes after it
     }
-    const sheet = h("article", { class: "sheet", style: `${style};--zoom:${zoom}`, "aria-label": t("Page {n} of {m}", { n: i + 1, m: pages.length }) },
-      placed.map((p) => p.unit.el), h("span", { class: "pno", "aria-hidden": "true", text: `${i + 1} / ${pages.length}` }));
-    grid.append(h("div", { class: "pagewrap" }, margin, sheet));                    // the margin, then the page
-  });
-  host.append(grid);                                                                // on the desk
-  $("canvas").dataset.ready = "resume";                                             // the first-run timer waits for this
-  return pages.length;                                                              // for the toolbar
+  }
 }
 
 // ---------------------------------------------------------------- the cover letter and the typeset pages
@@ -276,8 +467,8 @@ function viewDocuments(host) {                                                  
   const m = resumeModel();                                                          // the resume model (null while it loads)
   const j = job();                                                                  // the job in view
   const lang = docLang();                                                           // the document's language
-  const docTabs = h("div", { class: "seg", role: "tablist", "aria-label": t("Document") }, [["resume", "Resume"], ["cover", "Cover letter"], ["deck", "Portfolio deck"]].map(([k, w]) =>
-    h("button", { role: "tab", "aria-selected": UI.doc === k ? "true" : "false", onclick: () => { UI.doc = k; UI.sel = null; render(); }, text: t(w) })));
+  const docTabs = h("div", { class: "seg", role: "tablist", "aria-label": t("Document") }, [["resume", "Resume", "file"], ["cover", "Cover letter", "mail"], ["deck", "Portfolio deck", "slides"]].map(([k, w, ic]) =>
+    h("button", { role: "tab", "aria-selected": UI.doc === k ? "true" : "false", onclick: () => { UI.doc = k; UI.sel = null; render(); } }, icon(ic), t(w))));
   const modes = ownFileIn(edition(), UI.doc) ? null : h("div", { class: "seg", "aria-label": t("View") }, [["live", "Live"], ["typeset", "Typeset PDF"]].map(([k, w]) =>   // a file the person made is shown as its pages only
     h("button", { "aria-pressed": UI.mode === k ? "true" : "false", onclick: () => { UI.mode = k; render(); }, text: t(w) })));
   const cov = UI.doc === "cover" ? coverModel() : null;                              // the cover letter, on its tab
@@ -289,10 +480,11 @@ function viewDocuments(host) {                                                  
   const sent = !!(j && j.locked && j.locked.lang === lang);                         // submitted in this language: export gives the copies that went out
   const why = sent ? null : !b ? t("Make the PDFs to export them.") : counts.unsupported > 0 ? t("Every sentence needs evidence before export.") : null;   // why export waits, said beside it
   const exportBtn = h("button", { class: "btn" + (b ? " primary" : ""), disabled: why || null,   // export needs the PDFs, and evidence everywhere; the main key once they are there
-    title: why, onclick: () => exportPdfs(), text: t("Export to Desktop") });
+    title: why, onclick: () => exportPdfs() }, icon("desktop"), t("Export to Desktop"));
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
-  const makeBtn = h("button", { class: "btn" + (b || !ed ? "" : " primary"), disabled: !ed || building || null,   // the next step before any PDF, once there is an edition to make them of
-    onclick: () => makePdfs(), text: building ? t("Making the PDFs…") : t("Make PDFs") });
+  const frozen = !!(j && j.locked);                                                  // a submitted application is not made again
+  const makeBtn = h("button", { class: "btn" + (b || !ed || frozen ? "" : " primary"), disabled: !ed || building || frozen || null,   // the next step before any PDF, once there is an edition to make them of
+    title: frozen ? t("A submitted application is not made again.") : null, onclick: () => makePdfs() }, icon("file"), building ? t("Making the PDFs…") : t("Make PDFs"));
   // The blind edition's switch: on, the PDFs are made again with the names of the person's table under bars. It shows what the
   // pages are, or while they are made, what was asked for them
   const asked = building && UI.blindAsk && UI.blindAsk.key === (ed ? ed.id : "") + "|" + lang ? UI.blindAsk.on : null;   // the switch pressed for this edition, while it is made
@@ -302,11 +494,11 @@ function viewDocuments(host) {                                                  
   const ownChip = b && (b.notes || []).includes("own_file") ? h("span", { class: "chip", text: t("Your own file") })
     : ed && (ed.own || []).includes(lang) ? h("span", { class: "chip", text: t("As you wrote it") }) : null;
   const lockBtn = !j ? null : j.locked ? h("span", { class: "chip ok", text: t("Submitted and locked") }) :  // the general edition is never submitted
-    h("button", { class: "btn", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id), text: t("Lock when submitted") });  // the rule of the export
+    h("button", { class: "btn", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id) }, icon("lock"), t("Lock when submitted"));  // the rule of the export
   fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(", ") || j.id }) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
-      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
+      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, writeKey(), makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
         why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null)),   // why export waits, right under it
     h("div", { class: "doctools" }, docTabs, modes, evsum, h("span", { class: "grow" }),   // what is shown; the inspector's key at the row's end where it is a drawer
       h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
@@ -327,11 +519,26 @@ function checksBand(b) {                                                        
     h("ul", { class: "checklist" }, lines.slice(0, 8).map((x) => h("li", { text: x === "check_failed" ? t("The checks did not run.") : x }))),
     lines.length > 8 ? h("p", { class: "hint", text: t("{n} more", { n: lines.length - 8 }) }) : null);
 }
+function sentPanel(j, sent) {                                                       // a submitted application: the copies that went out, as they went
+  const files = Object.entries(sent.files || {});                                   // name -> hash
+  const label = (f) => (sent.brought && sent.name && f === "deck.pdf" ? sent.name : f === "resume.pdf" ? t("Resume") : f === "deck.pdf" ? t("Portfolio deck") : f === "cover.pdf" ? t("Cover letter") : f);
+  return h("div", { class: "empty glass sent-panel" },
+    h("h3", {}, icon("lock"), t("Submitted and locked")),
+    h("p", { text: t("The copies that went out on {date} are kept as they went. Export them to your Desktop to read them.", { date: sent.at || "" }) }),
+    h("ul", { class: "matlist" }, files.map(([f, hash]) => h("li", {}, h("span", { class: "nm", text: label(f) }), h("span", { class: "hint mono-hash", text: String(hash).slice(0, 12) })))),
+    h("div", { class: "part-keys" }, h("button", { class: "btn primary", type: "button", onclick: async () => {   // the copies as they went, in the language they went in
+        const r = await act("/api/v1/jobs/export", { job: j.id, lang: sent.lang });
+        if (r && r.exported) toast(r.exported.length ? t("On your Desktop: {names}", { names: r.exported.join(", ") }) : t("Make the PDFs first."));
+      } }, icon("desktop"), t("Export to Desktop")),
+      h("button", { class: "btn", type: "button", onclick: () => openApplication(j.id, "docs") }, icon("case"), t("Open the application"))));
+}
 function docBody(m, j) {                                                            // the page area under the toolbar
   const body = h("div", { id: "docbody" });                                         // where the pages go
   if (UI.offline) return fill(body, band("unexpected", { retry: refresh }));         // the server is gone
   if (!m) return fill(body, h("div", { class: "empty glass" }, h("p", { text: t("Laying out your pages…") })));  // loading
-  if (m.missing && m.missing.includes("needs_translation")) return fill(body, band("needs_translation"));  // the English edition without its profile
+  const sent = j && j.locked ? j.locked : null;                                     // what this application sent, frozen
+  if (sent && (!(m.blocks || []).length || (UI.mode === "typeset" && sent.brought))) return fill(body, sentPanel(j, sent));   // a submitted application with nothing to draw, or whose own files went out (no pages of Offerowl's): the copies that went out, never an offer to write it again
+  if (m.missing && m.missing.includes("needs_translation") && UI.mode !== "typeset") return fill(body, band("needs_translation"));  // the English edition without its profile: the live canvas waits for it, the printed pages do not
   if (!(m.blocks || []).length) return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("Your resume starts with your files") }),  // nothing kept yet
     h("p", { text: t("Add an old resume, a portfolio or notes, and keep the facts you want. The resume appears here as it will print.") }),
     h("button", { class: "btn primary", onclick: () => go("profile"), text: t("Add material") })));
@@ -452,9 +659,17 @@ function writeBand(m) {                                                         
   if (d && d.stale) return h("div", { class: "band" }, h("p", { text: t("Your facts changed after this was written. Write it again to use them.") }),  // the facts moved on
     agentOn() ? h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write it again") }) : null);
   if (own || !agentOn()) return error;                                              // written for this edition, or no agent to write it
-  const words = d ? t("This is your general resume. Write it for this job, from the same facts.") : t("Sentences straight from your facts.");
+  if (!d) return error;                                                             // the general edition from the facts as they are: nothing to say over the page (the head's key writes it)
+  const words = t("This is your general resume. Write it for this job, from the same facts.");
   return h("div", { class: "band offer" }, h("p", { text: words }), sentLine(true, job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent.")),  // what it does; what it sends on hover
     h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write the resume") }), error);
+}
+function writeKey() {                                                              // the agent writes the resume: a key in the head when no band says so over the page
+  const ed = edition(), m = UI.doc === "resume" ? resumeModel() : null;             // the edition and its model
+  if (!ed || !m || m.draft || !agentOn() || (job() && job().locked) || (ed.own || []).includes(docLang()) || ownFileIn(ed)) return null;   // a draft exists, or nothing to write
+  const busy = task("write:" + ed.id).state === "running";                         // writing now
+  return h("button", { class: "btn agent", disabled: busy || null, title: job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent."),
+    onclick: () => writeResume(ed.id) }, icon("agent"), busy ? t("Writing the resume from your evidence") : t("Write the resume"));
 }
 function writeResume(jid) { return act("/api/v1/jobs/write", { job: jid, lang: docLang() }); }  // the task starts; the band follows it
 async function lockJob(jid) {                                                       // keep exact copies of what was sent
@@ -474,6 +689,8 @@ function editInPlace(sid, tries = 12) {                                         
   if (rec.locked) { toast(errorInfo("locked").msg); return; }                       // said plainly
   if (!el) { if (tries) setTimeout(() => editInPlace(sid, tries - 1), 50); return; }  // the pages are still being laid out
   UI.inplace = sid;                                                                 // the canvas is not redrawn under the caret
+  document.querySelectorAll(`#canvas .s[data-sid="${CSS.escape(sid)}"]`).forEach((x) => { if (x !== el) x.hidden = true; });   // a sentence broken over two pages is typed whole in its first piece
+  document.querySelectorAll(`#canvas .cite.over[data-for="${CSS.escape(sid)}"]`).forEach((x) => { x.hidden = true; });   // and its numbers, which stood after its old words, step aside
   el.textContent = rec.text;                                                        // the words with their == marks, as the inspector's form has them
   el.setAttribute("contenteditable", "plaintext-only");                             // plain words only, nothing pasted with its own style
   el.classList.add("typing");                                                       // it looks like a field
@@ -497,11 +714,11 @@ function editInPlace(sid, tries = 12) {                                         
   });
   el.addEventListener("blur", () => finish(true), { once: true });                  // leaving it saves
 }
-document.addEventListener("click", (e) => {                                         // a sentence on the canvas
-  const s = e.target.closest && e.target.closest(".s[data-sid]");                   // the sentence clicked
+document.addEventListener("click", (e) => {                                         // a sentence on the canvas, or its source numbers beside it
+  const s = e.target.closest && e.target.closest(".s[data-sid], .cite[data-for]");  // the sentence clicked
   if (!s || s.isContentEditable) return;                                            // elsewhere, or moving the caret inside the sentence being typed
   e.preventDefault();                                                               // no text selection jump
-  const sid = s.dataset.sid, again = lastHit.sid === sid && Date.now() - lastHit.at < 450;  // the second click of a double click
+  const sid = s.dataset.sid || s.dataset.for, again = lastHit.sid === sid && Date.now() - lastHit.at < 450;  // the second click of a double click
   lastHit = { sid, at: Date.now() };                                                // remembered
   select(sid);                                                                      // its evidence
   if (again) editInPlace(sid);                                                      // and the words, where they stand

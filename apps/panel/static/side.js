@@ -11,7 +11,7 @@ function drawInspector(el) {                                                    
       onclick: () => { UI.tab = k; render(); }, onkeydown: tabKeys, text: t(w) })),
     h("button", { class: "btn quiet iconbtn insp-close", "aria-label": t("Close the inspector"), onclick: () => { UI.drawer = false; render(); } }, icon("close")));
   const panel = h("div", { id: "ipanel", role: "tabpanel", "aria-labelledby": "itab-" + UI.tab, style: "display:grid;gap:14px" },
-    { evidence: inspEvidence, fit: inspFit, style: inspStyle, theme: inspTheme, history: inspHistory }[UI.tab]());
+    ({ evidence: inspEvidence, fit: inspFit, style: inspStyle, theme: inspTheme, history: inspHistory }[UI.tab] || inspEvidence)());   // a tab no longer there shows the evidence
   fill(el, tabs, panel);                                                            // drawn
   el.classList.toggle("open", UI.drawer);                                           // the drawer on narrow windows
   el.setAttribute("aria-label", t("Inspector"));                                    // named for screen readers
@@ -41,6 +41,8 @@ function inspEvidence() {                                                       
   if (!rec) return [sources, h("div", { class: "ins-sec" }, h("h3", { text: t("Click a sentence to see its evidence") })),
     m && m.draft && m.draft.counts && m.draft.at ? h("div", { class: "ins-sec" }, h("p", { class: "hint", text: t("Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.", { at: m.draft.at, n: m.draft.counts.written || 0, r: m.draft.counts.rewritten || 0, d: m.draft.counts.dropped || 0 }) }),
       agentOn() && edition() ? h("div", {}, h("button", { class: "btn small", onclick: () => writeResume(edition().id), text: t("Write it again") })) : null) : null,
+    m && m.counts && m.counts.sentences ? segBar([{ n: m.counts.sentences - (m.counts.unsupported || 0), words: t("With evidence"), color: "var(--green)" },   // the document's sentences by their evidence
+      { n: m.counts.unsupported || 0, words: t("Without evidence"), color: "var(--red)" }], { label: t("Sentences"), id: "ev", compact: true }) : null,
     m && m.counts ? h("dl", { class: "kv" }, h("dt", { text: t("Sentences") }), h("dd", { text: String(counts.sentences) }),
       h("dt", { text: t("Edited by you") }), h("dd", { text: String(counts.edited) }), h("dt", { text: t("Locked") }), h("dd", { text: String(counts.locked) }),
       h("dt", { text: t("Without evidence") }), h("dd", {}, counts.unsupported ? h("button", { class: "btn small", onclick: selectNextBad, text: t("{n}: show the first", { n: counts.unsupported }) }) : "0")) : null];
@@ -118,7 +120,7 @@ function inspFit() {                                                            
   if (!f) return [h("p", { class: "hint", text: t("Working out the fit…") })];      // loading
   return [h("div", { class: "ins-sec" }, h("h3", { text: j.company || j.role || j.id }),
     h("span", { class: "num", "aria-label": t("Fit {n} of 100", { n: f.score }) }, String(f.score), h("small", { text: " / 100" })),
-    h("div", { class: "fitcount" }, ["strong", "weak", "none"].map((k) => pill(RATING_CLS[k], t(RATING_COUNT[k], { n: f.counts[k] }))))),
+    segBar(["strong", "weak", "none"].map((k) => ({ n: f.counts[k] || 0, words: t(RATING_WORD[k]), color: RATING_COLOR[k] })), { label: t("The posting's lines"), id: "ifit-" + j.id })),
     f.gaps.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Gaps") }), h("ul", { style: "margin:0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm)" }, f.gaps.slice(0, 6).map((g) => h("li", { text: g })))) : null,
     sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
     h("div", { class: "ev-actions" }, h("button", { class: "btn small", onclick: () => { openApplication(j.id, "fit"); go("jobs"); }, text: t("See every line") }),

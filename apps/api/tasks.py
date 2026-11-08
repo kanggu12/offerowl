@@ -11,6 +11,7 @@ to the screen (no file paths or commands on screen).
 from __future__ import annotations
 
 import base64  # the live deck's pictures
+import contextlib  # one read of the state, its stamps worked out once (Tasks.one_read)
 import hashlib  # build names and profile hashes
 import html as htmlmod  # a picture's path, escaped in its attribute
 import json  # files
@@ -46,19 +47,65 @@ FIGURE_CALLS = 6  # model calls one round of figures may take; projects share a 
 MEASURED_CALLS = 0  # calls of figure_draft's measured step: off until its charts are judged worth their place on a real profile
 
 
-def file_hash(path: Path) -> str:
-    """A short hash of a file's bytes ("" when it is missing): tells a stale translation or build from a fresh one."""
+RACY_NS = 2_000_000_000  # a file changed less than this long ago is read again: a second write in the same clock tick (or a FAT disk's two seconds) keeps the stamp
+HASH_CACHE_MAX = 4096  # remembered hashes before the memory starts over: a workspace's decks and builds stay far below it
+_hash_cache: dict = {}  # (kind, path, stamp) -> hash, so the panel's poll reads each unchanged file once, not every few seconds
+_hash_lock = threading.Lock()  # request threads and tasks hash at the same time
+
+
+def file_stamp(path: Path):
+    """What tells a file's version without reading it: (inode, mtime in ns, size). None when it is missing, or when it changed
+    so recently that a second write in the same clock tick could keep the same stamp (that file is read every time, as git
+    does with its own racy entries). Every write in the workspace goes through a rename (write_json), which gives a new inode."""
+    try:
+        st = path.stat()  # one system call
+    except OSError:  # missing, or no access
+        return None
+    if time.time_ns() - st.st_mtime_ns < RACY_NS:  # written just now: the stamp alone cannot be trusted yet
+        return None
+    return (st.st_ino, st.st_mtime_ns, st.st_size)  # a rewrite changes at least one of these
+
+
+def _cached(kind: str, path: Path, make):
+    """make(path) remembered under the file's stamp: worked out again only when the file changed."""
+    stamp = file_stamp(path)  # None: read it now, remember nothing
+    if stamp is None:
+        return make(path)
+    key = (kind, str(path), stamp)  # the kind of hash, which file, which version of it
+    with _hash_lock:  # read under the lock: another thread may be clearing the memory
+        if key in _hash_cache:
+            return _hash_cache[key]
+    value = make(path)  # outside the lock: hashing a large file never holds the other threads
+    with _hash_lock:
+        if len(_hash_cache) >= HASH_CACHE_MAX:  # files come and go (builds, decks): start over rather than grow without end
+            _hash_cache.clear()
+        _hash_cache[key] = value
+    return value
+
+
+def _file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.is_file() else ""  # a missing file hashes as empty, never raises
 
 
-def content_hash(path: Path) -> str:
-    """A short hash of a JSON file's content, whatever its spacing or key order ("" when it is missing or unreadable): a
-    profile written again with the same content (a rebuild, a tool's own formatting) is the same profile."""
+def file_hash(path: Path) -> str:
+    """A short hash of a file's bytes ("" when it is missing): tells a stale translation or build from a fresh one. Remembered
+    while the file is unchanged (file_stamp)."""
+    return _cached("bytes", path, _file_hash)
+
+
+def _content_hash(path: Path) -> str:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))  # its content
     except (OSError, ValueError):  # missing or broken
         return ""
     return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]  # one spelling of it
+
+
+def content_hash(path: Path) -> str:
+    """A short hash of a JSON file's content, whatever its spacing or key order ("" when it is missing or unreadable): a
+    profile written again with the same content (a rebuild, a tool's own formatting) is the same profile. Remembered while the
+    file is unchanged (file_stamp)."""
+    return _cached("content", path, _content_hash)
 
 
 def letter_sentences(path: Path) -> int:
@@ -164,13 +211,19 @@ LIVE_PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")  # what a sli
 LIVE_PICTURE_MAX = 20_000_000  # bytes of one: a page is sent whole
 
 
+def is_svg_image(html: str, at: int) -> bool:
+    """Is the attribute at this place of the page inside an SVG <image> tag (not an <a> or a <link>)?"""
+    start = html.rfind("<", 0, at)  # the tag the attribute belongs to
+    return bool(re.match(r"<image\b", html[start:start + 7]))  # an SVG picture
+
+
 def live_html(html: str, allowed: tuple = ()) -> str:
     """The deck's print page as a page for the canvas's frame: pictures in the page (a frame cannot read file:// paths, and no
     path of this PC reaches the page), the fonts from the panel, no measuring script, and links that a click cannot follow.
     Only a picture the page itself asks for counts, from the engine's folders or `allowed`: words on a slide that look like a path stay words."""
     roots = [ROOT.resolve(), *[Path(a).resolve() for a in allowed]]  # where a slide's pictures come from
     def picture(m):  # one picture of the page
-        p = htmlmod.unescape(m.group(1))  # as the writer wrote it, escaped for an attribute
+        attr, p = m.group(1), htmlmod.unescape(m.group(2))  # src of an <img>, or href / xlink:href of an SVG <image>; the path as the writer wrote it, escaped for an attribute
         for prefix, there in (("/work/", ROOT), ("/offerowl-assets/", Path(os.environ.get("OFFEROWL_ASSETS") or ROOT / "assets"))):  # the container's mounts
             if p.startswith(prefix):  # written in the container
                 p = str(there / p[len(prefix):])  # the same file here
@@ -181,10 +234,12 @@ def live_html(html: str, allowed: tuple = ()) -> str:
         except OSError:  # a path this system cannot read
             good = False  # not one
         if not good:  # a picture that is gone, or anything else
-            return 'src=""'  # draws nothing
+            return f'{attr}=""'  # draws nothing
         kind = mimetypes.guess_type(real.name)[0] or "image/png"  # by its extension
-        return f'src="data:{kind};base64,{base64.b64encode(real.read_bytes()).decode()}"'  # in the page
-    out = re.sub(r'src="file://([^"]*)"', picture, html)  # every picture, whole, spaces and all
+        return f'{attr}="data:{kind};base64,{base64.b64encode(real.read_bytes()).decode()}"'  # in the page
+    # every picture, whole, spaces and all: an <img src>, and an SVG <image href> (the timeline's logo tiles), which a frame
+    # cannot read from file:// either. A link's href stays as written: a click in the frame follows nothing
+    out = re.sub(r'(?<![\w-])(src|href|xlink:href)="file://([^"]*)"', lambda m: picture(m) if m.group(1) == "src" or is_svg_image(html, m.start()) else m.group(0), html)
     out = re.sub(r"""url\(["']?\.\./fonts/(Pretendard-[A-Za-z]+\.ttf)["']?\)""", r'url("/fonts/\1")', out)  # the panel serves the same fonts
     out = re.sub(r"<script\b[^>]*>.*?</script>", "", out, flags=re.S)  # the frame runs nothing
     out = out.replace('<pre id="probe-out"></pre>', "")  # nor needs the measurements' place
@@ -254,12 +309,15 @@ class Tasks:
         self.render_lock = threading.RLock()  # one rendering at a time: it is the heavy part. Re-entrant: a failed build cleans up while it holds it
         self.live_lock = threading.Lock()  # one live deck at a time, which also makes a second request wait for the first one's answer
         self.live_decks: dict[tuple, dict] = {}  # (job, language, colours) -> the last live page and what it was made from
+        self.live_figures: dict[tuple, dict] = {}  # (job, language, colours) -> the resume's figures for the canvas and what they were drawn from
         self.standin = None  # the stand-in server, started when the stand-in backend is used
         # what the person's environment said at the start: a local model's address and name are set here while one is in use,
         # and these come back when another backend is chosen (codex takes OFFEROWL_LLM_MODEL as its -m)
         self.env0 = {k: os.environ.get(k) for k in ("OFFEROWL_LLM_URL", "OFFEROWL_LLM_MODEL")}
         self.unstick()  # a file left "reading" by a reading that never ended (the app was closed, or it broke)
         self.interview_srv = None  # the interview kit's server, when this API started it
+        self._one = threading.local()  # per request thread: the stamps one read of the state already worked out (one_read)
+        self._lang = (None, "")  # (the profile file's stamp, its language): profile_lang reads the profile again only when it changed
         self.write_ask = None  # a test's stand-in for the model in the resume draft
         self.figure_ask = None  # and in the figure step
         self.interview_job = ""  # the job it serves
@@ -604,11 +662,32 @@ class Tasks:
         self._set("translate", state="done", step="", result={"fields": kept, "skipped": len(steps) - kept})  # how many fields made it through the checks
 
     def profile_lang(self) -> str:
-        """The language the profile itself is written in: Korean when Hangul makes up a fair share of its text."""
+        """The language the profile itself is written in: Korean when Hangul makes up a fair share of its text. Remembered while
+        the profile file is unchanged: the state asks several times a poll, and counting the letters is most of its time."""
+        stamp = file_stamp(self.ws.path("profile", "profile.json"))  # None: missing (built now) or written just now
+        lang = self._lang  # one read of the pair: another thread may replace it meanwhile
+        if stamp is not None and lang[0] == stamp:  # the same file as last time
+            return lang[1]
         text = json.dumps(self.facts.profile(), ensure_ascii=False)  # every word of it
         han = sum(1 for ch in text if "\uac00" <= ch <= "\ud7a3")  # Hangul syllables
         latin = sum(1 for ch in text if ch.isascii() and ch.isalpha())  # Latin letters
-        return "ko" if han * 3 >= latin * 0.5 and han > 20 else "en"  # a syllable carries more than a letter
+        out = "ko" if han * 3 >= latin * 0.5 and han > 20 else "en"  # a syllable carries more than a letter
+        if stamp is not None:  # a version that can be told again: remembered
+            self._lang = (stamp, out)
+        return out
+
+    @contextlib.contextmanager
+    def one_read(self):
+        """One read of the state (App.state): what does not change within it (the deck source's stamp) is worked out once
+        instead of once per edition. Per thread, so another request's read never sees this one's memo; nested reads share it."""
+        outer = getattr(self._one, "memo", None)  # a read already open in this thread
+        if outer is None:  # the first: a fresh memo
+            self._one.memo = {}
+        try:
+            yield
+        finally:
+            if outer is None:  # the read that opened it closes it: the next poll looks at the files again
+                self._one.memo = None
 
     def english_profile(self) -> Path | None:
         """The English profile when it was made from the profile as it is now, else None. A profile written in English
@@ -706,16 +785,27 @@ class Tasks:
     def deck_stamp(self) -> str:
         """What the person's deck source is now (a short hash of its files' names and contents, "" for none): an edition whose deck
         was written from another source is stale. Worked out again only when a file of the folder changed (the state asks for it
-        once per edition)."""
+        once per edition, so within one read of the state it is worked out once: one_read)."""
+        memo = getattr(self._one, "memo", None)  # the read of the state this thread is in, if any
+        if memo is not None and "deck" in memo:  # already worked out in this read
+            return memo["deck"]
+        out = self._deck_stamp_now()  # the folder looked at
+        if memo is not None:  # kept for the rest of this read
+            memo["deck"] = out
+        return out
+
+    def _deck_stamp_now(self) -> str:
+        """deck_stamp, from the folder as it is now."""
         d = self.deck_dir()  # the source, if any
         if d is None:
             return ""
         files = sorted(p for p in d.rglob("*") if p.is_file())  # every file of it
-        key = (str(d), len(files), max((p.stat().st_mtime_ns for p in files), default=0), sum(p.stat().st_size for p in files))  # cheap to read
+        stats = [p.stat() for p in files]  # one stat per file, not one per number below
+        key = (str(d), len(files), max((st.st_mtime_ns for st in stats), default=0), sum(st.st_size for st in stats))  # cheap to read
         if getattr(self, "_deck_stamp", (None, ""))[0] != key:  # changed since it was last worked out
             h = hashlib.sha256()  # names and contents
             for p in files:
-                h.update(str(p.relative_to(d)).encode() + b"\0" + file_hash(p).encode())
+                h.update(str(p.relative_to(d)).encode() + b"\0" + file_hash(p).encode())  # each file's hash is itself remembered while it is unchanged
             self._deck_stamp = (key, h.hexdigest()[:16])
         return self._deck_stamp[1]
 
@@ -1048,6 +1138,65 @@ class Tasks:
         """A job's own edition was brought in again or taken away: the next read starts fresh."""
         self._own_facts.pop(str(self.ws.job_dir(job_id) / "own"), None)
 
+    def sent_letter(self, job_id: str, lang: str) -> tuple[Path, str] | None:
+        """The cover letter that went out with this application in this language, with its SHA-256, when the lock holds one
+        whose bytes are still what was frozen; else None."""
+        st = self.ws.job(job_id) or {}  # the job's record
+        lock = st.get("locked") if isinstance(st.get("locked"), dict) else None  # what was submitted, if it was
+        want = ((lock or {}).get("files") or {}).get("cover.pdf") if (lock or {}).get("lang") == lang else None  # the letter's frozen hash
+        if not want or not re.fullmatch(r"[\w-]{1,80}", str(lock.get("folder") or "")):  # no letter went out in this language, or a folder name that is not one
+            return None
+        f = self.ws.job_dir(job_id) / "submitted" / lock["folder"] / "cover.pdf"  # the frozen copy
+        return (f, want) if f.is_file() and sha256(f) == want else None  # only the bytes that were sent
+
+    def letter_pages(self, job_id: str, lang: str) -> int | None:
+        """The page pictures of a letter the person made, for an edition made before the build drew them (the Cover letter
+        tab shows such a letter only as pictures, so it said "No PDF yet" though the PDF was there). A job submitted with a
+        letter shows the copy that went out, byte for byte. Returns the pages drawn, or None when there was nothing to do:
+        no edition, a letter Offerowl drafted (its build draws its own pages), or pictures already there."""
+        out_dir = self.build_dir(job_id, lang)  # the edition
+        b = read_json(out_dir / "build.json", None)  # its record
+        if not isinstance(b, dict) or b.get("blind"):  # never made, or a blind edition (it has no letter)
+            return None
+        cover = b.get("cover") if isinstance(b.get("cover"), dict) else None  # what the build said of its letter
+        sent = self.sent_letter(job_id, lang)  # the letter that went out, if one did
+        if sent is None and not (cover and cover.get("own")):  # no letter of the person's own
+            return None
+        if cover and "pages" in cover and (sent is None or cover.get("sent") == sent[1]):  # drawn already, from the right bytes
+            return None
+        pdf = out_dir / "cover.pdf"  # the edition's letter
+        if sent is not None and (not pdf.is_file() or sha256(pdf) != sent[1]):  # submitted: the edition's letter is the copy that went out
+            shutil.copyfile(sent[0], pdf)
+            (out_dir / "cover.docx").unlink(missing_ok=True)  # a Word file made from another source is not that copy
+        if not pdf.is_file():  # nothing to draw
+            return None
+        n = self._previews(pdf, out_dir / "preview", "c", 110)  # its pages, as a build draws them
+        cover = {**(cover or {"state": "done", "issues": [], "notes": ["own_file"]}), "own": True, "pages": n}  # shown as its pages
+        if sent is not None:  # which bytes they are
+            cover["sent"] = sent[1]
+        b["cover"] = cover  # the record says so
+        b.setdefault("hashes", {})["cover.pdf"] = file_hash(pdf)  # what an export checks against
+        write_json(out_dir / "build.json", b)  # kept with the edition
+        return n
+
+    def letter_pages_all(self) -> dict:
+        """letter_pages for every job and named edition, in both languages: run once when the panel starts. {job|lang: pages}."""
+        done = {}  # what was drawn
+        try:
+            every = [*self.ws.jobs(), *self.ws.editions()]  # every job and named edition
+        except OSError:  # a workspace that went away meanwhile (a test's folder)
+            return done
+        for st in every:  # each one
+            for lang in LANGS:  # each edition
+                try:
+                    n = self.letter_pages(st["id"], lang)  # drawn when it was missing
+                except Exception:  # noqa: BLE001  one letter that cannot be drawn leaves the others
+                    log.exception("letter pages for %s %s", st.get("id"), lang)  # the trace for the log
+                    continue
+                if n is not None:  # something was done
+                    done[f"{st['id']}|{lang}"] = n
+        return done
+
     def _build(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, write_cover: bool = False,
                blind: bool | None = None) -> None:
         """The PDFs of an edition. It typesets what is there: only tailoring (write_cover) asks the agent for a new letter.
@@ -1187,7 +1336,8 @@ class Tasks:
                 shutil.copyfile(own_cover, out_dir / "cover.pdf")
                 if (out_dir / "own_cover.docx").is_file():  # its Word file, when it came as one
                     shutil.copyfile(out_dir / "own_cover.docx", out_dir / "cover.docx")
-                cover = {"state": "done", "own": True, "issues": [], "notes": ["own_file"]}  # what the page reads of a letter
+                cover = {"state": "done", "own": True, "issues": [], "notes": ["own_file"],  # what the page reads of a letter
+                         "pages": self._previews(out_dir / "cover.pdf", out_dir / "preview", "c", 110)}  # and its pages: the Cover letter tab draws only page pictures for a letter the person made
             else:
                 cover = self._cover(job_id, lang, out_dir, write=write_cover) if with_cover else None  # the cover letter, when that module exists
         hashes = {f: file_hash(out_dir / f) for f in ("resume.pdf", "deck.pdf", "cover.pdf") if (out_dir / f).is_file()}  # what was checked: only these bytes go out (export)
@@ -1319,6 +1469,79 @@ class Tasks:
             d = self.deck_dir()  # and the live page's copy of the deck source
             if d is not None:
                 shutil.rmtree(engine / "_inputs" / (hashlib.sha1(str(d.resolve()).encode()).hexdigest()[:8] + "_deck_live"), ignore_errors=True)
+
+    def resume_figures(self, job_id: str, lang: str, theme: str = "navy") -> dict:
+        """The pictures the printed resume carries, for the live canvas: the overview timeline, the hierarchy figure and the
+        logo tiles of the companies and schools, drawn by src/overview_figures.py from the same edition profile the PDFs read,
+        so the canvas shows the figures the PDF prints. {"stamp": short hash, "files": {name: PNG bytes}} with names "timeline",
+        "stack" and "logo_<id>"; no files when they cannot be drawn here (no Node.js or Pillow, or no profile yet). Kept in
+        memory until the profile, the draft or the colours change; nothing stays on disk, in the engine's folder or the job's."""
+        none = {"stamp": "", "files": {}}  # what the canvas gets when there is nothing to show
+        if problems(self.facts_for(job_id).profile()):  # no name, email or role yet: no resume to draw from
+            return none
+        own = self.own_src(job_id, lang)  # the job's own edition, when the person brought one in
+        if own == "own_lang":  # brought in without this language
+            return none
+        src = own or (self.ws.path("profile", "profile.json") if lang == "ko" or self.profile_lang() == "en" else self.english_for(job_id))  # the profile of this language
+        if src is None or not Path(src).is_file() or not shutil.which("node"):  # no profile in this language, or no loader to read it
+            return none
+        cfg = self.edition_cfg(job_id, lang, theme)  # the edition's choices, as the PDFs use them
+        from . import drafts as D  # where a draft is kept
+        _, owner = D.load(self, job_id)  # the job's own draft, else the general edition's
+        mine = [Path(src)] + ([self.ws.job_dir(owner) / "draft.json"] if owner else [])  # the files the figures are drawn from
+        stamp = hashlib.sha1(repr((json.dumps(cfg, sort_keys=True), *[file_hash(f) for f in mine])).encode()).hexdigest()[:12]  # drawn again only when one changes
+        where = (job_id, lang, cfg["theme"])  # this document
+        with self.live_lock:  # one drawing at a time, as the live deck
+            old = self.live_figures.get(where)  # drawn before
+            if old and old["stamp"] == stamp:  # nothing changed
+                return old
+            files = self._draw_resume_figures(job_id, lang, Path(src), cfg)  # drawn now
+            got = {"stamp": stamp, "files": files}
+            if files:  # only a finished drawing is kept
+                self.live_figures[where] = got
+            return got
+
+    def _draw_resume_figures(self, job_id: str, lang: str, src: Path, cfg: dict) -> dict:
+        """One drawing of the resume's figures, read into memory from a working folder (the job's live/<lang>-figures) and
+        working copies in the engine's folder that are all gone again when this returns."""
+        import resume  # src/resume.py: the staging rule
+        name = f"owl_{self.short(job_id)}_{lang}_livefig"  # its own name: the live deck and the PDFs keep theirs
+        work = self.ws.job_dir(job_id) / "live" / f"{lang}-figures"  # the profile and settings it is drawn from, and the pictures
+        work.mkdir(parents=True, exist_ok=True)
+        write_json(work / "job.json", {**cfg, "out": name})  # the settings under the drawing's name
+        self._edition_profile(job_id, src, lang, work)  # the profile as the PDFs have it (draft, pictures, lists)
+        engine = ROOT / "output"  # the engine's folder
+        staged = []  # the copies rel() puts in the engine's folder
+        try:
+            prof, job = resume.rel(str(work / "profile.json")), resume.rel(str(work / "job.json"))  # repository-relative, as the build passes them
+            staged = [ROOT / prof, ROOT / job]
+            env = resume.html_env(self.blind_env(lang, False), OFFEROWL_FIG_THEME=cfg.get("theme") or "navy")  # words as they are, in the edition's colours
+            r = subprocess.run([sys.executable, "src/overview_figures.py", prof, name, lang, job], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+            if r.returncode != 0:  # the canvas goes without its figures; the PDF build reports the same failure
+                log.warning("resume figures of %s failed: %s", job_id, (r.stdout + r.stderr)[-2000:])
+            suffix = "_en" if lang == "en" else ""  # the English edition's figures are named apart
+            files = {}  # name -> the kept picture
+            for kind in ("timeline", "stack"):  # the two figures the resume prints
+                f = engine / "_figures" / f"{name}_{kind}{suffix}.png"
+                if f.is_file():
+                    files[kind] = f.read_bytes()
+            for f in sorted((engine / "_figures").glob(f"{name}_logo_*.png")):  # one tile per company and school
+                files[f.stem[len(name) + 1:]] = f.read_bytes()  # as logo_<id>
+            return files
+        except (OSError, subprocess.SubprocessError) as exc:  # no figures this time
+            log.warning("resume figures of %s failed: %s", job_id, exc)
+            return {}
+        finally:  # a person's words and pictures do not stay in the engine's folder
+            for f in [*engine.glob(f"_figures/{name}_*"), *staged, *engine.glob(f"_inputs/*_{name}*")]:
+                try:
+                    f.unlink(missing_ok=True)
+                except OSError as exc:  # held open elsewhere: the next drawing tries again
+                    log.info("working copy stays: %s", exc)
+            shutil.rmtree(work, ignore_errors=True)  # and the working folder
+            try:
+                work.parent.rmdir()  # and live/ itself when nothing else is in it (the live deck empties it the same way)
+            except OSError:  # the live deck's folder is there too
+                pass
 
     def draft_stamp(self, job_id: str) -> str:
         """A short hash of the draft a job draws from ("" with none): PDFs made before a new draft are stale."""

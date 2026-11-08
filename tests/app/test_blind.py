@@ -413,5 +413,65 @@ class OwnLengthTests(Builds):
         self.assertEqual(3, self.record(a, jid)["maxPages"])  # the limit asked for is what the edition records
 
 
+class OwnLetterPagesTests(Builds):
+    """A cover letter the person brought in is shown on the Cover letter tab only as its page pictures. The build copied its
+    PDF but drew none and recorded no page count, so the tab said "No PDF yet" for every letter brought in."""
+
+    def letter(self, name="Letter"):
+        """A small one-page PDF letter with a text layer."""
+        f = self.tmp / f"{name}.pdf"
+        write_pdf(f, [[(72, 72, 12, f"Dear Deltasoft, {name}")]])
+        return f.read_bytes()
+
+    def job(self, a):
+        return a.add_job({"company": "Deltasoft", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})
+
+    def test_a_build_draws_the_pages_of_an_own_letter(self):
+        a = self.person()
+        self.stand_in(a)
+        jid = self.job(a)
+        a.own_file(jid, "ko", "cover", "mine.pdf", self.letter())  # the person's own letter
+        a.tasks._build(jid, "ko", "navy", 3, True, False, False)  # an ordinary edition, with the letter
+        cover = self.record(a, jid)["cover"]
+        self.assertTrue(cover["own"])  # the letter is theirs
+        self.assertEqual(1, cover["pages"])  # and its pages are drawn: the tab has something to show
+
+    def test_an_edition_made_before_gets_its_letter_pages(self):
+        a = self.person()
+        self.stand_in(a)
+        jid = self.job(a)
+        a.own_file(jid, "ko", "cover", "mine.pdf", self.letter())
+        a.tasks._build(jid, "ko", "navy", 3, True, False, False)
+        out = a.tasks.build_dir(jid, "ko")
+        rec = self.record(a, jid)
+        del rec["cover"]["pages"]  # as an edition made before the build drew them
+        write_json(out / "build.json", rec)
+        self.assertEqual({f"{jid}|ko": 1}, a.tasks.letter_pages_all())  # drawn once
+        self.assertEqual(1, self.record(a, jid)["cover"]["pages"])
+        self.assertEqual({}, a.tasks.letter_pages_all())  # and never again
+        self.assertIsNone(a.tasks.letter_pages("-general", "ko"))  # an edition without a letter of the person's own is left alone
+
+    def test_a_submitted_letter_shows_the_copy_that_went_out(self):
+        import hashlib  # byte for byte
+        a = self.person()
+        self.stand_in(a)
+        jid = self.job(a)
+        a.own_file(jid, "ko", "cover", "draft.pdf", self.letter("Draft"))  # the letter the edition was made with
+        a.tasks._build(jid, "ko", "navy", 3, True, False, False)
+        sent = self.letter("Sent")  # what went out differs from the draft
+        a.sent_file(jid, "ko", "cover", "sent.pdf", sent)  # brought in as submitted: the job is locked
+        out = a.tasks.build_dir(jid, "ko")
+        self.assertEqual(1, a.tasks.letter_pages(jid, "ko"))  # drawn from the sent copy
+        self.assertEqual(sent, (out / "cover.pdf").read_bytes())  # the edition's letter is the copy that went out
+        rec = self.record(a, jid)
+        self.assertEqual(hashlib.sha256(sent).hexdigest(), rec["cover"]["sent"])  # and says which bytes it shows
+        self.assertEqual(hashlib.sha256(sent).hexdigest()[:16], rec["hashes"]["cover.pdf"])
+        self.assertIsNone(a.tasks.letter_pages(jid, "ko"))  # once
+        st = a.ws.job(jid)
+        frozen = a.ws.job_dir(jid) / "submitted" / st["locked"]["folder"] / "cover.pdf"
+        frozen.write_bytes(b"%PDF-1.4 changed")  # a frozen copy that is no longer what was sent
+        self.assertIsNone(a.tasks.sent_letter(jid, "ko"))  # never shown as sent
+
+
 if __name__ == "__main__":
     unittest.main()

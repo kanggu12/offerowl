@@ -344,9 +344,10 @@ class TestStandin(PanelCase):
         m = self.upload(NOTES)  # plain notes: read by the (stand-in) agent
         self.post("/api/v1/materials/read", {"ids": [m["id"]]})  # the stand-in reads them
         st = self.wait_task("ingest")  # the reading ends
-        kinds = sorted({r["kind"] for r in st["facts"]["rows"]})  # every kind found
+        rows = self.get("/api/v1/facts")["rows"]  # the facts read (the state carries only their counts)
+        kinds = sorted({r["kind"] for r in rows})  # every kind found
         self.assertEqual(["certificate", "education", "other", "project", "role"], kinds)  # each kind the notes hold, none missed
-        self.assertTrue(all(r["source"]["name"] == "notes_ko.txt" for r in st["facts"]["rows"]))  # a name, not a path
+        self.assertTrue(all(r["source"]["name"] == "notes_ko.txt" for r in rows))  # a name, not a path
         self.post("/api/v1/facts/keep-all", {})  # all kept
         self.post("/api/v1/details", {"fields": {"name": "홍길동", "email": "gildong@example.com"}})  # the notes give no name or email
         self.assertEqual([], self.get("/api/v1/state")["problems"])  # nothing stops a resume now
