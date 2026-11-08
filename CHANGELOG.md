@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-08
+
 ### Fixed
 
 - **Windows:** when this PC's Chrome or Edge could not typeset (Node.js, Pillow or the fonts missing), the panel said to get
@@ -120,6 +122,7 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/kanggu12/offerowl/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/kanggu12/offerowl/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kanggu12/offerowl/releases/tag/v0.1.0
