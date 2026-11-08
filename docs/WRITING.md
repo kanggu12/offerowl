@@ -12,7 +12,7 @@ writing rules, the claim-strength check, how the cover letter uses them, and JSO
 ## The drafting step
 
 ```bash
-./offerowl draft write profile.json --job posting.md --style mine     # -> profile.draft.json, record in output/_draft/
+./offerowl draft write profile.json --job posting.md --style mine     # writes profile.draft.json, its record in output/_draft/
 ./offerowl draft check profile.draft.json --style mine                # every drafted sentence against its evidence again
 ```
 
@@ -210,8 +210,8 @@ python3 src/write_jsonresume.py export profile.json [--lang en|ko] [-o resume.js
 | JSON Resume | Offerowl profile |
 |---|---|
 | `basics` | `person` (name, `tagline` from label, email, phone, links from url and profiles, location, image), `summary.intro` |
-| `work` | `roles` (org, title, place, start, end; no end date means ongoing); `summary` -> `desc`; `highlights` -> one project per role whose points are the highlights (the drafting step reads them as evidence) |
-| `projects` | a project of the role it names (`entity`) or whose dates hold it; the rest -> a "Projects" section |
+| `work` | `roles` (org, title, place, start, end; no end date means ongoing); `summary` becomes `desc`; `highlights` become one project per role whose points are the highlights (the drafting step reads them as evidence) |
+| `projects` | a project of the role it names (`entity`) or whose dates hold it; the rest go to a "Projects" section |
 | `education` | `education` (school, major, degree, note from score, courses, start, end) |
 | `skills` | `skills` (category, items from keywords, level) |
 | `awards`, `certificates`, `publications`, `languages` | sections of dated lines or items, marked with `_jr` |

@@ -65,7 +65,7 @@ documents**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-dark.png">
-  <img alt="The make view before any run: on the left the place to drop files or a folder, a key to paste a path instead and a posting box; in the middle the Claude Code panel with the account, the model and the day's calls; on the right the four kinds of document a run makes" src="assets/guide-make-light.png">
+  <img alt="The make view before any run: on the left the place to drop files or a folder, a key to paste a path instead and a posting box; in the middle the Claude Code panel, signed in, with the account; on the right the four kinds of document a run makes and Try an example" src="assets/guide-make-light.png">
 </picture>
 
 1. **Your files.** Drop old resumes, portfolios, reports, notes or pictures of pages (PDF, DOCX, PPTX, text, images) anywhere on
@@ -84,7 +84,7 @@ documents**.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-make-run-dark.png">
-  <img alt="A run in progress: the steps done so far lit green, the PDFs being made, and the files read on the left with the facts each gave" src="assets/guide-make-run-light.png">
+  <img alt="A run in progress: the steps done so far lit green, the PDFs being made, the band counting the source, its facts and the sentences, and the file read on the left with the facts it gave" src="assets/guide-make-run-light.png">
 </picture>
 
 4. **Your documents.** Each document comes out as a tile with its first page: the resume and the portfolio in Korean and English and,
@@ -263,7 +263,7 @@ stage:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-tracker-dark.png">
-  <img alt="Every application by stage: a board of four columns, a card with its next step, and a reminder that is due" src="assets/guide-tracker-light.png">
+  <img alt="Every application by stage: a board of four columns, a card with its Move to key, and a reminder that is due" src="assets/guide-tracker-light.png">
 </picture>
 
 Drag a card across the four columns, or use its **Move to** key; a card's name opens its application. **Timeline** lists every dated step.
@@ -273,13 +273,13 @@ read.
 ## 8. The AI agent
 
 The agent's panel stands in the middle of **Make**, and its lamp in the bar opens it from any view. It shows
-the agent in use, its sign-in with the account and the plan, the model the last call ran on, what it takes on, one switch, and the day's
+the agent in use, its sign-in with the account and the plan, the model the last call ran on, one switch, and the day's
 requests: how many, how long they usually took, and the tokens they read and wrote, with a bar for each recent request. These figures
 are counted on your PC from Offerowl's own requests (the CLI's JSON result); Offerowl never opens the CLI's login files.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-agent-dark.png">
-  <img alt="The agent's panel: Claude Code ready, its account and plan, the model, the three things it takes on, and the day's calls with their median time, tokens and a bar per call" src="assets/guide-agent-light.png" width="420">
+  <img alt="The agent's panel: Claude Code ready, its account and plan, the model, and the day's calls with their median time, tokens and a bar per call" src="assets/guide-agent-light.png" width="420">
 </picture>
 
 | You want | Do this |
@@ -316,7 +316,8 @@ added, so keep it as you would the files themselves, and restore only one you ma
 |:---|:---|
 | Alt+1 to Alt+4 | Make, Profile, Applications, Documents |
 | Enter or Space | Open a sentence's evidence |
-| Arrows | Move between the inspector's tabs and the setup guide's steps |
+| Arrows, Home, End | Move between the inspector's tabs, an application's tabs and the setup guide's steps |
+| F2 | Type over the sentence in view on the canvas |
 | Escape | Close what is open |
 | Ctrl+Z, outside a field | Undo |
 

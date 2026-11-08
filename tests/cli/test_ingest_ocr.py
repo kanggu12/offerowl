@@ -17,7 +17,14 @@ sys.path.insert(0, str(SRC))  # ingest.py is a flat module in src/
 import ingest  # noqa: E402  the module under test
 
 
+try:  # the enlarging needs Pillow, which a bare Python lacks (ingest.py reads the picture as it is then)
+    import PIL  # noqa: F401
+except ImportError:
+    PIL = None
+
+
 class OcrCopies(unittest.TestCase):
+    @unittest.skipIf(PIL is None, "Pillow is not installed: no enlarged copy is made")
     def test_a_screenshot_s_enlarged_copy_goes(self):
         from PIL import Image  # a small picture to stand for a form's screenshot
         with tempfile.TemporaryDirectory() as d:

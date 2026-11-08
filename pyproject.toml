@@ -1,4 +1,4 @@
-# The Python package: `pip install .` (or `pipx install offerowl`) puts an `offerowl` command on PATH.
+# The Python package: `pip install .` in a checkout (or `pip install` of a release's wheel) puts an `offerowl` command on PATH.
 #
 # The repository is not a Python library. Its engine is a folder of flat modules (src/), the panel (apps/), data (core/,
 # examples/, fonts/), the render container (render/) and the launcher `offerowl`, which find each other by their place in the folder. So the wheel does

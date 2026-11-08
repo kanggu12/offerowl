@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offerowl.dev/schema/job.schema.json",
+  "$id": "https://raw.githubusercontent.com/kanggu12/offerowl/main/core/schema/job.schema.json",
   "title": "Offerowl job (status.json)",
   "description": "One job the person applies to: its card on the tracker, its dates and reminders, and where its posting came from. The posting itself is posting.md beside it; the analysis is plan.json ($defs/plan); the fit is computed on request ($defs/fit).",
   "type": "object",

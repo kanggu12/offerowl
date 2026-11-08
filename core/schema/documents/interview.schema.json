@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offerowl.dev/schema/documents/interview.schema.json",
+  "$id": "https://raw.githubusercontent.com/kanggu12/offerowl/main/core/schema/documents/interview.schema.json",
   "title": "The interview studio's board",
   "description": "GET /api/v1/jobs/{job}/interview answers with this: the question map by category (src/interview/plan.py) and the script cards (src/interview/corpus.py), English first with the translation below.",
   "type": "object",

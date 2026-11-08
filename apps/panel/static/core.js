@@ -20,7 +20,7 @@ function h(tag, props, ...kids) {                                               
   }
   for (const kid of kids.flat(3)) if (kid !== null && kid !== undefined && kid !== false && kid !== "") el.append(kid);  // children
   const key = props && props["data-key"];                                           // a field the person may be typing in
-  if (key && (tag === "input" || tag === "textarea") && typeof UI !== "undefined" && UI.typed[key] !== undefined) el.value = UI.typed[key];  // their words survive a redraw
+  if (key && (tag === "input" || tag === "textarea" || tag === "select") && typeof UI !== "undefined" && UI.typed[key] !== undefined) el.value = UI.typed[key];  // their words, and a choice in a list, survive a redraw
   return el;                                                                        // callers nest it straight into another h()
 }
 function fill(el, ...kids) {                                                       // replaceChildren without empty entries
@@ -151,17 +151,6 @@ function setOffline(off) {                                                      
   UI.offline = off;                                                                 // the views read this flag
   if (S) render();                                                                  // nothing to draw before the first state arrives
 }
-async function upload(files) {                                                      // files to the workspace, then read them
-  const ids = [];                                                                   // the new materials
-  for (const f of files) {                                                          // one request per file, in order
-    const r = await fetch("/api/v1/materials", { method: "POST", body: f,           // fetch, not api(): the body is the raw file
-      headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(f.name) } });  // raw bytes and the file's own name
-    const j = await r.json().catch(() => ({}));                                     // a refused upload may not answer with JSON
-    if (!r.ok) { toast(t(j.error === "empty" ? "{name} could not be added: the file is empty." : "{name} could not be added: it is larger than 60 MB.", { name: f.name })); continue; }  // said, then the next file
-    ids.push(...(j.materials || [j.material]).map((m) => m.id));                    // read together once every file is in; a zip gives several
-  }
-  if (ids.length) await act("/api/v1/materials/read", { ids });                     // read them (the agent, or a profile as it is)
-}
 async function getDoc(key, path) {                                                  // a fetched document, cached by key
   if (UI.docs[key] || UI.pending[key]) return UI.docs[key] || null;                 // cached, or on its way
   UI.pending[key] = true;                                                           // one fetch per key
@@ -245,7 +234,7 @@ function errorText(e) {                                                         
     no_fact: t("Change this part in your profile."), at: t("Pick a date for the reminder."), text: t("Write what to be reminded of."), sentence: t("That sentence changed. Pick it again."),
     style: t("That file is not a rules file."), photo: t("Use a JPEG or PNG photo."), answers_need_attention: t("An answer still needs your fix. Its problems are under it."),
     questions: t("Write the question first."), no_questions: t("No question was found in it. Paste the form's questions as they appear."), question: t("That question changed. Open the job again."),
-    checks_failed: t("These documents did not pass their checks, so they stay here. The inspector's Problems tab says what to fix."),
+    checks_failed: t("These documents did not pass their checks, so they stay here. The list above the document says what failed."),
     changed: t("The PDFs changed after they were checked. Make the PDFs again."), copy_unreadable: t("The copy on the Desktop did not read back, so it was taken away. Try again."),
     material_changed: t("This file changed after you added it, so no copy was made."), material: t("That file is no longer in the list. Open the job again."),
     blind_table: t("That file is not a mask table."), blind_unread: t("The blind edition's text could not be read, so nothing was exported. Make the PDFs again.") };
@@ -259,7 +248,8 @@ function toast(text) {                                                          
   el.textContent = text;                                                            // as text
   el.classList.add("show");                                                         // shown
   clearTimeout(toast.tm);                                                           // the newest note decides how long
-  toast.tm = setTimeout(() => el.classList.remove("show"), 3600);                   // gone after a few seconds
+  const words = String(text || "").split(/\s+/).length;                            // a long message, an error's reason and its fix, needs the time to be read
+  toast.tm = setTimeout(() => el.classList.remove("show"), Math.min(12000, Math.max(3600, words * 350)));   // gone after it can be read
 }
 function flashSaved() {                                                             // "Saved" in the bar for a moment
   const el = document.querySelector(".saved");                                      // drawn by the bar

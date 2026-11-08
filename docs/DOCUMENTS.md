@@ -266,11 +266,11 @@ accepts it. `draft.py figures`, the older proposer that `offerowl draft figures`
 simple types.
 
 ```bash
-python3 src/figure_draft.py propose profile.json --max-calls 8      # -> profile.figures.json with every proposal and its checks
+python3 src/figure_draft.py propose profile.json --max-calls 8      # writes profile.figures.json, every proposal with its checks
 python3 src/figure_draft.py repair profile.figures.json profile.json # one more call for the flagged proposals, checked again
 python3 src/figure_draft.py review profile.figures.json             # the list: proposal, slot, type, status, what was fitted, reasons
 python3 src/figure_draft.py review profile.figures.json --accept all --reject 'p1#0.side'
-python3 src/figure_draft.py apply profile.figures.json profile.json # -> profile.figs.json (never over the input)
+python3 src/figure_draft.py apply profile.figures.json profile.json # writes profile.figs.json (never over the input)
 ```
 
 - **Evidence.** A project's evidence is its own text, the text of the entries it names in `evidence: [ids]` (for example the
@@ -382,13 +382,13 @@ application read as one set.
 The example is a fictional person (`examples/sample_ko.json`) and two fictional postings, one Korean and one English.
 
 ```bash
-# 1. posting -> plan: the posting's lines matched to evidence. --backend none uses word matching only
+# 1. the plan from the posting: its lines matched to evidence. --backend none uses word matching only
 python3 src/cover.py plan examples/sample_ko.json examples/cover/posting_en.md --backend none -o output/cover_plan.json
 
-# 2. plan -> letter: needs a model. The shipped, reviewed plan and letter sit beside the postings
+# 2. the letter from the plan: needs a model. The shipped, reviewed plan and letter sit beside the postings
 python3 src/cover.py draft examples/sample_ko.json examples/cover/plan_en.json -o output/cover.json --style examples/cover/style.json
 
-# 3. letter -> DOCX and PDF (with the renderer in use, like the resume)
+# 3. the letter as DOCX and PDF (with the renderer in use, like the resume)
 python3 src/cover.py build examples/sample_ko.json examples/cover/cover_en.json --job examples/cover/job_en.json --dest output/example
 
 # 4. every check, with the PDF

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offerowl.dev/schema/documents/cover.schema.json",
+  "$id": "https://raw.githubusercontent.com/kanggu12/offerowl/main/core/schema/documents/cover.schema.json",
   "title": "The cover letter (offerowl-cover/0.1)",
   "description": "src/cover.py draft writes this as cover.json; the canvas draws it and every sentence names the evidence units it rests on (ev). A sentence with no evidence and no frame flag is unsupported.",
   "type": "object",

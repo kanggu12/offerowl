@@ -7,7 +7,10 @@
 
 // ---------------------------------------------------------------- the profile
 
-const saveDetails = debounce((fields) => act("/api/v1/details", { fields }), 700);  // typing saves on a pause
+// typing saves on a pause; the fields typed in meanwhile go together (one pause, every field), or a quick second field would drop the first
+let pendingDetails = {};
+const sendDetails = debounce(() => { const fields = pendingDetails; pendingDetails = {}; act("/api/v1/details", { fields }); }, 700);
+function saveDetails(fields) { Object.assign(pendingDetails, fields); sendDetails(); }
 function viewProfile(host) {                                                        // your details, your files, the facts
   const c = S.facts.counts, d = S.details || {};                                    // the totals and the person's own fields
   if (!UI.filter) UI.filter = c.to_confirm ? "todo" : "kept";                       // nothing to confirm: the facts kept, not an empty list
@@ -23,7 +26,7 @@ function viewProfile(host) {                                                    
       dropZone(reading),
       S.materials.length ? h("div", { class: "rows" }, S.materials.map((m) => h("div", { class: "ob-file" },
         h("span", {}, h("b", { text: m.name }), " ", h("span", { class: "hint", text: materialState(m) })),
-        h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/materials/remove", { id: m.id }, t("Removed. Undo brings it back.")), text: t("Remove") })))) : null,
+        h("button", { class: "btn small quiet danger", "data-key": "mat-remove-" + m.id, onclick: () => act("/api/v1/materials/remove", { id: m.id }, t("Removed. Undo brings it back.")), text: t("Remove") })))) : null,
       task("ingest").state === "error" ? band(task("ingest").error.code, { retry: () => act("/api/v1/materials/read", { ids: S.materials.map((m) => m.id) }) }) : null)),
     factsSheet(rows, c)));
 }
@@ -138,7 +141,7 @@ function photoCell() {                                                          
     ph ? h("img", { src: `/api/v1/photo?v=${ph.at}`, alt: t("Your photo") }) : h("span", { class: "photo-none", "aria-hidden": "true" }, icon("person", 30)),
     h("button", { class: "btn small", onclick: () => $("photopick").click(), text: ph ? t("Change") : t("Add a photo") }),
     ph ? h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/photo/remove", {}, t("Photo removed.")), text: t("Remove") }) : null,
-    ph ? h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: ph.on, onchange: (e) => act("/api/v1/settings", { photo: e.target.checked }) }), h("span", { class: "track" }), t("On the resume")) : null);
+    ph ? h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-photo", checked: ph.on, onchange: (e) => act("/api/v1/settings", { photo: e.target.checked }) }), h("span", { class: "track" }), t("On the resume")) : null);
 }
 function materialState(m) {                                                         // a file's reading state in words
   return { new: t("Waiting"), reading: t("Reading"), done: tn(m.facts || 0, "{n} fact", "{n} facts"), no_text: t("No text in this file"),
@@ -185,9 +188,9 @@ function factRow(r) {                                                           
           h("span", { class: "fact-src" }, icon("file", 12), r.source && r.source.name ? r.source.name : t("Typed by you")))),
       r.edited ? h("span", { class: "chip", text: t("Edited") }) : null),
     editing ? null : h("div", { class: "acts" },
-      h("button", { class: "btn small", "aria-pressed": kept ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: kept ? "reset" : "keep" }), text: kept ? t("Kept") : t("Keep") }),
-      h("button", { class: "btn small", onclick: () => { UI.factEdit = r.cid; render(); }, text: t("Edit") }),
-      h("button", { class: "btn small" + (dropped ? "" : " danger"), "aria-pressed": dropped ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: dropped ? "reset" : "drop" }), text: dropped ? t("Dropped") : t("Drop") })),
+      h("button", { class: "btn small", "data-key": "fact-keep-" + r.cid, "aria-pressed": kept ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: kept ? "reset" : "keep" }), text: kept ? t("Kept") : t("Keep") }),
+      h("button", { class: "btn small", "data-key": "fact-edit-" + r.cid, onclick: () => { UI.factEdit = r.cid; render(); }, text: t("Edit") }),
+      h("button", { class: "btn small" + (dropped ? "" : " danger"), "data-key": "fact-drop-" + r.cid, "aria-pressed": dropped ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: dropped ? "reset" : "drop" }), text: dropped ? t("Dropped") : t("Drop") })),
     editing ? h("div", { class: "fact-body" }, body)                                 // the edit form under its row
       : open && v.statement && plain(v.statement) !== plain(v.title) ? h("div", { class: "fact-body" }, h("p", {}, marks(v.statement, "hl")))   // its own words when they say more than its title (the source is on its row)
       : null);
@@ -312,22 +315,31 @@ function jobDetail(j, phone) {                                                  
   const tk = task("tailor:" + j.id);                                                // the tailor task
   const run = task("autopilot").state === "running";                                // a whole run goes now
   const tab = ["fit", "docs", "questions", "interview", "progress"].includes(UI.jobTab) ? UI.jobTab : "fit";  // the part shown
-  const tabs = h("div", { class: "tabs jtabs", role: "tablist", "aria-label": t("This job") }, [["fit", "Fit", 0], ["docs", "Documents", 0],
-    ["questions", "Application questions", (j.questions || []).length], ["interview", "Interview", 0], ["progress", "Progress", (j.reminders || []).filter((r) => !r.done).length]].map(([k, w, n]) =>
-    h("button", { role: "tab", "aria-selected": tab === k ? "true" : "false", onclick: () => { UI.jobTab = k; render(); } }, t(w), n ? h("span", { class: "chip count", text: String(n) }) : null)));
+  const parts = [["fit", "Fit", 0], ["docs", "Documents", 0], ["questions", "Application questions", (j.questions || []).length], ["interview", "Interview", 0],
+    ["progress", "Progress", (j.reminders || []).filter((r) => !r.done).length]];   // the job's parts, with a count where one asks for attention
+  const keys = (e) => {                                                             // arrows, Home and End move between the parts, as the inspector's tabs do
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const i = parts.findIndex(([k]) => k === tab), n = parts.length;
+    UI.jobTab = parts[e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (i + (e.key === "ArrowRight" ? 1 : n - 1)) % n][0]; render();
+    const b = $("jtab-" + UI.jobTab); if (b) b.focus();                             // the keyboard follows
+  };
+  const tabs = h("div", { class: "tabs jtabs", role: "tablist", "aria-label": t("This job"), onkeydown: keys }, parts.map(([k, w, n]) =>
+    h("button", { role: "tab", id: "jtab-" + k, "aria-controls": "jpane", "aria-selected": tab === k ? "true" : "false", tabindex: tab === k ? "0" : "-1",
+      onclick: () => { UI.jobTab = k; render(); } }, t(w), n ? h("span", { class: "chip count", text: String(n) }) : null)));
   return h("section", { class: "jobdetail paper", "aria-label": t("Fit to {job}", { job: j.company || j.id }) },
     phone ? h("div", { class: "jd-back" }, h("button", { class: "btn sm quiet", type: "button", onclick: () => { UI.jobPhone = false; render(); } }, icon("back"), t("All applications"))) : null,
     h("header", { class: "jd-head" },
       h("div", { class: "jd-title" }, h("h2", { text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null),
       h("button", { class: "pillkey", type: "button", onclick: () => { UI.jobTab = "progress"; render(); }, title: t("Progress") }, pill(stageCls(j.stage, j.result), stageWords(j))),   // where it stands, opening its progress
-      h("div", { class: "jd-score", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, h("span", { class: "hint", text: t("Fit") }),
+      h("div", { class: "jd-score", role: "img", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, h("span", { class: "hint", text: t("Fit") }),
         h("b", { text: String(f ? f.score : "…") }), h("small", { text: "/ 100" })),
       h("span", { class: "grow" }),
       h("div", { class: "jd-acts" },
         h("button", { class: "btn primary", "data-act": "job-make", disabled: tk.state === "running" || j.locked || run || null, onclick: () => makeForJob(j.id),
           text: run ? t("A run is going") : t("Make this job's documents") }))),
     tabs,
-    h("div", { class: "jd-body", role: "tabpanel" }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : tab === "questions" ? questionsCard(j)
+    h("div", { class: "jd-body", role: "tabpanel", id: "jpane", "aria-labelledby": "jtab-" + tab }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : tab === "questions" ? questionsCard(j)
       : tab === "interview" ? interviewPart(j) : progressPart(j)));
 }
 function fitPart(j, f) {                                                            // the posting line by line: a row each, its evidence when opened
@@ -452,7 +464,7 @@ function interviewPart(j) {                                                     
 
 // ---------------------------------------------------------------- an application's own materials (apps/api/materials.py): decks, notes, briefs, answers and code, kept as they came
 
-const MAT_KINDS = /\.(pdf|pptx|docx|md|html|txt|py|png|jpg)$/i;                    // what a job keeps: the server's own list
+const MAT_KINDS = /\.(pdf|pptx|docx|md|html|txt|py|png|jpe?g)$/i;                 // what a job keeps: the server's own list (a .jpeg is kept as .jpg)
 const MAT_MAX = 50 * 1000 * 1000;                                                   // bytes of one file, as the server caps it
 const MAT_KIND = [["pdf", "PDF"], ["pptx", "PowerPoint"], ["docx", "Word"], ["md", "Markdown"], ["html", "Web page"], ["txt", "Text"], ["py", "Python"],  // each kind in words
   ["png", "Picture"], ["jpg", "Picture"]];
@@ -588,12 +600,17 @@ function scriptsPart(list) {                                                    
         h("span", { class: "en" }, speech(tn.en)), tn.ko ? h("span", { class: "ko", text: tn.ko.replace(/\*\*|==/g, "") }) : null))));
 }
 async function openKit(jid, hash) {                                                 // the kit's own page, started when nothing answers there
+  const tab = window.open("", "_blank");                                            // opened in the click itself: after the waits below the browser would block it
+  if (tab) tab.opener = null;                                                       // the kit's page cannot reach back into this one
   const r = await act("/api/v1/interview/start", { job: jid });                     // started (or already up)
-  if (!r || !r.started) { toast(t("The interview kit could not start.")); return; }
+  if (!r || !r.started) { if (tab) tab.close(); toast(t("The interview kit could not start.")); return; }
   const key = `iv|${jid}|${docLang()}|${rev()}`; delete UI.docs[key];               // its address may have changed
   const b = await getDoc(key, `/api/v1/jobs/${enc(jid)}/interview?lang=${docLang()}`);  // the board with the address
   const url = (b && b.search && b.search.url) || "";                                // the kit's address
-  if (url) window.open(url.replace(/\/$/, "/") + (hash === "cue" ? "cue" : hash), "_blank", "noopener");  // a tab of its own
+  const to = url ? url.replace(/\/$/, "/") + (hash === "cue" ? "cue" : hash) : "";   // where it goes
+  if (to && tab) tab.location.href = to;                                            // the tab opened in the click
+  else if (to) window.open(to, "_blank", "noopener");                               // a browser that gave none: a tab of its own now
+  else if (tab) tab.close();                                                        // nothing to show
 }
 
 // ---------------------------------------------------------------- an application's progress: its stage, its next step, its reminders
@@ -639,9 +656,11 @@ function trackBoard(jobs) {                                                     
         h("div", { class: "tfoot" }, h("span", { class: "when", text: t("Since {date}", { date: (j.dates || {})[st] || j.created || "" }) }),
           st !== "result" ? h("button", { class: "btn small", onclick: () => act("/api/v1/tracker/next", { job: j.id }), text: t("Move to {stage}", { stage: t(STAGE[S.stages[S.stages.indexOf(st) + 1]]) }) }) : null))),
       jobs.some((j) => j.stage === st) ? null : h("p", { class: "hint col-empty", text: t("Nothing here yet.") }));   // an empty stage says so
-    col.addEventListener("dragover", (e) => { e.preventDefault(); col.classList.add("over"); });      // a card held over it
+    const card = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("text/plain") && ![...e.dataTransfer.types].includes("Files");   // a card, not files
+    col.addEventListener("dragover", (e) => { if (!card(e)) return; e.preventDefault(); col.classList.add("over"); });      // a card held over it
     col.addEventListener("dragleave", () => col.classList.remove("over"));          // moved away
-    col.addEventListener("drop", (e) => { e.preventDefault(); col.classList.remove("over"); act("/api/v1/tracker/edit", { job: e.dataTransfer.getData("text/plain"), stage: st }); });  // dropped
+    col.addEventListener("drop", (e) => { if (!card(e)) return; e.preventDefault(); e.stopPropagation(); col.classList.remove("over");   // dropped here: its card moves
+      const job = e.dataTransfer.getData("text/plain"); if (job) act("/api/v1/tracker/edit", { job, stage: st }); });
     return col;                                                                     // one column
   }));
 }
@@ -677,8 +696,8 @@ function reminders(jobs, one) {                                                 
       h("a", { class: "btn small", href: "/api/v1/reminders.ics", download: "offerowl-reminders.ics", text: t("Add them to your calendar") })),
     jobs.some((j) => (j.reminders || []).length) ? h("div", { class: "rows" }, jobs.flatMap((j) => (j.reminders || []).map((r) => h("div", { class: "remrow" },
       h("span", {}, one ? null : h("b", { text: (j.company || j.role || j.id) + " " }), r.text, " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
-      h("span", { class: "part-keys" }, h("button", { class: "btn small", "aria-pressed": r.done ? "true" : "false", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, done: !r.done }), text: r.done ? t("Done") : t("Mark done") }),
-        h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, remove: true }), text: t("Remove") })))))) : null);
+      h("span", { class: "part-keys" }, h("button", { class: "btn small", "data-key": "rem-done-" + r.id, "aria-pressed": r.done ? "true" : "false", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, done: !r.done }), text: r.done ? t("Done") : t("Mark done") }),
+        h("button", { class: "btn small quiet danger", "data-key": "rem-remove-" + r.id, onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, remove: true }), text: t("Remove") })))))) : null);
 }
 function notifyDue() {                                                              // due reminders as the browser's notifications, once each
   if (!S || typeof Notification === "undefined" || Notification.permission !== "granted") return;  // only when allowed

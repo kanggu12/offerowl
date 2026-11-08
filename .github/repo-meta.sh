@@ -5,7 +5,8 @@
 #   sh .github/repo-meta.sh [owner/name]        # kanggu12/offerowl when none is given
 #
 # The social preview (docs/assets/social.png, 1280 x 640) has no API: upload it in the repository's Settings, General,
-# Social preview.
+# Social preview. After the first release, the container image and the chart on ghcr.io start private: make both packages
+# public in their own settings (the Packages of the repository), or docker pull and helm install are refused.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)   # the repository, wherever this is run from
@@ -25,5 +26,6 @@ for t in $topics; do set -- "$@" --add-topic "$t"; done
 for t in $current; do
   case " $topics " in *" $t "*) ;; *) set -- "$@" --remove-topic "$t" ;; esac
 done
-gh repo edit "$repo" "$@"
+gh repo edit "$repo" --enable-discussions "$@"   # the issue form's questions and ideas go to Discussions
+gh api -X PUT "repos/$repo/private-vulnerability-reporting" >/dev/null   # SECURITY.md's "Report a vulnerability"
 gh repo view "$repo" --json description,homepageUrl,repositoryTopics --jq '"description: \(.description)\nwebsite: \(.homepageUrl)\ntopics: \([.repositoryTopics[]?.name] | join(", "))"'

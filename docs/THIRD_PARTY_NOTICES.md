@@ -45,6 +45,60 @@ The wordmark's letters are outlines of Pretendard (SIL Open Font License 1.1).
 Only `docx`, `lucide-static` and `opentype.js` are asked for directly; the others come with them. `@types/node` and `undici-types` come
 with `docx` and are left out of the app.
 
+### Notices kept in a README
+
+`hash.js` and `isarray` carry their MIT notice in their README rather than in a licence file, and the desktop app does not
+ship READMEs, so the notices are quoted here, in the file every copy of Offerowl carries.
+
+hash.js:
+
+```text
+Copyright Fedor Indutny, 2014.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+isarray:
+
+```text
+Copyright (c) 2013 Julian Gruber <julian@juliangruber.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## In the desktop app
 
 | Component | Version | License | Source |
@@ -53,7 +107,7 @@ with `docx` and are left out of the app.
 | CPython | as built | PSF License | https://www.python.org |
 | PyInstaller's bootloader | as built | GPL 2.0 with the bootloader exception, which allows this use | https://pyinstaller.org |
 | Pillow | pinned in `apps/desktop/requirements-build.txt` | MIT-CMU | https://python-pillow.org |
-| pystray | pinned in `apps/desktop/requirements-build.txt` | LGPL 3.0 | https://github.com/moses-palmer/pystray |
+| pystray | pinned in `apps/desktop/requirements-build.txt` | LGPL 3.0 | https://github.com/moses-palmer/pystray (its source; to use another version, build the app from a checkout with that version installed: `python apps/desktop/build.py`, or run Offerowl from the checkout itself) |
 | six | comes with pystray | MIT | https://github.com/benjaminp/six |
 | python-xlib, on Linux | comes with pystray | LGPL 2.1 or later | https://github.com/python-xlib/python-xlib |
 | pypdfium2, with PDFium | pinned in `apps/desktop/requirements-build.txt` | Apache 2.0 or BSD-3-Clause; PDFium is BSD-3-Clause and Apache 2.0 | https://github.com/pypdfium2-team/pypdfium2 |

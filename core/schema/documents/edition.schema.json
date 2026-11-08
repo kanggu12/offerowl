@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://offerowl.dev/schema/documents/edition.schema.json",
+  "$id": "https://raw.githubusercontent.com/kanggu12/offerowl/main/core/schema/documents/edition.schema.json",
   "title": "One typeset edition (build.json)",
   "description": "What 'Make PDF' made for a job in one language: page counts, checks and the cover letter's state. Kept beside the PDFs in jobs/<job>/resume/<lang>/.",
   "type": "object",

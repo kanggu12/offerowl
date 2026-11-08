@@ -28,7 +28,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens-dark.png">
-    <img alt="Four views of the panel with a fictional person. Make: the band counts 2 sources, 6 facts kept with their source's words, 20 sentences each citing the facts it rests on, and 4 documents checked against the facts. Profile: every fact read from a file, to keep, edit or drop. Documents: a resume sentence selected, with the words of its source beside it. Applications: a posting rated line by line, strong, weak or none, with how many sources cover each line" src="docs/assets/screens-light.png" width="100%">
+    <img alt="Four views of the panel with a fictional person, in one run. Make: the run on its way, the band counting 1 source, 31 facts kept with their source's words and 38 sentences each citing the facts it rests on, while the PDFs are made. Profile: every fact read from the file, to keep, edit or drop. Documents: a resume sentence selected, with the words of its source beside it. Applications: a posting rated line by line against the evidence" src="docs/assets/screens-light.png" width="100%">
   </picture>
 </p>
 
@@ -139,6 +139,10 @@ checks stopped when the AI backend drafted for the fictional example:
 | Answers to the application form's questions, within each limit | text |
 | Interview kit: the likely questions, scripts from your own documents, search, practice and cue cards | a local page, PDF |
 | Application board: stages, dates, next steps, reminders | a local page, iCalendar |
+
+<p align="center">
+  <img alt="The fictional person's documents as they print: a resume page with its overview and career table, two portfolio slides with a timeline and a figure, and a cover letter" src="docs/assets/gallery.png" width="100%">
+</p>
 
 ## Your data
 

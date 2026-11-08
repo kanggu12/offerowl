@@ -91,6 +91,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | The interview kit | `python3 -m unittest discover -s tests/interview` | seconds |
 | The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_blind.py tests/app/test_deck_source.py` | seconds |
 | How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` | minutes |
+| Where the keyboard and the page stay when the panel redraws | `python3 -m unittest tests/app/test_panel_keys.py` (headless Chromium through Playwright) | seconds |
 | The renderer, or how a PDF is read | `python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py tests/render/test_blind_figures.py` | seconds |
 | The Word and PowerPoint files the export writes, the portfolio kept on the Desktop | `python3 -m unittest tests/render/test_office.py tests/app/test_delivery.py` | seconds |
 | Resume parts, the full example | `python3 tests/parts/run.py` | minutes |
@@ -104,7 +105,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 CI runs these on pushes to main and on pull requests, with no model anywhere (`OFFEROWL_LLM=none`). `walk.py` is yours to run, and the one-file app's
 run starts only when its files change. Tests that need a model use stand-ins, so no test costs anything or needs an account.
 
-`walk.py` drives the panel through every state it lists (about forty) at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
+`walk.py` drives the panel through every state it lists (about fifty) at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
 overlaps, stray markup, file paths on screen, contrast, rows and columns, and the words of each key in its middle, and keeps a screenshot of each view. Look at the screenshots too: the measure finds
 defects, not bad design.
 
@@ -171,7 +172,7 @@ A form is a list of parts in print order: `FORMS` in `src/resume_form.js`. A new
 
 ### Add a figure to the deck
 
-1. Add a drawing function to `src/deck_figures.js` and list it in `DRAW`. It draws into a box and returns its parts, using `portfolio/draw.js`, so
+1. Add a drawing function to `src/deck_figures.js` and list it in `DRAW`. It draws into a box and returns its parts, using `src/portfolio/draw.js`, so
    the deck checks measure it like any other.
 2. Add its required fields to the validation below `DRAW`, and an entry to `CATALOG` with what it is for and its data shape. `src/figure_draft.py`
    reads the catalog, so the drafting step can propose the new type.
@@ -246,7 +247,7 @@ How the README's and the guides' pictures are made, and the brand they share.
   | Navy | `#1B2E4B` | `#2A4A78` | the mark, and the resume's own colour (its default theme) |
   | Amber | `#F2C744` | `#F2C744` | the eyes, the evidence highlighter, the column numbers on Make |
   | Ink | `#1D1C1D` | `#E3E4E5` | the wordmark and the text |
-  | Paper | `#FFFFFF` | `#E9EEF6` | the brow |
+  | Paper | `#FFFFFF` | `#E9EEF6` | the owl's face inside the mark, behind its eyes |
 
 - **Type:** Pretendard everywhere: the wordmark, the panel, the pictures and the documents. JetBrains Mono for dates and paths.
 - **Files:** `icon.svg` (the mark; its body turns to the dark navy when the system is dark), `logo-light.svg` and `logo-dark.svg`
@@ -284,7 +285,7 @@ The pictures look like the documents Offerowl makes.
   - Every number comes from a script in this repository run on the public example, never typed by hand.
   - `tools/measure.py` writes `docs/assets/data/*.json`, and `docs/assets/build.py` draws every SVG from them.
   - Running both redraws every SVG. `build.py --check DIR` renders each one in Chrome and counts text that leaves its room
-    or overlaps other text. The screenshots come from `tests/app/walk.py --guide DIR`; `gallery.png` and the kit's search
+    or overlaps other text. The screenshots come from `docs/assets/scene.py` (one good run) and `tests/app/walk.py --guide DIR`; `gallery.png` and the kit's search
     view are put together by hand from the example's typeset pages and the kit's page.
   - Drafting needs a model's words, so its numbers replay `docs/assets/data/recorded/`, the answers of one recorded run.
     `measure.py --record` records them again. A replay reports how many prompts still match the recording.
@@ -303,18 +304,18 @@ The pictures look like the documents Offerowl makes.
 | `diagram-ways` | Ways to run: the app, Docker, Kubernetes (Helm) and the Python package, each with what runs where | none |
 | `diagram-modules` | The code as it is laid out: the programs a person starts, the engine by the part of the pipeline it serves, the interview kit | none |
 | `badges/*.svg` | The README's badges (release, license, systems): shields.io's static badges, kept as files because GitHub's image proxy gives up on a slow one | `sh .github/badges.sh`, the version from `deploy/python/offerowl/__init__.py` |
-| `screens-light.png`, `screens-dark.png` | Four views of the panel with the fictional person, two by two, each with a label and a line: Make (the band from the files to the documents), Profile, Documents (a sentence and its source), Applications (the fit) | `python3 docs/assets/screens.py DIR`, from the English screenshots of `tests/app/walk.py --out DIR` |
+| `screens-light.png`, `screens-dark.png` | Four views of the panel with the fictional person, two by two, each with a label and a line: Make (the band from the files to the documents), Profile, Documents (a sentence and its source), Applications (the fit) | `python3 docs/assets/scene.py DIR`, one good run of the example, then `python3 docs/assets/screens.py DIR` |
 | `banner.png`, `social.png` | The mark and the opening line on navy, and the Make view's band as a chain of its four steps: the guide's banner, and GitHub's social preview (1280 x 640) | the same script |
 | `gallery.png` | A resume page, two slides and a cover letter of the fictional person, as they print | the example's typeset pages, put together by hand |
-| `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, an application's fit, its interview tab, every application by stage, the inspector's theme tab, a phone | `tests/app/walk.py --guide DIR` (the states in its GUIDE) |
+| `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, an application's fit, its interview tab, every application by stage, the inspector's theme tab, a phone | Make before, during and on a phone: `docs/assets/scene.py DIR --guide docs/assets`; the rest: `tests/app/walk.py --guide DIR` (the states in its GUIDE), in English |
 | `screenshot-interview-*.png` | The interview kit's search view | the kit's page with the example's kit, taken by hand |
 
 ### Where they go
 
 - **README:** the lockup, the badges (CI's own, and shields.io's kept as files), the panel's four views (`screens`) under
-  the links, `chart-factcheck` under "Every sentence is checked" and `diagram-sentence` under "How it works". A picture
-  earns its place by showing how a sentence comes from your files or what was measured; a page of a finished document alone
-  says nothing the words do not.
+  the links, `chart-factcheck` under "Every sentence is checked", `diagram-sentence` under "How it works" and `gallery` under
+  "What it makes". A picture earns its place by showing how a sentence comes from your files, what was measured, or what a
+  person gets: the pages as they print.
 - **User guide:** `banner.png` on top, then a screenshot of each view. **GitHub:** `social.png` as the social preview.
 - **[docs/WRITING.md](docs/WRITING.md):** `chart-factcheck` under "The checks".
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md):** `diagram-pieces`, `diagram-sentence`, `diagram-modules` and `diagram-ways`.

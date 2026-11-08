@@ -717,6 +717,29 @@ class TestJobUndoAndBoard(unittest.TestCase):
         self.c.settle()
         self.assertEqual(jid, again)  # the same name, not a -2
 
+    def test_removing_a_job_says_so_on_the_undo_key(self):
+        jid = self.c.post("/api/v1/jobs", {"posting": self.posting}).get("job") or self.c.get("/api/v1/state")["job"]
+        self.c.settle()
+        self.c.post("/api/v1/jobs/remove", {"job": jid})  # off the board
+        self.assertEqual("undo_remove_job", self.c.get("/api/v1/state")["undo"]["code"])  # the undo key names a removal, not a card change
+
+    def test_the_example_keeps_its_own_facts_only(self):
+        from apps.api.client import Client  # a client of its own, with the stand-in reading the person's notes
+        os.environ["OFFEROWL_PANEL_AGENT"] = "standin"  # the agent, made up: it reads "kind: org | period | title | statement" lines
+        self.addCleanup(os.environ.pop, "OFFEROWL_PANEL_AGENT", None)
+        c = Client(self.tmp / "standin")
+        notes = self.tmp / "notes.txt"  # the person's own notes, about fictional work
+        notes.write_text("<<<\n과제: 엡실론뱅크 | 2023.01 ~ 2023.09 | 결제 승인 | 승인을 분리했다\n>>>\n", encoding="utf-8")
+        mine = c.post("/api/v1/materials/file", {"path": str(notes)})["material"]
+        c.post("/api/v1/materials/read", {"ids": [mine["id"]]})
+        c.wait("ingest")
+        todo = c.get("/api/v1/state")["facts"]["counts"]["to_confirm"]  # theirs, still to review
+        self.assertGreater(todo, 0)
+        ex = c.post("/api/v1/example", {"lang": "ko"})["material"]  # the example, for a first look
+        c.wait("ingest")
+        c.post("/api/v1/facts/keep-all", {"material": ex["id"]})  # as "Try an example" keeps it
+        self.assertEqual(todo, c.get("/api/v1/state")["facts"]["counts"]["to_confirm"])  # the person's own facts still wait for them
+
     def test_the_board_takes_real_days(self):
         jid = self.c.post("/api/v1/jobs", {"posting": self.posting}).get("job") or self.c.get("/api/v1/state")["job"]
         self.c.settle()

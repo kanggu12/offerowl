@@ -121,7 +121,7 @@ class ChecksTest(unittest.TestCase):
         with mock.patch.object(doctor, "writable_dir", return_value=False):
             r = doctor.check_engine()
         self.assertEqual(r.status, "fail")
-        self.assertIn("pipx", r.fix)
+        self.assertIn("pip install .", r.fix)  # a place the person owns: there is no package to install by name
 
     # --- typesetting (docker, or the tools inside the container)
 

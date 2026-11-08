@@ -314,8 +314,16 @@ function viewDocuments(host) {                                                  
     counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     blindBand(b),                                                                   // a blind edition says what its pages are
+    checksBand(b),                                                                  // the checks its typeset pages failed, which keep them home
     docBody(m, j));
   host.dataset.ready = "";                                                          // set again once the pages are drawn
+}
+function checksBand(b) {                                                            // the checks a typeset edition failed: what keeps its PDFs from going out
+  const lines = b ? [...(b.issues || []), ...(((b.cover || {}).issues) || [])].filter((x) => typeof x === "string" && x) : [];
+  if (!lines.length) return null;                                                   // passed, or not made
+  return h("div", { class: "band", role: "status" }, h("p", { text: t("These documents did not pass their checks:") }),
+    h("ul", { class: "checklist" }, lines.slice(0, 8).map((x) => h("li", { text: x === "check_failed" ? t("The checks did not run.") : x }))),
+    lines.length > 8 ? h("p", { class: "hint", text: t("{n} more", { n: lines.length - 8 }) }) : null);
 }
 function docBody(m, j) {                                                            // the page area under the toolbar
   const body = h("div", { id: "docbody" });                                         // where the pages go
@@ -481,6 +489,7 @@ function editInPlace(sid, tries = 12) {                                         
   };
   el.addEventListener("keydown", (e) => {                                           // the keys that end the typing
     e.stopPropagation();                                                            // the page's own keys wait
+    if (e.isComposing) return;                                                      // a Korean syllable being put together: its Enter ends the syllable, not the edit
     if (e.key === "Enter") { e.preventDefault(); el.blur(); }                       // saved through blur, once
     if (e.key === "Escape") { e.preventDefault(); finish(false).then(() => {}); }   // put back
   });

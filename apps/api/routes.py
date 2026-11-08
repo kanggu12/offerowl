@@ -204,7 +204,7 @@ class Router:
             a.fact(req)  # one undo step
             return None  # the new state is the whole answer
         if path == "/api/v1/facts/keep-all":  # keep every fact still to confirm
-            return {"kept": a.keep_all()}  # how many
+            return {"kept": a.keep_all(str(req.get("material") or "") or None)}  # how many (one material's, when named)
         if path == "/api/v1/facts/add":  # a fact the person typed
             return {"cid": a.add_fact(req)}  # its id
         if path == "/api/v1/details":  # "Your details", autosaved while typing

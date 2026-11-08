@@ -276,7 +276,7 @@ class KeptAsTheyCame(Server):
 
     def test_a_kind_not_kept_is_refused(self):
         before = sorted(p.name for p in self.folder.iterdir()) if self.folder.is_dir() else []  # the folder as it is
-        for name in ("setup.exe", "photo.jpeg", "notes", "archive.zip", "page.htm"):  # not on the list (.jpeg and .htm too: the list names .jpg and .html)
+        for name in ("setup.exe", "notes", "archive.zip", "page.htm"):  # not on the list (.htm too: the list names .html; a .jpeg is kept as a .jpg, see Names)
             code, out = self.send(name, b"fictional bytes")
             self.assertEqual((400, "material_kind"), (code, out.get("error")), name)  # said why
         after = sorted(p.name for p in self.folder.iterdir()) if self.folder.is_dir() else []
@@ -433,6 +433,12 @@ class OfficeFiles(Server):
         self.assertEqual({"kind": "docx", "view": "pages", "pages": 1, "of": 1, "more": False, "wide": False}, self.get(self.base(word["id"]) + "/preview"))
         self.assertFalse(list((ROOT / "output" / "_materials").glob("*")) if (ROOT / "output" / "_materials").is_dir() else [])  # no copy of a person's file stays in the engine's folder
         self.assertEqual(deck["sha256"], hashlib.sha256(self.raw(self.base(deck["id"]))[2]).hexdigest())  # the deck itself unchanged by its preview
+
+
+class Names(unittest.TestCase):
+    def test_a_jpeg_is_a_picture_kept_as_jpg(self):
+        self.assertEqual(("whiteboard", "jpg"), M.safe_name("whiteboard.jpeg"))  # a phone's photo
+        self.assertEqual(("whiteboard", "jpg"), M.safe_name("whiteboard.JPG"))  # as before
 
 
 class ConverterCommand(unittest.TestCase):

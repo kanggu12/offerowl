@@ -17,8 +17,8 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Try with an example person
-        2. Add a job and choose Tailor all three
+        1. Try an example
+        2. Paste a posting on Make, then choose Make this job's documents
         3. ...
   - type: dropdown
     id: install

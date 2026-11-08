@@ -8,7 +8,8 @@ dark, Korean and English, and kept as a screenshot.
     python3 tests/app/walk.py --out DIR [--render] [--keep] [--only STATE,...] [--guide DIR]
 
 --guide DIR also keeps the user guide's screenshots (docs/assets/guide-*.png), in
-Korean at 1600 x 1000, from the states named in GUIDE.
+English, as the guide is written, at 1600 x 1000, from the states named in GUIDE. The pictures of Make (before a run, during
+one, on a phone) come from docs/assets/scene.py, which runs one good run: this walk fails one on purpose to show the fix.
 
 The panel runs on a free port with a workspace of its own in a temporary folder, a fake home whose `claude` is the
 stand-in (apps/api/standin.py) with a fictional account, the agent off (backend none) until the walk turns it on, and
@@ -47,9 +48,7 @@ NAMES = [SAMPLE.name, NOTES.name]  # the person's own file names, allowed on scr
 KINDS = ("overflow", "truncated", "overlap", "markup", "paths", "contrast", "align", "center")  # what the audit counts
 # the user guide's screenshots: a state of the walk -> (file, window, themes, the part to keep or None for the window).
 # One theme writes FILE.png, two write FILE-light.png and FILE-dark.png (a <picture> picks one by the reader's theme).
-GUIDE = {"make_start": [("guide-make", (1600, 1000), ("light", "dark"), None), ("guide-phone", (390, 844), ("light", "dark"), None)],
-         "make_running": [("guide-make-run", (1600, 1000), ("light", "dark"), None)],
-         "profile_facts": [("guide-profile", (1600, 1000), ("light", "dark"), None)],
+GUIDE = {"profile_facts": [("guide-profile", (1600, 1000), ("light", "dark"), None)],
          "jobs_fit": [("guide-job-fit", (1600, 1000), ("light", "dark"), None)],
          "evidence_selected": [("guide-documents", (1600, 1000), ("light", "dark"), None)],   # the documents with a sentence's evidence
          "inspector_theme": [("guide-inspector-theme", (1600, 1000), ("light", "dark"), None)],
@@ -155,12 +154,12 @@ class Walk:
         self.view("ko", "light", 1440, 900, False)  # back to the walk's own view
 
     def guide_shots(self, name: str, drawer: bool, scroll: str | None):
-        """The user guide's screenshots of a state (GUIDE), in Korean, into the guide's folder."""
+        """The user guide's screenshots of a state (GUIDE), in English as the guide is, into the guide's folder."""
         if not self.guide or name not in GUIDE:  # not asked for, or not one of the guide's states
             return
         for file, (w, h), themes, part in GUIDE[name]:  # each picture of this state
             for theme in themes:  # one per look
-                self.view("ko", theme, w, h, drawer)  # as a Korean reader sees it
+                self.view("en", theme, w, h, drawer)  # as the guide's reader sees it: its words name these keys
                 if scroll:  # the same part in view as the walk's own picture
                     self.page.evaluate("(s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: 'start' }); }", scroll)
                     self.page.wait_for_timeout(150)  # the scroll lands

@@ -219,6 +219,8 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/photo` | the picture's raw bytes (`application/octet-stream`, `X-File-Name`) | The resume's photo, a JPEG or a PNG by its bytes, kept as `profile/photo.jpg` or `.png` and put on the resume. `GET` answers the picture |
 | `/api/v1/photo/remove` | `{}` | The photo taken away (settings `{photo: false}` only takes it off the resume) |
 | `/api/v1/jobs/questions` | `{job, questions: [{text, limit, unit}]}` | A job's application questions in order (at most 12; `unit` is `chars` or `words`); an unchanged question keeps its answer |
+| `/api/v1/jobs/questions/paste` | `{job, text}` | A form's questions pasted as the form shows them, read with their limits and added after the ones kept. Answers `{added}` |
+| `/api/v1/jobs/questions/file?job=<id>` | the file's raw bytes (`application/octet-stream`, `X-File-Name`) | A screenshot, a PDF or a saved page of the form: its questions read (by OCR for a picture) and added. Answers `{added}` |
 | `/api/v1/jobs/questions/write` | `{job, ids?}` | Their answers by the agent (task `answers:<job>`), every one or those named |
 | `/api/v1/jobs/questions/edit` | `{job, id, answer}` | The person's own words for one answer, checked as a drafted one is |
 | `/api/v1/jobs/questions/export` | `{job}` | The questions and answers as one text file on the Desktop; refused (`answers_need_attention`) while one has a problem |

@@ -118,6 +118,7 @@ def safe_name(name: str) -> tuple[str, str]:
     base = unicodedata.normalize("NFC", re.split(r"[\\/]", str(name or ""))[-1])  # the name without its folders, in one spelling
     stem, dot, ext = base.rpartition(".")  # the last extension decides the kind
     ext = ext.lower().strip()  # NOTES.MD is a markdown file too
+    ext = {"jpeg": "jpg"}.get(ext, ext)  # a phone's photo.jpeg is a picture like photo.jpg, kept under the one kind
     if not dot or ext not in KINDS:  # no extension, or a kind not kept
         raise ValueError("material_kind")  # the page names the kinds kept
     stem = re.sub(r"\s+", " ", ODD.sub("_", stem)).strip(" .")  # refused characters out, runs of spaces as one, no leading or trailing dot

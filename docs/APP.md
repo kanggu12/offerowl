@@ -9,11 +9,11 @@ page is the reference.
 
 | What | Command | Address |
 |---|---|---|
-| The panel, from a checkout | `python3 apps/panel/server.py --open` (or `./offerowl panel --open`) | http://127.0.0.1:8797 |
+| The panel, from a checkout | `python3 apps/panel/server.py --open` (or `./offerowl panel --open`) | opened by `--open`, or later by `offerowl open` |
 | The desktop app, from a checkout | `python3 apps/desktop/app.py` | the same panel, opened for you, with an icon in the notification area |
 | The desktop app, built | `Offerowl.exe` (Windows), `Offerowl.app` (macOS), `Offerowl` (Linux) | the same |
 | The API alone, or one call | `python3 -m apps.api serve`, `python3 -m apps.api get /api/v1/state` | [The HTTP API](ARCHITECTURE.md#the-http-api) |
-| The fact review screen alone | `python3 src/ui/server.py` | http://127.0.0.1:8798, on the profile |
+| The fact review screen alone | `python3 src/ui/server.py` | the profile view, at the address it prints |
 
 The panel needs Python 3.10 or newer and nothing else to run. The built app carries its own Python. Typeset PDFs ("Make
 PDFs") print with the PC's Chrome or Edge in the built app; from a checkout they render in the render container through
@@ -101,9 +101,10 @@ The scripted first look, "Try an example" with the agent off, reaches the exampl
 ## The agent's panel
 
 The agent in use with a lamp and one switch; its sign-in, with the account and the plan as the CLI reports them; the model
-the last call ran on; what it takes on (reads your files, writes the documents, sends the files' text and the posting); and
-the day's requests: how many, how long they usually took, the tokens they read and wrote, and a bar per recent request. The figures are
-read from `src/llm.py`'s call log (`output/_llm/calls.jsonl`, or `OFFEROWL_LLM_LOG`), which keeps sizes, times, tokens and
+the last call ran on; and the day's requests: how many, how long they usually took, the tokens they read and wrote, and a
+bar per recent request. The figures are read from `src/llm.py`'s call log, which the panel and the app keep with the data
+(`logs/calls.jsonl` in the data folder; the command line's is `output/_llm/calls.jsonl`, and `OFFEROWL_LLM_LOG` names
+another). It keeps sizes, times, tokens and
 the model of each call and never its text; Claude Code is asked for its JSON result to know them. Offerowl never opens a
 CLI's login files. The panel stands in the middle of Make, and the agent's lamp in the bar opens it from any view.
 

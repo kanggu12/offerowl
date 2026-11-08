@@ -189,7 +189,6 @@ span.lit { display: inline-flex; align-items: center; }                         
 .card > h2 .n + * { order: 3; }
 
 /* ---------------------------------------------------------------- the agent's panel: what it takes on, and its last calls */
-.agent-jobs { margin-top: var(--gap-m); padding-top: 2px; border-top: 1px solid var(--pane-rule); }   /* what it takes on, under the model */
 .callbars { display: flex; align-items: flex-end; gap: 3px; height: var(--ctl-h); margin-top: var(--gap-m); }   /* the last calls' times, as Sidenote's answer bars */
 .callbars i { flex: 1; min-width: 3px; border-radius: 2px 2px 0 0; background: linear-gradient(color-mix(in srgb, var(--blue) 85%, #fff), var(--blue)); opacity: .85; }
 

@@ -102,7 +102,10 @@ function drawMenu() {                                                           
 }
 async function restoreBackup(file) {                                               // a backup in the workspace's place, once the person agrees
   if (!file || !confirm(t("Replace your files with this backup? The ones you have now stay in a folder beside them."))) return;  // nothing is sent without that
-  const r = await fetch("/api/v1/workspace/restore", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(file.name) } });  // the raw file
+  let r;                                                                            // the answer
+  try {
+    r = await fetch("/api/v1/workspace/restore", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(file.name) } });  // the raw file
+  } catch (_) { toast(t("The backup could not be restored.")); return; }            // the server is gone: said, not silent
   const j = await r.json().catch(() => ({}));                                       // a refusal answers with its reason
   if (r.ok) { alert(t("Restored. The files you had are in the folder {name}, beside your workspace.", { name: j.kept })); location.reload(); return; }  // where the old files are, then the page reads the restored ones
   toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup." }[j.error] || "The backup could not be restored."));  // why, in words
@@ -134,7 +137,6 @@ function agentPanel() {                                                         
     : a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code."), " ",
     a.install ? h("a", { href: a.install, target: "_blank", rel: "noopener", text: t("How to get {name}", { name }) }) : null)   // the chosen agent's own page, as the state names it
     : !on && a.state !== "signed_out" ? h("p", { class: "usage-none", style: "margin-top:8px", text: t("While it is off, only an Offerowl profile file is read. Turn it on to read your other files and write.") }) : null;   // what off means, in one line
-  const jobs = h("div", { class: "agent-jobs" }, facts([[t("Reads"), t("the files you add")], [t("Writes"), t("every document")], [t("Sends"), t("file text and postings")]], true));   // what it takes on and what leaves the PC
   const bars = (c.recent || []).length ? h("div", { class: "callbars", role: "img", "aria-label": t("How long the last requests took") },
     (c.recent || []).map((s) => h("i", { style: `height:${Math.max(8, Math.min(100, Math.round((100 * s) / Math.max(...c.recent, 1))))}%`, title: `${s} s` }))) : null;
   const usage = c.calls ? h("div", { class: "usage" },
@@ -183,24 +185,38 @@ function drawPane(el, name, fn) {                                               
   if (UI.composing && el.contains(document.activeElement)) return;                  // a Korean syllable is being put together here: a new box would break it
   const focus = document.activeElement && el.contains(document.activeElement) ? keyOf(document.activeElement) : null;  // where the keyboard was
   const scroll = el.scrollTop;                                                      // where a scrolling pane was
+  // the canvas scrolls with the page, and a resume's pages are laid out a frame after it is drawn: the same view drawn again
+  // keeps its old height for that frame and the window's place, or a reader on the last page is thrown back to the top
+  const same = el.id === "canvas" && el._at === `${UI.view}|${UI.doc}`;
+  const winY = window.scrollY;                                                      // where the reader was
+  if (same) el.style.minHeight = `${el.offsetHeight}px`;                            // held until the pages land
   fn(el);                                                                           // drawn
   el._key = key;                                                                    // remembered
+  if (el.id === "canvas") el._at = `${UI.view}|${UI.doc}`;                          // what it shows, for the next draw
   afterDraw(el, name);                                                              // what is new in it moves, once (motion.js)
   el.scrollTop = scroll;                                                            // the pane stays where it was
-  if (focus) restoreFocus(el, focus);                                               // the keyboard stays where it was
+  const back = focus ? restoreFocus(el, focus) : true;                              // the keyboard stays where it was
+  if (same || !back) requestAnimationFrame(() => requestAnimationFrame(() => {      // once the pages drawn a frame later are there
+    if (same) { el.style.minHeight = ""; if (Math.abs(window.scrollY - winY) > 1) window.scrollTo({ top: winY, behavior: "instant" }); }
+    if (!back && !el.contains(document.activeElement)) restoreFocus(el, focus);     // a sentence those pages hold
+  }));
 }
 function keyOf(a) {                                                                 // how to find a focused element again after a redraw
   return { id: a.id || null,                                                        // an id names it alone: the settings key and Undo are signs with no words to match by
     key: a.dataset && (a.dataset.key || a.dataset.sid) ? (a.dataset.key ? `[data-key="${a.dataset.key}"]` : `[data-sid="${CSS.escape(a.dataset.sid)}"]`) : null,
     text: a.textContent, tag: a.tagName, start: a.selectionStart, end: a.selectionEnd, value: /^(INPUT|TEXTAREA)$/.test(a.tagName) ? a.value : undefined };
 }
-function restoreFocus(el, f) {                                                      // the same element, or a button with the same words
+function restoreFocus(el, f) {                                                      // the same element, or a button with the same words; true when found
   let n = f.id ? el.querySelector("#" + CSS.escape(f.id)) : null;                   // by its id
   if (!n && f.key) n = el.querySelector(f.key);                                     // by its key
-  if (!n) n = [...el.querySelectorAll(f.tag || "button")].find((x) => x.textContent === f.text);  // by its words
-  if (!n) return;                                                                   // gone
+  if (!n && !f.key) {                                                               // by its words, only when no other key has them: two "Drop" keys, or checkboxes with no words, would send the keyboard to the wrong one
+    const same = [...el.querySelectorAll(f.tag || "button")].filter((x) => x.textContent === f.text);
+    if (same.length === 1) n = same[0];
+  }
+  if (!n) return false;                                                             // gone
   if (f.value !== undefined && /^(INPUT|TEXTAREA)$/.test(n.tagName) && n.value !== f.value) n.value = f.value;  // the words being typed stay
   n.focus({ preventScroll: true });                                                 // back
+  return true;
   if (typeof f.start === "number" && n.setSelectionRange) try { n.setSelectionRange(f.start, f.end); } catch (_) { /* not a text field */ }
 }
 function render() {                                                                 // the whole page from S and UI
@@ -230,9 +246,11 @@ document.addEventListener("keydown", (e) => {                                   
   const field = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;  // typing in a field
   if (e.key === "Escape") {                                                         // close what is open
     if (UI.setup != null) { closeSetup(); return; }                                 // the setup guide, first: it lies over everything
-    if (UI.menu || UI.agentPop) { UI.menu = false; UI.agentPop = false; render(); return; }   // the menu or the agent's panel
-    if (UI.editing) { UI.editing = false; render(); return; }                       // an edit
-    if (UI.drawer) { UI.drawer = false; render(); return; }                         // the drawer
+    // each closes and gives the keyboard back to the key that opened it, not to the top of the page
+    if (UI.menu || UI.agentPop) { const menu = UI.menu; UI.menu = false; UI.agentPop = false; render();   // the bar is drawn anew: its keys are found after
+      const k = menu ? $("more") : document.querySelector(".barchip"); if (k) k.focus({ preventScroll: true }); return; }
+    if (UI.editing) { UI.editing = false; render(); const s = UI.sel && document.querySelector(`[data-sid="${CSS.escape(UI.sel)}"]`); if (s) s.focus({ preventScroll: true }); return; }   // the sentence
+    if (UI.drawer) { UI.drawer = false; render(); const k = document.querySelector(".insp-toggle"); if (k) k.focus({ preventScroll: true }); return; }   // the drawer's key
     if (UI.sel) { UI.sel = null; render(); return; }                                // the selection
   }
   if (UI.setup != null) return;                                                     // the guide is modal: no undo or view change behind it, unseen
@@ -255,7 +273,7 @@ $("scenepick").addEventListener("change", async (e) => {                        
       if (r.ok) scenes += j.scenes || 0; else refused++;                            // counted
     } catch (_) { refused++; }
   }
-  toast(refused ? t("{n} scenes added; {m} files held no scenes.", { n: scenes, m: refused }) : t("{n} scenes added.", { n: scenes }));
+  toast(refused ? t("{n} scenes added; {m} files held no scenes.", { n: scenes, m: refused }) : tn(scenes, "{n} scene added.", "{n} scenes added."));
   if (typeof boardReload === "function") boardReload(UI.scenesFor);                 // the board reads them again
   refresh();
 });

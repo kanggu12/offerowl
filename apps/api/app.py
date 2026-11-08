@@ -648,10 +648,12 @@ class Api:
                 self.ws.save_job(st)  # the board moves with it
         return {"kind": kind, "lang": lang, "file": target.name, "folder": folder}
 
-    def keep_all(self) -> int:
-        """Keep every fact still to confirm. Returns how many."""
+    def keep_all(self, material: str | None = None) -> int:
+        """Keep every fact still to confirm, or only those of one material (the example's, kept for a first look while the
+        person's own facts wait for their review). Returns how many."""
         st = self.facts.status()  # states
-        todo = [c["cid"] for c in self.facts.candidates() if c["cid"] not in st]  # still to confirm
+        todo = [c["cid"] for c in self.facts.candidates() if c["cid"] not in st  # still to confirm
+                and (material is None or (c.get("source") or {}).get("material") == material)]  # of that material, when one is named
         with self.ws.change({"code": "undo_keep_all", "n": len(todo)}, FACT_FILES):  # one undo takes them all back
             for cid in todo:  # each fact nobody decided on yet
                 st[cid] = "accepted"  # kept
@@ -796,7 +798,8 @@ class Api:
         jid = self.need_job(req)  # which job
         st = self.ws.job(jid)  # its status
         # one undo step per change of the card
-        with self.ws.change({"code": "undo_board", "company": st.get("company") or st.get("role")}, self.ws.job_files(jid),
+        label = {"code": "undo_remove_job" if req.get("removed") is True else "undo_board", "company": st.get("company") or st.get("role")}  # a removal says so on the undo key
+        with self.ws.change(label, self.ws.job_files(jid),
                             coalesce=f"board:{jid}:{','.join(sorted(k for k in req if k != 'job'))}"):  # typing in the same fields merges
             if req.get("stage") in STAGES and req["stage"] != st.get("stage"):  # a move
                 st["stage"] = req["stage"]  # the new column

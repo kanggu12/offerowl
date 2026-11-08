@@ -10,7 +10,7 @@ rely on them, and lets you practise them aloud. The code is the `src/interview/`
 </picture>
 
 ```bash
-python3 src/interview/cli.py serve --job <workspace>/jobs/<job>          # the search view on http://127.0.0.1:8796
+python3 src/interview/cli.py serve --job <workspace>/jobs/<job>          # the search view, at the address it prints
 python3 src/interview/cli.py check --job <workspace>/jobs/<job>          # scene checks
 python3 src/interview/cli.py cards --job <workspace>/jobs/<job>          # card defects in the real page
 python3 src/interview/cli.py eval  --job <workspace>/jobs/<job>          # search hit rate on the job's eval set

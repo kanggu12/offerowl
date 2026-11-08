@@ -1,7 +1,7 @@
-"""The README's screens and the guide's banner, put together from a walk of the panel (tests/app/walk.py) in Chrome:
+"""The README's screens and the guide's banner, put together in Chrome from the panel in one run (docs/assets/scene.py):
 
-    python3 tests/app/walk.py --out /tmp/walk          # the panel on the fictional example, every state, both themes
-    python3 docs/assets/screens.py /tmp/walk           # docs/assets/screens-light.png, screens-dark.png, banner.png, social.png
+    python3 docs/assets/scene.py /tmp/scene --guide docs/assets   # one good run of the fictional example, its views
+    python3 docs/assets/screens.py /tmp/scene                       # docs/assets/screens-light.png, screens-dark.png, banner.png, social.png
 
 screens-*.png  four views of the panel, two by two, each with a label and one line under it, on a clear background so it
                sits on GitHub's light and dark pages alike: Make (the band from your files to your documents), Profile
@@ -13,7 +13,7 @@ social.png     the same at GitHub's social preview size (1280 x 640), uploaded b
 The parts are Offerowl's own: the mark's navy and amber, Pretendard, and the letter-spaced labels the resume's section
 titles carry (OVERVIEW). Nothing is drawn by hand: run it again after the panel changes.
 """
-import argparse  # the walk's folder
+import argparse  # the scene's folder
 import pathlib  # files
 import sys  # exit codes
 
@@ -23,8 +23,8 @@ HERE = pathlib.Path(__file__).resolve().parent  # docs/assets
 ROOT = HERE.parent.parent  # the repository
 FONTS = ROOT / "fonts"  # Pretendard, as the documents use it
 NAVY, AMBER = "#1B2E4B", "#F2C744"  # the mark's two colours
-# each view: the walk's state, its label, the line under it
-VIEWS = [("make_fixed", "MAKE", "Drop your files. The band follows them to your documents."),
+# each view: its picture's state in the scene's folder, its label, the line under it
+VIEWS = [("make_run", "MAKE", "Drop your files. The band follows them to your documents."),
          ("profile_facts", "PROFILE", "Every fact read from a file, kept with its words."),
          ("evidence_selected", "DOCUMENTS", "Click a sentence: the words of its source beside it."),
          ("jobs_fit", "APPLICATIONS", "A posting, line by line, against your evidence.")]
@@ -36,10 +36,10 @@ FACES = "".join(f'@font-face{{font-family:Pretendard;font-weight:{w};src:url("{(
 
 
 def shot(walk: pathlib.Path, state: str, theme: str, size: str = "1440x900") -> pathlib.Path:   # the panel fills this window
-    """The walk's picture of a state in English (its number in the name may move as states are added)."""
+    """The scene's picture of a state in English (named as the walk names its pictures)."""
     found = sorted(walk.glob(f"*_{state}_en_{theme}_{size}.png"))
     if not found:
-        raise SystemExit(f"the walk has no {state} in {theme} at {size}: run tests/app/walk.py --out {walk}")
+        raise SystemExit(f"no {state} in {theme} at {size} in {walk}: run docs/assets/scene.py {walk}")
     return found[0]
 
 
@@ -59,8 +59,8 @@ def screens_page(walk: pathlib.Path, theme: str) -> str:
 
 
 # the band of the Make view, step by step: its number in the fictional example, its name, its line (as the panel words them)
-CHAIN = [("2", "Sources", "the files you added"), ("6", "Facts", "each kept with its source's words"),
-         ("20", "Sentences", "each citing the facts it rests on"), ("4", "Documents", "checked against the facts, then exported")]
+CHAIN = [("1", "Source", "the file you added"), ("31", "Facts", "each kept with its source's words"),
+         ("38", "Sentences", "each citing the facts it rests on"), ("4", "Documents", "checked against the facts, then exported")]
 
 
 # the banner's sizes in pixels, one set per format: the guide's wide banner and GitHub's social preview
@@ -113,8 +113,8 @@ def render(html: str, out: pathlib.Path, w: int, h: int | None = None, clear: bo
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="screens.py", description="The README's screens and the guide's banner, from a walk of the panel.")
-    ap.add_argument("walk", type=pathlib.Path, help="the --out folder of tests/app/walk.py")
+    ap = argparse.ArgumentParser(prog="screens.py", description="The README's screens and the guide's banner, from the panel in one run.")
+    ap.add_argument("walk", type=pathlib.Path, help="the folder docs/assets/scene.py wrote")
     a = ap.parse_args(argv)
     for theme in THEME:  # both looks, as the README picks one per reader
         render(screens_page(a.walk, theme), HERE / f"screens-{theme}.png", 2560, clear=True)

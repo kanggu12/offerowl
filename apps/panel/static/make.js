@@ -153,10 +153,10 @@ function chainCard() {                                                          
     h("b", { class: "chain-n", text: String(n) }), h("span", { class: "chain-label", text: label }),
     line ? h("span", { class: "chain-line" + (bad ? " bad" : ""), text: line }) : null);   // a line only for what needs a look
   return h("section", { class: "card chain", "aria-label": t("From your sources to your documents") },
-    step(mats, t("Sources"), null, "profile"),
-    step(kept, t("Facts"), null, "profile"),
-    step(c.sentences || 0, t("Sentences"), c.unsupported ? t("{n} without evidence", { n: c.unsupported }) : null, open, c.unsupported > 0),
-    step(docs, t("Documents"), null, "documents"));
+    step(mats, tn(mats, "Source", "Sources"), null, "profile"),                     // the name follows its number: "1 Source", "2 Sources"
+    step(kept, tn(kept, "Fact", "Facts"), null, "profile"),
+    step(c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"), c.unsupported ? t("{n} without evidence", { n: c.unsupported }) : null, open, c.unsupported > 0),
+    step(docs, tn(docs, "Document", "Documents"), null, "documents"));
 }
 function madeCard() {                                                               // with no run of this session: the documents made so far, newest first
   const rows = editionsMade().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6); // the latest editions with PDFs
@@ -166,7 +166,7 @@ function madeCard() {                                                           
     h("h2", {}, icon("file"), t("Documents made"), h("span", { class: "n", text: String(editionsMade().length) })),
     h("ul", { class: "matlist made" }, rows.map((x) => h("li", {},
       h("button", { class: "linkish nm", type: "button", onclick: () => open(x.id), text: x.name }),
-      h("span", { class: "chip", text: x.lang === "en" ? "English" : "한국어" }),
+      h("span", { class: "chip", text: x.lang === "en" ? t("English") : t("Korean") }),
       h("span", { class: "hint", text: x.at })))),
     );
 }
@@ -209,13 +209,14 @@ function inCard(running) {                                                      
     h("div", { class: "sentrow" }, sentLine(agentOn(), agentOn() ? t("The text of your files and the posting go to your AI agent.") : t("With no agent on, only an Offerowl profile file is read."))));
 }
 async function seeExample() {                                                       // the fictional person, read and kept, then their resume
-  if (!(await act("/api/v1/example", { lang: LANG }))) return;                      // read as a profile file: no agent
+  const ex = await act("/api/v1/example", { lang: LANG });                          // read as a profile file: no agent
+  if (!ex) return;
   for (let i = 0; i < 120; i++) {                                                   // a profile reads in a moment
     try { S = await api("/api/v1/state"); } catch (_) { return; }                   // the state now
     if (task("ingest").state !== "running") break;                                  // read
     await new Promise((ok) => setTimeout(ok, 250));                                 // a quarter of a second
   }
-  if (S.facts.counts.to_confirm) await act("/api/v1/facts/keep-all", {});           // every fact kept: one undo takes them back
+  if (S.facts.counts.to_confirm) await act("/api/v1/facts/keep-all", { material: ex.material && ex.material.id });   // the example's facts kept, never the person's own still to confirm; one undo takes them back
   UI.doc = "resume"; UI.mode = "live"; go("documents");                             // its resume on the canvas
 }
 function field(key, placeholder, send, onPaste, tall) {                             // a text box with its start key
@@ -247,13 +248,14 @@ function runPanel(r) {                                                          
   const lamp = running ? ["busy", t("Working")] : err ? ["bad", t("Stopped")] : halted ? ["warn", t("Stopped")] : steps.length ? ["ok", t("Done")] : ["off", t("Waiting")];
   const stop = running ? h("button", { class: "btn sm", onclick: () => act("/api/v1/autopilot/stop", {}, t("It stops after the step in progress.")) }, icon("stop"), t("Stop")) : null;
   const word = { running: t("Working"), done: t("Done"), failed: t("Did not work"), skipped: t("Skipped"), waiting: t("Waiting") };   // a step's state
-  const unit = { collect: "{n} files", read: "{n} facts", keep: "{n} facts", contact: "{n} filled", answers: "{n} answers", interview: "{n} scripts", export: "{n} files" };   // what a step's number counts
+  const unit = { collect: ["{n} file", "{n} files"], read: ["{n} fact", "{n} facts"], keep: ["{n} fact", "{n} facts"], contact: ["{n} filled", "{n} filled"],
+    answers: ["{n} answer", "{n} answers"], interview: ["{n} script", "{n} scripts"], export: ["{n} file", "{n} files"] };   // what a step's number counts, one and many
   const detail = (s) => {                                                           // its number with what it counts, or why it stopped
     if (s.state === "failed") return s.detail ? problemWords(s.detail) || runError(s.detail).short : "";   // the reason
     if (s.state !== "done" || !/^\d+$/.test(s.detail || "")) return "";             // no number to show
     const n = Number(s.detail);                                                     // the number
     if (s.id === "contact" && !n) return "";                                        // nothing new to fill in: no zero to puzzle over
-    return unit[s.id] ? t(unit[s.id], { n }) : String(n);                            // with its unit
+    return unit[s.id] ? tn(n, unit[s.id][0], unit[s.id][1]) : String(n);              // with its unit, "1 file" and "2 files"
   };
   const lampOf = { running: "busy", done: "ok", failed: "bad", skipped: "skip", waiting: "" };   // its lamp
   const pct = steps.length ? Math.round((100 * done) / steps.length) : 0;           // how far
@@ -331,7 +333,7 @@ function resultCard(run) {                                                      
       : h("p", { class: "usage-none", text: t("No PDF was made.") }),
     probs.length && !needs.length ? h("ul", { class: "problist" }, probs.map((p) => h("li", { class: "lit bad", text: [t(RUN_STEPS[p.step] || p.step), p.lang ? (p.lang === "ko" ? t("Korean") : t("English")) : "", problemWords(p.why)].filter(Boolean).join(" · ") }))) : null,
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the Desktop line and the keys sit on the card's foot
-    h("div", { class: "usage-sub" }, h("span", { text: files.length ? t("{n} files saved to your Desktop", { n: files.length }) : t("Nothing was copied.") }),
+    h("div", { class: "usage-sub" }, h("span", { text: files.length ? tn(files.length, "{n} file saved to your Desktop", "{n} files saved to your Desktop") : t("Nothing was copied.") }),
       files.length ? h("button", { class: "btn sm", onclick: openDesktop }, icon("folder"), t("Open the Desktop folder")) : null),
     h("div", { class: "nextkeys" }, h("button", { class: "btn", onclick: () => { S.job = run.job; act("/api/v1/jobs/select", { job: run.job }); go("documents"); } },   // the edition it made, the general one too
       icon("file"), t("Read and change the documents"))));
@@ -351,6 +353,6 @@ function olderRuns(runs) {                                                      
     h("ul", { class: "matlist" }, runs.map((x) => {
       const j = x.job === GENERAL ? null : (S.jobs || []).find((y) => y.id === x.job);   // its job
       return h("li", {}, h("span", { class: "nm", text: x.job === GENERAL ? t("General edition") : j ? [j.company, j.role].filter(Boolean).join(" · ") : x.job }),
-        h("span", { class: "chip", text: t("{n} files", { n: (x.files || []).length }) }));
+        h("span", { class: "chip", text: tn((x.files || []).length, "{n} file", "{n} files") }));
     })));
 }
