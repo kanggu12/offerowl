@@ -303,7 +303,8 @@ python3 src/render_html/render.py docx in.docx out.pdf               # one DOCX 
 python3 src/render_html/browser.py --list                           # the browsers found, the one in use first
 ```
 
-Unset, it uses the container where Docker is here and the browser where it is not (see "Which renderer runs").
+Unset, it uses the container where Docker is here and the browser where it is not, and on Windows always the browser
+(see "Which renderer runs").
 An unknown value stops with a message; it never falls back to the other renderer by itself.
 
 Where the switch is wired in: `src/resume.py` (`build`, `build_deck`, the document check, `selftest`), so `./offerowl build`
@@ -397,7 +398,7 @@ version is read from the folder named after it next to the program.
 | Node.js | `resume_form.js`, `deck_slides.js` and `cover_form.js` write the DOCX and the deck page | the build stops and names Node.js |
 | Python with Pillow | `overview_figures.py` draws the timeline and the hierarchy figures | the build stops and names Pillow |
 | `node_modules` | the docx package (`OFFEROWL_NET=1 render/run.sh npm ci` once) | the build stops and names the libraries |
-| A PDF reader: poppler, or pypdfium2 (`pipx inject offerowl pypdfium2`; the desktop app carries it) | the document check, the page previews and the self-test read the PDF (`src/pdftools.py`) | the check cannot run on that PC |
+| A PDF reader: poppler, or pypdfium2 with Pillow (`pipx inject offerowl pypdfium2 pillow`; the desktop app carries it) | the document check, the page previews and the self-test read the PDF (`src/pdftools.py`) | the check cannot run on that PC |
 
 `render.py doctor` (and `resume.renderers()` from Python) reports all of these for both renderers.
 
@@ -405,7 +406,7 @@ version is read from the folder named after it next to the program.
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `OFFEROWL_RENDERER` | `html` or `container` | `container` where Docker is here, else `html` where a browser can typeset |
+| `OFFEROWL_RENDERER` | `html` or `container` | `container` where Docker is here, else `html` where a browser can typeset; `html` on Windows |
 | `OFFEROWL_BROWSER` | the browser to use | the search order above |
 | `OFFEROWL_FONT_DIRS` | more font folders, separated like PATH | none |
 | `OFFEROWL_KEEP_HTML` | `1` keeps the HTML page next to the PDF (`render.py docx`) for a look in a browser | off |
@@ -489,8 +490,9 @@ strict share measures how far letters sit from LibreOffice's glyph grid, a fract
 closing it would mean copying that grid into `page.js`.
 
 So with `OFFEROWL_RENDERER` unset, the container runs where Docker is here, so that nothing changes for someone who has
-it, and the browser runs where it is not, so a PC with no Docker just works. A value that is set always decides. The
-desktop app always uses the browser.
+it, and the browser runs where it is not, so a PC with no Docker just works. On Windows the browser runs even with Docker:
+the container is started by `render/run.sh`, a shell script Windows cannot run, and `container` set there says so and
+points to the browser or to WSL. A value that is set always decides. The desktop app always uses the browser.
 
 ### Tests
 

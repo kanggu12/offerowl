@@ -27,7 +27,7 @@ import threading  # one writer of the record at a time
 from pathlib import Path  # paths
 
 from .drafts import GENERAL  # the edition with no job
-from .workspace import read_json, sha256, tmp_name, write_json  # the record, the hash that recognises a copy, a temporary name of this writer's own
+from .workspace import read_json, retried, sha256, tmp_name, write_json  # the record, the hash that recognises a copy, a temporary name of this writer's own
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 RECORD = ("out", "desk_portfolio.json")  # the copies desk_portfolio wrote: {lang: {name, sha256}}
@@ -195,7 +195,7 @@ def keep_portfolio(tasks, lang: str) -> str | None:
         if part.exists():  # never over a file that is there
             return None
         shutil.copyfile(deck, part)
-        os.replace(part, dest / name)  # in place at once
+        retried(os.replace, part, dest / name)  # in place at once
         if sha256(dest / name) != full:  # a copy that does not read back is never left
             (dest / name).unlink(missing_ok=True)
             return None

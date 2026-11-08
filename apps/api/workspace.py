@@ -19,6 +19,7 @@ import json  # every state file is JSON
 import os  # atomic replace
 import re  # job folder names
 import shutil  # copies of submitted files
+import sys  # Windows, where an open file stops a move for a moment
 import threading  # one writer at a time
 import time  # undo coalescing
 from pathlib import Path  # paths
@@ -46,12 +47,26 @@ def tmp_name(path: Path) -> Path:
     return path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")  # same disk, so the rename is atomic
 
 
+def retried(op, *args):
+    """op(*args), a move (os.replace, Path.rename), waited for on Windows: there a file someone has open, as the page's next
+    read of the state or a virus scanner looking at a new file, refuses the move with PermissionError for a moment (pip waits
+    the same way). Elsewhere the error stands at once; on Windows after about two seconds."""
+    for _ in range(40):  # 40 tries, 50 ms apart
+        try:
+            return op(*args)  # moved
+        except PermissionError:  # held open for the moment, or refused for good
+            if sys.platform != "win32":  # nowhere else does an open file stop a move
+                raise
+            time.sleep(0.05)  # a read of the state is over in a moment
+    return op(*args)  # the last try: its error goes to the caller
+
+
 def write_json(path: Path, data) -> None:
     """Write JSON through a temporary file and a rename, so a crash never leaves half a file behind."""
     path.parent.mkdir(parents=True, exist_ok=True)  # the folder may be new
     tmp = tmp_name(path)  # beside the target, same disk, unique to this writer
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")  # readable on disk
-    os.replace(tmp, path)  # atomic on every system
+    retried(os.replace, tmp, path)  # atomic on every system
 
 
 def write_text(path: Path, text: str) -> None:
@@ -59,7 +74,7 @@ def write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)  # the folder may be new
     tmp = tmp_name(path)  # beside the target, unique to this writer
     tmp.write_text(text, encoding="utf-8")  # the whole text
-    os.replace(tmp, path)  # atomic replace
+    retried(os.replace, tmp, path)  # atomic replace
 
 
 def slug(text: str) -> str:

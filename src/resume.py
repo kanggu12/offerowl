@@ -68,6 +68,7 @@ MSG = {
                            "  inputs have not changed since the last pass."),
         "need_docker": "Docker was not found. Typesetting runs in a container; install Docker and try again, or set OFFEROWL_RENDERER=html to typeset with Chrome or Edge.",
         "need_html": "The browser renderer (OFFEROWL_RENDERER=html) is missing on this PC: {what}.",
+        "container_on_windows": "The container renderer starts render/run.sh, a shell script, which Windows cannot run: leave OFFEROWL_RENDERER unset or set it to html to typeset with Chrome or Edge, or run Offerowl inside WSL.",
         "part_browser": "Chrome or Edge",
         "part_node": "Node.js",
         "part_pillow": "Pillow for Python",
@@ -114,6 +115,7 @@ MSG = {
                            "  입력이 그대로면 건너뛴다."),
         "need_docker": "Docker를 찾지 못했다. 조판은 컨테이너에서 돈다. Docker를 설치한 뒤 다시 하거나, OFFEROWL_RENDERER=html을 설정해 Chrome이나 Edge로 조판한다.",
         "need_html": "브라우저 조판(OFFEROWL_RENDERER=html)에 필요한 것이 이 PC에 없다: {what}",
+        "container_on_windows": "컨테이너 조판은 셸 스크립트 render/run.sh로 시작하는데, Windows는 그것을 실행하지 못한다. OFFEROWL_RENDERER를 비우거나 html로 두어 Chrome이나 Edge로 조판하거나, WSL 안에서 오퍼아울을 실행한다.",
         "part_browser": "Chrome 또는 Edge",
         "part_node": "Node.js(자바스크립트 실행기)",
         "part_pillow": "Python용 Pillow",
@@ -166,10 +168,13 @@ def browser_can_typeset() -> bool:
 
 def renderer() -> str:
     """The renderer in use: OFFEROWL_RENDERER; when unset, the container where Docker is here, else the PC's browser where it can
-    typeset, so a PC with no Docker just works. An unknown value stops with a message instead of falling back, so a typo never
-    silently picks the other renderer"""
+    typeset, so a PC with no Docker just works. On Windows it is the browser, Docker or not: the container is started by
+    render/run.sh, a shell script Windows cannot run. An unknown value stops with a message instead of falling back, so a typo
+    never silently picks the other renderer"""
     value = llm.setting("RENDERER", "").strip().lower()  # an empty value means no choice was made
     if not value:  # no choice: what this PC can run
+        if sys.platform == "win32" and not in_container():  # Windows: the browser, and its own message when something is missing
+            return "html"
         return "container" if in_container() or shutil.which("docker") or not browser_can_typeset() else "html"  # with neither, the message about Docker says what to do
     if value not in RENDERERS:
         raise SystemExit(t("bad_renderer", value=value))
@@ -193,6 +198,8 @@ def sh(cmd: list[str], env: dict | None = None) -> subprocess.CompletedProcess:
     if local():
         full = [sys.executable] + cmd[1:] if cmd[:1] == ["python3"] else cmd
         env = dict(env or os.environ, PYTHONDONTWRITEBYTECODE="1")  # no .pyc files in the repository, as run.sh does
+    elif sys.platform == "win32":  # OFFEROWL_RENDERER=container on Windows: run.sh cannot start here
+        raise SystemExit(t("container_on_windows"))
     else:
         full = [str(ROOT / "render" / "run.sh")] + cmd
     return subprocess.run(full, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
@@ -241,12 +248,13 @@ def node() -> str:
 
 
 def rel(p: str) -> str:
-    """The container mounts the repository at /work, so paths go over as repository-relative. A file outside the
-    repository is copied into output/_inputs/ first: init creates a starter in any folder, and build must not refuse it
-    for being outside the repository. Moving files is not left to the user"""
+    """The container mounts the repository at /work, so paths go over as repository-relative, written with / on every system
+    (a staged profile names its logos with them, and Windows would write \\). A file outside the repository is copied into
+    output/_inputs/ first: init creates a starter in any folder, and build must not refuse it for being outside the
+    repository. Moving files is not left to the user"""
     path = pathlib.Path(p).resolve()
     try:
-        return str(path.relative_to(ROOT))  # already inside the repository
+        return path.relative_to(ROOT).as_posix()  # already inside the repository
     except ValueError:
         # A short hash of the full path keeps two files with the same name apart.
         dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(path).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", path.name))
@@ -254,7 +262,7 @@ def rel(p: str) -> str:
         shutil.copy(path, dst)
         if path.suffix == ".json":  # a profile names its logo pictures by path: they go where the container sees them too
             stage_logos(path, dst)
-        return str(dst.relative_to(ROOT))
+        return dst.relative_to(ROOT).as_posix()
 
 
 def stage_logos(src: pathlib.Path, dst: pathlib.Path) -> None:
@@ -303,7 +311,7 @@ def job_file(profile: str, cfg: str | None) -> tuple:
     f = ROOT / "output" / "_inputs" / f"{out}.job.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
-    return out, str(f.relative_to(ROOT))
+    return out, f.relative_to(ROOT).as_posix()  # / on every system, as rel() writes it
 
 
 # Shell snippets that run inside the container. File names are never spliced into the string; they arrive as positional

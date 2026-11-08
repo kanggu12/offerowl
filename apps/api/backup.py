@@ -16,7 +16,7 @@ import time  # the kept folder's name
 import zipfile  # the file
 from pathlib import Path, PurePosixPath  # paths on disk, and names in a zip
 
-from .workspace import Workspace  # the layout
+from .workspace import Workspace, retried  # the layout, and moves waited for on Windows
 
 MARK = "offerowl-backup.json"  # the entry that says what this file is
 MAX_UNPACKED = 4_000_000_000  # bytes a backup may unpack to: a real workspace is tens of megabytes, a planted zip may be far more
@@ -86,13 +86,13 @@ def restore(ws: Workspace, data: bytes) -> str:
             shutil.rmtree(new / ".history", ignore_errors=True)  # undo steps name files of the workspace they came from: a backup carries none
             Workspace(new)  # the layout, for a backup made before a folder was added: a file where a folder belongs stops here
             with ws.lock:  # no write lands between the two renames
-                root.rename(kept)  # the workspace as it was, aside
+                retried(root.rename, kept)  # the workspace as it was, aside
                 try:
-                    new.rename(root)  # the backup in its place
+                    retried(new.rename, root)  # the backup in its place
                 except OSError:  # the second rename failed
                     if root.is_dir() and not any(root.iterdir()):  # something made an empty folder in the gap
                         root.rmdir()  # it holds nothing
-                    kept.rename(root)  # back as it was
+                    retried(kept.rename, root)  # back as it was
                     raise  # and said
         except OSError as exc:  # a full disk, a file held open, a file where a folder belongs
             raise ValueError("restore_failed") from exc  # the page says it could not
@@ -106,4 +106,4 @@ def take_back(ws: Workspace, kept: str) -> None:
     aside = ws.root.with_name(kept)  # the folder restore() named
     with ws.lock:  # no write lands in between
         shutil.rmtree(ws.root)  # the file the person still has
-        aside.rename(ws.root)  # back
+        retried(aside.rename, ws.root)  # back

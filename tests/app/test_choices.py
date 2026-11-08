@@ -45,6 +45,57 @@ class Base(unittest.TestCase):
         return api
 
 
+class EngineReadyTests(Base):
+    """Can the typesetting run here, as Make and the setup guide say it: on Windows Docker does not count."""
+
+    @unittest.skipUnless((ROOT / "node_modules" / "docx").is_dir(), "the typesetting libraries are not installed (npm ci)")
+    def test_on_windows_the_browser_typesets_even_with_docker(self):
+        # render/run.sh starts the container, and Windows cannot run a shell script: a PC with Docker Desktop was told the
+        # typesetting was ready, and every build stopped with OSError
+        a = self.make()
+        import resume  # src/resume.py: the renderer's own report
+        with mock.patch.object(sys, "platform", "win32"), mock.patch("shutil.which", return_value="C:/Program Files/Docker/docker.exe"), \
+                mock.patch.dict(os.environ, {}):
+            with mock.patch.object(resume, "renderers", return_value={"html": {"ok": True}}):
+                self.assertEqual("", a.tasks.engine_ready())  # ready, through the browser
+                self.assertEqual("html", os.environ.get("OFFEROWL_RENDERER"))  # and the builds use it
+            with mock.patch.object(resume, "renderers", return_value={"html": {"ok": False}}):
+                self.assertEqual("renderer_missing", a.tasks.engine_ready())  # the guide says what to install, not Docker
+
+
+class MoveTests(unittest.TestCase):
+    """A state file written while the page reads it: on Windows the file being open refuses the swap for a moment, and the
+    write waits for the reader instead of failing its task (a reading of the example stopped with "Access is denied")."""
+
+    def test_on_windows_a_move_refused_for_a_moment_is_tried_again(self):
+        from apps.api import workspace as W  # where every state file is written
+        with tempfile.TemporaryDirectory() as d:
+            target, real, tries = pathlib.Path(d) / "state.json", os.replace, []
+
+            def held_twice(a, b):  # the page's read holds the file for the first two tries
+                tries.append(b)
+                if len(tries) <= 2:
+                    raise PermissionError(13, "Access is denied")
+                return real(a, b)
+            with mock.patch.object(W.sys, "platform", "win32"), mock.patch.object(W.os, "replace", held_twice), mock.patch.object(W.time, "sleep"):
+                write_json(target, {"kept": 1})  # does not raise
+            self.assertEqual({"kept": 1}, read_json(target, None))  # the new content is there
+            self.assertEqual(3, len(tries))  # after two refusals
+
+    def test_elsewhere_a_refusal_stands_at_once(self):
+        from apps.api import workspace as W
+        with tempfile.TemporaryDirectory() as d:
+            tries = []
+
+            def refused(a, b):  # a folder the person may not write
+                tries.append(b)
+                raise PermissionError(13, "Permission denied")
+            with mock.patch.object(W.sys, "platform", "linux"), mock.patch.object(W.os, "replace", refused):
+                with self.assertRaises(PermissionError):
+                    write_json(pathlib.Path(d) / "state.json", {})
+            self.assertEqual(1, len(tries))  # no waiting where an open file never stops a move
+
+
 class StartChoiceTests(Base):
     """A local model named when starting is what gets used, even with an agent on the PC."""
 

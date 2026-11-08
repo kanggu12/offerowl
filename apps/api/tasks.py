@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundl
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
 from .facts import FACT_FILES, Facts, clean_name, problems  # noqa: E402  facts and the profile
-from .workspace import Workspace, read_json, sha256, today, write_json  # noqa: E402  files, and the hash of a frozen copy
+from .workspace import Workspace, read_json, retried, sha256, today, write_json  # noqa: E402  files, and the hash of a frozen copy
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 INTERVIEW_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the interview kit's own port (docs/APP.md); tests pick a free one
@@ -628,7 +628,8 @@ class Tasks:
         'renderer_missing' (no container runtime, and not inside the container)."""
         if not (ROOT / "node_modules" / "docx").is_dir():  # the resume writer's library
             return "engine_not_ready"  # the fix button installs them
-        if not Path("/.dockerenv").exists() and not shutil.which("docker"):  # no container runtime on this PC
+        # no container runtime on this PC, or Windows, where the container's starter (render/run.sh, a shell script) cannot run
+        if not Path("/.dockerenv").exists() and (sys.platform == "win32" or not shutil.which("docker")):
             try:  # the browser renderer may still typeset here (docs/ARCHITECTURE.md)
                 import resume  # the renderer switch lives in src/resume.py
                 rep = resume.renderers()  # which renderers this PC can run
@@ -708,7 +709,7 @@ class Tasks:
         dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(d.resolve()).encode()).hexdigest()[:8] + "_" + suffix)  # named as resume.rel names its copies
         shutil.rmtree(dst, ignore_errors=True)  # a fresh copy: a file removed from the source does not linger
         shutil.copytree(d, dst)
-        return str(dst.relative_to(ROOT))
+        return dst.relative_to(ROOT).as_posix()  # / on every system, as resume.rel writes it
 
     def blind_stamp(self) -> str:
         """What the person's table is now (a short hash of its content, "" for none): a blind edition made with another table is
@@ -1450,7 +1451,7 @@ class Tasks:
                     shutil.rmtree(work, ignore_errors=True)  # the empty skeleton goes; the old letter stays as it was
                     return {"state": "failed", "error": "agent_stopped"}  # the page offers to try again
                 shutil.rmtree(cdir, ignore_errors=True)  # the old letter goes now that a new one stands
-                work.rename(cdir)  # the new one takes its place
+                retried(work.rename, cdir)  # the new one takes its place
             cdir.mkdir(parents=True, exist_ok=True)  # the letter's folder
             write_json(cdir / "job.json", job)  # cover.py's build reads it
             steps = []  # the typesetting steps of this run

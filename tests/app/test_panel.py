@@ -410,6 +410,13 @@ class TestSafety(PanelCase):
             status, _ = self.raw("POST", path, {"Host": f"127.0.0.1:{self.port}", "Content-Type": "text/plain", "X-File-Name": "a.txt"}, b"hello")  # not raw bytes
             self.assertEqual(403, status, path)  # nothing is kept
 
+    def test_a_refusal_reads_the_body_it_refuses(self):
+        # a socket closed with bytes unread is reset: on Windows the reset beat the answer, and the client saw a dropped
+        # connection instead of the 403
+        status, _ = self.raw("POST", "/api/v1/materials", {"Host": f"127.0.0.1:{self.port}", "Content-Type": "text/plain",
+                                                           "X-File-Name": "a.txt"}, b"x" * 600_000)  # still on its way when refused
+        self.assertEqual(403, status)  # the refusal arrives
+
     def test_empty_upload(self):
         status, body = self.raw("POST", "/api/v1/materials", {"Host": f"127.0.0.1:{self.port}", "Content-Type": "application/octet-stream",
                                                               "X-File-Name": "empty.txt", "Content-Length": "0"})  # nothing in it

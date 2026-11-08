@@ -1999,12 +1999,12 @@ def stage(path) -> str:
     """A path the container can read: inside the repository as is, anywhere else copied to output/_inputs/ first."""
     p = pathlib.Path(path).resolve()  # an absolute path, so that relative_to can tell whether it is inside the repository
     try:  # the container mounts the repository, so a path inside it can be handed over as it is
-        return str(p.relative_to(ROOT))  # the path relative to the repository root
+        return p.relative_to(ROOT).as_posix()  # the path relative to the repository root, with / on every system
     except ValueError:  # outside the repository: the container cannot see the file
         dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(p).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w.-]", "_", p.name))  # a hash of the full path keeps two files of the same name apart; odd characters in the name are replaced
         dst.parent.mkdir(parents=True, exist_ok=True)  # the staging folder may not exist yet
         shutil.copy(p, dst)  # copy the file into the mounted tree
-        return str(dst.relative_to(ROOT))  # hand the container the path relative to the repository
+        return dst.relative_to(ROOT).as_posix()  # hand the container the path relative to the repository
 
 
 def out_name(cover_path: pathlib.Path, cfg: dict) -> str:
@@ -2033,7 +2033,7 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
         RH = resume.html_renderer()  # src/render_html/render.py
         def write(level):  # the DOCX at one density level, with the same writer the container runs
             w = subprocess.run([resume.node(), "src/cover_form.js", stage(profile_path), stage(cover_path),
-                                str(jobf.relative_to(ROOT)), "--density", str(level)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")  # the writer runs on the host here
+                                jobf.relative_to(ROOT).as_posix(), "--density", str(level)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")  # the writer runs on the host here
             return w.returncode, w.stdout[-1200:] + w.stderr[-1200:]  # the exit code and the tail of its output, for the error message
         res = RH.fit_pages(write, docx, pdf, max_pages=1)  # tighter spacing until one page, as the container script does
         if "error" in res or not pdf.exists():  # a failed write or print, or no PDF at all
@@ -2044,7 +2044,7 @@ def build(profile_path, cover_path, job_path=None, dest=None) -> dict:
                   'node src/cover_form.js "$1" "$2" "$3" --density "$d" || exit 3; '  # render the DOCX at this density; exit 3 marks a failure of this step
                   'soffice --headless --convert-to pdf --outdir output "output/$4.docx" >/dev/null || exit 4; '  # convert to PDF; exit 4 marks a failure of LibreOffice
                   'n=$(pdfinfo "output/$4.pdf" | awk \'/^Pages:/{print $2}\'); [ "$n" = 1 ] && break; done; echo "density $d pages $n"')  # stop at the first density that gives one page; the last output line reports density and page count for the host
-        r = sh(["bash", "-c", script, "_", stage(profile_path), stage(cover_path), str(jobf.relative_to(ROOT)), out])  # the arguments become $1 to $4 in the script (profile, cover, job settings, output name); _ fills $0
+        r = sh(["bash", "-c", script, "_", stage(profile_path), stage(cover_path), jobf.relative_to(ROOT).as_posix(), out])  # the arguments become $1 to $4 in the script (profile, cover, job settings, output name); _ fills $0
         m = re.search(r"density (\d+) pages (\d+)", r.stdout)  # the script's last line says which density gave how many pages
         if r.returncode != 0 or not pdf.exists() or not m:  # a failed step, a missing PDF or a missing report line all count as a failed build
             raise SystemExit(t("build_fail", log=(r.stdout[-1200:] + r.stderr[-1200:])))  # the tail of both streams, where the error message is

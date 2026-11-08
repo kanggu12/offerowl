@@ -27,9 +27,9 @@ If something is missing, `offerowl doctor` says what and how to fix it ([5](#5-t
 | Network | to download, to install the typesetting libraries once (the package), and to reach a model server that is not on your PC. Making documents works offline |
 
 **Typesetting.** The app prints with the Edge, Chrome or Chromium already on your PC. The container and the chart carry their
-own LibreOffice and Chromium. The package uses Docker where it is installed, and the browser otherwise (then it also needs
-Node.js 22 or newer, Pillow, and poppler or `pipx inject offerowl pypdfium2`). `OFFEROWL_RENDERER=html` or `container` picks
-one; both give the same pages ([how they compare](ARCHITECTURE.md#the-renderer)).
+own LibreOffice and Chromium. The package uses Docker where it is installed, and the browser otherwise and on Windows (then
+it also needs Node.js 22 or newer, Pillow, and poppler or `pipx inject offerowl pypdfium2 pillow`). `OFFEROWL_RENDERER=html` or
+`container` picks one; both give the same pages ([how they compare](ARCHITECTURE.md#the-renderer)).
 
 **The AI.** One backend at a time ([The AI backend](USAGE.md#the-ai-backend)): Claude Code or Codex you are signed in to, on
 the PC that runs the app or the package; a model server with an OpenAI-compatible address (Ollama, vLLM, LM Studio), for any
@@ -197,7 +197,7 @@ python3 -m venv ~/offerowl-venv && ~/offerowl-venv/bin/pip install .
 ```
 
 (On Windows the command is `offerowl-venv\Scripts\offerowl.exe`.) Extras: `pipx inject offerowl pystray pillow` for the
-`offerowl-app` icon by the clock, `pypdfium2` to read PDFs with no poppler, `playwright` for the interview page checks. The
+`offerowl-app` icon by the clock, `pypdfium2 pillow` to read PDFs with no poppler, `playwright` for the interview page checks. The
 package carries the engine as data; `OFFEROWL_ENGINE_ROOT=<folder>` uses the engine in a checkout instead.
 
 **Update.** `pipx install --force` with the new wheel's address, then `offerowl doctor`.

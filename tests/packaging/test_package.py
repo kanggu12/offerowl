@@ -112,12 +112,17 @@ class PyprojectTest(unittest.TestCase):
         self.assertEqual(p["gui-scripts"], {"offerowl-app": "offerowl.cli:app_main"})
         self.assertEqual(sorted(p["optional-dependencies"]), ["checks", "pdf", "tray"])
 
-    def test_the_tray_extra_pins_what_the_desktop_build_pins(self):
-        pins = dict(line.split("==") for line in (ROOT / "apps" / "desktop" / "requirements-build.txt").read_text().splitlines()
+    def test_the_extras_pin_what_the_desktop_build_pins(self):
+        pins = dict(line.split("==") for line in (ROOT / "apps" / "desktop" / "requirements-build.txt").read_text(encoding="utf-8").splitlines()
                     if "==" in line and not line.startswith("#"))
-        for item in self.data["project"]["optional-dependencies"]["tray"]:
-            name, version = item.split("==")
-            self.assertEqual(pins[name], version, name)
+        for extra in ("tray", "pdf"):  # the icon, and the PDF reader of a PC with no poppler
+            for item in self.data["project"]["optional-dependencies"][extra]:
+                name, version = item.split("==")
+                self.assertEqual(pins[name], version, (extra, name))
+
+    def test_the_pdf_extra_draws_the_pages_too(self):
+        # PDFium hands a page over as a Pillow picture (src/pdftools.py render_png): with pypdfium2 alone every preview was unreadable
+        self.assertIn("pillow", [item.split("==")[0] for item in self.data["project"]["optional-dependencies"]["pdf"]])
 
     def test_the_license_is_stated_and_shipped(self):
         self.assertEqual(self.data["project"]["license"], {"text": "MIT"})

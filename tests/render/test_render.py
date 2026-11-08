@@ -222,7 +222,7 @@ class SwitchTest(unittest.TestCase):
         self.resume = resume
 
     def test_the_default_is_the_container(self):
-        with mock.patch.dict(os.environ, {}, clear=False):
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(self.resume.sys, "platform", "linux"):  # Linux or macOS
             os.environ.pop("OFFEROWL_RENDERER", None)
             os.environ.pop("OFFEROWL_RENDERER", None)
             with mock.patch.object(self.resume.shutil, "which", return_value="/usr/bin/docker"):  # Docker is here
@@ -266,10 +266,29 @@ class SwitchTest(unittest.TestCase):
             seen["cmd"] = cmd
             return mock.Mock(returncode=0, stdout="", stderr="")
         with mock.patch.dict(os.environ, {"OFFEROWL_RENDERER": "container"}), \
-                mock.patch.object(self.resume, "in_container", return_value=False), \
+                mock.patch.object(self.resume.sys, "platform", "linux"), mock.patch.object(self.resume, "in_container", return_value=False), \
                 mock.patch.object(self.resume.subprocess, "run", side_effect=fake_run):
             self.resume.sh(["pdftotext", "a.pdf", "-"])
         self.assertTrue(seen["cmd"][0].endswith(os.path.join("render", "run.sh")), seen["cmd"][0])  # the starter in render/, not a stale root copy
+
+    def test_windows_typesets_with_the_browser_even_with_docker(self):
+        # the container is started by render/run.sh, a shell script Windows cannot run: with Docker Desktop installed the
+        # package went to the container and every PDF stopped with OSError
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(self.resume.sys, "platform", "win32"), \
+                mock.patch.object(self.resume, "in_container", return_value=False), \
+                mock.patch.object(self.resume.shutil, "which", return_value="C:/Program Files/Docker/docker.exe"):
+            os.environ.pop("OFFEROWL_RENDERER", None)
+            self.assertEqual(self.resume.renderer(), "html")  # the browser, and its own message when it lacks something
+            self.assertFalse(self.resume.docker_missing())  # nothing asks for Docker
+
+    def test_the_container_named_on_windows_says_what_to_do(self):
+        with mock.patch.dict(os.environ, {"OFFEROWL_RENDERER": "container", "OFFEROWL_LANG": "en"}), \
+                mock.patch.object(self.resume.sys, "platform", "win32"), mock.patch.object(self.resume, "in_container", return_value=False), \
+                mock.patch.object(self.resume.subprocess, "run") as run:
+            with self.assertRaises(SystemExit) as e:
+                self.resume.sh(["pdftotext", "a.pdf", "-"])
+        self.assertIn("WSL", str(e.exception))  # the two ways that work
+        run.assert_not_called()  # no shell script started
 
     def test_the_report_names_both_renderers(self):
         report = self.resume.renderers()

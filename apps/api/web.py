@@ -37,6 +37,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
     origins: set = set()  # the Origins accepted on writes
     server_version = "offerowl"  # no Python version in the headers
     sys_version = ""  # nor the Python build after it
+    body_read = False  # set once the request's body is read; a refusal before that reads it first (refuse)
+    DRAIN_MAX = 1_000_000  # bytes of a refused request's body read before the answer
 
     @classmethod
     def bind(cls, router: Router, port: int) -> None:
@@ -74,11 +76,25 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if args and str(args[1])[:1] in "45":  # only 4xx and 5xx answers are worth a line
             log.info("%s %s", self.address_string(), fmt % args)  # who asked, and what came back
 
+    def refuse(self, code: int, body: dict) -> None:
+        """A refusal sent before the request's body was read. The body is read first, up to a megabyte: a socket closed with
+        bytes unread is reset, and on Windows the reset can reach the client before the answer does, which then reads as a
+        dropped connection instead of the refusal."""
+        if self.command == "POST" and not self.body_read:  # a body that may still be on its way
+            try:
+                n = int(self.headers.get("Content-Length") or 0)  # its size, as the client says
+                if 0 < n <= self.DRAIN_MAX:  # a small one: read and dropped
+                    self.connection.settimeout(10)  # a client that sends less than it said does not hold the thread
+                    self.rfile.read(n)
+            except (ValueError, OSError):  # a bad length, or a client that stopped sending: answered all the same
+                pass
+        self.send(code, body)  # the refusal
+
     def host_ok(self) -> bool:
         """The Host header names this PC and port (a page of another site cannot read this one by DNS rebinding)."""
         if self.headers.get("Host") in self.hosts:  # 127.0.0.1 or localhost with this port
             return True  # the request may go on
-        self.send(403, {"error": "host"})  # a rebound name gets nothing
+        self.refuse(403, {"error": "host"})  # a rebound name gets nothing
         return False  # the caller stops here
 
     def read_json(self) -> dict:
@@ -91,7 +107,9 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)  # the body's size, as the client says
         if not 0 <= n <= MAX_JSON:  # a negative or oversized body
             raise PermissionError("length")  # refused before reading
-        req = json.loads(self.rfile.read(n) or b"{}")  # the request
+        raw = self.rfile.read(n)  # the request
+        self.body_read = True  # nothing left to read for a refusal
+        req = json.loads(raw or b"{}")  # as JSON
         if not isinstance(req, dict):  # a list or a number is not a request
             raise ValueError("shape")  # answered as bad_request
         return req  # checked
@@ -129,6 +147,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ POST
 
     def do_POST(self):  # noqa: N802
+        self.body_read = False  # nothing of this request's body read yet
         if not self.host_ok():  # DNS rebinding is refused first
             return  # the 403 is already sent
         path = urllib.parse.urlsplit(self.path).path  # without the query
@@ -154,9 +173,9 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             if exc.errno is not None:  # the system's own refusal: its words hold a path, which never goes to the page
                 log.exception("POST %s", path)  # kept in the log
                 return self.send(500, {"error": "unexpected"})  # the page shows a general error
-            return self.send(403, {"error": str(exc)})  # names the check that refused
+            return self.refuse(403, {"error": str(exc)})  # names the check that refused
         except ValueError:  # not JSON, not an object, or a bad length header
-            return self.send(400, {"error": "bad_request"})  # nothing was done
+            return self.refuse(400, {"error": "bad_request"})  # nothing was done
         except Exception:  # an upload that failed on its own (a full disk): answered, not a dropped connection
             log.exception("POST %s", path)  # the traceback goes to the log, not the page
             return self.send(500, {"error": "unexpected"})  # the page shows a general error
@@ -168,20 +187,22 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         browser ask first (a CORS preflight) before another site's page could send it, and this server never says yes to that."""
         origin = self.headers.get("Origin")  # browsers send it on writes
         if origin and origin not in self.origins:  # another site's page
-            self.send(403, {"error": "origin"})  # refused before reading the body
+            self.refuse(403, {"error": "origin"})  # refused before reading the body
             return None  # the caller stops
         # both the type and the header force a preflight, which this server never answers
         if (self.headers.get("Content-Type") or "") != "application/octet-stream" or not self.headers.get("X-File-Name"):
-            self.send(403, {"error": "type"})  # a plain form post stops here
+            self.refuse(403, {"error": "type"})  # a plain form post stops here
             return None  # the caller stops
         n = int(self.headers.get("Content-Length") or 0)  # the file's size, as the client says
         if n <= 0:  # an empty file has nothing to read
             self.send(400, {"error": "empty"})  # the page says the file is empty
             return None  # the caller stops
         if n > cap:  # over the cap
-            self.send(413, {"error": "too_large"})  # refused before reading
+            self.refuse(413, {"error": "too_large"})  # refused before reading (a body this large is not read: the connection closes)
             return None  # the caller stops
-        return self.rfile.read(n)  # the file
+        data = self.rfile.read(n)  # the file
+        self.body_read = True  # nothing left to read for a refusal
+        return data
 
     def upload(self) -> None:
         """One file for the workspace's sources."""

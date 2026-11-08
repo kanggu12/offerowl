@@ -33,7 +33,7 @@ import unicodedata  # one spelling of a name that a Mac sends decomposed
 import urllib.parse  # a file's own name in a header, as RFC 6266 writes it
 from pathlib import Path  # paths
 
-from .workspace import read_json, sha256, today, tmp_name, write_json  # files and their hashes
+from .workspace import read_json, retried, sha256, today, tmp_name, write_json  # files and their hashes
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -170,7 +170,7 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
         dest = d / file  # where it is kept
         tmp = tmp_name(dest)  # beside it, unique to this writer
         tmp.write_bytes(data)  # the whole file
-        os.replace(tmp, dest)  # in place at once: a crash never leaves half a file under the name
+        retried(os.replace, tmp, dest)  # in place at once: a crash never leaves half a file under the name
         if sha256(dest) != digest:  # read back: what is on disk is what came in
             dest.unlink(missing_ok=True)  # never listed half kept
             raise ValueError("not_kept")

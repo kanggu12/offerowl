@@ -79,7 +79,9 @@ done
 
 # The command. PYTHONDONTWRITEBYTECODE keeps .pyc files out of the repository: a file restored by git within the same
 # second and byte size would make Python load the stale .pyc. The container name carries the PID, so concurrent runs
-# never collide and `docker ps` shows whose it is.
+# never collide and `docker ps` shows whose it is. It runs as the person's own user, so the files it writes are theirs;
+# the image lists only user 1000 (node), and LibreOffice finds no home for any other (a Mac's 501, a CI runner's 1001)
+# and stops with "User installation could not be completed": UserInstallation gives it a profile folder in /tmp.
 CMD=(docker run --rm
     --name "offerowl-render-$$"
     --network "$NET"
@@ -89,6 +91,7 @@ CMD=(docker run --rm
     -w /work
     -u "$(id -u):$(id -g)"
     -e HOME=/tmp
+    -e UserInstallation=file:///tmp/offerowl-lo
     -e PYTHONDONTWRITEBYTECODE=1
     ${PASS[@]+"${PASS[@]}"}
     "$IMAGE" "$@")

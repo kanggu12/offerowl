@@ -4,6 +4,7 @@ run.
 Run: python3 -m unittest discover -s tests/cli -v
 """
 import hashlib  # the image tag is the md5 of the Dockerfile
+import os  # a folder any user may write
 import pathlib  # paths
 import re  # tag format
 import shutil  # is docker installed
@@ -117,6 +118,32 @@ class RunShTest(unittest.TestCase):
         if shutil.which("shellcheck"):  # installed on the CI runner; optional on a developer machine
             r = subprocess.run(["shellcheck", str(RUN_SH)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout)
+
+
+def render_image() -> str:
+    """The render container's image as run.sh names it, or "" when Docker or the image is not here."""
+    if not shutil.which("docker"):
+        return ""
+    tag = hashlib.md5(RUN_SH.with_name("Dockerfile").read_bytes()).hexdigest()[:12]  # run.sh's rule
+    r = subprocess.run(["docker", "image", "inspect", f"offerowl-render:{tag}"], capture_output=True)
+    return f"offerowl-render:{tag}" if r.returncode == 0 else ""
+
+
+@unittest.skipUnless(render_image(), "the render container's image is not built here (render/run.sh builds it)")
+class ContainerUserTest(unittest.TestCase):
+    """The container runs as the person's own user id. The image lists only 1000 (node) in /etc/passwd: for any other id (a
+    Mac's 501, a CI runner's 1001) LibreOffice finds no home and stopped every resume and cover letter at its PDF."""
+
+    def test_libreoffice_starts_for_a_user_the_image_does_not_know(self):
+        cmd = words(dry_run())  # the docker command run.sh runs
+        env = [x for e in (cmd[i + 1] for i, w in enumerate(cmd[:-1]) if w == "-e") for x in ("-e", e)]  # the settings it hands over
+        with tempfile.TemporaryDirectory() as d:  # a folder the made-up user may write
+            os.chmod(d, 0o777)
+            (pathlib.Path(d) / "a.txt").write_text("hello", encoding="utf-8")  # a document to convert
+            r = subprocess.run(["docker", "run", "--rm", "--network", "none", "-u", "4242:4242", *env, "-v", f"{d}:/w", "-w", "/w",
+                                render_image(), "soffice", "--headless", "--convert-to", "pdf", "--outdir", "/w", "/w/a.txt"],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+            self.assertTrue((pathlib.Path(d) / "a.pdf").is_file(), r.stdout + r.stderr)  # LibreOffice started and printed it
 
 
 if __name__ == "__main__":
