@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-08
+
 ### Added
 
 - **The interview deck:** one printable deck per application on 16:9 pages, from the kit's question map and scripts. The
@@ -158,7 +160,8 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/kanggu12/offerowl/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/kanggu12/offerowl/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/kanggu12/offerowl/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kanggu12/offerowl/releases/tag/v0.1.0
