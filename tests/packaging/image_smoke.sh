@@ -40,9 +40,11 @@ check() {   # check <name> <command...>: the command's success is the check
   if "$@" > /dev/null 2>&1; then echo "  ok $name"; PASS=$((PASS + 1)); else echo "  FAIL $name"; FAIL=$((FAIL + 1)); fi
 }
 dx() { docker exec "$NAME" "$@"; }
+CPUS="$(docker info --format '{{.NCPU}}' 2>/dev/null || echo 1)"   # the cap compose.yaml gives, never more than Docker has
+CPUS="$(awk -v have="$CPUS" 'BEGIN { print (have + 0 >= 6 || have + 0 <= 0) ? 6 : have }')"
 start() {   # the flags compose.yaml gives the container, with a test port and this run's volumes
   docker run -d --name "$NAME" --read-only --tmpfs /tmp:size=1g,mode=1777 --cap-drop ALL --security-opt no-new-privileges:true \
-    --pids-limit 512 --memory 4g --cpus 6 -e "OFFEROWL_PANEL_PORT=$PORT" -e OFFEROWL_LLM=openai-compat \
+    --pids-limit 512 --memory 4g --cpus "$CPUS" -e "OFFEROWL_PANEL_PORT=$PORT" -e OFFEROWL_LLM=openai-compat \
     -e OFFEROWL_LLM_URL=http://models.example.invalid:11434 -e OFFEROWL_LLM_MODEL=smoke-model \
     -p "127.0.0.1:$PORT:$PORT" -v "$NAME-data:/data" -v "$NAME-out:/work/output" "$IMAGE" > /dev/null
 }

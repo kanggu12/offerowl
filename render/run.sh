@@ -60,6 +60,10 @@ fi
 # would be too few. Change the caps with OFFEROWL_CPUS and OFFEROWL_MEM.
 CPUS="$(setting CPUS)"
 CPUS="${CPUS:-6}"
+# never more than Docker has: it refuses the run outright on a PC (or a Docker VM) with fewer CPUs than the cap
+HAVE="$(docker info --format '{{.NCPU}}' 2>/dev/null || true)"
+HAVE="${HAVE:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
+CPUS="$(awk -v want="$CPUS" -v have="$HAVE" 'BEGIN { print (want + 0 > have + 0 && have + 0 > 0) ? have : want }')"
 MEM="$(setting MEM)"
 MEM="${MEM:-4g}"
 

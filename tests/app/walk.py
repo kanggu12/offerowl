@@ -209,7 +209,7 @@ def main() -> int:  # 0 only when nothing was found
     (data / "settings.json").write_text(json.dumps({"backend": "none"}), encoding="utf-8")  # the agent off: the first run with backend none
     # the panel as its own process, on a free port
     srv = subprocess.Popen([sys.executable, str(ROOT / "apps" / "panel" / "server.py"), "--port", "0", "--data", str(data)],
-                           env=env, stdout=subprocess.PIPE, text=True)  # its first printed line is the address
+                           env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8")  # its first printed line is the address
     base = srv.stdout.readline().strip()  # its address
     started = time.time()  # for the report's seconds
     errors, first_run = [], None  # script errors; the first run's seconds

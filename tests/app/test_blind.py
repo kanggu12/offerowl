@@ -119,12 +119,12 @@ class TableTests(Person):
             f.write_text(json.dumps(table), encoding="utf-8")
             text = "Alphapay and Betacommerce ran 128 GPUs at gildong@example.com, 1.5 MW, 오메가 랩스 and ACME, xxx, Gamma Labs."
             js = subprocess.run(["node", "-e", "const B = require(process.argv[1]); process.stdout.write(JSON.stringify(B.segments(process.argv[2])))",
-                                 str(ROOT / "src" / "blind.js"), text], capture_output=True, text=True, timeout=60,
+                                 str(ROOT / "src" / "blind.js"), text], capture_output=True, text=True, encoding="utf-8", timeout=60,
                                 env={**os.environ, "OFFEROWL_BLIND": "1", "OFFEROWL_BLIND_TABLE": str(f)})
             self.assertEqual(0, js.returncode, js.stderr)
             self.assertEqual([list(x) for x in B.segments(text, table)], json.loads(js.stdout))  # the same pieces, covered alike
             empty = subprocess.run(["node", "-e", "const B = require(process.argv[1]); process.stdout.write(String(B.hit('anything')))",
-                                    str(ROOT / "src" / "blind.js")], capture_output=True, text=True, timeout=60, env={**os.environ, "OFFEROWL_BLIND": "1"})
+                                    str(ROOT / "src" / "blind.js")], capture_output=True, text=True, encoding="utf-8", timeout=60, env={**os.environ, "OFFEROWL_BLIND": "1"})
             self.assertEqual("false", empty.stdout)  # the shipped table covers nothing (an empty expression once matched every run)
 
     def test_a_name_joined_by_a_no_break_space_is_covered(self):
@@ -136,7 +136,7 @@ class TableTests(Person):
             f = pathlib.Path(d) / "t.json"
             f.write_text(json.dumps(table), encoding="utf-8")
             js = subprocess.run(["node", "-e", "const B = require(process.argv[1]); process.stdout.write(JSON.stringify(B.segments(process.argv[2])))",
-                                 str(ROOT / "src" / "blind.js"), text], capture_output=True, text=True, timeout=60,
+                                 str(ROOT / "src" / "blind.js"), text], capture_output=True, text=True, encoding="utf-8", timeout=60,
                                 env={**os.environ, "OFFEROWL_BLIND": "1", "OFFEROWL_BLIND_TABLE": str(f)})
         self.assertEqual(0, js.returncode, js.stderr)
         pieces = json.loads(js.stdout)

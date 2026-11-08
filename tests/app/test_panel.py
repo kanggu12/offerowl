@@ -363,8 +363,10 @@ class TestStandin(PanelCase):
         self.post("/api/v1/jobs/analyze", {"job": jid})  # asked for
         st = self.wait_task(f"analyze:{jid}")  # the stand-in matched it
         plan = next(j for j in st["jobs"] if j["id"] == jid)["plan"]  # the analysis the page shows
+        log = (self.tmp / "data" / "logs" / "panel.log")  # why the agent stopped, when it did: shown with a failure
+        why = log.read_text(encoding="utf-8", errors="replace")[-1500:] if log.is_file() else ""
+        self.assertEqual("agent", plan["by"], f"{st['tasks'].get(f'analyze:{jid}')}\n{why}")  # made by the agent this time
         self.assertEqual(["Platform", "Data", "Observability"], plan["skillsFocus"])  # the groups the posting names
-        self.assertEqual("agent", plan["by"])  # made by the agent this time
         sid = next(k for k in model["sentences"] if k.startswith("roles.") and ".summary.s" in k and model["sentences"][k]["evidence"][0].get("file") == "sample_ko.json")  # an example sentence
         r = self.post("/api/v1/sentences/regenerate", {"sid": sid})  # new words from its evidence
         st = self.wait_task(r["task"])  # the stand-in answered
@@ -461,7 +463,7 @@ class TestClientAndSchemas(unittest.TestCase):
             posting = (ROOT / "tests" / "app" / "fixtures" / "posting_ko.md").read_text(encoding="utf-8")  # a fictional posting
             env = {**os.environ, "OFFEROWL_PANEL_BACKEND": "none", "PYTHONDONTWRITEBYTECODE": "1"}  # no agent
             r = subprocess.run([sys.executable, "-m", "apps.api", "post", "/api/v1/jobs", json.dumps({"posting": posting}), "--data", d],
-                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)  # one write, then the process ends
+                               cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=300)  # one write, then the process ends
             self.assertEqual(0, r.returncode, r.stderr)
             out = json.loads(r.stdout)  # the answer with the tasks it started
             self.assertIn("done", out["tasks"].values())  # the posting's analysis ended before the command did

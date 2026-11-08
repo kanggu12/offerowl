@@ -672,7 +672,7 @@ class Deliver(unittest.TestCase):
         st = self.c.get("/api/v1/state")
         self.assertEqual((["mine"], "mine"), (st["styles"], st["settings"]["style"]))  # listed and chosen
         spec = self.c.api.tasks.style_spec()  # what every draft and check is given
-        self.assertTrue(spec.endswith("style/mine.json"), spec)
+        self.assertTrue(pathlib.Path(spec).as_posix().endswith("style/mine.json"), spec)  # the path as this system writes it
         import draft  # src/draft.py: the pack as the drafting step reads it
         self.assertEqual("—", draft.style_pack(spec)["banned_chars"])
         self.c.post("/api/v1/settings", {"style": "default"})
@@ -916,7 +916,7 @@ class Ledger(unittest.TestCase):
         self.addCleanup(shutil.rmtree, f.parent, True)
         f.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
         js = "const L=require(process.argv[1]); const p=L.load(process.argv[2], 'ko'); console.log(JSON.stringify(p.sections[0].blocks||null))"
-        out = subprocess.run(["node", "-e", js, str(ROOT / "src" / "profile_loader.js"), str(f)], capture_output=True, text=True)
+        out = subprocess.run(["node", "-e", js, str(ROOT / "src" / "profile_loader.js"), str(f)], capture_output=True, text=True, encoding="utf-8")
         self.assertIn("우수상", out.stdout, out.stderr[-500:])  # the table is read, not hidden by the empty list
 
 
@@ -954,7 +954,7 @@ class OwnResumeText(unittest.TestCase):
         f.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
         js = ("const L=require(process.argv[1]); for (const g of ['ko','en']) { const p=L.load(process.argv[2], g); "
               "console.log(g, p.roles[0].projects.map(x=>x.title).join('|'), p.skills.map(x=>x.category).join('|'), p.sections.map(x=>x.title).join('|')); }")
-        out = subprocess.run(["node", "-e", js, str(ROOT / "src" / "profile_loader.js"), str(f)], capture_output=True, text=True).stdout
+        out = subprocess.run(["node", "-e", js, str(ROOT / "src" / "profile_loader.js"), str(f)], capture_output=True, text=True, encoding="utf-8").stdout
         self.assertIn("ko 한국어 항목 Languages 기타", out)
         self.assertIn("en English item Data Other", out)
         import resume  # src/resume.py: a profile outside the repository is staged with its logo files

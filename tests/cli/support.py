@@ -25,5 +25,5 @@ def run_launcher(*args: str, env: dict | None = None, cwd: pathlib.Path | None =
                  root: pathlib.Path | None = None) -> subprocess.CompletedProcess:
     """Run `offerowl <args>` as a separate process. `root` lets a test point at a copy of the repository (a few files)"""
     launcher = (root or ROOT) / "offerowl"
-    return subprocess.run([sys.executable, str(launcher), *args], capture_output=True, text=True,
+    return subprocess.run([sys.executable, str(launcher), *args], capture_output=True, text=True, encoding="utf-8",  # the launcher prints UTF-8
                           env=env if env is not None else clean_env(), cwd=cwd, timeout=120)

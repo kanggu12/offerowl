@@ -16,10 +16,20 @@ from support import ROOT, clean_env
 RUN_SH = ROOT / "render" / "run.sh"
 
 
-def dry_run(*extra_args: str, **env: str) -> subprocess.CompletedProcess:
-    """run.sh with OFFEROWL_DRY_RUN=1: prints the docker command, one word per line, and needs no Docker"""
-    return subprocess.run(["bash", str(RUN_SH), *(extra_args or ("true",))], capture_output=True, text=True,
-                          env=clean_env(OFFEROWL_DRY_RUN="1", **env), timeout=60)
+DOCKER_CPUS = "32"  # the CPUs the made-up docker below says it has, unless a test says otherwise
+
+
+def dry_run(*extra_args: str, docker_cpus: str = DOCKER_CPUS, **env: str) -> subprocess.CompletedProcess:
+    """run.sh with OFFEROWL_DRY_RUN=1: prints the docker command, one word per line. The only docker it asks is a made-up one
+    that answers `docker info` with `docker_cpus` CPUs, so the caps do not depend on this PC"""
+    with tempfile.TemporaryDirectory() as bin_:
+        fake = pathlib.Path(bin_) / "docker"
+        fake.write_text(f'#!/bin/sh\nif [ "$1" = info ]; then echo {docker_cpus}; fi\nexit 0\n', encoding="utf-8")
+        fake.chmod(0o755)
+        base = clean_env(OFFEROWL_DRY_RUN="1", **env)
+        base["PATH"] = bin_ + ":" + base.get("PATH", "")
+        return subprocess.run(["bash", str(RUN_SH), *(extra_args or ("true",))], capture_output=True, text=True, encoding="utf-8",
+                              env=base, timeout=60)
 
 
 def words(r: subprocess.CompletedProcess) -> list:
@@ -76,6 +86,12 @@ class RunShTest(unittest.TestCase):
     def test_the_caps(self):
         cmd = words(dry_run(OFFEROWL_CPUS="8", OFFEROWL_MEM="2g"))
         self.assertEqual((after(cmd, "--cpus"), after(cmd, "--memory")), ("8", "2g"))
+
+    def test_the_cpu_cap_is_never_more_than_docker_has(self):
+        # Docker refuses a cap above its CPUs: a four-CPU PC (or a CI runner) would get no container at all
+        self.assertEqual(after(words(dry_run(docker_cpus="4")), "--cpus"), "4")  # the default of six, lowered
+        self.assertEqual(after(words(dry_run(docker_cpus="4", OFFEROWL_CPUS="8")), "--cpus"), "4")  # a setting above it too
+        self.assertEqual(after(words(dry_run(docker_cpus="4", OFFEROWL_CPUS="2.5")), "--cpus"), "2.5")  # one below it stays
 
     def test_scripts_in_the_container_see_a_setting(self):
         cmd = words(dry_run(OFFEROWL_THEME="mono", OFFEROWL_THEME_FILE="/work/themes.json"))

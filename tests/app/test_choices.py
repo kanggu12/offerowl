@@ -844,10 +844,10 @@ class DesktopDataFolderTests(unittest.TestCase):
             self.assertEqual(pathlib.Path.home() / "Desktop", tasksmod.desktop_dir())  # where the PDFs land
             with mock.patch.object(tasksmod.subprocess, "Popen") as popen:  # nothing is opened here
                 tasksmod.open_in_files(pathlib.Path("/tmp/x"))  # the server's 'show in folder'
-            self.assertEqual(["open", "/tmp/x"], popen.call_args[0][0])  # Finder
+            self.assertEqual(["open", str(pathlib.Path("/tmp/x"))], popen.call_args[0][0])  # Finder, given the path as this system writes it
             with mock.patch.object(app.subprocess, "Popen") as popen:
                 app.open_folder(pathlib.Path("/tmp/x"))  # the menu bar icon's data folder item
-            self.assertEqual(["open", "/tmp/x"], popen.call_args[0][0])  # Finder too
+            self.assertEqual(["open", str(pathlib.Path("/tmp/x"))], popen.call_args[0][0])  # Finder, given the path as this system writes it too
 
     def test_quitting_stops_the_server_and_what_it_started(self):
         """A one-file build's server is a launcher with the server under it: quitting must stop both, so no orphan holds the port."""
@@ -863,10 +863,10 @@ class DesktopDataFolderTests(unittest.TestCase):
             child = app.Child("server", ["sh", "-c", script], dict(os.environ), app.CappedLog(pathlib.Path(tmp) / "c.log"))
             child.start()  # in a session of its own, as the app starts it
             for _ in range(50):  # the inner process has written its pid
-                if pidfile.is_file() and pidfile.read_text().strip():
+                if pidfile.is_file() and pidfile.read_text(encoding="utf-8").strip():
                     break
                 time.sleep(0.1)
-            inner = int(pidfile.read_text().strip())  # the server under the launcher
+            inner = int(pidfile.read_text(encoding="utf-8").strip())  # the server under the launcher
             child.stop(timeout=1)  # what quitting does
             time.sleep(0.3)  # the signal lands
             with self.assertRaises(ProcessLookupError):  # gone too, not orphaned

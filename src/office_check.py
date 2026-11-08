@@ -132,7 +132,7 @@ def _temp() -> tuple[str, pathlib.Path]:
         else:  # WSL: Windows names it, wslpath turns it into a path here
             win = _ps("[IO.Path]::GetTempPath()").strip().splitlines()[-1:] or [""]  # the last line: a profile may print a greeting first
             win = win[0].strip()
-            here = subprocess.run(["wslpath", "-u", win], capture_output=True, text=True, timeout=10).stdout.strip() if re.match(r"^[A-Za-z]:\\", win) else ""
+            here = subprocess.run(["wslpath", "-u", win], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10).stdout.strip() if re.match(r"^[A-Za-z]:\\", win) else ""
             if not here or not pathlib.Path(here).is_dir():  # Windows did not answer
                 raise OfficeFailed("Windows' temporary folder could not be found")
             _TEMP.append((win.rstrip("\\"), pathlib.Path(here)))

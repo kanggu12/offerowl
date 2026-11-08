@@ -119,8 +119,17 @@ def cmd_cue(a):  # the cue subcommand
     return cue.main(job, ids=a.ids, sections=a.sec, roles=a.roles, out=a.out, pdf=a.pdf)  # a file to print, and a PDF when asked
 
 
+def utf8_stdio() -> None:
+    """Print UTF-8 whatever the console's code page: the kit's lines hold Korean, which a Windows pipe or a redirected file in
+    cp1252 would refuse at the first Hangul letter."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # a text stream of this Python, not a test's replacement
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv=None):  # the entry point, also called by the tests
     """Parse the command line and run one command; returns the exit code."""
+    utf8_stdio()  # the questions, the scenes and the messages are Korean
     ap = argparse.ArgumentParser(prog="offerowl interview", description="Offerowl interview kit")  # the top-level parser; prog matches how the launcher names it
     sub = ap.add_subparsers(dest="cmd", required=True)  # one subparser per command; required, so a bare call shows usage
 

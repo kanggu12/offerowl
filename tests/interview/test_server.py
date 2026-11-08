@@ -1,4 +1,5 @@
 """The search view's server on a free port: the page, its strings, the health check, the Host guard, the optional model."""
+import importlib.util  # is numpy there
 import json  # API answers
 import os  # the language setting
 import shutil  # clean up
@@ -66,6 +67,7 @@ class ServerTest(unittest.TestCase):  # the server over real HTTP on localhost
         self.assertEqual(self.get(base + "/fonts/PretendardVariable.woff2")[0], 200)  # a bundled font is served
         self.assertEqual(self.get(base + "/fonts/../server.py")[0], 404)  # a path that climbs out of the fonts folder is not
 
+    @unittest.skipIf(importlib.util.find_spec("numpy") is None, "numpy is not installed: the optional model path needs it")
     def test_optional_model_path_with_a_stand_in(self):
         """With a stand-in embedder the switch shows, /api/dense answers after switch-on, and is 503 when off."""
         def embed(text):  # a bag of letters: enough to rank "kafka" questions first

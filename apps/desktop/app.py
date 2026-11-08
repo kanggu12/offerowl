@@ -399,7 +399,7 @@ def only_one(data: Path):  # two copies would fight over the port and the data
     """The lock that makes this the one copy of the app running on this PC: an open file the system releases when the
     process ends, however it ends. None when another copy holds it."""
     data.mkdir(parents=True, exist_ok=True)  # the first run has no data folder yet
-    f = open(data / "app.lock", "a+")  # a+ creates the file and never empties it
+    f = open(data / "app.lock", "a+", encoding="utf-8")  # a+ creates the file and never empties it
     try:  # a lock held elsewhere raises OSError
         if sys.platform == "win32":  # Windows has no flock
             import msvcrt  # Windows only, so imported here

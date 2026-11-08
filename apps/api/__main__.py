@@ -26,7 +26,16 @@ if __package__ in (None, ""):  # started as a file: make the relative imports wo
 from .client import Client  # noqa: E402  the API in this process
 
 
+def utf8_stdio() -> None:
+    """Print UTF-8 whatever the console's code page: Korean names, paths and messages go through a Windows console, a pipe or a
+    file redirected in cp1252, where the system's default encoding would stop the command at the first Hangul letter."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):  # a text stream of this Python, not a test's replacement
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list | None = None) -> int:
+    utf8_stdio()  # the answers hold Korean
     ap = argparse.ArgumentParser(prog="offerowl api", description="Offerowl's API: serve it, or call one endpoint.")  # named as a launcher would call it
     ap.add_argument("cmd", choices=("serve", "get", "post", "add-file"), help="serve the API, read, write, or add a file from disk")  # what to do
     ap.add_argument("arg", nargs="?", default="", help="get and post: the path (/api/v1/...); add-file: the file")  # the path or the file

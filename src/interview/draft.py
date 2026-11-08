@@ -20,11 +20,23 @@ import concurrent.futures  # several scenes at a time
 import json  # the depth of each kind
 import pathlib  # paths
 import re  # ids
+import sys  # the console's encoding, for the summary line
 import tempfile  # one scene at a time for the check
 import threading  # the scenes finish in any order
 
 from interview import check, corpus, i18n  # the checker, items, messages
 from interview import plan as planmod  # the question map
+
+
+def say(text: str) -> None:
+    """A line for the person running it. The panel calls main() in its own process, so a line in Korean printed through a
+    console or a pipe in another code page (cp1252 on Windows) is printed with the odd letters replaced: it never stops the
+    drafting it reports."""
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        enc = getattr(sys.stdout, "encoding", None) or "ascii"
+        print(text.encode(enc, "replace").decode(enc))
 from interview.evidence import Evidence  # what each scene may say
 from interview.job import read_json  # files
 
@@ -194,7 +206,7 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
     if limit:  # --limit keeps only the first few
         chosen = chosen[:limit]
     if not chosen:  # nothing to draft
-        print(i18n.t("draft_nothing"))  # say so
+        say(i18n.t("draft_nothing"))  # say so
         return 0  # not an error
     ask = ask or model_ask(backend)  # the model, or a stand-in from a test
     pack = check.style_pack(job)  # the wording rules go into the prompt
@@ -285,7 +297,7 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
     rejected = [(results[sid][0], results[sid][1]) for _, _, sid in planned if sid in results and results[sid][1]]  # [(md, reasons)]
     for _, _, sid in planned:  # the rejected ones in writing order
         if sid in results and results[sid][1]:  # it failed the check
-            print(i18n.t("draft_reject", id=sid, why="; ".join(results[sid][1])))  # one line per rejected scene
+            say(i18n.t("draft_reject", id=sid, why="; ".join(results[sid][1])))  # one line per rejected scene
     written = sum(1 for _, _, sid in planned if sid in results and not results[sid][1])  # scenes that passed
     problems = 0  # the final check of the written file
     if written:  # a drafts file only when something passed
@@ -296,7 +308,7 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
         # each rejected scene with its reasons in an HTML comment above it
         rpath.write_text("# rejected drafts\n\n" + "\n".join(f"<!-- {'; '.join(r)} -->\n{md}" for md, r in rejected), encoding="utf-8")
     if why_stopped:  # the model stopped part way
-        print(i18n.t("draft_stopped", why=why_stopped[0]))  # say why
+        say(i18n.t("draft_stopped", why=why_stopped[0]))  # say why
     # the summary: scenes written and where, rejected entries, and problems in the final check
-    print(i18n.t("draft_summary", written=written, out=path if written else dd, skipped=len(rejected), problems=problems))
+    say(i18n.t("draft_summary", written=written, out=path if written else dd, skipped=len(rejected), problems=problems))
     return 1 if why_stopped else 0  # a stopped model is a failure for scripts

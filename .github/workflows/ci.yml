@@ -41,6 +41,8 @@ jobs:
           node-version: 22  # the same major version as the render image, so `node --check` reads the code the way the image does
       - name: Install the lint tool, and the PDF reader the tests compare with poppler
         run: python3 -m pip install flake8 pypdfium2==5.14.0
+      - name: The typesetting libraries, which the panel's tests draw the deck and its figures with
+        run: npm ci
       - name: Syntax and lint (Python, JSON, JavaScript, shell)
         # --require-tools: a tool that is missing on the runner fails the step instead of being skipped.
         run: python3 tests/cli/lint.py --require-tools

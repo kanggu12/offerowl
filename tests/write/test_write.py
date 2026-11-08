@@ -230,7 +230,7 @@ class LoaderTests(unittest.TestCase):  # the drafted profile through the profile
             f = pathlib.Path(tmp) / "draft.json"  # the drafted profile as a file
             f.write_text(json.dumps(new, ensure_ascii=False), encoding="utf-8")  # as the renderer would read it
             for lang in ("ko", "en"):  # both editions
-                out = subprocess.run(["node", str(ROOT / "src" / "profile_loader.js"), str(f), lang], capture_output=True, text=True, timeout=60)  # the loader's command line
+                out = subprocess.run(["node", str(ROOT / "src" / "profile_loader.js"), str(f), lang], capture_output=True, text=True, encoding="utf-8", timeout=60)  # the loader's command line
                 self.assertEqual(out.returncode, 0, out.stderr)  # it read the profile
                 p = json.loads(out.stdout)  # the normalized profile
                 self.assertTrue(p["summary"]["headline"])  # a string in that language

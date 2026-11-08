@@ -89,7 +89,7 @@ def windows_desktop() -> Path | None:
                            capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
         lines = [x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()]  # its lines, a profile's greeting aside
         if r.returncode == 0 and lines and re.match(r"^[A-Za-z]:\\", lines[-1]):  # a drive path, as Windows writes it
-            u = subprocess.run(["wslpath", "-u", lines[-1]], capture_output=True, text=True, timeout=5)  # the same folder from WSL
+            u = subprocess.run(["wslpath", "-u", lines[-1]], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)  # the same folder from WSL (a Korean user name too)
             if u.returncode == 0 and u.stdout.strip() and Path(u.stdout.strip()).is_dir():  # there
                 found = Path(u.stdout.strip())
     except (OSError, subprocess.SubprocessError):  # no interop, or it hung
@@ -138,7 +138,7 @@ def open_in_files(path: Path) -> bool:
         elif sys.platform == "darwin":  # Finder
             subprocess.Popen(["open", str(path)])  # Finder
         elif in_wsl() and shutil.which("explorer.exe"):  # WSL: Windows' own Explorer, given the folder's Windows path
-            win = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, timeout=5).stdout.strip()  # C:\... or \\wsl.localhost\...
+            win = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5).stdout.strip()  # C:\... or \\wsl.localhost\...
             if not win:  # wslpath did not answer
                 return False
             subprocess.Popen(["explorer.exe", win], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

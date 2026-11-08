@@ -20,7 +20,7 @@ MODEL_TAG = "bge-m3-int8"  # part of every cache key, so a model change never re
 def rss_mb():
     """This process's resident memory in MB, for the page's status tooltip."""
     try:
-        for line in pathlib.Path("/proc/self/status").read_text().splitlines():  # Linux exposes it here
+        for line in pathlib.Path("/proc/self/status").read_text(encoding="utf-8").splitlines():  # Linux exposes it here
             if line.startswith("VmRSS:"):  # "VmRSS:   123456 kB"
                 return int(line.split()[1]) // 1024  # kB to MB
     except OSError:  # not on Linux: no number

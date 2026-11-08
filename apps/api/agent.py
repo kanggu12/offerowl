@@ -118,7 +118,7 @@ class AgentCard:
         self.lock = threading.Lock()  # one refresh at a time
         self.cache: dict = {"checking": True}  # shown until the first check ends
         self.at = 0.0  # when the sign-in state was read
-        self.asked = 0.0  # when the settings last changed what the card must look at (look_again)
+        self.asked = 0  # how many times the settings changed what the card must look at (look_again): a count, since two clock readings may be equal
         self.login_proc: subprocess.Popen | None = None  # a sign-in started from the panel
 
     def chosen(self, st: dict | None = None) -> str:
@@ -142,17 +142,18 @@ class AgentCard:
         with self.lock:  # one refresh at a time
             now = time.time()  # one clock for both ages below
             if force or now - self.at > STATUS_EVERY or self.cache.get("checking"):  # only when the last look is old
+                asked = self.asked  # the changes this look can see
                 s = self.settings_fn()  # settings
                 st = {"claude": claude_status(), "codex": codex_status(),  # every option, so the menu knows what this PC has
                       "local": local_status(s.get("llm_url", ""), s.get("llm_model", ""))}  # every option
                 # kept; a change of settings made while this look ran (look_again) is not overwritten: it is looked at next
-                self.cache, self.at = st, (now if self.asked <= now else 0.0)
+                self.cache, self.at = st, (now if self.asked == asked else 0.0)
             return self.card()
 
     def look_again(self) -> None:
         """The settings changed what the card shows (the backend, a local server's address or model): the next state looks
         again, even when a look already running read the settings before the change."""
-        self.asked, self.at = time.time(), 0.0  # asked now; a look that started earlier leaves it due
+        self.asked, self.at = self.asked + 1, 0.0  # one more change; a look that started before it leaves the card due
 
     def card(self) -> dict:
         """What the panel draws: the backend, its state and the account. It never waits for a CLI: when the last look is old, or a

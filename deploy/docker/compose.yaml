@@ -77,9 +77,10 @@ services:
       - no-new-privileges:true
     pids_limit: 512
 
-    # Typesetting is the heavy part: the caps are those of render/run.sh (OFFEROWL_CPUS, OFFEROWL_MEM).
+    # Typesetting is the heavy part: the caps of render/run.sh (OFFEROWL_CPUS, OFFEROWL_MEM). Docker refuses a CPU cap above
+    # the CPUs it has, and compose cannot count them, so the default is the four most PCs and runners have.
     mem_limit: ${OFFEROWL_MEM:-4g}
-    cpus: ${OFFEROWL_CPUS:-6}
+    cpus: ${OFFEROWL_CPUS:-4}
 
     restart: "no"
     logging:

@@ -39,7 +39,7 @@ class PanelKeys(unittest.TestCase):
         for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_LLM"):
             env.pop(k, None)
         cls.srv = subprocess.Popen([sys.executable, str(ROOT / "apps" / "panel" / "server.py"), "--port", "0", "--data", str(data)],
-                                   env=env, stdout=subprocess.PIPE, text=True)  # its first line is the address
+                                   env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8")  # its first line is the address
         base = cls.srv.stdout.readline().strip()
         cls.pw = sync_playwright().start()
         try:

@@ -110,6 +110,9 @@ def serve(port: int = PORT, host: str = "127.0.0.1", data: Path | None = None, w
 
 
 def main(argv: list | None = None) -> int:  # the command line; argv lets a caller pass its own
+    for stream in (sys.stdout, sys.stderr):  # what the engine's steps print holds Korean names and paths: UTF-8 whatever the console
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(prog="offerowl panel", description="Open Offerowl's local web panel.")  # named as the launcher calls it
     # the environment may set the port too, for a launcher or a container
     ap.add_argument("--port", type=int, default=int(os.environ.get("OFFEROWL_PANEL_PORT") or PORT), help=f"port on 127.0.0.1 (default {PORT})")

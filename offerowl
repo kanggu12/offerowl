@@ -11,6 +11,7 @@ cover, interview, panel, api and doctor are separate programs: this launcher run
 On Windows start it with `python offerowl`.
 """
 import difflib  # "did you mean" for a mistyped command
+import os  # the encoding the scripts it starts print in
 import pathlib  # paths
 import runpy  # run a separate program inside this process, as if it had been started directly
 import sys  # arguments and the module search path
@@ -162,6 +163,10 @@ def open_panel(rest: list) -> int:
 
 
 def main(argv: list | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # Korean messages and paths print through any console or redirection, in UTF-8
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")  # and the scripts it starts print the same way
     args = list(sys.argv[1:] if argv is None else argv)  # tests pass their own list
     if args[:1] == ["help"] and len(args) > 1:  # `offerowl help init` means `offerowl init --help`
         args = [args[1], "--help"]

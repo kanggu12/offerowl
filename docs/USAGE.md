@@ -131,7 +131,7 @@ Settings are environment variables.
 | `OFFEROWL_CODEX_OSS` | `ollama` or `lmstudio`: Codex talks to a local model | none |
 | `OFFEROWL_LANG` | Language of messages, `ko` or `en` | from the locale, else English |
 | `OFFEROWL_NET` | `1` opens the container's network (only `npm ci` needs it) | closed |
-| `OFFEROWL_CPUS` | CPU cap of the container | 6 |
+| `OFFEROWL_CPUS` | CPU cap of the container, never more than Docker has | 6 |
 | `OFFEROWL_MEM` | Memory cap of the container | 4g |
 | `OFFEROWL_ASSETS` | A folder of private assets (logos, screenshots) mounted read-only at `/offerowl-assets` | no mount |
 | `OFFEROWL_THEME` | Colour set for the scripts in the container | the script's own |

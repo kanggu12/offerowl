@@ -9,6 +9,11 @@ SRC = ROOT / "src"  # where the interview package and llm.py live
 if str(SRC) not in sys.path:  # import interview.* and llm the way cli.py does
     sys.path.insert(0, str(SRC))  # at the front, so this checkout wins over an installed copy
 
+# The tests call the commands' own main() and skip the entry point (cli.main), which makes the output UTF-8 before a command
+# prints its Korean lines; done here instead, so a run with its output redirected on Windows (cp1252) reads the same.
+from interview import cli as _cli  # noqa: E402  the path above is set
+_cli.utf8_stdio()
+
 EXAMPLE = ROOT / "examples" / "interview"  # the fictional workspace
 JOB = EXAMPLE / "jobs" / "gamma-platform"  # its one job
 

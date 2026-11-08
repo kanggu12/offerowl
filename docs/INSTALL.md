@@ -119,7 +119,7 @@ Settings come from your shell or from a `.env` file next to `deploy/docker/compo
 | `OFFEROWL_LANG` | `ko` or `en`, for the log messages | the locale |
 | `OFFEROWL_DATA` | a Docker volume name, or the absolute path of a folder | `offerowl-data` |
 | `OFFEROWL_UID`, `OFFEROWL_GID` | the user the container runs as; with a folder in `OFFEROWL_DATA`, `$(id -u)` and `$(id -g)` | 10001 |
-| `OFFEROWL_CPUS`, `OFFEROWL_MEM` | the container's caps | 6, `4g` |
+| `OFFEROWL_CPUS`, `OFFEROWL_MEM` | the container's caps (Docker refuses a CPU cap above the CPUs it has) | 4, `4g` |
 | `OFFEROWL_APP_IMAGE`, `OFFEROWL_APP_TAG` | the image to run | `offerowl-app`, `local` |
 | `TZ` | the time zone of dates and logs | UTC |
 

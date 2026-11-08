@@ -65,6 +65,7 @@ class BundleTest(unittest.TestCase):
         self.assertIsNone(BUILD.minimum_macos(site))  # nothing to say, so the key is left out
         self.assertNotIn("LSMinimumSystemVersion", plistlib.loads(self.zip.read("Offerowl.app/Contents/Info.plist")))
 
+    @unittest.skipIf(importlib.util.find_spec("PIL") is None, "Pillow is not installed: the build leaves the picture out, and says so")
     def test_the_icon_is_in_the_bundle(self):
         self.assertIn("Offerowl.app/Contents/Resources/offerowl.icns", self.zip.namelist())  # the file CFBundleIconFile names
 

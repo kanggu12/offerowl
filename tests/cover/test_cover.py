@@ -724,14 +724,14 @@ class CommandLineTests(unittest.TestCase):  # the command line entry points, run
             self.assertIn("16 sentences kept, 0 dropped", out)  # every sentence of the model's answer passed the fact check
             rc, out = self.run_cli("check", prof, f"{d}/cover.json", "--json", f"{d}/check.json")  # check the file that draft wrote, and save the result as JSON
             self.assertEqual(rc, 0, out)  # exit 0: every check that can run passed
-            self.assertTrue(json.loads(pathlib.Path(f"{d}/check.json").read_text())["ok"])  # the saved result agrees with the exit code
+            self.assertTrue(json.loads(pathlib.Path(f"{d}/check.json").read_text(encoding="utf-8"))["ok"])  # the saved result agrees with the exit code
 
     def test_draft_without_a_model_exits_with_2_and_writes_the_skeleton(self):  # draft without a model exits with 2 and still writes the skeleton
         with tempfile.TemporaryDirectory() as d, model({}):  # an empty table: the model is unavailable
             rc, out = self.run_cli("draft", str(ROOT / "examples" / "sample_ko.json"), str(EX / "plan_ko.json"), "-o", f"{d}/cover.json")  # the Korean example plan
             self.assertEqual(rc, 2)  # 2 is the code for "no model answered"
             self.assertIn("empty skeleton", out)  # the message says an empty skeleton was written
-            self.assertTrue(json.loads(pathlib.Path(f"{d}/cover.json").read_text())["why_empty"])  # and the file records why it is empty
+            self.assertTrue(json.loads(pathlib.Path(f"{d}/cover.json").read_text(encoding="utf-8"))["why_empty"])  # and the file records why it is empty
 
 
 class ExampleFileTests(unittest.TestCase):  # the files in examples/cover must stay consistent with the code
