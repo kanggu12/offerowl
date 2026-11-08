@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-08
+
 ### Changed
 
 - **The panel's colours:** the desk, the sheets, the cards and the words are neutral grays in both themes, where the light
@@ -16,8 +18,9 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ### Fixed
 
-- One answer of the panel's state could say a task had ended beside what was there before it ran, as an analysis "done"
-  with the old plan by words: the tasks are read first, and a task writes its files before it says it has ended.
+- Asking for a posting's analysis could show it done beside the old analysis by words until the next refresh, nearly
+  every time on a Mac, where one answer of the panel's state takes as long as the analysis: the answer read the plans
+  before the tasks. The tasks are read first now, and a task writes its files before it says it has ended.
 
 ## [0.1.0] - 2026-11-08
 
@@ -93,5 +96,6 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/kanggu12/offerowl/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/kanggu12/offerowl/releases/tag/v0.1.0
