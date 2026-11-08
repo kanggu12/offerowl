@@ -26,6 +26,9 @@ badge() {
   mv "$tmp" "$dir/$1.svg"
 }
 
+# the checks: what runs them, as a file like the rest. The live status badge of GitHub Actions answers only once the repository
+# is public (before that its address is a 404, a broken picture), so the README links this one to the workflow it names
+badge ci "CI-GitHub%20Actions-2088ff"
 badge release "release-v$version-ea7233"
 badge license "license-MIT-2a78d6"
 badge runs-on "runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-555"
