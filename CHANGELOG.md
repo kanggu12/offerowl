@@ -5,6 +5,20 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+### Changed
+
+- **The panel's colours:** the desk, the sheets, the cards and the words are neutral grays in both themes, where the light
+  theme was a cool blue and the dark one a navy night, so colour shows only where it means something: navy is the one main
+  key of a view and the focus ring; blue stays on this PC, orange goes to the AI agent, yellow is the evidence, red is
+  stopped by a check, green is ready or done. Make's chain is a card like the others, each step in its colour (your files
+  blue, the facts yellow, the sentences orange, the documents green), and the columns under it number theirs the same way.
+  The README's pictures and the guide's banner follow.
+
+### Fixed
+
+- One answer of the panel's state could say a task had ended beside what was there before it ran, as an analysis "done"
+  with the old plan by words: the tasks are read first, and a task writes its files before it says it has ended.
+
 ## [0.1.0] - 2026-11-08
 
 The first release. Offerowl reads your files, keeps the facts you confirm and, for each job, makes a resume, a 16:9 portfolio deck, a

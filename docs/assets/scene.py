@@ -72,6 +72,7 @@ def main(argv=None) -> int:
             page.click("#setup .setup-close")  # closed as most people close it
             page.wait_for_function("document.getElementById('setup').hidden")
             page.evaluate("document.activeElement.blur()")  # no ring on the key it went back to
+            page.mouse.move(VIEW[0] - 2, VIEW[1] - 2)  # the pointer off the views: left where the close key was, it hovered Make's chain
             if a.guide:  # Make before any run
                 for name, (w, h) in GUIDE.items():
                     for theme in ("light", "dark"):

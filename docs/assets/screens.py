@@ -9,8 +9,9 @@ screens-*.png  four views of the panel, two by two, each with a label and one li
                posting rated line by line against your evidence)
 banner.png     the guide's banner: the mark, the line the README opens with, and the panel's own band of numbers
 
-The parts are Offerowl's own: the mark's navy and amber, Pretendard, and the letter-spaced labels the resume's section
-titles carry (OVERVIEW). Nothing is drawn by hand: run it again after the panel changes.
+The parts are Offerowl's own: the mark, Pretendard, the letter-spaced labels the resume's section titles carry (OVERVIEW),
+neutral grays, and colour only where it means something, as in the panel (apps/panel/static/tokens.css): the chain's steps
+in the colours the Make view gives them. Nothing is drawn by hand: run it again after the panel changes.
 """
 import argparse  # the scene's folder
 import pathlib  # files
@@ -21,15 +22,18 @@ from PIL import Image  # the PNGs made smaller once written
 HERE = pathlib.Path(__file__).resolve().parent  # docs/assets
 ROOT = HERE.parent.parent  # the repository
 FONTS = ROOT / "fonts"  # Pretendard, as the documents use it
-NAVY, AMBER = "#1B2E4B", "#F2C744"  # the mark's two colours
+CHARCOAL = "#18181B"  # the banner's ground: a neutral near black, as the panel's dark theme
+# the chain's steps in the colours of the Make view's band (the panel's dark theme, on dark ground): your files stay on this PC
+# (blue), the facts are the evidence (yellow), the sentences are the agent's (orange), the documents are done (green)
+STEP_COLOURS = ("#A3C5FB", "#ECB22E", "#F5A262", "#5AD9A2")
 # each view: its picture's state in the scene's folder, its label, the line under it
 VIEWS = [("make_run", "MAKE", "Drop your files. The band follows them to your documents."),
          ("profile_facts", "PROFILE", "Every fact read from a file, kept with its words."),
          ("evidence_selected", "DOCUMENTS", "Click a sentence: the words of its source beside it."),
          ("jobs_fit", "APPLICATIONS", "A posting, line by line, against your evidence.")]
-# the page's colours on GitHub's light and dark pages
-THEME = {"light": {"label": NAVY, "text": "#3D4A5C", "line": "#D0D7DE"},
-         "dark": {"label": AMBER, "text": "#C9D1D9", "line": "#30363D"}}
+# the page's colours on GitHub's light and dark pages: neutral words, and each picture framed in the page's own border colour
+THEME = {"light": {"label": "#27272A", "text": "#52525B", "line": "#D0D7DE"},
+         "dark": {"label": "#F4F4F5", "text": "#D4D4D8", "line": "#30363D"}}
 FACES = "".join(f'@font-face{{font-family:Pretendard;font-weight:{w};src:url("{(FONTS / f).as_uri()}")}}'
                 for w, f in ((400, "Pretendard-Regular.ttf"), (600, "Pretendard-SemiBold.ttf"), (700, "Pretendard-Bold.ttf")))
 
@@ -67,25 +71,27 @@ SIZES = {"logo": 720, "tag": 50, "num": 66, "numw": 112, "name": 34, "line": 26,
 
 
 def banner_page(w: int, h: int) -> str:
-    """The mark and the opening line on navy, and the Make view's band as a chain of its four steps, in the panel's parts:
-    a large number, the step's name and its line, a chevron drawn between them (no arrow characters)."""
+    """The mark and the opening line on a neutral near black, and the Make view's band as a chain of its four steps, in the
+    panel's parts: a large number in its step's colour, the step's name and its line, a chevron drawn between them (no arrow
+    characters)."""
     z = SIZES  # its sizes
     mark = (HERE / "logo-dark.svg").read_text(encoding="utf-8")  # the lockup for dark ground
-    steps = "".join(f'<div class="step"><b>{n}</b><span><i>{name}</i><em>{line}</em></span></div>' for n, name, line in CHAIN)
+    steps = "".join(f'<div class="step" style="--c:{c}"><b>{n}</b><span><i>{name}</i><em>{line}</em></span></div>'
+                    for (n, name, line), c in zip(CHAIN, STEP_COLOURS))
     return (f"<!doctype html><html><head><meta charset='utf-8'><style>{FACES}"
-            f"html,body{{margin:0;width:{w}px;height:{h}px;overflow:hidden;background:{NAVY};font-family:Pretendard}}"
+            f"html,body{{margin:0;width:{w}px;height:{h}px;overflow:hidden;background:{CHARCOAL};font-family:Pretendard}}"
             f"body{{display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;padding:0 {z['pad']}px}}"
             f".left svg{{width:{z['logo']}px;height:auto;display:block}}"
             f"p{{margin:{round(z['tag'] * 0.9)}px 0 0;color:#FFFFFF;font-weight:600;font-size:{z['tag']}px;line-height:1.35}}"
-            f"p i{{font-style:normal;color:{AMBER}}}"
-            f".chain{{background:#16263E;border:2px solid #2A4A78;border-radius:{z['r']}px;padding:{z['py']}px {z['px']}px}}"
+            f"p i{{font-style:normal;color:{STEP_COLOURS[1]}}}"   # the evidence's yellow: every sentence cites its facts
+            f".chain{{background:#222226;border:2px solid #34343A;border-radius:{z['r']}px;padding:{z['py']}px {z['px']}px}}"
             f".step{{display:flex;align-items:baseline;position:relative;padding:{round(z['gap'] / 2)}px 0}}"
             f".step + .step{{margin-top:{z['gap']}px}}"
             f".step + .step::before{{content:'';position:absolute;left:{round(z['num'] * 0.3)}px;top:-{z['gap']}px;width:{round(z['num'] * 0.2)}px;"
-            f"height:{round(z['num'] * 0.2)}px;border-right:3px solid #5B7BA8;border-bottom:3px solid #5B7BA8;transform:rotate(45deg)}}"
-            f".step b{{flex:0 0 {z['numw']}px;font-size:{z['num']}px;font-weight:700;color:#FFFFFF;line-height:1;font-variant-numeric:tabular-nums}}"
+            f"height:{round(z['num'] * 0.2)}px;border-right:3px solid #63636E;border-bottom:3px solid #63636E;transform:rotate(45deg)}}"
+            f".step b{{flex:0 0 {z['numw']}px;font-size:{z['num']}px;font-weight:700;color:var(--c);line-height:1;font-variant-numeric:tabular-nums}}"
             f".step i{{display:block;font-style:normal;font-size:{z['name']}px;font-weight:700;color:#FFFFFF;white-space:nowrap}}"
-            f".step em{{display:block;font-style:normal;font-size:{z['line']}px;color:#9FB3D1;margin-top:4px;white-space:nowrap}}"
+            f".step em{{display:block;font-style:normal;font-size:{z['line']}px;color:#A1A1AA;margin-top:4px;white-space:nowrap}}"
             f"</style></head><body><div class='left'>{mark}<p>Your files in.{' ' if w / h >= 3 else '<br>'}The whole application out.<br>"   # three lines where it is narrow
             f"<i>Every sentence cites them.</i></p></div>"
             f"<div class='chain'>{steps}</div></body></html>")

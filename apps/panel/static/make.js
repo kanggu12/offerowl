@@ -149,14 +149,14 @@ function chainCard() {                                                          
   const jid = bandEdition(), m = bandModel(jid), c = (m && m.counts) || {};         // the sentences of the edition the result is about
   const docs = editionsMade().reduce((n, x) => n + x.n, 0);                         // the PDFs made so far
   const open = () => { const want = jid || GENERAL; if (S.job !== want) { S.job = want; act("/api/v1/jobs/select", { job: want }); } go("documents"); };   // that edition, on its canvas, drawn at once
-  const step = (n, label, line, where, bad) => h("button", { class: "chain-step", type: "button", onclick: () => (typeof where === "function" ? where() : go(where)) },
+  const step = (kind, n, label, line, where, bad) => h("button", { class: "chain-step", "data-kind": kind, type: "button", onclick: () => (typeof where === "function" ? where() : go(where)) },   // kind: its meaning colour (app.css)
     h("b", { class: "chain-n", text: String(n) }), h("span", { class: "chain-label", text: label }),
     line ? h("span", { class: "chain-line" + (bad ? " bad" : ""), text: line }) : null);   // a line only for what needs a look
   return h("section", { class: "card chain", "aria-label": t("From your sources to your documents") },
-    step(mats, tn(mats, "Source", "Sources"), null, "profile"),                     // the name follows its number: "1 Source", "2 Sources"
-    step(kept, tn(kept, "Fact", "Facts"), null, "profile"),
-    step(c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"), c.unsupported ? t("{n} without evidence", { n: c.unsupported }) : null, open, c.unsupported > 0),
-    step(docs, tn(docs, "Document", "Documents"), null, "documents"));
+    step("sources", mats, tn(mats, "Source", "Sources"), null, "profile"),         // the name follows its number: "1 Source", "2 Sources"
+    step("facts", kept, tn(kept, "Fact", "Facts"), null, "profile"),
+    step("sentences", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"), c.unsupported ? t("{n} without evidence", { n: c.unsupported }) : null, open, c.unsupported > 0),
+    step("documents", docs, tn(docs, "Document", "Documents"), null, "documents"));
 }
 function madeCard() {                                                               // with no run of this session: the documents made so far, newest first
   const rows = editionsMade().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6); // the latest editions with PDFs
@@ -171,7 +171,7 @@ function madeCard() {                                                           
     );
 }
 function colHead(n, title, sub) {                                                   // a column's number, name and one line
-  return h("div", { class: "colhead", title: sub || null }, h("span", { class: "colno", "aria-hidden": "true", text: String(n) }), h("div", {}, h("h2", { text: title })));   // its line on hover
+  return h("div", { class: "colhead", title: sub || null }, h("span", { class: "colno", "data-step": String(n), "aria-hidden": "true", text: String(n) }), h("div", {}, h("h2", { text: title })));   // its line on hover; its step's colour (app.css)
 }
 function inCard(running) {                                                          // the place to put things in
   const sending = UI.sending;                                                       // files on their way to the server

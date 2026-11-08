@@ -2,10 +2,12 @@
    The look of the parts is the Classic panel of Sidenote, the author's other tool: its colours, keys, switches, lamps
    and cards were read from that panel as it renders, in both themes. The page's own layout is Offerowl's: add your
    files, the progress, the finished documents.
-   Colour carries meaning only, the same in the app and in the pictures (CONTRIBUTING.md):
+   The desk, the sheets, the cards and the words are neutral grays in both themes, so colour is seen where it means
+   something, the same in the app and in the pictures (CONTRIBUTING.md):
      blue    stays on this PC          orange  sent to the AI agent
      yellow  evidence (the highlighter) red     stopped by a check, and the notebook's margin
      green   ready or done              gray    everything else
+   The owl's navy is the brand: the one main key of a view, the focus ring and the mark, nothing behind the words.
    Every pair of text and surface below was measured at 4.5:1 or more in both themes (tests/app/audit.js checks it). */
 
 @font-face { font-family: "Pretendard"; font-weight: 100 900; font-display: swap;            /* one variable file covers every weight */
@@ -49,13 +51,13 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
 /* ---------------------------------------------------------------- light */
 :root, :root[data-theme="light"] {
   color-scheme: light;
-  --desk: #f3f5f9; --desk-top: #f7f8fb; --desk-low: #edf0f5; --desk-dot: #dfe4ec;  /* the desk: a cool day light from above, and a dot grid */
+  --desk: #f4f4f5; --desk-top: #f8f8f9; --desk-low: #eeeef0; --desk-dot: #dcdce0;  /* the desk: a neutral day light from above, and a dot grid */
   --lamp-glow: rgba(255, 255, 255, .4);                                              /* the light at the top left */
-  --ink: #172235; --ink-2: #39455a; --ink-3: #59657a;                                /* text: main, secondary, quiet, with the owl's navy in them */
-  --paper: #ffffff; --paper-2: #f6f8fb; --paper-line: #dbe1ea; --rule-2: #b6c0ce;    /* opaque reading surfaces and their lines */
+  --ink: #1b1b1f; --ink-2: #404148; --ink-3: #5f616a;                                /* text: main, secondary, quiet */
+  --paper: #ffffff; --paper-2: #f7f7f8; --paper-line: #e2e2e6; --rule-2: #b7b8bf;    /* opaque reading surfaces and their lines */
   --page-dot: rgba(29, 28, 29, .13); --stack-1: #f6f6f6; --stack-2: #eeeeee;         /* the sheet's own dots and the pages under it */
-  --pane: rgba(255, 255, 255, .72); --pane-line: rgba(255, 255, 255, .95); --pane-edge: rgba(23, 34, 53, .13);  /* glass */
-  --pane-rule: rgba(23, 34, 53, .13); --pane-well: rgba(23, 34, 53, .05); --pane-hover: rgba(23, 34, 53, .05); --pane-on: rgba(23, 34, 53, .08);
+  --pane: rgba(255, 255, 255, .72); --pane-line: rgba(255, 255, 255, .95); --pane-edge: rgba(24, 24, 28, .12);  /* glass */
+  --pane-rule: rgba(24, 24, 28, .12); --pane-well: rgba(24, 24, 28, .05); --pane-hover: rgba(24, 24, 28, .05); --pane-on: rgba(24, 24, 28, .08);
   --card-bg: linear-gradient(145deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .5));   /* a control card */
   --card-line: rgba(255, 255, 255, .95) rgba(255, 255, 255, .95) rgba(255, 255, 255, .95) rgba(255, 255, 255, .95);
   --card-shadow: 0 10px 28px -14px rgba(0, 0, 0, .28);
@@ -72,24 +74,24 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   --float: 0 10px 28px -14px rgba(0, 0, 0, .28);                                                        /* glass over the desk */
   --sheet-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 3px 0 -1px var(--stack-1), 0 3px 0 0 var(--pane-edge), 0 6px 0 -2px var(--stack-2), 0 6px 0 -1px var(--pane-edge);  /* a pad of pages */
   --blue: #1a56c4; --blue-soft: #e8effb; --orange: #b3400a; --orange-soft: #fbece3;  /* meaning colours, with their pale fills */
-  --red: #cc1e54; --red-soft: #fce8ee; --green: #007a5a; --green-soft: #e3f3ec; --amber: #846726; --amber-soft: #fcf4da;
+  --red: #cc1e54; --red-soft: #fce8ee; --green: #007a5a; --green-soft: #e3f3ec; --amber: #8f6400; --amber-soft: #fcf4da;   /* amber a gold, not an olive, at the same 4.8:1 */
+  --blue-bar: #2d6fdc; --amber-bar: #ecb22e; --orange-bar: #e2702a; --green-bar: #13966b;   /* the same colours bright, for a bar with no words on it (Make's chain) */
   --off: #868686;                                                                    /* an unlit lamp */
   --hl: rgba(242, 199, 68, .4); --hl-strong: rgba(242, 199, 68, .62); --hl-line: #ecb22e;   /* the highlighter */
   --focus: #1b2e4b;                                                                  /* the focus ring: the owl's navy */
   --primary: #1b2e4b; --primary-ink: #ffffff;                                        /* the one main button per view: the owl's navy */
-  /* the brand: the owl's navy band (the banner, the Make view's chain) and its amber eyes, which mark the evidence and nothing else */
-  --band: #1b2e4b; --band-ink: #ffffff; --band-ink-2: #c3cee0; --band-line: rgba(255, 255, 255, .14); --eyes: #f2c744;
-  --cite-bg: #fbe8a4; --cite-ink: #1b2e4b; --cite-on: #f2c744;                      /* an evidence number, and the selected sentence's */
+  --on-hue: #ffffff;                                                                 /* words on a solid meaning colour (a step's number) */
+  --cite-bg: #fbe8a4; --cite-ink: #1b1b1f; --cite-on: #f2c744;                      /* an evidence number, and the selected sentence's */
 }
 
-/* ---------------------------------------------------------------- dark: near black, with bright text and colours */
+/* ---------------------------------------------------------------- dark: neutral near black, lighter as a surface rises, with bright text and colours */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --desk: #0e1626; --desk-top: #111a2c; --desk-low: #0b1220; --desk-dot: #1a2540;
+  --desk: #131315; --desk-top: #161618; --desk-low: #101012; --desk-dot: #222226;
   --lamp-glow: rgba(255, 255, 255, .03);
-  --ink: #e6ebf3; --ink-2: #cad3e1; --ink-3: #aab5c7;
-  --paper: #142037; --paper-2: #1a2843; --paper-line: #283754; --rule-2: #42516f;
-  --page-dot: rgba(255, 255, 255, .04); --stack-1: #111c31; --stack-2: #0f182b;
+  --ink: #ececef; --ink-2: #d4d4d9; --ink-3: #b2b2bb;                                /* bright enough on a chosen row under a chip: 4.5:1 or more */
+  --paper: #1b1b1e; --paper-2: #222225; --paper-line: #303035; --rule-2: #4a4a52;
+  --page-dot: rgba(255, 255, 255, .04); --stack-1: #18181b; --stack-2: #151517;
   --pane: rgba(255, 255, 255, .1); --pane-line: rgba(255, 255, 255, .2); --pane-edge: rgba(232, 232, 232, .12);
   --pane-rule: rgba(255, 255, 255, .16); --pane-well: rgba(0, 0, 0, .24); --pane-hover: rgba(255, 255, 255, .07); --pane-on: rgba(255, 255, 255, .11);
   --card-bg: linear-gradient(145deg, rgba(255, 255, 255, .13) 0, rgba(255, 255, 255, .06) 170px, rgba(255, 255, 255, .043) 420px);
@@ -97,22 +99,23 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   --card-shadow: 0 14px 34px -16px rgba(0, 0, 0, .7);
   --key-bg: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .07)); --key-line: rgba(255, 255, 255, .18); --key-top: rgba(255, 255, 255, .34);
   --key-shadow: 0 3px 8px -3px rgba(0, 0, 0, .55);
-  --btn-bg: #1e2c48; --btn-shadow: 1px 2px 4px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .09);
+  --btn-bg: #242428; --btn-shadow: 1px 2px 4px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .09);
   --field: rgba(0, 0, 0, .34); --well-in: rgba(0, 0, 0, .2); --well-ring: inset 0 0 0 1px rgba(255, 255, 255, .06);
   --switch-off: linear-gradient(rgba(0, 0, 0, .14), rgba(255, 255, 255, .06)), #34353a;
   --switch-off-ring: inset 0 1px 2px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .16);
   --seg-bg: rgba(255, 255, 255, .05); --seg-on: rgba(255, 255, 255, .16); --seg-on-line: rgba(255, 255, 255, .16);
-  --menu-bg: rgba(24, 36, 61, .97); --menu-line: rgba(255, 255, 255, .16);
+  --menu-bg: rgba(30, 30, 34, .97); --menu-line: rgba(255, 255, 255, .16);
   --raise: 1px 2px 4px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .09);
   --press: inset 3px 3px 7px rgba(0, 0, 0, .55), inset -2px -2px 6px rgba(255, 255, 255, .035);
   --float: 0 14px 34px -16px rgba(0, 0, 0, .7);
   --sheet-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 12px 32px -18px rgba(0, 0, 0, .7), 0 3px 0 -1px var(--stack-1), 0 3px 0 0 var(--pane-edge), 0 6px 0 -2px var(--stack-2), 0 6px 0 -1px var(--pane-edge);
   --blue: #a3c5fb; --blue-soft: rgba(138, 180, 248, .14); --orange: #f5a262; --orange-soft: rgba(245, 162, 98, .14);
-  --red: #eb6a92; --red-soft: #33243a; --green: #5ad9a2; --green-soft: rgba(90, 217, 162, .13); --amber: #ecb22e; --amber-soft: #2f2b2a;   /* green a step lighter on the navy night: a done pill on a chosen row read 3.8:1 */
+  --red: #eb6a92; --red-soft: rgba(235, 106, 146, .14); --green: #5ad9a2; --green-soft: rgba(90, 217, 162, .13); --amber: #ecb22e; --amber-soft: rgba(236, 178, 46, .13);
+  --blue-bar: #a3c5fb; --amber-bar: #ecb22e; --orange-bar: #f5a262; --green-bar: #5ad9a2;   /* bright already in the dark */
   --off: #818385;
   --hl: rgba(232, 145, 45, .4); --hl-strong: rgba(236, 178, 46, .62); --hl-line: #f2c744;
   --focus: #f2c744;                                                                  /* the owl's eyes in the dark */
-  --primary: #e6ebf3; --primary-ink: #1b2e4b;                                        /* a light key with navy words */
-  --band: #213760; --band-ink: #ffffff; --band-ink-2: #c3cee0; --band-line: rgba(255, 255, 255, .16); --eyes: #f2c744;
-  --cite-bg: #f6df8e; --cite-ink: #1b2e4b; --cite-on: #f2c744;
+  --primary: #ececef; --primary-ink: #18181b;                                        /* a light key with dark words */
+  --on-hue: #18181b;                                                                 /* dark words on the bright meaning colours */
+  --cite-bg: #f6df8e; --cite-ink: #18181b; --cite-on: #f2c744;
 }

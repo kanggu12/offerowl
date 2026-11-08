@@ -97,19 +97,18 @@
 .flow-col + .flow-col::before { content: ""; position: absolute; left: -18px; top: 12px; width: 12px; height: 12px;   /* the flow's arrow between two columns */
   border-top: 2px solid var(--rule-2); border-right: 2px solid var(--rule-2); transform: rotate(45deg); }
 .colhead { display: flex; align-items: center; gap: var(--gap-m); min-height: var(--ctl-h); }
-/* the chain over the columns: sources, facts, sentences, documents, each with this workspace's own number, an arrow between them */
-.card.chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gap-xl); padding: var(--pad-m) var(--pad-l); margin-bottom: var(--gap-l);
-  background: var(--band); border-color: var(--band-line); color: var(--band-ink); -webkit-backdrop-filter: none; backdrop-filter: none; }   /* the banner's navy band: the one bold place of the panel */
-.card.chain .chain-n, .card.chain .chain-label { color: var(--band-ink); }
-.card.chain .chain-label { color: var(--band-ink-2); }
-.card.chain .chain-line { color: var(--band-ink-2); } .card.chain .chain-line.bad { color: #ffb3c6; }   /* a light red that reads on navy */
-.card.chain .chain-step + .chain-step::before { border-color: var(--eyes); }   /* the flow's arrows in the owl's amber */
-.card.chain .chain-step:focus-visible { outline-color: var(--eyes); }
+/* the chain over the columns: sources, facts, sentences, documents, each with this workspace's own number, an arrow between them.
+   A card like the others; each step wears its meaning colour from the table in tokens.css, as a bar over it and its number:
+   your files stay on this PC (blue), the facts are the evidence (yellow), the sentences are the agent's (orange), the
+   documents are done (green). The four bars read as the run's way from the files to the documents. */
+.card.chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gap-xl); padding: var(--pad-m) var(--pad-l); margin-bottom: var(--gap-l); }
+.chain-step[data-kind="sources"] { --step: var(--blue); --bar: var(--blue-bar); } .chain-step[data-kind="facts"] { --step: var(--amber); --bar: var(--amber-bar); }
+.chain-step[data-kind="sentences"] { --step: var(--orange); --bar: var(--orange-bar); } .chain-step[data-kind="documents"] { --step: var(--green); --bar: var(--green-bar); }   /* the words in the colour that reads, the bar in the bright one */
 .chain-step { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--gap-s); row-gap: 4px; align-items: baseline; align-content: start;
-  padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }   /* a key that reads as a figure */
-.chain-step + .chain-step::before { content: ""; position: absolute; left: calc(-1 * var(--gap-xl) / 2 - 6px); top: 14px; width: 10px; height: 10px;   /* the flow's arrow, as between the columns */
+  padding: var(--gap-m) 0; border: 0; box-shadow: inset 0 3px 0 var(--bar, var(--rule-2)); background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }   /* a key that reads as a figure, under its colour's bar: drawn, not a border, so its words stay in the key's middle */
+.chain-step + .chain-step::before { content: ""; position: absolute; left: calc(-1 * var(--gap-xl) / 2 - 6px); top: 26px; width: 10px; height: 10px;   /* the flow's arrow, as between the columns, beside the numbers (below the padding) */
   border-top: 2px solid var(--rule-2); border-right: 2px solid var(--rule-2); transform: rotate(45deg); }
-.chain-n { font-size: var(--fs-2xl); font-weight: 750; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.chain-n { font-size: var(--fs-2xl); font-weight: 750; line-height: 1; color: var(--step, var(--ink)); font-variant-numeric: tabular-nums; }   /* in its step's colour */
 .chain-label { font-size: var(--fs-sm); font-weight: 700; line-height: 1.2; color: var(--ink); }   /* no body leading below the line: it left the step's foot empty and the figure sat high */
 .chain-line { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--ink-3); }   /* under the number and the name, from the step's left edge */
 .chain-line.bad { color: var(--red); }
@@ -117,8 +116,9 @@
 .matlist.made li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--gap-m); align-items: baseline; }
 .linkish { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .linkish:hover, .linkish:focus-visible { text-decoration: underline; }
-.colno { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 750;   /* the column's number, on the brand's amber */
-  color: #1b2e4b; background: #f2c744; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.colno { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-xs); font-weight: 750;   /* the column's number, in the colour of its step on the chain */
+  color: var(--on-hue); background: var(--step, var(--ink-3)); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.colno[data-step="1"] { --step: var(--blue); } .colno[data-step="2"] { --step: var(--orange); } .colno[data-step="3"] { --step: var(--green); }   /* your files, the agent's writing, the documents */
 .colhead h2 { font-size: var(--fs-md); font-weight: 750; }
 .colhead p { font-size: var(--fs-xs); color: var(--ink-3); }
 .make-in { display: grid; gap: var(--gap-s); }
@@ -200,7 +200,7 @@ body[data-form="table"] .r-contacts { padding: 8px 12px; }
 .s.sel { background: rgba(242, 199, 68, .5); box-shadow: 0 0 0 2px rgba(242, 199, 68, .5); }   /* the one in the inspector */
 .s.sel .cite { background: #f2c744; }                                               /* its numbers, the ones the inspector lists */
 .s.unsupported { text-decoration: underline wavy #c8102e; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }   /* stopped: no evidence */
-.s .cite { margin-left: 2px; padding: 1px 3px; border-radius: 3px; background: #fbe8a4; font-size: .6em; font-weight: 700; line-height: 0; color: #1b2e4b; user-select: none; }   /* the numbers of a sentence's sources: the evidence's amber, on paper in both themes; the PDF has none */
+.s .cite { margin-left: 2px; padding: 1px 3px; border-radius: 3px; background: #fbe8a4; font-size: .6em; font-weight: 700; line-height: 0; color: #1f1f1f; user-select: none; }   /* the numbers of a sentence's sources: the evidence's amber, on paper in both themes; the PDF has none */
 .srclist { margin: 0; padding: 0; list-style: none; display: grid; row-gap: 4px; }
 .srclist li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto; column-gap: var(--gap-s); align-items: baseline; font-size: var(--fs-sm); }
 .srclist .srcn { font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }   /* the number after the canvas's sentences */

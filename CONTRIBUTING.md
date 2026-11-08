@@ -244,7 +244,7 @@ How the README's and the guides' pictures are made, and the brand they share.
   | Name | Light | Dark | Where |
   |:---|:---|:---|:---|
   | Navy | `#1B2E4B` | `#2A4A78` | the mark, and the resume's own colour (its default theme) |
-  | Amber | `#F2C744` | `#F2C744` | the eyes, the evidence highlighter, the column numbers on Make |
+  | Amber | `#F2C744` | `#F2C744` | the eyes and the evidence highlighter |
   | Ink | `#1D1C1D` | `#E3E4E5` | the wordmark and the text |
   | Paper | `#FFFFFF` | `#E9EEF6` | the owl's face inside the mark, behind its eyes |
 
@@ -255,6 +255,10 @@ How the README's and the guides' pictures are made, and the brand they share.
 
 The panel's parts (keys, switches, status lamps, cards and the menu) share the look of the Classic panel of
 [Sidenote](https://github.com/kanggu12/sidenote), read from that panel as it renders. Its layout is Offerowl's own: add your files, the progress, the finished documents.
+Its desk, sheets, cards and words are neutral grays in both themes, so colour shows only where it means something: navy is the
+one main key of a view and the focus ring; blue stays on this PC, orange goes to the AI agent, yellow is the evidence, red is
+stopped by a check and green is ready or done; the Make view's chain gives each step its colour (your files blue, the facts
+yellow, the sentences orange, the documents green), and the columns under it number theirs the same way.
 
 ### The house style of the pictures
 
@@ -304,7 +308,7 @@ The pictures look like the documents Offerowl makes.
 | `diagram-modules` | The code as it is laid out: the programs a person starts, the engine by the part of the pipeline it serves, the interview kit | none |
 | `badges/*.svg` | The README's badges (release, license, systems): shields.io's static badges, kept as files because GitHub's image proxy gives up on a slow one | `sh .github/badges.sh`, the version from `deploy/python/offerowl/__init__.py` |
 | `screens-light.png`, `screens-dark.png` | Four views of the panel with the fictional person, two by two, each with a label and a line: Make (the band from the files to the documents), Profile, Documents (a sentence and its source), Applications (the fit) | `python3 docs/assets/scene.py DIR`, one good run of the example, then `python3 docs/assets/screens.py DIR` |
-| `banner.png` | The mark and the opening line on navy, and the Make view's band as a chain of its four steps: the guide's banner | the same script |
+| `banner.png` | The mark and the opening line on a neutral near black, and the Make view's band as a chain of its four steps, each number in its step's colour: the guide's banner | the same script |
 | `gallery.png` | A resume page, two slides and a cover letter of the fictional person, as they print | the example's typeset pages, put together by hand |
 | `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, an application's fit, its interview tab, every application by stage, the inspector's theme tab, a phone | Make before, during and on a phone: `docs/assets/scene.py DIR --guide docs/assets`; the rest: `tests/app/walk.py --guide DIR` (the states in its GUIDE), in English |
 | `screenshot-interview-*.png` | The interview kit's search view | the kit's page with the example's kit, taken by hand |
