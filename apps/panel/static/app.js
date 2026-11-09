@@ -40,10 +40,18 @@ function drawBar(el) {                                                          
 }
 function fitBar(bar) {                                                              // the bar on one row when it all fits; when not, the views go down whole
   if (!bar) return;                                                                 // and the wordmark, the lamps, undo and the settings keep the first row,
-  bar.classList.remove("two");                                                      // never split off to the left of a second one. Measured as one row first,
-  if (PHONE.matches) return;                                                        // since the labels' widths depend on the language (a phone has its own rows)
-  const mids = [...bar.children].filter((e) => e.offsetWidth).map((e) => e.offsetTop + e.offsetHeight / 2);   // each shown item's middle
-  if (mids.length && Math.max(...mids) - Math.min(...mids) > 10) bar.classList.add("two");   // items of one row share a middle (align-items: center)
+  bar.classList.remove("two", "tight", "tighter");                                  // never split off to the left of a second one. Measured as one row first,
+  const oneRow = (els) => {                                                         // since the labels' widths depend on the language and the PC's own type
+    const mids = els.filter((e) => e.offsetWidth).map((e) => e.offsetTop + e.offsetHeight / 2);   // each shown item's middle
+    return !mids.length || Math.max(...mids) - Math.min(...mids) <= 10;             // items of one row share a middle (align-items: center)
+  };
+  if (PHONE.matches) {                                                              // a phone: the views have rows of their own; the wordmark, the version and
+    const first = () => [...bar.children].filter((e) => !e.matches(".views, .jobpick, .grow"));   // the keys share the first. A window with a scroll bar
+    if (!oneRow(first())) bar.classList.add("tight");                               // that takes room (Windows) has less than its width says: a smaller wordmark,
+    if (!oneRow(first())) bar.classList.add("tighter");                             // then the version left to the settings' foot
+    return;
+  }
+  if (!oneRow([...bar.children])) bar.classList.add("two");
 }
 const VIEW_ICON = { make: "layers", profile: "person", jobs: "case", documents: "file", insights: "chart", library: "folder" };   // each view's mark on the bar
 function agentLamp() {                                                              // [lamp, words] of the agent's state

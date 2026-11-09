@@ -367,7 +367,8 @@ mouse and keyboard) and leaves the `<select>` hidden in place, so the views read
 `viz.js` draws the figures: a bar of parts with its legend (the applications by stage, the posting's lines by rating,
 the facts by kind, a kind of question by how much a script answers it) and the fit's score on its bar. Make opens with
 the resume's head (the name, where the applications stand, the next date and the latest documents), then the chain,
-every application still going and the three columns; an application's interview tab frames the kit's search view and
+every application still going as a sticky note on a board (a square of paper in its stage's colour, its bottom right
+corner folded up; the Board's cards are the same notes) and the three columns; an application's interview tab frames the kit's search view and
 deck in the panel's theme (`?embed=1&theme=`).
 
 - Rows and columns line up. Keys, fields, menus and segmented choices are one height (34 pixels; 28 for the small

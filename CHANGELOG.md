@@ -135,6 +135,13 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 - Problem bands are neutral with a red dot, never a pink panel; a fit's gaps list single terms as chips.
 - The deck's band says how many figures are in the deck and why the rest were left out.
 - An answer with `__init__` or a blank (`____`) is not taken for Markdown.
+- The applications in progress and the board's cards are sticky notes in shape, not only in colour: square notes on
+  Make (as many as fit a row), sticky-note paper in the stage's colour, flat at the top and curling at the foot, the bottom
+  right corner folded up with the board showing through and the paper's back over the note, the bottom left corner
+  lifted; an ended note lies flat.
+- The bar on a phone-width window whose scroll bar takes room (Windows) keeps one row: a smaller wordmark, then the
+  version left to the settings' foot. "Saved" no longer flashes after a request that keeps nothing (the kit started, a
+  job in view, a folder opened, an ask begun).
 
 ### Changed
 

@@ -136,6 +136,7 @@ function forget(prefix) { for (const k of Object.keys(UI.typed)) if (k.startsWit
 
 // ---------------------------------------------------------------- the API
 
+const NOT_SAVED = /^\/api\/v1\/(interview\/start|jobs\/select|open|ask|agent\/[a-z_-]+)$/;   // writes that keep none of the person's work: the kit started, a job in view, a folder opened, an ask begun, the agent checked
 async function api(path, body) {                                                    // one request; writes return the new state
   let r;                                                                            // declared outside try so the checks below can read it
   try {                                                                             // only a network failure throws here, not an HTTP error
@@ -149,7 +150,7 @@ async function api(path, body) {                                                
   const j = await r.json().catch(() => ({ error: "unexpected" }));                  // the answer
   if (j && j.state) { S = j.state; render(); }                                      // every write sends the state back
   if (!r.ok) throw Object.assign(new Error(j.error || "unexpected"), { info: j });  // a refused request
-  if (body !== undefined) flashSaved();                                             // autosave: say it was kept
+  if (body !== undefined && !NOT_SAVED.test(path)) flashSaved();                   // autosave: say it was kept (a request that keeps nothing says nothing)
   return j;                                                                         // callers read extra fields such as started or undone
 }
 async function act(path, body, okText) {                                            // a write from a button: errors become a toast

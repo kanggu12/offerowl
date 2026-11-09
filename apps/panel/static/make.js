@@ -186,7 +186,7 @@ function activeStrip() {                                                        
   const goJob = (j, tab) => { S.job = j.id; UI.jobTab = tab; act("/api/v1/jobs/select", { job: j.id }); go("jobs"); };
   return h("section", { class: "active", "aria-label": t("Applications in progress") },
     h("div", { class: "active-h" }, h("h2", {}, t("Applications in progress"), h("span", { class: "chip count", text: String(list.length) })), h("button", { class: "btn ghost sm", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); } }, icon("columns"), t("See the board"))),
-    h("div", { class: "active-row" + (list.length > 1 ? " many" : ""), style: `--cols:${Math.max(4, Math.ceil(list.length / Math.ceil(list.length / 6)))}` }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // nine cards are five and four, never six and three
+    h("div", { class: "active-row" + (list.length > 1 ? " many" : "") }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // square notes, as many as fit a row (skin.css); on a phone one row that slides
       h("div", { class: "ac-name" }, mono(j.company || j.id, "", j.stage), h("div", {}, h("b", { class: "ac-co", text: j.company || j.id }), h("span", { class: "ac-role", text: j.role || "" }))),
       j.next ? h("p", { class: "ac-next", text: j.next }) : null,                     // its next step, when one is written
       stageTrack(j),                                                                   // where it stands, across the card's foot: every card's at one height

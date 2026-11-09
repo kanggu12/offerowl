@@ -805,32 +805,42 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
 .active-card .ac-name { align-items: flex-start; }
 
 /* ================================================================ notes on a board: the applications as sticky notes
-   An application in progress is a note stuck on the board: square, opaque paper in a pale tint of its stage (a pale
-   yellow while it is being prepared, a pale blue once submitted, a pale peach at the interview, grey once ended), no
-   rim, lifted at its foot as a sticky note is. The notes sit on a board of their own (Make's "Applications in progress",
+   An application in progress is a note stuck on the board: a square of sticky-note paper in its stage's colour (canary
+   yellow while it is being prepared, blue once submitted, apricot at the interview, grey once ended), no rim, flat and a
+   touch lighter where it is glued at the top, curling and darker toward its foot. Its bottom right corner is folded up: the
+   corner is gone (the board shows through, the lifted corner's shadow on it) and the paper's back lies over the note as a
+   triangle, its own shadow beside it. Its bottom left corner lifts off the board too. An ended note lies flat, unfolded. The notes sit on a board of their own (Make's "Applications in progress",
    the Board's columns), so they read as one group. */
 :root, :root[data-theme="light"] {
-  --note-preparing: #fbf3cf; --note-submitted: #e5eef9; --note-interview: #fbe7d3; --note-result: #ececeb;
-  --note-shadow: 0 1px 1px rgba(60, 50, 30, .08), 0 9px 12px -9px rgba(60, 45, 20, .32);
+  --note-preparing: #fdf0a8; --note-submitted: #d9e8f8; --note-interview: #fcdcc0; --note-result: #e7e7e4;   /* sticky-note paper, not a tinted card */
   --note-key: rgba(255, 255, 255, .62); --note-key-rim: rgba(29, 28, 29, .12);
   --board: rgba(29, 28, 29, .028); --board-rim: rgba(29, 28, 29, .07);
+  --flap-mix: #000; --flap-pct: 74%;                                                  /* the folded corner's back: in the shade of the fold */
 }
 :root[data-theme="dark"] {
-  --note-preparing: #34322a; --note-submitted: #272b31; --note-interview: #362d26; --note-result: #29292b;
-  --note-shadow: 0 1px 1px rgba(0, 0, 0, .4), 0 10px 14px -9px rgba(0, 0, 0, .7);
+  --note-preparing: #3b3724; --note-submitted: #25303c; --note-interview: #3e3022; --note-result: #2b2b2d;
   --note-key: rgba(255, 255, 255, .06); --note-key-rim: rgba(255, 255, 255, .1);
   --board: rgba(255, 255, 255, .022); --board-rim: rgba(255, 255, 255, .06);
+  --flap-mix: #fff; --flap-pct: 78%;                                                  /* on dark paper the turned-up back catches the light */
 }
 :where(.active-card, .tcard) { --note: var(--note-preparing); }                    /* a note's paper: its stage's below decides */
 .active-card, .tcard, :root[data-theme] .active-card, :root[data-theme] .tcard {
-  background: linear-gradient(180deg, var(--note) 0, var(--note) 86%, color-mix(in srgb, var(--note) 94%, #000) 100%);
-  border: 0; border-radius: 1px; box-shadow: var(--note-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  --fold: 20px;                                                                     /* the folded corner's size */
+  --paper-top: color-mix(in srgb, var(--note) 82%, #fff); --paper-foot: color-mix(in srgb, var(--note) 88%, #000);
+  background:
+    linear-gradient(to left top, transparent 50%, color-mix(in srgb, var(--note) var(--flap-pct), var(--flap-mix)) 50%, color-mix(in srgb, var(--note) 90%, var(--flap-mix)))
+      right bottom / var(--fold) var(--fold) no-repeat,                              /* the corner's back, turned up over the note */
+    linear-gradient(to left top, transparent 50%, rgba(40, 30, 10, .16) 50%) right bottom / calc(var(--fold) + 3px) calc(var(--fold) + 3px) no-repeat,   /* its shadow on the paper */
+    linear-gradient(-45deg, transparent calc(var(--fold) * .7071), var(--paper-foot) 0) left bottom / 100% var(--fold) no-repeat,   /* the foot, its corner gone */
+    linear-gradient(180deg, var(--paper-top) 0, color-mix(in srgb, var(--note) 90%, #fff) 14%, var(--note) 32%, var(--note) 62%, var(--paper-foot) 100%)
+      left top / 100% calc(100% - var(--fold)) no-repeat;                           /* glued flat at the top, curling and darker toward the foot */
+  border: 0; border-radius: 1px; box-shadow: none; padding-bottom: calc(var(--fold) + 2px); -webkit-backdrop-filter: none; backdrop-filter: none; }   /* the keys clear of the fold */
+.col[data-stage="result"] .tcard { --fold: 0px; padding-bottom: 6px; }              /* an ended note lies flat */
 :is(.active-card, .tcard)[data-stage="submitted"] { --note: var(--note-submitted); }
 :is(.active-card, .tcard)[data-stage="interview"] { --note: var(--note-interview); }
 :is(.active-card, .tcard)[data-stage="result"] { --note: var(--note-result); }
 :is(.active-card, .tcard) :is(.btn, .mono) { background: var(--note-key); box-shadow: inset 0 0 0 1px var(--note-key-rim); border-color: transparent; }
 :is(.active-card, .tcard) .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--note-key) 60%, #fff); }
-.active-row { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); }
 .active { padding: 14px 16px 16px; background: var(--board); box-shadow: inset 0 0 0 1px var(--board-rim); border-radius: 2px; }   /* the board the notes are stuck on */
 .active .active-h { margin: 0 0 12px; }
 .col.glass, :root[data-theme] .col.glass { background: var(--board); box-shadow: inset 0 0 0 1px var(--board-rim); border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -882,13 +892,12 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
    tab. The persona is a badge with the slot its lanyard goes through. */
 .active-row, .col { position: relative; z-index: 0; }                               /* the notes' own layer: their curled shadows lie under them, over the board */
 .active-card, .tcard { position: relative; }
-.active-card, .tcard, :root[data-theme] .active-card, :root[data-theme] .tcard { box-shadow: 0 1px 1px rgba(60, 50, 30, .1); }
-:root[data-theme="dark"] :is(.active-card, .tcard) { box-shadow: 0 1px 1px rgba(0, 0, 0, .45); }
+/* no box shadow on a note: a square one would show under its folded corner; the two lifted corners cast its shadow */
 :is(.active-card, .tcard)::before, :is(.active-card, .tcard)::after {               /* the two bottom corners, lifted off the board */
-  content: ""; position: absolute; z-index: -1; bottom: 9px; width: 44%; height: 16%; max-height: 34px; pointer-events: none;
-  box-shadow: 0 12px 9px rgba(60, 42, 15, .26); }
-:is(.active-card, .tcard)::before { left: 7px; transform: rotate(-3.2deg); }
-:is(.active-card, .tcard)::after { right: 7px; transform: rotate(3.2deg); }
+  content: ""; position: absolute; z-index: -1; bottom: 11px; width: 44%; height: 20%; max-height: 36px; pointer-events: none;
+  box-shadow: 0 16px 11px rgba(60, 42, 15, .4); }
+:is(.active-card, .tcard)::before { left: 7px; transform: rotate(-4.2deg); }
+:is(.active-card, .tcard)::after { right: 2px; bottom: 6px; width: 40%; transform: rotate(4.2deg); }   /* under the folded corner, seen through it */
 :root[data-theme="dark"] :is(.active-card, .tcard)::before, :root[data-theme="dark"] :is(.active-card, .tcard)::after { box-shadow: 0 12px 10px rgba(0, 0, 0, .65); }
 .tcard.lifted::before, .tcard.lifted::after { display: none; }
 
@@ -1078,3 +1087,7 @@ body:has(#setup:not([hidden])) #askbar { display: none; }                       
 }
 @media (max-width: 640px) { .lib-groups button svg { display: none; } .lib-groups button { white-space: nowrap; font-size: 12px; } }   /* a phone: the kind's words and count on one line, its sign left out */
 .r-fig { background: #f3f3f1; }                                                      /* while the figure loads, a pale paper where it will print (its PNG is opaque, so this never shows through) */
+@media (max-width: 860px) { .bar-in.tight .brand img { height: 24px; } .bar-in.tighter .brand-ver { display: none; } }   /* app.js fitBar: a phone row that does not fit */
+.active-row { row-gap: 16px; } .col:not([data-stage="result"]) .tcard + .tcard { margin-top: 4px; }   /* room under each note for its lifted corners' shadow, not covered by the next row (the ended ones stay close) */
+@media (min-width: 861px) { .active-row, .active-row.many { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } .active-card { aspect-ratio: 1; } }   /* square notes, as many as fit a row */
+@media (max-width: 860px) { .active-row.many > .active-card { aspect-ratio: 1; } }   /* a phone's sliding row: square notes too (a lone note across the screen stays as long as its words) */
