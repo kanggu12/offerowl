@@ -455,10 +455,27 @@ function fitPhone(grid) {
   }
 }
 const pageScale = (sheet) => (parseFloat(getComputedStyle(sheet).zoom) || 1) * (parseFloat(sheet.dataset.fit) || 1);   // screen px per page px: the desk's zoom, a phone's scale
+function onLabel(block, right, w, zoom, box, labelUsed, mark) {                    // a sentence in a narrow box whose last line is full: its numbers at the
+  const br = block.getBoundingClientRect();                                         // right end of the box's own label line above it ("강점", "한 일"), inside
+  if ((br.right - box.left) / zoom > A4.w - 80) return false;                       // the box; a full-width paragraph keeps the page's right margin
+  const label = block.previousElementSibling;                                       // the box's label, printed on its own line above the words
+  if (!label || label.tagName !== "B") return false;
+  const lr = label.getBoundingClientRect(), lh = parseFloat(getComputedStyle(label).lineHeight) || 16;
+  if (lr.height > lh * zoom * 1.6) return false;                                    // a label on more than one line has no free end
+  const words = document.createRange(); words.selectNodeContents(label);           // the label's words, not its box (a block as wide as the card)
+  const wr = words.getBoundingClientRect();
+  const taken = labelUsed.get(label) || 0;                                          // numbers already there, from the right
+  const x = (right - box.left) / zoom - w - taken;                                  // right-aligned in the box, the earlier numbers to its right
+  if ((wr.right - box.left) / zoom + 4 > x) return false;                           // no room beside the label's words
+  mark.style.cssText = `left:${x.toFixed(2)}px;top:${((lr.top - box.top) / zoom - 1).toFixed(2)}px`;
+  labelUsed.set(label, taken + w + 2);
+  return true;
+}
 function placeCites(grid, m) {                                                      // each sentence's source numbers where the PDF has white space
   const last = new Map();                                                           // a sentence's last piece (one broken across two pages has two)
   for (const s of grid.querySelectorAll(".rs .s[data-sid]")) last.set(s.dataset.sid, s);
   const used = new Map();                                                           // the right margin's room taken on each line, per page
+  const labelUsed = new Map();                                                      // a box label's room taken by numbers already, from its right end
   for (const [sid, s] of last) {                                                    // each sentence once
     const rec = m.sentences[sid], mark = rec && citeMark(m, rec);                   // its numbers, if it rests on any
     if (!mark) continue;                                                            // the person's own words, or none to show
@@ -481,6 +498,7 @@ function placeCites(grid, m) {                                                  
     const w = mark.getBoundingClientRect().width / zoom;                            // its width in the page's own px
     const top = (r.top - box.top) / zoom - 1;                                       // its line, a little raised
     if (!goesOn && r.right + (2 + w) * zoom <= right) mark.style.cssText = `left:${((r.right - box.left) / zoom + 2).toFixed(2)}px;top:${top.toFixed(2)}px`;   // after the words, where the line ends with them
+    else if (onLabel(block, right, w, zoom, box, labelUsed, mark)) { /* placed on its box's label line */ }   // a narrow box (a column card, a project card): on its own label's line, never the page's margin
     else {                                                                          // the line goes on: beside it, in the right margin
       const taken = used.get(sheet) || new Map(); used.set(sheet, taken);           // the margin's room already taken on this page, per line
       let key = String(Math.round(top)), dy = 0;                                    // the line's row of numbers
