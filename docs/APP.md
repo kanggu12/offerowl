@@ -111,9 +111,10 @@ CLI's login files. The panel stands in the middle of Make, and the agent's lamp 
 
 ## The other views
 
-- **The bar**: the wordmark, the views (Make, Profile, Applications, Documents, Insights, Library, with a count where one asks for
-  attention), the job in view on Documents, the run's lamp while a run goes, the agent's lamp, Undo and Settings
-  (the setup guide, theme, language, the agent, the workspace folder, backup and restore).
+- **The bar**: the wordmark with Offerowl's version beside it, the views (Make, Profile, Applications, Documents, Insights,
+  Library, with a count where one asks for attention), the job in view on Documents, the run's lamp while a run goes, the
+  agent's lamp, Undo and Settings (the setup guide, theme, language, the agent, the workspace folder, backup and restore,
+  and the version again at its foot).
 - **Setup guide** (`setup.js`): four steps over the page, the AI agent, the typesetting, the look and a first start. Each
   step draws its state as the panel draws it elsewhere (the agent's lamp and keys, the typesetting's error and its fix, the
   menu's language and theme), so a state the panel learns to say is said here with it. It opens by itself once in a
@@ -123,9 +124,10 @@ CLI's login files. The panel stands in the middle of Make, and the agent's lamp 
 - **Canvas**: the view itself. On Documents it shows the document as it will print.
 - **Inspector** (beside Documents only; the other views use the width themselves): Evidence, Fit, Style, Theme and History.
 
-Where the window is narrow the bar takes a second row rather than squeezing the views. Below 1100 pixels the inspector becomes a
+Where the window is too narrow for one row, the views go down to a row of their own and the wordmark, the lamps, Undo
+and Settings keep the first, whatever the language. Below 1100 pixels the inspector becomes a
 drawer ("Inspector" in the view's head). Below 860 pixels (a phone) the six views stand two by two under the wordmark, the bar
-scrolls away with the page, the inspector opens as a sheet from below, and the resume's pages keep their printed layout,
+scrolls away with the page, the applications in progress on Make slide sideways on one row, the inspector opens as a sheet from below, and the resume's pages keep their printed layout,
 scaled down to the width (a pinch enlarges them).
 
 ### Profile
@@ -271,6 +273,9 @@ every dated step.
 - The board (Applications, Board): four columns (preparing, submitted, interview, result). Drag a card, or use its "Move to" key,
   which names the next column; a card's name opens its application. Each card has its next step, saved as you type.
 - A timeline of every dated step and reminder, newest first.
+- Days and times read one way across the panel: 2026-11-09, 11-09 on a card or an axis, 19:00. The day and time fields
+  show them so, whatever the browser's own pattern, and the calendar or clock key beside one opens the browser's own; a day
+  typed as 2026.11.9, 2026/11/09, 20261109 or 2026년 11월 9일 is read and shown back as 2026-11-09.
 - Reminders: a day (and a time) and a few words on a job. Due ones show in a band and in the navigation's count; with
   the person's permission the browser shows them as notifications on this PC; "Add them to your calendar" saves an
   iCalendar file. `GET /api/v1/reminders/due` lets the desktop app show them too.

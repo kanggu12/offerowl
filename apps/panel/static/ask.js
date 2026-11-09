@@ -64,9 +64,9 @@ function drawAsk() {                                                            
   const key = JSON.stringify([UI.askOpen, working, tk.t, hist.length, hist.length ? hist[hist.length - 1].at + hist[hist.length - 1].text : "", LANG, lamp, name]);
   if (host._key === key) return;                                                    // nothing new: the words being typed stay
   host._key = key;
-  const keyBtn = h("button", { class: "ask-fab" + (working ? " working" : ""), type: "button", "aria-expanded": UI.askOpen ? "true" : "false", "aria-controls": "askpanel",
+  const keyBtn = h("button", { class: "ask-fab" + (working ? " working" : ""), type: "button", "data-lamp": working ? "busy" : lamp[0], "aria-expanded": UI.askOpen ? "true" : "false", "aria-controls": "askpanel",   // its lamp drawn in its corner (skin.css)
     title: t("Ask the agent (Ctrl+K)"), onclick: () => { UI.askOpen = !UI.askOpen; drawAsk(); if (UI.askOpen) setTimeout(() => { const b = document.getElementById("askbox"); if (b) b.focus(); }, 30); } },
-    icon("agent"), h("span", { class: "ask-fab-w", text: t("Ask the agent") }), h("span", { class: "lit " + (working ? "busy" : lamp[0]), "aria-hidden": "true" }));
+    icon("agent"), h("span", { class: "sr", text: t("Ask the agent") }));          // the key's name for a screen reader; the mark alone shows
   if (!UI.askOpen) return fill(host, keyBtn);
   const items = hist.slice(-12);                                                    // the last asks, oldest first
   const log = h("div", { class: "ask-log", role: "log", "aria-live": "polite" },

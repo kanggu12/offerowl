@@ -48,7 +48,7 @@ def version() -> str:
         except OSError:  # not there in this layout
             continue  # the next place
         if m:  # found
-            return m.group(1)  # e.g. 0.3.0
+            return m.group(1)  # e.g. 0.4.0
     return "0"  # unknown, never a guess
 
 

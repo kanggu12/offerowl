@@ -506,7 +506,7 @@ class Api:
         editions = self.editions_view()  # the named general editions
         current = pick if pick == GENERAL or any(j["id"] == pick for j in jobs + editions) else (jobs[-1]["id"] if jobs else None)
         return {  # one answer redraws the whole page
-            "app": "offerowl", "api": API_VERSION, "settings": self.settings(), "styles": self.style_names(), "blind": self.blind_view(), "desk": self.desk_view(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
+            "app": "offerowl", "api": API_VERSION, "version": app_version(), "settings": self.settings(), "styles": self.style_names(), "blind": self.blind_view(), "desk": self.desk_view(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
             "facts": self.facts_summary(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
             "jobs": jobs, "job": current, "general": self.general_view(), "editions": editions, "tasks": tasks, "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
             "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
@@ -872,3 +872,15 @@ class Api:
     def example_profile(self) -> dict:
         """The fictional example, as data (the first run shows its name)."""
         return json.loads(EXAMPLE.read_text(encoding="utf-8"))  # the example as written
+
+
+_VERSION = None  # read once: it changes only with a new copy of Offerowl
+
+
+def app_version() -> str:
+    """Offerowl's version for the bar beside the wordmark, from the one place it is written (as the MCP server reads it)."""
+    global _VERSION
+    if _VERSION is None:
+        from apps.mcp.server import version  # deploy/python/offerowl/__init__.py
+        _VERSION = version()
+    return _VERSION

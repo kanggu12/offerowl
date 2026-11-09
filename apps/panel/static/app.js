@@ -27,6 +27,7 @@ function drawBar(el) {                                                          
     h("div", { class: "bar-in" },
       h("a", { class: "brand", href: "/", "aria-label": "offerowl", onclick: (e) => { e.preventDefault(); go("make"); } },
         h("img", { class: "logo-light", src: "/brand/logo-light.svg", alt: "" }), h("img", { class: "logo-dark", src: "/brand/logo-dark.svg", alt: "" })),
+      S.version && S.version !== "0" ? h("span", { class: "brand-ver", title: t("Offerowl version {v}", { v: S.version }), text: "v" + S.version }) : null,   // the version, beside the wordmark
       views, pickJob, h("span", { class: "grow" }), h("span", { class: "saved", "aria-hidden": "true", text: t("Saved") }),
       runChip(), agentChip(),
       h("div", { class: "actions" },
@@ -35,6 +36,14 @@ function drawBar(el) {                                                          
         h("button", { class: "btn icon", id: "more", title: t("Settings"), "aria-label": t("Settings"), "aria-expanded": UI.menu ? "true" : "false", "aria-controls": "menu",
           onclick: () => { UI.menu = !UI.menu; UI.agentPop = false; render(); } }, icon("gear")),
         UI.menu ? drawMenu() : null)));
+  fitBar(el.querySelector(".bar-in"));                                              // one row, or the views on a row of their own
+}
+function fitBar(bar) {                                                              // the bar on one row when it all fits; when not, the views go down whole
+  if (!bar) return;                                                                 // and the wordmark, the lamps, undo and the settings keep the first row,
+  bar.classList.remove("two");                                                      // never split off to the left of a second one. Measured as one row first,
+  if (PHONE.matches) return;                                                        // since the labels' widths depend on the language (a phone has its own rows)
+  const mids = [...bar.children].filter((e) => e.offsetWidth).map((e) => e.offsetTop + e.offsetHeight / 2);   // each shown item's middle
+  if (mids.length && Math.max(...mids) - Math.min(...mids) > 10) bar.classList.add("two");   // items of one row share a middle (align-items: center)
 }
 const VIEW_ICON = { make: "layers", profile: "person", jobs: "case", documents: "file", insights: "chart", library: "folder" };   // each view's mark on the bar
 function agentLamp() {                                                              // [lamp, words] of the agent's state
@@ -99,7 +108,8 @@ function drawMenu() {                                                           
     h("hr"),
     h("button", { class: "item", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with.")); } }, icon("folder"), t("Open the workspace folder")),
     h("a", { class: "item", href: "/api/v1/workspace/backup", download: "" }, icon("download"), t("Back up my files")),  // the browser saves it, in every way Offerowl runs
-    h("label", { class: "item" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); } })));   // emptied: the same file can be picked again  // a label is the input's key
+    h("label", { class: "item" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); } })),   // emptied: the same file can be picked again
+    S.version && S.version !== "0" ? [h("hr"), h("p", { class: "menu-ver", text: t("Offerowl version {v}", { v: S.version }) })] : null);   // the version, also here: the bar's narrowest width has no room for it  // a label is the input's key
 }
 async function restoreBackup(file) {                                               // a backup in the workspace's place, once the person agrees
   if (!file) return;                                                                // nothing picked
@@ -328,8 +338,12 @@ $("blindpick").addEventListener("change", async (e) => {                        
 $("folderpick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // a picked folder, every file in it
 window.addEventListener("resize", debounce(redrawAll, 200));                       // the pages are laid out for the new width
 PHONE.addEventListener?.("change", () => { $("canvas")._key = null; render(); });  // the phone layout turned on or off
-window.addEventListener("scroll", () => $("top").classList.toggle("under", window.scrollY > 4), { passive: true });
-if (window.ResizeObserver) new ResizeObserver(() => { const h = $("top").offsetHeight; if (h) document.documentElement.style.setProperty("--bar-h", `${h}px`); }).observe($("top"));   // what sits under the bar starts below it, however many rows the bar takes   // the bar takes its glass once the page slides under it
+window.addEventListener("scroll", () => $("top").classList.toggle("under", window.scrollY > 4), { passive: true });   // the bar takes its glass once the page slides under it
+if (window.ResizeObserver) new ResizeObserver(() => {                              // what sits under the bar starts below it, however many rows the bar takes
+  fitBar($("top").querySelector(".bar-in"));                                         // a bar that wrapped (its face loaded, a chip appeared) is arranged again first
+  const h = $("top").offsetHeight; if (h) document.documentElement.style.setProperty("--bar-h", `${h}px`);
+}).observe($("top"));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitBar($("top").querySelector(".bar-in")));   // measured again with the bar's own face, wider than the stand-in
 document.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault(); });  // files may be dropped anywhere
 document.addEventListener("drop", async (e) => {                                    // files or folders dropped anywhere start a run
   if (e.target.closest && e.target.closest(".drop")) return;                        // the drop zone handles its own

@@ -423,6 +423,20 @@ function drawResume(m, host) {                                                  
 // the page grid over the page's width; the negative margins give the scaled page the room it takes, so the grid neither
 // leaves the A4 height under it nor runs past the window. Measured twice, as the deck is: the first pages can bring a scroll
 // bar that takes its own width from the window
+addEventListener("resize", () => {                                                 // the window changed while a sentence is typed over: the canvas is not redrawn
+  if (!UI.inplace) return;                                                          // under the caret, so the pages it holds are fitted where they stand
+  const grid = document.querySelector("#canvas .pages");                            // the pages of the resume in view
+  if (!grid) return;
+  if (PHONE.matches) fitPhone(grid);                                                // a phone now: each page scaled to its width
+  else for (const s of grid.querySelectorAll(".sheet.rs")) {                        // wide again: the phone's scale comes off
+    s.style.transform = ""; s.style.marginRight = ""; s.style.marginBottom = ""; delete s.dataset.fit;
+  }
+  // the source numbers placed again for the new width (a phone's pages are laid out at zoom 1, the desk's at its own, and a
+  // line's end moves by a pixel or two with it): the old set taken off first, the sentence being typed keeps its own aside
+  grid.querySelectorAll(".cite.over").forEach((x) => x.remove());
+  try { placeCites(grid, resumeModel()); } catch (_) { /* no model in hand: the numbers come back when the typing ends */ }
+  grid.querySelectorAll(`.cite.over[data-for="${CSS.escape(UI.inplace)}"]`).forEach((x) => { x.hidden = true; });
+});
 function fitPhone(grid) {
   for (let pass = 0; pass < 2; pass++) {
     const cs = getComputedStyle(grid);                                              // the grid's own padding is not room for the page

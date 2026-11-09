@@ -71,6 +71,7 @@ const ICONS = {                                                                 
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   columns: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="9.5" y="4" width="5" height="11" rx="1"/><rect x="16" y="4" width="5" height="8" rx="1"/>',   // a board of stages
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/>',   // a month's page: pick a day
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   slides: '<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M12 16.5V20M8.5 20h7M7 9h6M7 12h10"/>',   // a deck to print
   map: '<path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z"/><path d="M9 4.5v13M15 6.5v13"/>',   // the question map
@@ -360,3 +361,53 @@ function pager(page, pages, turn, info) {                                       
       keys,
       h("button", { type: "button", class: "pgr-n pgr-arrow flip", disabled: page >= pages - 1 || null, "aria-label": t("Next page"), onclick: () => turn(page + 1) }, icon("back"))));
 }
+
+// ---------------------------------------------------------------- days and times, written one way across the panel
+// A day reads 2026-11-09, a month and day 11-09 and a time 19:00 wherever the panel shows one, so the fields where one is
+// typed show it the same way, never the browser's own pattern (11/09/2026 on one PC, 2026. 11. 09. on another, a 12-hour
+// clock on a third). The browser's calendar and clock are still a key away: a hidden native field opens and hands its
+// value back. Typed days are read in the usual ways (2026.11.9, 2026/11/09, 20261109, 2026년 11월 9일) and shown back as one.
+function isoDay(text) {                                                             // the day as YYYY-MM-DD; "" for nothing; null for what is no day
+  const s = String(text || "").trim();
+  if (!s) return "";
+  const m = /^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*[.일]?$/.exec(s) || /^(\d{4})(\d{2})(\d{2})$/.exec(s);
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3], dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;   // 2026-02-30 is no day
+  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+function isoTime(text) {                                                            // the time as HH:MM on a 24-hour clock; "" for nothing; null for what is no time
+  const s = String(text || "").trim().toLowerCase();
+  if (!s) return "";
+  const pm = /pm|오후/.test(s), am = /am|오전/.test(s);                             // a 12-hour time says which half
+  const digits = s.replace(/pm|am|오후|오전/g, "").trim();
+  const m = /^(\d{1,2})(?:\s*[:.시 ]\s*(\d{1,2})\s*분?)?$/.exec(digits) || /^(\d{2})(\d{2})$/.exec(digits);   // 19:00, 19.00, 19시 30분, 1900, 7
+  if (!m) return null;
+  let hh = +m[1];
+  const mm = +(m[2] || 0);
+  if (pm && hh < 12) hh += 12;                                                      // 7 pm is 19
+  if (am && hh === 12) hh = 0;                                                      // 12 am is midnight
+  if (hh > 23 || mm > 59) return null;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+const shortDay = (day) => String(day || "").slice(5, 10);                           // 2026-11-09 as 11-09: a month and a day on a card or an axis
+function pickField(kind, attrs, value, onValue) {                                   // a day or a time typed the panel's way, or picked from the browser's own
+  const read = kind === "date" ? isoDay : isoTime;
+  const box = h("input", Object.assign({ type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", maxlength: 16,
+    placeholder: kind === "date" ? "YYYY-MM-DD" : "HH:MM", value: read(value) || "" }, attrs));   // the words a person types, shown back as one
+  const pick = h("input", { type: kind, class: "pick", tabindex: "-1", "aria-hidden": "true", value: read(value) || "",   // the browser's calendar or clock, never seen itself
+    onchange: (e) => { box.value = e.target.value; box.setCustomValidity(""); if (onValue) onValue(e.target.value); } });   // its answer, written the panel's way
+  box.addEventListener("change", () => {                                            // typed: read in any common way
+    const v = read(box.value);
+    if (v === null) { box.setCustomValidity(t(kind === "date" ? "Write the day as 2026-11-09." : "Write the time as 19:00.")); box.reportValidity(); return; }
+    box.setCustomValidity(""); box.value = v; pick.value = v;                        // shown back as the panel writes it
+    if (onValue) onValue(v);
+  });
+  box.addEventListener("input", () => box.setCustomValidity(""));                   // a new try clears the last complaint
+  const word = kind === "date" ? t("Pick a day") : t("Pick a time");
+  const key = h("button", { type: "button", class: "btn icon pick-key", title: word, "aria-label": word,
+    onclick: () => { try { pick.showPicker(); } catch (_) { pick.focus(); } } }, icon(kind === "date" ? "calendar" : "clock"));   // opens the browser's own
+  return h("span", { class: "pickfield" }, box, key, pick);
+}
+const dayField = (attrs, value, onDay) => pickField("date", attrs, value, onDay);   // a day: 2026-11-09
+const timeField = (attrs, value, onTime) => pickField("time", attrs, value, onTime);   // a time: 19:00

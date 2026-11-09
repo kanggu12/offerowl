@@ -314,7 +314,7 @@ function issueWords(code) {                                                     
   const [k, rest] = String(code).split(/:(.*)/s);                                   // its kind, and what it names
   const [n, lim] = String(rest || "").split("/");                                   // a length and its limit
   return { too_long: t("Over the limit: {n} of {limit}", { n, limit: lim }), too_short: t("Short: {n} of {limit}, room for more", { n, limit: lim }),
-    unsupported: t("Not in your facts: {what}", { what: rest }), style: rest || t("Against your rules"), empty: t("Empty"), agent_stopped: t("The agent stopped part way.") }[k] || code;
+    unsupported: t("Not in your facts: {what}", { what: rest }), style: rest || t("Against your rules"), empty: t("Empty"), markup: t("Marks such as ** or # show as they are in a form's box."), agent_stopped: t("The agent stopped part way.") }[k] || code;
 }
 async function saveQuestions(j, list) {                                             // the job's questions, in order
   await act("/api/v1/jobs/questions", { job: j.id, questions: list.map((q) => ({ text: q.text, limit: q.limit, unit: q.unit })) });
@@ -350,7 +350,7 @@ function questionsCard(j) {                                                     
       h("textarea", { "data-key": "qa-new", rows: 3, placeholder: t("1. Why this company? (700 characters)"), oninput: (e) => { UI.typed["qa-new"] = e.target.value; },
         ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); questionsFromFile(j.id, f); } } })),   // a screenshot dropped on the box, and only here: the page's own drop would start a run with it
     h("div", { class: "qa-keys" }, h("button", { class: "btn", type: "submit" }, icon("check"), t("Read the questions")),
-      h("button", { class: "btn", type: "button", onclick: () => { UI.formFor = j.id; $("formpick").click(); } }, icon("upload"), t("From a screenshot or a file"))));
+      h("button", { class: "btn", type: "button", onclick: () => { UI.formFor = j.id; $("formpick").click(); } }, icon("upload"), t("Read from a screenshot or a file"))));
   return h("section", { class: "qcard", "aria-label": t("Application questions") },   // inside the job's tab: no box of its own
     h("div", { class: "card-h" }, sentLine(agentOn()),
       busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),
@@ -712,10 +712,10 @@ function progressPart(j) {                                                      
   return h("div", { class: "progress" },
     h("div", { class: "seg stages", role: "group", "aria-label": t("Stage") }, stages.map((st) =>   // its stage, chosen in place
       h("button", { "aria-pressed": j.stage === st ? "true" : "false", onclick: () => act("/api/v1/tracker/edit", { job: j.id, stage: st }) },
-        t(STAGE[st]), (j.dates || {})[st] ? h("span", { class: "when", text: String(j.dates[st]).slice(5) }) : null))),
+        t(STAGE[st]), (j.dates || {})[st] ? h("span", { class: "when", text: shortDay(j.dates[st]) }) : null))),
     h("div", { class: "prow" + (j.stage === "result" ? " with-result" : "") },     // the day, the result once there is one, the next step: one row
-      h("label", { class: "field" }, h("span", { text: t("Day of this stage") }), h("input", { type: "date", "data-key": `p-${j.id}-date`, value: day,
-        onchange: (e) => act("/api/v1/tracker/edit", { job: j.id, date: e.target.value }) })),   // the day of the stage it is in, changed when it was not today
+      h("label", { class: "field" }, h("span", { text: t("Day of this stage") }), dayField({ "data-key": `p-${j.id}-date` }, day,
+        (v) => act("/api/v1/tracker/edit", { job: j.id, date: v }))),   // the day of the stage it is in, changed when it was not today
       j.stage === "result" ? h("div", { class: "field" }, h("span", { text: t("Result") }), h("div", { class: "seg results", role: "group", "aria-label": t("Result") },
         Object.keys(RESULT).map((k) => h("button", { type: "button", "aria-pressed": j.result === k ? "true" : "false",   // a second press takes it back
           onclick: () => act("/api/v1/tracker/edit", { job: j.id, result: j.result === k ? "" : k }) }, h("span", { class: "lit " + (j.result === k ? RESULT_CLS[k] : "off"), "aria-hidden": "true" }), t(RESULT[k]))))) : null,   // lit when chosen: an unchosen offer is no green
@@ -781,12 +781,16 @@ function trackTimeline() {                                                      
       h("span", { class: "tl-what", text: e.text })))))));
 }
 function reminders(jobs, one) {                                                     // add a reminder; let the PC show them (one: the application they belong to)
-  const form = h("form", { onsubmit: (e) => { e.preventDefault(); const f = e.target; const at = f.elements.day.value + (f.elements.time.value ? "T" + f.elements.time.value : "");
+  const form = h("form", { onsubmit: (e) => { e.preventDefault(); const f = e.target;
+    const day = isoDay(f.elements.day.value), time = isoTime(f.elements.time.value);   // read the way the fields read them
+    if (!day) { f.elements.day.setCustomValidity(t("Write the day as 2026-11-09.")); f.elements.day.reportValidity(); return; }   // a reminder needs its day
+    if (time === null) { f.elements.time.setCustomValidity(t("Write the time as 19:00.")); f.elements.time.reportValidity(); return; }
+    const at = day + (time ? "T" + time : "");
     act("/api/v1/reminders", { job: one ? one.id : f.elements.job.value, at, text: f.elements.text.value }, t("Reminder kept.")).then((r) => { if (r) forget("r-text"); }); } },
     h("label", { class: "field" }, h("span", { text: t("What") }), h("input", { name: "text", "data-key": "r-text", placeholder: t("Reply to the invitation") })),
     one ? null : h("label", { class: "field" }, h("span", { text: t("Job") }), h("select", { name: "job", "data-key": "r-job" }, jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: j.company || j.role || j.id })))),
-    h("label", { class: "field" }, h("span", { text: t("Day") }), h("input", { name: "day", type: "date", "data-key": "r-day", value: S.today })),
-    h("label", { class: "field" }, h("span", { text: t("Time") }), h("input", { name: "time", type: "time", "data-key": "r-time" })),
+    h("label", { class: "field" }, h("span", { text: t("Day") }), dayField({ name: "day", "data-key": "r-day" }, S.today)),
+    h("label", { class: "field" }, h("span", { text: t("Time") }), timeField({ name: "time", "data-key": "r-time" }, "")),
     h("button", { class: "btn primary", type: "submit", text: t("Remind me") }));
   const perm = typeof Notification === "undefined" ? "unsupported" : Notification.permission;  // can this browser show notifications
   return h("section", { class: "remind" + (one ? " one" : " glass"), "aria-label": t("Reminders") },

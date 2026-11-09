@@ -993,3 +993,54 @@ html[data-motion="off"] .ask-fab { animation: none; }
 .ask-table th, .ask-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .ask-table th { font-weight: 600; color: var(--ink-2); background: var(--surface-2); }
 .ask-table td { word-break: keep-all; }
+/* the ended applications in the list: the role starts in one column whatever the company's name */
+.jobrow[data-stage="result"] { grid-template-columns: 22px minmax(0, 7.5em) minmax(0, 1fr) auto; }
+.jobrow[data-stage="result"] .co { overflow-wrap: anywhere; }
+/* the timeline on a phone: the day over its steps, not a column beside them */
+@media (max-width: 720px) {
+  .tl.day { grid-template-columns: 14px minmax(0, 1fr); grid-template-areas: "dot day" ". ev"; row-gap: 4px; }
+  .tl.day::before { left: 6px; }
+  .tl.day time { grid-area: day; padding-top: 0; font-weight: 600; color: var(--ink-2); }
+  .tl.day i { grid-area: dot; margin-top: 4px; }
+  .tl.day .tl-day { grid-area: ev; }
+}
+.rhead-facts .until.past { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); }
+.rhead-facts .until.past:hover { color: var(--ink); background: var(--hover); }
+.brand-ver { align-self: center; margin: 2px 14px 0 -6px; padding: 2px 6px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--ink-3);
+  background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); border-radius: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* the bar's key small, the page's end clear of it; grey words on the notes and the board a step darker */
+.ask-fab { width: 44px; height: 44px; padding: 0; justify-content: center; position: relative; }
+.ask-fab-w { display: none; }
+.ask-fab::after { content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--fab-lamp, var(--off)); }   /* the agent's lamp, in the key's corner */
+.ask-fab[data-lamp="ok"] { --fab-lamp: var(--green); } .ask-fab[data-lamp="warn"] { --fab-lamp: var(--amber); } .ask-fab[data-lamp="busy"] { --fab-lamp: var(--eye-mark); }
+.ask-fab[data-lamp="off"]::after { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+#canvas { padding-bottom: 72px; }                                                  /* the last lines scroll clear of the bar's key */
+#toast { bottom: 76px; }                                                            /* a note shows above the key, never under it */
+:root:not([data-theme="dark"]) :is(.active-card, .tcard, section.col) { --ink-3: #575757; }   /* grey words on the post-its' paper: the paper is darker than a white card */
+.jobrow[data-stage="result"] { align-items: center; }
+.jobrow[data-stage="result"] .fitcount { align-self: center; flex-wrap: nowrap; }   /* an ended row: its tag and fit on its one line, in its middle */
+@media (max-width: 860px) {                                                          /* a phone: the wordmark, its version and the three square keys on one row */
+  .bar-in { column-gap: var(--gap-s); }                                              /* the keys 8 px apart, as the two inside .actions */
+  .brand { margin-right: 0; }
+  .brand-ver { margin: 2px 0 0 -3px; padding: 1px 4px; font-size: 10px; }           /* 5 px from the wordmark */
+  .bar-in > .grow { margin-right: calc(-1 * var(--gap-s)); }                         /* the free space adds no gap of its own */
+}
+@media (max-width: 389px) { .brand img { height: 24px; } }                            /* narrow phones: a smaller wordmark keeps the row whole */
+
+.bar-in.two .views { order: 5; flex: 1 1 100%; }                                     /* too narrow for one row (app.js fitBar): the views under the rest, from the left */
+@media (max-width: 860px) {                                                          /* a phone: the applications in progress on one row that slides sideways, as the board */
+  .active-row.many { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(208px, 64%); overflow-x: auto; scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain; margin: 0 -12px; padding: 2px 12px 14px; scroll-padding: 0 12px; }   /* to the screen's edges, room for the paper's shadow */
+  .active-row.many > .active-card { scroll-snap-align: start; }
+}
+.menu-ver { margin: 0; padding: 2px var(--gap-s) 4px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }   /* the settings' foot: which Offerowl this is */
+@media (max-width: 359px) { .brand-ver { display: none; } }                           /* under 360 px the row has no room: the settings' foot says it */
+/* a day or a time field (core.js pickField): the words as the panel writes them, the browser's calendar or clock a key away */
+.pickfield, .field > .pickfield { position: relative; display: flex; min-width: 0; font-weight: 400; color: var(--ink); font-size: inherit; }   /* a field, not the label's caption (.field > span) */
+.pickfield > input:not(.pick) { flex: 1 1 auto; min-width: 0; padding-right: calc(var(--ctl-h) + 2px); font-variant-numeric: tabular-nums; }
+.pickfield > .pick-key { position: absolute; top: 1px; right: 1px; bottom: 1px; height: auto; min-height: 0; width: calc(var(--ctl-h) - 2px); border: 0; background: transparent; box-shadow: none; color: var(--ink-3); }
+.pickfield > .pick-key:hover { color: var(--ink); background: var(--hover); }
+.pickfield > .pick { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }   /* opened by the key, never seen */
+@media (max-width: 1100px) { body:has(#scrim.open) #askbar { display: none; } }   /* a drawer open over the page: the command bar's key steps aside, as a sheet's own close key is there */
+:root:not([data-theme="dark"]) .btn.agent:hover:not(:disabled) { color: color-mix(in srgb, var(--orange) 80%, #000); }   /* the hover's deeper fill keeps 4.5:1 */
+:root[data-theme="dark"] .btn.agent:hover:not(:disabled) { color: color-mix(in srgb, var(--orange) 80%, #fff); }

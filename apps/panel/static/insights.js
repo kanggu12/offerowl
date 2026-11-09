@@ -154,7 +154,7 @@ function weeksTile(d, host) {
   for (let g = 0; g <= top; g += step) svg.append(sv("line", { class: "grid", x1: padL, x2: W, y1: y(g), y2: y(g) }), sv("text", { class: "ax", x: padL - 6, y: y(g) + 3, "text-anchor": "end" }, String(g)));
   weeks.forEach((w, i) => {
     const x = padL + i * cw + (cw - bw) / 2;                                        // the column's left edge
-    const g = sv("g", { class: "col", tabindex: "0", "data-tip": t("Week of {d}: {s} submitted, {i} interviews, {r} results", { d: w.week.slice(5).replace("-", "."), s: w.submitted, i: w.interview, r: w.result }) });
+    const g = sv("g", { class: "col", tabindex: "0", "data-tip": t("Week of {d}: {s} submitted, {i} interviews, {r} results", { d: shortDay(w.week), s: w.submitted, i: w.interview, r: w.result }) });
     let base = 0;                                                                   // stacked from the axis up
     for (const [k, c] of [["submitted", "var(--ev-submitted)"], ["interview", "var(--ev-interview)"]]) {
       const n = w[k] || 0;
@@ -164,7 +164,7 @@ function weeksTile(d, host) {
       base += n;
     }
     g.append(sv("rect", { class: "hit", x: padL + i * cw, y: padT, width: cw, height: H - padT - padB }));   // the hover's target: the whole week
-    if ((weeks.length - 1 - i) % 2 === 0) g.append(sv("text", { class: "ax", x: x + bw / 2, y: H - 4, "text-anchor": "middle" }, w.week.slice(5).replace("-", ".")));
+    if ((weeks.length - 1 - i) % 2 === 0) g.append(sv("text", { class: "ax", x: x + bw / 2, y: H - 4, "text-anchor": "middle" }, shortDay(w.week)));
     svg.append(g);
   });
   const sums = weeks.reduce((s, w) => ({ s: s.s + w.submitted, i: s.i + w.interview }), { s: 0, i: 0 });
@@ -199,9 +199,10 @@ function mapTile(d, host) {
     const g = sv("g", { class: "dot", tabindex: "0", "data-tip": t("{area}: {m}% met over {d} lines in {p} postings; {e} facts back it", { area: name, m: a.met, d: a.demand, p: a.postings, e: a.evidence }) });
     g.append(sv("circle", { class: "hit", cx, cy, r: 11 }), sv("circle", { class: "mk" + (a.soft ? " ring" : ""), cx, cy, r: 5, style: `--c:${MET[tone]}` }));
     const w = textW(name, 11) + 4;                                                  // the label's width, as the font sets it
-    for (const [lx, anchor] of [[cx + 8, "start"], [cx - 8, "end"]]) {             // right of the dot, else left of it
-      const box = { x: anchor === "start" ? lx : lx - w, y: cy - 7, w, h: 13 };
-      if (box.x >= pl && box.x + box.w <= W - pr && free(box)) { placed.push(box); g.append(sv("text", { class: "lb", x: lx, y: cy + 4, "text-anchor": anchor }, name)); break; }
+    for (const [lx, ly, anchor] of [[cx + 8, cy + 4, "start"], [cx - 8, cy + 4, "end"], [cx, cy - 10, "middle"], [cx, cy + 18, "middle"]]) {   // right, left, above, below
+      const bx = anchor === "start" ? lx : anchor === "end" ? lx - w : lx - w / 2;
+      const box = { x: bx, y: ly - 11, w, h: 13 };
+      if (box.x >= pl && box.x + box.w <= W - pr && box.y >= 0 && box.y + box.h <= H - pb + 4 && free(box)) { placed.push(box); g.append(sv("text", { class: "lb", x: lx, y: ly, "text-anchor": anchor }, name)); break; }
     }
     svg.append(g);
   });
@@ -275,7 +276,7 @@ function readyTile(d) {
             h("span", { class: "rd-seg", "aria-hidden": "true" }, ["strong", "weak", "none"].map((k) => c[k] ? h("i", { style: `flex-grow:${c[k]};--c:${MET[k]}` }) : null)), h("small", { text: t("map {p}%", { p: pct(c.strong, sum) }) }))
             : h("button", { class: "btn small", type: "button", onclick: () => goJob(r, "interview"), text: t("Make the kit") }),
           r.questions ? h("small", { class: "rd-q", text: t("answers {a}/{n}", { a: r.answered, n: r.questions }) }) : null,
-          r.next ? h("small", { class: "rd-next", text: r.next }) : r.interview ? h("small", { class: "rd-next", text: t("Interview {d}", { d: r.interview.slice(5).replace("-", "/") }) }) : null));
+          r.next ? h("small", { class: "rd-next", text: r.next }) : r.interview ? h("small", { class: "rd-next", text: t("Interview {d}", { d: shortDay(r.interview) }) }) : null));
     })) : h("p", { class: "ins-none", text: t("No application is open.") }),
     all.length > rows.length ? h("button", { class: "btn small ghost ins-more", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); }, text: t("{n} more on the board", { n: all.length - rows.length }) }) : null);
 }

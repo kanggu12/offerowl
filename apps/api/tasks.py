@@ -1001,7 +1001,7 @@ class Tasks:
         by_id = {x["id"]: x["text"] for x in self.answer_facts(notes=True)}  # every kept fact, and the profile's notes
         style = draft.style_pack(self.style_spec())  # the rules as chosen now
         posting = self.posting_of(job_id)  # the names the posting gives
-        blocking = lambda q: [i for i in A.problems(q, q["answer"], [], by_id, style, posting) if not i.startswith("too_short")]  # noqa: E731  checked again: a limit, the facts or the rules may have changed; a short answer may still go
+        blocking = lambda q: [i for i in A.problems(q, q["answer"], [], by_id, style, posting) if not i.startswith("too_short") and i != "markup"]  # noqa: E731  checked again: a limit, the facts or the rules may have changed; a short answer may still go
         if any(blocking(q) for q in done):  # one still to fix
             raise ValueError("answers_need_attention")
         st = self.ws.job(job_id) or {}  # the job

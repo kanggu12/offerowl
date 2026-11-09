@@ -770,6 +770,14 @@ class EnglishAnswerTests(unittest.TestCase):
         said = "결제 백엔드를 5년 운영했습니다."  # a number only the posting has
         self.assertTrue([x for x in A.problems(q, said, [], facts, {}, posting) if x.startswith("unsupported")])  # numbers are the person's facts only
 
+    def test_markdown_marks_are_said(self):
+        from apps.api import answers as A  # the checks
+        q = {"text": "Tell us about a project.", "limit": 60, "unit": "words"}
+        facts = {"f1": "감마 · 플랫폼 개발: 결제 백엔드를 설계하고 운영했다"}
+        self.assertIn("markup", A.problems(q, "**Payment backend**\n\nI designed and ran a payment backend for the team.", [], facts, {}))   # bold marks a form shows as they are
+        self.assertIn("markup", A.problems(q, "# Payment backend\nI designed and ran a payment backend for the team.", [], facts, {}))   # a heading
+        self.assertNotIn("markup", A.problems(q, "I designed and ran a payment backend, a 2*3 grid of services.", [], facts, {}))   # one star is a star
+
 
 class GeneralInViewTests(Base):
     """The general edition, once picked in Documents, stays in view while jobs exist; a job that is gone gives way to the newest."""

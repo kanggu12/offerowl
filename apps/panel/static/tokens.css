@@ -71,7 +71,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   --sink-bg: #ebebed; --sink: inset 3px 3px 8px rgba(24, 24, 28, .11), inset -3px -3px 8px rgba(255, 255, 255, .95);   /* a panel moulded into the desk */
   --float: 0 10px 28px -14px rgba(0, 0, 0, .28);                                                        /* glass over the desk */
   --sheet-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 10px 26px -16px rgba(0, 0, 0, .22);  /* one printed page on the desk */
-  --blue: #1a56c4; --blue-soft: #e8effb; --orange: #b3400a; --orange-soft: #fbece3;  /* meaning colours, with their pale fills */
+  --blue: #1a56c4; --blue-soft: #e8effb; --orange: #a13d0a; --orange-soft: #fbece3;  /* meaning colours, with their pale fills */
   --red: #cc1e54; --red-soft: #fce8ee; --green: #007a5a; --green-soft: #e3f3ec; --amber: #8f6400; --amber-soft: #fcf4da;   /* amber a gold, not an olive, at the same 4.8:1 */
   --blue-bar: #2d6fdc; --amber-bar: #ecb22e; --orange-bar: #e2702a; --green-bar: #13966b;   /* the same colours bright, for a bar with no words on it (Make's chain) */
   --off: #868686;                                                                    /* an unlit lamp */

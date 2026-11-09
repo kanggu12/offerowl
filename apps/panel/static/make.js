@@ -144,9 +144,16 @@ function heroCard() {                                                           
       jobs.length ? stageBar(jobs, { compact: true }) : h("span", { text: t("None yet") }),   // every application by stage, its words and numbers beside it
       next ? h("b", { text: t("Next") }) : null,
       next ? h("span", {}, h("button", { class: "next", type: "button", onclick: () => goJob(next, next.stage === "interview" ? "interview" : "progress"),
-        text: `${next.company || next.id}, ${next.next}` }), untilWords(next) ? h("span", { class: "until", "data-until-job": next.id, text: untilWords(next) }) : null) : null,   // how long until it, kept current (untilWords)
+        text: `${next.company || next.id}, ${next.next}` }), untilWords(next) ? h("span", { class: "until", "data-until-job": next.id, text: untilWords(next) })
+        : isPast(next) ? h("button", { class: "until past", type: "button", onclick: () => goJob(next, "progress"), text: t("Passed, write the result") }) : null) : null,   // how long until it, kept current (untilWords)
       made ? h("b", { text: t("Latest documents") }) : null,
       made ? h("span", { text: `${made.name}, ${made.lang === "en" ? t("English") : t("Korean")}, ${made.at}` }) : null));
+}
+function isPast(j) {                                                                // the interview's day is behind us
+  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(((j && j.dates) || {}).interview || "");
+  if (!m) return false;
+  const now = new Date();
+  return new Date(+m[1], +m[2] - 1, +m[3]) < new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 function untilWords(j) {                                                            // how long until an application's interview, or "" when none is ahead
   const d = (j && j.dates && j.dates.interview) || "";                             // the interview's day, as the board records it
@@ -178,7 +185,7 @@ function activeStrip() {                                                        
   const goJob = (j, tab) => { S.job = j.id; UI.jobTab = tab; act("/api/v1/jobs/select", { job: j.id }); go("jobs"); };
   return h("section", { class: "active", "aria-label": t("Applications in progress") },
     h("div", { class: "active-h" }, h("h2", {}, t("Applications in progress"), h("span", { class: "chip count", text: String(list.length) })), h("button", { class: "btn ghost sm", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); } }, icon("columns"), t("See the board"))),
-    h("div", { class: "active-row", style: `--cols:${Math.ceil(list.length / Math.ceil(list.length / 6))}` }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // nine cards are five and four, never six and three
+    h("div", { class: "active-row" + (list.length > 1 ? " many" : ""), style: `--cols:${Math.ceil(list.length / Math.ceil(list.length / 6))}` }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // nine cards are five and four, never six and three
       h("div", { class: "ac-name" }, mono(j.company || j.id, "", j.stage), h("div", {}, h("b", { class: "ac-co", text: j.company || j.id }), h("span", { class: "ac-role", text: j.role || "" }))),
       j.next ? h("p", { class: "ac-next", text: j.next }) : null,                     // its next step, when one is written
       stageTrack(j),                                                                   // where it stands, across the card's foot: every card's at one height
@@ -190,7 +197,7 @@ function activeStrip() {                                                        
 const TRACK = ["preparing", "submitted", "interview", "result"];                    // an application's way, in order
 function stageTrack(j) {                                                            // the stage as four steps across a card: the ones passed, the one it is at, the rest
   const at = Math.max(0, TRACK.indexOf(j.stage));                                   // where it is
-  const day = ((j.dates || {})[j.stage] || "").slice(5).replace("-", ".");          // the day it got there, as 11.09
+  const day = shortDay((j.dates || {})[j.stage]);                                    // the day it got there, as 11-09
   return h("div", { class: "ac-track", role: "img", "aria-label": t("Stage: {s}", { s: t(STAGE[j.stage] || "Preparing") }) },
     h("span", { class: "ac-steps", "aria-hidden": "true" }, TRACK.map((st, i) => h("i", { class: i < at ? "done" : i === at ? "now" : null }))),
     h("span", { class: "ac-stage", "aria-hidden": "true" }, t(STAGE[j.stage] || "Preparing"), day ? h("small", { text: day }) : null));

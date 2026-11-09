@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-10
+
 ### Added
 
 - The command bar: a key at the bottom right (or Ctrl+K) to write to the agent as in Claude Code. The agent acts through
@@ -53,6 +55,13 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
   question map and scripts; the kit starts for that job on its own.
 - The interview deck in file order can name the files that lead (`"deck": {"order": "file", "files": ["qa.md"]}`);
   the kit's other scripts follow as the map ranks them.
+- Offerowl's version beside the wordmark and at the foot of the settings, read from the one place it is written
+  (`version` in `GET /api/v1/state`).
+- Day and time fields written as the panel writes them (2026-11-09, 19:00), with the browser's calendar and clock a key
+  away; a typed day is read in the usual ways (2026.11.9, 2026/11/09, 20261109, 2026년 11월 9일) and shown back as one.
+- Make: an interview whose day has passed says so beside the next step, with a key to its application's progress.
+- An answer to a form's question that holds Markdown's marks (`**`, `#`) is said to show them as they are in the form's
+  box; a drafted answer is written once more without them. It never stops the export.
 
 ### Fixed
 
@@ -84,6 +93,17 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
   selection instead of a drag.
 - Documents: the general resume has no band over its page any more ("Sentences straight from your facts."); the agent's
   "Write the resume" key is in the head with the other keys.
+- The bar: when it does not fit one row (a mid-width window, the job picker, English labels), the views go to a row of
+  their own and the wordmark, the lamps, undo and the settings keep the first; undo and the settings no longer drop to
+  the left of a second row. On a phone the wordmark, the version and the three keys stay on one row from 320 px.
+- Phone: the applications in progress on Make slide sideways on one row, as the board does, instead of a column of
+  pairs; a card's fit no longer runs past its edge, and the page no longer scrolls sideways at 360 px.
+- Days read one way across the panel: a month and day as 11-09 on Make's cards, the moves per week and the interview
+  readiness (they were 11.09 and 11/09).
+- Documents: typing over a sentence while the window narrows to a phone's width fits the pages to it; the page no
+  longer scrolls sideways.
+- Contrast: the grey words on the post-its and the agent's orange keep 4.5:1 on the darker desk.
+- A form's questions: the second key says what it does, "Read from a screenshot or a file".
 
 ### Changed
 
@@ -266,7 +286,8 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/kanggu12/offerowl/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kanggu12/offerowl/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/kanggu12/offerowl/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/kanggu12/offerowl/compare/v0.1.0...v0.2.0
