@@ -1029,7 +1029,7 @@ html[data-motion="off"] .ask-fab { animation: none; }
 
 .bar-in.two .views { order: 5; flex: 1 1 100%; }                                     /* too narrow for one row (app.js fitBar): the views under the rest, from the left */
 @media (max-width: 860px) {                                                          /* a phone: the applications in progress on one row that slides sideways, as the board */
-  .active-row.many { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(208px, 64%); overflow-x: auto; scroll-snap-type: x mandatory;
+  .active-row.many { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 216px; overflow-x: auto; scroll-snap-type: x mandatory;
     overscroll-behavior-x: contain; margin: 0 -12px; padding: 2px 12px 14px; scroll-padding: 0 12px; }   /* to the screen's edges, room for the paper's shadow */
   .active-row.many > .active-card { scroll-snap-align: start; }
 }
@@ -1044,3 +1044,37 @@ html[data-motion="off"] .ask-fab { animation: none; }
 @media (max-width: 1100px) { body:has(#scrim.open) #askbar { display: none; } }   /* a drawer open over the page: the command bar's key steps aside, as a sheet's own close key is there */
 :root:not([data-theme="dark"]) .btn.agent:hover:not(:disabled) { color: color-mix(in srgb, var(--orange) 80%, #000); }   /* the hover's deeper fill keeps 4.5:1 */
 :root[data-theme="dark"] .btn.agent:hover:not(:disabled) { color: color-mix(in srgb, var(--orange) 80%, #fff); }
+@media (max-width: 640px) { .active-row:not(.many) { grid-template-columns: minmax(0, 1fr); } }   /* one application in progress on a phone: the note across, its keys and fit side by side */
+.field textarea.short { field-sizing: content; min-height: calc(2lh + 18px); max-height: calc(8lh + 18px); }   /* as tall as its words, two lines to eight: no line half shown under the last (rows where field-sizing is unknown) */
+body:has(#setup:not([hidden])) #askbar { display: none; }                          /* the setup guide is the page while it is open: the agent comes after it */
+.pa-card { align-content: start; }                                                   /* each persona card's label sits right above its words, whatever its neighbour holds */
+.btn.go[aria-pressed="false"] { background: var(--surface); border-color: var(--line); color: var(--ink-2); }   /* a toggle not on yet is a plain key: only the state that is on wears green */
+.btn.go[aria-pressed="true"] svg { width: 13px; height: 13px; }
+@media (hover: hover) {                                                              /* a pointer: an empty next step shows on the card it is over, not on every card */
+  .tcard .tnext-view.none { opacity: 0; transition: opacity var(--t-fast, .12s) ease; }
+  .tcard:is(:hover, :focus-within) .tnext-view.none { opacity: 1; }
+}
+.rhead-name { justify-content: start; }                                              /* the photo's column at its own width: the name stays beside it at every width */
+.rhead-name .n.none { font-size: 18px; font-weight: 600; letter-spacing: 0; }
+.rhead-name .n.none .linkish { color: var(--ink-2); text-decoration: underline dotted; text-underline-offset: 4px; }
+@media (min-width: 600px) and (max-width: 860px) { .views { grid-template-columns: repeat(3, minmax(0, 1fr)); } }   /* a tablet: the six views in two rows of three, not three of two */
+.tcard .tc-top > .st-tag { margin-left: auto; flex: none; }                         /* an ended card's result at the right of its name */
+@media (min-width: 1101px) { .jobsplit { grid-template-columns: clamp(340px, 24vw, 460px) minmax(0, 1fr); } }   /* the list wider on a wide screen: a role reads on one line more often */
+/* a problem said on a neutral surface: its dot, list marks or lamp in red, never a pink panel (colour for meaning only) */
+.band:not(.info, .ai, .ok, .offer), :root[data-theme] .band:not(.info, .ai, .ok, .offer) { background: var(--board); border-color: var(--board-rim); }
+.band:not(.info, .ai, .ok, .offer, .issues, .gaps)::before { content: ""; flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.band.issues { display: grid; gap: 4px; margin: 0; padding: 10px 12px 10px 28px; } .band.issues li::marker { color: var(--red); }
+.band.gaps { display: grid; gap: 8px; } .band.gaps > b { display: inline-flex; align-items: center; gap: 8px; }
+.band.gaps ul { margin: 0; padding-left: 18px; } .band.gaps li::marker { color: var(--red); }
+.gap-words { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 640px) {                                                          /* a phone: Make PDFs, Export and the lock on one row, the lock by its sign */
+  .viewhead .docacts > .btn.lockkey { flex: 0 0 var(--ctl-h); width: var(--ctl-h); padding: 0; justify-content: center; }
+  .viewhead .docacts > .btn.lockkey .w { display: none; }
+  .viewhead .docacts > .btn:not(.lockkey):not(.agent) { flex: 1 1 auto; }           /* each at least its words' width: a narrow phone moves the lock down rather than cut a word */
+}
+@media (min-width: 861px) and (max-width: 1500px) {                                  /* a laptop: the views a little tighter, so the bar keeps one row in English beside the job picker */
+  .views button { padding: 0 9px; gap: 6px; }
+  .jobpick { min-width: 170px; flex-basis: 170px; }
+}
+@media (max-width: 640px) { .lib-groups button svg { display: none; } .lib-groups button { white-space: nowrap; font-size: 12px; } }   /* a phone: the kind's words and count on one line, its sign left out */
+.r-fig { background: #f3f3f1; }                                                      /* while the figure loads, a pale paper where it will print (its PNG is opaque, so this never shows through) */

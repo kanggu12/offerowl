@@ -93,7 +93,7 @@ function drawMenu() {                                                           
     h("div", { class: "seg" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, w]) =>
       h("button", { type: "button", "data-key": "m-theme-" + k, "aria-pressed": themeNow === k ? "true" : "false", onclick: () => pickTheme(k), text: t(w) }))),   // found again by its key: three rows have an "Auto"
     h("h3", {}, icon("motion"), t("Motion")),
-    h("div", { class: "seg", id: "motion-seg" }, [["on", "On"], ["auto", "Auto"], ["off", "Off"]].map(([k, w]) =>   // on by default; auto follows the system
+    h("div", { class: "seg", id: "motion-seg" }, [["auto", "Auto"], ["on", "On"], ["off", "Off"]].map(([k, w]) =>   // auto first, as the theme and the language; on by default
       h("button", { type: "button", "data-key": "m-motion-" + k, "aria-pressed": motionNow === k ? "true" : "false", onclick: () => pickMotion(k), text: t(w) }))),
     h("h3", {}, icon("globe"), t("Language")),
     h("div", { class: "seg" }, [["auto", "Auto"], ["ko", "한국어"], ["en", "English"]].map(([k, w]) =>
@@ -150,13 +150,13 @@ function agentPanel() {                                                         
     : a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code."), " ",
     a.install ? h("a", { href: a.install, target: "_blank", rel: "noopener", text: t("How to get {name}", { name }) }) : null)   // the chosen agent's own page, as the state names it
     : !on && a.state !== "signed_out" ? h("p", { class: "usage-none", style: "margin-top:8px", text: t("While it is off, only an Offerowl profile file is read. Turn it on to read your other files and write.") }) : null;   // what off means, in one line
-  const sec = (v) => (v == null ? "-" : `${v} s`);
+  const sec = (v) => (v == null ? "–" : `${v} s`);                                  // an en dash where there is no figure yet
   const stats = a.state === "ready" ? h("div", { class: "usage" },
     h("div", { class: "usage-top" },
       h("span", { class: "stat" }, h("b", { text: String(c.calls || 0) }), h("span", { class: "k", text: t("Requests today") })),
       h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Response p50") })),
       h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Avg TTFT") })),
-      h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "-" : String(c.tps_avg) }), h("span", { class: "k", text: t("Avg TPS") }))),
+      h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "–" : String(c.tps_avg) }), h("span", { class: "k", text: t("Avg TPS") }))),
     (c.bars || []).length ? h("div", { class: "ag-bars", "aria-hidden": "true" }, (() => { const max = Math.max(...c.bars.map((b) => b.sec || 0), 1);   // the day's calls: first token, then writing
       return c.bars.map((b) => h("i", { style: `height:${Math.max(8, (b.sec / max) * 100)}%`, title: `${b.sec} s` },
         b.ttft ? h("b", { style: `height:${Math.min(100, (b.ttft / b.sec) * 100)}%` }) : null)); })()) : null,

@@ -52,12 +52,14 @@ def start(api, text: str) -> bool:
     text = str(text or "").strip()[:8000]  # a posting pasted whole fits
     if not text:
         raise ValueError("empty")
+    if not getattr(api, "port", None):  # no server of its own (`offerowl api post` in a process that ends at once): the
+        raise ValueError("no_panel")  # agent's tools would reach another panel's port, or nothing
     return api.tasks.start("ask", run, api, text)
 
 
 def mcp_server(api) -> tuple[str, list[str], dict]:
     """(command, args, env) that start Offerowl's MCP server for this panel."""
-    port = getattr(api, "port", None) or 8797  # the panel this server serves; the default port when the API runs on its own
+    port = api.port  # the panel or API this ask came through (start() refuses one without a port)
     return sys.executable, ["-m", "apps.mcp", "--url", f"http://127.0.0.1:{port}"], {"PYTHONPATH": str(ROOT)}
 
 
@@ -72,18 +74,26 @@ def claude_command(api, tmp: Path) -> list[str]:
             "--permission-mode", "dontAsk", "--append-system-prompt", SYSTEM]
 
 
-def codex_command(api, tmp: Path, text: str) -> list[str]:
-    """Codex, once, with Offerowl's MCP server configured for this run alone (codex exec -c)."""
-    from src import llm  # where the Codex command is found
+def codex_command(api, tmp: Path) -> list[str]:
+    """Codex, once, as src/llm.py runs it (the words on stdin through "-", the chosen model, profile or local provider), with
+    Offerowl's MCP server as the only one it knows: `-c mcp_servers={...}` stands in for the person's own table for this run.
+    Codex keeps its read-only shell (it has no switch for that); its working folder is the empty scratch folder."""
+    from src import llm  # where the Codex command and the settings are found
     cmd, args, env = mcp_server(api)
     base = llm.codex_cmd()
     if not base:
         return []
-    return base + ["exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "--json", "-o", str(tmp / "last.txt"),
-                   "-c", f"mcp_servers.offerowl.command={json.dumps(cmd)}",
-                   "-c", f"mcp_servers.offerowl.args={json.dumps(args)}",
-                   "-c", f"mcp_servers.offerowl.env={{PYTHONPATH={json.dumps(env['PYTHONPATH'])}}}",
-                   SYSTEM + "\n\n" + text]
+    table = "{offerowl={command=%s, args=[%s], env={PYTHONPATH=%s}}}" % (  # a TOML inline table: JSON strings are TOML strings
+        json.dumps(cmd), ", ".join(json.dumps(a) for a in args), json.dumps(env["PYTHONPATH"]))
+    out = base + ["exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "--json", "-o", str(tmp / "last.txt"),
+                  "-c", "mcp_servers=" + table]
+    if llm.setting("LLM_MODEL"):  # only when a model is chosen
+        out += ["-m", llm.setting("LLM_MODEL")]
+    if llm.setting("CODEX_PROFILE"):  # a profile from the Codex config file
+        out += ["-p", llm.setting("CODEX_PROFILE")]
+    if llm.setting("CODEX_OSS"):  # Codex talking to a local model
+        out += ["--oss", "--local-provider", llm.setting("CODEX_OSS")]
+    return out + ["-"]  # the words come on stdin: never an argument, so never a flag, and whole on Windows
 
 
 def read_claude(out: str) -> tuple[str, list[str], bool]:
@@ -132,16 +142,22 @@ def run(api, text: str) -> None:
         api.tasks._set("ask", step="asking")  # shown on the bar while it works
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
-            cmd = claude_command(api, tmp) if backend == "claude-code" else codex_command(api, tmp, text)
+            claude = backend == "claude-code"
+            cmd = claude_command(api, tmp) if claude else codex_command(api, tmp)
             if not cmd:
                 rec["answer"] = "needs_tool_agent"
             else:
                 try:
-                    r = llm._run(cmd, text if backend == "claude-code" else None, TIMEOUT, cwd=str(ROOT))   # the words on stdin
-                    answer, tools, failed = read_claude(r.stdout) if backend == "claude-code" else read_codex(r.stdout, tmp)
-                    rec.update(answer=answer or (r.stderr.strip()[:400] if r.returncode else ""), tools=tools, ok=bool(answer) and not failed and r.returncode == 0)
-                except Exception as exc:  # a timeout or a CLI that would not start: said, not lost
-                    rec["answer"] = f"failed: {type(exc).__name__}"
+                    # the words on stdin; the empty scratch folder as the working folder: no project's own instructions or files
+                    r = llm._run(cmd, text if claude else SYSTEM + "\n\n" + text, TIMEOUT, cwd=str(tmp))
+                    answer, tools, failed = read_claude(r.stdout) if claude else read_codex(r.stdout, tmp)
+                    rec.update(answer=answer or "ask_failed", tools=tools, ok=bool(answer) and not failed and r.returncode == 0)
+                    if not answer:  # the CLI's own complaint is kept for a look, never shown as the answer (it can hold paths)
+                        rec["detail"] = (r.stderr or "").strip()[-300:]
+                except llm.LLMUnavailable as exc:  # a timeout or a CLI that would not start: said in the panel's words
+                    rec["answer"] = {"timeout": "ask_timeout", "no_start": "ask_no_start"}.get(exc.code, "ask_failed")
+                except Exception as exc:  # anything else: said, not lost
+                    rec["answer"], rec["detail"] = "ask_failed", type(exc).__name__
     rec["seconds"] = round(time.time() - t0, 1)
     keep(api, rec)
     api.tasks._set("ask", state="done" if rec["ok"] or rec["answer"] == "needs_tool_agent" else "error", step="done", t=time.time(),

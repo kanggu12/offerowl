@@ -137,7 +137,8 @@ function heroCard() {                                                           
     h("div", { class: "rhead-name" },
       S.photo && S.photo.on && S.photo.at ? h("img", { class: "rhead-photo", src: `/api/v1/photo?w=240&v=${S.photo.at}`, alt: "" }) : null,   // the resume's own photo, as its head prints it
       d.name ? h("div", { class: "n" }, d.name, d.name_en ? h("small", { text: d.name_en }) : null)
-        : h("div", { class: "owl" }, h("img", { src: "/brand/icon.svg", alt: "", "aria-hidden": "true" }), h("span", { class: "n", text: "Offerowl" })),
+        : h("div", { class: "n none" }, h("button", { class: "linkish", type: "button", onclick: () => {   // no name yet: where to write it, never the app's own name in its place
+          UI.editDetails = true; go("profile"); setTimeout(() => { const f = document.querySelector('[data-key="d-name"]'); if (f) f.focus(); }, 80); }, text: t("Add your name") })),
       d.tagline ? h("div", { class: "tagline", text: d.tagline }) : null),
     h("div", { class: "rhead-facts" },
       h("b", { text: t("Applications") }),
@@ -150,13 +151,13 @@ function heroCard() {                                                           
       made ? h("span", { text: `${made.name}, ${made.lang === "en" ? t("English") : t("Korean")}, ${made.at}` }) : null));
 }
 function isPast(j) {                                                                // the interview's day is behind us
-  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(((j && j.dates) || {}).interview || "");
+  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(((j && (j.days || j.dates)) || {}).interview || "");   // a day left from a move taken back is not one
   if (!m) return false;
   const now = new Date();
   return new Date(+m[1], +m[2] - 1, +m[3]) < new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 function untilWords(j) {                                                            // how long until an application's interview, or "" when none is ahead
-  const d = (j && j.dates && j.dates.interview) || "";                             // the interview's day, as the board records it
+  const d = ((j && (j.days || j.dates)) || {}).interview || "";                     // the interview's day, as the board counts it (tracker.stage_days)
   const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d);
   if (!m) return "";
   const now = new Date(), day = new Date(+m[1], +m[2] - 1, +m[3]);                  // its day, and today
@@ -185,7 +186,7 @@ function activeStrip() {                                                        
   const goJob = (j, tab) => { S.job = j.id; UI.jobTab = tab; act("/api/v1/jobs/select", { job: j.id }); go("jobs"); };
   return h("section", { class: "active", "aria-label": t("Applications in progress") },
     h("div", { class: "active-h" }, h("h2", {}, t("Applications in progress"), h("span", { class: "chip count", text: String(list.length) })), h("button", { class: "btn ghost sm", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); } }, icon("columns"), t("See the board"))),
-    h("div", { class: "active-row" + (list.length > 1 ? " many" : ""), style: `--cols:${Math.ceil(list.length / Math.ceil(list.length / 6))}` }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // nine cards are five and four, never six and three
+    h("div", { class: "active-row" + (list.length > 1 ? " many" : ""), style: `--cols:${Math.max(4, Math.ceil(list.length / Math.ceil(list.length / 6)))}` }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // nine cards are five and four, never six and three
       h("div", { class: "ac-name" }, mono(j.company || j.id, "", j.stage), h("div", {}, h("b", { class: "ac-co", text: j.company || j.id }), h("span", { class: "ac-role", text: j.role || "" }))),
       j.next ? h("p", { class: "ac-next", text: j.next }) : null,                     // its next step, when one is written
       stageTrack(j),                                                                   // where it stands, across the card's foot: every card's at one height
@@ -197,7 +198,7 @@ function activeStrip() {                                                        
 const TRACK = ["preparing", "submitted", "interview", "result"];                    // an application's way, in order
 function stageTrack(j) {                                                            // the stage as four steps across a card: the ones passed, the one it is at, the rest
   const at = Math.max(0, TRACK.indexOf(j.stage));                                   // where it is
-  const day = shortDay((j.dates || {})[j.stage]);                                    // the day it got there, as 11-09
+  const day = shortDay((j.days || j.dates || {})[j.stage]);                         // the day it got there, as 11-09
   return h("div", { class: "ac-track", role: "img", "aria-label": t("Stage: {s}", { s: t(STAGE[j.stage] || "Preparing") }) },
     h("span", { class: "ac-steps", "aria-hidden": "true" }, TRACK.map((st, i) => h("i", { class: i < at ? "done" : i === at ? "now" : null }))),
     h("span", { class: "ac-stage", "aria-hidden": "true" }, t(STAGE[j.stage] || "Preparing"), day ? h("small", { text: day }) : null));
@@ -243,7 +244,7 @@ function chainCard() {                                                          
   const rest = top.slice(4).reduce((s, [, v]) => s + v, 0);                         // the smaller kinds together
   return h("section", { class: "card chain pipe", "aria-label": t("From your sources to your documents") },
     step("sources", "folder", mats.length, tn(mats.length, "Source", "Sources"),   // each file as long as the facts it gave
-      mats.length ? segBar([...mats.slice(0, 4).map((x, i) => ({ n: x.facts || 0, words: x.name, color: `color-mix(in srgb, var(--blue-bar) ${[100, 70, 48, 32][i]}%, var(--surface))` })),
+      mats.length ? segBar([...mats.slice(0, 4).map((x, i) => ({ n: x.facts || 0, words: sameName(mats, i), color: `color-mix(in srgb, var(--blue-bar) ${[100, 70, 48, 32][i]}%, var(--surface))` })),
         ...(mats.length > 4 ? [{ n: mats.slice(4).reduce((s, x) => s + (x.facts || 0), 0), words: t("and {n} more", { n: mats.length - 4 }), color: "var(--ink-3)" }] : [])],
         { label: t("Facts by source"), id: "chain-files", compact: true }) : h("p", { class: "ps-none", text: t("Drop your files below.") }), "profile"),
     step("facts", "check", kept, tn(kept, "Fact", "Facts"),
@@ -258,17 +259,22 @@ function chainCard() {                                                          
         ({ n: per[k], words: w, color: `color-mix(in srgb, var(--green-bar) ${pc}%, var(--surface))` })), { label: t("Documents"), id: "chain-docs", compact: true }),
         h("span", { class: "ps-langs", text: t("Korean {k}, English {e}", { k: langs.ko, e: langs.en }) })) : h("p", { class: "ps-none", text: t("The PDFs show here.") }), "documents"));
 }
+function sameName(mats, i) {                                                        // a file's name, told apart from another file of the same name by its number
+  const name = mats[i].name, same = mats.filter((x) => x.name === name);
+  return same.length > 1 ? `${name} (${same.indexOf(mats[i]) + 1})` : name;         // notes.txt (1), notes.txt (2): two files, not one counted twice
+}
 function madeCard() {                                                               // with no run of this session: the documents made so far, newest first
-  const rows = editionsMade().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 7);  // the latest editions with PDFs: as many as sit beside the other columns' first cards
+  const all = editionsMade(), rows = all.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 7);  // the latest editions with PDFs: as many as sit beside the other columns' first cards
   if (!rows.length) return emptyOut();                                              // before the first run: what will come out
   const open = async (id) => { await act("/api/v1/jobs/select", { job: id }); go("documents"); };   // that edition, in Documents
   return h("section", { class: "card", "aria-label": t("Your documents") },
-    h("h2", {}, t("Editions made"), h("span", { class: "n", text: String(editionsMade().length) })),
+    h("h2", {}, t("Editions made"), h("span", { class: "n", text: String(all.length) })),
     h("ul", { class: "matlist made" }, rows.map((x) => h("li", {},
       h("button", { class: "linkish nm", type: "button", onclick: () => open(x.id), text: x.name }),
       h("span", { class: "lang", text: x.lang === "en" ? t("English") : t("Korean") }),
       h("span", { class: "hint", text: x.at })))),
-    );
+    all.length > rows.length ? h("button", { class: "btn ghost sm more", type: "button", onclick: () => { UI.libGroup = "made"; UI.libQuery = ""; go("library"); } },   // the rest, where every made file is listed
+      t("All {n} in the Library", { n: all.length })) : null);
 }
 function colHead(n, title, sub) {                                                   // a column's number, name and one line
   return h("div", { class: "colhead", title: sub || null }, h("div", {}, h("h2", { text: title })));   // its line on hover; its step's colour (app.css)
@@ -420,7 +426,7 @@ function resultCard(run) {                                                      
     h("button", { class: "btn primary", type: "submit" }, icon("refresh"), t("Make the PDFs again"))) : null;
   const ivDone = !general && (run.problems || []).every((p) => p.step !== "interview");   // the scripts were written
   return h("section", { class: "card", "aria-label": t("Your documents") },
-    h("h2", {}, t("Made"), h("span", { class: "n", text: at.toLocaleString(LANG === "ko" ? "ko-KR" : "en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) })),
+    h("h2", {}, t("Made"), h("span", { class: "n", text: dayTime(at) })),   // 2026-11-10 04:37, as every day and time on the panel
     h("p", { class: "jobline", text: name, title: name }),                          // which edition: a job's name, or the general one
     fix,
     tiles ? h("div", { class: "tiles matrix", style: `--cols:${grid.kinds.length}` },   // rows by language, columns by document: each lines up with its pair

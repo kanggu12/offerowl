@@ -15,13 +15,26 @@ from .workspace import STAGES  # the board's columns, in order
 MAX_REMINDERS = 20  # per job: a card is not a calendar
 
 
+def stage_days(job: dict) -> dict:
+    """The days a card reached its stages, as the board, the timeline and the counts read them. A day of a stage after the
+    one it is in now is left from a move taken back and does not count (at the result every earlier step does), and a
+    "preparing" day later than a later step's (a card added after it was sent) is not when it was prepared."""
+    d = job.get("dates") or {}  # as kept: a move never clears the days of the stages after it
+    upto = STAGES.index(job["stage"]) if job.get("stage") in STAGES else 0  # where it is now
+    out = {s: d[s] for s in STAGES[: upto + 1] if d.get(s)}  # the stages it went through
+    if out.get("preparing") and any(v < out["preparing"] for s, v in out.items() if s != "preparing"):  # prepared after it was sent
+        del out["preparing"]
+    return out
+
+
 def timeline(jobs: list[dict]) -> list[dict]:
-    """Every dated step of every job, oldest first: one entry per stage a card entered, and each reminder."""
+    """Every dated step of every job, oldest first: one entry per stage a card entered (stage_days), and each reminder."""
     out = []  # the entries
     for j in jobs:  # each job on the board
         name = j.get("company") or j.get("role") or j.get("id")  # how the timeline names it
+        days = stage_days(j)  # the days that count
         for stage in STAGES:  # the columns in order
-            day = (j.get("dates") or {}).get(stage)  # the day it entered that column
+            day = days.get(stage)  # the day it entered that column
             if day:  # only dated steps
                 out.append({"job": j["id"], "name": name, "kind": "stage", "stage": stage, "at": day})  # one entry
         for r in j.get("reminders") or []:  # its reminders
@@ -31,10 +44,13 @@ def timeline(jobs: list[dict]) -> list[dict]:
 
 
 def due(jobs: list[dict], now: datetime.datetime | None = None) -> list[dict]:
-    """The reminders that are due now and not done: a date alone is due from the start of that day."""
+    """The reminders that are due now and not done: a date alone is due from the start of that day. An application that
+    reached its result asks nothing more: its reminders stay on its page and in the calendar file, and no longer come due."""
     now = now or datetime.datetime.now()  # local time, as the person set them
     out = []  # due reminders
     for j in jobs:  # each job
+        if j.get("stage") == "result":  # ended: "check the result" and the like are answered
+            continue
         for r in j.get("reminders") or []:  # its reminders
             if r.get("done"):  # already dealt with
                 continue  # not due

@@ -777,6 +777,7 @@ class EnglishAnswerTests(unittest.TestCase):
         self.assertIn("markup", A.problems(q, "**Payment backend**\n\nI designed and ran a payment backend for the team.", [], facts, {}))   # bold marks a form shows as they are
         self.assertIn("markup", A.problems(q, "# Payment backend\nI designed and ran a payment backend for the team.", [], facts, {}))   # a heading
         self.assertNotIn("markup", A.problems(q, "I designed and ran a payment backend, a 2*3 grid of services.", [], facts, {}))   # one star is a star
+        self.assertNotIn("markup", A.problems(q, "I designed and ran a payment backend; its __init__ ran ____ checks.", [], facts, {}))   # Python's names and a blank are no marks
 
 
 class GeneralInViewTests(Base):

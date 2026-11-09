@@ -104,6 +104,37 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
   longer scrolls sideways.
 - Contrast: the grey words on the post-its and the agent's orange keep 4.5:1 on the darker desk.
 - A form's questions: the second key says what it does, "Read from a screenshot or a file".
+- The interview kit at `/kit/<job>/`: each job's kit from a server of its own, so two tabs on two jobs never swap one
+  under the other; a malformed body length is refused; a recording up to the kit's own cap passes; the kit's pages carry
+  a frame and connection policy at the panel's address; the practice summary's cue cards link and a saved kit page's
+  move to the live page work again.
+- The command bar: the agent's tools reach the panel the ask came through, never another port; Codex runs as Offerowl
+  runs it elsewhere (the words on stdin, the chosen model, profile or local provider) with Offerowl's MCP server as its
+  only one; a failed or timed-out ask is said in the panel's words; words not sent stay in the box; a new answer always
+  shows; the key steps aside while the setup guide or a drawer is open.
+- The version in the app image, read from `OFFEROWL_VERSION`.
+- Days that count: a stage's day left from a move taken back, and a "preparing" day after the card was sent, no longer
+  show in the progress stepper, the timeline, the next interview on Make or the Insights funnel (`days` on each job).
+- A result written in words presses the key that matches it, as its badge reads it; an ended application's reminders no
+  longer come due; a timeline row says its day once.
+- Phone: the reminder's day and time side by side at a usable width (they shrank to 20 px); Documents' keys on one row
+  with the lock by its sign; the inspector sheet one height for every tab; the Library's kinds on one line; the board
+  opens on the open application's column. Tablet widths: the views in two rows of three, the name beside the photo on
+  Make, the photo's keys at their own width on Profile.
+- Day and time fields: a day picked from the calendar survives a redraw; 19시 and 오후 7시 are read as times.
+- The bar keeps one row in English at 1440 px on Documents.
+- Overview timeline (the PNG the PDF prints too): a year the axis only just reaches is no longer drawn half cut at the edge.
+- The fit score is hidden for a posting with no line to rate; an ended application's make key is no longer the main key.
+- The inspector's Evidence tab counts the document in view: the cover letter has its own sentences, and none yet says so.
+- Make: no name shows a key to write it, never the app's name in its place; two source files of one name are told apart;
+  a lone application in progress is a note, not a strip across the screen; every made edition is a key away in the Library.
+- Profile: one "Other" in the kinds' legend; 12 facts a page; the keep key is a plain key until a fact is kept.
+- Insights: English counts ("1 application"); persona cards' labels sit right above their words; the map's corner names
+  move off a dot, and a dot's name tries four more places before it is left out.
+- Dates on the Library and Make read 11-09 and 2026-11-10 04:37; the agent card's figures fit one line each.
+- Problem bands are neutral with a red dot, never a pink panel; a fit's gaps list single terms as chips.
+- The deck's band says how many figures are in the deck and why the rest were left out.
+- An answer with `__init__` or a blank (`____`) is not taken for Markdown.
 
 ### Changed
 

@@ -76,7 +76,7 @@
   .barchip { padding: 0 var(--ctl-px-sm); min-width: var(--ctl-h); justify-content: center; }   /* the lamp alone, still a finger's target */
   .pop, .menu { position: fixed; top: var(--bar-h); left: var(--pad-x); right: var(--pad-x); width: auto; }   /* under the whole bar, not over the views' row */
   .layout { padding: var(--pad-s) var(--pad-s) 40px; gap: var(--gap-l); }
-  .insp { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 78vh; transform: translateY(105%); }
+  .insp { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 78vh; max-height: 78vh; transform: translateY(105%); }   /* one height for every tab: the sheet's top never jumps between them */
   .scrim.open { inset: 0; }
 }
 
@@ -561,9 +561,10 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   .dp.head > :first-child { display: none; } .dp .across { grid-column: 1 / 3; }
   .prow, .prow.with-result { grid-template-columns: minmax(0, 1fr); }
   .remind form { grid-template-columns: 1fr 1fr; } .remind form .field:first-child, .remind form .field:nth-child(2), .remind form button { grid-column: 1 / -1; }
+  .remind.one form { grid-template-columns: 1fr 1fr; }                               /* the one-job form's own four columns give way too (it is the more specific rule) */
   .remind.one form .field:nth-child(2) { grid-column: auto; }                         /* the day and the time side by side when the job is the one open */
   .stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }       /* two by two on a phone */
-  .details { grid-template-columns: 1fr; } .details-wrap { grid-template-columns: 1fr; } .photo-cell { width: auto; grid-template-columns: 84px auto; align-items: center; } .photo-cell img, .photo-none { width: 84px; grid-row: span 3; }
+  .details { grid-template-columns: 1fr; } .details-wrap { grid-template-columns: 1fr; } .photo-cell { width: auto; grid-template-columns: 84px auto; align-items: center; justify-items: start; justify-content: start; } .photo-cell img, .photo-none { width: 84px; grid-row: span 3; }
   .facts-sheet, .jobdetail, .script { padding: var(--pad-m); }
   .factlist .fact { grid-template-columns: minmax(0, 1fr); row-gap: var(--gap-s); }    /* the keys under the words */
   .factlist .fact .acts { justify-content: flex-start; }

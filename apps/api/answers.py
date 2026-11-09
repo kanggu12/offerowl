@@ -131,7 +131,7 @@ def problems(q: dict, answer: str, cites: list[str], facts: dict, style: dict, p
     names = "\n".join(x for x in (q.get("text"), posting) if x)  # the question's and the posting's names: about the company, not the person
     out += [f"unsupported:{x}" for x in F.unsupported(answer, evidence, check_latin=lang_of(q["text"]) == "ko", names=names)]
     out += [f"style:{x}" for x in draft.style_issues(answer, style)]  # banned characters and patterns
-    if re.search(r"\*\*|__|^#{1,6}\s", answer, re.M):  # Markdown's bold and headings: a form's box shows the marks as they are
+    if re.search(r"\*\*[^*\n]+\*\*|^#{1,6}\s", answer, re.M):  # Markdown's bold and headings: a form's box shows the marks as they are (not __init__ or a blank ____)
         out.append("markup")  # said, and a drafted answer is written once more without them; it never stops the export
     return out
 

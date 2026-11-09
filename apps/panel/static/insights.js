@@ -126,7 +126,7 @@ function funnelTile(d) {
   const steps = [["added", "On the board", "var(--stage-preparing)"], ["submitted", "Submitted", "var(--stage-submitted)"], ["interview", "Interview", "var(--stage-interview)"], ["offer", "Offer", "var(--met-strong)"]];
   const top = f.added || 0;                                                         // the first step's width
   const ended = Object.values(r).reduce((s, n) => s + n, 0);                       // the ended ones
-  return tile("funnel", "columns", "Progress funnel", t("{n} applications", { n: top }),
+  return tile("funnel", "columns", "Progress funnel", tn(top, "{n} application", "{n} applications"),
     h("ol", { class: "fn-steps" }, steps.map(([k, w, c], i) => {
       const n = f[k] || 0, prev = i ? f[steps[i - 1][0]] || 0 : 0;                  // this step, and the one before it
       return h("li", { class: "fn-step", "data-tip": i ? t("{w}: {n}, {p}% of the step before", { w: t(w), n, p: pct(n, prev) }) : t("{w}: {n}", { w: t(w), n }), tabindex: "0" },
@@ -185,21 +185,28 @@ function mapTile(d, host) {
   for (const v of [0, 50, 100]) svg.append(sv("line", { class: "grid", x1: pl, x2: W - pr, y1: y(v), y2: y(v) }), sv("text", { class: "ax", x: pl - 6, y: y(v) + 3, "text-anchor": "end" }, v + "%"));
   svg.append(sv("line", { class: "mid", x1: x(midD), x2: x(midD), y1: pt, y2: H - pb }), sv("line", { class: "mid", x1: pl, x2: W - pr, y1: y(50), y2: y(50) }));
   const placed = areas.map((a) => ({ x: x(a.demand) - 7, y: y(a.met) - 7, w: 14, h: 14 }));   // every dot's box first: no label goes over a dot
-  const words = (cx, cy, anchor, text, cls) => {                                    // a quiet line of words, its box kept so no label covers it
+  const dots = placed.slice();                                                      // the dots alone, before any words
+  const words = (cx, cy, anchor, text, cls, step = 0) => {                         // a quiet line of words, its box kept so no label covers it
     const w = textW(text, 10.5);
-    placed.push({ x: anchor === "end" ? cx - w : cx, y: cy - 10, w, h: 13 });
-    return sv("text", { class: cls, x: cx, y: cy, "text-anchor": anchor }, text);
+    for (const dy of step ? [0, step, 2 * step] : [0]) {                            // a corner's name moves off a dot that sits there, or is left out
+      const box = { x: anchor === "end" ? cx - w : cx, y: cy + dy - 10, w, h: 13 };
+      if (step && dots.some((p) => box.x < p.x + p.w && box.x + box.w > p.x && box.y < p.y + p.h && box.y + box.h > p.y)) continue;
+      placed.push(box);
+      return sv("text", { class: cls, x: cx, y: cy + dy, "text-anchor": anchor }, text);
+    }
+    return null;
   };
-  svg.append(words(W - pr - 2, pt + 10, "end", t("Strong where asked"), "qd"), words(W - pr - 2, H - pb - 6, "end", t("Build these first"), "qd"),
-    words(pl + 4, pt + 10, "start", t("Strong, asked less"), "qd"), words(pl + 4, H - pb - 6, "start", t("Later"), "qd"),
-    words(W - pr, H - 4, "end", t("lines asked for →"), "ax"));
+  svg.append(...[words(W - pr - 2, pt + 10, "end", t("Strong where asked"), "qd", 14), words(W - pr - 2, H - pb - 6, "end", t("Build these first"), "qd", -14),
+    words(pl + 4, pt + 10, "start", t("Strong, asked less"), "qd", 14), words(pl + 4, H - pb - 6, "start", t("Later"), "qd", -14),
+    words(W - pr, H - 4, "end", t("lines asked for →"), "ax")].filter(Boolean));
   const free = (b) => !placed.some((p) => b.x < p.x + p.w && b.x + b.w > p.x && b.y < p.y + p.h && b.y + b.h > p.y);
   [...areas].sort((a, b) => b.demand - a.demand).forEach((a) => {                   // the most asked first: they get their labels
     const cx = x(a.demand), cy = y(a.met), tone = metTone(a.met), name = t(a.area);
     const g = sv("g", { class: "dot", tabindex: "0", "data-tip": t("{area}: {m}% met over {d} lines in {p} postings; {e} facts back it", { area: name, m: a.met, d: a.demand, p: a.postings, e: a.evidence }) });
     g.append(sv("circle", { class: "hit", cx, cy, r: 11 }), sv("circle", { class: "mk" + (a.soft ? " ring" : ""), cx, cy, r: 5, style: `--c:${MET[tone]}` }));
     const w = textW(name, 11) + 4;                                                  // the label's width, as the font sets it
-    for (const [lx, ly, anchor] of [[cx + 8, cy + 4, "start"], [cx - 8, cy + 4, "end"], [cx, cy - 10, "middle"], [cx, cy + 18, "middle"]]) {   // right, left, above, below
+    for (const [lx, ly, anchor] of [[cx + 8, cy + 4, "start"], [cx - 8, cy + 4, "end"], [cx, cy - 10, "middle"], [cx, cy + 18, "middle"],   // right, left, above, below,
+      [cx + 6, cy - 8, "start"], [cx - 6, cy - 8, "end"], [cx + 6, cy + 16, "start"], [cx - 6, cy + 16, "end"]]) {                       // then the four corners
       const bx = anchor === "start" ? lx : anchor === "end" ? lx - w : lx - w / 2;
       const box = { x: bx, y: ly - 11, w, h: 13 };
       if (box.x >= pl && box.x + box.w <= W - pr && box.y >= 0 && box.y + box.h <= H - pb + 4 && free(box)) { placed.push(box); g.append(sv("text", { class: "lb", x: lx, y: ly, "text-anchor": anchor }, name)); break; }
@@ -219,7 +226,7 @@ function areasTile(d) {
   const shown = areas.slice(0, insLayout().tile === 3 ? 10 : 15), more = areas.length - shown.length;   // as many as its row has room for
   const tot = areas.reduce((s, a) => ({ s: s.s + a.strong, w: s.w + a.weak, n: s.n + a.none }), { s: 0, w: 0, n: 0 });
   const u = d.unsorted || {};
-  return tile("areas", "list", "What postings ask, by area", t("{n} lines in {p} postings", { n: tot.s + tot.w + tot.n, p: (d.fits || []).length }),
+  return tile("areas", "list", "What postings ask, by area", tn((d.fits || []).length, "{n} lines in {p} posting", "{n} lines in {p} postings", { n: tot.s + tot.w + tot.n, p: (d.fits || []).length }),
     legend([{ words: t(MET_WORD.strong), color: MET.strong, n: tot.s }, { words: t(MET_WORD.weak), color: MET.weak, n: tot.w }, { words: t(MET_WORD.none), color: MET.none, n: tot.n }]),
     h("ul", { class: "ar-rows" }, shown.map((a) => h("li", { class: "ar-row", tabindex: "0",
       "data-tip": t("{area}: {s} met, {w} in part, {n} not met, of {d} lines in {p} postings; {e} facts back it", { area: t(a.area), s: a.strong, w: a.weak, n: a.none, d: a.demand, p: a.postings, e: a.evidence }) },
@@ -264,7 +271,7 @@ function gapsTile(d, host) {
 function readyTile(d) {
   const all = d.ready || [], rows = all.slice(0, 5);                                // the nearest interviews first; the rest are on the board
   const goJob = (r, tab) => { S.job = r.job; UI.jobTab = tab; act("/api/v1/jobs/select", { job: r.job }); go("jobs"); };   // that application, on its tab
-  return tile("ready", "mic", "Interview readiness", t("{n} open applications", { n: all.length }),
+  return tile("ready", "mic", "Interview readiness", tn(all.length, "{n} open application", "{n} open applications"),
     rows.length ? h("ul", { class: "rd-list" }, rows.map((r) => {
       const c = r.coverage, sum = c ? c.strong + c.weak + c.none : 0;               // the kit's likely questions
       return h("li", { class: "rd-item", "data-stage": r.stage },

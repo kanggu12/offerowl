@@ -4,7 +4,12 @@
 // back here with the tools that ran. Ctrl+K or Cmd+K opens and closes it; Enter sends, Shift+Enter starts a new line.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
-const ASK_WORDS = { needs_tool_agent: "The command bar needs Claude Code or Codex: a local model cannot act through Offerowl's tools." };
+const ASK_WORDS = {                                                                // the answers that are the panel's own words, not the agent's
+  needs_tool_agent: "The command bar needs Claude Code or Codex: a local model cannot act through Offerowl's tools.",
+  ask_timeout: "The agent took more than 15 minutes and was stopped. Nothing it had not finished was kept.",
+  ask_no_start: "The agent's command would not start on this PC. The agent's card says what it needs.",
+  ask_failed: "The agent stopped without an answer. Try again, or look at the agent's card.",
+};
 
 function inline(text) {                                                             // **bold** and `code` inside a line, as elements (never HTML from the answer)
   const out = [];
@@ -48,10 +53,9 @@ function askDoc() {                                                             
 async function askSend(box) {                                                       // the words to the agent
   const text = box.value.trim();
   if (!text || task("ask").state === "running") return;                            // nothing to send, or one is still working
-  UI.askDraft = "";
-  box.value = "";
   const r = await act("/api/v1/ask", { text });                                     // started, or refused with its reason
-  if (r && r.started === false) toast(t("The agent is still working on the last request."));
+  if (r && r.started) { UI.askDraft = ""; box.value = ""; }                         // sent: the box is free again (a refused ask keeps its words)
+  else if (r && r.started === false) toast(t("The agent is still working on the last request."));
 }
 
 function drawAsk() {                                                                // the key and, when open, the bar
@@ -61,7 +65,8 @@ function drawAsk() {                                                            
   const tk = task("ask"), working = tk.state === "running";
   const lamp = agentLamp(), name = S.agent.backend === "none" ? t("AI agent") : t(AGENT_NAME[S.agent.backend] || S.agent.backend);
   const hist = UI.askOpen ? (askDoc().history || []) : [];                           // asked first, so a history that just arrived draws the bar again
-  const key = JSON.stringify([UI.askOpen, working, tk.t, hist.length, hist.length ? hist[hist.length - 1].at + hist[hist.length - 1].text : "", LANG, lamp, name]);
+  const last = hist.length ? hist[hist.length - 1] : {};                            // the newest ask: a new answer changes its time, words or outcome
+  const key = JSON.stringify([UI.askOpen, working, tk.t, hist.length, last.at, last.text, last.seconds, last.ok, String(last.answer || "").length, LANG, lamp, name]);
   if (host._key === key) return;                                                    // nothing new: the words being typed stay
   host._key = key;
   const keyBtn = h("button", { class: "ask-fab" + (working ? " working" : ""), type: "button", "data-lamp": working ? "busy" : lamp[0], "aria-expanded": UI.askOpen ? "true" : "false", "aria-controls": "askpanel",   // its lamp drawn in its corner (skin.css)

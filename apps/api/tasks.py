@@ -37,6 +37,7 @@ from .workspace import Workspace, read_json, retried, sha256, today, write_json 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 INTERVIEW_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the interview kit's own port (docs/APP.md); tests pick a free one
 INTERVIEW_URL = f"http://127.0.0.1:{INTERVIEW_PORT}/"  # the interview kit's own server
+KIT_KEEP = 4  # kit servers kept for the panel's /kit/<job>/ (one per job, the most recently used)
 SCRIPTS_AT_ONCE = 10  # interview scripts one click writes: about ten minutes of the agent, and the likeliest questions come first
 SCRIPT_WORKERS = 3  # scripts written side by side by a CLI agent
 THEMES = ("navy", "teal", "mono", "wine", "forest", "slate")  # src/themes.json's packs
@@ -321,6 +322,8 @@ class Tasks:
         self.write_ask = None  # a test's stand-in for the model in the resume draft
         self.figure_ask = None  # and in the figure step
         self.interview_job = ""  # the job it serves
+        self.kit_srvs = {}  # job -> its own kit server for the panel's /kit/<job>/, the most recent last (kit_url)
+        self.kit_lock = threading.Lock()  # one start at a time: two first requests never bind two servers for one job
         self.autopilot_stop = threading.Event()  # the person asked a run of apps/api/autopilot.py to stop
         self.autopilot_next = None  # a run asked for while one ran: it starts when that one ends (autopilot.chain)
         self.run_no = 0  # counts the tasks started, so a finished thread never ends the next run of its key
@@ -1779,6 +1782,31 @@ class Tasks:
         self.interview_srv, self.interview_job = srv, job_id  # remembered, to stop or reuse
         log.info("interview kit for %s on %s", job_id, INTERVIEW_URL)  # for the log
         return True  # started
+
+    def kit_url(self, job_id: str) -> str | None:
+        """The address of this job's own kit server, for the panel's /kit/<job>/ (apps/api/web.py kit_proxy): one per job, on a
+        free port of this process, the last KIT_KEEP kept, so two tabs on two jobs never swap a server under each other (the
+        one on 8796, start_interview, is swapped per job for whoever opens it directly). None when src/interview/ is missing,
+        the job has no kit yet, or it would not start."""
+        if not self.interview_available() or not (self.ws.job_dir(job_id) / "interview").is_dir():  # nothing to serve
+            return None
+        with self.kit_lock:  # one start at a time
+            srv = self.kit_srvs.pop(job_id, None)  # taken out and put back last: the order is how recently each was used
+            if srv is None:  # not running yet
+                from interview import server as iv  # src/interview/server.py
+                from interview.job import Job  # the kit's job folder
+                try:
+                    srv, _ = iv.make_server(Job(self.ws.job_dir(job_id)), port=0, host="127.0.0.1", backend=self.backend())  # a free port; only this process reaches it
+                except (OSError, SystemExit) as exc:  # the kit is unreadable
+                    log.warning("interview kit for %s did not start: %s", job_id, exc)
+                    return None
+                threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True, name=f"kit-{job_id}").start()
+            self.kit_srvs[job_id] = srv  # the most recent last
+            while len(self.kit_srvs) > KIT_KEEP:  # the oldest beyond the few kept
+                old = self.kit_srvs.pop(next(iter(self.kit_srvs)))
+                old.shutdown()  # stops its loop
+                old.server_close()  # frees the port
+            return f"http://127.0.0.1:{srv.server_address[1]}/"
 
     # ------------------------------------------------------------------ tailoring, the interview kit, regeneration
 

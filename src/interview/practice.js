@@ -155,7 +155,7 @@ function prSummaryHtml() {  // the end of a session
   return `<div class="pr-card"><h3>${esc(fmt("pr_summary"))}</h3><p class="pr-sum">${esc(prSumLine(s.summary))}</p>` +
     `${s.file ? `<p class="pr-dim">${esc(fmt("pr_saved", { file: s.file }))}</p>` : ""}` +
     `<div class="pr-actions"><button type="button" class="pr-key pr-go" id="prAgain">${esc(fmt("pr_again"))}</button>` +
-    `${ids ? `<a class="pr-key" href="${API}/cue?ids=${encodeURIComponent(ids)}" target="_blank" rel="noopener" title="${esc(fmt("pr_cue_title"))}">${esc(fmt("pr_cue"))}</a>` : ""}</div></div>`;
+    `${ids ? `<a class="pr-key" href="${API}cue?ids=${encodeURIComponent(ids)}" target="_blank" rel="noopener" title="${esc(fmt("pr_cue_title"))}">${esc(fmt("pr_cue"))}</a>` : ""}</div></div>`;
 }
 
 // ---------- the session ----------

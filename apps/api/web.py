@@ -37,6 +37,9 @@ CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inlin
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")  # nothing loads from elsewhere, nothing frames the page
 
 
+KIT_BODY_MAX = 32 * 1024 * 1024  # a practice recording passed to the kit: its own cap (transcribe.MAX_BYTES, 30 MiB) and room for the headers
+KIT_CSP = "frame-ancestors 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; connect-src 'self'"  # the kit at the panel's address (kit_proxy)
+
 class ApiHandler(http.server.BaseHTTPRequestHandler):
     """The API's routes over HTTP. Subclasses may answer more GET paths in `extra_get` (the panel's page)."""
 
@@ -238,9 +241,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
 
     def kit_proxy(self, method: str):
         """/kit/<job>/<path>: the interview kit's search view, deck, cue cards and practice, served at the panel's own address.
-        The kit runs in this process on its own port (tasks.start_interview); its answers are passed on byte for byte, so the
-        person needs one address only, and the panel's pages frame it as their own."""
-        from .tasks import INTERVIEW_URL  # the kit's own server
+        Each job's kit runs in this process on a port of its own (tasks.kit_url); its answers are passed on byte for byte, so
+        the person needs one address only, and the panel's pages frame it as their own."""
         parts = urllib.parse.urlsplit(self.path)
         rest = parts.path[len("/kit/"):]
         job, slash, sub = rest.partition("/")
@@ -254,18 +256,24 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         try:
             jid = api.need_job({"job": urllib.parse.unquote(job)})
         except Exception:  # no such application
-            return self.send(404, {"error": "no_job"})
-        if not api.tasks.start_interview(jid):  # no kit yet, or it would not start
-            return self.send(404, {"error": "no_kit"})
+            return self.refuse(404, {"error": "no_job"})  # a body still on its way is read first
+        base = api.tasks.kit_url(jid)  # this job's own kit server
+        if not base:  # no kit yet, or it would not start
+            return self.refuse(404, {"error": "no_kit"})
         body = None
         if method == "POST":  # the practice's writes: JSON or a recording
-            n = int(self.headers.get("Content-Length") or 0)
-            if n > 30_000_000:
+            try:
+                n = int(self.headers.get("Content-Length") or 0)  # as the client says
+            except ValueError:  # not a number
+                return self.refuse(400, {"error": "bad_length"})
+            if n < 0:  # rfile.read(-1) would wait for the end of the stream
+                return self.refuse(400, {"error": "bad_length"})
+            if n > KIT_BODY_MAX:  # over the kit's own cap on a recording
                 return self.refuse(413, {"error": "too_large"})
             body = self.rfile.read(n) if n else b""
             self.body_read = True
-        url = INTERVIEW_URL + sub + (f"?{parts.query}" if parts.query else "")
-        headers = {"Origin": INTERVIEW_URL.rstrip("/")}  # the kit's own origin: its writes check it
+        url = base + sub + (f"?{parts.query}" if parts.query else "")
+        headers = {"Origin": base.rstrip("/")}  # the kit's own origin: its writes check it
         for h in ("Content-Type", "X-File-Name", "Range"):
             if self.headers.get(h):
                 headers[h] = self.headers[h]
@@ -284,6 +292,9 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        # the kit's pages now share the panel's origin: framed by the panel's own pages only, no base or plugin, and their requests
+        # stay at this address (a second policy beside any the kit sends: a browser keeps to both)
+        self.send_header("Content-Security-Policy", KIT_CSP)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(data)

@@ -297,8 +297,10 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
         if step == 2 and i % 2 and yr != years[-1]:
             continue
         x = X(yr)
-        d.line([(x, 8 * S), (x, axis_y)], fill=(238, 238, 238), width=S)
         tw = d.textlength(str(yr), font=font(10))
+        if x + tw / 2 > W or x - tw / 2 < 0:  # a year the axis only just reaches (it runs a little past the latest end): its label would be cut by the edge
+            continue  # neither its line nor a half label
+        d.line([(x, 8 * S), (x, axis_y)], fill=(238, 238, 238), width=S)
         draw_text(d, (x - tw / 2, axis_y + 4 * S), str(yr), GREY, font(10))
     d.line([(L, axis_y), (W - R, axis_y)], fill=FAINT, width=S)
     if tb is not None:

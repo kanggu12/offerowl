@@ -107,7 +107,7 @@ function viewLibrary(host) {
           r.owner && r.owner.job ? mono(r.owner.company, "sm", r.owner.stage) : h("span", { class: "lib-ownic", "aria-hidden": "true" }, icon(r.owner ? "file" : "person")), h("span", { text: ownerWords(r.owner) }))),
         h("span", { class: "lib-about", role: "cell", text: rowWords(r) }),
         h("span", { class: "lib-size", role: "cell", text: bytes(r.size) }),
-        h("span", { class: "lib-date", role: "cell", title: String(r.date || ""), text: String(r.date || "").replace(/^(\d{4})-(\d\d)-(\d\d).*/, "$2.$3") }),   // the day; the hour shows on a hover
+        h("span", { class: "lib-date", role: "cell", title: String(r.date || ""), text: shortDay(r.date) }),   // the day as 11-09; the hour shows on a hover
         h("span", { class: "lib-keys", role: "cell" },                               // three fixed places: open, to the Desktop, take off; a row without one keeps its place empty
           r.open ? h("a", { class: "btn icon small", href: r.open, target: "_blank", rel: "noopener", title: t("Open"), "aria-label": t("Open {name}", { name: fileName(r) }) }, icon("open")) : h("span", { class: "lib-slot", "aria-hidden": "true" }),
           r.export ? h("button", { class: "btn icon small", type: "button", title: t("Copy to the Desktop"), "aria-label": t("Copy {name} to the Desktop", { name: fileName(r) }), onclick: () => libDo(r, "export") }, icon("desktop")) : h("span", { class: "lib-slot", "aria-hidden": "true" }),

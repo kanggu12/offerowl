@@ -427,9 +427,13 @@ addEventListener("resize", () => {                                              
   if (!UI.inplace) return;                                                          // under the caret, so the pages it holds are fitted where they stand
   const grid = document.querySelector("#canvas .pages");                            // the pages of the resume in view
   if (!grid) return;
-  if (PHONE.matches) fitPhone(grid);                                                // a phone now: each page scaled to its width
-  else for (const s of grid.querySelectorAll(".sheet.rs")) {                        // wide again: the phone's scale comes off
-    s.style.transform = ""; s.style.marginRight = ""; s.style.marginBottom = ""; delete s.dataset.fit;
+  if (PHONE.matches) {                                                              // a phone now: one page under another, each scaled to its width
+    if (!grid.dataset.cols) grid.dataset.cols = grid.style.getPropertyValue("--cols") || "1";   // a wide screen's spread, kept to put back
+    grid.style.setProperty("--cols", "1");
+    fitPhone(grid);
+  } else {                                                                          // wide again: the spread and the desk's own scale come back
+    if (grid.dataset.cols) { grid.style.setProperty("--cols", grid.dataset.cols); delete grid.dataset.cols; }
+    for (const s of grid.querySelectorAll(".sheet.rs")) { s.style.transform = ""; s.style.marginRight = ""; s.style.marginBottom = ""; delete s.dataset.fit; }
   }
   // the source numbers placed again for the new width (a phone's pages are laid out at zoom 1, the desk's at its own, and a
   // line's end moves by a pixel or two with it): the old set taken off first, the sentence being typed keeps its own aside
@@ -570,7 +574,8 @@ function viewDocuments(host) {                                                  
   const ownChip = b && (b.notes || []).includes("own_file") ? h("span", { class: "chip", text: t("Your own file") })
     : ed && (ed.own || []).includes(lang) ? h("span", { class: "chip", text: t("As you wrote it") }) : null;
   const lockBtn = !j ? null : j.locked ? h("span", { class: "chip ok", text: t("Submitted and locked") }) :  // the general edition is never submitted
-    h("button", { class: "btn", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id) }, icon("lock"), t("Lock when submitted"));  // the rule of the export
+    h("button", { class: "btn lockkey", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id), title: t("Lock when submitted"), "aria-label": t("Lock when submitted") },
+      icon("lock"), h("span", { class: "w", text: t("Lock when submitted") }));  // the rule of the export; on a phone its sign alone, beside the other two
   fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(", ") || j.id }) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
@@ -665,7 +670,8 @@ function figureBand(m) {                                                        
   if (deckModel() && deckModel().missing === "own_deck") return null;               // the person's own portfolio: nothing to draw
   if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Drawing the figures from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs
   const error = tk.state === "error" ? band(tk.error.code, { retry: () => drawFigures(ed.id) }) : null;  // why the last try stopped
-  if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: t(d.drawn.added === 1 ? "{n} figure drawn, {m} left out by the checks." : "{n} figures drawn, {m} left out by the checks.", { n: d.drawn.added, m: d.drawn.left_out || 0 }) }), error);  // what the last run did
+  if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: tn(d.drawn.added, "{n} figure is in the deck.", "{n} figures are in the deck.") +   // what the deck holds now,
+    (d.drawn.left_out ? " " + tn(d.drawn.left_out, "{n} more was left out: it said what the evidence does not.", "{n} more were left out: they said what the evidence does not.") : "") }), error);   // and what the checks kept out, and why
   if ((d && d.figures) || !agentOn()) return error;                                 // drawn, or no agent to draw them
   if (!d) return h("div", { class: "band offer" }, h("p", { text: t("When the agent writes the resume, its sentences go into the slides.") }), error);   // no draft yet: the slides take the facts' words until one is written (the head's key writes it, as on the resume tab)
   return h("div", { class: "band offer" }, h("p", { text: t("The agent can draw figures for each project from its evidence. A figure that says what the evidence does not is left out.") }),  // what it does

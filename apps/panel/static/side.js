@@ -28,12 +28,16 @@ function tabKeys(e) {                                                           
 // ---------------------------------------------------------------- evidence
 
 function inspEvidence() {                                                           // the selected sentence and where it came from
-  const m = resumeModel();                                                          // the resume
+  const coverDoc = UI.doc === "cover";                                              // the cover letter has sentences and evidence of its own
+  const m = coverDoc ? coverModel() : resumeModel();                                // the document in view (the deck prints the resume's sentences)
+  if (coverDoc && !jobId()) return [h("div", { class: "ins-sec" }, h("h3", { text: t("A cover letter is written for one job") }))];   // the general edition has none
+  if (coverDoc && m && m.state === "none") return [h("div", { class: "ins-sec" }, h("h3", { text: t("No cover letter yet") }),   // nothing to count yet
+    h("p", { class: "hint", text: t("Its sentences and the evidence of each show here once it is written.") }))];
   const counts = (m && m.counts) || {};                                             // its totals
   const rec = UI.sel ? sentenceOf(UI.sel) : null;                                   // the selected sentence
   if (ownFileIn(edition(), UI.doc)) return [h("div", { class: "ins-sec" }, h("h3", { text: t("Your own file") }),   // a document the person made: no sentence of Offerowl's to trace
     h("p", { class: "hint", text: t("This document is the file you brought in, shown and exported as it is. Evidence is shown for the editions Offerowl writes.") }))];
-  const src = m ? sourcesOf(m) : [];                                                // the document's sources
+  const src = m && !coverDoc ? sourcesOf(m) : [];                                   // the document's sources (the resume's files; a letter cites facts sentence by sentence)
   const sources = src.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Sources of this document") }),   // what it was retrieved from
     // the files, each with a file sign (the numbers after the sentences count the facts they rest on, not these files)
     h("ol", { class: "srclist" }, src.map((x) => h("li", {}, h("span", { class: "srcn", "aria-hidden": "true" }, icon("file", 13)),
@@ -43,8 +47,9 @@ function inspEvidence() {                                                       
       agentOn() && edition() ? h("div", {}, h("button", { class: "btn small", onclick: () => writeResume(edition().id), text: t("Write it again") })) : null) : null,
     m && m.counts && m.counts.sentences ? segBar([{ n: m.counts.sentences - (m.counts.unsupported || 0), words: t("With evidence"), color: "var(--green)" },   // the document's sentences by their evidence
       { n: m.counts.unsupported || 0, words: t("Without evidence"), color: "var(--red)" }], { label: t("Sentences"), id: "ev", compact: true }) : null,
-    m && m.counts ? h("dl", { class: "kv" }, h("dt", { text: t("Sentences") }), h("dd", { text: String(counts.sentences) }),
-      h("dt", { text: t("Edited by you") }), h("dd", { text: String(counts.edited) }), h("dt", { text: t("Locked") }), h("dd", { text: String(counts.locked) }),
+    m && m.counts ? h("dl", { class: "kv" }, h("dt", { text: t("Sentences") }), h("dd", { text: String(counts.sentences || 0) }),
+      counts.edited !== undefined ? [h("dt", { text: t("Edited by you") }), h("dd", { text: String(counts.edited) })] : null,   // the resume counts these; a letter does not
+      counts.locked !== undefined ? [h("dt", { text: t("Locked") }), h("dd", { text: String(counts.locked) })] : null,
       h("dt", { text: t("Without evidence") }), h("dd", {}, counts.unsupported ? h("button", { class: "btn small", onclick: selectNextBad, text: t("{n}: show the first", { n: counts.unsupported }) }) : "0")) : null];
   const cover = UI.sel.startsWith("cover.");                                        // a cover letter sentence
   const st = { ok: ["ok", "As your evidence says"], typed: ["pc", "Your own words"], edited: ["pc", "Edited, still within the evidence"], unsupported: ["bad", "No evidence for this"] }[rec.state] || ["off", ""];
@@ -57,7 +62,7 @@ function inspEvidence() {                                                       
     h("div", { class: "ins-sec" }, h("div", { class: "ev-state" }, pill(st[0], t(st[1])), rec.locked ? h("span", { class: "chip" }, icon("lock", 12), t("Locked")) : null,
       rec.drafted ? h("span", { class: "chip ai", text: t("Written by the agent") }) : rec.kind ? h("span", { class: "chip", text: t(KIND[rec.kind] || "Other") }) : null),
       UI.editing ? editor : h("p", { class: "ev-sentence" }, marks(rec.text, "hl")),
-      (rec.issues || []).length ? h("ul", { class: "band", style: "display:grid;margin:0;padding:10px 12px 10px 28px" }, rec.issues.map((i) => h("li", { text: t(ISSUE[i.code] || ISSUE.other, { w: i.words, said: i.said || "" }) }))) : null),
+      (rec.issues || []).length ? h("ul", { class: "band issues" }, rec.issues.map((i) => h("li", { text: t(ISSUE[i.code] || ISSUE.other, { w: i.words, said: i.said || "" }) }))) : null),
     cover || UI.editing ? null : h("div", { class: "ev-actions" },
       h("button", { class: "btn small", disabled: rec.locked || null, onclick: () => { UI.editing = true; render(); const f = document.querySelector('[data-key="sentence-edit"]'); if (f) f.focus(); }, text: t("Edit") }),
       h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel), text: busy ? t("Writing…") : t("Regenerate from the evidence") }),
@@ -129,8 +134,8 @@ function inspFit() {                                                            
 const RATING_COUNT = { strong: "{n} strong", weak: "{n} weak", none: "{n} none" };  // the fit's counts, each a sentence of its own
 function setDoc(key, value, store) { UI[key] = value; localStore(store, String(value)); render(); }  // a document setting, kept in this browser
 function inspStyle() {                                                              // the documents' language, length and parts
-  const seg = (label, key, store, options) => h("div", { class: "ins-sec" }, h("h3", { text: t(label) }), h("div", { class: "seg" }, options.map(([v, w]) =>
-    h("button", { "aria-pressed": UI[key] === v ? "true" : "false", onclick: () => setDoc(key, v, store), text: t(w) }))));
+  const seg = (label, key, store, options, now = UI[key]) => h("div", { class: "ins-sec" }, h("h3", { text: t(label) }), h("div", { class: "seg" }, options.map(([v, w]) =>
+    h("button", { "aria-pressed": now === v ? "true" : "false", onclick: () => setDoc(key, v, store), text: t(w) }))));   // pressed: the value in force, chosen or not
   const rulesNow = (S.settings && S.settings.style) || "default";                   // the writing rules in use
   const rules = h("div", { class: "ins-sec" }, h("h3", { text: t("Writing rules") }),  // the style pack every sentence is written and checked by
     h("div", { class: "seg" }, [["default", t("Offerowl's own")], ...(S.styles || []).map((n) => [n, n])].map(([k, w]) =>
@@ -146,7 +151,7 @@ function inspStyle() {                                                          
     h("button", { class: "btn small", onclick: () => $("blindpick").click() }, icon("upload"), t("Use your own table")),   // a JSON file of patterns
     bl.own ? h("button", { class: "btn small", onclick: () => act("/api/v1/blind", { table: null }, t("Offerowl's own table is in use again.")), text: t("Use Offerowl's own") }) : null,   // back to the shipped one
     h("p", { class: "hint", text: t("The names, contacts and figures a blind edition covers with bars, as patterns in a JSON file. It is kept in your workspace on this PC.") }));
-  return [rules, blind, seg("Document language", "docLang", "offerowl-doclang", [["ko", "Korean"], ["en", "English"]]),
+  return [rules, blind, seg("Document language", "docLang", "offerowl-doclang", [["ko", "Korean"], ["en", "English"]], docLang()),   // the language shown, even before one is chosen
     seg("Pages at most", "maxPages", "offerowl-maxpages", [[2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"], [6, "6 pages"], [7, "7 pages"]]),   // a long career's description runs to six, in English to seven
     h("div", { class: "ins-sec" }, h("h3", { text: t("Tailoring makes") }),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-cover", checked: UI.cover, onchange: (e) => setDoc("cover", e.target.checked, "offerowl-cover") }), h("span", { class: "track" }), t("The cover letter")),

@@ -433,7 +433,7 @@ class Api:
 
     def jobs_view(self) -> list[dict]:
         """Every job with its analysis, its fit's summary and its last editions."""
-        from . import documents  # editions
+        from . import documents, tracker  # editions, and the days that count
         out = []  # one per job
         for st in self.ws.jobs():  # oldest first
             jd = self.ws.job_dir(st["id"])  # its folder
@@ -449,6 +449,7 @@ class Api:
                         "builds": builds, "posting_chars": len(posting),  # its editions and the posting's size
                         "posting_head": posting.strip().splitlines()[0][:120] if posting.strip() else "",  # its first line, for the card
                         "fit": {"score": f["score"], "counts": f["counts"], "gaps": len(f["gaps"])},  # the fit's summary
+                        "days": tracker.stage_days(st),  # the days of the stages it went through, as the board and the timeline show them
                         "kit": self.kit_stamp(st["id"]),  # when the interview kit's map was last made (0: never)
                         "own": self.tasks.own_langs(st["id"])})  # the languages of the resume the person brought in for it, if any
         return out  # in the board's order

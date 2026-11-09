@@ -40,7 +40,10 @@ def default_url() -> str:
 
 
 def version() -> str:
-    """Offerowl's version, from the one place it is written (deploy/python/offerowl/__init__.py); "0" when this copy lacks it."""
+    """Offerowl's version, from the one place it is written (deploy/python/offerowl/__init__.py); the app image, which leaves that
+    folder out, says it in OFFEROWL_VERSION (deploy/docker/Dockerfile); "0" when this copy has neither."""
+    if os.environ.get("OFFEROWL_VERSION"):  # the image: its build wrote the version here
+        return os.environ["OFFEROWL_VERSION"]
     for f in (Path(__file__).resolve().parents[2] / "deploy" / "python" / "offerowl" / "__init__.py",  # a checkout
               Path(__file__).resolve().parents[3] / "__init__.py"):  # the installed package: the engine sits in offerowl/engine/
         try:

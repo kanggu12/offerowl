@@ -76,7 +76,8 @@ def result_kind(stage: str, words: str) -> str:
 
 def reached(job: dict) -> dict:
     """How far one application got, as its dates and stage say: submitted, interviewed, offered."""
-    d, st = job.get("dates") or {}, job.get("stage")                                # its dates by stage, and where it is
+    from .tracker import stage_days                                                 # the days that count: none left from a move taken back
+    d, st = stage_days(job), job.get("stage")                                       # its dates by stage, and where it is
     end = result_kind(st, job.get("result") or "")                                  # how it ended, if it did
     interview = bool(d.get("interview")) or st == "interview" or end == "offer"    # an interview date, the card there, or an offer that followed one
     submitted = interview or bool(d.get("submitted")) or st == "submitted" or end in ("rejected", "offer")   # a rejection or an offer answers a submission

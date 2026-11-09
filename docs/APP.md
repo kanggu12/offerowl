@@ -28,7 +28,7 @@ Options of `apps/panel/server.py`:
   is the data folder's `workspace/`.
 - `--open`: open the panel in the browser.
 
-`OFFEROWL_INTERVIEW_PORT` moves the interview kit's own port (default 8796). The panel serves each kit at its own address too, `/kit/<job>/` (the search view), `/kit/<job>/deck` and `/kit/<job>/cue`, so one address holds everything; the kit's port stays for its own clients. The desktop app takes `--no-browser`,
+`OFFEROWL_INTERVIEW_PORT` moves the interview kit's own port (default 8796). The panel serves each kit at its own address too, `/kit/<job>/` (the search view), `/kit/<job>/deck` and `/kit/<job>/cue`, so one address holds everything: each job's kit runs on a free port of its own inside the panel (the last four kept), so two tabs on two jobs never swap one kit under the other. The kit's port stays for its own clients. The desktop app takes `--no-browser`,
 `--no-tray`, `--port N` and `--check`.
 
 ## The data folder
@@ -276,7 +276,8 @@ every dated step.
 - Days and times read one way across the panel: 2026-11-09, 11-09 on a card or an axis, 19:00. The day and time fields
   show them so, whatever the browser's own pattern, and the calendar or clock key beside one opens the browser's own; a day
   typed as 2026.11.9, 2026/11/09, 20261109 or 2026년 11월 9일 is read and shown back as 2026-11-09.
-- Reminders: a day (and a time) and a few words on a job. Due ones show in a band and in the navigation's count; with
+- Reminders: a day (and a time) and a few words on a job. An application that reached its result has none due. Due ones
+  show in a band and in the navigation's count; with
   the person's permission the browser shows them as notifications on this PC; "Add them to your calendar" saves an
   iCalendar file. `GET /api/v1/reminders/due` lets the desktop app show them too.
 
@@ -302,9 +303,11 @@ phone, and the figures are drawn for the width they get.
 
 A key at the bottom right of every view, or Ctrl+K (Cmd+K), opens a bar where you write to the agent as you would in
 Claude Code: an interview's result to record, a posting to make a resume for, a question about your applications. The
-agent runs once with Offerowl's MCP server as its only tools (`apps/api/ask.py`: Claude Code with `--strict-mcp-config`
-and no built-in tools, or Codex with the server set for that run), so whatever it does goes through the same routes and
-checks as the panel's keys. A local model cannot act through tools, and the bar says so. The answer comes back with the
+agent runs once, in an empty scratch folder, with Offerowl's MCP server pointed at the panel the ask came through
+(`apps/api/ask.py`): Claude Code with `--strict-mcp-config` and no built-in tools, or Codex with that server as the only
+one for the run (Codex keeps its own read-only shell; it has no switch to turn it off). Whatever it does goes through the
+same routes and checks as the panel's keys. A local model cannot act through tools, and the bar says so; an ask that
+times out or fails is said in the panel's words, and words not sent stay in the box. The answer comes back with the
 tools that ran; the last 30 asks are kept in `ask/history.json` and read with `GET /api/v1/ask` (`POST /api/v1/ask {text}`
 starts one).
 

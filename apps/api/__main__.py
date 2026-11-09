@@ -48,6 +48,7 @@ def main(argv: list | None = None) -> int:
         from .web import ApiHandler  # the safety rules
         srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), ApiHandler)  # this PC only
         ApiHandler.bind(c.router, srv.server_address[1])  # the table and the port
+        c.api.port = srv.server_address[1]  # the command bar's agent reaches this API through it, never another one's port (apps/api/ask.py)
         srv.daemon_threads = True  # a stuck request never holds the exit
         print(f"http://127.0.0.1:{srv.server_address[1]}/api/v1/health", flush=True)  # where it answers
         try:

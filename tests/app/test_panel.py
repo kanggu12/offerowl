@@ -325,6 +325,10 @@ class TestTracker(PanelCase):
         self.assertTrue(ctype.startswith("text/calendar"))  # opened by the calendar
         self.assertIn("SUMMARY:감마클라우드: 결과 메일 확인", ics.decode("utf-8"))  # each open reminder
         self.assertIn("DTSTART:20990101T093000", ics.decode("utf-8"))  # a time when it has one
+        self.post("/api/v1/tracker/edit", {"job": jid, "stage": "result", "result": "rejected"})  # the application ended
+        self.assertEqual([], self.get("/api/v1/reminders/due")["due"])  # its reminders ask nothing more
+        self.post("/api/v1/undo", {})  # back where it was
+        self.assertEqual(["결과 메일 확인"], [d["text"] for d in self.get("/api/v1/reminders/due")["due"]])  # due again
         self.post("/api/v1/reminders", {"job": jid, "id": rec["id"], "done": True})  # dealt with
         self.assertEqual([], self.get("/api/v1/reminders/due")["due"])  # no longer due
         self.post("/api/v1/reminders", {"job": jid, "at": "tomorrow", "text": "x"}, expect=400)  # not a date

@@ -353,8 +353,8 @@ class Router:
             # a submitted application still gets ready for its interview: the scripts go to the kit's own folder, and the
             # submitted copies stay as they went
             return {"started": t.write_scripts(jid, lang_of(req.get("lang"))), "task": f"scripts:{jid}"}  # the task's key
-        if path == "/api/v1/interview/start":  # serve the kit's search view
-            return {"started": t.start_interview(a.need_job(req))}  # False when it could not start
+        if path == "/api/v1/interview/start":  # serve the kit's search view, at the panel's /kit/<job>/
+            return {"started": bool(t.kit_url(a.need_job(req)))}  # this job's own kit server; False when it could not start
         if path == "/api/v1/jobs/materials/remove":  # a job's material off its list (its file stays, and undo brings it back)
             materials.remove(a.ws, a.need_job(req), str(req.get("id") or ""))  # one undo step
             return None  # the new state is the whole answer

@@ -381,7 +381,7 @@ function isoTime(text) {                                                        
   if (!s) return "";
   const pm = /pm|오후/.test(s), am = /am|오전/.test(s);                             // a 12-hour time says which half
   const digits = s.replace(/pm|am|오후|오전/g, "").trim();
-  const m = /^(\d{1,2})(?:\s*[:.시 ]\s*(\d{1,2})\s*분?)?$/.exec(digits) || /^(\d{2})(\d{2})$/.exec(digits);   // 19:00, 19.00, 19시 30분, 1900, 7
+  const m = /^(\d{1,2})\s*(?:[:.시 ]\s*(?:(\d{1,2})\s*분?)?)?$/.exec(digits) || /^(\d{2})(\d{2})$/.exec(digits);   // 19:00, 19.00, 19시, 19시 30분, 1900, 7
   if (!m) return null;
   let hh = +m[1];
   const mm = +(m[2] || 0);
@@ -391,23 +391,32 @@ function isoTime(text) {                                                        
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 const shortDay = (day) => String(day || "").slice(5, 10);                           // 2026-11-09 as 11-09: a month and a day on a card or an axis
+const pad2 = (n) => String(n).padStart(2, "0");
+const dayTime = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;   // a Date as 2026-11-10 04:37, this PC's time
 function pickField(kind, attrs, value, onValue) {                                   // a day or a time typed the panel's way, or picked from the browser's own
   const read = kind === "date" ? isoDay : isoTime;
   const box = h("input", Object.assign({ type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", maxlength: 16,
-    placeholder: kind === "date" ? "YYYY-MM-DD" : "HH:MM", value: read(value) || "" }, attrs));   // the words a person types, shown back as one
-  const pick = h("input", { type: kind, class: "pick", tabindex: "-1", "aria-hidden": "true", value: read(value) || "",   // the browser's calendar or clock, never seen itself
-    onchange: (e) => { box.value = e.target.value; box.setCustomValidity(""); if (onValue) onValue(e.target.value); } });   // its answer, written the panel's way
+    placeholder: kind === "date" ? "YYYY-MM-DD" : "HH:MM", value: read(value) || "" }, attrs));   // the words a person types (or kept from a redraw: h restores them)
+  const key = attrs && attrs["data-key"];                                           // a kept form's field remembers what was typed (UI.typed)
+  const show = (v, chosen) => {                                                     // one value, written the panel's way, everywhere it is kept
+    box.value = v; pick.value = v;
+    if (chosen && key && DRAFT_KEYS.test(key)) UI.typed[key] = v;                   // typed or picked in a kept form: a redraw brings it back (picking types nothing)
+  };
+  const pick = h("input", { type: kind, class: "pick", tabindex: "-1", "aria-hidden": "true",   // the browser's calendar or clock, never seen itself
+    onchange: (e) => { show(e.target.value, true); box.setCustomValidity(""); if (onValue) onValue(e.target.value); } });   // its answer, written the panel's way
+  const now = read(box.value);                                                      // what the field holds now, read
+  if (now !== null) show(now);                                                      // a kept 2026/11/12 comes back as 2026-11-12
   box.addEventListener("change", () => {                                            // typed: read in any common way
     const v = read(box.value);
     if (v === null) { box.setCustomValidity(t(kind === "date" ? "Write the day as 2026-11-09." : "Write the time as 19:00.")); box.reportValidity(); return; }
-    box.setCustomValidity(""); box.value = v; pick.value = v;                        // shown back as the panel writes it
+    box.setCustomValidity(""); show(v, true);                                        // shown back as the panel writes it
     if (onValue) onValue(v);
   });
   box.addEventListener("input", () => box.setCustomValidity(""));                   // a new try clears the last complaint
   const word = kind === "date" ? t("Pick a day") : t("Pick a time");
-  const key = h("button", { type: "button", class: "btn icon pick-key", title: word, "aria-label": word,
+  const opener = h("button", { type: "button", class: "btn icon pick-key", title: word, "aria-label": word,
     onclick: () => { try { pick.showPicker(); } catch (_) { pick.focus(); } } }, icon(kind === "date" ? "calendar" : "clock"));   // opens the browser's own
-  return h("span", { class: "pickfield" }, box, key, pick);
+  return h("span", { class: "pickfield" }, box, opener, pick);
 }
 const dayField = (attrs, value, onDay) => pickField("date", attrs, value, onDay);   // a day: 2026-11-09
 const timeField = (attrs, value, onTime) => pickField("time", attrs, value, onTime);   // a time: 19:00

@@ -109,7 +109,8 @@ def write_parts(prompt: str) -> dict:
         pids = list(dict.fromkeys(i.split("#")[0] for i, _ in rows if "#" in i))[:3]  # the projects it names
         cards = [{"key": k, **part(*first[n % len(first)])} for n, k in enumerate(("target", "strength", "scale", "domain"))]  # four cards
         lights = [{"project": pid, "title": {"ko": said(next(t for i, t in rows if i.startswith(pid + "#")), 28), "en": "Project work"},  # a card per project
-                   "rows": [{"key": k, **part(*next((i, t) for i, t in rows if i.startswith(pid + "#")), k == "result")} for k in ("challenge", "action", "result")]} for pid in pids]
+                   "rows": [{"key": k, **part(*own[n % len(own)], k == "result")} for n, k in enumerate(("challenge", "action", "result"))]}   # each slot its own block, as a writer would
+                  for pid in pids for own in [[(i, t) for i, t in rows if i.startswith(pid + "#")]]]
         return {"headline": part(*first[0]), "intro": part(*first[1 % len(first)], True), "cards": cards, "highlights": lights}
     if '{"stats"' in shape:  # the deck's opening slides
         short = lambda i, t, n: {"ko": said(t, n), "en": "Worked on this as recorded", "ev": [i], "names": {}}  # noqa: E731  a line short enough for the cover

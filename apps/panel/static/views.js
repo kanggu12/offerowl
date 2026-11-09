@@ -102,7 +102,7 @@ function detailsSheet(d) {
 const KIND_COLOR = { role: "var(--band-ink, var(--ink))", project: "var(--blue)", education: "var(--green)", skill: "var(--violet)", layer: "var(--violet)", competency: "var(--teal)",   // a kind's colour, as its chip: the big kinds each their own
   paper: "var(--amber)", patent: "var(--amber)", award: "var(--amber)", certificate: "var(--amber)", card: "var(--orange)", highlight: "var(--orange)", about: "var(--orange)",
   motivation: "var(--orange)", profile: "var(--orange)", typed: "var(--ink-2)", other: "var(--ink-3)" };
-const FACT_PAGE = 25;                                                               // rows on one page of facts: a long list reads in pages, never as one scroll
+const FACT_PAGE = 12;                                                               // rows on one page of facts: a long list reads in pages, never as one scroll
 function factsSheet(rows, c) {                                                      // the facts: their state, a search, the kinds, one page of rows
   const q = String(UI.factQuery || "").trim().toLowerCase();                        // the words searched for
   const words = (r) => { const v = { ...r, ...(r.edit || {}) }; return [v.title, v.org, v.period, v.statement, r.quote].filter(Boolean).join(" ").toLowerCase(); };  // what a search reads
@@ -114,10 +114,11 @@ function factsSheet(rows, c) {                                                  
   const page = Math.min(UI.factPage || 0, pages - 1);                               // the page shown, within range
   const shown = found.slice(page * FACT_PAGE, (page + 1) * FACT_PAGE);              // its rows
   const turn = (p) => { UI.factPage = p; render(); requestAnimationFrame(() => { const s = $("canvas").querySelector(".facts-sheet"); if (s) s.scrollIntoView({ block: "start" }); }); };  // a page, read from its top
-  const kinds = Object.entries(byKind).sort((a, b) => b[1] - a[1]);                 // the kinds, the most first
+  const named = Object.entries(byKind).filter(([k]) => KIND[k] && KIND[k] !== "Other").sort((a, b) => b[1] - a[1]);   // the kinds with a name, the most first
+  const rest = rows.length - named.slice(0, 5).reduce((s, [, n]) => s + n, 0);       // every other fact, the unnamed kinds with them: one "Other", never two
   return h("section", { class: "paper facts-sheet", "aria-label": t("Facts") },
-    rows.length ? h("div", { class: "facts-viz" }, segBar([...kinds.slice(0, 5).map(([k, n]) => ({ n, words: t(KIND[k] || "Other"), color: KIND_COLOR[k] || "var(--ink-3)" })),   // the five biggest kinds, then the rest together
-      ...(kinds.length > 5 ? [{ n: kinds.slice(5).reduce((s, [, n]) => s + n, 0), words: t("Other"), color: "var(--line-2)" }] : [])],
+    rows.length ? h("div", { class: "facts-viz" }, segBar([...named.slice(0, 5).map(([k, n]) => ({ n, words: t(KIND[k]), color: KIND_COLOR[k] || "var(--ink-3)" })),   // the five biggest named kinds, then the rest together
+      ...(rest > 0 ? [{ n: rest, words: t("Other"), color: "var(--line-2)" }] : [])],
       { label: t("Facts by kind"), id: "kinds" })) : null,
     h("div", { class: "facts-tools" },
       h("div", { class: "seg", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
@@ -205,7 +206,7 @@ function factRow(r) {                                                           
           h("span", { class: "fact-src" }, icon("file", 12), r.source && r.source.name ? r.source.name : t("Typed by you")))),
       r.edited ? h("span", { class: "chip", text: t("Edited") }) : null),
     editing ? null : h("div", { class: "acts" },
-      h("button", { class: "btn small go", "data-key": "fact-keep-" + r.cid, "aria-pressed": kept ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: kept ? "reset" : "keep" }), text: kept ? t("Kept") : t("Keep") }),
+      h("button", { class: "btn small go", "data-key": "fact-keep-" + r.cid, "aria-pressed": kept ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: kept ? "reset" : "keep" }) }, kept ? [icon("check"), t("Kept")] : t("Keep")),   // done: green with a tick; still to do: a plain key
       h("button", { class: "btn small", "data-key": "fact-edit-" + r.cid, onclick: () => { UI.factEdit = r.cid; render(); }, text: t("Edit") }),
       h("button", { class: "btn small" + (dropped ? "" : " danger"), "data-key": "fact-drop-" + r.cid, "aria-pressed": dropped ? "true" : "false", onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: dropped ? "reset" : "drop" }), text: dropped ? t("Dropped") : t("Drop") })),
     editing ? h("div", { class: "fact-body" }, body)                                 // the edit form under its row
@@ -243,7 +244,8 @@ function viewJobs(host) {                                                       
       h("span", { class: "sub", text: jobs.length ? tn(jobs.length, "{n} application", "{n} applications") : t("Paste a posting to see how your profile fits it") }),
       h("span", { class: "grow" }), modes, jobs.length ? h("button", { class: "btn", onclick: () => { UI.adding = !UI.adding; render(); } }, icon(UI.adding ? "close" : "plus"), UI.adding ? t("Close the form") : t("Add a job")) : null),
     jobs.length && mode !== "board" ? h("div", { class: "jobs-viz" }, stageBar(jobs)) : null,   // every application by stage, at a glance
-    (S.due || []).length ? h("div", { class: "band info", role: "status" }, h("p", { text: t("Due now: {list}", { list: S.due.map((d) => `${d.name}: ${d.text}`).join("; ") }) })) : null,
+    (S.due || []).length ? h("div", { class: "band info", role: "status" }, h("p", {}, h("b", { text: t("Due now") }), " ",   // the reminders whose time has come: whose, then what
+      S.due.map((d, i) => [i ? " · " : "", h("b", { text: d.name }), " " + d.text]))) : null,
     (UI.adding || !jobs.length) ? jobForm() : null,
     !jobs.length ? null : mode === "board" ? trackBoard(jobs) : mode === "timeline" ? trackTimeline() : h("div", { class: "jobsplit" },   // the jobs on the left, the one open on the right
       list, phone && !alone ? null : jobDetail(open, phone)));
@@ -272,6 +274,11 @@ function stageCls(stage, result) {
   return stage === "preparing" ? "off" : "on";                                      // not sent yet, or sent and going
 }
 function ownResult(j) { return j.stage === "result" && j.result && !RESULT[j.result] ? j.result : ""; }   // a result written in the person's own words
+function resultOn(j, k) {                                                           // the result key that stands for how it ended: chosen, or read from the person's words
+  if (j.result === k) return true;                                                  // (the badge reads them the same way); a closing that is no withdrawal presses none
+  const own = ownResult(j);
+  return !!own && { rejected: "rejected", offer: "offer" }[resultKind(own)] === k;
+}
 function resultKind(words) {                                                       // how an application ended, read from the person's words as the Insights read them (apps/api/insights.py)
   const w = String(words || "");
   if (/탈락|불합격|미합격|불합|합격\s*(?:하지\s*)?(?:못|안\s*됨|아님)|오퍼\s*(?:없|무산|취소)|reject|declin|not selected|no offer|not (?:moving|proceed)|hired (?:someone|another)/i.test(w)) return "rejected";
@@ -384,12 +391,13 @@ function jobDetail(j, phone) {                                                  
       mono(j.company || j.role || j.id, "lg", j.stage),                             // the company's mark, in its stage's colour
       h("div", { class: "jd-title" }, h("h2", { text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null),
       h("button", { class: "pillkey", type: "button", onclick: () => { UI.jobTab = "progress"; render(); }, title: t("Progress") }, stagePill(j)),   // where it stands, opening its progress
-      h("div", { class: "jd-score", role: "img", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, h("span", { class: "hint", text: t("Fit") }),
-        h("b", { text: String(f ? f.score : "…") }), h("small", { text: "/ 100" })),
+      f && !(f.lines || []).length ? null                                            // no line of the posting could be rated: no score to show (the Fit tab says why)
+        : h("div", { class: "jd-score", role: "img", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, h("span", { class: "hint", text: t("Fit") }),
+          h("b", { text: String(f ? f.score : "…") }), h("small", { text: "/ 100" })),
       h("span", { class: "grow" }),
       h("div", { class: "jd-acts" },
         j.locked ? h("button", { class: "btn", type: "button", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("See what was sent") })   // submitted: its documents are the sent copies, kept as they went
-        : h("button", { class: "btn primary", "data-act": "job-make", disabled: tk.state === "running" || run || null, onclick: () => makeForJob(j.id),   // the main key, the same on every tabr own
+        : h("button", { class: j.stage === "result" ? "btn" : "btn primary", "data-act": "job-make", disabled: tk.state === "running" || run || null, onclick: () => makeForJob(j.id),   // the main key, the same on every tab (an ended application's is a plain key)r own
           text: run ? t("A run is going") : t("Make this job's documents") }))),
     tabs,
     h("div", { class: "jd-body", role: "tabpanel", id: "jpane", "aria-labelledby": "jtab-" + tab }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : tab === "questions" ? questionsCard(j)
@@ -413,8 +421,9 @@ function fitPart(j, f) {                                                        
       g.sec ? h("h3", { class: "fl-sec", text: g.sec }) : null,
       h("ul", { class: "fl-rows" }, g.items.map(({ ln, i }) => fitLine(j, ln, i))))),
     lines.length ? null : h("p", { class: "hint", text: t("No line of this kind.") }),
-    f.gaps.length && want !== "strong" ? h("div", { class: "band", style: "display:grid" }, h("b", { text: t("Gaps") }),
-      h("ul", { style: "margin:0;padding-left:18px" }, f.gaps.map((g) => h("li", { text: g }))),
+    f.gaps.length && want !== "strong" ? h("div", { class: "band gaps" }, h("b", {}, h("span", { class: "lit bad", "aria-hidden": "true" }), t("Gaps")),
+      f.gaps.some((g) => /\s/.test(g)) ? h("ul", {}, f.gaps.filter((g) => /\s/.test(g)).map((g) => h("li", { text: g }))) : null,   // a requirement in words, one a line
+      f.gaps.some((g) => !/\s/.test(g)) ? h("div", { class: "gap-words" }, f.gaps.filter((g) => !/\s/.test(g)).map((g) => h("span", { class: "chip", text: g }))) : null,   // a single term (UNIX, gcc): side by side
       h("span", { class: "hint", text: t("Add a fact to your profile if you have done this; the documents never claim what the evidence does not hold.") })) : null);
 }
 function fitLine(j, ln, i) {                                                        // one line of the posting: its rating and words; its evidence when opened
@@ -712,13 +721,13 @@ function progressPart(j) {                                                      
   return h("div", { class: "progress" },
     h("div", { class: "seg stages", role: "group", "aria-label": t("Stage") }, stages.map((st) =>   // its stage, chosen in place
       h("button", { "aria-pressed": j.stage === st ? "true" : "false", onclick: () => act("/api/v1/tracker/edit", { job: j.id, stage: st }) },
-        t(STAGE[st]), (j.dates || {})[st] ? h("span", { class: "when", text: shortDay(j.dates[st]) }) : null))),
+        t(STAGE[st]), (j.days || j.dates || {})[st] ? h("span", { class: "when", text: shortDay((j.days || j.dates)[st]) }) : null))),   // the days that count (tracker.stage_days)
     h("div", { class: "prow" + (j.stage === "result" ? " with-result" : "") },     // the day, the result once there is one, the next step: one row
       h("label", { class: "field" }, h("span", { text: t("Day of this stage") }), dayField({ "data-key": `p-${j.id}-date` }, day,
         (v) => act("/api/v1/tracker/edit", { job: j.id, date: v }))),   // the day of the stage it is in, changed when it was not today
       j.stage === "result" ? h("div", { class: "field" }, h("span", { text: t("Result") }), h("div", { class: "seg results", role: "group", "aria-label": t("Result") },
-        Object.keys(RESULT).map((k) => h("button", { type: "button", "aria-pressed": j.result === k ? "true" : "false",   // a second press takes it back
-          onclick: () => act("/api/v1/tracker/edit", { job: j.id, result: j.result === k ? "" : k }) }, h("span", { class: "lit " + (j.result === k ? RESULT_CLS[k] : "off"), "aria-hidden": "true" }), t(RESULT[k]))))) : null,   // lit when chosen: an unchosen offer is no green
+        Object.keys(RESULT).map((k) => { const on = resultOn(j, k); return h("button", { type: "button", "aria-pressed": on ? "true" : "false",   // a second press takes it back
+          onclick: () => act("/api/v1/tracker/edit", { job: j.id, result: on ? "" : k }) }, h("span", { class: "lit " + (on ? RESULT_CLS[k] : "off"), "aria-hidden": "true" }), t(RESULT[k])); }))) : null,   // lit when chosen: an unchosen offer is no green
       h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `p-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"),
         oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }))),
     ownResult(j) ? h("p", { class: "hint", text: t("Result") + ": " + ownResult(j) }) : null,   // a result the person wrote in words: a key above replaces it, undo brings it back
@@ -729,16 +738,23 @@ function progressPart(j) {                                                      
 // ---------------------------------------------------------------- every application at once: by stage, or by date
 
 function trackBoard(jobs) {                                                         // four columns of cards
-  return h("div", { class: "board" }, (S.stages || []).map((st) => {
+  const board = h("div", { class: "board" });                                        // on a phone the columns slide sideways (skin.css)
+  requestAnimationFrame(() => {                                                     // laid out: a phone opens on the open application's column, else the first with cards
+    if (!board.isConnected || board.scrollWidth <= board.clientWidth + 1 || board.scrollLeft) return;   // no sideways room, or already moved by the person
+    const cols = [...board.children], open = (jobs.find((j) => j.id === S.job) || {}).stage;
+    const at = cols.find((c) => c.dataset.stage === open && c.querySelector(".tcard")) || cols.find((c) => c.querySelector(".tcard"));
+    if (at && at !== cols[0]) board.scrollLeft = at.offsetLeft - cols[0].offsetLeft;  // its column at the left edge
+  });
+  return fill(board, (S.stages || []).map((st) => {
     const col = h("section", { class: "col glass", "aria-label": t(STAGE[st]), "data-stage": st },
       h("div", { class: "card-h" }, h("h3", { text: t(STAGE[st]) }), h("span", { class: "chip count", text: String(jobs.filter((j) => j.stage === st).length) })),
       jobs.filter((j) => j.stage === st).map((j) => h("article", { class: "tcard paper", draggable: "true", "data-job": j.id, "data-stage": st, "aria-label": j.company || j.role || j.id,
         ondragstart: (e) => { e.dataTransfer.setData("text/plain", j.id); e.dataTransfer.effectAllowed = "move"; UI.dragging = j.id;   // held: the page stops redrawing until it lands
           requestAnimationFrame(() => e.target.classList && e.target.classList.add("lifted")); },
         ondragend: (e) => { if (e.target.classList) e.target.classList.remove("lifted"); UI.dragging = null; document.querySelectorAll(".col.over").forEach((c) => c.classList.remove("over")); render(); } },
-        h("div", { class: "tc-top" }, mono(j.company || j.role || j.id, "sm", j.stage), h("button", { class: "co tco", type: "button", onclick: () => openApplication(j.id), text: j.company || j.role || j.id })),   // its mark; the name opens the application
+        h("div", { class: "tc-top" }, mono(j.company || j.role || j.id, "sm", j.stage), h("button", { class: "co tco", type: "button", onclick: () => openApplication(j.id), text: j.company || j.role || j.id }),   // its mark; the name opens the application
+          st === "result" && j.result ? stagePill(j) : null),   // how it ended, on the name's line: a long role never pushes it down
         j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
-        st === "result" && j.result ? stagePill(j) : null,   // how it ended: one of the three, or the person's own words
         UI.nextEdit === j.id ? h("input", { class: "tnext", "data-key": `b-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"), "aria-label": t("Next step"), draggable: "false",   // a box only while it is typed in
           oninput: debounce((e) => { j.next = e.target.value; act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }); }, 700),
           onblur: () => { UI.nextEdit = null; render(); }, onkeydown: (e) => { if (e.key === "Enter" || e.key === "Escape") e.target.blur(); } })
@@ -762,11 +778,13 @@ function trackBoard(jobs) {                                                     
     return col;                                                                     // one column
   }));
 }
+const ownWords = (words, day) => (String(words).startsWith(day) ? String(words).slice(day.length).replace(/^[\s,:·-]+/, "") || words : words);   // a result written after its own day: the row says the day once
 function trackTimeline() {                                                          // every dated step, the newest first
   const tl = [];                                                                    // from the jobs' dates and reminders
   for (const j of S.jobs) {                                                         // each job
-    for (const st of S.stages) if ((j.dates || {})[st]) tl.push({ at: j.dates[st], kind: "stage", st, job: j.id, name: j.company || j.role || j.id,
-      text: st === "result" && j.result ? (RESULT[j.result] ? t(RESULT[j.result]) : j.result) : t(STAGE[st]) });   // the result says how it ended, in the person's words when they wrote them
+    const days = j.days || j.dates || {};                                            // the days that count: none left from a move taken back (tracker.stage_days)
+    for (const st of S.stages) if (days[st]) tl.push({ at: days[st], kind: "stage", st, job: j.id, name: j.company || j.role || j.id,
+      text: st === "result" && j.result ? (RESULT[j.result] ? t(RESULT[j.result]) : ownWords(j.result, days[st])) : t(STAGE[st]) });   // the result says how it ended, in the person's words when they wrote them
     for (const r of j.reminders || []) tl.push({ at: r.at, kind: "reminder", job: j.id, name: j.company || j.role || j.id, text: r.text, done: r.done,
       due: S.due.some((d) => d.job === j.id && d.id === r.id) });
   }
