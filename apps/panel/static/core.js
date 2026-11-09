@@ -127,7 +127,7 @@ const UI = {                                                                    
   notified: {},                                                                     // reminders already shown as notifications
   typed: {},                                                                        // words typed in forms not sent yet, by field key
 };
-const DRAFT_KEYS = /^(j-|r-|f-|sentence-edit$)/;                                    // forms whose words are kept until sent (the rest save as you type)
+const DRAFT_KEYS = /^(j-|r-|i-|f-|sentence-edit$)/;                                 // forms whose words are kept until sent (the rest save as you type): i- is an interview round
 document.addEventListener("input", (e) => {                                         // every keystroke in a kept form
   const k = e.target && e.target.dataset && e.target.dataset.key;                   // its field
   if (k && DRAFT_KEYS.test(k)) UI.typed[k] = e.target.value;                        // kept until the form is sent or closed

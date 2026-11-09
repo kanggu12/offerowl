@@ -40,6 +40,22 @@
         "additionalProperties": false
       }
     },
+    "rounds": {
+      "type": "array",
+      "description": "The interview rounds, in the order they happen: each its kind, its day (and time), the questions asked (one a line) and the person's notes on how it went.",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "at"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^i\\d+$"},
+          "kind": {"enum": ["call", "first", "second", "third", "final", "coding", "assignment", "culture", "other"]},
+          "at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"},
+          "asked": {"type": "string", "maxLength": 4000},
+          "notes": {"type": "string", "maxLength": 4000}
+        },
+        "additionalProperties": false
+      }
+    },
     "locked": {
       "type": "object",
       "description": "Set by 'Lock when submitted': the frozen copies and their hashes.",

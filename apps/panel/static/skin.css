@@ -1057,7 +1057,7 @@ html[data-motion="off"] .ask-fab { animation: none; }
 .field textarea.short { field-sizing: content; min-height: calc(2lh + 18px); max-height: calc(8lh + 18px); }   /* as tall as its words, two lines to eight: no line half shown under the last (rows where field-sizing is unknown) */
 body:has(#setup:not([hidden])) #askbar { display: none; }                          /* the setup guide is the page while it is open: the agent comes after it */
 .pa-card { align-content: start; }                                                   /* each persona card's label sits right above its words, whatever its neighbour holds */
-.btn.go[aria-pressed="false"] { background: var(--surface); border-color: var(--line); color: var(--ink-2); }   /* a toggle not on yet is a plain key: only the state that is on wears green */
+:root[data-theme] .btn.go[aria-pressed="false"], .btn.go[aria-pressed="false"] { background: var(--surface); border-color: var(--line); color: var(--ink-2); }   /* a toggle not on yet is a plain key: only the state that is on wears green */
 .btn.go[aria-pressed="true"] svg { width: 13px; height: 13px; }
 @media (hover: hover) {                                                              /* a pointer: an empty next step shows on the card it is over, not on every card */
   .tcard .tnext-view.none { opacity: 0; transition: opacity var(--t-fast, .12s) ease; }
@@ -1091,3 +1091,16 @@ body:has(#setup:not([hidden])) #askbar { display: none; }                       
 .active-row { row-gap: 16px; } .col:not([data-stage="result"]) .tcard + .tcard { margin-top: 4px; }   /* room under each note for its lifted corners' shadow, not covered by the next row (the ended ones stay close) */
 @media (min-width: 861px) { .active-row, .active-row.many { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } .active-card { aspect-ratio: 1; } }   /* square notes, as many as fit a row */
 @media (max-width: 860px) { .active-row.many > .active-card { aspect-ratio: 1; } }   /* a phone's sliding row: square notes too (a lone note across the screen stays as long as its words) */
+/* the progress tab: each stage's day in a field of its own, and the interview rounds (views.js progressPart, roundsPart) */
+.pdates { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--gap-s) var(--gap-m); }
+.prow.nodate { grid-template-columns: minmax(0, 1fr); } .prow.nodate.with-result { grid-template-columns: auto minmax(0, 1fr); }
+.rounds { display: grid; gap: var(--gap-s); }
+.round-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gap-s); }
+.round, .round-form { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); }
+.round-h { display: flex; align-items: center; gap: 10px; min-width: 0; } .round-h .when { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.round-asked .k { font-size: 12px; color: var(--ink-3); } .round-asked ul { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; }
+.round-notes { margin: 0; font-size: 13px; color: var(--ink-2); white-space: pre-wrap; }
+.round-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .8fr); gap: var(--gap-s); align-items: end; }
+@media (max-width: 859px) { .prow.nodate, .prow.nodate.with-result { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .round-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .round-top > :first-child { grid-column: 1 / -1; } }
+.rhead-facts .agenda { display: grid; gap: 2px; justify-items: start; }             /* the rounds ahead, one a line, the nearest first */

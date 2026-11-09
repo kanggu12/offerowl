@@ -826,6 +826,9 @@ class Api:
                 st.setdefault("dates", {})[req["stage"]] = today()  # the day it moved
             if isinstance(req.get("date"), str) and (not req["date"] or is_day(req["date"])):  # a real day (YYYY-MM-DD), or empty to clear
                 st.setdefault("dates", {})[st["stage"]] = req["date"]  # the date of the stage it is in
+            for stage, day in (req.get("dates") or {}).items() if isinstance(req.get("dates"), dict) else ():   # any stage's day, as the progress tab edits them
+                if stage in STAGES and isinstance(day, str) and (not day or is_day(day)):   # a real day, or empty to clear
+                    st.setdefault("dates", {})[stage] = day
             for k in ("next", "result", "company", "role"):  # the card's free text fields
                 if isinstance(req.get(k), str):  # only the fields that were sent
                     st[k] = req[k].strip()[:200]  # trimmed and bounded
@@ -840,6 +843,16 @@ class Api:
             raise ValueError("job")  # answered as bad_request
         i = STAGES.index(st.get("stage", "preparing")) if st.get("stage") in STAGES else 0  # an unknown stage counts as the first
         self.board({"job": jid, "stage": STAGES[min(i + 1, len(STAGES) - 1)]})  # through board(): undo and the date
+
+    def round(self, req: dict) -> dict | None:
+        """Add, change or remove an interview round on a job (tracker.set_round). One undo step."""
+        from . import tracker  # the rounds' rules
+        jid = self.need_job(req)  # which job
+        st = self.ws.job(jid)  # its status
+        with self.ws.change({"code": "undo_round", "company": st.get("company") or st.get("role")}, self.ws.job_files(jid)):  # one undo step
+            rec = tracker.set_round(st, req)  # checked
+            self.ws.save_job(st)  # saved
+        return rec  # the round as kept
 
     def reminder(self, req: dict) -> dict | None:
         """Add a reminder to a job, or mark one done or remove it. One undo step."""

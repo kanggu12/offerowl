@@ -717,20 +717,22 @@ function openApplication(jid, tab) {                                            
 }
 function progressPart(j) {                                                          // where one application stands, what is next, how it ended
   const stages = S.stages || [];                                                    // the four stages, in order
-  const day = (j.dates || {})[j.stage] || "";                                       // the day it reached the stage it is in
+  const reached = stages.slice(0, stages.indexOf(j.stage) + 1);                     // the stages it went through, the one it is in last
   return h("div", { class: "progress" },
     h("div", { class: "seg stages", role: "group", "aria-label": t("Stage") }, stages.map((st) =>   // its stage, chosen in place
       h("button", { "aria-pressed": j.stage === st ? "true" : "false", onclick: () => act("/api/v1/tracker/edit", { job: j.id, stage: st }) },
         t(STAGE[st]), (j.days || j.dates || {})[st] ? h("span", { class: "when", text: shortDay((j.days || j.dates)[st]) }) : null))),   // the days that count (tracker.stage_days)
-    h("div", { class: "prow" + (j.stage === "result" ? " with-result" : "") },     // the day, the result once there is one, the next step: one row
-      h("label", { class: "field" }, h("span", { text: t("Day of this stage") }), dayField({ "data-key": `p-${j.id}-date` }, day,
-        (v) => act("/api/v1/tracker/edit", { job: j.id, date: v }))),   // the day of the stage it is in, changed when it was not today
+    h("div", { class: "pdates", role: "group", "aria-label": t("Days of the stages") }, reached.map((st) =>   // each stage's day, each its own field (a card added late keeps the real ones)
+      h("label", { class: "field" }, h("span", { text: t("{stage} day", { stage: t(STAGE[st]) }) }), dayField({ "data-key": `p-${j.id}-date-${st}` }, (j.dates || {})[st] || "",
+        (v) => act("/api/v1/tracker/edit", { job: j.id, dates: { [st]: v } }))))),
+    h("div", { class: "prow nodate" + (j.stage === "result" ? " with-result" : "") },   // the result once there is one, the next step: one row
       j.stage === "result" ? h("div", { class: "field" }, h("span", { text: t("Result") }), h("div", { class: "seg results", role: "group", "aria-label": t("Result") },
         Object.keys(RESULT).map((k) => { const on = resultOn(j, k); return h("button", { type: "button", "aria-pressed": on ? "true" : "false",   // a second press takes it back
-          onclick: () => act("/api/v1/tracker/edit", { job: j.id, result: on ? "" : k }) }, h("span", { class: "lit " + (on ? RESULT_CLS[k] : "off"), "aria-hidden": "true" }), t(RESULT[k])); }))) : null,   // lit when chosen: an unchosen offer is no green
+          onclick: () => { if (on && j.result !== k) return; act("/api/v1/tracker/edit", { job: j.id, result: on ? "" : k }); } }, h("span", { class: "lit " + (on ? RESULT_CLS[k] : "off"), "aria-hidden": "true" }), t(RESULT[k])); }))) : null,   // lit when chosen: an unchosen offer is no green
       h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `p-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"),
         oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }))),
     ownResult(j) ? h("p", { class: "hint", text: t("Result") + ": " + ownResult(j) }) : null,   // a result the person wrote in words: a key above replaces it, undo brings it back
+    roundsPart(j),
     reminders([j], j),
     h("div", { class: "jd-foot" }, h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));   // what takes it away, apart from the rest
 }
@@ -738,12 +740,14 @@ function progressPart(j) {                                                      
 // ---------------------------------------------------------------- every application at once: by stage, or by date
 
 function trackBoard(jobs) {                                                         // four columns of cards
-  const board = h("div", { class: "board" });                                        // on a phone the columns slide sideways (skin.css)
-  requestAnimationFrame(() => {                                                     // laid out: a phone opens on the open application's column, else the first with cards
-    if (!board.isConnected || board.scrollWidth <= board.clientWidth + 1 || board.scrollLeft) return;   // no sideways room, or already moved by the person
+  const board = h("div", { class: "board", onscroll: (e) => { UI.boardLeft = e.target.scrollLeft; } });   // on a phone the columns slide sideways (skin.css); where the person slid it is kept
+  requestAnimationFrame(() => {                                                     // laid out: where the person left it, or on the first look the open application's column
+    if (!board.isConnected || board.scrollWidth <= board.clientWidth + 1) return;   // no sideways room
+    if (typeof UI.boardLeft === "number") { board.scrollLeft = UI.boardLeft; return; }   // a redraw (a move, a poll) never jumps the board
     const cols = [...board.children], open = (jobs.find((j) => j.id === S.job) || {}).stage;
     const at = cols.find((c) => c.dataset.stage === open && c.querySelector(".tcard")) || cols.find((c) => c.querySelector(".tcard"));
     if (at && at !== cols[0]) board.scrollLeft = at.offsetLeft - cols[0].offsetLeft;  // its column at the left edge
+    UI.boardLeft = board.scrollLeft;                                                // from now on the person's own place
   });
   return fill(board, (S.stages || []).map((st) => {
     const col = h("section", { class: "col glass", "aria-label": t(STAGE[st]), "data-stage": st },
@@ -783,6 +787,7 @@ function trackTimeline() {                                                      
   const tl = [];                                                                    // from the jobs' dates and reminders
   for (const j of S.jobs) {                                                         // each job
     const days = j.days || j.dates || {};                                            // the days that count: none left from a move taken back (tracker.stage_days)
+    for (const r of j.rounds || []) tl.push({ at: r.at, kind: "round", st: "interview", job: j.id, name: j.company || j.role || j.id, text: t(ROUND_KIND[r.kind] || "Other round") });   // each interview round, on its day
     for (const st of S.stages) if (days[st]) tl.push({ at: days[st], kind: "stage", st, job: j.id, name: j.company || j.role || j.id,
       text: st === "result" && j.result ? (RESULT[j.result] ? t(RESULT[j.result]) : ownWords(j.result, days[st])) : t(STAGE[st]) });   // the result says how it ended, in the person's words when they wrote them
     for (const r of j.reminders || []) tl.push({ at: r.at, kind: "reminder", job: j.id, name: j.company || j.role || j.id, text: r.text, done: r.done,
@@ -797,6 +802,60 @@ function trackTimeline() {                                                      
       onclick: () => openApplication(e.job, "progress"), title: String(e.at).replace("T", " ") },   // the name opens its progress; the time on hover
       h("b", { text: e.name }), e.kind === "reminder" ? h("span", { class: "chip pc", text: e.done ? t("Done") : e.due ? t("Due") : t("Reminder") }) : null,
       h("span", { class: "tl-what", text: e.text })))))));
+}
+// ---------------------------------------------------------------- the interview rounds of one application (tracker.set_round)
+const ROUND_KIND = { call: "Recruiter call", first: "First interview", second: "Second interview", third: "Third interview", final: "Final interview",
+  coding: "Coding test", assignment: "Assignment", culture: "Culture fit", other: "Other round" };
+const ROUND_NEXT = { call: "first", first: "second", second: "third", third: "final" };   // the round that usually follows
+const weekdayOf = (day) => {                                                        // 2026-11-12 as 목 or Thu
+  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(day || "")); if (!m) return "";
+  const d = new Date(+m[1], +m[2] - 1, +m[3]).getDay();
+  return (LANG === "ko" ? ["일", "월", "화", "수", "목", "금", "토"] : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])[d];
+};
+const whenWords = (at) => { const [d, tm] = String(at || "").split("T"); return `${shortDay(d)} (${weekdayOf(d)})` + (tm ? " " + tm : ""); };   // 11-12 (목) 14:00
+function roundsPart(j) {                                                            // what each round asked and how it went, kept round by round
+  const rs = j.rounds || [], edit = UI.roundEdit && UI.roundEdit.job === j.id ? UI.roundEdit.id : null;   // the round being written, "new" for a new one
+  return h("section", { class: "rounds", "aria-label": t("Interview rounds") },
+    h("div", { class: "card-h" }, h("h3", { text: t("Interview rounds") }), sentLine(false),
+      edit ? null : h("button", { class: "btn small", type: "button", onclick: () => { UI.roundEdit = { job: j.id, id: "new" }; render(); } }, icon("plus"), t("Add a round"))),
+    rs.length ? h("ol", { class: "round-list" }, rs.map((r) => edit === r.id ? h("li", { class: "round editing" }, roundForm(j, r)) : roundRow(r, j))) : null,
+    !rs.length && edit !== "new" ? h("p", { class: "hint", text: t("After each call or interview, keep what was asked and how it went: the next round starts from it.") }) : null,
+    edit === "new" ? roundForm(j, null) : null);
+}
+function roundRow(r, j) {                                                           // one round, read
+  const asked = String(r.asked || "").split("\n").map((x) => x.trim()).filter(Boolean);   // the questions, one a line
+  return h("li", { class: "round" },
+    h("div", { class: "round-h" }, h("b", { text: t(ROUND_KIND[r.kind] || "Other round") }), h("span", { class: "when", text: whenWords(r.at) }), h("span", { class: "grow" }),
+      h("button", { class: "btn small quiet", type: "button", onclick: () => { UI.roundEdit = { job: j.id, id: r.id }; render(); } }, icon("edit"), t("Edit"))),
+    asked.length ? h("div", { class: "round-asked" }, h("span", { class: "k", text: tn(asked.length, "{n} question asked", "{n} questions asked") }),
+      h("ul", {}, asked.map((q) => h("li", { text: q })))) : null,
+    r.notes ? h("p", { class: "round-notes", text: r.notes }) : null);
+}
+function roundForm(j, r) {                                                          // a round written or changed: its kind, day, time, the questions, notes
+  const last = (j.rounds || []).slice(-1)[0];
+  const kind = r ? r.kind : (last ? ROUND_NEXT[last.kind] || "other" : "first");    // a new round: the one that usually comes next
+  const [d, tm] = String(r ? r.at : "").split("T");
+  const key = `i-${j.id}-${r ? r.id : "new"}-`;                                     // kept across redraws until saved or closed (core.js DRAFT_KEYS)
+  const close = () => { UI.roundEdit = null; forget(key); render(); };
+  return h("form", { class: "round-form", onsubmit: async (e) => { e.preventDefault(); const f = e.target;
+      const day = isoDay(f.elements.day.value), time = isoTime(f.elements.time.value);   // read the way the fields read them
+      if (!day) { f.elements.day.setCustomValidity(t("Write the day as 2026-11-09.")); f.elements.day.reportValidity(); return; }
+      if (time === null) { f.elements.time.setCustomValidity(t("Write the time as 19:00.")); f.elements.time.reportValidity(); return; }
+      const body = { job: j.id, kind: f.elements.kind.value, at: day + (time ? "T" + time : ""), asked: f.elements.asked.value, notes: f.elements.notes.value };
+      if (r) body.id = r.id;
+      if (await act("/api/v1/tracker/round", body, t("Round kept."))) close(); } },
+    h("div", { class: "round-top" },
+      h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": key + "kind" },
+        Object.keys(ROUND_KIND).map((k) => h("option", { value: k, selected: k === kind || null, text: t(ROUND_KIND[k]) })))),
+      h("label", { class: "field" }, h("span", { text: t("Day") }), dayField({ name: "day", "data-key": key + "day" }, d || S.today)),
+      h("label", { class: "field" }, h("span", { text: t("Time") }), timeField({ name: "time", "data-key": key + "time" }, tm || ""))),
+    h("label", { class: "field" }, h("span", { text: t("Questions asked, one a line") }), h("textarea", { name: "asked", "data-key": key + "asked", rows: 3, class: "short",
+      placeholder: t("Tell me about a time you…") }, r ? r.asked || "" : "")),
+    h("label", { class: "field" }, h("span", { text: t("How it went") }), h("textarea", { name: "notes", "data-key": key + "notes", rows: 2, class: "short",
+      placeholder: t("What landed, where you got stuck, what to prepare next") }, r ? r.notes || "" : "")),
+    h("div", { class: "part-keys" }, h("button", { class: "btn primary", type: "submit", text: r ? t("Save") : t("Keep the round") }),
+      h("button", { class: "btn", type: "button", onclick: close, text: t("Cancel") }), h("span", { class: "grow" }),
+      r ? h("button", { class: "btn small quiet danger", type: "button", onclick: async () => { if (await act("/api/v1/tracker/round", { job: j.id, id: r.id, remove: true }, t("Round removed. Undo brings it back."))) close(); }, text: t("Remove") }) : null));
 }
 function reminders(jobs, one) {                                                     // add a reminder; let the PC show them (one: the application they belong to)
   const form = h("form", { onsubmit: (e) => { e.preventDefault(); const f = e.target;

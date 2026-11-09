@@ -266,9 +266,14 @@ every dated step.
 
 ### Progress, the board and the timeline
 
-- An application's Progress tab: its stage (one of four, chosen in place), at the result how it ended (offer, rejected or
-  withdrawn; a result written in your own words through the API shows under them), its next step saved as you type, and its
-  reminders. A stage's lamp is unlit before the application is sent and lit while it is on its way; at the result only an offer
+- An application's Progress tab: its stage (one of four, chosen in place), every reached stage's day in a field of its own
+  (a card added after it was sent keeps its real days), at the result how it ended (offer, rejected or withdrawn; a result
+  written in your own words through the API shows under them and presses the key it reads as), its next step saved as you
+  type, its interview rounds and its reminders.
+- Interview rounds: after each call or interview, its kind (recruiter call, first, second, third or final interview, coding
+  test, assignment, culture fit), its day and time, the questions asked (one a line) and how it went. A round ahead shows on
+  Make under "Next", the nearest first; every round is on the timeline, and a recorded round counts as an interview reached
+  in Insights whatever the card's column. The agent keeps them with the MCP tool `log_round`. A stage's lamp is unlit before the application is sent and lit while it is on its way; at the result only an offer
   is green.
 - The board (Applications, Board): four columns (preparing, submitted, interview, result). Drag a card, or use its "Move to" key,
   which names the next column; a card's name opens its application. Each card has its next step, saved as you type.

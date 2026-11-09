@@ -345,6 +345,8 @@ class Router:
             return None  # the new state is the whole answer
         if path == "/api/v1/reminders":  # add, finish or remove a reminder
             return {"reminder": a.reminder(req)}  # the new one, if any
+        if path == "/api/v1/tracker/round":  # add, change or remove an interview round: its kind, day, the questions asked, notes
+            return {"round": a.round(req)}  # the round as kept, or null once removed
         if path == "/api/v1/interview/kit":  # make the interview kit without tailoring the rest
             jid = a.need_job(req)  # which job
             return {"questions": len(t.ensure_kit(jid, lang_of(req.get("lang"))))}  # the map's size

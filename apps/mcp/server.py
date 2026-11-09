@@ -24,6 +24,7 @@ from pathlib import Path  # the version file
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")  # the MCP revisions this server speaks, newest first
 STAGES = ("preparing", "submitted", "interview", "result")  # the board's columns (apps/api/workspace.py)
+ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "other")  # an interview round's kind (apps/api/tracker.py)
 LANGS = ("ko", "en")  # the document languages
 THEMES = ("navy", "teal", "mono")  # the colour packs
 FILES = ("resume.txt", "resume.pdf", "deck.pdf", "cover.pdf")  # an edition's files the API serves by name
@@ -123,8 +124,8 @@ def need(args: dict, name: str) -> str:
 
 def card(j: dict) -> dict:
     """A job's card as an agent needs it: who, where it stands, its fit and editions, without the panel's drawing data."""
-    keep = ("id", "company", "role", "stage", "dates", "next", "result", "reminders", "locked", "removed", "kind",
-            "posting_head", "fit", "builds", "own")  # the fields that say something
+    keep = ("id", "company", "role", "stage", "dates", "days", "next", "result", "reminders", "rounds", "locked", "removed", "kind",
+            "posting_head", "fit", "builds", "own")  # the fields that say something (days: the stages' days that count; rounds: the interviews)
     out = {k: j[k] for k in keep if k in j}  # only those present
     out["questions"] = len(j.get("questions") or [])  # the application's own questions, counted
     out["materials"] = len(j.get("materials") or [])  # the interview materials brought in, counted
@@ -334,6 +335,14 @@ class Server:
             limit = a.get("limit") if isinstance(a.get("limit"), int) else 8  # how many
             return {"ready": True, "hits": search(b, need(a, "query"), max(1, min(limit, 50)))}  # the best ones
 
+        @tool("form_answers", "An application's own form questions with their limits and the answers kept for them: each "
+                              "answer's words, its state (drafted, edited), the facts it cites and its problems.",
+              S({"job": JOB}, ("job",)))
+        def form_answers(a):
+            j = p.get(f"/api/v1/jobs/{jpath(need(a, 'job'))}")  # the card holds them
+            return {"questions": [{k: q.get(k) for k in ("id", "text", "limit", "unit", "answer", "state", "cites", "issues", "at")}
+                                  for q in j.get("questions") or []]}
+
         @tool("tracker", "The board's columns with each card, the timeline, and the reminders that are due.", S({}))
         def tracker(a):
             tr = p.get("/api/v1/tracker")  # the board, the timeline and what is due
@@ -434,20 +443,42 @@ class Server:
             out = p.post("/api/v1/interview/scripts", {"job": need(a, "job"), "lang": a.get("lang")})  # started
             return {"started": out.get("started"), "task": out.get("task")}
 
-        @tool("move_job", "Move an application on the board or edit its card: a stage, the stage's date (YYYY-MM-DD), the next "
-                          "step or the result. `advance` moves it one column right. One undo step.",
+        @tool("move_job", "Move an application on the board or edit its card: a stage, the stage's date (YYYY-MM-DD), any stage's "
+                          "day (`dates`: {stage: YYYY-MM-DD}, empty to clear), the next step or the result. `advance` moves it "
+                          "one column right. One undo step.",
               S({"job": JOB, "stage": {"type": "string", "enum": list(STAGES)}, "date": {"type": "string"},
+                 "dates": {"type": "object", "properties": {s: {"type": "string"} for s in STAGES}, "additionalProperties": False},
                  "next": {"type": "string"}, "result": {"type": "string"}, "advance": {"type": "boolean"}}, ("job",)), read=False)
         def move_job(a):
             jid = need(a, "job")  # which card
             if a.get("advance") is True:  # the card's move-on button
                 p.post("/api/v1/tracker/next", {"job": jid})  # one column right
             fields = {k: a[k] for k in ("stage", "date", "next", "result") if isinstance(a.get(k), str)}  # only what was sent
+            if isinstance(a.get("dates"), dict):  # any stage's day
+                fields["dates"] = {k: v for k, v in a["dates"].items() if k in STAGES and isinstance(v, str)}
             if fields:  # an edit too
                 p.post("/api/v1/tracker/edit", {"job": jid, **fields})  # one undo step
             if not fields and a.get("advance") is not True:  # nothing asked
-                raise PanelError("nothing to change: pass `stage`, `date`, `next`, `result` or `advance`")
+                raise PanelError("nothing to change: pass `stage`, `date`, `dates`, `next`, `result` or `advance`")
             return card(next(j for j in p.get("/api/v1/jobs")["jobs"] if j["id"] == jid))  # the card as it is now
+
+        @tool("log_round", "Keep an interview round on an application: its kind, its day (`at` YYYY-MM-DD or YYYY-MM-DDTHH:MM), "
+                           "the questions asked (`asked`, one a line) and how it went (`notes`). With `id`, change that round; "
+                           "with `id` and `remove`, take it off. A recorded round counts as an interview reached. One undo step.",
+              S({"job": JOB, "kind": {"type": "string", "enum": list(ROUND_KINDS)}, "at": {"type": "string"}, "asked": {"type": "string"},
+                 "notes": {"type": "string"}, "id": {"type": "string"}, "remove": {"type": "boolean"}}, ("job",)), read=False)
+        def log_round(a):
+            body = {k: a[k] for k in ("job", "kind", "at", "asked", "notes", "id", "remove") if k in a}  # as sent
+            return {"round": p.post("/api/v1/tracker/round", body).get("round")}  # the round as kept
+
+        @tool("add_fact", "Add a fact the person states (for example something they told after an interview): its kind, "
+                          "organisation, period, title and statement. It is kept as typed, its own words its evidence. One undo step.",
+              S({"kind": {"type": "string", "enum": ["role", "project", "education", "skill", "paper", "patent", "award", "certificate", "other"]},
+                 "org": {"type": "string"}, "period": {"type": "string"}, "title": {"type": "string"}, "statement": {"type": "string"}},
+                ("kind", "statement")), read=False)
+        def add_fact(a):
+            body = {k: a[k] for k in ("kind", "org", "period", "title", "statement") if isinstance(a.get(k), str)}  # the fields
+            return {"cid": p.post("/api/v1/facts/add", body).get("cid")}  # the new fact's id
 
         @tool("reminder", "Add a reminder to a job (`at` YYYY-MM-DD and `text`), or mark one done or remove it (`id`).",
               S({"job": JOB, "at": {"type": "string"}, "text": {"type": "string"}, "id": {"type": "string"},

@@ -39,6 +39,7 @@ CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inlin
 
 KIT_BODY_MAX = 32 * 1024 * 1024  # a practice recording passed to the kit: its own cap (transcribe.MAX_BYTES, 30 MiB) and room for the headers
 KIT_CSP = "frame-ancestors 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; connect-src 'self'"  # the kit at the panel's address (kit_proxy)
+KIT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # straight to the kit on this PC, never through HTTP_PROXY
 
 class ApiHandler(http.server.BaseHTTPRequestHandler):
     """The API's routes over HTTP. Subclasses may answer more GET paths in `extra_get` (the panel's page)."""
@@ -279,7 +280,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
                 headers[h] = self.headers[h]
         req = urllib.request.Request(url, data=body, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=600) as r:
+            with KIT_OPENER.open(req, timeout=600) as r:
                 code, data, rh = r.status, r.read(), r.headers
         except urllib.error.HTTPError as e:  # the kit's own refusal, passed on
             code, data, rh = e.code, e.read(), e.headers

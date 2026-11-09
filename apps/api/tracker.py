@@ -33,6 +33,8 @@ def timeline(jobs: list[dict]) -> list[dict]:
     for j in jobs:  # each job on the board
         name = j.get("company") or j.get("role") or j.get("id")  # how the timeline names it
         days = stage_days(j)  # the days that count
+        for r in j.get("rounds") or []:  # each interview round, on its day
+            out.append({"job": j["id"], "name": name, "kind": "round", "id": r.get("id"), "round": r.get("kind"), "at": r.get("at")})
         for stage in STAGES:  # the columns in order
             day = days.get(stage)  # the day it entered that column
             if day:  # only dated steps
@@ -87,6 +89,47 @@ def add_reminder(st: dict, at: str, text: str) -> dict:
     rec = {"id": f"r{n}", "at": at, "text": text, "done": False}  # the reminder
     rs.append(rec)  # on the card
     return rec  # for the answer
+
+
+ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "other")  # an interview round's kind
+MAX_ROUNDS = 20  # rounds one card keeps: more than any hiring has
+ROUND_TEXT = 4000  # the questions asked, or the notes, of one round: a long debrief fits
+
+
+def set_round(st: dict, req: dict) -> dict | None:
+    """Add, change or remove one interview round on a job's status (changed in place). A new round needs a kind and a day
+    (YYYY-MM-DD, or with its time YYYY-MM-DDTHH:MM); `asked` holds the questions asked, one a line, and `notes` how it went.
+    Returns the round added or changed (None once removed). Raises ValueError for a bad field or an unknown id."""
+    rs = st.setdefault("rounds", [])  # the card's rounds, oldest first as added
+    rid = str(req.get("id") or "")
+    hit = next((r for r in rs if r.get("id") == rid), None) if rid else None  # the round asked for
+    if rid and hit is None:  # an id that is not there
+        raise ValueError("id")
+    if hit is not None and req.get("remove") is True:  # taken off the card (undo brings it back)
+        rs.remove(hit)
+        return None
+    rec = dict(hit) if hit is not None else {}  # what is changed, or a new one
+    if hit is None or "kind" in req:  # a new round names its kind
+        if req.get("kind") not in ROUND_KINDS:
+            raise ValueError("kind")
+        rec["kind"] = req["kind"]
+    if hit is None or "at" in req:  # and its day
+        if parse_at(req.get("at")) is None:
+            raise ValueError("at")
+        rec["at"] = str(req["at"])
+    for k in ("asked", "notes"):  # its words, as typed
+        if isinstance(req.get(k), str):
+            rec[k] = req[k].strip()[:ROUND_TEXT]
+    if hit is None:  # a new one: its id
+        if len(rs) >= MAX_ROUNDS:
+            raise ValueError("too_many")
+        n = 1 + max([int(r["id"][1:]) for r in rs if re.fullmatch(r"i\d+", str(r.get("id")))] or [0])
+        rec["id"] = f"i{n}"
+        rs.append(rec)
+    else:
+        rs[rs.index(hit)] = rec
+    rs.sort(key=lambda r: r.get("at") or "")  # in the order they happen
+    return rec
 
 
 def set_reminder(st: dict, rid: str, done: bool | None = None, remove: bool = False) -> None:

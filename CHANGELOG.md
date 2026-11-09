@@ -62,6 +62,12 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 - Make: an interview whose day has passed says so beside the next step, with a key to its application's progress.
 - An answer to a form's question that holds Markdown's marks (`**`, `#`) is said to show them as they are in the form's
   box; a drafted answer is written once more without them. It never stops the export.
+- Interview rounds on an application's Progress tab: each call or interview with its kind, day and time, the questions
+  asked and how it went (`POST /api/v1/tracker/round`, the MCP tool `log_round`). Rounds ahead are Make's "Next", the
+  nearest first; every round is on the timeline; a recorded round counts as an interview reached in Insights.
+- Every reached stage's day can be set on the Progress tab (`dates` in `POST /api/v1/tracker/edit`, `move_job`).
+- MCP tools `form_answers` (a job's form questions and answers) and `add_fact` (a fact the person states); the cards the
+  agent reads carry the rounds and the stages' days that count.
 
 ### Fixed
 

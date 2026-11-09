@@ -22,9 +22,9 @@ from apps.panel import server as panel_server  # noqa: E402  the real panel it t
 
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
 READS = ["status", "list_jobs", "get_job", "job_fit", "read_document", "document_file", "deck", "interview_board",
-         "interview_search", "tracker", "insights", "library", "task"]  # the reading tools, in the table's order
+         "interview_search", "form_answers", "tracker", "insights", "library", "task"]  # the reading tools, in the table's order
 WRITES = ["add_job", "make_documents", "build_pdfs", "export_documents", "make_interview_kit", "write_interview_scripts",
-          "move_job", "reminder"]  # the writing tools
+          "move_job", "log_round", "add_fact", "reminder"]  # the writing tools
 
 
 def free_port() -> int:
@@ -158,6 +158,18 @@ class TestReads(McpCase):
         self.assertTrue(any(isinstance(e, dict) and e.get("quote") for line in f["lines"] for e in line["evidence"]))  # with quotes
         bare = self.call_ok("job_fit", job=self.job, quotes=False)  # names only
         self.assertTrue(all(isinstance(e, str) for line in bare["lines"] for e in line["evidence"]))  # no quotes
+
+    def test_rounds_answers_and_facts_through_the_tools(self):
+        r = self.call_ok("log_round", job=self.job, kind="call", at="2026-11-09T19:00", asked="왜 이 회사인가", notes="짧은 통화")["round"]
+        self.assertEqual(("call", "2026-11-09T19:00"), (r["kind"], r["at"]))
+        card = next(j for j in self.call_ok("list_jobs")["jobs"] if j["id"] == self.job)
+        self.assertEqual([r["id"]], [x["id"] for x in card["rounds"]])  # on the card the agent reads
+        self.assertIn("days", card)  # with the stages' days that count
+        self.assertIsNone(self.call_ok("log_round", job=self.job, id=r["id"], remove=True)["round"])  # and off again
+        self.assertEqual([], self.call_ok("form_answers", job=self.job)["questions"])  # no form questions yet: an empty list, not an error
+        cid = self.call_ok("add_fact", kind="other", statement="면접에서 말한 사실: 장애 대응 문서를 직접 썼다")["cid"]
+        self.assertTrue(cid)  # kept, its own words its evidence
+        self.assertTrue(self.call("log_round", job=self.job, kind="chat", at="2026-11-09")["isError"])  # an unknown kind is the API's refusal
 
     def test_unknown_job_is_the_apis_refusal(self):
         res = self.call("get_job", job="no-such-job")  # a made-up id

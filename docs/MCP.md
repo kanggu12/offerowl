@@ -41,6 +41,7 @@ For example, a panel on port 9000 that the agent may only read:
 | `deck` | The portfolio deck: slide count and each slide's words (`html: true` adds the page) | `GET /api/v1/jobs/<job>/deck/<lang>` |
 | `interview_board` | The question map with coverage, the script titles, the kit's addresses | `GET /api/v1/jobs/<job>/interview` |
 | `interview_search` | Questions and whole scripts that hold the query's words, or those named in `ids` | the same, searched here |
+| `form_answers` | A job's own form questions with their limits and the answers kept, their state and problems | `GET /api/v1/jobs/<job>` |
 | `tracker` | The board's columns, the timeline and due reminders | `GET /api/v1/tracker` |
 | `insights` | The Insights view's numbers: funnel, results, weeks, fits, areas of the postings, career, readiness | `GET /api/v1/insights` |
 | `library` | Every file brought in or made, with the routes that open, copy or take each off | `GET /api/v1/library` |
@@ -51,7 +52,9 @@ For example, a panel on port 9000 that the agent may only read:
 | `export_documents` | The made files copied to the Desktop; refused while a sentence lacks evidence | `POST /api/v1/jobs/export` |
 | `make_interview_kit` | The interview question map now | `POST /api/v1/interview/kit` |
 | `write_interview_scripts` | More scripts by the AI backend, the likeliest questions first | `POST /api/v1/interview/scripts` |
-| `move_job` | A stage, its date, the next step or the result; `advance` moves one column right | `POST /api/v1/tracker/edit`, `next` |
+| `move_job` | A stage, its date or any stage's day (`dates`), the next step or the result; `advance` moves one column right | `POST /api/v1/tracker/edit`, `next` |
+| `log_round` | Keep an interview round: its kind, day, the questions asked and notes; change or remove one | `POST /api/v1/tracker/round` |
+| `add_fact` | A fact the person states, kept as typed with its own words as evidence | `POST /api/v1/facts/add` |
 | `reminder` | Add a reminder, or mark one done or remove it | `POST /api/v1/reminders` |
 
 A write tool that starts a task returns its key (`tailor:<job>`, `build:<job>`, `scripts:<job>`, `analyze:<job>`);

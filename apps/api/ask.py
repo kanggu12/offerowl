@@ -84,7 +84,7 @@ def codex_command(api, tmp: Path) -> list[str]:
     if not base:
         return []
     table = "{offerowl={command=%s, args=[%s], env={PYTHONPATH=%s}}}" % (  # a TOML inline table: JSON strings are TOML strings
-        json.dumps(cmd), ", ".join(json.dumps(a) for a in args), json.dumps(env["PYTHONPATH"]))
+        json.dumps(cmd, ensure_ascii=False), ", ".join(json.dumps(a, ensure_ascii=False) for a in args), json.dumps(env["PYTHONPATH"], ensure_ascii=False))
     out = base + ["exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "--json", "-o", str(tmp / "last.txt"),
                   "-c", "mcp_servers=" + table]
     if llm.setting("LLM_MODEL"):  # only when a model is chosen
@@ -140,7 +140,7 @@ def run(api, text: str) -> None:
         rec["answer"] = "needs_tool_agent"
     else:
         api.tasks._set("ask", step="asking")  # shown on the bar while it works
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:   # a CLI still holding it (Windows) never loses the ask
             tmp = Path(d)
             claude = backend == "claude-code"
             cmd = claude_command(api, tmp) if claude else codex_command(api, tmp)

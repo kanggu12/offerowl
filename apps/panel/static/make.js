@@ -131,6 +131,9 @@ function heroCard() {                                                           
   const d = S.details || {}, jobs = S.jobs || [];                                   // the person, the applications
   const open = jobs.filter((j) => j.stage !== "result");                            // still going
   const next = open.find((j) => j.stage === "interview" && j.next) || open.find((j) => j.next);   // the next date the person wrote down, an interview's first
+  const today = S.today || "";
+  const ahead = open.flatMap((j) => (j.rounds || []).filter((r) => String(r.at).slice(0, 10) >= today).map((r) => ({ j, r })))   // the interview rounds ahead,
+    .sort((a, b) => String(a.r.at).localeCompare(String(b.r.at))).slice(0, 3);     // the nearest first: the morning's agenda
   const made = editionsMade().sort((a, b) => b.at.localeCompare(a.at))[0];          // the newest edition with PDFs
   const goJob = (j, tab) => { S.job = j.id; UI.jobTab = tab; act("/api/v1/jobs/select", { job: j.id }); go("jobs"); };   // that application, on its tab
   return h("section", { class: "rhead", "aria-label": t("Where things stand") },
@@ -143,8 +146,10 @@ function heroCard() {                                                           
     h("div", { class: "rhead-facts" },
       h("b", { text: t("Applications") }),
       jobs.length ? stageBar(jobs, { compact: true }) : h("span", { text: t("None yet") }),   // every application by stage, its words and numbers beside it
-      next ? h("b", { text: t("Next") }) : null,
-      next ? h("span", {}, h("button", { class: "next", type: "button", onclick: () => goJob(next, next.stage === "interview" ? "interview" : "progress"),
+      ahead.length || next ? h("b", { text: t("Next") }) : null,
+      ahead.length ? h("span", { class: "agenda" }, ahead.map(({ j, r }) => h("button", { class: "next", type: "button", onclick: () => goJob(j, "progress"),   // each round ahead opens its application
+        text: `${whenWords(r.at)} ${j.company || j.id}, ${t(ROUND_KIND[r.kind] || "Other round")}` })))
+      : next ? h("span", {}, h("button", { class: "next", type: "button", onclick: () => goJob(next, next.stage === "interview" ? "interview" : "progress"),
         text: `${next.company || next.id}, ${next.next}` }), untilWords(next) ? h("span", { class: "until", "data-until-job": next.id, text: untilWords(next) })
         : isPast(next) ? h("button", { class: "until past", type: "button", onclick: () => goJob(next, "progress"), text: t("Passed, write the result") }) : null) : null,   // how long until it, kept current (untilWords)
       made ? h("b", { text: t("Latest documents") }) : null,

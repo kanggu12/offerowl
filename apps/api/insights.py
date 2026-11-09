@@ -74,12 +74,17 @@ def result_kind(stage: str, words: str) -> str:
     return "none"                                                                   # ended, and the person wrote no result
 
 
+def days_of(job: dict) -> dict:
+    """The days that count for a job (tracker.stage_days): kept on the panel's jobs as `days`, worked out otherwise."""
+    from .tracker import stage_days                                                 # none left from a move taken back
+    return job.get("days") if isinstance(job.get("days"), dict) else stage_days(job)
+
+
 def reached(job: dict) -> dict:
     """How far one application got, as its dates and stage say: submitted, interviewed, offered."""
-    from .tracker import stage_days                                                 # the days that count: none left from a move taken back
-    d, st = stage_days(job), job.get("stage")                                       # its dates by stage, and where it is
+    d, st = days_of(job), job.get("stage")                                          # the days that count by stage, and where it is
     end = result_kind(st, job.get("result") or "")                                  # how it ended, if it did
-    interview = bool(d.get("interview")) or st == "interview" or end == "offer"    # an interview date, the card there, or an offer that followed one
+    interview = bool(d.get("interview")) or st == "interview" or end == "offer" or bool(job.get("rounds"))   # an interview date, the card there, a round recorded, or an offer that followed one
     submitted = interview or bool(d.get("submitted")) or st == "submitted" or end in ("rejected", "offer")   # a rejection or an offer answers a submission
     return {"submitted": submitted, "interview": interview, "offer": end == "offer"}
 
@@ -244,11 +249,11 @@ def summary(api, today: date | None = None) -> dict:
     per_week = {w: Counter() for w in weeks}                                        # events per kind per week
     for j in jobs:                                                                  # every application
         for kind in EVENT_KINDS:                                                    # its moves
-            d = parse_day((j.get("dates") or {}).get(kind))                         # when it made that move
+            d = parse_day(days_of(j).get(kind))                                     # when it made that move (a day left from a move taken back is none)
             if d and week_start(d) in per_week:                                     # inside the window
                 per_week[week_start(d)][kind] += 1
-    gaps_days = [(parse_day(j["dates"].get("interview")) - parse_day(j["dates"].get("submitted"))).days   # submission to interview
-                 for j in jobs if parse_day((j.get("dates") or {}).get("submitted")) and parse_day((j.get("dates") or {}).get("interview"))]
+    gaps_days = [(parse_day(days_of(j).get("interview")) - parse_day(days_of(j).get("submitted"))).days   # submission to interview
+                 for j in jobs if parse_day(days_of(j).get("submitted")) and parse_day(days_of(j).get("interview"))]
     gaps_days = sorted(g for g in gaps_days if g >= 0)                              # a date typed later than the next one is no wait
 
     # ---- the fit of every posting, line by line
@@ -323,7 +328,7 @@ def summary(api, today: date | None = None) -> dict:
         ready.append({"job": j["id"], "company": j.get("company") or j["id"], "role": j.get("role") or "", "stage": j.get("stage"),
                       "fit": (j.get("fit") or {}).get("score") if (j.get("posting_chars") or 0) else None, "kit": bool(j.get("kit")),
                       "coverage": cov, "scripts": scripts, "answered": sum(1 for q in qs if str(q.get("answer") or "").strip()),
-                      "questions": len(qs), "next": j.get("next") or "", "interview": (j.get("dates") or {}).get("interview") or ""})
+                      "questions": len(qs), "next": j.get("next") or "", "interview": days_of(j).get("interview") or ""})
 
     # ---- who the evidence says the person is
     d = api.facts.details() or {}                                                   # the details card: name, tagline, headline

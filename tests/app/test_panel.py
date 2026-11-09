@@ -307,6 +307,40 @@ class TestGeneralEdition(PanelCase):
 class TestTracker(PanelCase):
     """The board, the timeline and reminders."""
 
+    def test_rounds_and_every_stages_day(self):
+        jid = self.post("/api/v1/jobs", {"company": "델타페이먼츠", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # a card
+        self.post("/api/v1/tracker/next", {"job": jid})  # preparing -> submitted
+        # an interview round: its kind, day and time, the questions asked, notes
+        rec = self.post("/api/v1/tracker/round", {"job": jid, "kind": "first", "at": "2026-11-12T14:00", "asked": "가장 어려웠던 장애\n왜 이 회사", "notes": "설계 질문이 길었다"})["round"]
+        self.assertEqual(("i1", "first", "2026-11-12T14:00"), (rec["id"], rec["kind"], rec["at"]))
+        call = self.post("/api/v1/tracker/round", {"job": jid, "kind": "call", "at": "2026-11-05"})["round"]  # an earlier call, added later
+        job = next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid)
+        self.assertEqual(["i2", "i1"], [r["id"] for r in job["rounds"]])  # in the order they happen
+        self.assertEqual("submitted", job["stage"])  # a round never moves the card by itself
+        self.post("/api/v1/tracker/round", {"job": jid, "id": "i1", "notes": "다음엔 숫자를 먼저"})  # changed in place
+        job = next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid)
+        self.assertEqual("다음엔 숫자를 먼저", next(r for r in job["rounds"] if r["id"] == "i1")["notes"])
+        self.assertEqual("가장 어려웠던 장애\n왜 이 회사", next(r for r in job["rounds"] if r["id"] == "i1")["asked"])  # the rest kept
+        for bad in ({"kind": "chat", "at": "2026-11-12"}, {"kind": "first", "at": "tomorrow"}, {"id": "i9", "notes": "x"}):   # an unknown kind, no day, no such round
+            self.post("/api/v1/tracker/round", {"job": jid, **bad}, expect=400)
+        kinds = [(e["kind"], e.get("round")) for e in self.get("/api/v1/tracker")["timeline"] if e.get("job") == jid]
+        self.assertIn(("round", "first"), kinds)  # on the timeline, each on its day
+        self.assertIn(("round", "call"), kinds)
+        funnel = self.get("/api/v1/insights")["funnel"]
+        self.assertGreaterEqual(funnel["interview"], 1)  # a recorded round is an interview reached, whatever the column
+        # every stage's own day, as the progress tab edits them
+        self.post("/api/v1/tracker/edit", {"job": jid, "dates": {"preparing": "2026-10-01", "submitted": "2026-10-05", "interview": "nope"}})
+        job = next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid)
+        self.assertEqual("2026-10-01", job["dates"]["preparing"])
+        self.assertEqual("2026-10-05", job["dates"]["submitted"])
+        self.assertNotIn("nope", job["dates"].values())  # what is no day is left out
+        self.assertEqual({"preparing": "2026-10-01", "submitted": "2026-10-05"}, job["days"])  # the days that count
+        self.assertEqual([], validate.check_file("job", self.tmp / "data" / "workspace" / "jobs" / jid / "status.json"))  # still fits its schema
+        self.assertIsNone(self.post("/api/v1/tracker/round", {"job": jid, "id": call["id"], "remove": True})["round"])  # off the card
+        self.post("/api/v1/undo", {})  # and back
+        job = next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid)
+        self.assertEqual(2, len(job["rounds"]))
+
     def test_board_timeline_reminders(self):
         jid = self.post("/api/v1/jobs", {"company": "감마클라우드", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # a card
         st = self.post("/api/v1/tracker/next", {"job": jid})["state"]  # preparing -> submitted

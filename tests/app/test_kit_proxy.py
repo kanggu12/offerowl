@@ -48,7 +48,7 @@ class TestKitProxy(PanelCase):
             code, _, _ = self.page(f"/kit/{q(jid)}/api/health")  # its own API, through the same address
             self.assertEqual(200, code)
         api = self.server_api()
-        ports = {jid: srv.server_address[1] for jid, srv in api.tasks.kit_srvs.items()}  # the servers kept
+        ports = {jid: srv.server_address[1] for jid, (srv, _) in api.tasks.kit_srvs.items()}  # the servers kept
         self.assertEqual({j for j, _ in self.jobs}, set(ports))  # one per job, both still up
         self.assertEqual(2, len(set(ports.values())))  # on ports of their own
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json  # the kit's health answer
 import re  # dialogue lines
+import urllib.parse  # a job's id in the kit's address
 import urllib.request  # the kit's health
 
 from pathlib import Path  # paths
@@ -63,10 +64,9 @@ def health(url: str) -> dict | None:
 def board(tasks, job_id: str, lang: str = "ko") -> dict:
     """The studio's board for one job. ready is False until the tailor step made the kit folder."""
     jd = tasks.ws.job_dir(job_id)  # the job's folder
-    url = tasks.interview_url()  # the kit's own address
+    url = "/kit/" + urllib.parse.quote(job_id, safe="") + "/"  # the kit at the panel's own address (web.py kit_proxy), on any port the panel runs on
     ready = tasks.interview_available() and (jd / "interview").is_dir()  # a kit to show: the tailor step made its folder
-    # its health, asked only when there is a kit to search and something answers: a job without one never waits on the port
-    up = health(url) if ready and (tasks.interview_srv is not None or tasks.interview_up()) else None
+    up = ready and job_id in tasks.kit_srvs  # this job's own kit server runs (tasks.kit_url); a job without a kit never asks a port
     base = {"search": {"up": bool(up), "url": url},  # the search view
             "practice": {"available": (KIT / "practice.py").is_file(), "url": url + "#practice"},  # practice opens directly at #practice
             "cue": {"available": (KIT / "cue.py").is_file(), "url": url + "cue"},  # the printable cue cards

@@ -9,7 +9,8 @@ import sys  # the import path
 import tempfile  # a data folder per test
 import threading  # the page in the background
 import time  # a shell's time limit
-import unittest  # the runner
+import unittest
+import urllib.parse  # a job's id in an address  # the runner
 from unittest import mock  # stand-ins for the CLIs and the steps of the letter
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
@@ -472,10 +473,11 @@ class DraftedScenesTests(Base):
         a = self.make()  # the PC
         a.add_example("ko")  # the fictional person
         jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job, no kit made
-        with mock.patch.object(studio, "health") as health, mock.patch.object(a.tasks, "interview_up") as up:  # the two looks at the kit's port
+        with mock.patch.object(studio, "health") as health, mock.patch.object(a.tasks, "kit_url") as start:  # the looks at a kit's server
             b = studio.board(a.tasks, jid)  # the board of a job with no kit
         self.assertFalse(b["ready"])  # the page offers to make one
-        self.assertEqual(0, health.call_count + up.call_count)  # and nothing waited on a port with no kit to search
+        self.assertEqual(0, health.call_count + start.call_count)  # and nothing waited on, or started, a server with no kit to search
+        self.assertEqual("/kit/" + urllib.parse.quote(jid, safe="") + "/", b["search"]["url"])  # the kit's address is the panel's own (web.py kit_proxy)
 
 
 class OwnEditionTests(Base):
