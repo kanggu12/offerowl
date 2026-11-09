@@ -1,0 +1,148 @@
+"""Offerowl's API, the command bar: the person writes to the agent as they would in Claude Code ("Mistral's first call is
+done, write it down", "make a resume for this posting: ..."), and the agent in use answers with Offerowl's own tools
+only, the MCP server of apps/mcp pointed at this very panel, so whatever it does goes through the same routes and
+checks as the panel's keys. Claude Code and Codex take MCP servers; a local model cannot act through tools, and the bar
+says so instead of pretending. The asks and answers are kept in the workspace (ask/history.json, the last 30).
+The CLIs are only run, as src/llm.py runs them: their login files are never opened."""
+
+from __future__ import annotations
+
+import json  # the CLIs' answers and the MCP configuration
+import sys  # the interpreter that runs the MCP server
+import tempfile  # the MCP configuration and Codex's answer file
+import time  # when an ask was made
+from pathlib import Path  # paths
+
+ROOT = Path(__file__).resolve().parents[2]  # the repository: apps.mcp is started from here
+HISTORY_MAX = 30  # asks kept: enough to scroll back through a day
+TIMEOUT = 900  # seconds an ask may take: making documents runs through several tools
+SYSTEM = ("You are the assistant inside Offerowl, a local tool for resumes, portfolios, cover letters, interview kits and "
+          "the tracking of job applications. Act only through the offerowl tools; start with `status` or `list_jobs` when "
+          "you need to know what is there. Do what the person asks, then say in two or three short sentences what you "
+          "changed or found, in the language the person wrote in. Never invent facts about the person: documents are "
+          "written from their evidence by Offerowl itself. Before anything that cannot be undone, ask instead of doing it.")
+
+
+def history_file(api) -> Path:
+    """Where the asks are kept."""
+    return api.ws.path("ask", "history.json")
+
+
+def history(api) -> list[dict]:
+    """The asks, oldest first."""
+    try:
+        data = json.loads(history_file(api).read_text(encoding="utf-8"))  # as written
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):  # none yet, or a broken file: an empty history rather than an error
+        return []
+
+
+def keep(api, rec: dict) -> None:
+    """Add one ask to the history, the oldest falling off past HISTORY_MAX."""
+    f = history_file(api)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    items = (history(api) + [rec])[-HISTORY_MAX:]  # the newest last
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(f)  # whole or not at all
+
+
+def start(api, text: str) -> bool:
+    """Start the task "ask" with the person's words; False when one is still running or the words are empty."""
+    text = str(text or "").strip()[:8000]  # a posting pasted whole fits
+    if not text:
+        raise ValueError("empty")
+    return api.tasks.start("ask", run, api, text)
+
+
+def mcp_server(api) -> tuple[str, list[str], dict]:
+    """(command, args, env) that start Offerowl's MCP server for this panel."""
+    port = getattr(api, "port", None) or 8797  # the panel this server serves; the default port when the API runs on its own
+    return sys.executable, ["-m", "apps.mcp", "--url", f"http://127.0.0.1:{port}"], {"PYTHONPATH": str(ROOT)}
+
+
+def claude_command(api, tmp: Path) -> list[str]:
+    """Claude Code, once, with Offerowl's MCP server as its only tools."""
+    cmd, args, env = mcp_server(api)
+    cfg = tmp / "mcp.json"
+    cfg.write_text(json.dumps({"mcpServers": {"offerowl": {"command": cmd, "args": args, "env": env}}}), encoding="utf-8")
+    return ["claude", "-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
+            "--mcp-config", str(cfg), "--strict-mcp-config",  # only this server, none of the person's own
+            "--tools", "", "--allowedTools", "mcp__offerowl",  # no Bash, files or web: Offerowl's tools alone
+            "--permission-mode", "dontAsk", "--append-system-prompt", SYSTEM]
+
+
+def codex_command(api, tmp: Path, text: str) -> list[str]:
+    """Codex, once, with Offerowl's MCP server configured for this run alone (codex exec -c)."""
+    from src import llm  # where the Codex command is found
+    cmd, args, env = mcp_server(api)
+    base = llm.codex_cmd()
+    if not base:
+        return []
+    return base + ["exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "--json", "-o", str(tmp / "last.txt"),
+                   "-c", f"mcp_servers.offerowl.command={json.dumps(cmd)}",
+                   "-c", f"mcp_servers.offerowl.args={json.dumps(args)}",
+                   "-c", f"mcp_servers.offerowl.env={{PYTHONPATH={json.dumps(env['PYTHONPATH'])}}}",
+                   SYSTEM + "\n\n" + text]
+
+
+def read_claude(out: str) -> tuple[str, list[str], bool]:
+    """(answer, tools that ran, failed) from Claude Code's stream of JSON lines."""
+    answer, tools, failed = "", [], False
+    for line in out.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if ev.get("type") == "assistant":  # a turn of the agent: the tools it called
+            for part in ((ev.get("message") or {}).get("content") or []):
+                if isinstance(part, dict) and part.get("type") == "tool_use":
+                    tools.append(str(part.get("name") or "").replace("mcp__offerowl__", ""))
+        elif ev.get("type") == "result":  # the end: its words, or why it stopped
+            answer = str(ev.get("result") or "")
+            failed = bool(ev.get("is_error"))
+    return answer.strip(), tools, failed
+
+
+def read_codex(out: str, tmp: Path) -> tuple[str, list[str], bool]:
+    """(answer, tools that ran, failed) from Codex's JSON lines and its last message file."""
+    tools = []
+    for line in out.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        item = ev.get("item") if isinstance(ev.get("item"), dict) else ev
+        if "mcp" in str(item.get("type") or ""):  # a tool call through the MCP server
+            tools.append(str(item.get("tool") or item.get("name") or ""))
+    last = tmp / "last.txt"
+    answer = last.read_text(encoding="utf-8").strip() if last.is_file() else ""
+    return answer, [t for t in tools if t], not answer
+
+
+def run(api, text: str) -> None:
+    """The task: ask the agent, keep the ask and its answer, and report them on the task's record."""
+    from src import llm  # the CLIs are run the way the rest of Offerowl runs them
+    t0 = time.time()
+    backend = api.tasks.backend()  # 'claude-code', 'codex', 'openai-compat' or 'none'
+    rec = {"at": time.strftime("%Y-%m-%d %H:%M"), "text": text, "backend": backend, "answer": "", "tools": [], "ok": False}
+    if backend not in ("claude-code", "codex"):  # a local model or none: it cannot act through tools
+        rec["answer"] = "needs_tool_agent"
+    else:
+        api.tasks._set("ask", step="asking")  # shown on the bar while it works
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            cmd = claude_command(api, tmp) if backend == "claude-code" else codex_command(api, tmp, text)
+            if not cmd:
+                rec["answer"] = "needs_tool_agent"
+            else:
+                try:
+                    r = llm._run(cmd, text if backend == "claude-code" else None, TIMEOUT, cwd=str(ROOT))   # the words on stdin
+                    answer, tools, failed = read_claude(r.stdout) if backend == "claude-code" else read_codex(r.stdout, tmp)
+                    rec.update(answer=answer or (r.stderr.strip()[:400] if r.returncode else ""), tools=tools, ok=bool(answer) and not failed and r.returncode == 0)
+                except Exception as exc:  # a timeout or a CLI that would not start: said, not lost
+                    rec["answer"] = f"failed: {type(exc).__name__}"
+    rec["seconds"] = round(time.time() - t0, 1)
+    keep(api, rec)
+    api.tasks._set("ask", state="done" if rec["ok"] or rec["answer"] == "needs_tool_agent" else "error", step="done", t=time.time(),
+                   result={k: rec[k] for k in ("answer", "tools", "ok", "backend")})

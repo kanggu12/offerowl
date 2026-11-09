@@ -344,3 +344,19 @@ function go(view) {                                                             
   const c = $("canvas"); if (c) c.focus({ preventScroll: true });                   // the keyboard follows
   window.scrollTo({ top: 0, behavior: "instant" });                                 // the view starts at its top
 }
+
+// ---------------------------------------------------------------- pages of a long list
+function pager(page, pages, turn, info) {                                           // where the list stands on the left; the pages, numbered, on the right
+  if (pages <= 1) return info ? h("div", { class: "pgr" }, h("span", { class: "pgr-info", text: info })) : null;
+  const shown = new Set([0, pages - 1, page - 1, page, page + 1].filter((p) => p >= 0 && p < pages));   // the ends, and the pages around this one
+  const nums = [...shown].sort((a, b) => a - b), keys = [];
+  nums.forEach((p, i) => {
+    if (i && p - nums[i - 1] > 1) keys.push(h("span", { class: "pgr-gap", "aria-hidden": "true", text: "…" }));   // pages left out
+    keys.push(h("button", { type: "button", class: "pgr-n", "aria-current": p === page ? "page" : null, "aria-label": t("Page {n}", { n: p + 1 }), onclick: () => turn(p), text: String(p + 1) }));
+  });
+  return h("nav", { class: "pgr", "aria-label": t("Pages") }, info ? h("span", { class: "pgr-info", text: info }) : null,
+    h("div", { class: "pgr-keys" },
+      h("button", { type: "button", class: "pgr-n pgr-arrow", disabled: page <= 0 || null, "aria-label": t("Previous page"), onclick: () => turn(page - 1) }, icon("back")),
+      keys,
+      h("button", { type: "button", class: "pgr-n pgr-arrow flip", disabled: page >= pages - 1 || null, "aria-label": t("Next page"), onclick: () => turn(page + 1) }, icon("back"))));
+}

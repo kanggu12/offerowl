@@ -333,7 +333,7 @@ def record(job):
     return st if isinstance(st, dict) else {}
 
 
-def page(job, kinds=None, ids=None, n=None, lang=None, fonts="/fonts"):
+def page(job, kinds=None, ids=None, n=None, lang=None, fonts="fonts"):
     """The deck as one HTML page."""
     s = i18n.page(lang)  # the page's language
     unref = _unref(job.kit)  # the writer's cross-references are removed, as on the search view

@@ -199,6 +199,9 @@ class Router:
             if f.is_file():  # an edition not made yet answers 404
                 return 200, f.read_bytes(), {".png": "image/png", ".txt": "text/plain; charset=utf-8"}.get(f.suffix, "application/pdf")  # a page picture, the plain text or a PDF
             raise NotFound(path)  # not made
+        if path == "/api/v1/ask":  # the command bar: what was asked and answered, and whether an ask runs now
+            from . import ask  # read on demand
+            return 200, {"history": ask.history(a), "running": a.tasks.busy("ask")}, JSON
         if path == "/api/v1/insights":  # the Insights view's numbers: progress, evidence, fit by area, readiness
             from . import insights  # counted on demand
             return 200, insights.summary(a), JSON
@@ -355,6 +358,9 @@ class Router:
         if path == "/api/v1/jobs/materials/remove":  # a job's material off its list (its file stays, and undo brings it back)
             materials.remove(a.ws, a.need_job(req), str(req.get("id") or ""))  # one undo step
             return None  # the new state is the whole answer
+        if path == "/api/v1/ask":  # the command bar: the person's words to the agent, which acts through Offerowl's own tools
+            from . import ask  # the agent's run
+            return {"started": ask.start(a, str(req.get("text") or ""))}  # False while an ask still runs
         if path == "/api/v1/library/export":  # one Library row's file on the Desktop, exactly that file
             from . import library  # the Library's file rules
             return {"exported": [library.export(a, str(req.get("id") or ""))]}  # the name written

@@ -74,7 +74,7 @@ def scene_cards(job, ids=None, sections=None, roles=("scenes",)):
 
 
 CSS = """
-@font-face { font-family: "Pretendard Variable"; src: url("/fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; }
+@font-face { font-family: "Pretendard Variable"; src: url("fonts/PretendardVariable.woff2") format("woff2-variations"); font-weight: 45 920; }
 :root { --ink: #1d1c1d; --ink-2: #3f3e3f; --off: #767676; --rule: #bbbabb; --hl: rgba(240, 186, 20, .9); --red: #e8453f; --chip: #0366ab; }
 * { box-sizing: border-box; }
 html { background: #f2f2f3; }

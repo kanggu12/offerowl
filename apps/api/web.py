@@ -17,7 +17,9 @@ import json  # bodies
 import logging  # errors to the log
 import os  # OFFEROWL_ALLOWED_HOSTS
 import time  # the date in a backup's name
+import urllib.error  # the kit's refusals
 import urllib.parse  # paths and queries
+import urllib.request  # the kit, reached in this process
 
 from . import materials  # a job's own materials, sent as files
 from .routes import JSON, Router, dumps  # the API's table
@@ -175,6 +177,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if not self.host_ok():  # DNS rebinding is refused first
             return  # the 403 is already sent
         path = urllib.parse.urlsplit(self.path).path  # without the query
+        if path.startswith("/kit/"):  # an application's interview kit, at the panel's own address
+            return self.kit_proxy("GET")
         try:
             if not path.startswith("/api/") and path != "/health" and self.extra_get(path):  # the page and its files
                 return  # answered
@@ -197,6 +201,10 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if not self.host_ok():  # DNS rebinding is refused first
             return  # the 403 is already sent
         path = urllib.parse.urlsplit(self.path).path  # without the query
+        if path.startswith("/kit/"):  # the kit's practice writes, from the panel's own page only
+            if (self.headers.get("Origin") or "") not in self.origins:
+                return self.refuse(403, {"error": "origin"})
+            return self.kit_proxy("POST")
         try:  # the body's checks: refusals become 403, bad bodies 400
             if path == "/api/v1/materials":  # a file upload: its own body type, which no other site's page can send
                 return self.upload()  # it checks its own headers
@@ -227,6 +235,58 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return self.send(500, {"error": "unexpected"})  # the page shows a general error
         code, body, ctype = self.router.handle("POST", path, self.query(), req)  # the API answers
         return self.send(code, body, ctype)  # sent
+
+    def kit_proxy(self, method: str):
+        """/kit/<job>/<path>: the interview kit's search view, deck, cue cards and practice, served at the panel's own address.
+        The kit runs in this process on its own port (tasks.start_interview); its answers are passed on byte for byte, so the
+        person needs one address only, and the panel's pages frame it as their own."""
+        from .tasks import INTERVIEW_URL  # the kit's own server
+        parts = urllib.parse.urlsplit(self.path)
+        rest = parts.path[len("/kit/"):]
+        job, slash, sub = rest.partition("/")
+        if not slash:  # /kit/<job>: the page's relative links need the folder's slash
+            self.send_response(301)
+            self.send_header("Location", f"/kit/{job}/" + (f"?{parts.query}" if parts.query else ""))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        api = self.router.api  # the panel's API: it starts the kit for this job
+        try:
+            jid = api.need_job({"job": urllib.parse.unquote(job)})
+        except Exception:  # no such application
+            return self.send(404, {"error": "no_job"})
+        if not api.tasks.start_interview(jid):  # no kit yet, or it would not start
+            return self.send(404, {"error": "no_kit"})
+        body = None
+        if method == "POST":  # the practice's writes: JSON or a recording
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 30_000_000:
+                return self.refuse(413, {"error": "too_large"})
+            body = self.rfile.read(n) if n else b""
+            self.body_read = True
+        url = INTERVIEW_URL + sub + (f"?{parts.query}" if parts.query else "")
+        headers = {"Origin": INTERVIEW_URL.rstrip("/")}  # the kit's own origin: its writes check it
+        for h in ("Content-Type", "X-File-Name", "Range"):
+            if self.headers.get(h):
+                headers[h] = self.headers[h]
+        req = urllib.request.Request(url, data=body, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                code, data, rh = r.status, r.read(), r.headers
+        except urllib.error.HTTPError as e:  # the kit's own refusal, passed on
+            code, data, rh = e.code, e.read(), e.headers
+        except OSError:  # the kit's server is gone
+            return self.send(502, {"error": "kit_unreachable"})
+        self.send_response(code)
+        for h in ("Content-Type", "Content-Security-Policy", "Content-Disposition", "Cache-Control"):
+            if rh.get(h):
+                self.send_header(h, rh[h])
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
     def file_body(self, cap: int) -> bytes | None:
         """A file as the raw body, its name in X-File-Name; None once a refusal is sent. The type and the custom header make a

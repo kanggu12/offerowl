@@ -135,10 +135,7 @@ function factsSheet(rows, c) {                                                  
     UI.factAdd ? factForm() : null,
     h("div", { class: "factlist" }, shown.length ? shown.map(factRow)                 // one page of rows
       : h("p", { class: "empty", text: q || kind ? t("No fact matches.") : UI.filter === "todo" ? t("Nothing left to confirm.") : t("No facts here yet.") })),
-    pages > 1 ? h("div", { class: "pager" },                                          // the pages
-      h("button", { class: "btn sm", disabled: page === 0 || null, onclick: () => turn(page - 1), text: t("Previous") }),
-      h("span", { class: "hint", text: t("Page {n} of {m}", { n: page + 1, m: pages }) }),
-      h("button", { class: "btn sm", disabled: page >= pages - 1 || null, onclick: () => turn(page + 1), text: t("Next") })) : null);
+    pager(page, pages, turn, found.length ? t("{a}–{b} of {n}", { a: page * FACT_PAGE + 1, b: page * FACT_PAGE + shown.length, n: found.length }) : ""));   // the pages, numbered
 }
 function factForm() {                                                              // a fact typed by the person: its own evidence, kept at once
   const kinds = ["role", "project", "education", "skill", "certificate", "award", "paper", "patent", "other"];  // the kinds the profile knows
@@ -687,7 +684,7 @@ function ivFrame(j, b, path) {                                                  
       text: UI.ivStarted[j.id] === "failed" ? t("The interview kit could not start.") : t("Opening the interview kit…") }));
   }
   const look = `embed=1&theme=${document.documentElement.dataset.theme === "dark" ? "dark" : "light"}`;   // inside the panel, in the panel's theme
-  const url = ((b.search && b.search.url) || "").replace(/\/?$/, "/") + path + (path.includes("?") ? "&" : "?") + look;   // the kit's own address
+  const url = `/kit/${enc(j.id)}/` + path + (path.includes("?") ? "&" : "?") + look;   // the kit, at the panel's own address (web.py kit_proxy)
   return h("iframe", { class: "ivframe", src: url, title: path.startsWith("deck") ? t("Interview deck") : t("Search the scripts"), "data-key": "ivframe-" + j.id + "-" + path });
 }
 async function openKit(jid, hash) {                                                 // the kit's own page, started when nothing answers there
@@ -695,10 +692,7 @@ async function openKit(jid, hash) {                                             
   if (tab) tab.opener = null;                                                       // the kit's page cannot reach back into this one
   const r = await act("/api/v1/interview/start", { job: jid });                     // started (or already up)
   if (!r || !r.started) { if (tab) tab.close(); toast(t("The interview kit could not start.")); return; }
-  const key = `iv|${jid}|${docLang()}|${rev()}`; delete UI.docs[key];               // its address may have changed
-  const b = await getDoc(key, `/api/v1/jobs/${enc(jid)}/interview?lang=${docLang()}`);  // the board with the address
-  const url = (b && b.search && b.search.url) || "";                                // the kit's address
-  const to = url ? url.replace(/\/$/, "/") + (hash === "cue" ? "cue" : hash) : "";   // where it goes
+  const to = `/kit/${enc(jid)}/` + (hash === "cue" ? "cue" : hash || "");          // the kit, at the panel's own address (web.py kit_proxy)
   if (to && tab) tab.location.href = to;                                            // the tab opened in the click
   else if (to) window.open(to, "_blank", "noopener");                               // a browser that gave none: a tab of its own now
   else if (tab) tab.close();                                                        // nothing to show

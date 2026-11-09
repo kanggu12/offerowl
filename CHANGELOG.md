@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ### Added
 
+- The command bar: a key at the bottom right (or Ctrl+K) to write to the agent as in Claude Code. The agent acts through
+  Offerowl's own MCP tools only (Claude Code or Codex), and the answer comes back with the tools that ran.
+  `GET`/`POST /api/v1/ask`.
+- The interview kit at the panel's own address: `/kit/<job>/` (search), `/kit/<job>/deck`, `/kit/<job>/cue`; the
+  Interview tab frames these, so one address holds everything.
+- Pages of a long list numbered, with the count beside them (the facts, the Library).
 - Insights view: the whole search on one screen. A persona strip (the headline, the profile's own summary cards, the
   competencies, the strongest areas and the ones to build), six headline numbers, the progress funnel with the stages
   now and how the ended ones ended, the moves per week, a strengths and gaps map (how often the postings ask for an

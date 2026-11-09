@@ -32,7 +32,7 @@ let prTick = 0;  // the timer that redraws the clocks
 
 async function prApi(path, body) {  // one call to the practice API; JSON in and out
   const opt = body === undefined ? { cache: "no-store" } : { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-  const r = await fetch(API + "/api/practice/" + path, opt);  // the server that served the page (a saved copy moves to it first)
+  const r = await fetch(API + "api/practice/" + path, opt);  // the server that served the page (a saved copy moves to it first)
   const j = await r.json().catch(() => ({}));  // an error page is not JSON
   if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));  // the server's reason
   return j;
@@ -269,7 +269,7 @@ async function prStop() {  // Stop and submit: transcribe when a speech model is
   PR.view = "busy"; PR.busy = fmt("pr_transcribing"); drawPractice();  // the wait is shown
   let tr = null;  // the transcript
   try {
-    const r = await fetch(API + "/api/practice/transcribe", { method: "POST", body: got.blob, headers: { "Content-Type": got.blob.type || "audio/webm" } });  // the recording, raw
+    const r = await fetch(API + "api/practice/transcribe", { method: "POST", body: got.blob, headers: { "Content-Type": got.blob.type || "audio/webm" } });  // the recording, raw
     tr = await r.json(); if (!r.ok) throw new Error(tr.error || "HTTP " + r.status);
   } catch (e) { PR.error = e.message; PR.pending = { spoken: true, seconds: got.seconds, speech, pauses }; PR.view = "ask"; drawPractice(); return; }  // type it instead
   await prSubmit({ text: tr.text || "", spoken: true, seconds: got.seconds, speech, pauses, words: tr.words });  // the transcript is the answer
@@ -305,7 +305,7 @@ $("#practicePane").addEventListener("keydown", (e) => {  // Ctrl+Enter submits a
 });
 $("#practiceBtn").addEventListener("click", () => { if (mode === "practice") goHome(); else openPractice(); });  // the bar key toggles practice
 window.addEventListener("pagehide", () => {  // a closed tab still records the session's end
-  if (PR.session && PR.session.id && PR.view !== "summary" && navigator.sendBeacon) navigator.sendBeacon(API + "/api/practice/end", JSON.stringify({ sid: PR.session.id, seconds: (Date.now() - PR.t0) / 1000 }));
+  if (PR.session && PR.session.id && PR.view !== "summary" && navigator.sendBeacon) navigator.sendBeacon(API + "api/practice/end", JSON.stringify({ sid: PR.session.id, seconds: (Date.now() - PR.t0) / 1000 }));
   prStopRecording(true);  // the microphone is never left on
 });
 if (location.hash === "#practice") openPractice();  // the panel's link opens practice directly

@@ -113,9 +113,5 @@ function viewLibrary(host) {
           r.export ? h("button", { class: "btn icon small", type: "button", title: t("Copy to the Desktop"), "aria-label": t("Copy {name} to the Desktop", { name: fileName(r) }), onclick: () => libDo(r, "export") }, icon("desktop")) : h("span", { class: "lib-slot", "aria-hidden": "true" }),
           r.remove ? h("button", { class: "btn icon small danger", type: "button", title: t("Take off"), "aria-label": t("Take {name} off", { name: fileName(r) }), onclick: () => libDo(r, "remove") }, icon("close")) : h("span", { class: "lib-slot", "aria-hidden": "true" }))))
         : h("p", { class: "ins-none lib-none", text: t("No file matches.") })),
-    h("div", { class: "lib-pager" },
-      h("span", { text: match.length ? t("{a}–{b} of {n}", { a: page * LIB_PAGE + 1, b: page * LIB_PAGE + shown.length, n: match.length }) : "" }),
-      h("button", { class: "btn icon small", type: "button", disabled: page <= 0 || null, "aria-label": t("Previous page"), onclick: () => setUI("libPage", page - 1) }, icon("back")),
-      h("span", { class: "lib-pageno", text: `${page + 1} / ${pages}` }),
-      h("button", { class: "btn icon small flip", type: "button", disabled: page >= pages - 1 || null, "aria-label": t("Next page"), onclick: () => setUI("libPage", page + 1) }, icon("back")))));
+    pager(page, pages, (p) => setUI("libPage", p), match.length ? t("{a}–{b} of {n}", { a: page * LIB_PAGE + 1, b: page * LIB_PAGE + shown.length, n: match.length }) : "")));   // the pages, numbered
 }

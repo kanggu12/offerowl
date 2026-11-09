@@ -28,7 +28,7 @@ Options of `apps/panel/server.py`:
   is the data folder's `workspace/`.
 - `--open`: open the panel in the browser.
 
-`OFFEROWL_INTERVIEW_PORT` moves the interview kit's own port (default 8796). The desktop app takes `--no-browser`,
+`OFFEROWL_INTERVIEW_PORT` moves the interview kit's own port (default 8796). The panel serves each kit at its own address too, `/kit/<job>/` (the search view), `/kit/<job>/deck` and `/kit/<job>/cue`, so one address holds everything; the kit's port stays for its own clients. The desktop app takes `--no-browser`,
 `--no-tray`, `--port N` and `--check`.
 
 ## The data folder
@@ -292,6 +292,16 @@ about the hiring itself (how to apply, the rounds) is left out. Colour carries o
 met (teal), in part (neutral) and not met (red), checked with the dataviz palette validator in both themes; every mark
 answers a hover with its numbers. Four figures to a row on a wide screen, three on a laptop, two on a tablet, one on a
 phone, and the figures are drawn for the width they get.
+
+### The command bar
+
+A key at the bottom right of every view, or Ctrl+K (Cmd+K), opens a bar where you write to the agent as you would in
+Claude Code: an interview's result to record, a posting to make a resume for, a question about your applications. The
+agent runs once with Offerowl's MCP server as its only tools (`apps/api/ask.py`: Claude Code with `--strict-mcp-config`
+and no built-in tools, or Codex with the server set for that run), so whatever it does goes through the same routes and
+checks as the panel's keys. A local model cannot act through tools, and the bar says so. The answer comes back with the
+tools that ran; the last 30 asks are kept in `ask/history.json` and read with `GET /api/v1/ask` (`POST /api/v1/ask {text}`
+starts one).
 
 ### Library
 
