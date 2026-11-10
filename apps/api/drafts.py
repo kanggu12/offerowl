@@ -60,7 +60,7 @@ def owner(tasks, job: str | None) -> str | None:
     """The job whose draft this job draws, as load() decides it, without reading the drafts again: the state asks this for
     every job and language at every poll, and a draft is tens of kilobytes. Each file's answer is kept while its stamp holds
     (a file written this very moment is read again)."""
-    from .tasks import _cached  # the memory keyed by a file's stamp
+    from .stamps import _cached  # the memory keyed by a file's stamp
     if job and getattr(tasks, "own_dir", None) and tasks.own_dir(job) is not None:  # the person's own edition: none
         return None
     for o in ([job] if job and job != GENERAL else []) + [GENERAL]:  # its own first, as load() looks

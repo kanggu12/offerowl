@@ -67,10 +67,11 @@ def _checked(z: zipfile.ZipFile) -> None:
         raise ValueError("too_large")  # the page says so
 
 
-def restore(ws: Workspace, data: bytes) -> str:
-    """Put a backup in the workspace's place. Returns the name of the folder that keeps the workspace as it was."""
+def restore(ws: Workspace, data) -> str:
+    """Put a backup in the workspace's place: `data` is its bytes, or the file it was written to (the panel writes an upload
+    to a file, so a large backup never sits whole in memory). Returns the name of the folder that keeps the workspace as it was."""
     try:
-        z = zipfile.ZipFile(io.BytesIO(data))  # read from memory
+        z = zipfile.ZipFile(data if isinstance(data, (str, os.PathLike)) else io.BytesIO(data))  # read from the file, or from memory
     except zipfile.BadZipFile as exc:  # not a zip at all
         raise ValueError("not_a_backup") from exc  # the page says so
     root = ws.root  # the workspace's folder

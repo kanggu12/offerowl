@@ -22,7 +22,6 @@ import re  # parsing engine output
 import shutil  # copies and tool lookup
 import subprocess  # previews and the interview kit
 import sys  # the engine on the import path
-import tempfile  # the Word and PowerPoint files an export makes, before they go
 import threading  # one thread per task
 import time  # task times
 from pathlib import Path  # paths
@@ -30,14 +29,16 @@ from pathlib import Path  # paths
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
-from .facts import FACT_FILES, Facts, clean_name, problems  # noqa: E402  facts and the profile
-from .workspace import Workspace, read_json, retried, sha256, today, write_json  # noqa: E402  files, and the hash of a frozen copy
+from .facts import FACT_FILES, Facts, problems  # noqa: E402  facts and the profile
+from .workspace import Workspace, read_json, retried, today, write_json  # noqa: E402  files
+from .stamps import HASH_CACHE_MAX, RACY_NS, _cached, _content_hash, _file_hash, _hash_cache, _hash_lock, content_hash, file_hash, file_stamp  # noqa: E402,F401  the stamps and hashes (apps/api/stamps.py), named here as before
+from .delivery import WSL_DESKTOP, desktop_dir, in_wsl, open_in_files, windows_desktop  # noqa: E402,F401  the Desktop and the file manager (apps/api/delivery.py)
+from .task_own import OwnEdition, OWN_FORM_KEYS  # noqa: E402,F401  Tasks' part in apps/api/task_own.py
+from .task_kit import Kits, KIT_KEEP, KIT_GRACE, SCRIPTS_AT_ONCE, SCRIPT_WORKERS  # noqa: E402,F401  Tasks' part in apps/api/task_kit.py
+from .task_export import Exports  # noqa: E402,F401  Tasks' part in apps/api/task_export.py
+from .task_answers import AnswerTasks  # noqa: E402,F401  Tasks' part in apps/api/task_answers.py
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
-KIT_KEEP = 4  # kit servers kept for the panel's /kit/<job>/ (one per job, the most recently used)
-KIT_GRACE = 30  # seconds a kit server let go keeps answering what was already on its way
-SCRIPTS_AT_ONCE = 10  # interview scripts one click writes: about ten minutes of the agent, and the likeliest questions come first
-SCRIPT_WORKERS = 3  # scripts written side by side by a CLI agent
 THEMES = ("navy", "teal", "mono", "wine", "forest", "slate")  # src/themes.json's packs
 FORMS = ("detailed", "compact", "table")  # the resume's forms (src/resume_form.js)
 DECK_STYLES = ("classic", "clean")  # the deck's looks (src/portfolio/style_clean.css)
@@ -46,153 +47,11 @@ FIGURE_CALLS = 6  # model calls one round of figures may take; projects share a 
 MEASURED_CALLS = 0  # calls of figure_draft's measured step: off until its charts are judged worth their place on a real profile
 
 
-RACY_NS = 2_000_000_000  # a file changed less than this long ago is read again: a second write in the same clock tick (or a FAT disk's two seconds) keeps the stamp
-HASH_CACHE_MAX = 4096  # remembered hashes before the memory starts over: a workspace's decks and builds stay far below it
-_hash_cache: dict = {}  # (kind, path, stamp) -> hash, so the panel's poll reads each unchanged file once, not every few seconds
-_hash_lock = threading.Lock()  # request threads and tasks hash at the same time
-
-
-def file_stamp(path: Path):
-    """What tells a file's version without reading it: (inode, mtime in ns, size). None when it is missing, or when it changed
-    so recently that a second write in the same clock tick could keep the same stamp (that file is read every time, as git
-    does with its own racy entries). Every write in the workspace goes through a rename (write_json), which gives a new inode."""
-    try:
-        st = path.stat()  # one system call
-    except OSError:  # missing, or no access
-        return None
-    if time.time_ns() - st.st_mtime_ns < RACY_NS:  # written just now: the stamp alone cannot be trusted yet
-        return None
-    return (st.st_ino, st.st_mtime_ns, st.st_size)  # a rewrite changes at least one of these
-
-
-def _cached(kind: str, path: Path, make):
-    """make(path) remembered under the file's stamp: worked out again only when the file changed."""
-    stamp = file_stamp(path)  # None: read it now, remember nothing
-    if stamp is None:
-        return make(path)
-    key = (kind, str(path), stamp)  # the kind of hash, which file, which version of it
-    with _hash_lock:  # read under the lock: another thread may be clearing the memory
-        if key in _hash_cache:
-            return _hash_cache[key]
-    value = make(path)  # outside the lock: hashing a large file never holds the other threads
-    with _hash_lock:
-        if len(_hash_cache) >= HASH_CACHE_MAX:  # files come and go (builds, decks): start over rather than grow without end
-            _hash_cache.clear()
-        _hash_cache[key] = value
-    return value
-
-
-def _file_hash(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.is_file() else ""  # a missing file hashes as empty, never raises
-
-
-def file_hash(path: Path) -> str:
-    """A short hash of a file's bytes ("" when it is missing): tells a stale translation or build from a fresh one. Remembered
-    while the file is unchanged (file_stamp)."""
-    return _cached("bytes", path, _file_hash)
-
-
-def _content_hash(path: Path) -> str:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))  # its content
-    except (OSError, ValueError):  # missing or broken
-        return ""
-    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]  # one spelling of it
-
-
-def content_hash(path: Path) -> str:
-    """A short hash of a JSON file's content, whatever its spacing or key order ("" when it is missing or unreadable): a
-    profile written again with the same content (a rebuild, a tool's own formatting) is the same profile. Remembered while the
-    file is unchanged (file_stamp)."""
-    return _cached("content", path, _content_hash)
-
-
 def letter_sentences(path: Path) -> int:
     """How many sentences with words a drafted cover letter holds (0 for a missing file or an empty skeleton)."""
     doc = read_json(path, None)  # the draft
     paras = doc.get("paragraphs") if isinstance(doc, dict) else None  # its paragraphs
     return sum(1 for p in paras or [] if isinstance(p, dict) for s in p.get("sentences") or [] if isinstance(s, dict) and str(s.get("text") or "").strip())  # with words
-
-
-WSL_DESKTOP = []  # the Windows Desktop as WSL sees it, looked up once ([] until then, [None] when there is none)
-
-
-from open_page import in_wsl  # noqa: E402  this server runs inside WSL on a Windows PC (src/open_page.py: the engine's one test of it)
-
-
-def windows_desktop() -> Path | None:
-    """Under WSL, the person's Windows Desktop (the folder OneDrive may have moved), in the form WSL reads it; None when
-    Windows does not answer. PowerShell is asked to answer in UTF-8: piped, it would answer in the console's code page."""
-    if WSL_DESKTOP:  # asked before
-        return WSL_DESKTOP[0]
-    found = None  # until Windows answers
-    try:
-        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",  # the shell's own answer, as on Windows
-                            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath('Desktop')"],
-                           capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
-        lines = [x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()]  # its lines, a profile's greeting aside
-        if r.returncode == 0 and lines and re.match(r"^[A-Za-z]:\\", lines[-1]):  # a drive path, as Windows writes it
-            u = subprocess.run(["wslpath", "-u", lines[-1]], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)  # the same folder from WSL (a Korean user name too)
-            if u.returncode == 0 and u.stdout.strip() and Path(u.stdout.strip()).is_dir():  # there
-                found = Path(u.stdout.strip())
-    except (OSError, subprocess.SubprocessError):  # no interop, or it hung
-        found = None  # the Linux Desktop then
-    WSL_DESKTOP.append(found)  # once
-    return found
-
-
-def desktop_dir() -> Path:
-    """The person's Desktop folder (OFFEROWL_DESKTOP overrides it): Windows' known folder, which OneDrive may move; the
-    same Windows folder when the server runs in WSL; else ~/Desktop, or on Linux the folder xdg-user-dir names."""
-    if os.environ.get("OFFEROWL_DESKTOP"):  # tests and unusual setups
-        return Path(os.environ["OFFEROWL_DESKTOP"]).expanduser()  # the folder named, with ~ expanded
-    if in_wsl():  # the person looks at the Windows Desktop, not the Linux home
-        found = windows_desktop()  # asked once
-        if found:
-            return found
-    if sys.platform == "win32":  # the shell's own answer
-        try:
-            import ctypes  # Windows API
-            from ctypes import wintypes  # types
-            from uuid import UUID  # the folder's GUID
-
-            class GUID(ctypes.Structure):  # the struct SHGetKnownFolderPath takes
-                _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD), ("Data3", wintypes.WORD),  # the GUID layout Windows expects
-                            ("Data4", wintypes.BYTE * 8)]
-            u = UUID("{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}")  # FOLDERID_Desktop
-            g = GUID(u.fields[0], u.fields[1], u.fields[2], (wintypes.BYTE * 8).from_buffer_copy(u.bytes[8:]))  # the known folder's id in that layout
-            out = ctypes.c_wchar_p()  # the answer
-            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), 0, None, ctypes.byref(out)) == 0:  # 0 is S_OK: the shell answered
-                return Path(out.value)  # where Windows shows the Desktop
-        except (OSError, AttributeError, ValueError):  # an old Windows or no shell32: fall back
-            pass  # fall through to the usual place
-    if sys.platform.startswith("linux") and shutil.which("xdg-user-dir"):  # a localized Desktop name
-        r = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True, encoding="utf-8", errors="replace")  # the Desktop's name in the person's language
-        if r.returncode == 0 and r.stdout.strip():  # only a real answer counts
-            return Path(r.stdout.strip())  # that folder
-    return Path.home() / "Desktop"  # macOS and the rest
-
-
-def open_in_files(path: Path) -> bool:
-    """Show a folder in the system's file manager. False when this system has none to open."""
-    try:
-        if sys.platform == "win32":  # each system's own file manager
-            os.startfile(str(path))  # noqa: S606  Explorer
-        elif sys.platform == "darwin":  # Finder
-            subprocess.Popen(["open", str(path)])  # Finder
-        elif in_wsl() and shutil.which("explorer.exe"):  # WSL: Windows' own Explorer, given the folder's Windows path
-            win = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5).stdout.strip()  # C:\... or \\wsl.localhost\...
-            if not win:  # wslpath did not answer
-                return False
-            subprocess.Popen(["explorer.exe", win], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             start_new_session=True)  # never waited on: interop holds a call until Windows' side ends
-        elif shutil.which("xdg-open"):  # a Linux desktop
-            subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # the desktop's
-        else:
-            return False  # no file manager here (a server, WSL without one)
-        return True  # it was asked to open
-    except (OSError, subprocess.SubprocessError):  # the program could not start
-        return False  # say so: the panel shows one line
 
 
 def clean_reason(text: str) -> str:
@@ -289,11 +148,7 @@ def ledger_for_resume(prof: dict, style: dict, compact: int = 0, drop: int = 0) 
     return {**prof, "sections": out} if prof.get("sections") else prof
 
 
-# The layout choices an application's own edition may carry (app.own_edition, resume_form.js reads them under these names);
-# blind: the edition is made as a blind edition (Tasks.blind_choice), so one brought in blind stays blind
-OWN_FORM_KEYS = ("competencyFigure", "footerLabel", "skillsFocus", "skillsStrong", "skillsHighlight", "photo", "plain", "titleView", "blind")
-
-class Tasks:
+class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
     """Every long task of one panel. state() is what the panel shows."""
 
     def __init__(self, ws: Workspace, facts: Facts, card):
@@ -892,134 +747,6 @@ class Tasks:
         """Where a job's edition in one language is kept."""
         return self.ws.job_dir(job_id) / "resume" / lang  # jobs/<job>/resume/<lang>/
 
-    def posting_of(self, job_id: str | None) -> str:
-        """A job's posting as pasted ("" for none): the answers' checks take its names as the company's own."""
-        return self.ws.posting(job_id)[:20000] if job_id else ""  # the workspace's one reader of posting.md
-
-    def answer_facts(self, notes: bool = False) -> list[dict]:
-        """The kept facts as the answers are written and checked from them: id, then its company, title, period and words. A
-        project brought in with a profile file gives its whole text (its summary and the ledger's evidence under it): its
-        card shows the first part only, and a detail further down (a tool, a system) is as much a fact as the start. With
-        notes, also the profile file's own notes that are no fact card (a role's context tables, the confirmed notes): an
-        answer the person wrote is checked against all of it, while the writing draws on the cards alone."""
-        from .facts import _get, ledger_text, text_of  # an imported item, and its words
-        st = self.facts.status()  # which were kept
-        base = self.facts.base() or {}  # the imported profile, whole
-        out = []  # one per kept fact
-        for c in self.facts.candidates():  # every fact
-            if st.get(c["cid"]) != "accepted":  # only what the person kept
-                continue
-            head = " · ".join(x for x in (c.get("org"), c.get("title"), c.get("period")) if x)  # whose and when
-            body = str(c.get("statement") or c.get("quote") or "").strip()  # its words
-            if c.get("origin") == "profile" and c.get("kind") == "role" and isinstance(c.get("ref"), list):  # an imported role: its description and department line too
-                try:
-                    item = _get(base, c["ref"])  # the role as the file has it
-                except (KeyError, IndexError, TypeError):  # the file changed since
-                    item = None
-                if isinstance(item, dict):  # the lines under the company's name
-                    body = " ".join(x for x in (body, text_of(item.get("sub")), text_of(item.get("desc"))) if x)
-            if c.get("origin") == "profile" and c.get("kind") == "project" and isinstance(c.get("ref"), list):  # an imported project
-                try:
-                    item = _get(base, c["ref"])  # the project as the file has it
-                except (KeyError, IndexError, TypeError):  # the file changed since: the card's words stand
-                    item = None
-                if isinstance(item, dict):  # its summary, then the ledger's evidence text
-                    whole = " ".join(x for x in (text_of(item.get("summary")), ledger_text(item.get("body_md"))) if x).replace("==", "").strip()
-                    body = whole if len(whole) > len(body) else body  # never less than the card
-            out.append({"id": c["cid"], "text": (f"{head}: {body}" if body else head)[:4000]})  # bounded: one long project never fills an answer's room
-        if notes:  # the profile file's notes that no card carries
-            for ri, r in enumerate(base.get("roles") or []):  # each role's context tables (who ordered the work, the periods)
-                for ci, cx in enumerate(r.get("context") or []):
-                    words = ledger_text(cx.get("body_md")) if isinstance(cx, dict) else ""
-                    if words:
-                        out.append({"id": f"context:{ri}.{ci}", "text": f"{text_of(r.get('org')) or r.get('key') or ''}: {words}"[:4000]})
-            for ni, n in enumerate(base.get("confirmed") or []):  # the notes the person confirmed
-                words = ledger_text(n.get("body_md")) if isinstance(n, dict) else ""
-                if words:
-                    out.append({"id": f"confirmed:{ni}", "text": f"{text_of(n.get('title'))}: {words}"[:4000]})
-        return out
-
-    def answers(self, job_id: str, ids: list | None = None) -> bool:
-        """The answers to a job's questions, written by the agent (task "answers:<job>"); only the ones named, else all."""
-        return self.start(f"answers:{job_id}", self._answers, job_id, ids)  # one per job at a time
-
-    def _answers(self, job_id: str, ids: list | None = None) -> None:
-        import draft  # src/draft.py: the system instruction and the style pack
-        import llm  # src/llm.py: the one door to a model
-        from . import answers as A  # the writing and the checks
-        key = f"answers:{job_id}"  # this task
-        f = self.ws.job_dir(job_id) / "questions.json"  # the questions
-        qs = read_json(f, {}).get("questions") or []  # as kept
-        todo = [q for q in qs if not ids or q["id"] in ids]  # the ones asked for
-        if not todo:  # nothing to write
-            self._set(key, state="done", step="", result={"written": 0})
-            return
-        facts = self.answer_facts()  # what the answers may say
-        if not facts:  # nothing kept yet
-            self._set(key, state="error", error={"code": "no_roles"})  # the band says to keep facts first
-            return
-        jd = self.ws.job_dir(job_id) / "posting.md"  # the posting, for what the company asks for
-        posting = jd.read_text(encoding="utf-8") if jd.is_file() else ""
-        style = draft.style_pack(self.style_spec())  # the person's rules
-        with self.model_lock:  # one model task at a time
-            backend = self.backend()  # which agent
-            if backend == "none":  # no agent: said plainly
-                self._set(key, state="error", error={"code": "agent_unavailable"})
-                return
-            ask = lambda prompt: llm.run("panel-answer", prompt, system=draft.SYSTEM, want_json=True, required=("answer",), backend=backend, timeout=300)  # noqa: E731  one answer, one call
-            for n, q in enumerate(todo, 1):  # each question in turn
-                self._set(key, step="writing_answers", done=n - 1, total=len(todo))  # how far
-                try:
-                    new = A.write(q, posting, facts, style, ask)  # written and checked
-                except llm.LLMUnavailable:  # the agent stopped: what was written stays
-                    self._set(key, state="error", error={"code": "agent_stopped"})
-                    return
-                except ValueError:  # never the right form
-                    new = {**q, "issues": ["agent_stopped"]}  # said on the question
-                by_id = {x["id"]: x["text"] for x in facts}  # every kept fact, for a check against a changed limit
-                with A.LOCK:  # the page writes here too
-                    now = read_json(f, {}).get("questions") or []  # the file now: the person may have changed the questions meanwhile
-                    qs = []  # the file with this answer
-                    for x in now:  # each question as kept now
-                        if x.get("id") != q["id"] or x.get("text") != q["text"]:  # another question, or this one deleted or reworded: the person's version
-                            qs.append(x)
-                        elif x.get("limit") == q["limit"] and x.get("unit") == q["unit"]:  # the question it was written for
-                            qs.append(new)
-                        else:  # the limit or the unit changed while it was written: the person's, and the answer checked against it
-                            got = {**new, "limit": x.get("limit"), "unit": x.get("unit")}
-                            qs.append({**got, "issues": A.problems(got, got["answer"], got.get("cites") or [], by_id, style, self.posting_of(job_id))})
-                    write_json(f, {"questions": qs})  # saved after each answer
-        self._set(key, state="done", step="", result={"written": len(todo)})  # the task's result
-
-    def export_answers(self, job_id: str) -> list[str]:
-        """The questions and their answers as one text file on the Desktop, when every answer passes its checks."""
-        qs = read_json(self.ws.job_dir(job_id) / "questions.json", {}).get("questions") or []  # as kept
-        done = [q for q in qs if q.get("answer")]  # the answered ones
-        if not done:  # nothing to send
-            return []
-        import draft  # src/draft.py: the person's rules as chosen now
-        from . import answers as A  # the counting and the checks
-        by_id = {x["id"]: x["text"] for x in self.answer_facts(notes=True)}  # every kept fact, and the profile's notes
-        style = draft.style_pack(self.style_spec())  # the rules as chosen now
-        posting = self.posting_of(job_id)  # the names the posting gives
-        blocking = lambda q: [i for i in A.problems(q, q["answer"], [], by_id, style, posting) if not i.startswith("too_short") and i != "markup"]  # noqa: E731  checked again: a limit, the facts or the rules may have changed; a short answer may still go
-        if any(blocking(q) for q in done):  # one still to fix
-            raise ValueError("answers_need_attention")
-        st = self.ws.job(job_id) or {}  # the job
-        ko = any(A.lang_of(q["text"]) == "ko" for q in done)  # the file's language
-        who = self.person_name("ko" if ko else "en")  # the person's name, in that language
-        word = "지원서 문항" if ko else "Application answers"  # the file's name word
-        unit = lambda q: (" 자" if ko else " characters") if q["unit"] == "chars" else " words"  # noqa: E731  how the form counts
-        body = "\n\n".join(f"{i}. {q['text']}\n({A.count(q['answer'], q['unit'])} / {q['limit']}{unit(q)})\n\n{q['answer']}" for i, q in enumerate(done, 1))  # numbered, each with its length
-        base = re.sub(r'[\\/:*?"<>|]+', "_", " ".join(x for x in (who, str(st.get("company") or st.get("role") or ""), word) if x))[:120]  # a safe name
-        dest = desktop_dir()  # the Desktop
-        dest.mkdir(parents=True, exist_ok=True)
-        name, n = base + ".txt", 2  # first try
-        while (dest / name).exists():  # never overwrite
-            name, n = f"{base} ({n}).txt", n + 1
-        (dest / name).write_text(body + "\n", encoding="utf-8")  # plain text, ready to paste
-        return [name]
-
     def photo_for_build(self):
         """The resume's photo (the workspace's profile/photo.jpg or .png) when the setting puts it on the resume, else None."""
         if self.card.settings_fn().get("photo", True) is False:  # taken off the resume
@@ -1038,25 +765,6 @@ class Tasks:
         s = self.card.settings_fn()  # the saved choices
         return {"form": s.get("form") if s.get("form") in FORMS else FORMS[0], "deckStyle": s.get("deck_style") if s.get("deck_style") in DECK_STYLES else DECK_STYLES[0]}  # the first of each is the default
 
-    def own_dir(self, job_id: str | None) -> Path | None:
-        """The folder of a job's own edition (a resume the person already wrote for it, brought in whole: app.own_edition),
-        or None when the job is drafted from the profile."""
-        if not job_id or job_id == "-general":  # no job, or the general edition (the profile itself)
-            return None
-        d = self.ws.job_dir(job_id) / "own"  # beside the job's other files
-        return d if (d / "profile" / "profile.json").is_file() else None
-
-    def own_langs(self, job_id: str | None) -> list:
-        """The languages a job's own edition was written in: its documents in another language need a translation."""
-        d = self.own_dir(job_id)  # the edition, if any
-        return list((read_json(d / "own.json", {}) or {}).get("langs") or []) if d else []
-
-    def own_form(self, job_id: str | None, lang: str) -> dict:
-        """The layout choices a job's own edition was made with, in this language (own/form.json, app.own_edition)."""
-        d = self.own_dir(job_id)  # the edition, if any
-        form = (read_json(d / "form.json", {}) or {}).get(lang) if d else None  # its choices for this language
-        return {k: v for k, v in (form or {}).items() if k in OWN_FORM_KEYS}  # only what the form reads
-
     def edition_cfg(self, job_id: str | None, lang: str, theme: str) -> dict:
         """What resume_form.js and deck_slides.js read for an edition (its job.json, without the output name, the page limit
         and the photo). A job drafted from the profile takes the posting analysis's order and focus; a job's own edition
@@ -1067,118 +775,6 @@ class Tasks:
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}
         cfg.update({k: v for k, v in self.own_form(job_id, lang).items() if k != "photo"})  # the photo is the build's to stage
         return cfg
-
-    def own_src(self, job_id: str | None, lang: str) -> Path | str | None:
-        """The profile a job's own edition prints in this language, "own_lang" when it was brought in without that language,
-        or None when the job has no own edition."""
-        own = self.own_dir(job_id)  # the edition, if any
-        if own is None:
-            return None
-        return own / "profile" / "profile.json" if lang in self.own_langs(job_id) else "own_lang"
-
-    def own_file(self, job_id: str | None, kind: str, lang: str) -> Path | None:
-        """The document the person made for this edition (app.own_file): resume, cover or deck, in this language, or None."""
-        if not job_id:  # the general edition keeps its files in the profile (deck.pdf)
-            return None
-        d = self.ws.job_dir(job_id) / "own" / "files"  # where they are kept
-        return next((f for f in sorted(d.glob(f"{kind}_{lang}.*")) if f.suffix in (".pdf", ".docx")), None) if d.is_dir() else None
-
-    def _own_pdf(self, job_id: str | None, kind: str, lang: str, out_dir: Path) -> Path | None:
-        """The PDF of the person's own document for this edition: copied, or made from the Word file by LibreOffice (the
-        renderer's toolchain). None when there is none. Raises SystemExit like the typesetting when the conversion fails."""
-        import resume  # the toolchain
-        f = self.own_file(job_id, kind, lang)  # the file, if any
-        if f is None:
-            return None
-        pdf = out_dir / f"own_{kind}.pdf"  # where the edition's PDF of it goes
-        if f.suffix == ".pdf":  # already a PDF: as it is
-            shutil.copyfile(f, pdf)
-        else:
-            made = None  # the PDF LibreOffice writes into the engine's folder
-            try:
-                made = resume.docx_to_pdf(f)  # the Word file through LibreOffice, in the container when it is the renderer
-                shutil.copyfile(made, pdf)  # beside the edition
-                shutil.copyfile(f, out_dir / f"own_{kind}.docx")  # and the Word file it came from
-            finally:  # the person's file does not stay in the engine's folder, made or not: its staged copy and the PDF go
-                if made is not None:
-                    made.unlink(missing_ok=True)
-                (ROOT / "output" / "_inputs" / (hashlib.sha1(str(f.resolve()).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", f.name))).unlink(missing_ok=True)  # named as resume.rel names it
-        import pdfmeta  # src/pdfmeta.py: the title and the author a reader shows
-        try:
-            meta = pdfmeta.read(pdf)  # what the file says of itself
-        except Exception:  # noqa: BLE001  a file this cannot read keeps what it has
-            meta = {"title": "-", "author": "-"}
-        if not meta.get("title") or not meta.get("author"):  # a Word file's PDF often has neither: a recruiter's window would show none
-            resume.stamp_meta(pdf, str(out_dir / "profile.json"), str(out_dir / "job.json"), kind)  # the person's name and the document's kind, as Offerowl's own PDFs carry
-        return pdf
-
-    def own_stamp(self, job_id: str | None) -> str:
-        """What a job's own edition and own files are now (a short hash), "" when it has neither: an edition made from them is
-        stale when they change, and never because the profile changed."""
-        if not job_id or job_id == "-general":  # the general edition is the profile itself
-            return ""
-        d = self.ws.job_dir(job_id) / "own"  # the job's own things
-        files = sorted(f for f in (d / "files").glob("*") if f.is_file()) if (d / "files").is_dir() else []  # its own documents
-        prof = d / "profile" / "profile.json"  # its own edition's words
-        if not files and not prof.is_file():  # neither
-            return ""
-        return hashlib.sha256("|".join(file_hash(f) for f in [prof, *files]).encode()).hexdigest()[:16]
-
-    def facts_for(self, job_id: str | None) -> Facts:
-        """The facts a job's documents are made from: the job's own edition when it has one, else the profile's."""
-        d = self.own_dir(job_id)  # the edition, if any
-        if d is None:  # drafted from the profile
-            return self.facts
-        key = str(d)  # one reader per edition
-        if key not in self._own_facts:  # read once
-            from .facts import OwnFacts  # the job's own facts
-            self._own_facts[key] = OwnFacts(Workspace(d), self.facts)
-        return self._own_facts[key]
-
-    def forget_own(self, job_id: str) -> None:
-        """A job's own edition was brought in again or taken away: the next read starts fresh."""
-        self._own_facts.pop(str(self.ws.job_dir(job_id) / "own"), None)
-
-    def sent_letter(self, job_id: str, lang: str) -> tuple[Path, str] | None:
-        """The cover letter that went out with this application in this language, with its SHA-256, when the lock holds one
-        whose bytes are still what was frozen; else None."""
-        st = self.ws.job(job_id) or {}  # the job's record
-        lock = st.get("locked") if isinstance(st.get("locked"), dict) else None  # what was submitted, if it was
-        want = ((lock or {}).get("files") or {}).get("cover.pdf") if (lock or {}).get("lang") == lang else None  # the letter's frozen hash
-        if not want or not re.fullmatch(r"[\w-]{1,80}", str(lock.get("folder") or "")):  # no letter went out in this language, or a folder name that is not one
-            return None
-        f = self.ws.job_dir(job_id) / "submitted" / lock["folder"] / "cover.pdf"  # the frozen copy
-        return (f, want) if f.is_file() and sha256(f) == want else None  # only the bytes that were sent
-
-    def letter_pages(self, job_id: str, lang: str) -> int | None:
-        """The page pictures of a letter the person made, for an edition made before the build drew them (the Cover letter
-        tab shows such a letter only as pictures, so it said "No PDF yet" though the PDF was there). A job submitted with a
-        letter shows the copy that went out, byte for byte. Returns the pages drawn, or None when there was nothing to do:
-        no edition, a letter Offerowl drafted (its build draws its own pages), or pictures already there."""
-        out_dir = self.build_dir(job_id, lang)  # the edition
-        b = read_json(out_dir / "build.json", None)  # its record
-        if not isinstance(b, dict) or b.get("blind"):  # never made, or a blind edition (it has no letter)
-            return None
-        cover = b.get("cover") if isinstance(b.get("cover"), dict) else None  # what the build said of its letter
-        sent = self.sent_letter(job_id, lang)  # the letter that went out, if one did
-        if sent is None and not (cover and cover.get("own")):  # no letter of the person's own
-            return None
-        if cover and "pages" in cover and (sent is None or cover.get("sent") == sent[1]):  # drawn already, from the right bytes
-            return None
-        pdf = out_dir / "cover.pdf"  # the edition's letter
-        if sent is not None and (not pdf.is_file() or sha256(pdf) != sent[1]):  # submitted: the edition's letter is the copy that went out
-            shutil.copyfile(sent[0], pdf)
-            (out_dir / "cover.docx").unlink(missing_ok=True)  # a Word file made from another source is not that copy
-        if not pdf.is_file():  # nothing to draw
-            return None
-        n = self._previews(pdf, out_dir / "preview", "c", 110)  # its pages, as a build draws them
-        cover = {**(cover or {"state": "done", "issues": [], "notes": ["own_file"]}), "own": True, "pages": n}  # shown as its pages
-        if sent is not None:  # which bytes they are
-            cover["sent"] = sent[1]
-        b["cover"] = cover  # the record says so
-        b.setdefault("hashes", {})["cover.pdf"] = file_hash(pdf)  # what an export checks against
-        write_json(out_dir / "build.json", b)  # kept with the edition
-        return n
 
     def letter_pages_all(self) -> dict:
         """letter_pages for every job and named edition, in both languages: run once when the panel starts. {job|lang: pages}."""
@@ -1609,7 +1205,6 @@ class Tasks:
             write_json(out_dir / "job.json", cfg)  # the form reads this
 
 
-
     def _check(self, profile: str, pdf: Path, deck: Path | None, max_pages: int, env: dict | None = None) -> tuple[list, list]:
         """src/check_documents.py on the edition, in the engine's container: (defects, notes to polish). deck is None when a
         blind edition left it out; env is the build's own (a blind edition's check reads its table)."""
@@ -1735,59 +1330,6 @@ class Tasks:
             log.exception("cover %s %s failed", job_id, argv[0])  # the trace for the log
             return 2  # treated as a stop
 
-    @staticmethod
-    def interview_available() -> bool:
-        """The interview kit (src/interview/) is there."""
-        return (ROOT / "src" / "interview").is_dir()  # the kit is optional: without it there are no interview steps
-
-    def kit_url(self, job_id: str) -> str | None:
-        """The address of this job's own kit server, for the panel's /kit/<job>/ (apps/api/web.py kit_proxy): one per job, on a
-        free port of this process, the last KIT_KEEP kept, so two tabs on two jobs never swap a server under each other. A
-        server is made again when the agent setting changed since it started (practice talks to the agent it was given). It is
-        built and stopped outside the lock, so one job's first open never holds another job's request, and a server let go
-        stops after KIT_GRACE seconds, so a request already on its way to it is answered. None when src/interview/ is
-        missing, the job has no kit yet, or it would not start."""
-        if not self.interview_available() or not (self.ws.job_dir(job_id) / "interview").is_dir():  # nothing to serve
-            return None
-        backend = self.backend()  # the agent practice would talk to now
-        with self.kit_lock:
-            got = self.kit_srvs.pop(job_id, None)  # taken out and put back last: the order is how recently each was used
-            alive = bool(got) and getattr(got[0], "loop", None) is not None and got[0].loop.is_alive()  # its serving thread still runs (one that died answers nothing)
-            if got and got[1] == backend and alive:  # running, with the agent in use
-                self.kit_srvs[job_id] = got
-                return f"http://127.0.0.1:{got[0].server_address[1]}/"
-        if got:  # made with another agent: let go, a new one below
-            self._stop_kit_later(got[0])
-        from interview import server as iv  # src/interview/server.py
-        from interview.job import Job  # the kit's job folder
-        try:
-            srv, _ = iv.make_server(Job(self.ws.job_dir(job_id), confined=True), port=0, host="127.0.0.1", backend=backend)  # a free port; only this process reaches it
-        except (OSError, SystemExit) as exc:  # the kit is unreadable
-            log.warning("interview kit for %s did not start: %s", job_id, exc)
-            return None
-        srv.loop = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True, name=f"kit-{job_id}")  # kept on the server: kit_url asks it whether it still serves
-        srv.loop.start()
-        with self.kit_lock:
-            other = self.kit_srvs.get(job_id)  # another request made one meanwhile: that one stays
-            if other:
-                self._stop_kit_later(srv)
-                srv = other[0]
-            else:
-                self.kit_srvs[job_id] = (srv, backend)  # the most recent last
-            while len(self.kit_srvs) > KIT_KEEP:  # the oldest beyond the few kept
-                self._stop_kit_later(self.kit_srvs.pop(next(iter(self.kit_srvs)))[0])
-        return f"http://127.0.0.1:{srv.server_address[1]}/"
-
-    @staticmethod
-    def _stop_kit_later(srv) -> None:
-        """Stop a kit server after KIT_GRACE seconds, off the caller's thread: a request on its way to it is answered first."""
-        def stop():
-            srv.shutdown()  # stops its loop
-            srv.server_close()  # frees the port
-        timer = threading.Timer(KIT_GRACE, stop)
-        timer.daemon = True  # never holds the exit
-        timer.start()
-
     # ------------------------------------------------------------------ tailoring, the interview kit, regeneration
 
     def edition_inputs(self, job_id: str, lang: str, theme: str = "navy", max_pages: int = 3) -> Path | str:
@@ -1852,111 +1394,6 @@ class Tasks:
         stops = [k for k, v in parts.items() if v == "failed"] + (["scripts"] if result_iv.get("stopped") else [])  # what the agent did not finish
         self._set(key, state="done", step="", parts=parts, result={"interview": result_iv, "stopped": stops})  # all three answered, and what to try again
 
-    def ensure_kit(self, job_id: str, lang: str = "ko") -> list[dict]:
-        """Make or refresh the job's interview kit folder: kit.json (company, language, the resume it reads) and the
-        resume's text, then the question map (src/interview/plan.py, no model) in the kit's output folder. Returns the map."""
-        from interview import plan as ivplan  # the question map
-        from interview.job import Job  # the kit's job folder
-        from . import documents  # the resume's text
-        jd = self.ws.job_dir(job_id)  # the job's folder
-        iv = jd / "interview"  # the kit's own folder
-        iv.mkdir(parents=True, exist_ok=True)  # made on first use
-        st = self.ws.job(job_id) or {}  # the job's card
-        company = str(st.get("company") or st.get("role") or job_id)  # how the questions name the company
-        kit = read_json(iv / "kit.json", {}) or {}  # earlier settings, kept
-        kit.update(ui=lang, company={"ko": company, "en": company}, resume="interview/resume.txt")  # what this kit needs
-        names = self.english_names(job_id)  # how the resume spells names in English
-        if names:  # the scenes' English lines take these spellings, and the checks accept them
-            (iv / "names.txt").write_text("".join(f"- {ko} = {en}\n" for ko, en in names.items()), encoding="utf-8")  # one pair a line; .txt, so it is not read as scenes
-            kit["names"] = "interview/names.txt"  # named in the kit
-        else:  # no English names known
-            kit.pop("names", None)  # a name of an older run must not stay
-        pages = self._deck_text(self.build_dir(job_id, lang) / "deck.pdf")  # the deck's pages, once its PDF is made
-        if pages:  # the map asks about each page, as the interviewer would
-            (iv / "portfolio.txt").write_text(pages, encoding="utf-8")  # pages split by form feeds, as the map reads them
-            kit["portfolio"] = "interview/portfolio.txt"  # named in the kit
-        else:  # no deck yet: no pages to ask about
-            kit.pop("portfolio", None)  # a name of an older run must not stay
-        write_json(iv / "kit.json", kit)  # saved
-        (iv / "resume.txt").write_text(documents.resume_text(self, lang if lang == "ko" or self.profile_lang() == "en" else "ko", job_id),  # the resume's claims
-                                        encoding="utf-8")  # the kit asks about each line
-        job = Job(jd, confined=True)  # the kit as src/interview reads it, kept inside the workspace
-        rows = ivplan.build(job)  # the map: posting lines, resume lines, terms, behavioral, company, opening
-        out = job.out_dir()  # <workspace>/out/interview/<job>
-        write_json(out / "plan.json", {"job": job.name, "questions": rows})  # beside the drafts, as the kit's own plan command writes it
-        return rows  # for the studio
-
-    def english_names(self, job_id: str) -> dict:
-        """{Korean name: English name} the person's English documents use: what the resume draft declared, the English names of a
-        ledger's roles, and the English profile's company names."""
-        from . import drafts as D  # the draft in force
-        out = {}  # Korean -> English, the first spelling found wins
-        d, _ = D.load(self, job_id)  # the job's own draft, else the general edition's
-        for x in (d or {}).get("evidence") or []:  # every drafted sentence
-            for en, ko in (x.get("names") or {}).items() if isinstance(x, dict) else []:  # the spellings it declared
-                if re.search(r"[가-힣]", str(ko)) and not re.search(r"[가-힣]", str(en)):  # a Korean name written in English
-                    out.setdefault(str(ko).strip(), str(en).strip())  # kept
-        prof = self.facts.profile()  # the facts' profile
-        for r in prof.get("roles") or []:  # each role of the ledger form
-            c = r.get("career") if isinstance(r, dict) and isinstance(r.get("career"), dict) else {}  # its career block
-            ko, en = c.get("ko") or {}, c.get("en") or {}  # both halves
-            for k in ("name", "short"):  # the full and the short name
-                if ko.get(k) and en.get(k):  # both written
-                    out.setdefault(str(ko[k]).strip(), str(en[k]).strip())  # kept
-        en_prof = read_json(self.english_profile(), {}) if self.english_profile() else {}  # the English profile, when one was made
-        for r, r_en in zip(prof.get("roles") or [], en_prof.get("roles") or []):  # the same roles in both
-            if isinstance(r, dict) and isinstance(r_en, dict) and re.search(r"[가-힣]", str(r.get("org") or "")) and r_en.get("org"):  # a translated company name
-                out.setdefault(str(r["org"]).strip(), str(r_en["org"]).strip())  # kept
-        return {k: v for k, v in list(out.items())[:40] if k and v and k != v}  # a short list
-
-    @staticmethod
-    def _deck_text(pdf: Path) -> str:
-        """The text of the edition's deck, or "" when it is not made or nothing here can read a PDF."""
-        if not pdf.is_file():  # the PDFs were not made yet
-            return ""  # the question map goes without it
-        import pdftools  # the page text, with poppler or PDFium
-        try:
-            return pdftools.text(pdf)  # each page ended by a form feed
-        except Exception:  # noqa: BLE001  no reader on this PC, or a damaged file: the rest of the map still stands
-            log.exception("reading the deck failed")  # the reason for the log
-            return ""  # the question map goes without it
-
-    def write_scripts(self, job_id: str, lang: str = "ko", limit: int = SCRIPTS_AT_ONCE) -> bool:
-        """More scripts for a job, the likeliest questions first (task "scripts:<job>")."""
-        return self.start(f"scripts:{job_id}", self._write_scripts, job_id, lang, limit)  # one per job at a time
-
-    def _write_scripts(self, job_id: str, lang: str, limit: int) -> None:
-        key = f"scripts:{job_id}"  # this task
-        self._set(key, step="scripts", done=0, total=limit)  # the page shows the count
-        self.ensure_kit(job_id, lang)  # the map is there, and sees what was drafted before
-        drafted, stopped = self._draft_scenes(job_id, limit, lambda done, total: self._set(key, done=done, total=total))  # the counter moves as each scene is finished
-        self.ensure_kit(job_id, lang)  # the map again: it now sees these drafts
-        self._set(key, state="done", step="", result={"drafted": drafted, "stopped": stopped})  # what the page says at the end
-
-    def _draft_scenes(self, job_id: str, limit: int = 5, progress=None, cancel=None) -> tuple[int, bool]:
-        """New scripts for the likeliest questions no scene covers, through src/interview/draft.py (checked in strict mode).
-        Returns (how many passed, whether the agent stopped)."""
-        from interview import draft as ivdraft  # the scene writer
-        from interview import plan as ivplan  # the question map
-        from interview.job import Job  # the kit's job folder
-        job = Job(self.ws.job_dir(job_id), confined=True)  # the kit, kept inside the workspace: its files go into the agent's prompts
-        before = {f.name for f in job.out_dir().glob("drafts/*.md")}  # draft files before
-        stopped = False  # did the agent stop part way
-        with self.model_lock:  # one model task at a time
-            backend = self.backend()  # which agent
-            try:
-                _, why = ivplan.anticipate(job, backend=backend)  # the scenario and technical questions, asked once per job
-                if why:  # the agent could not answer: the rest of the map still stands
-                    log.info("expected questions for %s: %s", job_id, why)  # for the log
-                write_json(job.out_dir() / "plan.json", {"job": job.name, "questions": ivplan.build(job)})  # the map with them
-                jobs = 1 if backend == "openai-compat" else SCRIPT_WORKERS  # a local model answers one at a time; a CLI agent can take a few
-                stopped = ivdraft.main(job, limit=limit, backend=backend, jobs=jobs, progress=progress, cancel=cancel) == 1  # writes drafts/drafts-<n>.md and .rejected.md; 1 when the model stopped
-            except (SystemExit, Exception) as exc:  # a scene did not parse, or a bug
-                log.info("drafting scenes for %s stopped: %s", job_id, exc)  # for the log
-                stopped = True  # said on the page
-        new = [f for f in job.out_dir().glob("drafts/*.md") if not f.name.endswith(".rejected.md") and f.name not in before]  # the files this run wrote
-        return sum(f.read_text(encoding="utf-8").count("\n### ") for f in new), stopped  # the scenes in them, and whether it stopped
-
     REGEN_WAYS = {  # a direction the person picks with one press, never types: how the rewrite should change the sentence
         "shorter": "Make it clearly shorter: keep the action and the change, drop the rest.",
         "plainer": "Use plainer, everyday words a recruiter outside the field reads at once.",
@@ -2016,180 +1453,3 @@ class Tasks:
         self._set(key, state="done", step="", result={"text": new})  # the page shows the new words
 
     # ------------------------------------------------------------------ export and lock
-
-    def export(self, job_id: str, lang: str, refused: list | None = None) -> list[str]:
-        """Copy the edition's PDFs to the Desktop under readable names (and its Word and text files, or its deck as a
-        PowerPoint file, when the settings ask for them: apps/api/delivery.py makes and checks those). Only what passed its
-        checks goes, byte for byte as checked, and each PDF copy is read back: its pages, its title and its author. Raises
-        ValueError with the reason when nothing may go. Returns the names on the Desktop; a Word or PowerPoint file that
-        failed its own check stays home and is added to `refused` ({file, why}). The general edition's deck that the
-        setting desk_portfolio keeps on the Desktop is named, not copied twice. A job locked as submitted in this language
-        gives the copies that went out instead (export_sent). A blind edition's PDFs are read first and refused
-        (blind_leak:<n>) when any pattern of the table as it is now shows in them; their names say "블라인드" or "Blind" and
-        leave out a name the table covers."""
-        refused = [] if refused is None else refused  # the files kept home, for the caller that asks
-        st = self.ws.job(job_id) or {}  # the job
-        lock = st.get("locked") if isinstance(st.get("locked"), dict) else None  # what was submitted, if it was
-        if lock and lock.get("lang") == lang and lock.get("folder"):  # submitted in this language: those exact copies are what goes
-            return self.export_sent(job_id, lang, lock)
-        out_dir = self.build_dir(job_id, lang)  # the edition
-        rec = read_json(out_dir / "build.json", {})  # what the build checked
-        cover = rec.get("cover") if isinstance(rec.get("cover"), dict) else {}  # the letter's own result
-        if rec.get("issues") or cover.get("issues"):  # a document that failed its checks is never sent, the letter included
-            raise ValueError("checks_failed")  # the page points at the problems
-        hashes = rec.get("hashes") or {}  # the bytes that were checked
-        for f in ("resume.pdf", "deck.pdf", "cover.pdf"):  # every PDF that may go
-            if (out_dir / f).is_file() and (f not in hashes or file_hash(out_dir / f) != hashes[f]):  # never checked (an edition from before the checked delivery has no record), or changed after its check
-                raise ValueError("changed")  # the page says to make the PDFs again
-        import pdfmeta  # src/pdfmeta.py: the title and the author a reader shows
-        for f in hashes:  # before anything is copied: a PDF that still carries no title of its own (an older build) is made again
-            if not (out_dir / f).is_file():  # a document not made this time
-                continue
-            try:
-                meta = pdfmeta.read(out_dir / f)  # what a reader shows in its title bar
-            except Exception:  # noqa: BLE001  a file this cannot read is not sent either
-                meta = {}
-            if not meta.get("title") or not meta.get("author") or re.fullmatch(r"owl_(?:cover_)?[0-9a-f]{8}.*", meta.get("title") or ""):  # no title, or the build's name
-                raise ValueError("changed")  # the page says to make the PDFs again
-        blind = rec.get("blind") is True  # a blind edition
-        if blind:  # nothing it covers may show in what goes: its words, its titles, its links
-            found = self.blind_leaks(out_dir, [f for f in ("resume.pdf", "deck.pdf", "cover.pdf") if f in hashes and (out_dir / f).is_file()])
-            if found is None:  # a PDF whose text could not be read is never taken for a clean one
-                raise ValueError("blind_unread")
-            if found:  # a covered name still shows
-                raise ValueError(f"blind_leak:{len(found)}")  # how many patterns, for the page's words
-        from . import delivery  # the Word-ready Word files, the PowerPoint copy, the portfolio kept on the Desktop
-        settings = self.card.settings_fn()  # what the person asked for
-        extras = settings.get("export_extras") is True  # Word and text files too, only when asked
-        pptx = settings.get("export_pptx") is True  # the deck as a PowerPoint file too, only when asked
-        who = self.person_name(lang)  # the person's name, as the edition's own title writes it
-        # the company, or a named edition's own name (one for headhunters and one per role must not land as the same file); the general edition has none
-        where = "" if job_id == "-general" else str((st.get("name") if st.get("kind") == "edition" else None) or st.get("company") or st.get("role") or job_id).strip()
-        words = {"ko": {"resume": "이력서", "plain": "이력서 일반 양식", "deck": "포트폴리오", "cover": "자기소개서"},  # the file names in the edition's language
-                 "en": {"resume": "Resume", "plain": "Resume plain", "deck": "Portfolio", "cover": "Cover letter"}}[lang]  # file name words
-        who, where, mark = self.blind_names(who, where, lang) if blind else (who, where, "")  # a blind edition's names
-        dest = desktop_dir()  # the Desktop
-        dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
-        written, names = [], []  # the copies this export made (taken back on a failure), and every name it reports
-        deck_base = None  # the portfolio's name on the Desktop, which its PowerPoint file shares
-        try:
-            with tempfile.TemporaryDirectory(prefix="offerowl-export-") as tmp:  # the Word and PowerPoint files are made here first
-                for key, f in (("resume", "resume.pdf"), ("resume", "resume.docx"), ("plain", "resume_plain.docx"), ("plain", "resume.txt"),  # each file of each document
-                               ("deck", "deck.pdf"), ("deck", "deck.pptx"), ("cover", "cover.pdf"), ("cover", "cover.docx")):  # in the order the toast lists them
-                    base = delivery.safe_name(who, where, mark, words[key])  # a safe name: a slash in an edition's name ('SRE / Platform') becomes a space
-                    if f == "deck.pptx":  # made from the deck that goes, beside it under its name
-                        if not pptx or deck_base is None:  # not asked for, or no deck went
-                            continue
-                        src, base = delivery.powerpoint(self, out_dir, Path(tmp), refused), deck_base
-                    else:
-                        src = out_dir / f  # the edition's copy
-                        if not src.is_file() or (not f.endswith(".pdf") and not extras):  # a document not made this time, or a Word or text file nobody asked for
-                            continue  # nothing to copy
-                        if f in ("resume.docx", "cover.docx"):  # the Word file a person sends: ready for Word, and the same pages there
-                            src = delivery.word_ready(self, out_dir, f, Path(tmp), refused)
-                    if src is None:  # it stayed home: refused says why
-                        continue
-                    if f == "deck.pdf" and job_id == "-general" and not blind:  # the portfolio desk_portfolio keeps there already, this very deck
-                        kept = delivery.kept_copy(self, lang, src)
-                        if kept:  # named, never copied beside itself
-                            names.append(kept)
-                            deck_base = Path(kept).stem
-                            continue
-                    name = delivery.free_name(dest, base, src.suffix)  # never over another file
-                    shutil.copyfile(src, dest / name)  # a plain copy: the edition stays where it is
-                    written.append(name)  # taken back below if anything after it fails
-                    names.append(name)
-                    if f == "deck.pdf":  # its PowerPoint file goes under the same name
-                        deck_base = Path(name).stem
-                    if src.suffix == ".pdf" and (file_hash(dest / name) != hashes.get(f) or not self.reads_back(dest / name, src)):  # the bytes that were checked, as a recruiter will open them
-                        raise ValueError("copy_unreadable")  # the page says so
-                    if src.suffix != ".pdf" and sha256(dest / name) != sha256(src):  # a Word, text or PowerPoint file: the bytes made and checked
-                        raise ValueError("copy_unreadable")
-        except Exception:  # nothing is left on the Desktop half done: every copy of this export goes
-            for name in written:
-                (dest / name).unlink(missing_ok=True)
-            raise
-        return names  # the names, never the folder
-
-    def blind_names(self, who: str, where: str, lang: str) -> tuple:
-        """A blind edition's file name parts: the person's name and the company's or edition's name, each left out when the
-        table covers any of it (a file name has no bar), and the word that says it is the blind edition."""
-        import blind  # src/blind.py: what the table covers
-        table = self.blind_table()  # the table as it is now
-        keep = lambda x: "" if blind.hits(x, table) else x  # noqa: E731  a covered name is left out whole
-        return keep(who), keep(where), {"ko": "블라인드", "en": "Blind"}[lang]
-
-    def person_name(self, lang: str) -> str:
-        """The person's name for a file on the Desktop: the English name in English (as the PDF's own title and author write
-        it, src/resume.py stamp_meta), else the name; a ledger's '홍 길 동 (Gil-Dong Hong)' is read as both."""
-        person = self.facts.profile().get("person") or {}  # whose documents
-        ko, en = clean_name(str(person.get("name") or ""), str(person.get("name_en") or ""))  # joined syllables, the Latin name apart
-        return ((en if lang == "en" else "") or ko).strip()  # an English file reads as English
-
-    def export_sent(self, job_id: str, lang: str, lock: dict) -> list[str]:
-        """The copies a submitted application went out with (the lock's folder), copied to the Desktop under the edition's
-        readable names, each checked against the hash kept when it was frozen, byte for byte. They are not checked again
-        nor stamped: they are the record of what was sent. Returns the names written."""
-        folder = self.ws.job_dir(job_id) / "submitted" / Path(str(lock["folder"])).name  # the frozen copies, never a path from the record
-        hashes = lock.get("files") or {}  # their hashes when frozen
-        st = self.ws.job(job_id) or {}  # the job
-        who = self.person_name(lang)  # the person's name, as the edition's file names write it
-        where = str((st.get("name") if st.get("kind") == "edition" else None) or st.get("company") or st.get("role") or job_id).strip()  # the company
-        words = {"ko": {"resume": "이력서", "deck": "포트폴리오", "cover": "자기소개서"}, "en": {"resume": "Resume", "deck": "Portfolio", "cover": "Cover letter"}}[lang]
-        who, where, mark = self.blind_names(who, where, lang) if lock.get("blind") is True else (who, where, "")  # a blind edition went out under its names
-        extras = self.card.settings_fn().get("export_extras") is True  # Word files too, only when asked
-        dest = desktop_dir()  # the Desktop
-        dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test
-        written = []  # names
-        try:
-            for f in sorted(hashes):  # each frozen file, by its name: resume.pdf, deck.pdf, cover.pdf and their Word or slide files
-                key = Path(f).stem  # resume, deck or cover
-                if key not in words or not (folder / f).is_file() or (Path(f).suffix != ".pdf" and not extras):  # the profile and settings kept with an Offerowl lock, a missing copy, or a Word file nobody asked for
-                    continue
-                if sha256(folder / f) != hashes[f]:  # changed since it was frozen
-                    raise ValueError("changed")
-                base = " ".join(re.sub(r'[\\/:*?"<>|]+', " ", " ".join(x for x in (who, where, mark, words[key]) if x)).split())[:120]  # a safe name
-                name, n = base + Path(f).suffix, 2  # first try
-                while (dest / name).exists():  # never overwrite
-                    name, n = f"{base} ({n}){Path(f).suffix}", n + 1
-                shutil.copyfile(folder / f, dest / name)  # a plain copy: the frozen one stays
-                written.append(name)
-                if sha256(dest / name) != hashes[f]:  # the copy is the bytes that went out
-                    raise ValueError("copy_unreadable")
-        except Exception:  # nothing is left half done
-            for name in written:
-                (dest / name).unlink(missing_ok=True)
-            raise
-        return written
-
-    @staticmethod
-    def reads_back(copy: Path, src: Path) -> bool:
-        """A PDF copy reads as its source: the same bytes, the same page count, and a title and an author of its own
-        (src/pdfmeta.py), not a build name."""
-        import pdfmeta  # src/pdfmeta.py
-        if copy.read_bytes() != src.read_bytes():  # a short or damaged copy
-            return False
-        meta = pdfmeta.read(copy)  # what a reader shows in its title bar
-        if not meta.get("title") or not meta.get("author") or re.fullmatch(r"owl_(?:cover_)?[0-9a-f]{8}.*", meta["title"] or ""):  # the build's name, or none
-            return False
-        return pdfmeta.pages(copy) > 0  # at least one page in its tree
-
-    def lock(self, job_id: str, lang: str) -> dict | None:
-        """Freeze what was submitted: exact copies and their hashes in jobs/<job>/submitted/, the board's card moved to
-        submitted with today's date. None when the edition was never made."""
-        out_dir = self.build_dir(job_id, lang)  # the edition
-        files = {f: out_dir / f for f in ("resume.pdf", "resume.docx", "resume_plain.docx", "resume.txt", "deck.pdf", "cover.pdf", "cover.docx", "profile.json", "job.json")  # everything this edition is made of
-                 if (out_dir / f).is_file()}  # what there is
-        if "resume.pdf" not in files:  # no resume, nothing to lock
-            return None  # the endpoint answers bad_request
-        rec = self.ws.freeze(job_id, files)  # the copies
-        rec["lang"] = lang  # which edition was locked
-        if (read_json(out_dir / "build.json", {}) or {}).get("blind") is True:  # a blind edition was what went out
-            rec["blind"] = True  # its copies keep their blind names on the Desktop
-        with self.ws.change({"code": "undo_lock"}, self.ws.job_files(job_id)):  # undo unlocks; the frozen copies stay
-            st = self.ws.job(job_id)  # the job
-            st["locked"] = rec  # submitted: the panel stops rebuilding it
-            st["stage"] = "submitted"  # on the board
-            st.setdefault("dates", {})["submitted"] = today()  # the day it was submitted
-            self.ws.save_job(st)  # the board moves with it
-        return rec  # the record the toast and the card read

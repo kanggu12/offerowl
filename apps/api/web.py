@@ -10,16 +10,19 @@ the same handler; `python3 -m apps.api serve` runs the API alone. (Named web.py,
 """
 from __future__ import annotations
 
+import contextlib  # an old upload's piece that will not go
 import gzip  # the state, compressed for a browser that takes it
 import hashlib  # the state's ETag
 import http.server  # the server
 import json  # bodies
 import logging  # errors to the log
-import os  # OFFEROWL_ALLOWED_HOSTS
+import os  # OFFEROWL_ALLOWED_HOSTS, and an upload's own file name
+import threading  # an upload's own file name
 import time  # the date in a backup's name
 import urllib.error  # the kit's refusals
 import urllib.parse  # paths and queries
 import urllib.request  # the kit, reached in this process
+from pathlib import Path  # the folder an upload is written to
 
 from . import materials  # a job's own materials, sent as files
 from .routes import JSON, Router, dumps  # the API's table
@@ -326,6 +329,40 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
     def file_body(self, cap: int) -> bytes | None:
         """A file as the raw body, its name in X-File-Name; None once a refusal is sent. The type and the custom header make a
         browser ask first (a CORS preflight) before another site's page could send it, and this server never says yes to that."""
+        n = self.file_length(cap)  # every check, before a byte is read
+        if n is None:  # refused, and answered
+            return None
+        data = self.rfile.read(n)  # the file
+        self.body_read = True  # nothing left to read for a refusal
+        return data
+
+    def file_spool(self, cap: int, folder: Path) -> Path | None:
+        """The same checks as file_body, the body written in pieces to a file of its own in `folder`: a backup can be hundreds
+        of megabytes, and never sits whole in memory. The caller removes the file. None once a refusal is sent. A piece left by
+        an upload that was cut off (the server stopped mid-way) goes once it is an hour old."""
+        n = self.file_length(cap)  # every check, before a byte is read
+        if n is None:  # refused, and answered
+            return None
+        folder.mkdir(parents=True, exist_ok=True)  # the data folder, on its disk (a container's /tmp is memory)
+        for old in folder.glob(".upload-*.part"):  # an earlier upload that never finished
+            with contextlib.suppress(OSError):
+                if time.time() - old.stat().st_mtime > 3600:  # an hour old: not one on its way now
+                    old.unlink()
+        f = folder / f".upload-{os.getpid()}-{threading.get_ident()}.part"  # this request's own
+        left = n  # bytes still to come
+        with f.open("wb") as out:  # written as it arrives
+            while left:
+                piece = self.rfile.read(min(left, 1 << 20))  # a megabyte at a time
+                if not piece:  # the client stopped sending: what came is what is read
+                    break
+                out.write(piece)
+                left -= len(piece)
+        self.body_read = True  # nothing left to read for a refusal
+        return f
+
+    def file_length(self, cap: int) -> int | None:
+        """The checks of an upload: the page's own origin, the raw type and the file name's header, a size within the cap. The
+        size, or None once a refusal is sent."""
         origin = self.headers.get("Origin")  # browsers send it on writes
         if origin and origin not in self.origins:  # another site's page
             self.refuse(403, {"error": "origin"})  # refused before reading the body
@@ -341,9 +378,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if n > cap:  # over the cap
             self.refuse(413, {"error": "too_large"})  # refused before reading (a body this large is not read: the connection closes)
             return None  # the caller stops
-        data = self.rfile.read(n)  # the file
-        self.body_read = True  # nothing left to read for a refusal
-        return data
+        return n  # checked
 
     def upload(self) -> None:
         """One file for the workspace's sources."""
@@ -420,10 +455,12 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
 
     def restore(self) -> None:
         """A backup in the workspace's place. The workspace as it was stays beside it, and its folder is named in the answer."""
-        data = self.file_body(MAX_BACKUP)  # with every check
-        if data is None:  # refused, and answered
+        f = self.file_spool(MAX_BACKUP, self.router.api.ws.root.parent)  # with every check, into the data folder beside the workspace
+        if f is None:  # refused, and answered
             return  # nothing more
         try:
-            return self.send(200, {"ok": True, **self.router.api.restore(data)})  # the page reloads
+            return self.send(200, {"ok": True, **self.router.api.restore(f)})  # the page reloads
         except ValueError as exc:  # not a backup, too large, or a task is running
             return self.send(400, {"error": str(exc)})  # the page says which
+        finally:
+            f.unlink(missing_ok=True)  # the upload's own file, whatever happened

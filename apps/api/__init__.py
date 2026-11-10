@@ -9,6 +9,8 @@
     studio.py    the interview studio's board; postings.py a posting from a link
     materials.py a job's own materials (decks, notes, briefs, answers, code): kept as they came, previewed, handed back
     workspace.py, facts.py, tasks.py, agent.py, standin.py: files and undo, facts, long tasks, the agent, its stand-in
+    task_own.py, task_kit.py, task_export.py, task_answers.py: the long tasks' parts by area (Tasks inherits them)
+    stamps.py    a file's version and its hash, worked out once while it is unchanged; delivery.py where the export goes
 """
 import sys  # the import path
 from pathlib import Path  # paths

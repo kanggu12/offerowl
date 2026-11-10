@@ -991,11 +991,11 @@ class WindowsOcr(unittest.TestCase):
 
 
 class WslDesktop(unittest.TestCase):
-    """Under WSL the PDFs go to the Windows Desktop the person sees, and "Open" asks Windows' Explorer (apps/api/tasks.py)."""
+    """Under WSL the PDFs go to the Windows Desktop the person sees, and "Open" asks Windows' Explorer (apps/api/delivery.py)."""
 
     def setUp(self):
-        from apps.api import tasks  # the functions under test
-        self.T = tasks
+        from apps.api import delivery  # the functions under test, where they live (tasks.py names them too)
+        self.T = delivery
         self.T.WSL_DESKTOP.clear()  # no answer kept from another test
         self.addCleanup(self.T.WSL_DESKTOP.clear)
         self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-wsl-"))

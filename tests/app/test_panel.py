@@ -640,6 +640,59 @@ class TestOwnPortOnWindows(unittest.TestCase):
             importlib.reload(ownport)  # this system's class again, for every later test
 
 
+class TestServingLimit(unittest.TestCase):
+    """Every server binds through src/ownport.py, which serves at most max_threads requests at once: one more connection
+    waits for a free slot, and past slot_wait it is closed unanswered; a slot that frees serves the next."""
+
+    def test_past_the_limit_a_connection_waits_then_closes(self):
+        import socket  # requests by hand
+        import threading  # the server beside the test
+        import time  # how long it waited
+        sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
+        from ownport import Server  # the class every server binds with
+        go = threading.Event()  # lets the held request finish
+
+        class Held(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                go.wait(10)  # holds its slot until the test lets go
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"ok")
+
+            def log_message(self, *a):  # quiet
+                pass
+
+        class One(Server):  # the limit, made small
+            max_threads = 1
+            slot_wait = 0.5
+
+        srv = One(("127.0.0.1", 0), Held)
+        threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.addCleanup(go.set)
+        port = srv.server_address[1]
+        first = socket.create_connection(("127.0.0.1", port), timeout=10)  # takes the one slot
+        self.addCleanup(first.close)
+        first.sendall(b"GET / HTTP/1.0\r\n\r\n")
+        time.sleep(0.3)  # its thread is serving it
+        second = socket.create_connection(("127.0.0.1", port), timeout=10)  # one more than the limit
+        self.addCleanup(second.close)
+        second.sendall(b"GET / HTTP/1.0\r\n\r\n")
+        t0 = time.monotonic()
+        try:
+            got = second.recv(100)  # closed unanswered once its wait is over
+        except ConnectionResetError:  # some systems reset rather than close
+            got = b""
+        self.assertEqual(b"", got)
+        self.assertLess(time.monotonic() - t0, 5)  # after slot_wait, not when the held one ends
+        go.set()  # the held request ends
+        self.assertIn(b" 200 ", first.recv(100))  # and was answered
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as r:  # its slot serves the next
+            self.assertEqual(b"ok", r.read())
+
+
 class TestStandinAsAProgram(unittest.TestCase):
     """The stand-in started as a program, as the closed-network test starts it in the app image (`python3 apps/api/standin.py
     serve <port>`): from another folder, with no PYTHONPATH, it still binds through src/ownport.py and answers. 0.4.0's first
@@ -756,6 +809,36 @@ class TestBackup(PanelCase):
         aside = self.tmp / "data" / out["kept"]  # the workspace as it was before restoring
         self.assertTrue((aside / "profile" / "profile.json").is_file())  # nothing was deleted
         self.assertFalse(list((self.tmp / "data").glob("*.restoring-*")))  # and no working folder is left
+
+    def test_an_upload_is_written_to_the_data_folder_and_goes(self):
+        # a backup can be hundreds of megabytes: it is written to a file beside the workspace (a container's /tmp is memory),
+        # restored from there, and removed; a piece an upload cut off left goes once it is an hour old
+        import os  # a file's time
+        import time  # an hour ago
+        from unittest import mock  # the restore, watched
+        data = self.tmp / "data"
+        stale, fresh = data / ".upload-1-1.part", data / ".upload-2-2.part"  # one left long ago, one on its way now
+        stale.write_bytes(b"old")
+        os.utime(stale, (time.time() - 7200, time.time() - 7200))
+        fresh.write_bytes(b"new")
+        self.addCleanup(fresh.unlink, True)
+        seen = []
+        api = type(self).srv.RequestHandlerClass.router.api
+
+        def restore(arg):  # what the server hands the restore
+            seen.append((arg, isinstance(arg, pathlib.Path) and arg.is_file() and arg.read_bytes() == b"PK-not-a-real-zip"))
+            raise ValueError("not_a_backup")
+
+        with mock.patch.object(api, "restore", side_effect=restore):
+            code, out = self.send_file(b"PK-not-a-real-zip")
+        self.assertEqual((400, "not_a_backup"), (code, out.get("error")))
+        self.assertEqual(1, len(seen))
+        path, whole = seen[0]
+        self.assertTrue(whole)  # a file, holding the upload
+        self.assertEqual(data, path.parent)  # in the data folder
+        self.assertFalse(path.exists())  # and gone after
+        self.assertFalse(stale.exists())  # the old piece went
+        self.assertTrue(fresh.exists())  # one that may be on its way stays
 
     def test_a_file_that_is_not_a_backup_changes_nothing(self):
         before = sorted(p.name for p in (self.tmp / "data").iterdir())  # the data folder as it is

@@ -5,6 +5,24 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-10
+
+### Fixed
+
+- Restoring a backup writes the upload to a file in the data folder and reads it from there: a backup of hundreds of
+  megabytes no longer sits whole in memory, where a container's or a pod's limit could stop the panel. A piece an upload
+  cut off left behind goes once it is an hour old.
+- The panel, the API, each interview kit's server and the stand-in serve at most 64 requests at once: a program on this
+  PC that opens connection after connection makes the next ones wait, and past ten seconds closes them, where each would
+  have started a thread of its own without end.
+
+### Changed
+
+- The long tasks are split by area, with nothing changed in what they do: `apps/api/tasks.py` keeps the tasks and the
+  typesetting, and its parts are in `task_own.py` (an application's own edition), `task_kit.py` (the interview kits),
+  `task_export.py` (the export and the lock), `task_answers.py` (the form answers), `stamps.py` (file stamps and hashes)
+  and `delivery.py` (the Desktop and the file manager).
+
 ## [0.4.0] - 2026-11-10
 
 ### Added
@@ -401,7 +419,8 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/kanggu12/offerowl/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kanggu12/offerowl/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kanggu12/offerowl/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/kanggu12/offerowl/compare/v0.2.0...v0.2.1

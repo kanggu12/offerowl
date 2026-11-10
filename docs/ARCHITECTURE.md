@@ -139,8 +139,10 @@ The command line can call the same table in its own process. The code is in `app
 | `documents.py`, `evidence.py` | The canvas's documents, and the resume model with the evidence of each sentence |
 | `fit.py`, `tracker.py`, `studio.py`, `postings.py` | The fit to a posting, the tracker, the interview board, and a posting from a link |
 | `materials.py` | A job's own materials: kept byte for byte, listed, previewed by kind (LibreOffice prints a deck or a Word file where the typesetting runs), copied to the Desktop and removed with an undo |
-| `delivery.py` | What the export writes besides the PDFs: the Word files made ready for Word (`src/docx_word.py`) and the deck as a PowerPoint file (`src/deck_pptx.py`), each opened in this PC's Word or PowerPoint where it can be (`src/office_check.py`); and the portfolio kept on the Desktop |
+| `delivery.py` | Where the export's files go (the Desktop the person sees, under WSL the Windows one, and the file manager that shows them), and what the export writes besides the PDFs: the Word files made ready for Word (`src/docx_word.py`) and the deck as a PowerPoint file (`src/deck_pptx.py`), each opened in this PC's Word or PowerPoint where it can be (`src/office_check.py`); and the portfolio kept on the Desktop |
 | `workspace.py`, `facts.py`, `tasks.py`, `agent.py`, `standin.py` | Files and undo, facts and the profile, long tasks, the agent card, and the stand-in agent for tests |
+| `task_own.py`, `task_kit.py`, `task_export.py`, `task_answers.py` | Parts of the long tasks, by area (`Tasks` inherits them): an application's own edition, the interview kits, the export and the lock, the form answers |
+| `stamps.py` | A file's version without reading it, and the short hashes the panel's every poll asks for, worked out once while a file is unchanged |
 
 The data model is JSON Schema in `core/schema/`: the profile, the job (its card, its plan and its fit) and each
 document (the resume as the canvas draws it, the cover letter, the interview board and a typeset edition).

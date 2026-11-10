@@ -1060,7 +1060,7 @@ class DesktopDataFolderTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("offerowl_desktop_app_mac", ROOT / "apps" / "desktop" / "app.py")  # the app's module, not started
         app = importlib.util.module_from_spec(spec)  # its namespace
         spec.loader.exec_module(app)  # loaded
-        from apps.api import tasks as tasksmod  # the Desktop and the file manager of the server
+        from apps.api import delivery as tasksmod  # the Desktop and the file manager of the server (apps/api/delivery.py)
         env = {k: v for k, v in os.environ.items() if k not in ("OFFEROWL_DATA_DIR", "OFFEROWL_DESKTOP")}  # the usual places, not a test's
         mac = pathlib.Path.home() / "Library" / "Application Support" / "Offerowl"  # where Mac apps keep their data
         with mock.patch.object(sys, "platform", "darwin"), mock.patch.dict(os.environ, env, clear=True), \

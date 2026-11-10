@@ -28,6 +28,91 @@ from pathlib import Path  # paths
 
 from .drafts import GENERAL  # the edition with no job
 from .workspace import read_json, retried, sha256, tmp_name, write_json  # the record, the hash that recognises a copy, a temporary name of this writer's own
+import subprocess  # programs started
+import sys  # the interpreter and the import path
+
+
+# ---------------------------------------------------------------- the Desktop and the file manager (from apps/api/tasks.py)
+
+WSL_DESKTOP = []  # the Windows Desktop as WSL sees it, looked up once ([] until then, [None] when there is none)
+
+
+from open_page import in_wsl  # noqa: E402  this server runs inside WSL on a Windows PC (src/open_page.py: the engine's one test of it)
+
+
+def windows_desktop() -> Path | None:
+    """Under WSL, the person's Windows Desktop (the folder OneDrive may have moved), in the form WSL reads it; None when
+    Windows does not answer. PowerShell is asked to answer in UTF-8: piped, it would answer in the console's code page."""
+    if WSL_DESKTOP:  # asked before
+        return WSL_DESKTOP[0]
+    found = None  # until Windows answers
+    try:
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",  # the shell's own answer, as on Windows
+                            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath('Desktop')"],
+                           capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
+        lines = [x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()]  # its lines, a profile's greeting aside
+        if r.returncode == 0 and lines and re.match(r"^[A-Za-z]:\\", lines[-1]):  # a drive path, as Windows writes it
+            u = subprocess.run(["wslpath", "-u", lines[-1]], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)  # the same folder from WSL (a Korean user name too)
+            if u.returncode == 0 and u.stdout.strip() and Path(u.stdout.strip()).is_dir():  # there
+                found = Path(u.stdout.strip())
+    except (OSError, subprocess.SubprocessError):  # no interop, or it hung
+        found = None  # the Linux Desktop then
+    WSL_DESKTOP.append(found)  # once
+    return found
+
+
+def desktop_dir() -> Path:
+    """The person's Desktop folder (OFFEROWL_DESKTOP overrides it): Windows' known folder, which OneDrive may move; the
+    same Windows folder when the server runs in WSL; else ~/Desktop, or on Linux the folder xdg-user-dir names."""
+    if os.environ.get("OFFEROWL_DESKTOP"):  # tests and unusual setups
+        return Path(os.environ["OFFEROWL_DESKTOP"]).expanduser()  # the folder named, with ~ expanded
+    if in_wsl():  # the person looks at the Windows Desktop, not the Linux home
+        found = windows_desktop()  # asked once
+        if found:
+            return found
+    if sys.platform == "win32":  # the shell's own answer
+        try:
+            import ctypes  # Windows API
+            from ctypes import wintypes  # types
+            from uuid import UUID  # the folder's GUID
+
+            class GUID(ctypes.Structure):  # the struct SHGetKnownFolderPath takes
+                _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD), ("Data3", wintypes.WORD),  # the GUID layout Windows expects
+                            ("Data4", wintypes.BYTE * 8)]
+            u = UUID("{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}")  # FOLDERID_Desktop
+            g = GUID(u.fields[0], u.fields[1], u.fields[2], (wintypes.BYTE * 8).from_buffer_copy(u.bytes[8:]))  # the known folder's id in that layout
+            out = ctypes.c_wchar_p()  # the answer
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), 0, None, ctypes.byref(out)) == 0:  # 0 is S_OK: the shell answered
+                return Path(out.value)  # where Windows shows the Desktop
+        except (OSError, AttributeError, ValueError):  # an old Windows or no shell32: fall back
+            pass  # fall through to the usual place
+    if sys.platform.startswith("linux") and shutil.which("xdg-user-dir"):  # a localized Desktop name
+        r = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True, encoding="utf-8", errors="replace")  # the Desktop's name in the person's language
+        if r.returncode == 0 and r.stdout.strip():  # only a real answer counts
+            return Path(r.stdout.strip())  # that folder
+    return Path.home() / "Desktop"  # macOS and the rest
+
+
+def open_in_files(path: Path) -> bool:
+    """Show a folder in the system's file manager. False when this system has none to open."""
+    try:
+        if sys.platform == "win32":  # each system's own file manager
+            os.startfile(str(path))  # noqa: S606  Explorer
+        elif sys.platform == "darwin":  # Finder
+            subprocess.Popen(["open", str(path)])  # Finder
+        elif in_wsl() and shutil.which("explorer.exe"):  # WSL: Windows' own Explorer, given the folder's Windows path
+            win = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5).stdout.strip()  # C:\... or \\wsl.localhost\...
+            if not win:  # wslpath did not answer
+                return False
+            subprocess.Popen(["explorer.exe", win], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)  # never waited on: interop holds a call until Windows' side ends
+        elif shutil.which("xdg-open"):  # a Linux desktop
+            subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # the desktop's
+        else:
+            return False  # no file manager here (a server, WSL without one)
+        return True  # it was asked to open
+    except (OSError, subprocess.SubprocessError):  # the program could not start
+        return False  # say so: the panel shows one line
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 RECORD = ("out", "desk_portfolio.json")  # the copies desk_portfolio wrote: {lang: {name, sha256}}

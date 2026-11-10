@@ -326,7 +326,7 @@ class Api:
                 write_json(f, blind.kept(table))
         return self.blind_view()
 
-    def restore(self, data: bytes) -> dict:
+    def restore(self, data) -> dict:
         """A backup in the workspace's place, when no task is writing to it. Returns the name of the folder that keeps the old one."""
         from . import backup  # only when asked
         if not self._restoring.acquire(blocking=False):  # two at once would share a working folder
