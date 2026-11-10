@@ -42,8 +42,20 @@ class Base(unittest.TestCase):
         for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_LLM_URL", "OFFEROWL_LLM_MODEL"):  # a class run earlier must not count (the stand-in leaves its address and name)
             os.environ.pop(k, None)
         api = appmod.Api(self.tmp)  # the object the routes call
+        self.addCleanup(self.settle)  # runs before the folder goes (cleanups run last first): no late write makes it again
         api.card.refresh(force=True)  # looked up now, so the test does not race the first look
         return api
+
+    @staticmethod
+    def settle(limit: float = 10.0) -> None:
+        """Wait for what an API started in the background (its tasks, its first look at the agent, the letters' pages) to end,
+        so the test's folder is removed after its last write: a reading that ended after the removal made the folder again and
+        left it in the system's temporary folder."""
+        end = time.time() + limit  # a stuck thread never holds the run
+        while time.time() < end:
+            if not [t for t in threading.enumerate() if t.name in ("agent", "letters") or t.name.startswith("task-")]:  # all done
+                return
+            time.sleep(0.05)
 
 
 class EngineReadyTests(Base):
