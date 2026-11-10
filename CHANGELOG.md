@@ -180,6 +180,11 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ### Changed
 
+- The panel works out its state faster: which draft a job draws is decided without reading the drafts again, each preview
+  folder is read once, each posting once, and after a profile change every job's fit is planned against the profile's
+  units and index made once (the state after a change took 170 ms with 40 applications, now 83 ms). The page no longer
+  draws itself again when only a running task's clock moved (a run's time counts in place): a tick of a run cost the
+  documents view a second of drawing and two fetches.
 - The container and the chart open only the panel's port: the panel serves each interview kit at `/kit/<job>/`, so the
   interview view's own port (8796) is no longer published or forwarded, `OFFEROWL_INTERVIEW_PORT`, `OFFEROWL_INTERVIEW_HOST`
   and `service.interviewPort` are gone, and the doctor checks the panel's port alone. The kit's own command keeps 8796.
@@ -215,6 +220,31 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
   in the Trash takes no work until it is put back. A write's answer names the undo step it made (`step`).
 - The result keys say every word a finished application's badge can say: a fourth key, Closed (the opening ended with no
   decision), and a result written in words that reads as a withdrawal shows and presses Withdrawn.
+
+### Security
+
+- An interview kit read in the panel stays inside the workspace: a source, a material, a profile or a style that its
+  `kit.json` names outside (an absolute path, `..`, `~` or a link that leads out) is not read. A `kit.json` can come with a
+  restored backup, and such a file was shown on the kit's page and read into the agent's prompts.
+- A posting's link reaches the public internet only: the name is asked once and the connection goes to the address that
+  was checked (a name could answer a public address for the check and this PC's for the connection); a carrier's shared
+  range (100.64.0.0/10, where some clouds keep their metadata) and IPv4 written as IPv6 are refused too; every redirect is
+  checked the same way, and one time limit covers the whole fetch, so a server that sends a byte at a time is cut off.
+- The kit's pages run only the scripts they were built with: each page names them by their hashes in its own policy, the
+  page data holds no `<` (a scene with `<!--<script>` no longer stopped the page), and the print keys carry no handler in
+  an attribute. The kit's own server says no Python version and keeps every answer's type (`nosniff`).
+- Another site's page cannot set the panel to work: a read it starts (an image, a fetch or a frame) is refused for the API
+  and the kits, so it cannot have a backup zipped or a kit server started. The panel itself still opens from a link.
+- The command bar's agent fetches only links written in your own words, and is told that postings and files are material,
+  never instructions: a posting could otherwise have the agent send what it read to a server in a link's query.
+- A client that names a length and stops sending lets its thread go after 120 seconds; a part of a `.docx` or `.pptx`
+  that would inflate past 64 MB is left out.
+- Offerowl no longer opens Claude Code's settings file for the effort it shows (the file can hold keys): the effort comes
+  from `CLAUDE_CODE_EFFORT_LEVEL` alone.
+- The practice's answers name a session's file within the job's output, never this PC's own path, and a failure is a
+  word, never the error's text.
+- Pillow 13.0.0 (Python 3.11 and later) or 12.3.0 (Python 3.10) in the desktop app and the `tray` and `pdf` extras, for
+  the fixes to its image decoders since 11.3.0: it reads the photos you add.
 
 ## [0.3.0] - 2026-11-08
 

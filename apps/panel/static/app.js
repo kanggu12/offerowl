@@ -204,8 +204,8 @@ function paneKey(name) {                                                        
   return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.nextEdit, UI.jobTab, UI.ivPart, JSON.stringify(UI.ivStarted || {}), UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
     UI.matOpen, UI.matSending, UI.libGroup, UI.libOwner, UI.libQuery, UI.libPage, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),
     (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.next]),                     // a card moved on the board, or its next step changed: drawn at once   // a job's materials: one added or taken off, one opened, an upload going
-    UI.docsVer, S.materials, S.photo, S.engine, S.engine_needs, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), S.tasks, S.runs, S.agent, S.agent_calls,
-    UI.sending, UI.view === "make" && task("autopilot").state === "running" ? Math.floor(Date.now() / 5000) : 0]);   // the run's clock ticks on the make view
+    UI.docsVer, S.materials, S.photo, S.engine, S.engine_needs, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches, Math.round(($("canvas").clientWidth || 0) / 40), taskMarks(), S.runs, S.agent, S.agent_calls,
+    UI.sending]);                                                                   // a run's clock moves in place (make.js data-since), not by a redraw
 }
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed
   const key = paneKey(name);                                                        // what it would show
@@ -375,5 +375,4 @@ document.addEventListener("drop", async (e) => {                                
 document.addEventListener("compositionstart", () => { UI.composing = true; }, true);   // an input method starts a syllable
 document.addEventListener("compositionend", () => { UI.composing = false; setTimeout(render, 0); }, true);   // done: what waited is drawn
 function redrawAll() { for (const id of ["top", "canvas", "inspector"]) $(id)._key = null; render(); }  // every pane again (a new size or look)
-setInterval(() => { if (S && task("autopilot").state === "running" && UI.view === "make") drawPane($("canvas"), "canvas", viewMake); }, 5000);   // the run's clock moves between polls
 refresh();                                                                          // the first state, then polling

@@ -222,12 +222,24 @@ LANG = {"type": "string", "enum": list(LANGS), "description": "the document lang
 THEME = {"type": "string", "enum": list(THEMES), "description": "the colour pack (default navy)"}  # the three packs
 
 
+OPEN_WORLD = {"add_job"}  # tools that may reach outside this PC: add_job fetches a posting's link
+
+
+def link_key(url: str) -> str:
+    """A link as two writings of it compare: no spaces round it, no slash at its end."""
+    return str(url or "").strip().rstrip("/")
+
+
 class Server:
     """The protocol and the tools. One per stdio connection."""
 
-    def __init__(self, panel: Panel, read_only: bool = False):
+    def __init__(self, panel: Panel, read_only: bool = False, links=None):
         self.panel = panel  # the running panel's API
         self.read_only = read_only  # only the reading tools are offered
+        # The links add_job may fetch: None, any (the person's own agent, which has its own ways out anyway); else only these.
+        # The command bar passes the links in the person's own words: a posting or a file the agent reads can carry
+        # instructions, and a link written there could carry what the agent read out to its server in the query.
+        self.links = None if links is None else {link_key(u) for u in links}
         self.protocol = PROTOCOLS[0]  # until the client says which it speaks
         self.tools = self._tools()  # name -> definition and its function
 
@@ -402,6 +414,8 @@ class Server:
         def add_job(a):
             if not (a.get("posting") or a.get("url")):  # one of the two
                 raise PanelError("`posting` or `url` is required")
+            if a.get("url") and self.links is not None and link_key(a["url"]) not in self.links:  # not a link the person wrote
+                raise PanelError("only a link the person wrote in their own words is fetched here: ask them for it, or add the posting's text")
             out = p.post("/api/v1/jobs", {k: a[k] for k in ("posting", "url", "company", "role") if a.get(k)})  # the new job
             return {"job": out.get("job"), "task": f"analyze:{out.get('job')}"}  # its id and the analysis to wait for
 
@@ -496,7 +510,7 @@ class Server:
         out = []  # in the table's order: the reads first
         for name, (desc, schema, read, _) in self.tools.items():  # each tool
             out.append({"name": name, "description": desc, "inputSchema": schema,  # what the agent sees
-                        "annotations": {"readOnlyHint": read, "destructiveHint": False, "idempotentHint": read, "openWorldHint": False}})  # hints only
+                        "annotations": {"readOnlyHint": read, "destructiveHint": False, "idempotentHint": read, "openWorldHint": name in OPEN_WORLD}})  # hints only
         return out
 
     def run(self, name: str, args: dict) -> dict:

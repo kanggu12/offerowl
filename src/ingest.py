@@ -49,6 +49,7 @@ Return JSON: {{"facts": [{{"kind": one of {kinds}, "org": company or school or "
 
 
 IMAGES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp")  # image files that are read with OCR
+MAX_PART = 64_000_000  # bytes of one XML part of a .docx or .pptx once inflated: a 300-page document's is a few MB
 MSG = {  # what this step says, in both languages with the same keys
     "en": {
         "quote_short": "the quote is too short",
@@ -214,6 +215,8 @@ def to_text(path: pathlib.Path) -> str:
             names.sort(key=lambda n: int(re.search(r"(\d+)\.xml$", n).group(1)) if "slide" in n else 0)
             parts = []
             for n in names:
+                if z.getinfo(n).file_size > MAX_PART:  # a part far larger than any document's (a zip bomb): left out, never inflated
+                    continue  # zipfile checks the size it inflates against this one, so a part cannot claim less
                 xml = z.read(n).decode("utf-8", errors="replace")
                 xml = re.sub(r"</w:p>|</a:p>|<w:br/>|<a:br/>|<w:cr/>", "\n", xml)  # paragraph ends and line breaks
                 xml = re.sub(r"<w:tab/>", "\t", xml)  # tabs (without them the dates in table cells ran together)

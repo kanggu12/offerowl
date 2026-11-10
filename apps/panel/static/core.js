@@ -227,9 +227,12 @@ const jobId = () => (job() || named() ? S.job : undefined);                     
 const edition = () => job() || named() || S.general || null;                        // what PDFs are made for: the job in view, a named edition, else the general edition
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
 const docLang = () => UI.docLang || (typeof job === "function" && job() && job().locked && job().locked.lang) || S.profile_lang || "ko";   // the document's language: chosen, else what a submitted application went out in
+const taskMarks = () => Object.entries(S.tasks || {}).map(([k, v]) => [k, Object.entries(v || {}).filter(([f]) => f !== "t")]);   // the tasks without their clocks
 const rev = () => [S.history, S.undo_id, (S.facts || {}).counts && JSON.stringify(S.facts.counts), (S.facts || {}).rev,  // what changes when the profile changes (rev: any fact's rows; undo_id: a new or rewritten step)
   JSON.stringify((S.jobs || []).map((j) => [j.id, j.plan && j.plan.at, j.plan && (j.plan.projectOrder || []).join(), j.kit])),
-  JSON.stringify(Object.entries(S.tasks || {}).map(([k, v]) => [k, v.state, v.t]))].join("|");
+  JSON.stringify(taskMarks())].join("|");                                          // each task as it reads, not
+// its clock: the clock moves at every report of a run, and a redraw for it (the canvas, the documents fetched again) stalled the
+// page for a tenth of a second or more; a step, a result, a run's steps and every write's undo step still count
 
 const PARTS = { browser: "Chrome or Edge", node: "Node.js", pillow: "Pillow for Python", node_modules: "the typesetting libraries" };   // what PDFs need without Docker
 function partWords(needs) {                                                         // those parts in words, each once (fonts are named one by one)

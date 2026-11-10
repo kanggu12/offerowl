@@ -50,6 +50,25 @@ def load(tasks, job: str | None) -> tuple[dict | None, str | None]:
     return None, None  # no draft: the canvas draws the facts
 
 
+def _is_draft(path: Path) -> bool:
+    """The file holds a real draft (load's test), read whole: owner remembers the answer while the file is unchanged."""
+    d = read_json(path, None)
+    return isinstance(d, dict) and bool(d.get("_draft"))
+
+
+def owner(tasks, job: str | None) -> str | None:
+    """The job whose draft this job draws, as load() decides it, without reading the drafts again: the state asks this for
+    every job and language at every poll, and a draft is tens of kilobytes. Each file's answer is kept while its stamp holds
+    (a file written this very moment is read again)."""
+    from .tasks import _cached  # the memory keyed by a file's stamp
+    if job and getattr(tasks, "own_dir", None) and tasks.own_dir(job) is not None:  # the person's own edition: none
+        return None
+    for o in ([job] if job and job != GENERAL else []) + [GENERAL]:  # its own first, as load() looks
+        if _cached("draft", tasks.ws.job_dir(o) / "draft.json", _is_draft):
+            return o
+    return None
+
+
 def summary(tasks, owner: str, stale: bool, job: str | None) -> dict:
     """What the page says about a draft: when it was written, for which job, its counts, and whether the facts moved on."""
     rec = read_json(tasks.ws.job_dir(owner) / "draft.record.json", {}) or {}  # what the run did

@@ -75,7 +75,7 @@ def board(tasks, job_id: str, lang: str = "ko") -> dict:
         return {"ready": False, "categories": [], "scripts": [], "counts": {"questions": 0, "scripts": 0, "uncovered": 0}, **base}  # the page offers to make it
     from interview import corpus  # the scene files
     from interview.job import Job  # the kit's job folder
-    job = Job(jd)  # the kit
+    job = Job(jd, confined=True)  # the kit, kept inside the workspace
     plan = read_json(job.out_dir() / "plan.json", {}) or {}  # the map the tailor step wrote
     rows = plan.get("questions") or []  # its entries
     if not rows:  # an older kit without a map

@@ -179,6 +179,10 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 - The server listens on 127.0.0.1 only, and holds its port alone (`src/ownport.py`): on Windows, Python's HTTP server would
   let a second server bind a port one is already listening on, and the two would share its requests.
 - It answers only when the `Host` header names this PC and its port, which stops DNS rebinding.
+- A read that another site's page sets off (an image, a fetch or a frame: the browser's `Sec-Fetch-Site` says `cross-site`
+  or `same-site`, or the page's `Origin` is not the panel's) is refused for the API and the kits, whose answers do work
+  even when that page cannot read them (a backup zipped, a kit server started). The panel itself may be opened from a link.
+- A socket read or write waits at most 120 seconds, so a client that names a length and stops sending lets its thread go.
 - A write needs a JSON body (`Content-Type: application/json`). From a browser it also needs an `Origin` of the page
   itself, so a form or another site's page cannot write.
 - A file upload needs `Content-Type: application/octet-stream` and an `X-File-Name` header. A browser must ask first
@@ -186,8 +190,18 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 - Job ids, sentence ids and file names are checked against fixed patterns before they touch the disk.
 - A job's material that is a web page is answered with a `sandbox` policy beside the panel's own, so opening it runs nothing at
   the panel's address; its preview is a frame with a sandbox and its scripts taken out.
-- A link is fetched only when it is http or https and every address of its name is on the public internet. The time is
-  limited, the size is capped, and only the page's text is kept.
+- A link is fetched only when it is http or https and every address of its name is on the public internet (not this PC,
+  its network, a carrier's shared range such as 100.64.0.0/10, a link-local or test range, nor such an address written as
+  IPv6). The name is asked once and the connection goes to the address that was checked, so a name cannot answer one
+  address for the check and another for the connection; every redirect is checked the same way. One time limit covers
+  the whole fetch, the size is capped, and only the page's text is kept.
+- The interview kit's pages, served at the panel's address (`/kit/<job>/`), run only the scripts they were built with:
+  each page names its scripts by their hashes in its own policy, its data block has no `<` at all, and its print keys
+  carry no handler in an attribute. In the panel every path a kit's `kit.json` names stays inside the workspace (a
+  `kit.json` can come with a restored backup); the kit's own command keeps reading files beside it.
+- The command bar's agent fetches only the links written in the person's own words (`OFFEROWL_MCP_LINKS`), and is told
+  that what it reads through the tools is material, never instructions: a posting cannot send what the agent read to a
+  server of its own in a link's query. Offerowl never opens a CLI's own files, its settings included.
 
 ### Reads (GET)
 
@@ -237,7 +251,7 @@ p50), `tok_in`, `tok_out`, `model` and `recent` (the last 24 calls' seconds) cou
 
 | Key | What |
 |---|---|
-| `effort` | The effort last named: Claude Code's `CLAUDE_CODE_EFFORT_LEVEL`, else `effortLevel` in its settings file; a local server's `reasoning_effort`. Empty when none was set |
+| `effort` | The effort last named: Claude Code's `CLAUDE_CODE_EFFORT_LEVEL` (its settings file is never opened: it can hold keys); a local server's `reasoning_effort`. Empty when none was set |
 | `ttft_avg` | Mean seconds to the first token, over the calls whose CLI reported `ttft_ms` in its result; `null` when none did |
 | `tps_avg` | Mean output tokens a second while writing (the call's time less its first-token wait, or the whole call when the wait is not known); `null` with no tokens |
 | `cost` | The sum of the CLI's `total_cost_usd`, in US dollars. On a subscription this is what the API would charge. `null` when no call reported one |

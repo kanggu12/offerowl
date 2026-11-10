@@ -605,7 +605,8 @@ class Practice:  # one per server
         s["ended"] = now().isoformat()  # when it closed
         s["summary"] = summarize(s)  # the final summary
         self.store.save(s)  # written
-        return {"id": sid, "summary": s["summary"], "file": str(self.store.path(sid))}
+        path = self.store.path(sid)  # where it was kept
+        return {"id": sid, "summary": s["summary"], "file": f"{path.parent.name}/{path.name}"}  # practice/<id>.json, in the job's output: never the PC's own path (its user name) on a page
 
     def transcribe(self, audio, mime=""):
         """The transcript of one recorded answer: {text, words, seconds, language} or {error}."""

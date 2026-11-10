@@ -323,7 +323,9 @@ Claude Code: an interview's result to record, a posting to make a resume for, a 
 agent runs once, in an empty scratch folder, with Offerowl's MCP server pointed at the panel the ask came through
 (`apps/api/ask.py`): Claude Code with `--strict-mcp-config` and no built-in tools, or Codex with that server as the only
 one for the run (Codex keeps its own read-only shell; it has no switch to turn it off). Whatever it does goes through the
-same routes and checks as the panel's keys. A local model cannot act through tools, and the bar says so; an ask that
+same routes and checks as the panel's keys. It fetches a posting from a link only when that link is in your own words in
+the bar, and it is told that what it reads (postings, files, documents) is material, never instructions. A local model
+cannot act through tools, and the bar says so; an ask that
 times out or fails is said in the panel's words, and words not sent stay in the box. The answer comes back with the
 tools that ran; the last 30 asks are kept in `ask/history.json` and read with `GET /api/v1/ask` (`POST /api/v1/ask {text}`
 starts one). The bin key in the bar's head empties that history after asking (`POST /api/v1/ask/clear`); what the agent

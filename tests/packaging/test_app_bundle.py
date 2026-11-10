@@ -48,7 +48,7 @@ class BundleTest(unittest.TestCase):
 
     def test_finder_is_told_the_oldest_macos_the_wheels_run_on(self):
         site = self.dir / "site"  # a build's installed packages, as pip leaves them
-        for name, tags in (("pillow-11.3.0", ["cp312-cp312-macosx_11_0_arm64"]), ("pypdfium2-5.14.0", ["py3-none-macosx_13_0_arm64"]),
+        for name, tags in (("pillow-13.0.0", ["cp312-cp312-macosx_11_0_arm64"]), ("pypdfium2-5.14.0", ["py3-none-macosx_13_0_arm64"]),
                            ("pyobjc_core-13.0", ["cp312-cp312-macosx_10_13_universal2"]), ("pystray-0.19.5", ["py2.py3-none-any"])):
             info = site / f"{name}.dist-info"
             info.mkdir(parents=True)

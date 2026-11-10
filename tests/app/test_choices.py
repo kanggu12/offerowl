@@ -399,17 +399,75 @@ class RedirectTests(unittest.TestCase):
         self.url = f"http://127.0.0.1:{self.srv.server_address[1]}/go"  # the link
 
     def test_a_redirect_to_a_private_host_is_refused(self):
-        with mock.patch.object(postings, "public_host", lambda host: host == "127.0.0.1"), mock.patch.dict(os.environ, {"no_proxy": "*"}):  # the first host counts as public, the next as private
+        with mock.patch.object(postings, "public_host", lambda host, addrs=None: host == "127.0.0.1"), mock.patch.dict(os.environ, {"no_proxy": "*"}):  # the first host counts as public, the next as private
             with self.assertRaises(ValueError) as e:
                 postings.fetch(self.url)  # the way a pasted link goes
         self.assertEqual("bad_link", str(e.exception))  # the code the page words
         self.assertFalse(self.page.reached)  # nothing was sent there
 
     def test_a_redirect_to_a_public_host_is_followed(self):
-        with mock.patch.object(postings, "public_host", lambda host: True), mock.patch.dict(os.environ, {"no_proxy": "*"}):  # both count as public
+        with mock.patch.object(postings, "public_host", lambda host, addrs=None: True), mock.patch.dict(os.environ, {"no_proxy": "*"}):  # both count as public
             got = postings.fetch(self.url)  # followed
         self.assertTrue(self.page.reached)  # the page was read
         self.assertIn("word", got["text"])  # its text
+
+
+class AddressTests(unittest.TestCase):
+    """Which addresses a posting's link may reach, and that the fetch connects to the very address it checked."""
+
+    def test_only_public_addresses(self):
+        for addr in ("127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "100.100.100.200",
+                     "0.0.0.0", "224.0.0.1", "192.0.2.1", "198.18.0.1", "::1", "fe80::1", "fc00::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1"):
+            self.assertFalse(postings.public_address(addr), addr)  # this PC, its network, a carrier's shared range, a cloud's metadata, tests
+        for addr in ("93.184.215.14", "8.8.8.8", "2606:4700:4700::1111"):
+            self.assertTrue(postings.public_address(addr), addr)
+
+    def test_the_connection_goes_to_the_address_that_was_checked(self):
+        # a name that answers a public address for the check and this PC's for the connection (DNS rebinding) gets nowhere:
+        # the name is asked once, and the connection goes to that answer
+        went = []  # where the fetch connected
+
+        def connect(addr, *a, **k):  # no network in the test: say where it went, then fail as an unreachable host would
+            went.append(addr)
+            raise ConnectionRefusedError("test")
+
+        def lookup(*a, **k):  # a second lookup would be the rebinding gap
+            raise AssertionError("the name was asked again")
+
+        with mock.patch.object(postings, "addresses", lambda host: ["93.184.215.14"]), mock.patch.object(postings.socket, "create_connection", connect), \
+                mock.patch.object(postings.socket, "getaddrinfo", lookup), mock.patch.dict(os.environ, {"no_proxy": "*"}):
+            with self.assertRaises(ValueError) as e:
+                postings.fetch("http://rebind.example/job")
+        self.assertEqual("unreachable", str(e.exception))
+        self.assertEqual([("93.184.215.14", 80)], went)
+
+    def test_a_page_that_drips_is_cut_at_the_deadline(self):
+        class Drip(http.server.BaseHTTPRequestHandler):  # headers, then one byte at a time, each in time for a read's own wait
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                for _ in range(100):
+                    try:
+                        self.wfile.write(b"x")
+                        self.wfile.flush()
+                    except OSError:  # the fetch gave up
+                        return
+                    time.sleep(0.2)
+
+            def log_message(self, *a):  # quiet
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Drip)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        t0 = time.monotonic()
+        with mock.patch.object(postings, "TIMEOUT", 1.0), mock.patch.dict(os.environ, {"no_proxy": "*"}):
+            with self.assertRaises(ValueError) as e:
+                postings.fetch(f"http://127.0.0.1:{srv.server_address[1]}/job", allow_local=True)
+        self.assertEqual("unreachable", str(e.exception))
+        self.assertLess(time.monotonic() - t0, 3)  # the whole fetch, not each read
 
 
 class CharsetTests(unittest.TestCase):
@@ -432,7 +490,7 @@ class CharsetTests(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
-        with mock.patch.object(postings, "public_host", lambda host: True), mock.patch.dict(os.environ, {"no_proxy": "*"}):
+        with mock.patch.object(postings, "public_host", lambda host, addrs=None: True), mock.patch.dict(os.environ, {"no_proxy": "*"}):
             got = postings.fetch(f"http://127.0.0.1:{srv.server_address[1]}/job")  # not a 500
         self.assertIn("백엔드 엔지니어", got["text"])  # read as UTF-8
 

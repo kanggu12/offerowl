@@ -113,12 +113,16 @@ class PyprojectTest(unittest.TestCase):
         self.assertEqual(sorted(p["optional-dependencies"]), ["checks", "pdf", "tray"])
 
     def test_the_extras_pin_what_the_desktop_build_pins(self):
-        pins = dict(line.split("==") for line in (ROOT / "apps" / "desktop" / "requirements-build.txt").read_text(encoding="utf-8").splitlines()
+        def pin(line: str) -> tuple:  # "name==version; marker" -> ((name, marker), version), the marker's quotes made one kind
+            spec, _, marker = line.partition(";")
+            name, version = spec.split("==")
+            return (name.strip(), marker.strip().replace("'", '"')), version.strip()
+        pins = dict(pin(line) for line in (ROOT / "apps" / "desktop" / "requirements-build.txt").read_text(encoding="utf-8").splitlines()
                     if "==" in line and not line.startswith("#"))
         for extra in ("tray", "pdf"):  # the icon, and the PDF reader of a PC with no poppler
             for item in self.data["project"]["optional-dependencies"][extra]:
-                name, version = item.split("==")
-                self.assertEqual(pins[name], version, (extra, name))
+                key, version = pin(item)
+                self.assertEqual(pins[key], version, (extra, key))
 
     def test_the_pdf_extra_draws_the_pages_too(self):
         # PDFium hands a page over as a Pillow picture (src/pdftools.py render_png): with pypdfium2 alone every preview was unreadable

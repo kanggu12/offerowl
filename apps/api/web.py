@@ -50,6 +50,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
     sys_version = ""  # nor the Python build after it
     body_read = False  # set once the request's body is read; a refusal before that reads it first (refuse)
     DRAIN_MAX = 1_000_000  # bytes of a refused request's body read before the answer
+    timeout = 120  # seconds a socket read or write may wait: a client that says a length and stops sending, or a kept-alive
+    #                connection nobody uses, lets its thread go (http.server closes the connection on the timeout)
 
     @classmethod
     def bind(cls, router: Router, port: int) -> None:
@@ -122,7 +124,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             self.wfile.write(data)  # the answer itself
 
     def log_message(self, fmt, *args):  # errors only, to the log
-        if args and str(args[1])[:1] in "45":  # only 4xx and 5xx answers are worth a line
+        if len(args) > 1 and str(args[1])[:1] in "45":  # only 4xx and 5xx answers are worth a line (a timeout's one-word line is not)
             log.info("%s %s", self.address_string(), fmt % args)  # who asked, and what came back
 
     def refuse(self, code: int, body: dict) -> None:
@@ -145,6 +147,20 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return True  # the request may go on
         self.refuse(403, {"error": "host"})  # a rebound name gets nothing
         return False  # the caller stops here
+
+    def cross_site(self, path: str) -> bool:
+        """A read another site's page set off: an image, a fetch or a frame pointed at this panel. The answer stays unread
+        there, but the work is done all the same (a backup zipped, a kit server started, the agents' commands run), so the
+        API and the kits refuse it. The browser names where a request comes from (Sec-Fetch-Site), and a page of another
+        origin that fetches sends its Origin. Opening the panel itself from a link elsewhere stays allowed; a client that
+        is no browser sends neither header."""
+        origin = self.headers.get("Origin")  # a fetch from a page
+        if origin and origin not in self.origins:  # of another origin
+            return True
+        if self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):  # another site, or another port of this PC
+            opened = self.headers.get("Sec-Fetch-Mode") == "navigate" and self.headers.get("Sec-Fetch-Dest") == "document"  # a link followed
+            return not opened or path.startswith(("/api/", "/kit/"))  # the page may be opened that way, nothing that does work
+        return False
 
     def read_json(self) -> dict:
         """A write's body: same origin, JSON, within the size limit."""
@@ -180,6 +196,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if not self.host_ok():  # DNS rebinding is refused first
             return  # the 403 is already sent
         path = urllib.parse.urlsplit(self.path).path  # without the query
+        if self.cross_site(path):  # another site's page asking this one to do work
+            return self.refuse(403, {"error": "cross_site"})
         if path.startswith("/kit/"):  # an application's interview kit, at the panel's own address
             return self.kit_proxy("GET")
         try:
@@ -255,7 +273,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         api = self.router.api  # the panel's API: it starts the kit for this job
         try:
             jid = api.need_job({"job": urllib.parse.unquote(job)})
-        except Exception:  # no such application
+        except ValueError:  # no such application, one in the Trash, or a name no job can have (any other error is a bug: answered as one)
             return self.refuse(404, {"error": "no_job"})  # a body still on its way is read first
         base = api.tasks.kit_url(jid)  # this job's own kit server
         if not base:  # no kit yet, or it would not start

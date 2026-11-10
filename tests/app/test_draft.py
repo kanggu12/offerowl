@@ -196,6 +196,29 @@ class Draft(unittest.TestCase):
         self.assertTrue((self.tmp / "workspace" / "jobs" / jid / "draft.json").is_file())  # in its folder
         self.assertTrue(self.stored(jid)["_draft"]["posting"]["sha"])  # written for that posting
 
+    def test_the_draft_a_job_draws_is_found_without_reading_it_again(self):
+        # the state asks every job which draft it draws at every poll: decided from a check kept while the file is unchanged,
+        # and a build still goes stale when the general draft is rewritten or the job gets its own
+        from apps.api import drafts as D  # the draft's owner
+        from apps.api.tasks import file_hash  # the stamp a build keeps
+        t = self.c.api.tasks
+        jid = self.c.post("/api/v1/jobs", {"company": "감마클라우드", "role": "백엔드 플랫폼 엔지니어",
+                                           "posting": "결제 승인 서비스와 Kubernetes 배포 플랫폼을 운영할 백엔드 엔지니어를 찾습니다."})["job"]
+        self.assertEqual(("", None), (t.draft_stamp(jid), D.owner(t, jid)))  # no draft yet
+        self.write(GENERAL)  # the general edition's draft
+        general = self.tmp / "workspace" / "jobs" / GENERAL / "draft.json"
+        first = t.draft_stamp(jid)
+        self.assertEqual((GENERAL, file_hash(general)), (D.owner(t, jid), first))  # the job draws the general one
+        d = json.loads(general.read_text(encoding="utf-8"))
+        d["_draft"]["rewritten"] = True  # the general draft written again
+        general.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        self.assertNotEqual(first, t.draft_stamp(jid))  # a build made before it is stale
+        own = self.tmp / "workspace" / "jobs" / jid / "draft.json"
+        own.write_text(json.dumps({"_draft": {"langs": ["ko"]}}), encoding="utf-8")  # the job's own draft
+        self.assertEqual((jid, jid), (D.owner(t, jid), D.load(t, jid)[1]))  # its own first, as load() finds it
+        own.write_text(json.dumps({"no": "draft"}), encoding="utf-8")  # a file that is no draft
+        self.assertEqual((GENERAL, GENERAL), (D.owner(t, jid), D.load(t, jid)[1]))  # the general one again
+
     def test_an_edit_goes_into_the_draft_and_is_checked_again(self):
         self.write()  # written
         sid, rec = self.first(self.resume())  # a sentence it wrote

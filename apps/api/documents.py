@@ -7,6 +7,7 @@ Every change goes through Workspace.change() with the fact files, so one undo ta
 from __future__ import annotations
 
 import logging  # the panel's log
+import os  # a preview folder's names, read once
 import re  # sentence ids
 from pathlib import Path  # paths
 from urllib.parse import quote  # a job's id in a picture's address
@@ -298,15 +299,14 @@ def editions(tasks, job: str) -> dict:
         if isinstance(b, dict):  # made once
             prev = tasks.build_dir(job, lang) / "preview"  # its pictures
             pdfs = {"r": "resume.pdf", "d": "deck.pdf", "c": "cover.pdf"}  # each document's file
-            b["previews"] = {k: len(list(prev.glob(f"{k}-*.png"))) if prev.is_dir() and (tasks.build_dir(job, lang) / f).is_file() else 0  # pages per document,
+            try:  # the folder read once for the three documents (the state asks at every poll, for every job and language)
+                names = [n for n in os.listdir(prev) if n.endswith(".png")]  # the engine writes them in lower case: r-1.png, d-3.png
+            except OSError:  # no pictures yet
+                names = []
+            b["previews"] = {k: sum(1 for n in names if n.startswith(f"{k}-")) if (tasks.build_dir(job, lang) / f).is_file() else 0  # pages per document,
                              for k, f in pdfs.items()}  # and none for a document whose PDF is gone (a letter that failed this time)
             out[lang] = b  # shown in the inspector and the print view
     return out  # {} before the first one
-
-
-def sids_in(text: str) -> list[str]:
-    """Sentence ids named in a request (a list, or one id), checked against the id rule."""
-    return [s for s in (text if isinstance(text, list) else [text]) if isinstance(s, str) and SID.match(s)]  # only real ids
 
 
 def safe_name(name: str) -> str:

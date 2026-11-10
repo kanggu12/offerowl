@@ -16,6 +16,11 @@ import re  # marks
 
 from interview import check, corpus, i18n  # scenes; items; strings
 
+# The print key, wired by a script of its own: a page under a script policy (src/interview/server.py page_policy) runs no
+# handler written into an attribute, and the cards and the deck carry no other script.
+PRINT_KEY = '<button type="button" id="print">{label}</button>'
+PRINT_SCRIPT = '<script>document.getElementById("print").addEventListener("click", function () { print(); });</script>'
+
 MAX_CARDS = 400  # the most cards one page holds (a whole kit prints in parts)
 
 
@@ -129,7 +134,7 @@ def page(job, ids=None, sections=None, roles=("scenes",), lang=None):
     return (f'<!doctype html><html lang="{strings["lang"]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{html.escape(strings["cue_title"])}</title><style>{CSS}</style></head><body>'
             f'<div class="bar"><h1>{html.escape(strings["cue_title"])}</h1><span class="n">{html.escape(count)}</span>'
-            f'<button type="button" onclick="print()">{html.escape(strings["cue_print"])}</button></div>{sheet}</body></html>')
+            f'{PRINT_KEY.format(label=html.escape(strings["cue_print"]))}</div>{sheet}{PRINT_SCRIPT}</body></html>')
 
 
 def main(job, ids=None, sections=None, roles="scenes", out=None, pdf=False):

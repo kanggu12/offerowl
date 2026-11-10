@@ -101,11 +101,6 @@ function sent(m, sid, extra, kids) {                                            
   if (extra) el.append(extra);                                                      // a space or a mark after it
   return el;                                                                        // in the paragraph
 }
-function para(m, sids, cls) {                                                       // a paragraph of sentences, a space between them
-  const out = h("p", { class: cls || null });                                       // the paragraph
-  (sids || []).forEach((sid, i) => { const s = sent(m, sid); if (s) { if (i) out.append(" "); out.append(s); } });  // in order
-  return out;                                                                       // for the block
-}
 
 // ---------------------------------------------------------------- the resume's units, in print order
 

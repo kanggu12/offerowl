@@ -38,10 +38,10 @@ classifiers = [
 
 [project.optional-dependencies]
 # The icon in the notification area for `offerowl-app` (the pins of apps/desktop/requirements-build.txt)
-tray = ["pystray==0.19.5", "pillow==11.3.0"]
+tray = ["pystray==0.19.5", "pillow==13.0.0; python_version >= '3.11'", "pillow==12.3.0; python_version < '3.11'"]
 # Reading PDFs on a PC with no poppler: your old PDFs, the page previews and the checks (src/pdftools.py). PDFium draws a
 # page as a picture through Pillow, so the previews need both
-pdf = ["pypdfium2==5.14.0", "pillow==11.3.0"]
+pdf = ["pypdfium2==5.14.0", "pillow==13.0.0; python_version >= '3.11'", "pillow==12.3.0; python_version < '3.11'"]
 # The interview page checks (`offerowl interview cards`, `eval`) drive a browser
 checks = ["playwright>=1.40"]
 

@@ -1125,8 +1125,12 @@ def candidates(lex: Lex, lines: list[dict], limit: int = 120) -> dict:
 
 
 def plan(profile: dict, posting_text: str, *, lang: str | None = None, company: str | None = None, role: str | None = None,
-         backend: str | None = None, allow: list | None = None, motivation: bool = True, max_lines: int = 12) -> dict:
-    """Turn a posting into the cover plan: its lines in order, the evidence for each, honest strengths and gaps, paragraph groups."""
+         backend: str | None = None, allow: list | None = None, motivation: bool = True, max_lines: int = 12,
+         prepared: tuple | None = None) -> dict:
+    """Turn a posting into the cover plan: its lines in order, the evidence for each, honest strengths and gaps, paragraph groups.
+    `prepared` is (units_of(profile, lang), Lex of them), already worked out for this very profile and `lang` (which the
+    caller then names): the panel's fit plans one posting after another against the same profile, and neither depends on
+    the posting. Nothing here changes either one."""
     parsed = parse_posting(posting_text)  # the lines of the posting, parsed without a model first
     notes = []  # things the user should know about how the plan was made
     if len(parsed["items"]) < 2 and backend != "none":  # an unusual layout: ask the model for the lines
@@ -1140,10 +1144,10 @@ def plan(profile: dict, posting_text: str, *, lang: str | None = None, company: 
     company = (company if company is not None else parsed["company"]).strip()  # an explicit empty value is respected; None falls back to the posting
     role = (role if role is not None else parsed["title"]).strip()  # same rule as for the company
     lines = line_ids(parsed["items"])  # ids d1.., q1.., p1.. in posting order
-    U = units_of(profile, lang)  # the evidence units, in the letter's language
+    U, lex = prepared if prepared else (units_of(profile, lang), None)  # the evidence units, in the letter's language
     if not U["units"]:  # a profile without citable text cannot support a single claim
         raise SystemExit(t("bad_json", path="profile", what="profile with roles"))  # say so instead of writing an empty plan
-    lex = Lex(U)  # the index for word matching and for the hints
+    lex = lex or Lex(U)  # the index for word matching and for the hints
     model = None  # stays None when no model is asked or none answers
     if backend != "none":  # one call for the matching
         model = match_with_model(lex, lines, role, company, backend, candidates(lex, lines))  # None when the model is down or answers badly

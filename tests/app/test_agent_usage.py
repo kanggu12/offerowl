@@ -89,7 +89,8 @@ class CallsTests(unittest.TestCase):
 
     def test_llm_logs_the_first_token_the_cost_and_the_effort(self):
         self.ready()
-        (self.tmp / "settings.json").write_text(json.dumps({"effortLevel": "medium"}), encoding="utf-8")  # the person's own setting
+        (self.tmp / "settings.json").write_text(json.dumps({"effortLevel": "medium", "env": {"ANTHROPIC_API_KEY": "sk-fake"}}), encoding="utf-8")  # the CLI's own file, never opened
+        os.environ["CLAUDE_CODE_EFFORT_LEVEL"] = "medium"  # the effort the person set for the CLI
         result = {"type": "result", "subtype": "success", "is_error": False, "duration_ms": 3000, "ttft_ms": 1250, "result": "hello",
                   "total_cost_usd": 0.02, "usage": {"input_tokens": 10, "output_tokens": 20}, "modelUsage": {"m-1": {}}}  # the result's own keys
         with self.answer(json.dumps(result)):
@@ -102,6 +103,23 @@ class CallsTests(unittest.TestCase):
         row = self.rows()[-1]
         self.assertEqual("low", row["effort"])
         self.assertNotIn("ttft", row)  # total only
+
+    def test_the_clis_settings_file_is_never_opened(self):
+        # Claude Code's settings file can hold keys (env, apiKeyHelper): an effort set only there is not read
+        self.ready()
+        (self.tmp / "settings.json").write_text(json.dumps({"effortLevel": "high"}), encoding="utf-8")
+        opened = []
+        real = pathlib.Path.read_text
+
+        def watch(path, *a, **k):  # every file read during the call
+            opened.append(str(path))
+            return real(path, *a, **k)
+
+        result = {"type": "result", "subtype": "success", "is_error": False, "result": "hello", "usage": {}, "modelUsage": {}}
+        with self.answer(json.dumps(result)), mock.patch.object(pathlib.Path, "read_text", watch):
+            llm.run("x", "a prompt")
+        self.assertNotIn(str(self.tmp / "settings.json"), opened)
+        self.assertNotIn("effort", self.rows()[-1])  # none named
 
     def test_llm_logs_failures_by_code_only(self):
         self.ready()

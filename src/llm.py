@@ -330,16 +330,10 @@ def _log_error(backend: str, task: str, t0: float, attempt: int, code: str) -> N
 
 
 def claude_effort() -> str:
-    """The effort Claude Code runs at when the person set one: CLAUDE_CODE_EFFORT_LEVEL, else effortLevel in its settings
-    file, as the CLI itself reads them. Empty when neither is set (the model's own default, which nothing names)."""
-    effort = os.environ.get("CLAUDE_CODE_EFFORT_LEVEL", "").strip()  # the environment wins, as in the CLI
-    if not effort:  # then the person's settings file
-        folder = pathlib.Path(os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home() / ".claude")  # where the CLI keeps its settings
-        try:
-            effort = str(json.loads((folder / "settings.json").read_text(encoding="utf-8")).get("effortLevel") or "")  # its key
-        except (OSError, ValueError, AttributeError):  # no file, not JSON, not an object
-            effort = ""
-    return effort[:16]  # a word such as "high"; a long value is not one
+    """The effort Claude Code runs at when the person set it in the environment (CLAUDE_CODE_EFFORT_LEVEL). Empty otherwise:
+    Offerowl never opens the CLI's own files, and its settings file can hold keys (env, apiKeyHelper), so an effort set
+    there is not read (the model's default then, which nothing names)."""
+    return os.environ.get("CLAUDE_CODE_EFFORT_LEVEL", "").strip()[:16]  # a word such as "high"; a long value is not one
 
 
 USAGE = threading.local()  # what the last call of this thread reported: tokens, the model, the cost (run() logs it)

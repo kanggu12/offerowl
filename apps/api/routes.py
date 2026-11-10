@@ -429,12 +429,6 @@ class Router:
         raise NotFound(path)  # an unknown write
 
 
-def schema_names() -> list[str]:
-    """The schema names GET /api/v1/schema/<name> answers (for docs and tests)."""
-    from core.schema import validate  # the names
-    return sorted(validate.NAMES)  # in order
-
-
 def dumps(obj) -> bytes:
     """An answer as UTF-8 JSON bytes."""
     return obj if isinstance(obj, bytes) else json.dumps(obj, ensure_ascii=False).encode("utf-8")  # Korean stays readable

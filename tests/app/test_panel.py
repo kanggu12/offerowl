@@ -229,6 +229,13 @@ class TestJobs(PanelCase):
         self.assertIn("백엔드 개발 경력 3년 이상", f["gaps"])  # the line no evidence covers is a gap
         strong = [x for x in f["lines"] if x["rating"] == "strong"]  # covered lines
         self.assertTrue(strong and all(x["evidence"] for x in strong))  # each with its evidence
+        from apps.api import fit as F  # the fit itself, worked out with and without the profile's shared units
+        api = type(self).srv.RequestHandlerClass.panel  # the panel's API
+        prof, posting = api.facts.profile(), POSTING.read_text(encoding="utf-8")
+        alone = F.compute(prof, posting, evmap=api.facts.evidence(), cands=api.facts.candidates())  # units made for this call
+        shared = [F.compute(prof, posting, evmap=api.facts.evidence(), cands=api.facts.candidates(), profile_key="test-profile") for _ in range(2)]  # made once, then shared
+        self.assertEqual([alone, alone], shared)  # the same fit, line by line, whichever way
+        self.assertIn(("test-profile", alone["lang"]), F.PREPARED)  # kept for the next job's fit
         m = self.resume(job=jid)  # the resume for the job
         skills = next(b for b in m["blocks"] if b["type"] == "skills")["rows"]  # its skills table
         self.assertEqual(["Platform", "Data", "Observability"], [r["category"] for r in skills[:3]])  # the job's groups lead
@@ -445,6 +452,40 @@ class TestSafety(PanelCase):
         status, _ = self.raw("POST", "/api/v1/undo", {"Host": f"127.0.0.1:{self.port}", "Origin": "http://evil.example",  # right host, foreign page
                                                       "Content-Type": "application/json"}, b"{}")
         self.assertEqual(403, status)  # refused, nothing undone
+
+    def test_another_sites_page_gets_no_work_done(self):
+        # an <img> or a fetch on another site's page, pointed at this panel: the answer stays unread there, but a backup would
+        # be zipped, a kit server started, the agents' commands run; refused. The panel itself still opens from a link.
+        host = {"Host": f"127.0.0.1:{self.port}"}
+        for path in ("/api/v1/state", "/api/v1/workspace/backup", "/api/v1/agent?refresh=1", "/kit/no-such-job/"):
+            for extra in ({"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "image"},  # an <img>
+                          {"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty"},  # another port of this PC
+                          {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"},  # a link to the API
+                          {"Origin": "http://evil.example"}):  # a fetch that names its page
+                status, body = self.raw("GET", path, {**host, **extra})
+                self.assertEqual((403, "cross_site"), (status, json.loads(body)["error"]), (path, extra))
+        status, _ = self.raw("GET", "/", {**host, "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"})
+        self.assertEqual(200, status)  # the panel opened from a link elsewhere
+        for extra in ({"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty"}, {"Sec-Fetch-Site": "none"}, {}):
+            status, _ = self.raw("GET", "/api/v1/state", {**host, **extra})
+            self.assertEqual(200, status, extra)  # the panel's own page, a typed address, a tool
+
+    def test_a_client_that_stops_sending_lets_its_thread_go(self):
+        # a client that says a length and sends less would hold a request thread for as long as it kept the socket open
+        import socket  # a request no client library would send
+        import time  # how long the server waited
+        handler = type(self).srv.RequestHandlerClass
+        before = handler.timeout
+        handler.timeout = 1  # the 120 s of the panel, shortened for the test
+        self.addCleanup(setattr, handler, "timeout", before)
+        s = socket.create_connection(("127.0.0.1", self.port), timeout=10)
+        self.addCleanup(s.close)
+        s.sendall((f"POST /api/v1/undo HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nContent-Type: application/json\r\n"
+                   "Content-Length: 1000\r\n\r\n{").encode())  # 1 byte of the 1000 it promised, then nothing
+        t0 = time.monotonic()
+        while s.recv(4096):  # the answer, if any, then the closed connection
+            pass
+        self.assertLess(time.monotonic() - t0, 8)  # let go after its timeout, not held
 
     def test_form_post(self):  # a type a plain HTML form can send
         status, _ = self.raw("POST", "/api/v1/undo", {"Host": f"127.0.0.1:{self.port}", "Content-Type": "text/plain"}, b"{}")  # needs no preflight

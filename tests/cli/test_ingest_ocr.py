@@ -64,6 +64,24 @@ class OcrCopies(unittest.TestCase):
                 self.assertEqual("", ingest.in_container(scan, lambda n: f"pdftotext {n} -"))  # read as a file without text
         self.assertEqual([], list((ingest.ROOT / "output" / "_ingest").glob("_ocr*")))  # and its copy is gone
 
+class OfficeParts(unittest.TestCase):
+    """A .docx or .pptx is a zip: a part that says it inflates far beyond any document's (a zip bomb) is left out, never
+    inflated; zipfile holds the part to the size it says, so a part cannot claim less."""
+
+    def docx(self, folder: pathlib.Path, body: str) -> pathlib.Path:
+        import zipfile  # the document's own format
+        f = folder / "letter.docx"
+        with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("word/document.xml", "<w:document><w:body><w:p><w:r><w:t>" + body + "</w:t></w:r></w:p></w:body></w:document>")
+        return f
+
+    def test_a_part_over_the_cap_is_left_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = self.docx(pathlib.Path(d), "Payment service rewrite " + "x" * 5000)
+            self.assertIn("Payment service rewrite", ingest.to_text(f))  # read as usual
+            with mock.patch.object(ingest, "MAX_PART", 1000):  # a cap below this part's size
+                self.assertEqual("", ingest.to_text(f))  # not inflated: no text from it
+
 
 if __name__ == "__main__":
     unittest.main()

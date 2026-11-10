@@ -10,6 +10,8 @@ protocol only, so every word for a person goes to stderr.
 from __future__ import annotations
 
 import argparse  # the options
+import json  # the links the command bar allows
+import os  # where they come
 import sys  # stdio and paths
 from pathlib import Path  # paths
 
@@ -34,7 +36,12 @@ def main(argv: list | None = None) -> int:
     for stream in (sys.stdin, sys.stdout):  # JSON-RPC is UTF-8 whatever the console's code page (Windows: cp1252)
         if hasattr(stream, "reconfigure"):  # a text stream of this Python, not a test's replacement
             stream.reconfigure(encoding="utf-8", errors="replace", newline="\n")  # one message per "\n", never "\r\n"
-    Server(panel, read_only=a.read_only).serve(sys.stdin, sys.stdout)  # until the client closes stdin
+    links = os.environ.get("OFFEROWL_MCP_LINKS")  # set by the panel's command bar: the links in the person's own words
+    try:
+        allowed = None if links is None else [str(u) for u in json.loads(links)]  # None: any link (the person's own agent)
+    except ValueError:  # a broken list allows nothing rather than anything
+        allowed = []
+    Server(panel, read_only=a.read_only, links=allowed).serve(sys.stdin, sys.stdout)  # until the client closes stdin
     return 0  # a clean end
 
 

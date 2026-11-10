@@ -23,7 +23,7 @@ import re  # marks in the notes
 
 from interview import check, corpus, i18n  # scenes, items, strings
 from interview import plan as ivplan  # the question map when none was written
-from interview.cue import _unref, line_html  # the cue cards' cross-reference filter and speech marks
+from interview.cue import PRINT_KEY, PRINT_SCRIPT, _unref, line_html  # the cue cards' cross-reference filter, speech and print key marks
 
 ORDER = ("opening", "behavioral", "company", "posting", "resume", "portfolio", "scenario", "technical", "closing")  # as an interview runs
 PER_KIND = {"opening": 2, "behavioral": 6, "company": 2, "posting": 8, "resume": 5, "portfolio": 4,  # scripts per part by default:
@@ -368,7 +368,7 @@ def page(job, kinds=None, ids=None, n=None, lang=None, fonts="fonts"):
     return (f'<!doctype html><html lang="{s["lang"]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{html.escape(s["deck_title"] + " " + company)}</title><style>{CSS.replace("{fonts}", fonts)}</style></head><body>'
             f'<div class="bar"><h1>{html.escape(s["deck_title"])}</h1><span class="n">{html.escape(count)}</span>'
-            f'<button type="button" onclick="print()">{html.escape(s["deck_print"])}</button></div>{sheet}</body></html>')
+            f'{PRINT_KEY.format(label=html.escape(s["deck_print"]))}</div>{sheet}{PRINT_SCRIPT}</body></html>')
 
 
 def main(job, kinds=None, ids=None, n=None, out=None, pdf=False, lang=None):

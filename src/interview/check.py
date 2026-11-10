@@ -49,6 +49,8 @@ def style_pack(job, name=None):  # read once per run by run() and check_path()
             p = job.in_workspace(f"style/{name}.json")  # the workspace's style folder
         elif not p.is_absolute():  # a relative path: from the workspace (or the job without one)
             p = job.in_workspace(str(p))  # resolved against the workspace root
+        else:  # an absolute path: as given, and a confined kit keeps it inside the workspace
+            p = job.kept(p)
         if not p or not p.is_file():  # a named pack must exist, or its rules would silently not apply
             raise SystemExit(f"no style pack: {p}")  # stop with the path that was tried
         user = json.loads(p.read_text(encoding="utf-8"))  # the job's own rules
@@ -411,7 +413,7 @@ def check_scene(it, dialogue, notes, rules, pool, base_words, grow, grow_skip, o
 
 def base_lengths(job, base):  # used only with --base
     """{id: my words} in an earlier copy of the interview folder, read with the same kit."""
-    old = Job(base, kit=job.kit_path, workspace=job.workspace)  # same sources and labels
+    old = Job(base, kit=job.kit_path, workspace=job.workspace, confined=job.confined)  # same sources and labels, the same reach
     _, scenes = load_scenes(old)  # every scene of the earlier copy, no filters
     return {it["id"]: my_words(d) for it, d, _ in scenes}  # keyed by id to match the current scenes
 

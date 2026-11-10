@@ -120,6 +120,11 @@ class Workspace:
         """A path inside the workspace."""
         return self.root.joinpath(*parts)  # plain join; callers pass fixed names
 
+    def posting(self, job_id: str) -> str:
+        """A job's posting as pasted, "" when it is gone: the one reader of posting.md the state, the fit and the answers share."""
+        f = self.job_dir(job_id) / "posting.md"
+        return f.read_text(encoding="utf-8") if f.is_file() else ""
+
     def job_dir(self, job_id: str) -> Path:
         """A job's folder. The id is checked against the folder-name rule so it can never leave jobs/."""
         if not re.fullmatch(r"[0-9a-z가-힣-]{1,40}", job_id or "") or job_id in self.gone:  # same characters slug() makes; a job deleted for good has no folder

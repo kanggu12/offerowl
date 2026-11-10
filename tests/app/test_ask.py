@@ -37,6 +37,27 @@ class TestReading(unittest.TestCase):
         self.assertEqual("mcp__offerowl", cmd[cmd.index("--allowedTools") + 1])
         self.assertIn("http://127.0.0.1:8123", cfg["mcpServers"]["offerowl"]["args"])   # this panel
 
+    def test_the_agent_fetches_only_the_links_the_person_wrote(self):
+        # a posting the agent reads can carry instructions; a link written there could carry what the agent read out in its
+        # query, so the MCP server of an ask fetches only the links in the person's own words (and none when there are none)
+        class Api: port = 8123
+        words = "이 공고 https://jobs.example.com/view?id=12에 맞춰 줘. 그리고 (https://example.org/p)."
+        self.assertEqual(["https://jobs.example.com/view?id=12", "https://example.org/p"], A.links_in(words))  # a Korean word or a bracket ends a link
+        with __import__("tempfile").TemporaryDirectory() as d:
+            A.claude_command(Api(), pathlib.Path(d), words)
+            env = json.loads((pathlib.Path(d) / "mcp.json").read_text())["mcpServers"]["offerowl"]["env"]
+        self.assertEqual(["https://example.org/p", "https://jobs.example.com/view?id=12"], json.loads(env["OFFEROWL_MCP_LINKS"]))
+        with __import__("tempfile").TemporaryDirectory() as d:
+            A.claude_command(Api(), pathlib.Path(d), "내 이력서 다듬어 줘")  # no link: the agent may fetch none
+            env = json.loads((pathlib.Path(d) / "mcp.json").read_text())["mcpServers"]["offerowl"]["env"]
+        self.assertEqual([], json.loads(env["OFFEROWL_MCP_LINKS"]))
+        from unittest import mock  # Codex's command, with a stand-in for the installed CLI
+        from src import llm
+        with mock.patch.object(llm, "codex_cmd", return_value=["codex"]), __import__("tempfile").TemporaryDirectory() as d:
+            cmd = A.codex_command(Api(), pathlib.Path(d), words)
+        table = cmd[cmd.index("-c") + 1]  # mcp_servers={...}, a TOML inline table
+        self.assertIn('OFFEROWL_MCP_LINKS="[\\"https://example.org/p\\", \\"https://jobs.example.com/view?id=12\\"]"', table)
+
 
 class TestCounted(unittest.TestCase):
     """An ask the agent ran is one call on the agent's card, in the same log as every other call (sizes only, never the

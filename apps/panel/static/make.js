@@ -178,6 +178,12 @@ function untilWords(j) {                                                        
   }
   return days === 0 ? t("Today") : t("D-{n}", { n: days });                         // the days left
 }
+setInterval(() => {                                                                 // a run's clock moves on without a redraw
+  for (const el of document.querySelectorAll("[data-since]")) {
+    const w = clock(Date.now() / 1000 - Number(el.dataset.since));                 // counted from the run's start
+    if (el.textContent !== w) el.textContent = w;
+  }
+}, 1000);
 setInterval(() => {                                                                 // the time left moves on without a redraw
   for (const el of document.querySelectorAll("[data-until-job]")) {
     const w = untilWords(((S && S.jobs) || []).find((x) => x.id === el.dataset.untilJob));
@@ -381,7 +387,7 @@ function runPanel(r) {                                                          
       h("b", { text: t(RUN_STEPS[s.id] || s.id) }), h("span", { text: [word[s.state] || "", detail(s)].filter(Boolean).join(", ") })))),
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the figures sit on the card's foot
     h("div", { class: "usage" }, h("div", { class: "usage-top" },
-      h("span", { class: "stat" }, h("b", { text: clock(secs) }), h("span", { class: "k", text: t("Time") })),
+      h("span", { class: "stat" }, h("b", { text: clock(secs), "data-since": running && r.started ? String(r.started) : null }), h("span", { class: "k", text: t("Time") })),
       h("span", { class: "stat" }, h("b", { text: `${done} / ${steps.length}` }), h("span", { class: "k", text: t("Steps") })),
       h("span", { class: "stat" }, h("b", { text: String(((r.result || {}).files || []).length) }), h("span", { class: "k", text: t("On the Desktop") }))),
       h("p", { class: "usage-sub" }, h("span", { text: running ? t("It finishes on its own; nothing to click") : halted ? t("Stopped. What was read waits in your profile.") : t("Ended") })))));

@@ -110,7 +110,8 @@ class SessionTest(unittest.TestCase):  # the practice service with stand-ins for
         fu = p.followup(s["id"], q["qid"])  # the scene's own follow-up, no call
         self.assertEqual(fu["from"], "scene" if p.scenes()[q["scene"]][1][1:] else "")  # from the script when it has one
         end = p.end(s["id"], seconds=40)  # close it
-        saved = json.loads(pathlib.Path(end["file"]).read_text(encoding="utf-8"))  # the file on this PC
+        self.assertFalse(pathlib.Path(end["file"]).is_absolute())  # the page is told where in the job's output, never the PC's own path
+        saved = json.loads((self.out / end["file"]).read_text(encoding="utf-8"))  # the file on this PC
         self.assertEqual((saved["summary"]["answers"], saved["seconds"]), (1, 40.0))  # one answer, the session clock
         self.assertEqual(p.store.list()[0]["id"], s["id"])  # the history lists it
         self.assertEqual(self.calls, [])  # no model was asked
@@ -208,6 +209,17 @@ class ServerPracticeTest(unittest.TestCase):  # the practice routes over real HT
         except urllib.error.HTTPError as e:  # error statuses
             return e.code, e.read().decode("utf-8", "replace")
 
+    def test_an_unexpected_failure_is_a_word_on_the_page(self):
+        # a full disk or a broken file: the page gets a code, never the error's text (it can name this PC's paths and user)
+        from interview import practice  # the service the routes call
+        boom = OSError(28, "No space left on device", "/home/someone/offerowl/practice/x.json")
+        with unittest.mock.patch.object(practice.Practice, "start", side_effect=boom), \
+                unittest.mock.patch("traceback.print_exc"):  # the details go to the server's own output, kept quiet here
+            code, body = self.call("/api/practice/start", {"n": 1}, self.base)
+        self.assertEqual(500, code)
+        self.assertEqual({"error": "unexpected"}, json.loads(body))
+        self.assertNotIn("someone", body)
+
     def test_routes(self):
         """setup, start, transcribe, answer, follow-up, end and history; foreign origins and bad bodies are refused."""
         own = self.base  # the page's own origin
@@ -225,7 +237,8 @@ class ServerPracticeTest(unittest.TestCase):  # the practice routes over real HT
         self.assertEqual(code, 200)
         code, end = self.call("/api/practice/end", {"sid": s["id"], "seconds": 30}, own)  # close it
         self.assertEqual((code, end["summary"]["answers"]), (200, 1))
-        self.assertTrue(pathlib.Path(end["file"]).is_file() and str(self.out) in end["file"])  # kept in the output folder
+        self.assertTrue((self.out / end["file"]).is_file())  # kept in the output folder
+        self.assertNotIn(str(self.out), end["file"])  # and the page is told where in it, never the PC's own path
         code, hist = self.call("/api/practice/history")  # earlier sessions
         self.assertEqual(hist["sessions"][0]["id"], s["id"])
         self.assertEqual(self.call("/api/practice/start", {"n": 1}, "http://evil.example")[0], 403)  # another site cannot start one

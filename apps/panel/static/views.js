@@ -273,12 +273,6 @@ function keepListPlace(list, open) {                                            
 const WHERE = { skills: "Skills", summary: "Overview", strengths: "Strengths", education: "Education", lists: "Lists" };  // the profile's parts a fit line may cite
 const RESULT = { offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn", closed: "Closed" };   // how an application ended, once it reached its result: every word its badge can say
 const RESULT_CLS = { offer: "ok", rejected: "off", withdrawn: "off", closed: "off" };   // its lamp: an offer lights green, the others ended
-// A stage has no colour of its own: the colours say where words go and how a check came out. Its lamp is unlit before the
-// application is sent, lit while it is on its way, and at the result the result's own (a result in the person's words ended it)
-function stageCls(stage, result) {
-  if (stage === "result") return RESULT_CLS[result] || (result ? "off" : "on");     // how it ended; no result yet: still waiting to hear
-  return stage === "preparing" ? "off" : "on";                                      // not sent yet, or sent and going
-}
 function ownResult(j) { return j.stage === "result" && j.result && !RESULT[j.result] ? j.result : ""; }   // a result written in the person's own words
 function resultDay(j) {                                                             // the day a result in words starts with, when the card says another
   const m = /^(\d{4}-\d{2}-\d{2})/.exec(ownResult(j));

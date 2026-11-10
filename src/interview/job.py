@@ -46,7 +46,9 @@ DEFAULTS = {
 
 
 def read_json(path, default=None):
-    """A JSON file, or the default when it is missing."""
+    """A JSON file, or the default when it is missing (or when no path was given: a confined kit refused it)."""
+    if path is None:  # a setting the kit switched off, or a path it may not read
+        return default
     p = pathlib.Path(path)  # accept str or Path
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else default  # missing files are normal (optional parts)
 
@@ -54,7 +56,7 @@ def read_json(path, default=None):
 class Job:
     """One job folder with its interview kit and the workspace it belongs to."""
 
-    def __init__(self, path, kit=None, workspace=None, profile=None):  # path: a job folder, its interview folder or a bare folder of scenes
+    def __init__(self, path, kit=None, workspace=None, profile=None, confined=False):  # path: a job folder, its interview folder or a bare folder of scenes
         p = pathlib.Path(path).expanduser().resolve()  # the folder the user named
         if (p / "interview").is_dir():  # the job folder itself: jobs/<job>
             self.dir, self.interview = p, p / "interview"  # the job and its scene folder
@@ -78,32 +80,45 @@ class Job:
         self.kit = {**DEFAULTS, **{k: v for k, v in raw.items() if not k.startswith("_")}}  # comments (keys with _) are not settings
         self.profile_override = pathlib.Path(profile).expanduser().resolve() if profile else None  # --profile wins over the kit
         self.name = self.dir.name  # the job's name, for output folders and messages
+        # The panel's kits: every path kit.json names must stay inside the workspace (or the job's folder when there is none).
+        # A kit.json can come with a restored backup, so it is not trusted to point anywhere else: a source or a material
+        # outside would be shown on the panel's own address and read into the agent's prompts. The command line reads the
+        # person's own kits, which may name files beside the workspace (the example's profile is ../sample_ko.json).
+        self.confined = confined
 
     # ----- paths -----
+
+    def kept(self, p):
+        """p, or None when this kit is confined and p (links followed) leaves the workspace, or the job's folder without one."""
+        if p is None or not self.confined:  # nothing to check, or the command line's own kit
+            return p
+        root = (self.workspace or self.dir).resolve()  # what the kit may read
+        q = pathlib.Path(p).resolve()  # where it really is: "..", "~" and links all resolved
+        return q if q == root or root in q.parents else None  # inside, or refused
 
     def in_workspace(self, rel):
         """A path the kit gives relative to the workspace, or None when there is no workspace."""
         if not rel:  # the setting is switched off
             return None
         p = pathlib.Path(rel).expanduser()  # absolute paths are allowed too
-        if p.is_absolute():  # used as given
-            return p
+        if p.is_absolute():  # used as given (a confined kit: only inside the workspace)
+            return self.kept(p)
         base = self.workspace or self.dir  # without a workspace, look next to the job
-        return (base / p).resolve()  # made absolute for comparisons and messages
+        return self.kept((base / p).resolve())  # made absolute for comparisons and messages
 
     def in_job(self, rel):
         """A path the kit gives relative to the job folder."""
         if not rel:  # switched off
             return None
-        p = pathlib.Path(rel).expanduser()  # absolute paths are allowed
-        return p if p.is_absolute() else (self.dir / p).resolve()  # relative paths start at the job folder
+        p = pathlib.Path(rel).expanduser()  # absolute paths are allowed (a confined kit: only inside the workspace)
+        return self.kept(p if p.is_absolute() else (self.dir / p).resolve())  # relative paths start at the job folder
 
     def in_interview(self, rel):
         """A path the kit gives relative to the interview folder."""
         if not rel:  # switched off
             return None
-        p = pathlib.Path(rel).expanduser()  # absolute paths are allowed
-        return p if p.is_absolute() else (self.interview / p).resolve()  # relative paths start at the interview folder
+        p = pathlib.Path(rel).expanduser()  # absolute paths are allowed (a confined kit: only inside the workspace)
+        return self.kept(p if p.is_absolute() else (self.interview / p).resolve())  # relative paths start at the interview folder
 
     @property
     def profile_path(self):
@@ -165,7 +180,7 @@ class Job:
         named = self.kit.get(kind)  # the kit may name the file
         if named:  # a named file wins over the search below
             p = self.in_job(named)  # relative to the job folder
-            return p if p.is_file() else None  # a named file that is missing gives None, never another file
+            return p if p and p.is_file() else None  # a named file that is missing (or out of a confined kit's reach) gives None, never another file
         sub = self.dir / "submitted"  # otherwise the first matching text file in submitted/, then a PDF
         # lower case before capitalized, text before PDF
         for pat in (f"*{kind}*.txt", f"*{kind}*.md", f"*{kind.capitalize()}*.txt", f"*{kind.capitalize()}*.md",
@@ -180,7 +195,8 @@ class Job:
         files = []  # in a stable order, without duplicates
         for pat in self.kit["materials"] + [self.kit["posting"]] + ([self.kit["names"]] if self.kit.get("names") else []):  # job-relative patterns, and the names file
             for f in sorted(glob.glob(str(self.dir / pat))):  # glob keeps plain names working too
-                files.append(pathlib.Path(f).resolve())  # absolute, so repeats compare equal
+                if self.kept(pathlib.Path(f)) is not None:  # a pattern of a confined kit never reaches out of the workspace ("../..")
+                    files.append(pathlib.Path(f).resolve())  # absolute, so repeats compare equal
         for f in sorted(self.interview.glob("*.md")):  # every markdown file in the interview folder (notes, research, scenes)
             files.append(f.resolve())  # absolute like the others
         # the facts outside the job's patterns: profile, stories, submitted documents

@@ -104,11 +104,6 @@ def _row(rid: str, kind: str, name: str, at: str, size: int, note: dict, owner: 
     return out
 
 
-def _day(f: Path) -> str:
-    """A file's date as YYYY-MM-DD."""
-    return time.strftime("%Y-%m-%d", time.localtime(f.stat().st_mtime))
-
-
 def listing(api) -> dict:
     """Everything taken off, the most recently removed first, and the asides (oldest first, as their names sort)."""
     out = []  # the asides

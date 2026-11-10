@@ -20,7 +20,6 @@ after a failure or a time-out is ended by its own process id, never by its name.
 """
 import os  # the switch that turns the questions off
 import pathlib  # the copies
-import platform  # the kernel's name, which says WSL
 import re  # the script's answers
 import shutil  # finding PowerShell, copying the file
 import subprocess  # PowerShell
@@ -81,9 +80,7 @@ class OfficeFailed(RuntimeError):
     """The program was there but did not open the file, or did not answer in time."""
 
 
-def in_wsl() -> bool:
-    """This process runs inside WSL on a Windows PC."""
-    return sys.platform.startswith("linux") and "microsoft" in platform.uname().release.lower()  # WSL kernels say so in their release
+from open_page import in_wsl  # noqa: E402  this process runs inside WSL on a Windows PC (src/open_page.py: the one test of it)
 
 
 def powershell() -> str | None:

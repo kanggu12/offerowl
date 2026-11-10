@@ -117,10 +117,7 @@ def letter_sentences(path: Path) -> int:
 WSL_DESKTOP = []  # the Windows Desktop as WSL sees it, looked up once ([] until then, [None] when there is none)
 
 
-def in_wsl() -> bool:
-    """This server runs inside WSL on a Windows PC (the Linux app started there, so Claude Code in WSL can be used)."""
-    import platform  # the kernel's name
-    return sys.platform.startswith("linux") and "microsoft" in platform.uname().release.lower()  # WSL kernels say so in their release
+from open_page import in_wsl  # noqa: E402  this server runs inside WSL on a Windows PC (src/open_page.py: the engine's one test of it)
 
 
 def windows_desktop() -> Path | None:
@@ -707,8 +704,10 @@ class Tasks:
         """'' when the typesetting can run here, else why not: 'engine_not_ready' (its libraries are not installed),
         'renderer_missing' (no container runtime, not inside the container, and no browser that can typeset), or on Windows
         'browser_missing' (the browser is the only way there; engine_needs says what it lacks)."""
-        self.engine_needs = []  # said afresh with each answer
+        needs = []  # what the browser renderer lacks, worked out here and set once below: the state is read by several request
+        #             threads at once, and one emptying the list while another reads it gave "renderer_missing" with no reason
         if not (ROOT / "node_modules" / "docx").is_dir():  # the resume writer's library
+            self.engine_needs = needs  # nothing the browser lacks: the libraries come first
             return "engine_not_ready"  # the fix button installs them
         # no container runtime on this PC, or Windows, where the container's starter (render/run.sh, a shell script) cannot run
         if not Path("/.dockerenv").exists() and (sys.platform == "win32" or not shutil.which("docker")):
@@ -716,14 +715,18 @@ class Tasks:
                 import resume  # the renderer switch lives in src/resume.py
                 rep = resume.renderers()  # which renderers this PC can run
                 if rep["html"]["ok"]:  # this PC's own Chrome or Edge can typeset
-                    os.environ["OFFEROWL_RENDERER"] = "html"  # builds from this process use it from now on
+                    if os.environ.get("OFFEROWL_RENDERER") != "html":  # set once: every poll asks, and request threads share the environment
+                        os.environ["OFFEROWL_RENDERER"] = "html"  # builds from this process use it from now on
+                    self.engine_needs = needs  # nothing lacking
                     return ""  # ready, through the browser
-                self.engine_needs = [str(n) for n in rep["html"].get("needs") or []]  # what it lacks: a browser, Node.js, Pillow, fonts
+                needs = [str(n) for n in rep["html"].get("needs") or []]  # what it lacks: a browser, Node.js, Pillow, fonts
             except Exception as exc:  # a broken probe must not hide the real reason below
                 log.warning("renderer probe failed: %s", exc)  # for the log
+            self.engine_needs = needs  # one assignment: a reader sees the old list or the new one, never an emptied one
             if sys.platform == "win32":  # Docker cannot help here: the page names what the browser lacks
                 return "browser_missing"
             return "renderer_missing"  # neither Docker nor a usable browser: the fix button links to the guide
+        self.engine_needs = needs  # ready: nothing lacking
         return ""  # ready
 
     def renderer_in_use(self) -> str:
@@ -891,8 +894,7 @@ class Tasks:
 
     def posting_of(self, job_id: str | None) -> str:
         """A job's posting as pasted ("" for none): the answers' checks take its names as the company's own."""
-        f = self.ws.job_dir(job_id) / "posting.md" if job_id else None  # where it is kept
-        return f.read_text(encoding="utf-8")[:20000] if f and f.is_file() else ""
+        return self.ws.posting(job_id)[:20000] if job_id else ""  # the workspace's one reader of posting.md
 
     def answer_facts(self, notes: bool = False) -> list[dict]:
         """The kept facts as the answers are written and checked from them: id, then its company, title, period and words. A
@@ -1545,7 +1547,7 @@ class Tasks:
     def draft_stamp(self, job_id: str) -> str:
         """A short hash of the draft a job draws from ("" with none): PDFs made before a new draft are stale."""
         from . import drafts as D  # where a draft is kept
-        _, owner = D.load(self, job_id)  # the job's own, else the general edition's
+        owner = D.owner(self, job_id)  # the job's own, else the general edition's (decided without parsing them again)
         return file_hash(self.ws.job_dir(owner) / "draft.json") if owner else ""  # the file as it is now
 
     def _edition_profile(self, job_id: str, src: Path, lang: str, out_dir: Path, compact: int = 0, drop: int = 0) -> None:
@@ -1759,7 +1761,7 @@ class Tasks:
         from interview import server as iv  # src/interview/server.py
         from interview.job import Job  # the kit's job folder
         try:
-            srv, _ = iv.make_server(Job(self.ws.job_dir(job_id)), port=0, host="127.0.0.1", backend=backend)  # a free port; only this process reaches it
+            srv, _ = iv.make_server(Job(self.ws.job_dir(job_id), confined=True), port=0, host="127.0.0.1", backend=backend)  # a free port; only this process reaches it
         except (OSError, SystemExit) as exc:  # the kit is unreadable
             log.warning("interview kit for %s did not start: %s", job_id, exc)
             return None
@@ -1878,7 +1880,7 @@ class Tasks:
         write_json(iv / "kit.json", kit)  # saved
         (iv / "resume.txt").write_text(documents.resume_text(self, lang if lang == "ko" or self.profile_lang() == "en" else "ko", job_id),  # the resume's claims
                                         encoding="utf-8")  # the kit asks about each line
-        job = Job(jd)  # the kit as src/interview reads it
+        job = Job(jd, confined=True)  # the kit as src/interview reads it, kept inside the workspace
         rows = ivplan.build(job)  # the map: posting lines, resume lines, terms, behavioral, company, opening
         out = job.out_dir()  # <workspace>/out/interview/<job>
         write_json(out / "plan.json", {"job": job.name, "questions": rows})  # beside the drafts, as the kit's own plan command writes it
@@ -1937,7 +1939,7 @@ class Tasks:
         from interview import draft as ivdraft  # the scene writer
         from interview import plan as ivplan  # the question map
         from interview.job import Job  # the kit's job folder
-        job = Job(self.ws.job_dir(job_id))  # the kit
+        job = Job(self.ws.job_dir(job_id), confined=True)  # the kit, kept inside the workspace: its files go into the agent's prompts
         before = {f.name for f in job.out_dir().glob("drafts/*.md")}  # draft files before
         stopped = False  # did the agent stop part way
         with self.model_lock:  # one model task at a time

@@ -46,7 +46,7 @@ For example, a panel on port 9000 that the agent may only read:
 | `insights` | The Insights view's numbers: funnel, results, weeks, fits, areas of the postings, career, readiness | `GET /api/v1/insights` |
 | `library` | Every file brought in or made, with the routes that open, copy or remove each | `GET /api/v1/library` |
 | `task` | A task's state by its key, or all of them; `wait` waits up to 600 seconds | `GET /api/v1/state` |
-| `add_job` | A job from a pasted posting or a link; its analysis starts by words | `POST /api/v1/jobs` |
+| `add_job` | A job from a pasted posting or a link; its analysis starts by words. With `OFFEROWL_MCP_LINKS` set (a JSON list; the panel's command bar sets it to the links in the person's words), only those links are fetched | `POST /api/v1/jobs` |
 | `make_documents` | Resume, cover letter and interview kit together, with the AI backend | `POST /api/v1/jobs/tailor` |
 | `build_pdfs` | The typeset PDFs | `POST /api/v1/jobs/build` |
 | `export_documents` | The made files copied to the Desktop; refused while a sentence lacks evidence | `POST /api/v1/jobs/export` |

@@ -45,6 +45,7 @@ class TestKitProxy(PanelCase):
             self.assertEqual(200, code)
             self.assertIn("text/html", headers.get("Content-Type", ""))
             self.assertIn("frame-ancestors 'self'", " ".join(headers.get_all("Content-Security-Policy") or []))   # framed by the panel only
+            self.assertIn("script-src 'self' 'sha256-", " ".join(headers.get_all("Content-Security-Policy") or []))  # the kit's own scripts only, at the panel's address too
             code, _, _ = self.page(f"/kit/{q(jid)}/api/health")  # its own API, through the same address
             self.assertEqual(200, code)
         api = self.server_api()
@@ -64,13 +65,41 @@ class TestKitProxy(PanelCase):
         self.assertIsNot(srv, api.tasks.kit_srvs[jid][0])  # not the stopped one
         srv.server_close()  # its port, freed
 
+    def test_a_kit_json_that_points_out_of_the_workspace_shows_nothing_from_there(self):
+        # kit.json can come with a restored backup: a source it names outside the workspace must never reach the kit's page,
+        # which the panel serves on its own address (the panel's kits are read confined, src/interview/job.py kept)
+        import json  # the kit file
+        import shutil  # the outside folder, removed
+        import tempfile  # a folder out of the workspace
+        out = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-outside-"))
+        self.addCleanup(shutil.rmtree, out, True)
+        (out / "secret.md").write_text("## Z. Outside\n\n### Z1. Outside / Outside\n\n**핵심** OUTSIDE-SECRET-LINE\n\n"
+                                       "**면접관** OUTSIDE-SECRET-LINE?\n**나** OUTSIDE-SECRET-LINE.\n", encoding="utf-8")  # a scene, as the kit reads one
+        jid = self.jobs[0][0]
+        api = self.server_api()
+        kit_file = api.ws.job_dir(jid) / "interview" / "kit.json"
+        kit = json.loads(kit_file.read_text(encoding="utf-8"))
+        before = json.dumps(kit, ensure_ascii=False)  # put back afterwards
+        self.addCleanup(kit_file.write_text, before, encoding="utf-8")
+        kit["sources"] = [{"file": str(out / "secret.md"), "label": "x", "prefix": "Z", "role": "scenes"},  # absolute
+                          {"file": __import__("os").path.relpath(out / "secret.md", kit_file.parent), "label": "y", "prefix": "Y", "role": "scenes"}]  # and climbing out with ".."
+        kit_file.write_text(json.dumps(kit, ensure_ascii=False), encoding="utf-8")
+        got = api.tasks.kit_srvs.get(jid)  # a server already serving it would keep its old index
+        if got:
+            got[0].shutdown()
+            got[0].loop.join(5)
+            got[0].server_close()
+        code, _, body = self.page(f"/kit/{q(jid)}/")
+        self.assertEqual(200, code)
+        self.assertNotIn(b"OUTSIDE-SECRET-LINE", body)  # nothing of the file out there
+
     def test_the_start_route_answers_for_the_job(self):
         jid = self.jobs[1][0]
         self.assertTrue(self.post("/api/v1/interview/start", {"job": jid})["started"])
         self.assertIn(jid, self.server_api().tasks.kit_srvs)  # this job's own kit
 
     def test_refusals(self):
-        for path in ("/kit/no-such-job/", "/kit/no-such-job/api/health"):  # an application that is not there
+        for path in ("/kit/no-such-job/", "/kit/no-such-job/api/health", "/kit/NO%20SUCH%2F..%2Fjob/"):  # an application that is not there, and a name none can have
             with self.assertRaises(urllib.error.HTTPError, msg=path) as e:
                 self.page(path)
             self.assertEqual(404, e.exception.code, path)

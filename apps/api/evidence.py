@@ -438,14 +438,6 @@ class Resume:
                 parts.append(json.dumps(item, ensure_ascii=False) if isinstance(item, (dict, list)) else text_of(item))  # every word it holds
         return "\n".join(p for p in parts if p)  # one text
 
-    def original_text(self, sid: str) -> str | None:
-        """The text the fact itself gives for this item before any edit, or None when unknown."""
-        for c in self.facts_at(self.place_of(sid)):  # the facts behind it
-            f = self.by_cid.get(c)  # the fact
-            if f and c not in self.edits:  # an unedited fact: its words are the evidence's own
-                return text_of(f.get("quote"))  # as read
-        return None  # edited, typed or unknown
-
     def add(self, sid: str, text: str) -> str:
         """Register one sentence with its evidence and state. Returns its id."""
         text = str(text or "").strip()  # as printed

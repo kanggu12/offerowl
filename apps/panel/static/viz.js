@@ -19,15 +19,6 @@ function segBar(parts, opts = {}) {
   return fig;
 }
 
-// A score out of 100 on a bar with its quarter marks: the fit's number, as long as it is.
-function scoreBar(score, label) {
-  const v = Math.max(0, Math.min(100, Number(score) || 0));                        // within the scale
-  const tone = v >= 60 ? "var(--met-strong)" : v >= 35 ? "var(--ink-2)" : "var(--met-none)";   // how it reads: well, in part, little (the figures' own colours)
-  return h("div", { class: "viz score", role: "img", "aria-label": `${label || ""} ${v} / 100`.trim(), "data-viz": "score:" + v },
-    h("div", { class: "sc-track", "aria-hidden": "true" }, h("span", { class: "sc-fill", style: `width:${v}%;--c:${tone}` }),
-      [25, 50, 75].map((q) => h("i", { class: "sc-tick", style: `left:${q}%` }))));
-}
-
 // The stages of the applications as one bar: preparing, submitted, interview, result.
 function stageBar(jobs, opts = {}) {
   const n = (st) => jobs.filter((j) => j.stage === st).length;                      // how many in a stage

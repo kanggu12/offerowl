@@ -299,11 +299,6 @@ def edited(c: dict, edits: dict) -> dict:
     return {**c, **{k: v for k, v in e.items() if k in ("kind", "org", "period", "title", "statement")}}  # shown fields only
 
 
-def build_profile(base: dict | None, cands: list, status: dict, edits: dict, details: dict) -> dict:
-    """The profile from everything kept (see build_with_evidence, which also says where each kept fact went)."""
-    return build_with_evidence(base, cands, status, edits, details)[0]  # the profile alone, for callers that need no map
-
-
 def build_with_evidence(base: dict | None, cands: list, status: dict, edits: dict, details: dict) -> tuple[dict, dict]:
     """The profile from everything kept: the imported items that were kept (edited), then the person's details, then
     each kept ingest or typed fact through review.accept(), then companies of the same name merged. Also returns the

@@ -423,11 +423,11 @@ class Api:
         src = self.ws.path("profile", "profile.json")  # the profile
         return bool(recorded) and recorded in (content_hash(src), file_hash(src))
 
-    def fit(self, job_id: str) -> dict:
-        """The fit of the profile to a job's posting (fit.compute), cached until the posting or the profile changes."""
+    def fit(self, job_id: str, posting: str | None = None) -> dict:
+        """The fit of the profile to a job's posting (fit.compute), cached until the posting or the profile changes. A caller
+        that read the posting already passes it (the state reads each job's once per poll)."""
         from . import fit as F  # the fit by words
-        posting_file = self.ws.job_dir(job_id) / "posting.md"  # the posting
-        posting = posting_file.read_text(encoding="utf-8") if posting_file.is_file() else ""  # empty when it is gone
+        posting = self.ws.posting(job_id) if posting is None else posting  # the posting, read now unless given
         key = (job_id, hashlib.sha1(posting.encode("utf-8")).hexdigest(), self.profile_hash())  # what the fit depends on
         with self._fit_lock:  # one computation per key, and the cache never changes while it is read
             return self._fit_for(key, job_id, posting, F)  # cached or made now
@@ -437,7 +437,7 @@ class Api:
         if key not in self._fit_cache:  # not computed for this pair yet
             prof = self.facts.profile()  # the profile now
             self._fit_cache = {k: v for k, v in self._fit_cache.items() if k[0] != job_id}  # older fits of this job go
-            self._fit_cache[key] = F.compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates()) if posting.strip() and prof.get("roles") else \
+            self._fit_cache[key] = F.compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates(), profile_key=key[2]) if posting.strip() and prof.get("roles") else \
                 {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [], "reason": "no_profile" if posting.strip() else "no_posting"}
         return self._fit_cache[key]  # the same answer while nothing changed
 
@@ -475,8 +475,8 @@ class Api:
         builds = documents.editions(self.tasks, st["id"])  # per language
         for b in builds.values():  # each edition
             b["stale"] = self.stale(st["id"], b)  # facts, the draft or the job's own edition changed since
-        posting = (jd / "posting.md").read_text(encoding="utf-8") if (jd / "posting.md").is_file() else ""  # empty when it is gone
-        f = self.fit(st["id"])  # the fit (cached)
+        posting = self.ws.posting(st["id"])  # empty when it is gone
+        f = self.fit(st["id"], posting)  # the fit (cached), from the same reading
         return {**st, "plan": {k: plan.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder", "at", "by")},  # only what the page shows
                 "questions": self.questions_of(st["id"]),  # the application's own questions and their answers
                 "materials": materials.listing(self.ws, st["id"]),  # the decks, notes and briefs brought in for its interview
@@ -939,11 +939,6 @@ class Api:
             values["onboarded"] = req["done"]  # the workspace opens from now on, or the tour shows again
         if values:  # something to keep
             self.ws.set_prefs(**values)  # kept with the workspace
-
-    def example_profile(self) -> dict:
-        """The fictional example, as data (the first run shows its name)."""
-        return json.loads(EXAMPLE.read_text(encoding="utf-8"))  # the example as written
-
 
 _VERSION = None  # read once: it changes only with a new copy of Offerowl
 

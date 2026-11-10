@@ -22,6 +22,7 @@ from .facts import text_of  # noqa: E402  plain text
 
 WEIGHT = {"strong": 1.0, "weak": 0.5, "none": 0.0}  # what each rating adds to the score
 PLAN_LOCK = threading.Lock()  # src/cover.py's plan is not written for threads: one at a time (each takes milliseconds)
+PREPARED = {}  # (profile key, language) -> (units, index): see prepared()
 
 
 def files_of_projects(prof: dict, evmap: dict, by_cid: dict) -> dict:
@@ -37,18 +38,39 @@ def files_of_projects(prof: dict, evmap: dict, by_cid: dict) -> dict:
     return out  # for the evidence entries
 
 
-def compute(prof: dict, posting: str, *, lang: str | None = None, evmap: dict | None = None, cands: list | None = None) -> dict:
+def prepared(cover, prof: dict, lang: str, profile_key: str | None):
+    """(units, index) of a profile in a language, worked out once per profile (named by profile_key, the hash of the
+    profile's file) and shared by every job's fit: after a profile change every job is planned again, and these two were
+    most of that work. None without a key (nothing is kept). The caller holds PLAN_LOCK."""
+    if not profile_key:  # a caller that cannot name the profile
+        return None
+    key = (profile_key, lang)
+    if key not in PREPARED:  # this profile, in this language, for the first time
+        if len(PREPARED) >= 4:  # older profiles go: a change leaves its predecessors behind
+            PREPARED.clear()
+        U = cover.units_of(prof, lang)  # the evidence units
+        PREPARED[key] = (U, cover.Lex(U) if U["units"] else None)  # and their index (none for a profile with nothing to cite)
+    return PREPARED[key]
+
+
+def compute(prof: dict, posting: str, *, lang: str | None = None, evmap: dict | None = None, cands: list | None = None,
+            profile_key: str | None = None) -> dict:
     """The fit of a profile to a posting. Never calls a model. A posting without duty lines gives no lines and a
-    score of 0, with `reason` saying so."""
+    score of 0, with `reason` saying so. `profile_key` names the profile (its file's hash) so that its units and their
+    index are worked out once for every job."""
     import cover  # src/cover.py: the posting parser, the evidence units and the word matching
     try:
         with PLAN_LOCK:  # one plan at a time
-            plan = cover.plan(prof, posting, lang=lang, backend="none", motivation=False, max_lines=60)  # words only: instant, and the same plan the letter uses
+            lang = lang or cover.guess_lang(posting)  # the plan's language, as plan() would guess it
+            ready = prepared(cover, prof, lang, profile_key)  # the profile's units and index, shared by every job
+            plan = cover.plan(prof, posting, lang=lang, backend="none", motivation=False, max_lines=60,  # words only: instant, and the same plan the letter uses
+                              prepared=ready if ready and ready[1] is not None else None)
     except SystemExit as exc:  # no duty or requirement lines, or a profile without citable text
         return {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [],  # an empty fit
                 "reason": "no_lines" if "line" in str(exc).lower() or "줄" in str(exc) else "no_evidence"}  # why it is empty
     with PLAN_LOCK:  # the same module, one caller at a time
-        U = cover.units_of(prof, plan["lang"])  # the evidence units the plan cites
+        ready = prepared(cover, prof, plan["lang"], profile_key)  # the units the plan cited, already worked out
+        U = ready[0] if ready else cover.units_of(prof, plan["lang"])  # the evidence units the plan cites
     files = files_of_projects(prof, evmap or {}, {c["cid"]: c for c in cands or []})  # project id -> file name
     lines = []  # one per posting line
     for ln in plan["lines"]:  # in the posting's order

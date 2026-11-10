@@ -134,7 +134,7 @@ function vizMotion(el) {                                                        
     const key = fig.dataset.viz;                                                    // its name and numbers
     if (SEEN.viz.has(key)) continue;                                                // shown with these numbers before
     SEEN.viz.add(key);
-    fig.querySelectorAll(".vb-seg, .sc-fill, .fn-bar, .ar-bar i, .pa-bar i, .rd-seg i, .lane .mk, .ins-mini i").forEach((seg, i) =>   // part by part, from the left
+    fig.querySelectorAll(".vb-seg, .fn-bar, .ar-bar i, .pa-bar i, .rd-seg i, .lane .mk, .ins-mini i").forEach((seg, i) =>   // part by part, from the left
       play(seg, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 520, delay: 60 + Math.min(i, 14) * 45 }));
     fig.querySelectorAll(".col .mk").forEach((seg, i) =>                            // a week's column, from the axis up
       play(seg, [{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: 460, delay: 60 + Math.min(i, 14) * 40 }));
