@@ -33,10 +33,17 @@ TABLE = B.merged({"mask": ["Alphapay", "Betacommerce"]})  # two invented compani
 RED = (0x8B, 0x1A, 0x1A)  # the shipped mask_fill
 
 
+def pixels(im):
+    """A picture's pixels in order: get_flattened_data where Pillow has it (12.1 and later, where getdata is deprecated and
+    goes in 14), getdata on an older one."""
+    flat = getattr(im, "get_flattened_data", None)
+    return flat() if flat else im.getdata()
+
+
 def reds(im, box=None) -> int:
     """How many pixels of a picture (or of a box of it) are the bars' red."""
     part = im.convert("RGB").crop(box) if box else im.convert("RGB")
-    return sum(1 for px in part.getdata() if px == RED)
+    return sum(1 for px in pixels(part) if px == RED)
 
 
 @unittest.skipUnless(HAVE_PIL, "Pillow is not installed: the figures cannot be drawn here")
@@ -79,8 +86,8 @@ class FigureTests(unittest.TestCase):
         self.assertGreater(reds(blind, bar), 0.95 * (bar[2] - bar[0]) * (bar[3] - bar[1]))  # solid
         grey = lambda px: max(px) - min(px) < 12 and max(px) < 200  # noqa: E731  a pixel of the grey words (the bar is red, the cell pale blue)
         span = (x0, box[1], x0 + width, box[3])  # where the name was, its letters' full height
-        self.assertGreater(sum(1 for px in plain.crop(span).getdata() if grey(px)), 50)  # the ordinary figure has its letters there
-        self.assertEqual(0, sum(1 for px in blind.crop(span).getdata() if grey(px)))  # the blind one has none of them, not even under the bar
+        self.assertGreater(sum(1 for px in pixels(plain.crop(span)) if grey(px)), 50)  # the ordinary figure has its letters there
+        self.assertEqual(0, sum(1 for px in pixels(blind.crop(span)) if grey(px)))  # the blind one has none of them, not even under the bar
         self.assertEqual(plain.crop((x0 + width + 2, 0, plain.width, plain.height)).tobytes(),
                          blind.crop((x0 + width + 2, 0, blind.width, blind.height)).tobytes())  # the words after it are the same as before
 

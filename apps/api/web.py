@@ -119,9 +119,12 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Disposition", f"attachment; filename=\"{name}\"")  # saved, not shown
         for k, v in (getattr(body, "headers", None) or {}).items():  # a file's own headers (routes.FileAnswer): its name, and a sandbox for a web page
             self.send_header(k, v)  # a second policy adds to the first: both apply
-        self.end_headers()  # the body follows
-        if self.command != "HEAD":  # a HEAD request gets the headers only
-            self.wfile.write(data)  # the answer itself
+        try:
+            self.end_headers()  # the body follows
+            if self.command != "HEAD":  # a HEAD request gets the headers only
+                self.wfile.write(data)  # the answer itself
+        except (BrokenPipeError, ConnectionResetError):  # the client hung up first (a refused request it stopped waiting on): nothing to answer
+            self.close_connection = True  # this socket is done; no traceback for a normal end
 
     def log_message(self, fmt, *args):  # errors only, to the log
         if len(args) > 1 and str(args[1])[:1] in "45":  # only 4xx and 5xx answers are worth a line (a timeout's one-word line is not)
@@ -313,9 +316,12 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         # the kit's pages now share the panel's origin: framed by the panel's own pages only, no base or plugin, and their requests
         # stay at this address (a second policy beside any the kit sends: a browser keeps to both)
         self.send_header("Content-Security-Policy", KIT_CSP)
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(data)
+        try:
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):  # the page went before the kit's answer came: nothing to answer
+            self.close_connection = True
 
     def file_body(self, cap: int) -> bytes | None:
         """A file as the raw body, its name in X-File-Name; None once a refusal is sent. The type and the custom header make a

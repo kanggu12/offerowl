@@ -102,26 +102,42 @@ def public_host(host: str, addrs: list | None = None) -> bool:
         return False  # nothing to fetch
 
 
-class Pinned(http.client.HTTPConnection):
-    """An HTTP connection to the address that was checked, whatever the name would resolve to now."""
+def connect_checked(addrs: list, port: int, deadline: float) -> socket.socket:
+    """A connection to the first of the checked addresses that answers, in the system's order, as socket.create_connection
+    tries a name's addresses: a name that says IPv6 first still reaches a PC with no IPv6 route through its IPv4 address.
+    No address is asked of the name again, and the tries share the fetch's deadline."""
+    last = None  # why the last one failed
+    for addr in addrs:  # every one of them was checked
+        left = deadline - time.monotonic()  # the time the fetch has left
+        if left <= 0:
+            break
+        try:
+            return socket.create_connection((addr, port), min(left, TIMEOUT))
+        except OSError as exc:  # refused, no route, no such family here: the next one
+            last = exc
+    raise last or OSError("no address answered")  # none did
 
-    def __init__(self, host: str, port, addr: str, timeout: float):
-        super().__init__(host, port, timeout=timeout)  # the Host header keeps the name
-        self.addr = addr  # where the connection goes
+
+class Pinned(http.client.HTTPConnection):
+    """An HTTP connection to the addresses that were checked, whatever the name would resolve to now."""
+
+    def __init__(self, host: str, port, addrs: list, deadline: float):
+        super().__init__(host, port, timeout=TIMEOUT)  # the Host header keeps the name
+        self.addrs, self.deadline = addrs, deadline  # where the connection may go, and until when
 
     def connect(self):
-        self.sock = socket.create_connection((self.addr, self.port), self.timeout)  # the checked address, no new lookup
+        self.sock = connect_checked(self.addrs, self.port, self.deadline)  # a checked address, no new lookup
 
 
 class PinnedTLS(http.client.HTTPSConnection):
-    """The same over TLS: the certificate is checked against the name, the connection goes to the checked address."""
+    """The same over TLS: the certificate is checked against the name, the connection goes to a checked address."""
 
-    def __init__(self, host: str, port, addr: str, timeout: float):
-        super().__init__(host, port, timeout=timeout, context=ssl.create_default_context())  # the system's trust and hostname check
-        self.addr = addr
+    def __init__(self, host: str, port, addrs: list, deadline: float):
+        super().__init__(host, port, timeout=TIMEOUT, context=ssl.create_default_context())  # the system's trust and hostname check
+        self.addrs, self.deadline = addrs, deadline
 
     def connect(self):
-        sock = socket.create_connection((self.addr, self.port), self.timeout)  # the checked address
+        sock = connect_checked(self.addrs, self.port, self.deadline)  # a checked address
         self.sock = self._context.wrap_socket(sock, server_hostname=self.host)  # SNI and the certificate's name: the link's
 
 
@@ -212,11 +228,10 @@ def fetch_direct(u, allow_local: bool, deadline: float) -> tuple:
             raise (ValueError("unreachable") if allow_local else ValueError("bad_link")) from exc
         if not allow_local and not public_host(u.hostname, addrs):  # this PC, its network, or a name that says so
             raise ValueError("bad_link")  # refused, before anything is sent there
-        left = deadline - time.monotonic()
-        if left <= 0:
+        if deadline - time.monotonic() <= 0:  # the redirects used the time up
             raise ValueError("unreachable")
         port = u.port or (443 if u.scheme == "https" else 80)
-        conn = (PinnedTLS if u.scheme == "https" else Pinned)(u.hostname, port, addrs[0], min(left, TIMEOUT))
+        conn = (PinnedTLS if u.scheme == "https" else Pinned)(u.hostname, port, addrs, deadline)  # every checked address, in order
         try:
             conn.request("GET", (u.path or "/") + ("?" + u.query if u.query else ""),
                          headers={"User-Agent": "offerowl", "Accept": "text/html,text/plain"})  # one GET

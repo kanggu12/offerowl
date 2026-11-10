@@ -441,6 +441,29 @@ class AddressTests(unittest.TestCase):
         self.assertEqual("unreachable", str(e.exception))
         self.assertEqual([("93.184.215.14", 80)], went)
 
+    def test_a_name_whose_first_address_does_not_answer_is_reached_through_the_next(self):
+        # a name that answers IPv6 first, on a PC with no IPv6 route (GitHub's runners say ::1 first for localhost, and the
+        # page here listens on 127.0.0.1 only): every checked address is tried in the system's order, as a connection always was
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = b"<html><title>t</title><body>" + b"word " * 50 + b"</body></html>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):  # quiet
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)  # IPv4 only
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        with mock.patch.object(postings, "addresses", lambda host: ["::1", "127.0.0.1"]), mock.patch.dict(os.environ, {"no_proxy": "*"}):
+            got = postings.fetch(f"http://dual.example:{srv.server_address[1]}/job", allow_local=True)  # ::1 refuses (or is not there)
+        self.assertIn("word", got["text"])  # read through 127.0.0.1
+
     def test_a_page_that_drips_is_cut_at_the_deadline(self):
         class Drip(http.server.BaseHTTPRequestHandler):  # headers, then one byte at a time, each in time for a read's own wait
             def do_GET(self):
