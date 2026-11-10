@@ -52,6 +52,18 @@ class TestKitProxy(PanelCase):
         self.assertEqual({j for j, _ in self.jobs}, set(ports))  # one per job, both still up
         self.assertEqual(2, len(set(ports.values())))  # on ports of their own
 
+    def test_a_kit_server_that_stopped_is_made_again(self):
+        jid = self.jobs[0][0]
+        self.assertEqual(200, self.page(f"/kit/{q(jid)}/api/health")[0])  # served
+        api = self.server_api()
+        srv, _ = api.tasks.kit_srvs[jid]  # its server
+        srv.shutdown()  # its loop ends behind the panel's back (as a crashed loop would)
+        srv.loop.join(5)
+        self.assertFalse(srv.loop.is_alive())
+        self.assertEqual(200, self.page(f"/kit/{q(jid)}/api/health")[0])  # the next open starts a new one
+        self.assertIsNot(srv, api.tasks.kit_srvs[jid][0])  # not the stopped one
+        srv.server_close()  # its port, freed
+
     def test_the_start_route_answers_for_the_job(self):
         jid = self.jobs[1][0]
         self.assertTrue(self.post("/api/v1/interview/start", {"job": jid})["started"])

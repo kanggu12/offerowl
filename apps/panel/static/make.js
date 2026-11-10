@@ -286,7 +286,7 @@ function colHead(n, title, sub) {                                               
 }
 function inCard(running, lead = true) {                                             // the place to put things in (lead: its key is the view's main one)
   const sending = UI.sending;                                                       // files on their way to the server
-  const zone = h("div", { class: "drop", role: "group", "aria-label": t("Add files or folders") },
+  const zone = h("div", { class: "drop ai", role: "group", "aria-label": t("Add files or folders") },   // the files the agent reads: the rainbow rim
     icon("upload", 30), h("strong", { text: sending ? t("Sending {done} of {total} files…", sending) : t("Drop files or folders here") }),
     h("span", { class: "hint", text: t("Old resumes, portfolios, notes about your work, pictures of pages, a posting's link") }),
     h("div", { class: "drop-keys" },
@@ -303,7 +303,7 @@ function inCard(running, lead = true) {                                         
     const lines = text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);         // the pasted lines
     if (lines.length && lines.every((x) => PATHLIKE.test(x))) { UI.typed["mk-paths"] = lines.join("\n"); sendPaths(); return true; }  // every line is a path
     return false;                                                                   // words: typed into the box as usual
-  });
+  }, false, true);                                                                  // the files the agent reads: the rainbow rim
   const career = S.facts.counts.kept > 0;                                           // a career is kept: a posting alone can be tailored
   const sendPosting = () => { const p = String(UI.typed["mk-posting"] || "").trim(); if (!p) return; if (career) makeFrom({ posting: p }); else toast(t("Kept. It is used with the next files you add.")); };
   // one line to paste into, not a box to type in: a link starts at once, pasted text keeps its lines
@@ -330,13 +330,13 @@ async function seeExample() {                                                   
   if (S.facts.counts.to_confirm) await act("/api/v1/facts/keep-all", { material: ex.material && ex.material.id });   // the example's facts kept, never the person's own still to confirm; one undo takes them back
   UI.doc = "resume"; UI.mode = "live"; go("documents");                             // its resume on the canvas
 }
-function field(key, placeholder, send, onPaste, tall) {                             // a text box with its start key
+function field(key, placeholder, send, onPaste, tall, ai) {                         // a text box with its start key (ai: what it takes goes to the agent: the rainbow rim)
   const box = h("textarea", { "data-key": key, rows: tall ? 3 : 1, placeholder, "aria-label": placeholder,
     onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } },   // Enter sends, Shift+Enter is a new line
     onpaste: (e) => { const text = (e.clipboardData || window.clipboardData).getData("text"); if (onPaste && onPaste(text)) e.preventDefault(); } });  // some pastes start at once
   box.value = UI.typed[key] || "";                                                  // the words survive a redraw
   box.addEventListener("input", () => { UI.typed[key] = box.value; });              // kept as they are typed
-  return h("div", { class: "sendbox" + (tall ? " tall" : "") }, box, h("button", { class: "btn icon", type: "button", "aria-label": t("Start"), title: t("Start"), onclick: send }, icon("send")));
+  return h("div", { class: "sendbox" + (tall ? " tall" : "") + (ai ? " ai" : "") }, box, h("button", { class: "btn icon", type: "button", "aria-label": t("Start"), title: t("Start"), onclick: send }, icon("send")));
 }
 function materialsCard() {                                                          // the files already in, with what each gave
   const mats = (S.materials || []).filter((m) => !m.removed);                       // the files kept

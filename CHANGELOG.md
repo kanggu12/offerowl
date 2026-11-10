@@ -35,8 +35,13 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 - Glass as Sidenote draws it: a light grey desk a step lighter at the top, cards of 72% white glass, blurred, with a
   lit rim on the top and left, standing off the desk with a shadow down and to the right and a light up and to the
   left (lit from the lamp's side); the dark theme lifts its surfaces off a deeper desk the same way.
-- A rainbow rim on every field the AI reads (the composer, a pasted posting, a form's questions, an answer, a
-  sentence's new words), and on every other field while it is in use.
+- A rainbow rim on what goes to the AI agent, and nowhere else: the command bar's key and the box where you write to the
+  agent, and on Make and the profile the places that take the files it reads (the drop zones and the box for paths). Every
+  other field shows the panel's focus colour while it is in use.
+- Keys lit by the desk's lamp, as the cards are: a key's top edge catches the light, a soft shadow falls down and to the
+  right, and a held key presses into the desk; a choice of a few is a track cut into the desk with the chosen one standing
+  in it. A key's colour says what it does: the main key filled with the owl's blue, a key whose work goes to the agent
+  orange, one that keeps or turns a thing on green, a move on the board its stage's colour, a removal red words.
 
 - Interview deck: a kit can set `"deck": {"order": "file"}` to print every question script in the file's own order,
   for a short call prepared by hand, where the question map would leave scripts out.
@@ -87,6 +92,13 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
   alone, and a taken port stops `offerowl panel` with a line that says so and what to do, before the workspace is opened.
 - A write stopped half way (the PC turned off mid-save) left its temporary file beside the workspace's file for good; one
   an hour old goes at the next start.
+- An interview kit whose server had stopped kept being offered at its old address; the next open starts it again.
+- `offerowl doctor` named an older version when run from a folder that held an old build's leftovers, and its Korean report
+  stopped on a Windows console that writes a pipe or a file in the system's code page.
+- On a phone, Edge on Windows put an application's question count under the tab's name (its glyphs are a little wider), where
+  the two lines sat off the tab's middle; the tabs keep the count beside the name.
+- In WebKit (Safari), a window made smaller could leave the top bar clear while the page lay scrolled under it, so the page's
+  words showed through the bar's own; the bar takes its glass on a new window size too.
 
 - The live resume on Documents breaks into the same pages as the typeset PDF, each section on the same page and at the
   same height within about a pixel: the PDF's margins, type sizes, line heights and gaps, its page-break rules
@@ -198,6 +210,8 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
   browser's dialogs: it says what goes and what stays, and its safe key holds the keyboard. The undo history's labels name
   what they take back where they can, and a step whose thing was deleted for good reads without its name. An application
   in the Trash takes no work until it is put back. A write's answer names the undo step it made (`step`).
+- The result keys say every word a finished application's badge can say: a fourth key, Closed (the opening ended with no
+  decision), and a result written in words that reads as a withdrawal shows and presses Withdrawn.
 
 ## [0.3.0] - 2026-11-08
 

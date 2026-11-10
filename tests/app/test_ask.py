@@ -38,6 +38,39 @@ class TestReading(unittest.TestCase):
         self.assertIn("http://127.0.0.1:8123", cfg["mcpServers"]["offerowl"]["args"])   # this panel
 
 
+class TestCounted(unittest.TestCase):
+    """An ask the agent ran is one call on the agent's card, in the same log as every other call (sizes only, never the
+    words), and a failed one is counted apart by its code. Claude Code's run is stood in for; nothing real is called."""
+
+    def run_ask(self, stdout, code=0):  # one ask through ask.run with the CLI stood in; the lines it logged
+        from types import SimpleNamespace  # a stand-in for the CLI's finished process
+        from unittest import mock  # the stand-ins
+        from src import llm  # where the call is run and logged
+        logged, kept = [], []  # the log's lines, the history's records
+        tasks = SimpleNamespace(backend=lambda: "claude-code", _set=lambda *a, **k: None)  # the panel's tasks, as far as run() uses them
+        api = SimpleNamespace(port=8123, tasks=tasks)  # a panel on a port
+        with mock.patch.object(llm, "_run", return_value=SimpleNamespace(stdout=stdout, stderr="", returncode=code)), \
+                mock.patch.object(llm, "_log", side_effect=logged.append), mock.patch.object(A, "keep", side_effect=lambda _api, rec: kept.append(rec)):
+            A.run(api, "Which applications are at the interview?")
+        return logged, kept
+
+    def test_an_answered_ask_is_one_call(self):
+        out = "\n".join(json.dumps(x) for x in [{"type": "result", "result": "Two of them.", "is_error": False}])
+        logged, kept = self.run_ask(out)
+        self.assertEqual(1, len(logged))  # one line
+        line = logged[0]
+        self.assertEqual(("claude-code", "ask", 1), (line["backend"], line["task"], line["attempt"]))
+        self.assertEqual(len("Which applications are at the interview?"), line["in_chars"])  # sizes, not the words
+        self.assertNotIn("error", line)
+        self.assertNotIn("Which", json.dumps(line))  # the ask's words never reach the log
+        self.assertTrue(kept and kept[0]["ok"])
+
+    def test_a_failed_ask_is_counted_apart(self):
+        logged, kept = self.run_ask("", code=1)  # no answer
+        self.assertEqual("ask_failed", logged[0]["error"])  # by its code
+        self.assertFalse(kept[0]["ok"])
+
+
 class TestRoute(PanelCase):
     def test_no_tool_agent_says_so(self):
         self.post("/api/v1/settings", {"backend": "none"})

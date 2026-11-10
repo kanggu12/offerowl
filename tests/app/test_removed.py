@@ -360,6 +360,73 @@ class TestRemoved(PanelCase):
         self.post("/api/v1/removed/delete", {"id": "job:" + jid})  # and it can go for good
         self.assertFalse((ws.root / "jobs" / jid).exists())
 
+    def test_reads_during_a_deletion_never_fail(self):
+        import threading  # the page's polls, beside the deletion
+        import urllib.error  # a refused read
+        jids = []  # applications to delete while the page reads
+        for n in range(4):
+            jid = self.post("/api/v1/jobs", {"posting": POSTING.read_text(encoding="utf-8"), "company": f"Read During {n}", "role": "Backend"})["job"]
+            self.wait_task("analyze:" + jid)
+            self.send(f"/api/v1/jobs/materials?job={q(jid)}", "notes.md", b"# fictional\n")  # a file in its folder
+            self.post("/api/v1/jobs/remove", {"job": jid})
+            jids.append(jid)
+        bad, good, stop = [], [], threading.Event()  # reads that failed, reads that answered, the end of the polling
+
+        def poll():  # the page's reads, as fast as they come
+            while not stop.is_set():
+                for path in ("/api/v1/state", "/api/v1/library", "/api/v1/insights", "/api/v1/removed", "/api/v1/tracker"):
+                    try:
+                        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=30) as r:
+                            r.read()
+                        good.append(path)
+                    except urllib.error.HTTPError as e:  # anything but 200
+                        bad.append((path, e.code, e.read()[:120]))
+                    except Exception as e:  # noqa: BLE001  a dropped or refused connection fails the test too, never the poller alone
+                        bad.append((path, type(e).__name__, str(e)[:120]))
+        readers = [threading.Thread(target=poll, daemon=True) for _ in range(3)]  # three tabs
+        for t in readers:
+            t.start()
+        try:
+            for jid in jids:  # one at a time, each a folder moved and swept
+                self.post("/api/v1/removed/delete", {"id": "job:" + jid})
+        finally:
+            stop.set()
+            for t in readers:
+                t.join(30)
+        self.assertEqual([], bad)  # no read failed while folders went
+        self.assertGreater(len(good), 10)  # and the pollers really read meanwhile
+        self.assertFalse([j for j in jids if (self.api.ws.root / "jobs" / j).exists()])
+
+    def test_a_step_the_scrub_could_not_fix_goes_at_the_next_sweep(self):
+        import tempfile  # a workspace of its own
+        from unittest import mock  # the system refusing one step
+        from apps.api.workspace import Workspace, write_json  # the layout and its writes
+        ws = Workspace(pathlib.Path(tempfile.mkdtemp(dir=self.tmp)) / "workspace")  # fresh
+        for n in range(2):  # two changes, each an undo step holding a word
+            with ws.change({"code": "undo_typed", "title": f"WORD{n}"}, ["sources/edits.json"]):
+                write_json(ws.path("sources", "edits.json"), {"x": f"WORD{n} kept"})
+        held = ws.path(".history", "000001.json")  # the step the system will not let go of
+        real_unlink, real_write = pathlib.Path.unlink, write_json
+        def unlink(path, *a, **k):  # this one step is held
+            if path == held:
+                raise PermissionError(13, "held")
+            return real_unlink(path, *a, **k)
+        def write(path, data):  # and cannot be rewritten
+            if pathlib.Path(path) == held:
+                raise PermissionError(13, "held")
+            return real_write(path, data)
+        edit = lambda step: (step["files"].update({"sources/edits.json": None}), True)[1]  # noqa: E731  every step changed
+        with mock.patch("pathlib.Path.unlink", unlink), mock.patch("apps.api.workspace.write_json", write):
+            with self.assertRaises(ValueError) as caught:  # said: something could not be deleted
+                ws.scrub(edit)
+        self.assertEqual("delete_failed", str(caught.exception))
+        self.assertTrue(held.exists())  # still there for now, and named
+        self.assertIn("000001.json", ws.path(".history", "stuck.txt").read_text(encoding="utf-8"))
+        ws.sweep()  # the next start or deletion
+        self.assertFalse(held.exists())  # gone, with the words it held
+        self.assertFalse(ws.path(".history", "stuck.txt").exists())
+        self.assertEqual(ws.history_count(), len(ws.history()))  # the list of steps reads as before (stuck.txt was never a step)
+
     def test_a_backup_leaves_out_what_is_on_its_way_out(self):
         gone = self.api.ws.path(".gone", "x-1")  # what a stopped deletion left
         gone.mkdir(parents=True)

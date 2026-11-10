@@ -41,7 +41,7 @@ def text_pages(pdf: str) -> list[list[dict]]:
     """Per page, the lines of the text layer: [{"y", "words": [{"t", "x0", "y0", "x1", "y1", "base"}]}] in reading order.
     "base" is the word's baseline, worked out from its box and the producer's ascent and descent"""
     asc, desc = font_box(pdf)
-    xml = subprocess.run(["pdftotext", "-bbox-layout", pdf, "-"], capture_output=True, text=True, check=True).stdout
+    xml = subprocess.run(["pdftotext", "-bbox-layout", pdf, "-"], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout  # its XML is UTF-8 on every system
     pages = []
     for pg in re.findall(r"<page [^>]*>(.*?)</page>", xml, re.S):  # one page at a time
         lines = []

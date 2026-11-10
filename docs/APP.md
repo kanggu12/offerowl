@@ -278,7 +278,8 @@ every dated step.
 ### Progress, the board and the timeline
 
 - An application's Progress tab: its stage (one of four, chosen in place), every reached stage's day in a field of its own
-  (a card added after it was sent keeps its real days), at the result how it ended (offer, rejected or withdrawn; a result
+  (a card added after it was sent keeps its real days), at the result how it ended (offer, rejected, withdrawn, or closed when
+  the opening ended with no decision; a result
   written in your own words through the API shows under them and presses the key it reads as), its next step saved as you
   type, its interview rounds and its reminders.
 - Interview rounds: after each call or interview, its kind (recruiter call, first, second, third or final interview, coding
@@ -391,8 +392,11 @@ left corner and fading across it, its rim lit warm, its shadow falling right and
 set by core.js) the lamp burns brighter. The colours come from the logo: the owl's blue on the main key (its white
 brows in the dark theme), its eyes' yellow where the keyboard is, on the view in use and for selected text; the
 logo's eyes in the bar glow while something is being made (`data-working`). No picture or character is drawn. The light falls on the page and never fills
-a surface with colour. Every field the AI reads carries a rainbow rim at rest, as an AI's input is drawn now; every
-other field shows it while in use.
+a surface with colour. A rainbow rim marks what goes to the AI agent and nothing else: the command bar's key and its box,
+and the places that take the files the agent reads (Make's and the profile's drop zones, the box for paths); every other
+field shows the focus colour while in use. Keys are lit by the same lamp as the cards: a lit top edge, a soft shadow down
+and to the right, pressed into the desk while held; the main key is filled with the owl's blue, a key whose work goes to
+the agent is orange, one that keeps or turns a thing on green, a move on the board its stage's colour, a removal red words.
 
 
 `apps/panel/static/tokens.css` holds the base tokens and `components.css` builds the parts from them: keys, lamps (a

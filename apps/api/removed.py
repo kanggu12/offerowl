@@ -347,10 +347,10 @@ def _source(api, mid: str, plan: list) -> dict:
     words -= {str(c.get("title") or c.get("statement") or "")[:60] for c in live}  # words another fact still has are not its own
     words.discard("")
     gone(ws.material_path(rec))  # the file itself, first: held open elsewhere, nothing else changes
+    gone(stash_file(ws, mid))  # and what it took along (its facts' words), before any record changes
     write_json(ws.path("sources", "materials.json"), [m for m in items if not (isinstance(m, dict) and m.get("id") == mid)])  # its record
     high = ws.prefs().get("sources_high")  # its id is never given again (Workspace.add_material)
     ws.set_prefs(sources_high=max(int(mid[1:]), high if isinstance(high, int) else 0))
-    stash_file(ws, mid).unlink(missing_ok=True)  # what it took along
     for rel in ("sources/candidates.json", "sources/review.json", "sources/edits.json", "profile/details.json"):  # the fact files as they are now
         data = read_json(ws.root / rel, None)
         if data is not None:
@@ -533,10 +533,16 @@ def delete(api, rid: str | None = None, every: bool = False) -> dict:
     risky = any(i.startswith(("source:", "job:")) for i in ids)  # a reading could add its facts back, a task write into its job
     if risky:
         _busy(api)
-    for i in ids:  # each job's kit server stops first: it reads the folder that goes
+    for i in list(ids):  # each job's kit server stops first: it reads the folder that goes
         if i.startswith("job:"):
             jid = i[4:]
-            _card(ws, jid)  # in the Trash: one on the board, or deleted already, is never touched
+            try:
+                _card(ws, jid)  # in the Trash: one on the board, or deleted already, is never touched
+            except ValueError:  # put back or deleted since the list was read
+                if not every:  # asked for by its own key: said
+                    raise
+                ids.remove(i)  # emptying the trash goes on with the rest
+                continue
             for lang in ("ko", "en"):  # the engine's working copies of its editions, while its folder still says what they were
                 with contextlib.suppress(OSError):
                     t._clean_engine(jid, lang, t.build_dir(jid, lang))

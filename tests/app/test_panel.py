@@ -30,6 +30,12 @@ from apps.panel import server  # noqa: E402  the panel (the page and the API)
 from apps.api.standin import facts as standin_facts  # noqa: E402  the stand-in's rules
 from core.schema import validate  # noqa: E402  the data model
 
+if not os.environ.get("OFFEROWL_LLM_LOG"):  # the stand-in agent's calls go to a log of this run, not the engine's own output/_llm (pytest: tests/conftest.py)
+    _log_dir = tempfile.mkdtemp(prefix="offerowl-tests-log-")  # this run's
+    __import__("atexit").register(shutil.rmtree, _log_dir, True)  # gone afterwards
+    os.environ["OFFEROWL_LLM_LOG"] = os.path.join(_log_dir, "calls.jsonl")  # read by src/llm.py when it is first imported
+    if "llm" in sys.modules:  # imported already: pointed there too
+        sys.modules["llm"].LOG = pathlib.Path(os.environ["OFFEROWL_LLM_LOG"])
 SAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional example
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
 NOTES = ROOT / "tests" / "app" / "fixtures" / "notes_ko.txt"  # fictional notes for the stand-in

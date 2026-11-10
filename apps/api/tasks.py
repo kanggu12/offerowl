@@ -1796,7 +1796,8 @@ class Tasks:
         backend = self.backend()  # the agent practice would talk to now
         with self.kit_lock:
             got = self.kit_srvs.pop(job_id, None)  # taken out and put back last: the order is how recently each was used
-            if got and got[1] == backend:  # running, with the agent in use
+            alive = bool(got) and getattr(got[0], "loop", None) is not None and got[0].loop.is_alive()  # its serving thread still runs (one that died answers nothing)
+            if got and got[1] == backend and alive:  # running, with the agent in use
                 self.kit_srvs[job_id] = got
                 return f"http://127.0.0.1:{got[0].server_address[1]}/"
         if got:  # made with another agent: let go, a new one below
@@ -1808,7 +1809,8 @@ class Tasks:
         except (OSError, SystemExit) as exc:  # the kit is unreadable
             log.warning("interview kit for %s did not start: %s", job_id, exc)
             return None
-        threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True, name=f"kit-{job_id}").start()
+        srv.loop = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True, name=f"kit-{job_id}")  # kept on the server: kit_url asks it whether it still serves
+        srv.loop.start()
         with self.kit_lock:
             other = self.kit_srvs.get(job_id)  # another request made one meanwhile: that one stays
             if other:

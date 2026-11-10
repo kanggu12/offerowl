@@ -580,7 +580,7 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   /* tabs and choices as grids, every one in sight: a long word wraps inside its key rather than off the screen */
   .seg button, .tabs [role="tab"] { white-space: normal; text-align: center; padding-inline: var(--gap-s); }   /* their line: with every key's words, at the end of skin.css */
   .jtabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } .jtabs > * { grid-column: span 2; justify-content: center; } .jtabs > :nth-child(n + 4) { grid-column: span 3; }   /* three, then two */
-  .jtabs > * { flex-wrap: wrap; row-gap: 2px; }                                           /* a count goes under its word when a third of the row is too narrow for both (Windows' wider glyphs) */
+  .jtabs > * { flex-wrap: wrap; row-gap: 2px; align-content: center; }                                           /* a count goes under its word when a third of the row is too narrow for both (Windows' wider glyphs) */
   .fit-tools .seg, .facts-tools .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }   /* two by two */
   .doctools .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }   /* the documents, then the views, each across */
   .viewhead .seg.modes { flex: 1 1 100%; }                                            /* list, board, timeline across */

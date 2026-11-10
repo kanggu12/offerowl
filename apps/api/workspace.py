@@ -127,9 +127,12 @@ class Workspace:
         return self.root / "jobs" / job_id  # inside jobs/
 
     def sweep(self) -> None:
-        """Finish the deletions that could not finish: everything under .gone/ goes. A file someone still holds open (Windows)
-        stays for now and is tried again at the next start or the next deletion."""
+        """Finish the deletions that could not finish: everything under .gone/ goes, and so do the undo steps a deletion could
+        not rewrite (stuck.txt). A file someone still holds open (Windows) stays for now and is tried again at the next start or
+        the next deletion."""
         shutil.rmtree(self.path(".gone"), ignore_errors=True)  # never follows a link: a link in its place is left alone
+        with self.lock:  # no change adds or uses a step meanwhile
+            self._sweep_stuck()
 
     def sweep_writes(self) -> int:
         """Delete the temporary files writes left behind when they were stopped half way (tmp_name's names), once they are an
@@ -282,9 +285,38 @@ class Workspace:
                         except OSError:  # it cannot be written: it goes instead, with the thing it held
                             self._drop(f, stuck)
                 later.update(files)  # for the step before this one, these are the texts after it
-            if stuck:  # a step that could be neither rewritten nor deleted still holds what was deleted
+            if stuck:  # a step that could be neither rewritten nor deleted still holds what was deleted: named, so it goes later
+                self._remember_stuck(stuck)
                 raise ValueError("delete_failed")
             return len(changed)
+
+    STUCK = "stuck.txt"  # in .history: the undo steps a deletion for good could not rewrite or delete (never a step: not *.json)
+
+    def _remember_stuck(self, names: list) -> None:
+        """Name undo steps that still hold something deleted for good, so sweep() deletes them at the next start or deletion."""
+        f = self.path(".history", self.STUCK)
+        try:
+            old = f.read_text(encoding="utf-8").split() if f.is_file() else []  # named before
+            write_text(f, "\n".join(sorted(set(old) | set(names))) + "\n")
+        except OSError:  # the folder itself refuses: nothing more can be done now
+            pass
+
+    def _sweep_stuck(self) -> None:
+        """Delete the undo steps a deletion for good could not (stuck.txt), as far as the system lets go of them now."""
+        f = self.path(".history", self.STUCK)
+        if not f.is_file():
+            return
+        left = []  # those still held
+        for name in f.read_text(encoding="utf-8").split():
+            if re.fullmatch(r"\d{6}\.json", name):  # a step's own name: nothing else is ever deleted from here
+                self._drop(self.path(".history", name), left)
+        try:
+            if left:
+                write_text(f, "\n".join(left) + "\n")
+            else:
+                f.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     @staticmethod
     def _drop(f: Path, stuck: list) -> None:

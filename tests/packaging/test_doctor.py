@@ -475,10 +475,13 @@ class VersionTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k != "OFFEROWL_VERSION"}
         with mock.patch.dict(os.environ, {**env, "OFFEROWL_VERSION": "9.9.9"}, clear=True):
             self.assertEqual(doctor.version(), "9.9.9")  # the app image
+        written = re.search(r'__version__\s*=\s*"([^"]+)"', (ROOT / "deploy" / "python" / "offerowl" / "__init__.py").read_text(encoding="utf-8")).group(1)
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(importlib.metadata, "version", return_value="0.0.1"):
+            self.assertEqual(doctor.version(), written)  # a checkout says the version its one line writes: a build's old egg-info beside it never wins
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(importlib.metadata, "version", return_value="1.2.3"):
-            self.assertEqual(doctor.version(), "1.2.3")  # installed with pip
+            self.assertEqual(doctor.version(places=()), "1.2.3")  # installed with pip, where only the metadata says it
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(importlib.metadata, "version", side_effect=importlib.metadata.PackageNotFoundError):
-            self.assertEqual(doctor.version(), "checkout")  # run from a folder
+            self.assertEqual(doctor.version(places=()), "checkout")  # neither: a folder of source files
 
 
 class CommandTest(unittest.TestCase):

@@ -218,7 +218,7 @@ function viewLibrary(host) {
         h("select", { "aria-label": t("Whose"), "data-key": "lib-owner", onchange: (e) => setUI("libOwner", e.target.value) },
           h("option", { value: "", selected: !owner || null, text: t("Every owner") }),
           owners.map(([k, w]) => h("option", { value: k, selected: owner === k || null, text: w })))),
-      h("label", { class: "field lib-q ai-in" }, h("span", { class: "sr", text: t("Find a file") }), icon("search"),
+      h("label", { class: "field lib-q" }, h("span", { class: "sr", text: t("Find a file") }), icon("search"),
         h("input", { type: "search", "data-key": "lib-q", placeholder: trash ? t("Find what you removed by its name") : t("Find a file by its name or whose it is"), value: UI.libQuery || "",
           oninput: debounce((e) => setUI("libQuery", e.target.value), 180) }))),
     trash ? viewTrash(trashDoc(), q, setUI) : h("div", { class: "lib-table", role: "table", "aria-label": t("Library") },

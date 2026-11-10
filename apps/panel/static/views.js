@@ -171,7 +171,7 @@ function materialState(m) {                                                     
     needs_agent: t("Needs the agent to read"), stopped: t("Stopped part way"), error: t("Not an Offerowl profile") }[m.state] || "";
 }
 function dropZone(reading, lead = true) {                                           // the place to drop files (lead: its key is the view's main one)
-  const z = h("div", { class: "drop", role: "group", "aria-label": t("Add files") },
+  const z = h("div", { class: "drop ai", role: "group", "aria-label": t("Add files") },   // the files the agent reads: the rainbow rim
     h("strong", { text: reading ? t("Reading your files…") : t("Drop your old resume, portfolio or notes here") }),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
       h("button", { class: "btn" + (lead ? " primary" : ""), disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
@@ -271,8 +271,8 @@ function keepListPlace(list, open) {                                            
   });
 }
 const WHERE = { skills: "Skills", summary: "Overview", strengths: "Strengths", education: "Education", lists: "Lists" };  // the profile's parts a fit line may cite
-const RESULT = { offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn" };   // how an application ended, once it reached its result
-const RESULT_CLS = { offer: "ok", rejected: "off", withdrawn: "off" };            // its lamp: an offer lights green, the other two ended
+const RESULT = { offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn", closed: "Closed" };   // how an application ended, once it reached its result: every word its badge can say
+const RESULT_CLS = { offer: "ok", rejected: "off", withdrawn: "off", closed: "off" };   // its lamp: an offer lights green, the others ended
 // A stage has no colour of its own: the colours say where words go and how a check came out. Its lamp is unlit before the
 // application is sent, lit while it is on its way, and at the result the result's own (a result in the person's words ended it)
 function stageCls(stage, result) {
@@ -285,20 +285,21 @@ function resultDay(j) {                                                         
   return m && isoDay(m[1]) === m[1] && m[1] !== (j.dates || {}).result ? m[1] : "";
 }
 function resultOn(j, k) {                                                           // the result key that stands for how it ended: chosen, or read from the person's words
-  if (j.result === k) return true;                                                  // (the badge reads them the same way); a closing that is no withdrawal presses none
+  if (j.result === k) return true;                                                  // (the badge reads them the same way)
   const own = ownResult(j);
-  return !!own && { rejected: "rejected", offer: "offer" }[resultKind(own)] === k;
+  return !!own && resultKind(own) === k;                                            // words that read as one of the keys press it
 }
 function resultKind(words) {                                                       // how an application ended, read from the person's words as the Insights read them (apps/api/insights.py)
   const w = String(words || "");
   if (/탈락|불합격|미합격|불합|합격\s*(?:하지\s*)?(?:못|안\s*됨|아님)|오퍼\s*(?:없|무산|취소)|reject|declin|not selected|no offer|not (?:moving|proceed)|hired (?:someone|another)/i.test(w)) return "rejected";
-  if (/종료|정리|마감|철회|취소|포기|withdr|closed|ended|cancel/i.test(w)) return "closed";
+  if (/철회|포기|withdr/i.test(w)) return "withdrawn";                              // the person stepped back (Insights counts it with the closed ones)
+  if (/종료|정리|마감|취소|closed|ended|cancel/i.test(w)) return "closed";             // the opening ended with no decision
   if (/합격|오퍼|입사|offer|accepted|hired/i.test(w)) return "offer";
   return "none";                                                                    // ended with no words for how
 }
 function stageWords(j) {                                                            // where it stands, in one word the same on every screen
   if (j.stage === "result" && RESULT[j.result]) return t(RESULT[j.result]);         // one of the three
-  if (j.stage === "result") return t({ rejected: "Rejected", closed: "Closed", offer: "Offer", none: "Ended" }[resultKind(ownResult(j))]);   // the person's own words stay on the hover
+  if (j.stage === "result") return t({ rejected: "Rejected", withdrawn: "Withdrawn", closed: "Closed", offer: "Offer", none: "Ended" }[resultKind(ownResult(j))]);   // the person's own words stay on the hover
   return t(STAGE[j.stage] || "Preparing");
 }
 function stagePill(j) {                                                            // where it stands: the stage's dot and its word (an offer in green), all of the person's words on hover

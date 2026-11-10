@@ -83,6 +83,9 @@ def run(cmd: list, **kw) -> subprocess.CompletedProcess:
     """Run a command and keep its output as text; a hung command fails the test after two minutes"""
     kw.setdefault("capture_output", True)
     kw.setdefault("text", True)
+    if kw.get("text"):  # Offerowl's commands print UTF-8 on every system: read it so, not in the system's code page (Windows: cp1252)
+        kw.setdefault("encoding", "utf-8")
+        kw.setdefault("errors", "replace")
     kw.setdefault("timeout", 120)
     kw.setdefault("env", clean_env())
     return subprocess.run(cmd, **kw)

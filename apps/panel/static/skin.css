@@ -355,6 +355,7 @@ html[data-motion="off"] .combo-list { animation: none; }
 }
 @media (max-width: 640px) { .doctools .seg button svg { display: none; } }   /* a phone's third of a row holds the document's name whole, not its icon */
 @media (max-width: 640px) { .jtabs [role="tab"] svg { display: none; } }   /* a phone's third of a row holds the tab's word whole, its count beside or under it (app.css) */
+@media (max-width: 640px) { .jtabs [role="tab"] { padding-inline: 6px; column-gap: 4px; } }   /* and the count beside it even in Edge's wider glyphs on Windows (measured: 2 px short at 390), where under it the two lines sat 1.4 px low */
 
 /* ================================================================ the evidence's way (Make): four steps in the sunken panel, each its count and what it is made of.
    The facts are the evidence, in the owl's amber; a sentence with evidence carries that amber on; what has none is red */
@@ -454,22 +455,23 @@ input, textarea { caret-color: var(--eye-mark); }
 html[data-motion="off"][data-working="on"] .brand::before, html[data-motion="off"][data-working="on"] .brand::after { animation: none; opacity: .9; box-shadow: 0 0 7px 2px rgba(242, 199, 68, .5); }
 .lit.busy::before { background: var(--eye-mark); box-shadow: 0 0 6px color-mix(in srgb, var(--eye) 60%, transparent); }   /* working: the lamp's own colour */
 
-/* ================================================================ inputs: a rainbow rim for what the AI reads, and on every field in use
-   A field the AI reads (the composer on Make, a pasted posting, a form's questions, an answer, a sentence's new words)
-   carries the rainbow at rest, as an AI's input is drawn now; every other field shows it while it is in use. The
-   rim is the field's own border: a transparent border over two backgrounds, the field's fill inside and the rainbow
-   under the rim; in use its light runs slowly along it. */
-.sendbox, textarea:is([data-key="j-posting"], [data-key="qa-new"], [data-key^="qa-"], [data-key="sentence-edit"]) {
-  border: 1.5px solid transparent !important; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--rainbow) border-box !important;
+/* ================================================================ the rainbow rim: what goes to the AI agent, and nothing else
+   The rim marks only the places that hand something to the agent (the bar where the person writes to the agent, and
+   the places that take the files it reads): the command bar's key and its box (below), and on Make and the profile the
+   drop zones and the box for paths (class "ai"). Every other field keeps its plain rim and, in use, the panel's focus
+   colour. The rim is the box's own border: a transparent border over two backgrounds, its fill inside and the rainbow under
+   the rim; while a file is held over it, or the box is in use, the light runs slowly along it. */
+.sendbox.ai, .drop.ai { border: 1.5px solid transparent !important; background: linear-gradient(var(--ai-fill, var(--surface)), var(--ai-fill, var(--surface))) padding-box, var(--rainbow) border-box !important;
   background-size: 100% 100%, 200% 100% !important; }
-.input:focus, .field :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea):focus, .sendbox:focus-within, .lib-q:focus-within, .combo-btn[aria-expanded="true"], .combo-btn:focus-visible,
-textarea:is([data-key="j-posting"], [data-key="qa-new"], [data-key^="qa-"], [data-key="sentence-edit"]):focus {
-  outline: none; border-color: transparent !important; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--rainbow) border-box !important;
-  background-size: 100% 100%, 200% 100% !important; box-shadow: var(--rainbow-glow) !important; animation: rainbow-run 7s linear infinite; }
+.drop.ai { --ai-fill: var(--surface-2); }                                             /* a drop zone's own well */
+.drop.ai.over { --ai-fill: color-mix(in srgb, var(--blue) 6%, var(--surface)); }       /* a file held over it */
+.sendbox.ai:focus-within, .drop.ai.over { box-shadow: var(--rainbow-glow) !important; animation: rainbow-run 7s linear infinite; }
 @keyframes rainbow-run { to { background-position: 0 0, 200% 0; } }
-html[data-motion="off"] :is(.input, .field input, .field textarea, .sendbox, .lib-q, .combo-btn, textarea) { animation: none !important; }
+.input:focus, .field :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus, .sendbox:not(.ai):focus-within, .lib-q:focus-within,
+.combo-btn[aria-expanded="true"], .combo-btn:focus-visible {                          /* any other field in use: the panel's focus colour, still */
+  outline: none; border-color: var(--focus) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent) !important; }
+html[data-motion="off"] :is(.sendbox, .drop, .ask-fab, .ask-input textarea) { animation: none !important; }
 .sendbox textarea, .lib-q input { background: transparent !important; border: 0 !important; box-shadow: none !important; }
-
 /* ================================================================ Insights (insights.js): the person's whole search on one screen */
 .ins { display: grid; gap: 10px; min-width: 0; }
 .ins-tile, .ins-kpi, .lib-top { background: var(--card-glass); border: 1px solid var(--card-rim); border-radius: 2px; box-shadow: var(--card-lit), var(--card-shadow);
@@ -1152,6 +1154,82 @@ body:has(#setup:not([hidden])) #askbar { display: none; }                       
 .trash-line { align-self: center; color: var(--ink-3); }                               /* where things were removed: how many wait in the Trash, a key away */
 .trash-line svg { width: 14px; height: 14px; }
 @media (max-width: 720px) { .lib-groups .lib-trash { grid-column: 1 / -1; } }         /* a phone: the Trash on a row of its own under the kinds */
+
+/* ================================================================ keys, lit by the desk's lamp
+   A key is a small square of paper on the desk under the same lamp as the cards: lit along its top edge, a soft shadow down
+   and to the right, pressed into the desk while it is held. Its colour says what it does, in the panel's meaning colours
+   only: the view's one main key filled with the owl's blue; a key whose work goes to the agent orange, one that turns a
+   thing on or keeps it green, a move on the board its stage's colour, each a pale fill of its colour with a rim and a
+   shadow of the same; one that takes a thing away red words with no face. Every other key is the paper itself (in the
+   dark, a lifted grey). Square, as every box of the panel; no padding or line changes here (the block below sets those). */
+:root, :root[data-theme="light"] {
+  --key-face: linear-gradient(180deg, #ffffff, #f5f5f3) #f9f9f7;                     /* paper lit from above; the colour under it is what text is read on */
+  --key-face-hi: linear-gradient(180deg, #ffffff, #efefec) #f6f6f4;                  /* under the pointer: the lamp a little nearer */
+  --key-held: #ebebe8;                                                               /* pressed into the desk */
+  --key-edge: rgba(29, 28, 29, .16); --key-edge-hi: rgba(29, 28, 29, .28);           /* its rim, and under the pointer */
+  --key-lift: inset 0 1px 0 rgba(255, 255, 255, .95), 0 1px 1px rgba(29, 28, 29, .05), 1px 2px 4px -1px rgba(54, 36, 12, .2);   /* lit top, shadow down-right */
+  --key-lift-hi: inset 0 1px 0 #ffffff, 0 1px 2px rgba(29, 28, 29, .07), 2px 4px 9px -3px rgba(54, 36, 12, .28);
+  --key-sunk: inset 1px 1px 3px rgba(29, 28, 29, .2), inset -1px -1px 0 rgba(255, 255, 255, .8);   /* held: the light falls into it */
+  --key-tint-lit: inset 0 1px 0 rgba(255, 255, 255, .75);                            /* the lit top of a coloured key */
+  --key-groove: inset 1px 1px 2px rgba(29, 28, 29, .1), inset -1px -1px 0 rgba(255, 255, 255, .75);   /* a choice's track, cut into the desk */
+}
+:root[data-theme="dark"] {
+  --key-face: linear-gradient(180deg, #2d2e33, #242529) #28292d;
+  --key-face-hi: linear-gradient(180deg, #34353b, #2a2b30) #2f3035;
+  --key-held: #1b1c1f;
+  --key-edge: rgba(255, 255, 255, .11); --key-edge-hi: rgba(255, 255, 255, .2);
+  --key-lift: inset 0 1px 0 rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .45), 1px 2px 5px -1px rgba(0, 0, 0, .6);
+  --key-lift-hi: inset 0 1px 0 rgba(255, 255, 255, .11), 0 1px 2px rgba(0, 0, 0, .5), 2px 4px 10px -3px rgba(0, 0, 0, .7);
+  --key-sunk: inset 1px 1px 3px rgba(0, 0, 0, .7), inset -1px -1px 0 rgba(255, 255, 255, .05);
+  --key-tint-lit: inset 0 1px 0 rgba(255, 255, 255, .07);
+  --key-groove: inset 1px 1px 3px rgba(0, 0, 0, .55), inset -1px -1px 0 rgba(255, 255, 255, .04);
+}
+.btn, .btn.icon, .iconbtn, .btn.small, .btn.sm { background: var(--key-face); border-color: var(--key-edge); box-shadow: var(--key-lift);   /* the paper key */
+  transition: background-color .15s, border-color .15s, box-shadow .15s, color .15s; }
+:root .btn:hover:not(:disabled), :root .iconbtn:hover:not(:disabled) { background: var(--key-face-hi); border-color: var(--key-edge-hi); box-shadow: var(--key-lift-hi); }
+.btn:active:not(:disabled), .btn[aria-pressed="true"] { background: var(--key-held); border-color: var(--key-edge); box-shadow: var(--key-sunk); }   /* held, or a toggle that is on */
+.btn:disabled { box-shadow: none; }                                                    /* not a key to press now: flat, as well as faint */
+/* text keys: words only, a tint under the pointer */
+.btn:is(.quiet, .ghost, .danger), .btn.small:is(.quiet, .ghost, .danger), .btn.sm:is(.quiet, .ghost, .danger) { background: transparent; border-color: transparent; box-shadow: none; }
+:root .btn:is(.quiet, .ghost):hover:not(:disabled) { background: var(--hover); border-color: transparent; box-shadow: none; }
+:root .btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--red) var(--soft), var(--surface)); border-color: color-mix(in srgb, var(--red) 25%, transparent); box-shadow: none; }
+/* the main key: the owl's blue, filled, its top lit */
+.btn.primary, .btn.small.primary, .btn.sm.primary, a.btn.primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 84%, #ffffff), var(--primary)) var(--primary);   /* its colour under the gradient: what its words are read on */
+  border-color: color-mix(in srgb, var(--primary) 80%, #000000); color: var(--primary-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 1px 2px rgba(15, 25, 45, .18), 1px 3px 8px -2px color-mix(in srgb, var(--primary) 60%, transparent); }
+:root .btn.primary:hover:not(:disabled), :root .btn.small.primary:hover:not(:disabled), :root .btn.sm.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 74%, #ffffff), color-mix(in srgb, var(--primary) 92%, #ffffff)) var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 80%, #000000); opacity: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 1px 2px rgba(15, 25, 45, .2), 2px 5px 12px -3px color-mix(in srgb, var(--primary) 65%, transparent); }
+.btn.primary:active:not(:disabled) { background: var(--primary); box-shadow: inset 1px 1px 3px rgba(0, 0, 0, .35); }
+/* a key with a meaning colour: a pale fill of it, its rim and its shadow of the same */
+.btn.agent { --kc: var(--orange); } .btn.go { --kc: var(--green); } .btn.move { --kc: var(--mv); }
+.btn:is(.agent, .go, .move), .btn.small:is(.agent, .go, .move), .btn.sm:is(.agent, .go, .move), :root[data-theme="light"] .btn:is(.small, .sm).go {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--kc) 6%, var(--surface)), color-mix(in srgb, var(--kc) 13%, var(--surface))) color-mix(in srgb, var(--kc) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--kc) 38%, transparent); color: var(--kc);
+  box-shadow: var(--key-tint-lit), 0 1px 1px rgba(29, 28, 29, .05), 1px 2px 5px -1px color-mix(in srgb, var(--kc) 34%, transparent); }
+:root .btn:is(.agent, .go, .move):hover:not(:disabled) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--kc) 10%, var(--surface)), color-mix(in srgb, var(--kc) 18%, var(--surface))) color-mix(in srgb, var(--kc) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--kc) 52%, transparent);
+  box-shadow: var(--key-tint-lit), 0 1px 2px rgba(29, 28, 29, .07), 2px 4px 10px -3px color-mix(in srgb, var(--kc) 44%, transparent); }
+.btn:is(.agent, .go, .move):active:not(:disabled), .btn.go[aria-pressed="true"] { background: color-mix(in srgb, var(--kc) 20%, var(--surface)); box-shadow: inset 1px 1px 3px color-mix(in srgb, var(--kc) 30%, rgba(0, 0, 0, .2)); }
+:root[data-theme] .btn.go[aria-pressed="false"], .btn.go[aria-pressed="false"] { background: var(--key-face); border-color: var(--key-edge); color: var(--ink-2); box-shadow: var(--key-lift); }   /* a toggle not on yet is a plain key */
+.btn.danger-solid { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 1px 3px 8px -2px color-mix(in srgb, var(--red) 55%, transparent); }   /* deleting for good: the one solid red */
+/* a choice of a few: a track cut into the desk, the choice made standing in it */
+.seg { box-shadow: var(--key-groove); }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"], :root[data-theme="dark"] .seg button[aria-pressed="true"], :root[data-theme="dark"] .seg button[aria-selected="true"] {
+  background: var(--key-face); box-shadow: var(--key-lift); color: var(--ink); }
+/* the view in use on the bar: pressed into it */
+.views button[aria-current="page"] { background: var(--key-held); box-shadow: var(--key-sunk); }
+/* in the dark a shadow is darkness, never a glow of the key's own colour */
+:root[data-theme="dark"] .btn.primary, :root[data-theme="dark"] .btn.small.primary, :root[data-theme="dark"] .btn.sm.primary {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1px 2px rgba(0, 0, 0, .5), 1px 3px 8px -2px rgba(0, 0, 0, .65); }
+:root[data-theme="dark"] .btn.primary:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 1px 2px rgba(0, 0, 0, .5), 2px 5px 12px -3px rgba(0, 0, 0, .75); }
+:root[data-theme="dark"] .btn:is(.agent, .go, .move) { box-shadow: var(--key-tint-lit), 0 1px 2px rgba(0, 0, 0, .45), 1px 2px 5px -1px rgba(0, 0, 0, .55); }
+:root[data-theme="dark"] .btn:is(.agent, .go, .move):hover:not(:disabled) { box-shadow: var(--key-tint-lit), 0 1px 2px rgba(0, 0, 0, .5), 2px 4px 10px -3px rgba(0, 0, 0, .65); }
+/* a key that cannot be pressed now stands flat, whatever its colour */
+.btn:disabled, .btn.primary:disabled, .btn:is(.agent, .go, .move):disabled, .btn.danger-solid:disabled { box-shadow: none; }
 
 /* ================================================================ the words of a key in its middle, the same in every browser
    A key's words sat up to a pixel apart from one browser to the next, and a pixel low in all of them. Two things place them:

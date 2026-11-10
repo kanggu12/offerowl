@@ -351,7 +351,9 @@ $("blindpick").addEventListener("change", async (e) => {                        
 $("folderpick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // a picked folder, every file in it
 window.addEventListener("resize", debounce(redrawAll, 200));                       // the pages are laid out for the new width
 PHONE.addEventListener?.("change", () => { $("canvas")._key = null; render(); });  // the phone layout turned on or off
-window.addEventListener("scroll", () => $("top").classList.toggle("under", window.scrollY > 4), { passive: true });   // the bar takes its glass once the page slides under it
+const underBar = () => $("top").classList.toggle("under", window.scrollY > 4);    // the bar takes its glass once the page slides under it
+window.addEventListener("scroll", underBar, { passive: true });                    // as the page scrolls,
+window.addEventListener("resize", underBar);                                       // and when a new window size moves the page without a scroll event (WebKit, measured)
 let barFrame = 0;                                                                   // one arranging per frame, however many changes asked for it
 if (window.ResizeObserver) new ResizeObserver(() => {                              // what sits under the bar starts below it, however many rows the bar takes
   if (barFrame) return;                                                             // already asked for this frame

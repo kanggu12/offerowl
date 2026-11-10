@@ -360,10 +360,23 @@ def interview_port() -> int:  # the port the interview view will use
     return port_from("OFFEROWL_INTERVIEW_PORT", INTERVIEW_PORT)
 
 
-def version() -> str:  # shown in the head line
-    """The version: the app image sets OFFEROWL_VERSION, an installed package has metadata, and a folder is a 'checkout'"""
+def version(places=None) -> str:  # shown in the head line
+    """The version: the app image sets OFFEROWL_VERSION; a checkout and an installed package carry the one line that writes it
+    (deploy/python/offerowl/__init__.py, which is the package's own __init__.py once installed), as the panel and the MCP server
+    read it; package metadata only when neither is there. A build's leftover offerowl.egg-info beside a checkout names an older
+    version, so it is never read first."""
     if os.environ.get("OFFEROWL_VERSION"):  # the image carries no package metadata, so it says which release it is
         return os.environ["OFFEROWL_VERSION"]
+    here = Path(__file__).resolve()  # src/doctor.py, or offerowl/engine/src/doctor.py once installed
+    if places is None:  # a checkout, then the package (a test names its own)
+        places = (here.parents[1] / "deploy" / "python" / "offerowl" / "__init__.py", here.parents[2] / "__init__.py")
+    for f in places:
+        try:
+            m = re.search(r'__version__\s*=\s*"([^"]+)"', f.read_text(encoding="utf-8"))  # the version line
+        except OSError:  # not there in this layout
+            continue
+        if m:
+            return m.group(1)  # e.g. 0.4.0
     try:  # the metadata exists only for an installed package
         from importlib.metadata import PackageNotFoundError, version as installed  # standard library
         try:  # a checkout has no metadata
@@ -793,6 +806,9 @@ def render(results: list[Check]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # Korean words through a Windows console, a pipe or a file in cp1252: UTF-8 whatever the code page
+        if hasattr(stream, "reconfigure"):  # a text stream of this Python, not a test's replacement
+            stream.reconfigure(encoding="utf-8", errors="replace")
     choices = ", ".join(CHECKS)  # for the help and the error
     ap = argparse.ArgumentParser(prog="offerowl doctor", description=t("usage_desc"))
     ap.add_argument("--json", action="store_true", help=t("usage_json"))

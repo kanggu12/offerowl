@@ -968,7 +968,7 @@ class DesktopDataFolderTests(unittest.TestCase):
         spec.loader.exec_module(app)  # loaded
         with mock.patch.dict(os.environ, {"OFFEROWL_DATA_DIR": "some/relative/folder"}):  # as a person might set it
             data = app.data_dir()  # the app's own reading
-            env = app.server_env(os.environ, data, 8797)  # what the server is given
+            env = app.server_env({k: v for k, v in os.environ.items() if k != "OFFEROWL_LLM_LOG"}, data, 8797)  # what the server is given (a test run's own call log left out)
         self.assertTrue(pathlib.Path(env["OFFEROWL_DATA_DIR"]).is_absolute())  # never relative to the server's working folder
         self.assertEqual(str(data), env["OFFEROWL_DATA_DIR"])  # the same folder the app's logs use
         self.assertEqual(str(data / "logs" / "calls.jsonl"), env["OFFEROWL_LLM_LOG"])  # the agent's call log with them, kept across starts
