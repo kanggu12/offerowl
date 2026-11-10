@@ -116,9 +116,9 @@ class AgreementTest(unittest.TestCase):
             for name in group.split(","):
                 self.assertIn(name, doctor.CHECKS, name)
 
-    def test_the_doctor_checks_the_ports_the_guide_names(self):
-        self.assertIn("8796", section(SECTIONS["doctor"]))
-        self.assertEqual(doctor.INTERVIEW_PORT, 8796)
+    def test_the_doctor_checks_the_port_the_guide_names(self):
+        self.assertIn("8797", section(SECTIONS["doctor"]))
+        self.assertNotIn("8796", section(SECTIONS["doctor"]))  # the interview kit is served by the panel, on its port
         self.assertEqual(doctor.PANEL_PORT, 8797)
 
     def test_the_data_folders_are_the_ones_of_docs_app(self):

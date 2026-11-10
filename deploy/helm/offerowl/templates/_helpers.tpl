@@ -78,17 +78,13 @@ Settings that cannot work, refused before anything is rendered, with the sentenc
 {{- fail "ai.existingSecret needs ai.secretKey, the name of the key inside that Secret" -}}
 {{- end -}}
 {{- $panel := int .Values.service.panelPort -}}
-{{- $interview := int .Values.service.interviewPort -}}
-{{- if or (lt $panel 1024) (gt $panel 65535) (lt $interview 1024) (gt $interview 65535) -}}
-{{- fail "service.panelPort and service.interviewPort must be between 1024 and 65535: the pod does not run as root, so it cannot listen on a lower port" -}}
-{{- end -}}
-{{- if eq $panel $interview -}}
-{{- fail "service.panelPort and service.interviewPort must differ" -}}
+{{- if or (lt $panel 1024) (gt $panel 65535) -}}
+{{- fail "service.panelPort must be between 1024 and 65535: the pod does not run as root, so it cannot listen on a lower port" -}}
 {{- end -}}
 {{- if and .Values.ingress.enabled (not .Values.ingress.hosts) -}}
 {{- fail "ingress.enabled needs at least one entry in ingress.hosts" -}}
 {{- end -}}
-{{- $reserved := list "OFFEROWL_PANEL_PORT" "OFFEROWL_INTERVIEW_PORT" "OFFEROWL_DATA_DIR" "OFFEROWL_LLM" "OFFEROWL_LLM_URL" "OFFEROWL_LLM_MODEL" "OFFEROWL_LLM_KEY" "OFFEROWL_ALLOWED_HOSTS" "OFFEROWL_INTERVIEW_HOST" "OFFEROWL_DESKTOP" "OFFEROWL_LANG" "HOME" "TZ" -}}
+{{- $reserved := list "OFFEROWL_PANEL_PORT" "OFFEROWL_DATA_DIR" "OFFEROWL_LLM" "OFFEROWL_LLM_URL" "OFFEROWL_LLM_MODEL" "OFFEROWL_LLM_KEY" "OFFEROWL_ALLOWED_HOSTS" "OFFEROWL_DESKTOP" "OFFEROWL_LANG" "HOME" "TZ" -}}
 {{- range $var := .Values.extraEnv -}}
 {{- if has (toString $var.name) $reserved -}}
 {{- fail (printf "extraEnv may not set %s: the chart sets it (values.yaml says from which value)" $var.name) -}}

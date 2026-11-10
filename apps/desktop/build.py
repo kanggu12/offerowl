@@ -42,6 +42,7 @@ SEP = os.pathsep  # --add-data takes "source<sep>destination"
 DATA = [
     ("apps/panel", "apps/panel"),  # the panel's server modules and its page (imported from here at run time)
     ("apps/api", "apps/api"),  # the API the panel is built on
+    ("apps/mcp", "apps/mcp"),  # the agent's tools: the command bar starts apps/mcp/__main__.py with this program as its interpreter
     ("core", "core"),  # the data model: the JSON schemas the API validates with are read from files at run time
     ("src", "src"),  # the engine's modules and scripts
     ("examples", "examples"),  # the example profile
@@ -49,6 +50,7 @@ DATA = [
     ("docs/assets/icon.svg", "docs/assets"),  # the icon and the wordmark the panel serves: the only pictures it reads
     ("docs/assets/logo-light.svg", "docs/assets"),
     ("docs/assets/logo-dark.svg", "docs/assets"),
+    ("deploy/python/offerowl/__init__.py", "deploy/python/offerowl"),  # the one place the version is written: the bar beside the wordmark reads it
     ("LICENSE", "."),  # the license, and the licenses of what the app carries (pystray among them, LGPL)
     ("docs/THIRD_PARTY_NOTICES.md", "docs"),
 ]

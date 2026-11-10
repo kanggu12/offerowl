@@ -14,7 +14,7 @@ import tempfile  # the MCP configuration and Codex's answer file
 import time  # when an ask was made
 from pathlib import Path  # paths
 
-ROOT = Path(__file__).resolve().parents[2]  # the repository: apps.mcp is started from here
+ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle): apps/mcp is started from here
 HISTORY_MAX = 30  # asks kept: enough to scroll back through a day
 TIMEOUT = 900  # seconds an ask may take: making documents runs through several tools
 SYSTEM = ("You are the assistant inside Offerowl, a local tool for resumes, portfolios, cover letters, interview kits and "
@@ -71,9 +71,11 @@ def start(api, text: str) -> bool:
 
 
 def mcp_server(api) -> tuple[str, list[str], dict]:
-    """(command, args, env) that start Offerowl's MCP server for this panel."""
+    """(command, args, env) that start Offerowl's MCP server for this panel. It is started as a file, apps/mcp/__main__.py,
+    which sets up its own package: the desktop app is the interpreter for the scripts it carries (`Offerowl <file>.py`,
+    apps/desktop/app.py run_script) and takes no `-m`, so one command works from a checkout, the package and the app."""
     port = api.port  # the panel or API this ask came through (start() refuses one without a port)
-    return sys.executable, ["-m", "apps.mcp", "--url", f"http://127.0.0.1:{port}"], {"PYTHONPATH": str(ROOT)}
+    return sys.executable, [str(ROOT / "apps" / "mcp" / "__main__.py"), "--url", f"http://127.0.0.1:{port}"], {"PYTHONPATH": str(ROOT)}
 
 
 def claude_command(api, tmp: Path) -> list[str]:

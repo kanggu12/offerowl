@@ -31,9 +31,8 @@ MAX_PHOTO = 10_000_000  # bytes of a resume photo: a phone's full-size picture f
 GZIP_MIN = 1024  # bytes below which compressing costs more than it saves
 GZIP_LEVEL = 6  # zlib's usual trade: a few milliseconds for a 100 KB state, a quarter of its bytes
 log = logging.getLogger("offerowl.api")  # the API's log
-IV_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the interview kit's own server (apps/api/tasks.py), shown inside the panel's interview tab
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; "
-       f"frame-src 'self' http://127.0.0.1:{IV_PORT} http://localhost:{IV_PORT}; "  # the kit's search view and deck, framed in the interview tab; nothing else
+       "frame-src 'self'; "  # the kit's search view and deck, framed in the interview tab from the panel's own /kit/<job>/; nothing else
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")  # nothing loads from elsewhere, nothing frames the page
 
 

@@ -54,8 +54,6 @@ service:
   # The panel's port, on the pod and on the Service. One number for both: the panel answers only requests whose Host
   # header names its own port, so a forward must use the same number on your PC (NOTES.txt).
   panelPort: 8797
-  # The search view, which Interview opens in the panel at http://127.0.0.1:8796. Forward it as well to use it.
-  interviewPort: 8796
 
 # An Ingress for the panel. Off by default: the panel holds your profile and documents and has no login of its own, so
 # an Ingress needs a login in front of it (an authenticating proxy, or your Ingress controller's basic-auth or

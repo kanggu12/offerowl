@@ -69,8 +69,8 @@ class DockerfileTest(unittest.TestCase):
         self.assertTrue(self.values("ENTRYPOINT")[0].startswith('["tini", "--"'))
         self.assertEqual(self.values("CMD"), ['["panel"]'])
 
-    def test_it_exposes_the_panel_and_the_interview_view(self):
-        self.assertEqual(self.values("EXPOSE"), ["8797 8796"])
+    def test_it_exposes_the_panel_only(self):
+        self.assertEqual(self.values("EXPOSE"), ["8797"])  # the interview kit is served by the panel, at /kit/<job>/
 
     def test_the_engine_finds_the_marker_of_the_render_container(self):
         self.assertIn("touch /.dockerenv", " ".join(run_blocks(DOCKERFILE)))
@@ -78,7 +78,7 @@ class DockerfileTest(unittest.TestCase):
 
     def test_the_settings_the_container_needs_are_set(self):
         env = " ".join(self.values("ENV"))
-        for setting in ("HOME=/tmp", "OFFEROWL_DATA_DIR=/data", "OFFEROWL_PANEL_PORT=8797", "OFFEROWL_INTERVIEW_PORT=8796", "OFFEROWL_INTERVIEW_HOST=0.0.0.0",
+        for setting in ("HOME=/tmp", "OFFEROWL_DATA_DIR=/data", "OFFEROWL_PANEL_PORT=8797",
                         "OFFEROWL_DESKTOP=/data/export", "PYTHONDONTWRITEBYTECODE=1"):
             self.assertIn(setting, env)
 
@@ -107,19 +107,18 @@ class ComposeTest(unittest.TestCase):
     def test_the_project_is_named_for_the_app(self):
         self.assertEqual(self.compose["name"], "offerowl-app")  # its containers, network and volumes are named after it
 
-    def test_both_ports_are_opened_on_the_loopback_only_with_one_number_on_both_sides(self):
-        self.assertEqual(len(self.app["ports"]), 2)
+    def test_the_panels_port_is_opened_on_the_loopback_only_with_one_number_on_both_sides(self):
+        self.assertEqual(len(self.app["ports"]), 1)  # the panel's: it serves the interview kit too, at /kit/<job>/
         for port in self.app["ports"]:
             self.assertTrue(str(port).startswith("127.0.0.1:"), port)
-            # the panel and the interview view answer only requests whose Host header names their own port, so the
-            # published port is the container's: the same variable and default on both sides
+            # the panel answers only requests whose Host header names its own port, so the published port is the
+            # container's: the same variable and default on both sides
             match = re.fullmatch(r"127\.0\.0\.1:(\$\{(\w+):-(\d+)\}):(\$\{\w+:-\d+\})", port)
             self.assertTrue(match, port)
             self.assertEqual(match.group(1), match.group(4))
         variables = {re.search(r"\$\{(\w+):-(\d+)\}", p).groups() for p in self.app["ports"]}
-        self.assertEqual(variables, {("OFFEROWL_PANEL_PORT", "8797"), ("OFFEROWL_INTERVIEW_PORT", "8796")})
+        self.assertEqual(variables, {("OFFEROWL_PANEL_PORT", "8797")})  # the panel's port only: it serves the interview kit too
         self.assertIn("OFFEROWL_PANEL_PORT=${OFFEROWL_PANEL_PORT:-8797}", self.app["environment"])
-        self.assertIn("OFFEROWL_INTERVIEW_PORT=${OFFEROWL_INTERVIEW_PORT:-8796}", self.app["environment"])
 
     def test_it_is_hardened(self):
         self.assertIs(self.app["read_only"], True)
@@ -158,7 +157,7 @@ class ComposeTest(unittest.TestCase):
         service = json.loads(r.stdout)["services"]["app"]
         self.assertEqual(service["read_only"], True)
         self.assertEqual(service["user"], "10001:10001")
-        self.assertEqual(sorted(p["published"] for p in service["ports"]), ["18797", "8796"])
+        self.assertEqual(sorted(p["published"] for p in service["ports"]), ["18797"])
         self.assertEqual({p["host_ip"] for p in service["ports"]}, {"127.0.0.1"})
         self.assertEqual(service["image"], "offerowl-app:local")
         published = run([docker, "compose", "-f", str(COMPOSE), "config", "--format", "json"],

@@ -27,6 +27,11 @@ import json  # prompts and answers
 import re  # reading the prompts
 import sys  # the CLI front end
 import threading  # serving from a test
+from pathlib import Path  # where src/ is
+
+_SRC = str(Path(__file__).resolve().parents[2] / "src")  # src/ownport.py, which serve() binds with
+if _SRC not in sys.path:  # run as a program (python3 apps/api/standin.py serve), the package's own start (apps/api/__init__.py) never ran
+    sys.path.insert(0, _SRC)  # so src/ is found as it is for an import
 
 ACCOUNT = {"loggedIn": True, "authMethod": "claude.ai", "apiProvider": "firstParty", "email": "gildong@example.com",  # fictional, never a real account
            "subscriptionType": "pro"}  # a fictional account, the shape `claude auth status --json` prints

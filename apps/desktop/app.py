@@ -726,6 +726,36 @@ def smoke() -> int:  # the --smoke role, started by check() with the server's en
     return 1 if failed else 0  # check() reads the lines, build.py the exit code
 
 
+def mcp_check(port: int) -> tuple[list[str], int]:  # run by check() against its own server
+    """The agent's tools, started the way the command bar starts them (apps/api/ask.py mcp_server: this program as the
+    interpreter of apps/mcp/__main__.py, with the requests on its stdin): it must answer initialize and list its tools.
+    (the problems found, [] when there are none; the number of tools it listed)."""
+    import types  # an object with the one attribute mcp_server reads
+    sys.path.insert(0, str(ROOT))  # apps/, from the bundle or the checkout
+    from apps.api import ask  # the command bar's own way of starting it
+    cmd, args, extra = ask.mcp_server(types.SimpleNamespace(port=port))  # pointed at this check's server
+    msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                                            "clientInfo": {"name": "offerowl-check", "version": "0"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},  # no reply
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]  # the tools the agent would get
+    try:  # a server that never answers must fail the check, not hang it
+        done = subprocess.run([cmd, *args], input="\n".join(json.dumps(m) for m in msgs) + "\n", env={**os.environ, **extra},
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)  # stdin closes after the last line: it ends
+    except subprocess.TimeoutExpired:  # no end in two minutes
+        return ["the agent's tools (MCP) did not end in 2 minutes"], 0
+    replies = {}  # each answer by its id
+    for line in done.stdout.splitlines():  # one JSON message per line
+        try:
+            msg = json.loads(line)
+        except ValueError:  # not protocol: the check says what came instead below
+            continue
+        replies[msg.get("id")] = msg
+    tools = (((replies.get(2) or {}).get("result") or {}).get("tools")) or []  # the list the agent would read
+    if not (replies.get(1) or {}).get("result") or not tools:  # no handshake, or no tools
+        return [f"the agent's tools (MCP) did not answer: exit {done.returncode}: " + ((done.stderr or "") + (done.stdout or ""))[-600:]], 0
+    return [], len(tools)  # it answered with its tools
+
+
 def check() -> int:  # run by build.py on the built file
     """Start the server with the stand-in agent on a free port, fetch its health and its page, add a small text file,
     let the stand-in read it through src/ingest.py and src/llm.py, and stop. A copy of the app that carries Node.js
@@ -784,6 +814,14 @@ def check() -> int:  # run by build.py on the built file
                 if not st or st["facts"]["counts"]["found"] < 1:  # ended in error, or the stand-in found nothing
                     # the tasks show what failed
                     problems.append("the stand-in found no fact in the check's file: " + json.dumps((st or {}).get("tasks")))
+                if (st or {}).get("version") in (None, "", "0"):  # the bar beside the wordmark would say v0: the version file is not in the app
+                    problems.append("the panel does not know its version: " + repr((st or {}).get("version")))
+                else:  # said, so a passing check shows what it saw
+                    notes.append("ok the panel's version: " + str(st["version"]))
+                bad, tools = mcp_check(port)  # the command bar's tools
+                problems += bad
+                if not bad:
+                    notes.append(f"ok the agent's tools (MCP): {tools} tools, started as the command bar starts them")
             except Exception as exc:  # a broken API must fail the check, not crash it
                 problems.append(f"the panel's API: {type(exc).__name__}: {exc}")  # names the exception so the cause is visible
         mode = os.environ.get("OFFEROWL_CHECK_DOCUMENTS", "auto").strip().lower()  # auto: when the app carries Node.js; required: always, and a missing browser fails; off: never
@@ -844,6 +882,11 @@ def roles(argv: list[str]) -> int:  # one process plays one of these
                 except OSError:  # the process has no such descriptor
                     stream = None  # the null device below
             setattr(sys, name, stream or open(os.devnull, "w", encoding="utf-8"))  # code that writes to the stream directly would raise without one
+    if script and sys.stdin is None:  # the Windows app has no console: a script reads what its caller pipes in (the agent's MCP server reads its requests there)
+        try:  # the caller's pipe is file descriptor 0 if there is one
+            sys.stdin = open(0, "r", encoding="utf-8", errors="replace", closefd=False)  # not closed with the stream: it is the process's own
+        except OSError:  # no such descriptor: reads end at once
+            sys.stdin = open(os.devnull, "r", encoding="utf-8")
     if script:  # the engine uses this program as its Python
         return run_script(argv)  # the script's own exit code
     # prog names the app in usage and error lines

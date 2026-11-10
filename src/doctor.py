@@ -45,7 +45,6 @@ sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules: llm gives th
 import llm  # noqa: E402  settings, messages and the backend list (needs the line above)
 
 PANEL_PORT = 8797  # the panel (docs/APP.md); OFFEROWL_PANEL_PORT changes it
-INTERVIEW_PORT = 8796  # the interview view an application's Interview tab starts; OFFEROWL_INTERVIEW_PORT changes it
 MIN_PYTHON = (3, 10)  # the oldest Python the code supports (CI tests it)
 MIN_FREE_GB = 1.0  # below this the data folder is nearly full: a build writes some hundred MB
 FONT_FILES = ("Pretendard-Regular.ttf", "Pretendard-SemiBold.ttf", "Pretendard-Bold.ttf")  # fonts/ holds these; the panel serves them
@@ -353,11 +352,6 @@ def port_from(variable: str, default: int) -> int:  # the same variables the pan
 def panel_port() -> int:  # the port the panel will use
     """OFFEROWL_PANEL_PORT, else 8797"""
     return port_from("OFFEROWL_PANEL_PORT", PANEL_PORT)
-
-
-def interview_port() -> int:  # the port the interview view will use
-    """OFFEROWL_INTERVIEW_PORT, else 8796"""
-    return port_from("OFFEROWL_INTERVIEW_PORT", INTERVIEW_PORT)
 
 
 def version(places=None) -> str:  # shown in the head line
@@ -738,7 +732,7 @@ def port_state(port: int) -> str:  # 'free', 'mine' or 'busy'
 
 
 def check_ports() -> Check:
-    states = {p: port_state(p) for p in dict.fromkeys((panel_port(), interview_port()))}  # the panel's port, then the interview view's
+    states = {p: port_state(p) for p in (panel_port(),)}  # the panel's port: it serves the interview kit too, at /kit/<job>/
     busy = [p for p, s in states.items() if s == "busy"]  # taken by something else
     parts = [t("port_" + s, port=p) for p, s in states.items()]  # one phrase per port
     if busy:

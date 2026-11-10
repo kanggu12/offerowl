@@ -407,7 +407,7 @@ class ChecksTest(unittest.TestCase):
         self.assertEqual(doctor.port_state(free), "free")
         self.assertEqual(doctor.port_state(self.listener()), "busy")  # a socket that is not HTTP at all
         self.assertEqual(doctor.port_state(self.listener(Health)), "mine")
-        with mock.patch.object(doctor, "interview_port", return_value=self.listener()), mock.patch.object(doctor, "panel_port", return_value=free):
+        with mock.patch.object(doctor, "panel_port", return_value=self.listener()):  # the panel's port, held by another program
             r = doctor.check_ports()
         self.assertEqual(r.status, "warn")
         self.assertIn("another program", r.detail)
@@ -415,9 +415,9 @@ class ChecksTest(unittest.TestCase):
 
     def test_the_ports_follow_the_settings_the_panel_reads(self):
         with env_with(self.bin):
-            self.assertEqual((doctor.panel_port(), doctor.interview_port()), (8797, 8796))
-        with env_with(self.bin, OFFEROWL_PANEL_PORT="18797", OFFEROWL_INTERVIEW_PORT="18796"):
-            self.assertEqual((doctor.panel_port(), doctor.interview_port()), (18797, 18796))
+            self.assertEqual(doctor.panel_port(), 8797)
+        with env_with(self.bin, OFFEROWL_PANEL_PORT="18797"):
+            self.assertEqual(doctor.panel_port(), 18797)
         with env_with(self.bin, OFFEROWL_PANEL_PORT="not a number"):
             self.assertEqual(doctor.panel_port(), 8797)  # a typo does not stop the doctor
 

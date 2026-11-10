@@ -35,7 +35,6 @@ import pathlib  # paths
 import platform  # the machine a timing was taken on
 import re  # verdict lines and words
 import shutil  # temporary folders
-import socket  # a free port for the panel
 import statistics  # the median of repeated timings
 import subprocess  # the engine's own commands, as a person runs them
 import sys  # the import path and the interpreter
@@ -441,13 +440,6 @@ def part_interview() -> None:
 
 # part: the first run
 
-def free_port() -> int:
-    """A free port, picked by the system, so the measurement never clashes with a panel already running."""
-    with socket.socket() as s:  # bound once to learn a free port
-        s.bind(("127.0.0.1", 0))  # the system picks
-        return s.getsockname()[1]
-
-
 def first_run_once(pw) -> dict:
     """One timed first run in a fresh data folder: the panel opens, the example's file is dropped, and the run makes the
     PDFs and copies them to the Desktop, with no AI. Timed from the page's load to the run's end."""
@@ -456,7 +448,7 @@ def first_run_once(pw) -> dict:
     data.mkdir(parents=True)  # made before the server starts, so the setting below is read
     home.mkdir()  # nothing in it: no agent signs in
     (data / "settings.json").write_text(json.dumps({"backend": "none"}), encoding="utf-8")  # the AI off, as the measured claim says
-    env = {**os.environ, "HOME": str(home), "OFFEROWL_INTERVIEW_PORT": str(free_port()), "PYTHONDONTWRITEBYTECODE": "1",  # the panel's world
+    env = {**os.environ, "HOME": str(home), "PYTHONDONTWRITEBYTECODE": "1",  # the panel's world
            "OFFEROWL_DESKTOP": str(tmp / "Desktop")}  # the run's PDFs land here, never on the person's own Desktop
     for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_LLM"):  # nothing from the caller's shell may turn an agent on
         env.pop(k, None)

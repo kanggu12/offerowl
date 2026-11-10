@@ -30,7 +30,7 @@ Options of `apps/panel/server.py`:
   is the data folder's `workspace/`.
 - `--open`: open the panel in the browser.
 
-`OFFEROWL_INTERVIEW_PORT` moves the interview kit's own port (default 8796). The panel serves each kit at its own address too, `/kit/<job>/` (the search view), `/kit/<job>/deck` and `/kit/<job>/cue`, so one address holds everything: each job's kit runs on a free port of its own inside the panel (the last four kept), so two tabs on two jobs never swap one kit under the other. The kit's port stays for its own clients. The desktop app takes `--no-browser`,
+The panel serves each job's interview kit at its own address, `/kit/<job>/` (the search view), `/kit/<job>/deck` and `/kit/<job>/cue`, so one address holds everything: each job's kit runs on a free port of its own inside the panel (the last four kept), so two tabs on two jobs never swap one kit under the other. The desktop app takes `--no-browser`,
 `--no-tray`, `--port N` and `--check`.
 
 ## The data folder

@@ -106,10 +106,8 @@ class ChartTest(unittest.TestCase):
         self.assertEqual(self.env(objs)["OFFEROWL_PANEL_PORT"]["value"], "18797")
         self.assertEqual(c["ports"][0]["containerPort"], 18797)
         self.assertEqual(c["startupProbe"]["httpGet"]["httpHeaders"][0]["value"], "127.0.0.1:18797")
-        self.assertEqual([p["port"] for p in objs["Service"][0]["spec"]["ports"]], [18797, 8796])
-        moved = self.render("service.interviewPort=18796")  # the panel is told the interview view's port too
-        self.assertEqual(self.env(moved)["OFFEROWL_INTERVIEW_PORT"]["value"], "18796")
-        self.assertEqual(self.container(moved)["ports"][1]["containerPort"], 18796)
+        self.assertEqual([p["port"] for p in objs["Service"][0]["spec"]["ports"]], [18797])  # the panel serves the interview kit too
+        self.assertEqual(len(c["ports"]), 1)  # no second port on the pod
 
     def test_the_data_folder_is_the_claim_and_the_scratch_folders_are_in_memory(self):
         pod = self.render()["Deployment"][0]["spec"]["template"]["spec"]
@@ -123,8 +121,8 @@ class ChartTest(unittest.TestCase):
     def test_the_environment_fixes_what_the_container_needs(self):
         env = self.env(self.render())
         self.assertEqual(env["OFFEROWL_DATA_DIR"]["value"], "/data")
-        self.assertEqual(env["OFFEROWL_INTERVIEW_HOST"]["value"], "0.0.0.0")
-        self.assertEqual(env["OFFEROWL_INTERVIEW_PORT"]["value"], "8796")
+        for name in ("OFFEROWL_INTERVIEW_HOST", "OFFEROWL_INTERVIEW_PORT"):  # the interview kit is served by the panel: no port of its own
+            self.assertNotIn(name, env)
         self.assertEqual(env["OFFEROWL_LLM"]["value"], "none")
         self.assertEqual(env["TZ"]["value"], "UTC")
         for name in ("OFFEROWL_LLM_URL", "OFFEROWL_LLM_MODEL", "OFFEROWL_LLM_KEY", "OFFEROWL_ALLOWED_HOSTS", "OFFEROWL_LANG"):
@@ -193,7 +191,7 @@ class ChartTest(unittest.TestCase):
     def test_the_service_is_cluster_internal(self):
         svc = self.render()["Service"][0]["spec"]
         self.assertEqual(svc["type"], "ClusterIP")
-        self.assertEqual([(p["name"], p["port"]) for p in svc["ports"]], [("http", 8797), ("interview", 8796)])
+        self.assertEqual([(p["name"], p["port"]) for p in svc["ports"]], [("http", 8797)])  # the panel, which serves the interview kit too
 
     def test_the_policy_lets_no_pod_in_except_the_charts_own_test_pod_and_what_is_listed(self):
         policy = self.render()["NetworkPolicy"][0]["spec"]
@@ -249,14 +247,13 @@ class ChartTest(unittest.TestCase):
 
     def test_ports_must_suit_a_pod_that_is_not_root_and_differ(self):
         self.assertIn("between 1024 and 65535", self.refused("service.panelPort=80"))
-        self.assertIn("between 1024 and 65535", self.refused("service.interviewPort=70000"))
-        self.assertIn("must differ", self.refused("service.panelPort=9000", "service.interviewPort=9000"))
+        self.assertIn("between 1024 and 65535", self.refused("service.panelPort=70000"))
 
     def test_an_ingress_needs_a_host(self):
         self.assertIn("ingress.hosts", self.refused(values={"ingress": {"enabled": True, "hosts": []}}))
 
     def test_extra_environment_may_not_replace_what_the_chart_sets(self):
-        for name in ("OFFEROWL_PANEL_PORT", "OFFEROWL_INTERVIEW_PORT", "OFFEROWL_LLM_KEY", "OFFEROWL_DATA_DIR", "OFFEROWL_ALLOWED_HOSTS", "TZ", "HOME"):
+        for name in ("OFFEROWL_PANEL_PORT", "OFFEROWL_LLM_KEY", "OFFEROWL_DATA_DIR", "OFFEROWL_ALLOWED_HOSTS", "TZ", "HOME"):
             self.assertIn(f"extraEnv may not set {name}", self.refused(values={"extraEnv": [{"name": name, "value": "x"}]}), name)
 
     # --- manifests and packaging

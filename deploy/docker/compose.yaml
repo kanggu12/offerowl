@@ -6,7 +6,7 @@
 #
 # The project is called offerowl-app: its containers, network and volumes are named after it.
 #
-# Both ports are opened on this PC's loopback only (127.0.0.1): the panel has no login and holds your documents, so
+# The panel's port is opened on this PC's loopback only (127.0.0.1): the panel has no login and holds your documents, so
 # nobody else on the network can reach it. Nothing restarts by itself, like the other Offerowl containers.
 
 # The project name decides the names of containers, networks and volumes: offerowl-app-app-1 and so on.
@@ -30,7 +30,6 @@ services:
       # The panel's port inside the container. It must equal the published port below, because the panel answers only
       # requests whose Host header names its own port.
       - OFFEROWL_PANEL_PORT=${OFFEROWL_PANEL_PORT:-8797}
-      - OFFEROWL_INTERVIEW_PORT=${OFFEROWL_INTERVIEW_PORT:-8796}
       # The time zone of dates on the board and of the logs.
       - TZ=${TZ:-UTC}
       # The AI backend and the language. A name with no value is passed on only when it is set in your shell or in a
@@ -51,9 +50,6 @@ services:
     ports:
       # Host side and container side use one number (the Host header rule above). 127.0.0.1 keeps the panel private.
       - "127.0.0.1:${OFFEROWL_PANEL_PORT:-8797}:${OFFEROWL_PANEL_PORT:-8797}"
-      # The interview view, which an application's Interview tab opens in the browser (OFFEROWL_INTERVIEW_PORT, one number on both
-      # sides for the same reason).
-      - "127.0.0.1:${OFFEROWL_INTERVIEW_PORT:-8796}:${OFFEROWL_INTERVIEW_PORT:-8796}"
 
     volumes:
       # Settings, the workspace (your profile, jobs and documents) and the logs. A named volume by default; give the

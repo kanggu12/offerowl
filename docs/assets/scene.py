@@ -56,7 +56,7 @@ def main(argv=None) -> int:
     data.mkdir()
     (data / "settings.json").write_text(json.dumps({"backend": "auto"}), encoding="utf-8")  # the agent found, as on a person's PC
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "OFFEROWL_DESKTOP": str(tmp / "Desktop"),
-           "OFFEROWL_LLM_LOG": str(tmp / "calls.jsonl"), "OFFEROWL_INTERVIEW_PORT": str(walk.free_port()), "PYTHONDONTWRITEBYTECODE": "1"}
+           "OFFEROWL_LLM_LOG": str(tmp / "calls.jsonl"), "PYTHONDONTWRITEBYTECODE": "1"}
     for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_LLM", "OFFEROWL_LLM_URL", "OFFEROWL_LLM_MODEL"):
         env.pop(k, None)  # nothing from the caller's shell
     srv = subprocess.Popen([sys.executable, str(ROOT / "apps" / "panel" / "server.py"), "--port", "0", "--data", str(data)],

@@ -379,7 +379,7 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 | A run says no job was found | The files hold no job you held. Add an old resume or notes about your work |
 | The result asks for your name or email | The files do not write it. Type it there and the PDFs are made again |
 | The cover letter says it needs the agent | Turn the agent on: a letter is written, not assembled |
-| "Port in use" | Another program holds 8797 or 8796. Stop it, or use `--port N` and `OFFEROWL_INTERVIEW_PORT` |
+| "Port in use" | Another program holds 8797. Stop it, or use `--port N` |
 | The panel answers 403 | The address bar must say `127.0.0.1` or `localhost`, and the panel's own port |
 | Windows warns about an unknown publisher | The files are not code-signed yet. Choose **More info**, then **Run anyway**, after checking the file against `SHA256SUMS` |
 | A file gives no facts and says it has no text | It is probably a scan. Use the container, install Tesseract, or copy its text into a text file |

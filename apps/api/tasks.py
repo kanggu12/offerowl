@@ -25,7 +25,6 @@ import sys  # the engine on the import path
 import tempfile  # the Word and PowerPoint files an export makes, before they go
 import threading  # one thread per task
 import time  # task times
-import urllib.request  # is the interview kit up
 from pathlib import Path  # paths
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
@@ -35,8 +34,6 @@ from .facts import FACT_FILES, Facts, clean_name, problems  # noqa: E402  facts 
 from .workspace import Workspace, read_json, retried, sha256, today, write_json  # noqa: E402  files, and the hash of a frozen copy
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
-INTERVIEW_PORT = int(os.environ.get("OFFEROWL_INTERVIEW_PORT") or 8796)  # the interview kit's own port (docs/APP.md); tests pick a free one
-INTERVIEW_URL = f"http://127.0.0.1:{INTERVIEW_PORT}/"  # the interview kit's own server
 KIT_KEEP = 4  # kit servers kept for the panel's /kit/<job>/ (one per job, the most recently used)
 KIT_GRACE = 30  # seconds a kit server let go keeps answering what was already on its way
 SCRIPTS_AT_ONCE = 10  # interview scripts one click writes: about ten minutes of the agent, and the likeliest questions come first
@@ -317,12 +314,10 @@ class Tasks:
         # and these come back when another backend is chosen (codex takes OFFEROWL_LLM_MODEL as its -m)
         self.env0 = {k: os.environ.get(k) for k in ("OFFEROWL_LLM_URL", "OFFEROWL_LLM_MODEL")}
         self.unstick()  # a file left "reading" by a reading that never ended (the app was closed, or it broke)
-        self.interview_srv = None  # the interview kit's server, when this API started it
         self._one = threading.local()  # per request thread: the stamps one read of the state already worked out (one_read)
         self._lang = (None, "")  # (the profile file's stamp, its language): profile_lang reads the profile again only when it changed
         self.write_ask = None  # a test's stand-in for the model in the resume draft
         self.figure_ask = None  # and in the figure step
-        self.interview_job = ""  # the job it serves
         self.kit_srvs = {}  # job -> (its own kit server, the agent it was given) for the panel's /kit/<job>/, the most recent last (kit_url)
         self.kit_lock = threading.Lock()  # one start at a time: two first requests never bind two servers for one job
         self.autopilot_stop = threading.Event()  # the person asked a run of apps/api/autopilot.py to stop
@@ -1742,47 +1737,6 @@ class Tasks:
     def interview_available() -> bool:
         """The interview kit (src/interview/) is there."""
         return (ROOT / "src" / "interview").is_dir()  # the kit is optional: without it there are no interview steps
-
-    def interview_url(self) -> str:
-        """The interview kit's own address: the port this API bound it to, else the usual one."""
-        if self.interview_srv is not None:  # started here: its real port (a test's free port)
-            return f"http://127.0.0.1:{self.interview_srv.server_address[1]}/"  # where it answers
-        return INTERVIEW_URL  # set once from OFFEROWL_INTERVIEW_PORT
-
-    @staticmethod
-    def interview_up() -> bool:
-        """The interview kit answers on its own port."""
-        try:
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # local: no proxy
-            with opener.open(INTERVIEW_URL + "api/health", timeout=1.5) as r:  # the small health answer, not the 2 MB page
-                return r.status < 500  # any answer below 500 is a running server
-        except OSError:  # nothing listens there
-            return False  # not up
-
-    def start_interview(self, job_id: str) -> bool:
-        """Serve the interview kit's search view for this job on its own port, in this process (a thread), when
-        nothing answers there. One this API started for another job is stopped first. False when src/interview/ is
-        missing, or the job has no kit yet."""
-        if not self.interview_available() or not (self.ws.job_dir(job_id) / "interview").is_dir():  # nothing to serve
-            return False  # the studio offers to make the kit first
-        if self.interview_srv is not None and self.interview_job != job_id:  # it serves another job
-            self.interview_srv.shutdown()  # stops its loop
-            self.interview_srv.server_close()  # frees the port
-            self.interview_srv = None  # start a new one below
-        if self.interview_srv is not None or self.interview_up():  # running (ours for this job, or someone else's)
-            return True  # nothing to start
-        from interview import server as iv  # src/interview/server.py
-        from interview.job import Job  # the kit's job folder
-        try:
-            host = os.environ.get("OFFEROWL_INTERVIEW_HOST") or "127.0.0.1"  # 0.0.0.0 in the container and the pod, so the published port reaches the view
-            srv, _ = iv.make_server(Job(self.ws.job_dir(job_id)), port=INTERVIEW_PORT, host=host, backend=self.backend())  # bound now; practice uses the panel's chosen agent
-        except (OSError, SystemExit) as exc:  # the port is taken, or the kit is unreadable
-            log.warning("interview kit for %s did not start: %s", job_id, exc)  # for the log
-            return False  # the page says it did not start
-        threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True, name="interview").start()  # in the background
-        self.interview_srv, self.interview_job = srv, job_id  # remembered, to stop or reuse
-        log.info("interview kit for %s on %s", job_id, INTERVIEW_URL)  # for the log
-        return True  # started
 
     def kit_url(self, job_id: str) -> str | None:
         """The address of this job's own kit server, for the panel's /kit/<job>/ (apps/api/web.py kit_proxy): one per job, on a

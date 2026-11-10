@@ -115,7 +115,7 @@ Settings come from your shell or from a `.env` file next to `deploy/docker/compo
 
 | Setting | Meaning | Default |
 |:---|:---|:---|
-| `OFFEROWL_PANEL_PORT`, `OFFEROWL_INTERVIEW_PORT` | the panel's and the interview view's ports, the same number on your PC and in the container | 8797, 8796 |
+| `OFFEROWL_PANEL_PORT` | the panel's port, the same number on your PC and in the container; the interview kit is on it too, at `/kit/<job>/` | 8797 |
 | `OFFEROWL_LLM`, `OFFEROWL_LLM_URL`, `OFFEROWL_LLM_MODEL`, `OFFEROWL_LLM_KEY` | the AI backend: `none`, or `openai-compat` with a model server ([USAGE.md](USAGE.md#settings)). A server on your PC is `http://host.docker.internal:11434` from the container | `none` |
 | `OFFEROWL_LANG` | `ko` or `en`, for the log messages | the locale |
 | `OFFEROWL_DATA` | a Docker volume name, or the absolute path of a folder | `offerowl-data` |
@@ -124,7 +124,7 @@ Settings come from your shell or from a `.env` file next to `deploy/docker/compo
 | `OFFEROWL_APP_IMAGE`, `OFFEROWL_APP_TAG` | the image to run | `offerowl-app`, `local` |
 | `TZ` | the time zone of dates and logs | UTC |
 
-Both ports open on your PC's loopback only, because the panel has no login and holds your documents. The container runs as a
+The port opens on your PC's loopback only, because the panel has no login and holds your documents. The container runs as a
 user that is not root, with a read-only root filesystem and no added privileges. The doctor and every command of
 [USAGE.md](USAGE.md) run inside it: `docker compose -f deploy/docker/compose.yaml exec app offerowl-doctor`.
 
@@ -138,7 +138,7 @@ The volume stays.
 
 ```bash
 helm install offerowl oci://ghcr.io/kanggu12/charts/offerowl --version 0.4.0 --namespace offerowl --create-namespace
-kubectl --namespace offerowl port-forward svc/offerowl 8797:8797 8796:8796
+kubectl --namespace offerowl port-forward svc/offerowl 8797:8797
 ```
 
 Then `offerowl open`, or the address Helm's notes print. One pod with a claim for your files (5Gi by default); it needs a
@@ -222,7 +222,7 @@ model, and prints no key or address of yours. Each row ends in `OK`, `WARN` (a f
 | Browsers | the Chromium-based browsers found, Playwright for Python, a default browser for the panel |
 | AI backend | Claude Code and Codex installed and signed in, a model server answering, the one in use |
 | Fonts | the Pretendard files of the panel and the documents |
-| Ports | 8796 and 8797 (or `OFFEROWL_PANEL_PORT`) free, or held by a running Offerowl |
+| Ports | 8797 (or `OFFEROWL_PANEL_PORT`) free, or held by a running Offerowl |
 | PDF reader | poppler or pypdfium2, for old PDFs, previews, checks and the interview kit |
 
 `--json` prints the rows for a script, `--only python,render` limits them (`--help` names them), and `OFFEROWL_LANG=ko`
@@ -233,10 +233,9 @@ prints Korean.
 - Run the doctor first.
 - The logs are in the data folder's `logs/` (`panel.log`); in a container, `docker compose -f deploy/docker/compose.yaml
   logs`; in a cluster, `kubectl --namespace offerowl logs deploy/offerowl`.
-- "Port in use" (`offerowl panel` says "port N is in use"): another program, or a panel already running, holds 8797 or 8796.
+- "Port in use" (`offerowl panel` says "port N is in use"): another program, or a panel already running, holds 8797.
   `offerowl open` shows a panel that runs. Stop the other program, or pick another port: `--port N` for the app and the package,
-  `OFFEROWL_PANEL_PORT` and `OFFEROWL_INTERVIEW_PORT` for the container, `service.panelPort` and `service.interviewPort` for
-  the chart.
+  `OFFEROWL_PANEL_PORT` for the container, `service.panelPort` for the chart.
 - The panel answers 403 in a browser: the address bar must say `127.0.0.1` or `localhost` and the panel's own port. A
   port-forward or a published port with another number on your side is refused on purpose.
 - The container cannot write to the folder in `OFFEROWL_DATA`: run it as the folder's owner

@@ -550,10 +550,6 @@ def delete(api, rid: str | None = None, every: bool = False) -> dict:
                 got = t.kit_srvs.pop(jid, None)
             if got:
                 t._stop_kit_later(got[0])
-            if t.interview_srv is not None and t.interview_job == jid:  # the older single kit server serves it
-                srv, t.interview_srv = t.interview_srv, None
-                srv.shutdown()
-                srv.server_close()
             with contextlib.suppress(ValueError):
                 t.forget_own(jid)  # its own edition's facts, read once
     plan, after, done = [], [], []  # the steps' edits, what is done outside the locks, the ids that went

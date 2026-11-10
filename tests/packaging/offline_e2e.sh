@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The app image with no network at all, the way a closed network runs it: it has no route out, and it still reads the example, writes
-# with a model server on its own side (a stand-in here), typesets, makes the interview kit and serves the interview view. A posting's
+# with a model server on its own side (a stand-in here), typesets, makes the interview kit and serves its view at /kit/<job>/. A posting's
 # link is said to be unreachable, and a pasted posting works. Everything it creates is removed at the end.
 #
 #   tests/packaging/offline_e2e.sh [image]      (default offerowl-app:local)
@@ -83,10 +83,10 @@ check("the resume PDF comes through the API", get(f"/api/v1/jobs/{quoted}/files/
 check("the plain resume too", "홍길동" in get(f"/api/v1/jobs/{quoted}/files/ko/resume.txt", raw=True).decode("utf-8"))
 kit = post("/api/v1/interview/kit", {"job": job})
 check("the interview kit's question map is made", kit.get("questions", 0) > 0, str(kit)[:200])
-post("/api/v1/interview/start", {"job": job})
-time.sleep(2)
-with opener.open("http://127.0.0.1:8796/", timeout=30) as r:
-    check("the interview view answers", r.status == 200)
+started = post("/api/v1/interview/start", {"job": job})
+check("the interview kit's view starts", started.get("started") is True, str(started)[:200])
+with opener.open(BASE + f"/kit/{quoted}/", timeout=60) as r:  # the view, through the panel: the container's one port
+    check("the interview view answers at the panel's own address", r.status == 200 and b"<html" in r.read(65536).lower())
 print(f"==== {len(FAILED)} failed ====", flush=True)
 sys.exit(1 if FAILED else 0)
 PY

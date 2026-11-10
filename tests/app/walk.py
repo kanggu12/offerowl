@@ -29,7 +29,6 @@ import json  # the report
 import os  # environment
 import pathlib  # paths
 import shutil  # the temporary folder
-import socket  # a free port for the interview kit
 import subprocess  # the panel's server
 import sys  # the interpreter
 import tempfile  # the temporary folder
@@ -71,13 +70,6 @@ SETTLED = ("() => Promise.race([Promise.all(document.getAnimations().filter((a) 
 # the bar wears its glass once the page has slid under it, and takes it from the page's own scroll event (app.js): true when the
 # bar's look matches where the page now is, or when the page has no bar
 LANDED = "(() => { const t = document.getElementById('top'); return !t || t.classList.contains('under') === (window.scrollY > 4); })()"
-
-
-def free_port() -> int:
-    """A free port for the interview kit, picked by the system, so it never clashes with a server already running."""
-    with socket.socket() as s:  # bound once to learn a free port
-        s.bind(("127.0.0.1", 0))  # the system picks
-        return s.getsockname()[1]  # its number
 
 
 def fake_home(tmp: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
@@ -235,7 +227,7 @@ def main() -> int:  # 0 only when nothing was found
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-walk-"))  # data, home, desktop
     home, bin_ = fake_home(tmp)  # the fictional login and the stand-in CLI
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}",  # the fake claude is found first
-           "OFFEROWL_DESKTOP": str(tmp / "Desktop"), "OFFEROWL_INTERVIEW_PORT": str(free_port()),  # exports and the kit's own port
+           "OFFEROWL_DESKTOP": str(tmp / "Desktop"),  # exports
            "OFFEROWL_LLM_LOG": str(tmp / "calls.jsonl"),  # the agent's panel counts this walk's calls only
            "OFFEROWL_CPUS": os.environ.get("OFFEROWL_CPUS", "4"), "PYTHONDONTWRITEBYTECODE": "1"}  # the panel's world
     env.pop("OFFEROWL_PANEL_AGENT", None)  # the agent goes through the fake claude, not the shortcut

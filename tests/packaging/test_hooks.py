@@ -45,9 +45,9 @@ def free_port() -> int:
 
 
 class HookTest(unittest.TestCase):
-    def test_the_panel_and_the_interview_view_read_their_ports_from_the_environment(self):
-        # compose.yaml, the chart and the guide set both; a setting the code ignores would be a lie
-        for name in ("OFFEROWL_PANEL_PORT", "OFFEROWL_INTERVIEW_PORT"):
+    def test_the_panel_reads_its_port_from_the_environment(self):
+        # compose.yaml, the chart and the guide set it; a setting the code ignores would be a lie
+        for name in ("OFFEROWL_PANEL_PORT",):
             if not code_mentions(name):
                 hook(self, f"{name} is not read anywhere under apps/ or src/")
 
@@ -60,7 +60,8 @@ class HookTest(unittest.TestCase):
         listed = {e.elts[0].value for e in data.elts}  # the source folders and files
         # the folders, the three pictures the panel serves, and the licenses: what the package and the app image carry too
         needed = {"core", "src", "examples", "fonts", "docs/assets/icon.svg", "docs/assets/logo-light.svg", "docs/assets/logo-dark.svg",
-                  "LICENSE", "docs/THIRD_PARTY_NOTICES.md"} | {
+                  "LICENSE", "docs/THIRD_PARTY_NOTICES.md",
+                  "deploy/python/offerowl/__init__.py"} | {  # the version the bar beside the wordmark shows ("0" without it)
             f"apps/{d.name}" for d in (ROOT / "apps").iterdir() if d.is_dir() and d.name != "desktop" and (d / "__init__.py").is_file()}
         if needed - listed:
             hook(self, f"apps/desktop/build.py: DATA lacks {sorted(needed - listed)}")
@@ -72,11 +73,6 @@ class HookTest(unittest.TestCase):
             hook(self, "./offerowl does not list `doctor` (offerowl: COMPONENTS, ORDER and the cmd_doctor messages)")
         r = subprocess.run([py(), str(ROOT / "offerowl"), "doctor", "--only", "python"], capture_output=True, text=True, env=clean_env(), timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
-    def test_the_interview_view_can_listen_on_the_containers_address(self):
-        # in a container the view the panel starts must listen on 0.0.0.0, or the published port cannot reach it
-        if not code_mentions("OFFEROWL_INTERVIEW_HOST"):
-            hook(self, "OFFEROWL_INTERVIEW_HOST is not read where the panel starts the interview view (apps/api/tasks.py: start_interview)")
 
     def test_the_panel_answers_the_host_names_it_is_told(self):
         # behind an Ingress the Host header is the Ingress' name; the panel refuses every name it does not know

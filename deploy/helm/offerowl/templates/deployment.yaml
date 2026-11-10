@@ -1,6 +1,5 @@
 {{- include "offerowl.validate" . -}}
 {{- $panel := int .Values.service.panelPort -}}
-{{- $interview := int .Values.service.interviewPort -}}
 {{- $health := dict "path" "/health" "port" "http" "httpHeaders" (list (dict "name" "Host" "value" (include "offerowl.hostHeader" .))) -}}
 # The app: the panel, the engine, the interview view and the renderer (deploy/docker/Dockerfile) in one pod.
 apiVersion: apps/v1
@@ -45,22 +44,13 @@ spec:
             - name: http
               containerPort: {{ $panel }}
               protocol: TCP
-            - name: interview
-              containerPort: {{ $interview }}
-              protocol: TCP
           env:
             # The panel's port; the entrypoint starts it on 0.0.0.0 and the Service points here.
             - name: OFFEROWL_PANEL_PORT
               value: {{ $panel | quote }}
-            # The interview view's port, which an application's Interview tab opens.
-            - name: OFFEROWL_INTERVIEW_PORT
-              value: {{ $interview | quote }}
             # The data folder is the volume mounted at /data.
             - name: OFFEROWL_DATA_DIR
               value: /data
-            # The interview view the panel starts listens on the pod's address, so a port-forward reaches it.
-            - name: OFFEROWL_INTERVIEW_HOST
-              value: 0.0.0.0
             - name: TZ
               value: {{ .Values.timezone | quote }}
             {{- with .Values.language }}

@@ -599,6 +599,28 @@ class TestOwnPortOnWindows(unittest.TestCase):
             importlib.reload(ownport)  # this system's class again, for every later test
 
 
+class TestStandinAsAProgram(unittest.TestCase):
+    """The stand-in started as a program, as the closed-network test starts it in the app image (`python3 apps/api/standin.py
+    serve <port>`): from another folder, with no PYTHONPATH, it still binds through src/ownport.py and answers. 0.4.0's first
+    build died there at once (no module named ownport), so the agent read signed out and nothing was written."""
+
+    def test_it_serves_from_any_folder(self):
+        import subprocess  # the program, as its own process
+        import urllib.request  # one request to it
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-standin-"))  # a working folder far from the repository
+        self.addCleanup(shutil.rmtree, tmp, True)
+        child = subprocess.Popen([sys.executable, "-I", str(ROOT / "apps" / "api" / "standin.py"), "serve", "0"], cwd=tmp,  # -I: no PYTHONPATH, no script folder
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
+        self.addCleanup(child.wait, 10)  # reaped after it is stopped below
+        self.addCleanup(child.kill)  # it serves until stopped
+        line = child.stdout.readline().strip()  # its port, or nothing when it died
+        self.assertTrue(line.isdigit(), "the stand-in did not start: " + (line + child.stderr.read() if not line.isdigit() else ""))
+        body = json.dumps({"model": "standin", "messages": [{"role": "user", "content": "probe"}]}).encode()  # any prompt: it answers every one
+        req = urllib.request.Request(f"http://127.0.0.1:{line}/v1/chat/completions", data=body, headers={"Content-Type": "application/json"})
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=20) as r:  # no proxy: this PC only
+            self.assertIn("choices", json.loads(r.read()))  # an OpenAI-compatible answer
+
+
 class TestKoreanTable(unittest.TestCase):
     """Every English text the page can show has its Korean (i18n/ko.js), and every placeholder survives."""
 

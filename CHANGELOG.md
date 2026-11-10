@@ -180,6 +180,9 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 
 ### Changed
 
+- The container and the chart open only the panel's port: the panel serves each interview kit at `/kit/<job>/`, so the
+  interview view's own port (8796) is no longer published or forwarded, `OFFEROWL_INTERVIEW_PORT`, `OFFEROWL_INTERVIEW_HOST`
+  and `service.interviewPort` are gone, and the doctor checks the panel's port alone. The kit's own command keeps 8796.
 - Panel look: restrained and square. An even near-white page (near-black in the dark), boxes with a hairline rim, tight
   type and flat keys, with values measured from Vercel's Geist; glass for what holds controls, opaque surfaces for what
   is read. Colour is for meaning only and never a background: keys by what they do (the main key near-black, keeping

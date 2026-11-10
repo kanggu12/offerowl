@@ -84,9 +84,6 @@ RUN mkdir -p /work/output /data \
 # - HOME is /tmp: LibreOffice, Chromium and fonts.sh write their profile and caches under the home folder.
 # - OFFEROWL_PANEL_PORT is the port the panel listens on inside the container. The published port must have the same
 #   number, because the panel answers only requests whose Host header names its own port.
-# - OFFEROWL_INTERVIEW_PORT is the interview view's port, and OFFEROWL_INTERVIEW_HOST the address it listens on: the
-#   container's own, and not only its loopback, so that the published port reaches it. The compose file publishes it on
-#   the host's loopback.
 # - OFFEROWL_DESKTOP is where "Export to Desktop" puts the PDFs: a folder inside the data volume, since a container has
 #   no Desktop.
 # - OFFEROWL_VERSION is the release this image is, for `offerowl-doctor` (an image has no package metadata to read).
@@ -95,8 +92,6 @@ ENV HOME=/tmp \
     OFFEROWL_VERSION=0.4.0 \
     OFFEROWL_DATA_DIR=/data \
     OFFEROWL_PANEL_PORT=8797 \
-    OFFEROWL_INTERVIEW_PORT=8796 \
-    OFFEROWL_INTERVIEW_HOST=0.0.0.0 \
     OFFEROWL_DESKTOP=/data/export \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -110,8 +105,8 @@ LABEL org.opencontainers.image.title="offerowl-app" \
 # Run as the app user from here on.
 USER 10001:10001
 
-# The panel (8797) and the interview view (8796).
-EXPOSE 8797 8796
+# The panel (8797). It serves the interview kit too, at /kit/<job>/.
+EXPOSE 8797
 
 # The panel answers /health with {"ok": true, "app": "offerowl"}. The check runs inside the container and asks
 # 127.0.0.1, so the Host header is the one the panel accepts. 30 seconds of start period cover a slow first start.
