@@ -112,7 +112,8 @@ Everything Offerowl writes comes from here.
 
 - **Your details**: name, contact, headline and introduction, saved as you type, and the resume's **photo**: a JPEG or a PNG,
   printed in a 3:4 cell beside your name in both languages. **On the resume** takes it off without removing it.
-- **Your files**: each shows how many facts it gave. **Remove** takes it and its facts out, and undo brings them back.
+- **Your files**: each shows how many facts it gave. **Remove** takes it and its facts out at once; the note that says so
+  holds **Undo**, and the [Trash](#9-your-files) brings both back later.
 - **Facts**: what each one says, the source's own words, and the file they came from. **Keep**, **Edit** or **Drop** them.
   **Add a fact** takes one in your own words, which then is its own evidence.
 
@@ -252,7 +253,7 @@ text, Python, PNG and JPG, up to 50 MB each). Drop them on that part of the tab 
 a name already there gets a number. A row opens on a preview: the pages of a PDF, a deck or a Word file, a note's headings, lists
 and code, a saved page that runs nothing, or code and text as written. A deck or a Word file shows its pages where LibreOffice can
 print them: with Docker, in the container, or with LibreOffice installed on your PC; elsewhere the row says to open the file.
-**Open the file**, **Save to the Desktop** (a copy checked byte for byte) and **Remove** (undo brings it back) sit above it. They
+**Open the file**, **Save to the Desktop** (a copy checked byte for byte) and **Remove** (undo or the Trash brings it back) sit above it. They
 stay on your PC, and nothing of them goes to the agent.
 
 From a checkout of the repository, `offerowl interview audit --job <workspace>/jobs/<job>` rates how well the scripts cover each
@@ -307,12 +308,24 @@ this PC** in blue. Practice says so beside its agent switch.
 ## 9. Your files
 
 **Library** lists every file you brought in and every file Offerowl made, in one table: filter it by kind, by
-application or by name, then open a file, copy it to the Desktop or take it off from its row. Backup and restore are at
+application or by name, then open a file, copy it to the Desktop or remove it from its row. Backup and restore are at
 its top.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-library-dark.png">
-  <img alt="Library: every file in one table with its kind, its application, its size and date, and the keys to open it, copy it to the Desktop or take it off" src="assets/guide-library-light.png">
+  <img alt="Library: every file in one table with its kind, its application, its size and date, and the keys to open it, copy it to the Desktop or remove it" src="assets/guide-library-light.png">
+</picture>
+
+Removing never asks: a file, the photo, an application or an edition you remove waits in the **Trash**, the last key of
+the Library's kinds, and the note that says it was removed holds **Undo**. In the Trash, **Put back** returns a thing where
+it was (a file of your profile with its facts as you decided them), and **Delete for good** removes it for good, also from
+the undo history, so no undo brings it back. That one asks first and says what stays: documents already made from a file's
+facts, the details it filled in, copies on your Desktop, backups you saved, and the command bar's history. **Empty the trash** does it for everything there. The folders a restore kept
+beside your workspace are listed under the Trash too.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/guide-trash-dark.png">
+  <img alt="The Library's Trash: what was removed, with what it was, the day it went, and the keys to put it back or delete it for good" src="assets/guide-trash-light.png">
 </picture>
 
 Everything is in one folder of plain files:
@@ -328,8 +341,9 @@ profile and documents for good. The panel leaves no copy in the engine's own fol
 uninstall the package or delete that folder ([INSTALL.md](INSTALL.md#4-the-python-package)). [ARCHITECTURE.md](ARCHITECTURE.md#your-workspace) lists what is inside.
 
 To move to another PC, or to keep a copy aside, open **Settings** and choose **Back up my files**: your browser saves the whole workspace as
-one file. **Restore a backup** puts such a file in its place. The files you had stay in a folder beside it, so nothing is lost. A backup holds everything you
-added, so keep it as you would the files themselves, and restore only one you made.
+one file. **Restore a backup** puts such a file in its place. The files you had stay in a folder beside it, so nothing is lost; the Trash
+lists that folder, to delete once you no longer need it. A backup holds everything you added, including what waits in the Trash,
+so keep it as you would the files themselves, and restore only one you made.
 
 ## 10. Keys, screens and languages
 

@@ -242,7 +242,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 def serve(port: int = 0) -> http.server.ThreadingHTTPServer:
     """Start the stand-in on 127.0.0.1 (a free port when 0) in a thread and return the server."""
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)  # loopback only
+    from ownport import Server  # src/ownport.py: the port held alone, on Windows too
+    srv = Server(("127.0.0.1", port), Handler)  # loopback only
     threading.Thread(target=srv.serve_forever, daemon=True, name="standin").start()  # in the background
     return srv
 

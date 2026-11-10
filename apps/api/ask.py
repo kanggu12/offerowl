@@ -1,8 +1,9 @@
-"""Offerowl's API, the command bar: the person writes to the agent as they would in Claude Code ("Mistral's first call is
+"""Offerowl's API, the command bar: the person writes to the agent as they would in Claude Code ("Gamma Cloud's first call is
 done, write it down", "make a resume for this posting: ..."), and the agent in use answers with Offerowl's own tools
 only, the MCP server of apps/mcp pointed at this very panel, so whatever it does goes through the same routes and
 checks as the panel's keys. Claude Code and Codex take MCP servers; a local model cannot act through tools, and the bar
-says so instead of pretending. The asks and answers are kept in the workspace (ask/history.json, the last 30).
+says so instead of pretending. The asks and answers are kept in the workspace (ask/history.json, the last 30) until the
+person empties them (POST /api/v1/ask/clear).
 The CLIs are only run, as src/llm.py runs them: their login files are never opened."""
 
 from __future__ import annotations
@@ -45,6 +46,18 @@ def keep(api, rec: dict) -> None:
     tmp = f.with_suffix(".tmp")
     tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(f)  # whole or not at all
+
+
+def clear(api) -> int:
+    """Empty the command bar's history, and the last answer the bar still shows. Refused while an ask runs: its answer would
+    come back into the emptied history. Returns how many asks went."""
+    if api.tasks.busy("ask"):  # an answer on its way
+        raise ValueError("busy")
+    n = len(history(api))  # for the page to say
+    history_file(api).unlink(missing_ok=True)  # the asks and answers, gone
+    with api.tasks.state_lock:  # the last ask's record, which the bar reads its answer from
+        api.tasks.tasks.pop("ask", None)
+    return n
 
 
 def start(api, text: str) -> bool:
@@ -159,6 +172,11 @@ def run(api, text: str) -> None:
                 except Exception as exc:  # anything else: said, not lost
                     rec["answer"], rec["detail"] = "ask_failed", type(exc).__name__
     rec["seconds"] = round(time.time() - t0, 1)
+    if backend in ("claude-code", "codex") and rec["answer"] != "needs_tool_agent":  # an ask the agent ran: one call on the agent's card, in the same log every other call goes into (sizes only, never the words)
+        line = {"t": int(t0), "backend": backend, "task": "ask", "sec": rec["seconds"], "in_chars": len(text), "out_chars": len(rec["answer"] or ""), "attempt": 1}
+        if not rec["ok"]:  # a failed ask is counted apart, by its code
+            line["error"] = rec["answer"] if rec["answer"] in ("ask_timeout", "ask_no_start", "ask_failed") else "ask_failed"
+        llm._log(line)
     keep(api, rec)
     api.tasks._set("ask", state="done" if rec["ok"] or rec["answer"] == "needs_tool_agent" else "error", step="done", t=time.time(),
                    result={k: rec[k] for k in ("answer", "tools", "ok", "backend")})

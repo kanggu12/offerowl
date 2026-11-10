@@ -89,8 +89,8 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | Drafting, claim strength, style packs, JSON Resume | `python3 -m unittest discover -s tests/write` | seconds |
 | The cover letter | `python3 -m unittest discover -s tests/cover` | seconds |
 | The interview kit | `python3 -m unittest discover -s tests/interview` | seconds |
-| The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_blind.py tests/app/test_deck_source.py tests/app/test_mcp.py` | seconds |
-| How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` | minutes |
+| The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_removed.py tests/app/test_blind.py tests/app/test_deck_source.py tests/app/test_mcp.py` | seconds |
+| How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` (Chromium; `--engine firefox`, or `--engine webkit=ws://HOST:PORT/` for a Playwright server, such as one in a container; `--only STATE,...` for a few states) | minutes |
 | Where the keyboard and the page stay when the panel redraws | `python3 -m unittest tests/app/test_panel_keys.py` (headless Chromium through Playwright) | seconds |
 | The renderer, or how a PDF is read | `python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py tests/render/test_blind_figures.py` | seconds |
 | The Word and PowerPoint files the export writes, the portfolio kept on the Desktop | `python3 -m unittest tests/render/test_office.py tests/app/test_delivery.py` | seconds |
@@ -105,7 +105,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 CI runs these on pushes to main and on pull requests, with no model anywhere (`OFFEROWL_LLM=none`). `walk.py` is yours to run, and the one-file app's
 run starts only when its files change. Tests that need a model use stand-ins, so no test costs anything or needs an account.
 
-`walk.py` drives the panel through every state it lists (about fifty) at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
+`walk.py` drives the panel through every state it lists (about sixty) at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
 overlaps, stray markup, file paths on screen, contrast, rows and columns, and the words of each key in its middle, and keeps a screenshot of each view. Look at the screenshots too: the measure finds
 defects, not bad design.
 
@@ -318,7 +318,7 @@ The pictures look like the documents Offerowl makes.
 | `screens-light.png`, `screens-dark.png` | Four views of the panel with the fictional person, two by two, each with a label and a line: Make (the band from the files to the documents), Profile, Documents (a sentence and its source), Applications (the fit) | `python3 docs/assets/scene.py DIR`, one good run of the example, then `python3 docs/assets/screens.py DIR` |
 | `banner.png` | The mark and the opening line on a neutral near black, and the Make view's band as a chain of its four steps, each number in its step's colour: the guide's banner | the same script |
 | `gallery.png` | A resume page, two slides and a cover letter of the fictional person, as they print | the example's typeset pages, put together by hand |
-| `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, an application's fit, its interview tab, every application by stage, the inspector's theme tab, a phone | Make before, during and on a phone: `docs/assets/scene.py DIR --guide docs/assets`; the rest: `tests/app/walk.py --guide DIR` (the states in its GUIDE), in English |
+| `guide-*.png` | Each view for the user guide: Make before and during a run, the agent's panel, the documents with a sentence's evidence, the profile, an application's fit, its interview tab, every application by stage, the inspector's theme tab, Insights, the Library and its Trash, the setup guide, a phone | Make before, during and on a phone: `docs/assets/scene.py DIR --guide docs/assets`; the rest: `tests/app/walk.py --guide DIR` (the states in its GUIDE), in English |
 | `screenshot-interview-*.png` | The interview kit's search view | the kit's page with the example's kit, taken by hand |
 
 ### Where they go

@@ -7,7 +7,7 @@
    a move to the next stage, the steps of the chain, the figures. */
 
 /* ================================================================ tokens */
-:root, :root[data-theme] { --r-sm: 2px; --r-md: 2px; --r-lg: 2px; --r-xl: 2px; --r-chip: 2px; --page-w: 2160px; }
+:root, :root[data-theme] { --r-sm: 2px; --r-md: 2px; --r-lg: 2px; --r-xl: 2px; --r-chip: 2px; --r-pill: 2px; --page-w: 2160px; }   /* square, the pills and counts too (lamps and knobs stay round: they are dots) */
 :root, :root[data-theme="light"] {
   --desk: #fafafa; --desk-top: #fafafa; --desk-low: #fafafa;                          /* the page: one even near-white */
   --surface: #ffffff; --surface-2: #fafafa; --hover: #f2f2f2; --press: #ebebeb;        /* a box, a box inside it, a key under the mouse, pressed */
@@ -122,7 +122,7 @@ body { color: var(--ink); }
 .combo-btn:hover:not(:disabled) { border-color: var(--line-2); }
 .combo-btn[aria-expanded="true"] { border-color: var(--ink-3); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 8%, transparent); }
 .combo-btn:disabled { opacity: .4; cursor: not-allowed; }
-.combo-val { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.combo-val { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .combo-mark { width: 15px; height: 15px; flex: none; color: var(--ink-3); transition: transform .18s; }
 .combo-btn[aria-expanded="true"] .combo-mark { transform: rotate(180deg); color: var(--ink); }
 .combo-list { position: fixed; z-index: 70; max-width: min(420px, calc(100vw - 16px)); margin: 0; padding: 4px; list-style: none; overflow-y: auto; overscroll-behavior: contain;
@@ -179,7 +179,7 @@ html[data-motion="off"] .combo-list { animation: none; }
 .tile, .tile .thumb, .band, .note, .well, .empty.glass { border-radius: 2px; }
 .band { border: 1px solid var(--line); }
 .who-box { padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); }
-.who-box .ava { color: var(--ink); background: var(--press); box-shadow: none; }
+.who-box .ava { color: var(--ink); background: var(--press); box-shadow: none; border-radius: 2px; }
 
 /* ================================================================ Make: the resume's head, the chain, the applications going, three columns */
 .rhead { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); margin-bottom: var(--gap-l); }
@@ -354,10 +354,6 @@ html[data-motion="off"] .combo-list { animation: none; }
   .sheet .r-table td.k { font-weight: 700; }
 }
 @media (max-width: 640px) { .doctools .seg button svg { display: none; } }   /* a phone's third of a row holds the document's name whole, not its icon */
-/* a key that holds a count: the count is its tallest part, so it sits on the key's own middle, with none of the 1 px lift
-   that centres a key's words alone (app.css) */
-:is(.btn, .seg button, .views button, .tabs [role="tab"]):has(> .chip) { padding-top: 0; }
-:is(.btn, .seg button, .views button, .tabs [role="tab"]) > .chip { top: 0; }
 @media (max-width: 640px) { .jtabs [role="tab"] svg { display: none; } }   /* a phone's third of a row holds the tab's word whole, its count beside or under it (app.css) */
 
 /* ================================================================ the evidence's way (Make): four steps in the sunken panel, each its count and what it is made of.
@@ -613,7 +609,7 @@ html[data-motion="off"] .ins-kpi.ghost { animation: none; }
 .lib-q svg { width: 15px; height: 15px; flex: none; color: var(--ink-3); }
 .lib-q input { flex: 1; min-width: 0; height: 100%; padding: 0; outline: none; font: inherit; font-size: 14px; color: var(--ink); }
 .lib-table { background: var(--surface); border: 1px solid var(--line); border-radius: 2px; box-shadow: var(--card-shadow); }
-.lib-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1.4fr) 72px 84px 108px; align-items: center; gap: 12px; min-height: 46px;
+.lib-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(0, 1.4fr) 72px 84px calc(3 * var(--ctl-h-sm) + 8px); align-items: center; gap: 12px; min-height: 46px;
   padding: 6px 12px; border-top: 1px solid var(--line); }
 .lib-row:first-child { border-top: 0; }
 .lib-headrow { min-height: 34px; font-size: 12px; font-weight: 500; color: var(--ink-3); background: var(--surface-2); }
@@ -649,7 +645,7 @@ html[data-motion="off"] .ins-kpi.ghost { animation: none; }
   .ins-persona > .pa-sw { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; border-left: 0; border-top: 1px solid var(--card-rim); }
   .lib-top { grid-template-columns: auto minmax(0, 1fr); }
   .lib-acts { grid-column: 1 / -1; justify-content: flex-start; }
-  .lib-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) 64px 76px 104px; gap: 10px; }
+  .lib-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.2fr) 64px 76px calc(3 * var(--ctl-h-sm) + 8px); gap: 10px; }
 }
 @media (max-width: 720px) {
   .ins, .lib { gap: 8px; }
@@ -1104,3 +1100,79 @@ body:has(#setup:not([hidden])) #askbar { display: none; }                       
 @media (max-width: 859px) { .prow.nodate, .prow.nodate.with-result { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .round-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .round-top > :first-child { grid-column: 1 / -1; } }
 .rhead-facts .agenda { display: grid; gap: 2px; justify-items: start; }             /* the rounds ahead, one a line, the nearest first */
+/* English notes a little wider (their keys' words are longer), a short answer cell on one line, the
+   phone's application without the list's head above it, the latest documents' day kept whole */
+.active-card .ac-keys .btn { padding-inline: 10px; }   /* a little closer, so English keys and a three-digit fit stay on the note */
+.ask-table td.nw { white-space: nowrap; }
+.rhead-facts .nowrap { white-space: nowrap; }
+.own-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ins-svg .lead { stroke: var(--ink-3); stroke-width: 1; }   /* a label set a little away from its dot, joined to it */
+
+/* ================================================================ removing, the Trash, and the panel's own question
+   Removing never asks: the thing waits in the Trash and the note that says so holds Undo. Deleting for good asks first, on
+   the panel's own sheet (core.js askFirst), whose one solid red key is the only one in the panel: red means it cannot be
+   taken back. The rest stays in the panel's greys; a removed thing's mark is grey too, its colour gone with it. */
+:root, :root[data-theme="light"] { --on-red: #ffffff; }                               /* words on the solid red key: 6.5:1 on #b42328 */
+:root[data-theme="dark"] { --on-red: #0a0a0a; }                                       /* the dark theme's red is light: dark words on it, 6.4:1 */
+.toast.keyed { display: flex; align-items: center; gap: 12px; padding-right: 8px; pointer-events: auto; }   /* a note with a key takes clicks */
+.toast .toast-w { flex: 1 1 auto; min-width: 0; }                                     /* the words wrap, the key keeps its width */
+.toast .toast-key { flex: none; }
+#confirm { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; }   /* over the guide (60) and the toast */
+#confirm[hidden] { display: none; }
+.confirm-scrim { position: fixed; inset: 0; background: color-mix(in srgb, var(--desk) 60%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }   /* as the guide's */
+.confirm { position: relative; display: grid; gap: 14px; width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px 22px 18px;
+  border: 1px solid var(--paper-line); border-radius: 10px; background: var(--paper); box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .55); }   /* opaque: it is read */
+.confirm h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.02em; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+.confirm-text { display: grid; gap: 12px; }
+.confirm-text p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; }
+.confirm-lines { display: grid; gap: 6px; margin: 0; padding: 10px 12px; list-style: none; border: 1px solid var(--paper-line); border-radius: 6px; background: var(--paper-2); }
+.confirm-lines li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.confirm-lines svg { flex: none; margin-top: 2.5px; color: var(--green); }             /* what stays: a tick, in the colour that means kept */
+.confirm-keys { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+.btn.danger-solid { background: var(--red); border-color: var(--red); color: var(--on-red); }
+:root .btn.danger-solid:hover:not(:disabled) { background: var(--red); border-color: var(--red); color: var(--on-red); opacity: .88; }
+@media (max-width: 640px) {                                                            /* a phone: the sheet rises from the foot, its keys whole-width, the safe one last */
+  #confirm { place-items: end stretch; padding: 12px; }
+  .confirm { width: auto; padding: 20px 18px 16px; }
+  .confirm-keys { flex-direction: column-reverse; }
+  .confirm-keys .btn { width: 100%; justify-content: center; }
+}
+.lib-groups .lib-trash svg { color: var(--ink-3); }                                   /* the Trash's key, last of the kinds: grey, as what it holds */
+.lib-groups .lib-trash[aria-pressed="true"] svg { color: var(--ink); }
+.trash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 2px; background: var(--surface); }
+.trash-head p { flex: 1 1 320px; margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.trash-ic { color: var(--ink-3); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }   /* a removed thing's mark, without its kind's colour */
+.trash-own { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; font-size: 12.5px; color: var(--ink-2); }
+.trash-own > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.lib-keys.trash-keys { grid-template-columns: repeat(2, var(--ctl-h-sm)); }            /* put back, delete for good: the second always in the last place */
+.trash-asides { display: grid; gap: 6px; margin-top: 6px; }
+.trash-asides h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.trash-asides .hint { margin: 0 0 4px; font-size: 12.5px; }
+.trash-line { align-self: center; color: var(--ink-3); }                               /* where things were removed: how many wait in the Trash, a key away */
+.trash-line svg { width: 14px; height: 14px; }
+@media (max-width: 720px) { .lib-groups .lib-trash { grid-column: 1 / -1; } }         /* a phone: the Trash on a row of its own under the kinds */
+
+/* ================================================================ the words of a key in its middle, the same in every browser
+   A key's words sat up to a pixel apart from one browser to the next, and a pixel low in all of them. Two things place them:
+   - a line taller than its font has leading to share out above and below the words. Chromium rounds the upper half down to a
+     whole pixel; Firefox and WebKit split it evenly. A one-line key therefore takes the font's own line (normal: no leading to
+     share), and a key that may wrap takes a line two whole pixels taller than its words, one above and one below;
+   - words whose line is an odd number of pixels tall (13 px words are 15) cannot sit in the middle of an even inside: they
+     would start on half a pixel, which each browser rounds its own way once the key itself sits on a fraction of a pixel.
+     One pixel above such words leaves an even rest, so every browser starts them on the same whole pixel.
+   Read from the painted pixels of each kind of key in Chromium, Firefox and WebKit, Korean and English, wide and narrow: the
+   words' middle is within half a pixel of the key's, and the three agree. Last in the last sheet, so no later rule takes it
+   back; a rule that sets a key's padding sets padding-inline, never the shorthand */
+.btn, .iconbtn, .seg button, .views button, .tabs [role="tab"], .barchip, .pgr-n, .combo-val { line-height: normal; }   /* one line: the font's own */
+.menu .item { line-height: calc(1em + 4px); }                                        /* may wrap: a whole pixel above and below each line */
+@media (max-width: 859px) { .seg button, .tabs [role="tab"] { line-height: calc(1em + 4px); } }   /* a phone's choices and tabs wrap too */
+.btn.small, .btn.sm, .barchip, .seg button, .pgr-n, .menu .item, .combo.sm .combo-btn, .combo.fk .combo-btn, .menu .combo-btn { padding-top: 1px; }   /* 13 px words: an odd line in an even inside */
+/* a badge or a date beside such words is an even number of pixels tall: it takes the pixel back below itself, so it too starts
+   on a whole pixel, in the key's exact middle */
+:is(.btn.small, .btn.sm, .barchip, .seg button, .menu .item) > :is(.chip, .when) { margin-bottom: 1px; }
+@media (max-width: 640px) { .lib-groups button { padding-top: 0; } .seg.lib-groups button > .chip { margin-bottom: 0; } }   /* the Library's kinds in 12 px on a phone: an even line, so no pixel above it */
+.chip:not(.count) { line-height: 20px; }                                             /* a badge: a whole height, an even leading (1.7 of 12 px was 20.4) */
+.rhead-facts .until, .rhead-facts .until.past { line-height: 18px; }                 /* the same for the time left, and for the key it becomes once the day has passed */
+@media (max-width: 859px) { .insp .tabs [role="tab"] { align-self: flex-end; } }       /* beside the sheet's 44 px close key a tab stretched to 45: its own 44, still on the row's line */
+@media (min-width: 860px) { .bar-in { padding-bottom: 7px; } }                        /* the bar's 36 px keys in a 40 px row: two whole pixels above and below (39 left a half) */

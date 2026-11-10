@@ -578,7 +578,7 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   .mt-row { grid-template-columns: auto auto minmax(0, 1fr); row-gap: var(--gap-xs); } .mt-row .mt-name { grid-column: 1 / -1; }   /* a material's name across, its kind, size and day under it */
   .mt.head { display: none; }                                                         /* the columns' names have no columns to name */
   /* tabs and choices as grids, every one in sight: a long word wraps inside its key rather than off the screen */
-  .seg button, .tabs [role="tab"] { white-space: normal; text-align: center; line-height: 1.25; padding-inline: var(--gap-s); }
+  .seg button, .tabs [role="tab"] { white-space: normal; text-align: center; padding-inline: var(--gap-s); }   /* their line: with every key's words, at the end of skin.css */
   .jtabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } .jtabs > * { grid-column: span 2; justify-content: center; } .jtabs > :nth-child(n + 4) { grid-column: span 3; }   /* three, then two */
   .jtabs > * { flex-wrap: wrap; row-gap: 2px; }                                           /* a count goes under its word when a third of the row is too narrow for both (Windows' wider glyphs) */
   .fit-tools .seg, .facts-tools .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }   /* two by two */
@@ -652,14 +652,6 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   .setup-pair { grid-template-columns: 1fr; }
   .setup-foot { padding: var(--gap-s) var(--pad-m); }
 }
-
-/* ---------------------------------------------------------------- the words of a key in its middle
-   The words of a one-line key sat about a pixel high: a key centres the font's whole box, and this font's ascent is taller than
-   the ink of its letters (the walk's center check measured 0.9 to 1.4 px, the same in Korean and English). Two pixels above the
-   words move them down one, and a key's sign, lamp or badge goes back up one, so it stays in the key's middle. A key's height is
-   its minimum height either way. Last in the file, so no later rule's padding shorthand takes the two pixels back */
-.btn, .btn.small, .btn.sm, .btn.icon, .iconbtn, .seg button, .views button, .tabs [role="tab"], .barchip { padding-top: 2px; }
-:is(.btn, .iconbtn, .seg button, .views button, .tabs [role="tab"], .barchip) > :is(svg, .lit, .chip, img) { position: relative; top: -1px; }
 
 /* the highlighter in the dark: the band through the lower half of the letters drew light words over the owl's amber, a stroke
    that read as crossed out. In the dark it is a bright stroke under the letters' body, as a marker underlines on dark paper */

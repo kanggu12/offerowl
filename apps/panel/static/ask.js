@@ -1,5 +1,5 @@
 // Offerowl's panel, the command bar: a key at the bottom right of every view opens a bar where the person writes to the
-// AI agent as they would in Claude Code ("Mistral's first call is done, write it down", "make a resume for this
+// AI agent as they would in Claude Code ("Gamma Cloud's first call is done, write it down", "make a resume for this
 // posting: ..."). The agent acts through Offerowl's own tools (POST /api/v1/ask, apps/api/ask.py) and its answer comes
 // back here with the tools that ran. Ctrl+K or Cmd+K opens and closes it; Enter sends, Shift+Enter starts a new line.
 "use strict";                                                                       // catches undeclared names and silent writes early
@@ -31,7 +31,7 @@ function answerView(text) {                                                     
       i--;
       const cells = rows.filter((r) => !/^\s*\|[\s:|-]+\|\s*$/.test(r)).map((r) => r.trim().slice(1, -1).split("|").map((c) => c.trim()));
       if (cells.length) blocks.push(h("table", { class: "ask-table" }, h("thead", {}, h("tr", {}, cells[0].map((c) => h("th", {}, inline(c))))),
-        h("tbody", {}, cells.slice(1).map((r) => h("tr", {}, r.map((c) => h("td", {}, inline(c))))))));
+        h("tbody", {}, cells.slice(1).map((r) => h("tr", {}, r.map((c) => h("td", { class: c.length <= 16 ? "nw" : null }, inline(c))))))));   // a date or a number never broken at its hyphen
     } else if (/^\s*[-*] /.test(line)) {                                             // a list
       const items = [];
       while (i < lines.length && /^\s*[-*] /.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*] /, "")); i++; }
@@ -58,6 +58,14 @@ async function askSend(box) {                                                   
   else if (r && r.started === false) toast(t("The agent is still working on the last request."));
 }
 
+async function askClear() {                                                         // the history emptied, once the person agrees: it cannot come back
+  const n = (askDoc().history || []).length;                                        // what goes
+  if (!(await askFirst({ title: t("Clear the command bar's history?"), ok: t("Clear"), danger: true,
+    text: tn(n, "{n} request and its answer are deleted. What the agent did through Offerowl stays, and undo still takes it back.", "{n} requests and their answers are deleted. What the agent did through Offerowl stays, and undo still takes it back.") }))) return;
+  const r = await act("/api/v1/ask/clear", {});                                     // refused while an ask runs
+  if (r) { for (const k of Object.keys(UI.docs)) if (k.startsWith("ask|")) delete UI.docs[k]; UI.askKey = null; drawAsk(); toast(t("The command bar's history was cleared.")); }
+}
+
 function drawAsk() {                                                                // the key and, when open, the bar
   let host = document.getElementById("askbar");
   if (!host) { host = document.createElement("div"); host.id = "askbar"; document.body.append(host); }
@@ -71,7 +79,7 @@ function drawAsk() {                                                            
   host._key = key;
   const keyBtn = h("button", { class: "ask-fab" + (working ? " working" : ""), type: "button", "data-lamp": working ? "busy" : lamp[0], "aria-expanded": UI.askOpen ? "true" : "false", "aria-controls": "askpanel",   // its lamp drawn in its corner (skin.css)
     title: t("Ask the agent (Ctrl+K)"), onclick: () => { UI.askOpen = !UI.askOpen; drawAsk(); if (UI.askOpen) setTimeout(() => { const b = document.getElementById("askbox"); if (b) b.focus(); }, 30); } },
-    icon("agent"), h("span", { class: "sr", text: t("Ask the agent") }));          // the key's name for a screen reader; the mark alone shows
+    icon("chat"), h("span", { class: "sr", text: t("Ask the agent") }));           // a conversation's sign (the bar's agent lamp keeps the agent's mark); its name for a screen reader
   if (!UI.askOpen) return fill(host, keyBtn);
   const items = hist.slice(-12);                                                    // the last asks, oldest first
   const log = h("div", { class: "ask-log", role: "log", "aria-live": "polite" },
@@ -89,6 +97,8 @@ function drawAsk() {                                                            
   const panel = h("section", { id: "askpanel", class: "ask-panel", role: "dialog", "aria-label": t("Ask the agent") },
     h("header", { class: "ask-head" }, icon("agent"), h("b", { text: name }), h("span", { class: "lit " + (working ? "busy" : lamp[0]), "aria-hidden": "true" }),
       h("span", { class: "ask-sub", text: t(lamp[1]) }), h("span", { class: "grow" }),
+      hist.length ? h("button", { class: "btn icon small", type: "button", "data-key": "ask-clear", title: t("Clear this history"), "aria-label": t("Clear this history"),
+        disabled: working || null, onclick: askClear }, icon("trash")) : null,   // the asks and answers kept in the workspace, emptied
       h("button", { class: "btn icon small", type: "button", "aria-label": t("Close"), onclick: () => { UI.askOpen = false; drawAsk(); } }, icon("close"))),
     log,
     h("div", { class: "ask-input" }, box,
@@ -99,7 +109,7 @@ function drawAsk() {                                                            
 }
 
 addEventListener("keydown", (e) => {                                               // Ctrl+K or Cmd+K: the bar, from anywhere
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && UI.confirm == null) {   // never from behind the panel's question
     e.preventDefault(); UI.askOpen = !UI.askOpen; drawAsk();
     if (UI.askOpen) setTimeout(() => { const b = document.getElementById("askbox"); if (b) b.focus(); }, 30);
   }

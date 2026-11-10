@@ -7,9 +7,11 @@ Kept in jobs/<job>/materials/:
     <name>.<kind>   one file per material, under its own name made safe (no folders, no character a system refuses), with
                     a number added when the name is taken
     index.json      [{"id", "title", "name", "file", "kind", "size", "added", "sha256"}] in the order they came. A record
-                    never changes, so taking back an older step can never drop a file added after it
-    removed.json    the ids taken off the list, the one file a removal changes: undo puts an id back, and the file never
-                    left the folder
+                    never changes, so taking back an older step can never drop a file added after it; one deleted for good
+                    leaves only {"id", "gone": true}, so its id is never given again
+    removed.json    the ids taken off the list, and removed_at.json the day each went (for the Removed list): the two files
+                    a removal changes, so undo puts an id back, and the file stays in the folder until it is deleted for
+                    good (removed.py)
     .preview/<id>/  the page pictures of a PDF, a deck or a Word file, and the PDF LibreOffice made of the last two
 
 The kinds kept: PDF, PowerPoint (.pptx), Word (.docx), Markdown, HTML, text, Python, PNG and JPEG, up to 50 MB each.
@@ -84,6 +86,20 @@ def removed(ws, jid: str) -> set[str]:
     return {str(x) for x in got} if isinstance(got, list) else set()  # an odd file removes nothing
 
 
+def removed_days(ws, jid: str) -> dict[str, str]:
+    """The day each id was taken off ({} for a removal made before the day was kept)."""
+    got = read_json(folder(ws, jid) / "removed_at.json", {})  # written with removed.json, in the same undo step
+    return {str(k): str(v) for k, v in got.items()} if isinstance(got, dict) else {}  # an odd file says no day
+
+
+def removed_records(ws, jid: str) -> list[dict]:
+    """The records taken off the list and not deleted for good, in the order they came (the Removed list's rows)."""
+    if not folder(ws, jid).is_dir():  # most jobs have no materials: nothing to read
+        return []
+    gone = removed(ws, jid)  # taken off
+    return [r for r in records(ws, jid) if r["id"] in gone]  # still on disk, waiting
+
+
 def view(rec: dict) -> dict:
     """What the page and the API get of a record: everything but the file's name in the folder."""
     return {k: rec.get(k) for k in ("id", "title", "name", "kind", "size", "added", "sha256")}  # the folder stays the server's
@@ -153,7 +169,7 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
         card = ws.job(jid)  # the job's card on the board
     except ValueError:  # an id no folder could have
         card = None
-    if not card:  # no such job (the general edition is no job: it has no interview)
+    if not card or card.get("removed"):  # no such job (the general edition is no job: it has no interview), or one in the Trash
         raise ValueError("job")
     stem, ext = safe_name(name)  # its kept name and kind
     if not data:  # nothing in it
@@ -164,6 +180,8 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
     with ws.lock:  # one writer: two uploads never take the same name or id
         d = folder(ws, jid)  # jobs/<job>/materials/
         d.mkdir(parents=True, exist_ok=True)  # made on first use
+        raw = read_json(d / "index.json", [])  # the index as written: the records, and the ids left by deletions
+        raw = [r for r in raw if isinstance(r, dict) and MAT_ID.fullmatch(str(r.get("id") or ""))] if isinstance(raw, list) else []  # a hand-edited line with no id goes
         items = records(ws, jid)  # every record, the removed ones too: their files are still here
         taken = {p.name.lower() for p in d.iterdir()} | {str(r.get("file") or "").lower() for r in items}  # on disk and in the index
         file, twin = free_name(taken, stem, ext)  # a twin gets a number
@@ -174,23 +192,60 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
         if sha256(dest) != digest:  # read back: what is on disk is what came in
             dest.unlink(missing_ok=True)  # never listed half kept
             raise ValueError("not_kept")
-        n = 1 + max([int(r["id"][1:]) for r in items] or [0])  # the next id: ids are never used twice
+        n = 1 + max([int(r["id"][1:]) for r in raw] or [0])  # the next id: ids are never used twice, a deleted one's neither
         given = unicodedata.normalize("NFC", re.split(r"[\\/]", str(name))[-1])  # the name it came with, without its folders
         if len(given) > 200:  # a name longer than any list shows: shortened before its extension, which says its kind
             given = given[:200 - len(ext) - 1].rstrip() + "." + given.rpartition(".")[2]
         rec = {"id": f"m{n}", "title": title_of(given, twin), "name": given,  # its id, the name it is listed under, the name it came with
                "file": file, "kind": ext, "size": len(data), "added": today(), "sha256": digest}  # where it is, what it is, when, and its hash
-        write_json(d / "index.json", items + [rec])  # listed
+        write_json(d / "index.json", raw + [rec])  # listed after the others, the deleted ones' ids kept
     return view(rec)  # as the page shows it
 
 
 def remove(ws, jid: str, mid: str) -> None:
-    """Take a material off the job's list. One undo step brings it back; its file stays in the folder."""
+    """Take a material off the job's list. One undo step brings it back, and so does the Removed list; its file stays in the
+    folder until it is deleted for good."""
     rec = find(ws, jid, mid)  # still on the list
     if not rec:  # gone, or never there
         raise ValueError("material")  # a stale page
-    with ws.change({"code": "undo_remove_job_material", "title": rec["title"]}, [f"jobs/{jid}/materials/removed.json"]):  # the one file it changes
+    rels = [f"jobs/{jid}/materials/removed.json", f"jobs/{jid}/materials/removed_at.json"]  # the two files it changes
+    with ws.change({"code": "undo_remove_job_material", "title": rec["title"]}, rels):  # one undo step
         write_json(folder(ws, jid) / "removed.json", sorted(removed(ws, jid) | {mid}))  # one more id off the list
+        write_json(folder(ws, jid) / "removed_at.json", {**removed_days(ws, jid), mid: today()})  # and the day it went
+
+
+def put_back(ws, jid: str, mid: str) -> dict:
+    """A material taken off, back on the job's list. One undo step takes it off again. Returns its record as the page shows it."""
+    rec = next((r for r in removed_records(ws, jid) if r["id"] == mid), None)  # taken off, not deleted for good
+    if not rec:  # back already, deleted, or never there
+        raise ValueError("removed")  # a stale page
+    rels = [f"jobs/{jid}/materials/removed.json", f"jobs/{jid}/materials/removed_at.json"]  # the files remove() changed
+    with ws.change({"code": "undo_put_back", "title": rec["title"]}, rels):  # undo takes it off again
+        write_json(folder(ws, jid) / "removed.json", sorted(removed(ws, jid) - {mid}))  # on the list again
+        write_json(folder(ws, jid) / "removed_at.json", {k: v for k, v in removed_days(ws, jid).items() if k != mid})  # no day of removal
+    return view(rec)
+
+
+def purge(ws, jid: str, mid: str) -> dict:
+    """Delete a material that was taken off, for good: its file, its page pictures, its record (only its id stays, so the id
+    is never given again) and its place in removed.json. The caller (removed.py) holds LOCK, so no page picture of it is
+    being drawn, and rewrites the undo steps. Returns the record it had."""
+    with ws.lock:  # no other write meets this one
+        rec = next((r for r in removed_records(ws, jid) if r["id"] == mid), None)  # taken off, not deleted already
+        if not rec:  # back on the list, deleted, or never there
+            raise ValueError("removed")
+        d = folder(ws, jid)  # jobs/<job>/materials/
+        try:
+            retried(lambda: path_of(ws, jid, rec).unlink(missing_ok=True))  # the file itself, first, waited for a moment while it is held
+        except OSError as exc:  # another program has it open (Windows): nothing else changes
+            raise ValueError("delete_failed") from exc
+        shutil.rmtree(preview_dir(ws, jid, mid), ignore_errors=True)  # its page pictures and the PDF made of it
+        raw = read_json(d / "index.json", [])  # the index as written
+        write_json(d / "index.json", [{"id": mid, "gone": True} if isinstance(r, dict) and r.get("id") == mid else r
+                                      for r in (raw if isinstance(raw, list) else [])])  # its record down to its id
+        write_json(d / "removed.json", sorted(removed(ws, jid) - {mid}))  # nothing to list as taken off
+        write_json(d / "removed_at.json", {k: v for k, v in removed_days(ws, jid).items() if k != mid})  # nor its day
+    return rec
 
 
 def export(ws, jid: str, mid: str) -> list[str]:
@@ -430,6 +485,8 @@ def pages(tasks, jid: str, rec: dict, src: Path) -> dict:
     if isinstance(meta, dict) and meta.get("sha256") == rec["sha256"] and (cache / "p-1.png").is_file():  # made from this very file
         return shown(meta)  # at once
     with LOCK:  # one at a time; a request that waited finds them made
+        if not find(tasks.ws, jid, rec["id"]):  # taken off or deleted for good while this one waited (a deleted job's id is refused here too)
+            return {"kind": rec["kind"], "missing": "unreadable"}  # no picture of it is drawn again
         meta = read_json(cache / "preview.json", None)  # made while this one waited?
         if isinstance(meta, dict) and meta.get("sha256") == rec["sha256"] and (cache / "p-1.png").is_file():
             return shown(meta)

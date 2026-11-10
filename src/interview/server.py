@@ -326,8 +326,8 @@ def make_server(job, port=8796, host="127.0.0.1", model_dir=None, threads=6, emb
         from interview import dense  # imported only when asked for
         cache = cache_dir or job.out_dir() / "vectors"  # embedded vectors, kept with the job's other outputs
         d = dense.Dense(model_dir, cache, threads=threads, embedder=embedder)  # starts switched off; the page's switch loads it
-    srv = http.server.ThreadingHTTPServer((host, port), Handler)  # one thread per request
-    srv.daemon_threads = True  # a stuck request never blocks shutdown
+    from ownport import Server  # src/ownport.py: the port held alone, so a second kit server never shares 8796 on Windows
+    srv = Server((host, port), Handler)  # one thread per request; a stuck request never blocks shutdown
     real = srv.server_address[1]  # the port actually bound
     shown = public_port or real  # the port the browser uses (differs only behind a port mapping)
     index = Index(job, shown, model=d is not None)  # items and page data

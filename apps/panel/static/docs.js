@@ -423,7 +423,8 @@ function drawResume(m, host) {                                                  
 // the page grid over the page's width; the negative margins give the scaled page the room it takes, so the grid neither
 // leaves the A4 height under it nor runs past the window. Measured twice, as the deck is: the first pages can bring a scroll
 // bar that takes its own width from the window
-addEventListener("resize", () => {                                                 // the window changed while a sentence is typed over: the canvas is not redrawn
+addEventListener("resize", () => requestAnimationFrame(refitInPlace));             // a frame later: inside the resize event Firefox still answers the phone query for the old width
+function refitInPlace() {                                                           // the window changed while a sentence is typed over: the canvas is not redrawn
   if (!UI.inplace) return;                                                          // under the caret, so the pages it holds are fitted where they stand
   const grid = document.querySelector("#canvas .pages");                            // the pages of the resume in view
   if (!grid) return;
@@ -440,7 +441,7 @@ addEventListener("resize", () => {                                              
   grid.querySelectorAll(".cite.over").forEach((x) => x.remove());
   try { placeCites(grid, resumeModel()); } catch (_) { /* no model in hand: the numbers come back when the typing ends */ }
   grid.querySelectorAll(`.cite.over[data-for="${CSS.escape(UI.inplace)}"]`).forEach((x) => { x.hidden = true; });
-});
+}
 function fitPhone(grid) {
   for (let pass = 0; pass < 2; pass++) {
     const cs = getComputedStyle(grid);                                              // the grid's own padding is not room for the page
@@ -597,6 +598,8 @@ function viewDocuments(host) {                                                  
   fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(", ") || j.id }) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
+      named() ? h("button", { class: "btn icon small quiet danger", type: "button", "data-key": "edition-remove", title: t("Remove this edition"), "aria-label": t("Remove the edition {name}", { name: named().name }),   // a named edition: off the list, into the Trash
+        onclick: () => removeAct("/api/v1/jobs/remove", { job: named().id }, t("Removed the edition {name}. It waits in the trash.", { name: named().name })) }, icon("close")) : null,
       h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, writeKey(), makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
         why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null)),   // why export waits, right under it
     h("div", { class: "doctools" }, docTabs, modes, evsum, h("span", { class: "grow" }),   // what is shown; the inspector's key at the row's end where it is a drawer

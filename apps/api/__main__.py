@@ -13,7 +13,6 @@ The panel's server is the same API with the page beside it (apps/panel/server.py
 from __future__ import annotations
 
 import argparse  # the command line
-import http.server  # serve
 import json  # bodies and answers
 import sys  # paths and output
 from pathlib import Path  # paths
@@ -46,10 +45,15 @@ def main(argv: list | None = None) -> int:
     c = Client(a.data)  # the API in this process
     if a.cmd == "serve":  # the API alone behind HTTP
         from .web import ApiHandler  # the safety rules
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), ApiHandler)  # this PC only
+        from ownport import Server  # src/ownport.py: the port held alone, on Windows too
+        try:
+            srv = Server(("127.0.0.1", a.port), ApiHandler)  # this PC only
+        except OSError as exc:  # in use, or kept by the system
+            from ownport import port_words  # why, in words
+            print(f"offerowl api: {port_words(a.port, exc)}. Serve it on another port: offerowl api serve --port <number>.", file=sys.stderr, flush=True)
+            return 2  # the start failed
         ApiHandler.bind(c.router, srv.server_address[1])  # the table and the port
         c.api.port = srv.server_address[1]  # the command bar's agent reaches this API through it, never another one's port (apps/api/ask.py)
-        srv.daemon_threads = True  # a stuck request never holds the exit
         print(f"http://127.0.0.1:{srv.server_address[1]}/api/v1/health", flush=True)  # where it answers
         try:
             srv.serve_forever()  # until Ctrl+C

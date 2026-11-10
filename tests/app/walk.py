@@ -5,7 +5,12 @@ the stand-in, the agent's panel, the setup guide (its four steps the first time,
 run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
 dark, Korean and English, and kept as a screenshot.
 
-    python3 tests/app/walk.py --out DIR [--render] [--keep] [--only STATE,...] [--guide DIR]
+    python3 tests/app/walk.py --out DIR [--render] [--keep] [--only STATE,...] [--guide DIR] [--engine NAME[=ws://HOST:PORT/]]
+
+--engine walks in another browser engine: firefox, webkit, or chromium (the default). NAME=ws://... connects to a
+Playwright server instead of starting the browser here (WebKit needs libraries a plain Linux often lacks; its container
+has them: CONTRIBUTING.md). The page keeps the panel's own Content-Security-Policy in every engine: the waits ask their
+conditions from here, so a script or style the policy refuses is a console error and fails the walk.
 
 --guide DIR also keeps the user guide's screenshots (docs/assets/guide-*.png), in
 English, as the guide is written, at 1600 x 1000, from the states named in GUIDE. The pictures of Make (before a run, during
@@ -57,10 +62,15 @@ GUIDE = {"profile_facts": [("guide-profile", (1600, 1000), ("light", "dark"), No
          "agent_panel": [("guide-agent", (1600, 1000), ("light", "dark"), ".pop")],
          "setup_agent_ready": [("guide-setup", (1600, 1000), ("light", "dark"), ".setup")],
          "insights": [("guide-insights", (1600, 1000), ("light", "dark"), None)],   # the whole search on one screen
-         "library": [("guide-library", (1600, 1000), ("light", "dark"), None)]}   # every file in and out
+         "library": [("guide-library", (1600, 1000), ("light", "dark"), None)],   # every file in and out
+         "library_trash": [("guide-trash", (1600, 1000), ("light", "dark"), None)]}   # what was removed, to put back or delete for good
 # the page's motion (apps/panel/static/motion.js) ends before anything is measured: cards that rise in turn are not yet in place
 SETTLED = ("() => Promise.race([Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)"
-           ".map((a) => a.finished.catch(() => null))), new Promise((ok) => setTimeout(ok, 3000))])")
+           ".map((a) => a.finished.catch(() => null))).then(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))),"  # and two frames: what the last animation left is drawn
+           " new Promise((ok) => setTimeout(ok, 3000))])")
+# the bar wears its glass once the page has slid under it, and takes it from the page's own scroll event (app.js): true when the
+# bar's look matches where the page now is, or when the page has no bar
+LANDED = "(() => { const t = document.getElementById('top'); return !t || t.classList.contains('under') === (window.scrollY > 4); })()"
 
 
 def free_port() -> int:
@@ -115,12 +125,31 @@ class Walk:
         return self.page.evaluate("S")  # the page's own copy, as last drawn
 
     def wait(self, cond_js: str, timeout: float = 60):
-        """Wait until a condition on the page holds (polling the page)."""
-        self.page.wait_for_function(cond_js, timeout=timeout * 1000, polling=200)  # Playwright counts milliseconds
+        """Wait until a condition on the page holds, asked from here every 0.2 s: Playwright's own polled wait compiles
+        the words inside the page, which the panel's policy (no eval) refuses."""
+        end = time.time() + timeout  # when to give up
+        while True:  # until it holds
+            try:  # a page between two documents has no context to ask
+                if self.page.evaluate(cond_js):  # through the protocol: no eval in the page
+                    return
+            except Exception as e:  # asked while the page was being replaced: asked again
+                if "context was destroyed" not in str(e) and "navigat" not in str(e).lower():  # anything else is the condition's own error
+                    raise
+            if time.time() > end:  # it never held
+                raise TimeoutError(f"wait: {cond_js[:160]}")
+            time.sleep(0.2)  # the next look
 
     def settle(self, ms: int = 450):
         """Time for the answer, the redraw and the pages' layout."""
         self.page.wait_for_timeout(ms)  # transitions are short
+
+    def landed(self):
+        """Wait until a scroll's event has reached the page. A scroll made from here is in place at once, but its event is
+        not: WebKit delivers it up to a third of a second later, and until then the bar is still clear over the words that
+        slid under it, which the measure would count as words on words. Two seconds at most, then the measure says what it sees."""
+        end = time.time() + 2  # longer than any engine took
+        while not self.page.evaluate(LANDED) and time.time() < end:  # asked through the protocol, as wait() does
+            time.sleep(0.05)  # the event is a few frames away
 
     def view(self, lang: str, theme: str, w: int, h: int, drawer: bool):
         """Switch the page to one language, theme and size without reloading (as a person would)."""
@@ -130,8 +159,9 @@ class Walk:
                            [lang, theme, drawer])  # the drawer opens on narrow windows when the state is about the inspector
         self.page.wait_for_timeout(420)  # layout and the pages' pagination settle
 
-    def shoot(self, name: str, drawer: bool = False, scroll: str | None = None):
-        """Measure and keep a screenshot of the state in every view."""
+    def shoot(self, name: str, drawer: bool = False, scroll: str | None = None, prep: str | None = None):
+        """Measure and keep a screenshot of the state in every view. prep: JavaScript run after each switch of language, theme
+        and size, for what a redraw does not bring back (the panel's question, a note with a key): drawn anew in that language."""
         self.n += 1  # the state's number in the file names
         if self.only and name not in self.only:  # a partial walk
             return  # not measured
@@ -139,9 +169,12 @@ class Walk:
             for theme in THEMES:  # every look
                 for w, h in VIEWS:  # every window size
                     self.view(lang, theme, w, h, drawer)  # the page as that person would see it
+                    if prep:  # what the switch took away, drawn again in this language
+                        self.page.evaluate(prep)
+                        self.page.wait_for_timeout(250)  # drawn
                     if scroll:  # a part of the page to bring into view
                         self.page.evaluate("(s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: 'start' }); }", scroll)
-                        self.page.wait_for_timeout(150)  # the scroll lands
+                    self.landed()  # the scroll's event has reached the page (a resized window moves a scrolled page too)
                     self.page.evaluate(SETTLED)  # what moves has come to rest
                     found = self.page.evaluate(AUDIT, NAMES)  # the in-page measure
                     file = self.out / f"{self.n:02d}_{name}_{lang}_{theme}_{w}x{h}.png"  # numbered, so the files sort in walk order
@@ -164,7 +197,7 @@ class Walk:
                 self.view("en", theme, w, h, drawer)  # as the guide's reader sees it: its words name these keys
                 if scroll:  # the same part in view as the walk's own picture
                     self.page.evaluate("(s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: 'start' }); }", scroll)
-                    self.page.wait_for_timeout(150)  # the scroll lands
+                self.landed()  # the scroll's event has reached the page
                 self.page.evaluate(SETTLED)  # what moves has come to rest
                 target = self.guide / (f"{file}.png" if len(themes) == 1 else f"{file}-{theme}.png")  # its name in docs/assets
                 box = self.page.locator(part).first.bounding_box() if part else None  # the part kept, when one is named
@@ -194,6 +227,7 @@ def main() -> int:  # 0 only when nothing was found
     ap.add_argument("--keep", action="store_true", help="keep the temporary workspace")  # for looking into a failed walk
     ap.add_argument("--only", default="", help="measure only these states (comma separated)")  # a quick look at a few
     ap.add_argument("--guide", type=pathlib.Path, default=None, help="also keep the user guide's screenshots in this folder")  # docs/assets/guide-*.png
+    ap.add_argument("--engine", default="chromium", help="chromium, firefox or webkit; NAME=ws://HOST:PORT/ connects to a Playwright server")  # the walk in another engine
     a = ap.parse_args()  # the options
     a.out.mkdir(parents=True, exist_ok=True)  # a new folder is fine
     for old in a.out.glob("*.png"):  # pictures from an earlier walk
@@ -218,13 +252,15 @@ def main() -> int:  # 0 only when nothing was found
     w = None  # the measuring helper, once the browser runs
     try:  # the panel and the stand-in stop whatever happens
         with sync_playwright() as pw:  # the browser driver
-            browser = pw.chromium.launch()  # headless: no window on the desktop
-            ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR", accept_downloads=False,  # a Korean browser
-                                      bypass_csp=True)  # the waits evaluate their conditions; the panel itself allows no eval
+            name, _, remote = a.engine.partition("=")  # an engine, or an engine at a Playwright server's address
+            if name not in ("chromium", "firefox", "webkit"):  # a name Playwright has no browser for
+                raise SystemExit(f"--engine: chromium, firefox or webkit, not {name!r}")
+            browser = getattr(pw, name).connect(remote) if remote else getattr(pw, name).launch()  # headless: no window on the desktop
+            ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR", accept_downloads=False)  # a Korean browser, the panel's own policy in force
             page = ctx.new_page()  # one tab for the whole walk
             page.on("pageerror", lambda e: errors.append(str(e)))  # uncaught exceptions
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)  # console.error lines
-            page.on("dialog", lambda d: d.accept())  # the history's question: yes
+            page.on("dialog", lambda d: (errors.append("a browser dialog, not the panel's own: " + d.message), d.dismiss()))  # the panel asks on its own sheet (core.js askFirst)
             planted = audit_selftest(page)  # the measure finds what it measures
             print("audit self-test on planted defects:", planted, flush=True)  # the counts, for the log
             if not all(planted.values()):  # a kind it failed to find
@@ -358,6 +394,29 @@ def main() -> int:  # 0 only when nothing was found
             w.shoot("library")  # every file brought in or made, with its keys
             page.evaluate("UI.libGroup = 'made'; render()"); w.settle(400)
             w.shoot("library_made")  # one kind of file
+
+            # ---- the Trash: the named edition and the application's note removed, and a folder a restore kept aside; the panel's
+            # question before deleting for good, and the note that holds Undo. Then one put back and one deleted, through the keys
+            aside = data / "workspace-before-restore-20261101-093000"  # beside the workspace, named as a restore names it
+            (aside / "profile").mkdir(parents=True)  # a workspace's shape
+            (aside / "profile" / "profile.json").write_text("{}", encoding="utf-8")
+            mid = page.evaluate("(S.jobs.find((j) => (j.materials || []).length) || {materials: [{}]}).materials[0].id")  # the note sent above
+            w.api("/api/v1/jobs/materials/remove", {"job": jid, "id": mid})  # the note, off the application's list
+            w.api("/api/v1/jobs/remove", {"job": eid})  # the named edition, off the editions
+            page.evaluate("UI.libGroup = 'trash'; UI.libQuery = ''; UI.libPage = 0; go('library')"); w.wait("document.querySelector('.trash-row') !== null"); w.settle(500)
+            w.shoot("library_trash")  # what was removed, with the day it went, and the folder kept aside
+            ask = "(k) => { const no = document.querySelector('[data-key=confirm-no]'); if (no) no.click(); document.querySelector(`[data-key=\"${k}\"]`).click(); }"
+            w.shoot("trash_confirm", prep=f"({ask})('delete-job:{eid}')")  # the question before deleting for good: what goes, what stays
+            page.keyboard.press("Escape"); w.settle(300)  # no: nothing was deleted
+            if page.evaluate("document.getElementById('confirm').hidden && !document.getElementById('work').inert") is not True:  # the sheet gone, the page back
+                errors.append("the panel's question did not close on Esc")
+            w.shoot("toast_undo", prep="toast(t('Removed {name}.', { name: '면접 준비 노트.md' }), { words: t('Undo'), run: () => {} })")  # a removal's note, its Undo key
+            page.click(f'[data-key="put-back-material:{jid}:{mid}"]'); w.settle(800)  # the note back on its application's list
+            page.click(f'[data-key="delete-job:{eid}"]'); w.wait("!document.getElementById('confirm').hidden")  # the question
+            page.click('[data-key="confirm-yes"]'); w.settle(1000)  # yes: deleted for good
+            if page.evaluate("[S.removed.all, (job() && (job().materials || []).length) || 0, S.editions.length]") != [0, 1, 0]:  # the trash empty, the note back, the edition gone
+                errors.append("the Trash's keys did not put back and delete: " + json.dumps(page.evaluate("[S.removed, S.editions.length]")))
+            page.evaluate("UI.libGroup = 'all'; render()")  # back to every file
 
             # ---- the inspector's tabs and the menu
             page.evaluate("go('documents'); UI.tab = 'fit'; render()"); w.wait("document.getElementById('canvas').dataset.ready === 'resume'")

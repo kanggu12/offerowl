@@ -24,6 +24,7 @@ function factRows() {
   }
   return factCache.rows;                                                            // the rows read last (none before the first answer)
 }
+const trashHere = () => ((S.removed || {}).sources || 0) + ((S.removed || {}).photo || 0);   // the profile's files and photo in the Trash
 function viewProfile(host) {                                                        // your details, your files, the facts
   const c = S.facts.counts, d = S.details || {};                                    // the totals and the person's own fields
   if (!UI.filter) UI.filter = c.to_confirm ? "todo" : "kept";                       // nothing to confirm: the facts kept, not an empty list
@@ -39,7 +40,8 @@ function viewProfile(host) {                                                    
       dropZone(reading, !c.to_confirm && !UI.factAdd && !UI.factEdit),   // its key is the main one when nothing else waits
       S.materials.length ? h("div", { class: "rows" }, S.materials.map((m) => h("div", { class: "ob-file" },
         h("span", {}, h("b", { text: m.name }), " ", h("span", { class: "hint", text: materialState(m) })),
-        h("button", { class: "btn small quiet danger", "data-key": "mat-remove-" + m.id, onclick: () => act("/api/v1/materials/remove", { id: m.id }, t("Removed. Undo brings it back.")), text: t("Remove") })))) : null,
+        h("button", { class: "btn small quiet danger", "data-key": "mat-remove-" + m.id, onclick: () => removeAct("/api/v1/materials/remove", { id: m.id }, t("Removed {name}.", { name: m.name })), text: t("Remove") })))) : null,   // its facts go with it; the note's Undo, or the Trash, brings both back
+      trashLine(trashHere(), tn(trashHere(), "{n} file in the trash", "{n} files in the trash")),   // what was removed here, a key away
       task("ingest").state === "error" ? band(task("ingest").error.code, { retry: () => act("/api/v1/materials/read", { ids: S.materials.map((m) => m.id) }) }) : null)),
     factsSheet(rows, c)));
 }
@@ -99,7 +101,7 @@ function detailsSheet(d) {
         field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
         rich("headline", "Headline: one line on what you build and run", 2), rich("intro", "Introduction", 4))));
 }
-const KIND_COLOR = { role: "var(--band-ink, var(--ink))", project: "var(--blue)", education: "var(--green)", skill: "var(--violet)", layer: "var(--violet)", competency: "var(--teal)",   // a kind's colour, as its chip: the big kinds each their own
+const KIND_COLOR = { role: "var(--band-ink, var(--ink))", project: "var(--blue)", education: "var(--green)", skill: "var(--violet)", layer: "var(--red)", competency: "var(--teal)",   // a kind's colour, as its chip: the big kinds each their own
   paper: "var(--amber)", patent: "var(--amber)", award: "var(--amber)", certificate: "var(--amber)", card: "var(--orange)", highlight: "var(--orange)", about: "var(--orange)",
   motivation: "var(--orange)", profile: "var(--orange)", typed: "var(--ink-2)", other: "var(--ink-3)" };
 const FACT_PAGE = 12;                                                               // rows on one page of facts: a long list reads in pages, never as one scroll
@@ -158,7 +160,10 @@ function photoCell() {                                                          
   return h("div", { class: "photo-cell" },
     ph ? h("img", { src: `/api/v1/photo?v=${ph.at}&w=240`, alt: t("Your photo") }) : h("span", { class: "photo-none", "aria-hidden": "true" }, icon("person", 30)),   // w=240: a small copy, drawn about 120 px wide (twice that on a sharp screen)
     h("button", { class: "btn small", onclick: () => $("photopick").click(), text: ph ? t("Change") : t("Add a photo") }),
-    ph ? h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/photo/remove", {}, t("Photo removed.")), text: t("Remove") }) : null,
+    ph ? h("button", { class: "btn small quiet danger", onclick: async () => {      // kept in the Trash: its note puts it back from there (a picture has no undo step)
+      const j = await act("/api/v1/photo/remove", {});                              // the answer names it in the Trash
+      if (j) toast(t("Photo removed."), j.removed ? { words: t("Undo"), run: () => act("/api/v1/removed/restore", { id: j.removed }, t("Photo put back.")) } : null);
+    }, text: t("Remove") }) : null,
     ph ? h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-photo", checked: ph.on, onchange: (e) => act("/api/v1/settings", { photo: e.target.checked }) }), h("span", { class: "track" }), t("On the resume")) : null);
 }
 function materialState(m) {                                                         // a file's reading state in words
@@ -240,10 +245,11 @@ function viewJobs(host) {                                                       
       mono(j.company || j.role || j.id, "", j.stage), h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
       h("span", { class: "fitcount" }, stagePill(j), j.fit && j.fit.score ? h("span", { class: "fitnum", text: t("Fit {n}", { n: j.fit.score }) }) : null))]));
   fill(host,
-    h("div", { class: "viewhead" }, h("h1", { text: t("Applications") }),
+    alone ? null : h("div", { class: "viewhead" }, h("h1", { text: t("Applications") }),   // a phone's one application starts at its own head (its back key)
       h("span", { class: "sub", text: jobs.length ? tn(jobs.length, "{n} application", "{n} applications") : t("Paste a posting to see how your profile fits it") }),
+      trashLine((S.removed || {}).jobs, tn((S.removed || {}).jobs, "{n} application in the trash", "{n} applications in the trash")),   // removed ones, a key away
       h("span", { class: "grow" }), modes, jobs.length ? h("button", { class: "btn", onclick: () => { UI.adding = !UI.adding; render(); } }, icon(UI.adding ? "close" : "plus"), UI.adding ? t("Close the form") : t("Add a job")) : null),
-    jobs.length && mode !== "board" ? h("div", { class: "jobs-viz" }, stageBar(jobs)) : null,   // every application by stage, at a glance
+    jobs.length && mode !== "board" && !alone ? h("div", { class: "jobs-viz" }, stageBar(jobs)) : null,   // every application by stage, at a glance
     (S.due || []).length ? h("div", { class: "band info", role: "status" }, h("p", {}, h("b", { text: t("Due now") }), " ",   // the reminders whose time has come: whose, then what
       S.due.map((d, i) => [i ? " · " : "", h("b", { text: d.name }), " " + d.text]))) : null,
     (UI.adding || !jobs.length) ? jobForm() : null,
@@ -274,6 +280,10 @@ function stageCls(stage, result) {
   return stage === "preparing" ? "off" : "on";                                      // not sent yet, or sent and going
 }
 function ownResult(j) { return j.stage === "result" && j.result && !RESULT[j.result] ? j.result : ""; }   // a result written in the person's own words
+function resultDay(j) {                                                             // the day a result in words starts with, when the card says another
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(ownResult(j));
+  return m && isoDay(m[1]) === m[1] && m[1] !== (j.dates || {}).result ? m[1] : "";
+}
 function resultOn(j, k) {                                                           // the result key that stands for how it ended: chosen, or read from the person's words
   if (j.result === k) return true;                                                  // (the badge reads them the same way); a closing that is no withdrawal presses none
   const own = ownResult(j);
@@ -397,7 +407,7 @@ function jobDetail(j, phone) {                                                  
       h("span", { class: "grow" }),
       h("div", { class: "jd-acts" },
         j.locked ? h("button", { class: "btn", type: "button", onclick: () => { UI.doc = "resume"; go("documents"); }, text: t("See what was sent") })   // submitted: its documents are the sent copies, kept as they went
-        : h("button", { class: j.stage === "result" ? "btn" : "btn primary", "data-act": "job-make", disabled: tk.state === "running" || run || null, onclick: () => makeForJob(j.id),   // the main key, the same on every tab (an ended application's is a plain key)r own
+        : h("button", { class: j.stage === "result" ? "btn" : "btn primary", "data-act": "job-make", disabled: tk.state === "running" || run || null, onclick: () => makeForJob(j.id),   // the main key, the same on every tab (an ended application's is a plain key)
           text: run ? t("A run is going") : t("Make this job's documents") }))),
     tabs,
     h("div", { class: "jd-body", role: "tabpanel", id: "jpane", "aria-labelledby": "jtab-" + tab }, tab === "fit" ? fitPart(j, f) : tab === "docs" ? docsPart(j, tk) : tab === "questions" ? questionsCard(j)
@@ -591,7 +601,7 @@ function matView(j, m) {                                                        
     h("div", { class: "part-keys" },
       h("a", { class: "btn sm", href: matUrl(j.id, m.id), target: "_blank", rel: "noopener" }, icon("open"), t("Open the file")),   // the browser shows it, or saves it
       h("button", { class: "btn sm", type: "button", onclick: () => saveMaterial(j.id, m) }, icon("download"), t("Save to the Desktop")),
-      h("button", { class: "btn sm quiet danger", type: "button", onclick: () => act("/api/v1/jobs/materials/remove", { job: j.id, id: m.id }, t("Removed. Undo brings it back.")) }, t("Remove"))),
+      h("button", { class: "btn sm quiet danger", type: "button", onclick: () => removeAct("/api/v1/jobs/materials/remove", { job: j.id, id: m.id }, t("Removed {name}.", { name: m.title })) }, t("Remove"))),
     matBody(j, m, UI.docs[key] || null));
 }
 function matBody(j, m, p) {                                                         // what a material holds, drawn by its kind; the person's words are always set as text
@@ -731,10 +741,12 @@ function progressPart(j) {                                                      
           onclick: () => { if (on && j.result !== k) return; act("/api/v1/tracker/edit", { job: j.id, result: on ? "" : k }); } }, h("span", { class: "lit " + (on ? RESULT_CLS[k] : "off"), "aria-hidden": "true" }), t(RESULT[k])); }))) : null,   // lit when chosen: an unchosen offer is no green
       h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `p-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"),
         oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }))),
-    ownResult(j) ? h("p", { class: "hint", text: t("Result") + ": " + ownResult(j) }) : null,   // a result the person wrote in words: a key above replaces it, undo brings it back
+    ownResult(j) ? h("p", { class: "hint own-result" }, t("Result") + ": " + ownResult(j),   // a result the person wrote in words: a key above replaces it, undo brings it back
+      resultDay(j) ? h("button", { class: "btn small", type: "button", onclick: () => act("/api/v1/tracker/edit", { job: j.id, dates: { result: resultDay(j) } }),
+        text: t("Set the result's day to {d}", { d: resultDay(j) }) }) : null) : null,   // its words start with the day it ended, the card says another
     roundsPart(j),
     reminders([j], j),
-    h("div", { class: "jd-foot" }, h("button", { class: "btn small quiet danger", onclick: () => act("/api/v1/jobs/remove", { job: j.id }, t("Removed. Undo brings it back.")), text: t("Remove this job") })));   // what takes it away, apart from the rest
+    h("div", { class: "jd-foot" }, h("button", { class: "btn small quiet danger", onclick: () => removeAct("/api/v1/jobs/remove", { job: j.id }, t("Removed the job {name}. It waits in the trash.", { name: j.company || j.role || j.id })), text: t("Remove this job") })));   // what takes it away, apart from the rest
 }
 
 // ---------------------------------------------------------------- every application at once: by stage, or by date
@@ -855,7 +867,7 @@ function roundForm(j, r) {                                                      
       placeholder: t("What landed, where you got stuck, what to prepare next") }, r ? r.notes || "" : "")),
     h("div", { class: "part-keys" }, h("button", { class: "btn primary", type: "submit", text: r ? t("Save") : t("Keep the round") }),
       h("button", { class: "btn", type: "button", onclick: close, text: t("Cancel") }), h("span", { class: "grow" }),
-      r ? h("button", { class: "btn small quiet danger", type: "button", onclick: async () => { if (await act("/api/v1/tracker/round", { job: j.id, id: r.id, remove: true }, t("Round removed. Undo brings it back."))) close(); }, text: t("Remove") }) : null));
+      r ? h("button", { class: "btn small quiet danger", type: "button", onclick: async () => { if (await removeAct("/api/v1/tracker/round", { job: j.id, id: r.id, remove: true }, t("Round removed."))) close(); }, text: t("Remove") }) : null));
 }
 function reminders(jobs, one) {                                                     // add a reminder; let the PC show them (one: the application they belong to)
   const form = h("form", { onsubmit: (e) => { e.preventDefault(); const f = e.target;
@@ -880,7 +892,7 @@ function reminders(jobs, one) {                                                 
     jobs.some((j) => (j.reminders || []).length) ? h("div", { class: "rows" }, jobs.flatMap((j) => (j.reminders || []).map((r) => h("div", { class: "remrow" },
       h("span", {}, one ? null : h("b", { text: (j.company || j.role || j.id) + " " }), r.text, " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
       h("span", { class: "part-keys" }, h("button", { class: "btn small", "data-key": "rem-done-" + r.id, "aria-pressed": r.done ? "true" : "false", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, done: !r.done }), text: r.done ? t("Done") : t("Mark done") }),
-        h("button", { class: "btn small quiet danger", "data-key": "rem-remove-" + r.id, onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, remove: true }), text: t("Remove") })))))) : null);
+        h("button", { class: "btn small quiet danger", "data-key": "rem-remove-" + r.id, onclick: () => removeAct("/api/v1/reminders", { job: j.id, id: r.id, remove: true }, t("Reminder removed.")), text: t("Remove") })))))) : null);
 }
 function notifyDue() {                                                              // due reminders as the browser's notifications, once each
   if (!S || typeof Notification === "undefined" || Notification.permission !== "granted") return;  // only when allowed

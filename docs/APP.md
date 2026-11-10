@@ -23,7 +23,9 @@ canvas needs neither.
 
 Options of `apps/panel/server.py`:
 
-- `--port N`: another port on 127.0.0.1 (default 8797, also `OFFEROWL_PANEL_PORT`).
+- `--port N`: another port on 127.0.0.1 (default 8797, also `OFFEROWL_PANEL_PORT`). A port another program or panel holds
+  stops the start with a line that says so, before the workspace is opened; on Windows too, where Python's own server would
+  otherwise share a port that is in use (`src/ownport.py`).
 - `--workspace DIR`: another workspace folder. Without it the workspace
   is the data folder's `workspace/`.
 - `--open`: open the panel in the browser.
@@ -45,16 +47,23 @@ Options of `apps/panel/server.py`:
 - `workspace/`: the person's files, with the layout of [Your workspace](ARCHITECTURE.md#your-workspace):
   - `profile/profile.json` is built from the confirmed facts, and `profile/evidence.json` says which facts each part
     of it rests on. `profile/details.json` holds the person's own fields. `profile/base.json` holds an imported
-    profile.
+    profile. `profile/removed-photo-<day>-<time>.*` is a photo that was removed, each under a name of its own, waiting in
+    the Trash.
   - `sources/` holds the material and `candidates.json`, `review.json` (kept or dropped), `edits.json` and
-    `locks.json` (locked sentences).
+    `locks.json` (locked sentences). `sources/removed/<id>.json` holds what a removed file took along (its facts, the
+    imported profile it was, the example's details), so the Trash can put it back after later changes too.
   - `jobs/<job>/` holds `posting.md`, `plan.json` (the posting analysis), `status.json` (the card, its dates and its
     reminders), `resume/<lang>/` (the last edition: PDFs, DOCX, pages, checks, and `cover/` with the letter's draft),
     `interview/` (the kit: `kit.json`, the resume's text, the scene files), `materials/` (the files brought in for its
-    interview, `index.json` with each one's name, kind, size, day and SHA-256, `removed.json`, and `.preview/` with page
-    pictures, which a backup leaves out) and `submitted/<time>/`: exact copies and `hashes.json`, written by "Lock when submitted".
+    interview, `index.json` with each one's name, kind, size, day and SHA-256 (one deleted for good leaves only its id),
+    `removed.json` and `removed_at.json` (what was removed, and the day), and `.preview/` with page pictures, which a
+    backup leaves out) and `submitted/<time>/`: exact copies and `hashes.json`, written by "Lock when submitted".
   - `out/interview/<job>/` holds the kit's question map, the questions the agent expects and its draft scripts, which join the search view at once.
   - `.history/` holds the undo steps (50 at most).
+  - `.gone/` holds a job's folder for a moment while it is deleted for good; what a stopped deletion leaves there goes at the
+    next start. A backup leaves it out.
+  - Beside the workspace, a restore leaves `workspace-before-restore-<day>-<time>/`: the workspace as it was. The Trash
+    lists these folders and deletes them.
 - `logs/`. Each log is capped with one older file kept: `panel.log` (2 MB), `app.log` (2 MB) and
   `server-console.log` (2 MB).
 - `app.lock`: one copy of the app at a time.
@@ -134,10 +143,12 @@ scaled down to the width (a pinch enlarges them).
 
 - **Your details**: name, email, the English name, phone, the headline and the introduction, saved as you type (one
   undo step per field and pause), and the resume's photo in a 3:4 cell (a JPEG or a PNG by its bytes, kept as
-  `profile/photo.*`; "On the resume" takes it off without removing it). They stay on this PC.
+  `profile/photo.*`; "On the resume" takes it off without removing it, and "Remove" puts it in the Trash, its note holding
+  Undo). They stay on this PC.
 - **Your files**: drop them or choose them, or try the example person. Each file shows its reading state and how many
-  facts it gave, and "Remove" takes it and its facts out (undo brings them back). The panel says that the text of each
-  file goes to the agent, and that a profile file is read without it.
+  facts it gave, and "Remove" takes it and its facts out at once; its note holds Undo, and the Trash puts both back later.
+  A key under the list says how many files wait in the Trash. The panel says that the text of each file goes to the
+  agent, and that a profile file is read without it.
 - **Facts**, on a sheet with the kind of each fact in a column of its own: To confirm, Kept, Dropped or All; per fact
   its title, company and period, what it says, and the source's own words with the file they came from; Keep, Edit and
   Drop. "Keep the remaining N" keeps the rest at once. "Add a fact" takes a fact in the person's own words, which is
@@ -261,8 +272,8 @@ every dated step.
   code and text as written, in their encoding. LibreOffice runs where the typesetting runs: in the render container, inside the
   app image, or the PC's own under the browser renderer. Where there is none, the row says so. **Open the file** answers it
   with its type and name, a web page with a sandbox policy; **Save to the Desktop** copies it under its own name and reads it
-  back against its hash; **Remove** takes it off the list in one undo step, and the file stays in the folder. Nothing of them
-  goes to the agent, and the interview kit does not read them.
+  back against its hash; **Remove** takes it off the list in one undo step, and the file stays in the folder until it is
+  deleted for good from the Trash. Nothing of them goes to the agent, and the interview kit does not read them.
 
 ### Progress, the board and the timeline
 
@@ -314,16 +325,33 @@ one for the run (Codex keeps its own read-only shell; it has no switch to turn i
 same routes and checks as the panel's keys. A local model cannot act through tools, and the bar says so; an ask that
 times out or fails is said in the panel's words, and words not sent stay in the box. The answer comes back with the
 tools that ran; the last 30 asks are kept in `ask/history.json` and read with `GET /api/v1/ask` (`POST /api/v1/ask {text}`
-starts one).
+starts one). The bin key in the bar's head empties that history after asking (`POST /api/v1/ask/clear`); what the agent
+did stays, and undo takes it back as before.
 
 ### Library
 
 Every file brought in or made, in one table (`library.js`, the list from `GET /api/v1/library`): the profile's files and
 photo; each application's posting, materials and form questions; the PDFs of every edition and language; the copies
 that went out; the interview kits. Filter by kind, by owner or by name; 14 rows to a page. Each row opens its file,
-copies it to the Desktop or takes it off (a removal undo can take back says so; the photo, which nothing brings back,
-asks first), in three fixed places so a key stands in the same column on every row. Backup, restore and the workspace
-folder are at the top.
+copies it to the Desktop or removes it, in three fixed places so a key stands in the same column on every row. Backup,
+restore and the workspace folder are at the top.
+
+**Removing and the Trash.** Removing never asks first. A file of the profile, the photo, an application, a named edition or
+an application's file waits in the Trash, and the note that says it was removed holds **Undo**, which takes back that change
+only (the write's answer names its own undo step; if another change came after it, the note says so and nothing is undone).
+A reminder or an interview round has no place in the Trash: its note's Undo, or the bar's, brings it back. The Library's
+**Trash** key, last of the kinds, lists what was removed, newest first, with the day each went (`GET /api/v1/removed`,
+`apps/api/removed.py`). **Put back** brings one back where it was, in one undo step; a file of the profile comes back with
+its facts as they were decided, or, when they cannot come back whole (another imported profile took its place), unread,
+with a key in its note to read it again. **Delete for good** and **Empty the trash** ask first on the panel's own sheet,
+which says what goes and what stays: the thing's files and records, the facts read from it and its copies in the undo
+history go, so no undo can bring them back; documents and drafts already made from a file's facts, the details it filled
+in, copies on the Desktop, backups saved before and the command bar's history stay. Deleting a file of the profile or an
+application waits while a task runs (a reading could bring facts back, a build write into its folder), and an application or
+an edition in the Trash takes no work at all (no analysis, build or edit) until it is put back. Every removed photo is kept
+under a name of its own, so removing a second one never deletes the first. The folders a
+backup's restore kept beside the workspace are listed under the Trash too, each to delete on its own. Where things were
+removed, a quiet key says how many wait in the Trash: under the profile's files, and beside the applications' title.
 
 ### Inspector
 
@@ -337,13 +365,17 @@ folder are at the top.
   the portfolio as a PowerPoint file too, and whether the latest portfolio is kept on the Desktop, with the names it keeps there.
 - **Theme**: the resume's form (detailed, one column, tables), the deck's look (classic, light), the colour of both (navy, teal, grey, wine, forest, slate), and the
   app's light, dark or automatic look.
-- **History**: every change, newest first. A click undoes it and everything after it.
+- **History**: every change, newest first. A click asks first on the panel's own sheet (there is no redo), then undoes it
+  and everything after it.
 
 ### Everywhere
 
 - Korean and English, light and dark: in Settings; the browser keeps the choice.
 - Autosave and undo: every change is saved at once, and "Saved" says so. Undo (the bar, Ctrl+Z outside a field, or the
-  History tab) takes back the last change.
+  History tab) takes back the last change; a removal's note holds an Undo key of its own for that change alone.
+- Questions before what cannot be taken back (deleting for good, emptying the Trash, restoring a backup, undoing from the
+  History tab, emptying the command bar's history) come on the panel's own sheet, never the browser's: its title says what happens, its lines what stays,
+  and the safe key holds the keyboard, so Enter, Esc or a click beside it says no.
 - No file paths or commands on screen. Files are named by the name the person gave them.
 - Errors say what happened and have one fix button, for example "No agent is turned on, so the agent could not do
   this." with "Turn on the agent".
@@ -419,6 +451,13 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   sent byte for byte; the portfolio kept on the Desktop: off unless asked, copied at once when turned on and after a make that passes,
   its own copy replaced and nothing else (a file it did not write, its copy changed by the person), a new name taking its old copy
   away, never after failed checks or a blind make, and named by the export instead of copied twice.
+- `test_removed.py`: the Trash on a fresh workspace with fictional data: a profile file, a job and a job's file that each
+  carry words found nowhere else are removed, listed with their day, and deleted for good, after which no file under the
+  data folder holds those words, the undo steps included, while undo still works; a file of the profile put back whole after
+  later changes, a job and a named edition put back, the photo put back with the one added since going aside; a note's Undo
+  that never takes back a later change; ids never given twice; the asides listed and deleted by their own name only (never
+  a link or another folder); deleting refused while a task runs and for anything still listed; the command bar's history
+  emptied.
 - `test_materials.py`: a job's materials brought in as the page sends them, listed with the job, handed back byte for byte,
   refused by kind, size and job, kept under safe names with a number for a twin, removed and brought back by undo (a file added
   after the removal stays), copied to the Desktop and read back, left out of a backup's pictures, and previewed by kind; a deck
@@ -438,7 +477,9 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   every state (Make with the example, the resume, a selected sentence, an edit and an
   unsupported sentence, the profile, a fact being edited and one being typed in, the job form, the fit, the tailored job, the resume for
   the job, the cover letter without an agent, the typeset view without a PDF, the interview board and its scripts, the job's materials with a note open,
-  the tracker's board and timeline, each inspector tab, the menu, the agent on through the stand-in, the agent's panel, the
+  the tracker's board and timeline, the Library and its Trash with the question before deleting for good and a removal's
+  note with its Undo key (then one put back and one deleted through the keys), each inspector tab, the menu, the agent on
+  through the stand-in, the agent's panel, the
   setup guide's four steps the first time and its agent step from the menu, and a
   whole run from a dropped file: Make while it runs and when it is done) at 2560x1440,
   1440x900 and 390x844, light and dark, Korean and English, with `tests/app/audit.js`:

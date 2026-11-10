@@ -21,7 +21,7 @@ const RESULT_COLOR = { offer: "var(--met-strong)", rejected: "var(--met-none)", 
 const RESULT_WORD = { offer: "Offer", rejected: "Rejected", closed: "Closed", none: "No result written" };
 
 function insightsDoc() {                                                            // the numbers, fetched again only when what they count changed
-  const key = "insights|" + JSON.stringify([(S.facts || {}).rev, (S.facts || {}).counts, (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.dates, j.next, j.kit, (j.fit || {}).score, (j.questions || []).length])]);
+  const key = "insights|" + JSON.stringify([(S.facts || {}).rev, (S.facts || {}).counts, (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.dates, j.next, j.kit, (j.fit || {}).score, (j.questions || []).length, (j.rounds || []).length])]);   // a recorded round counts as an interview reached
   if (!UI.docs[key]) {                                                              // new numbers to fetch: the old ones go, and stay drawn until the new arrive
     for (const k of Object.keys(UI.docs)) if (k.startsWith("insights|") && k !== key && k !== UI.insKey) delete UI.docs[k];
     getDoc(key, "/api/v1/insights");
@@ -178,19 +178,21 @@ function mapTile(d, host) {
   const areas = (d.areas || []).filter((a) => a.demand > 0);                        // the areas a posting asks for
   const W = tileW(host), H = 206, pl = 30, pr = 10, pt = 10, pb = 22;            // its size and the axes' room
   const maxD = Math.max(4, ...areas.map((a) => a.demand));                          // the widest demand
-  const x = (v) => pl + (W - pl - pr) * v / maxD, y = (v) => pt + (H - pt - pb) * (1 - v / 100);   // demand across, the share met up
+  const topM = Math.max(0, ...areas.map((a) => a.met)) > 70 ? 100 : 75;            // the axis's top: 75% while no area is met past 70%, so the dots get the height
+  const x = (v) => pl + (W - pl - pr) * v / maxD, y = (v) => pt + (H - pt - pb) * (1 - v / topM);   // demand across, the share met up
   const sorted = areas.map((a) => a.demand).sort((a, b) => a - b);
   const midD = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;           // the middle demand: left of it asked less often
   const svg = sv("svg", { class: "ins-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: `width:${W}px`, "data-w": W, role: "img", "aria-label": t("Strengths and gaps map") });
-  for (const v of [0, 50, 100]) svg.append(sv("line", { class: "grid", x1: pl, x2: W - pr, y1: y(v), y2: y(v) }), sv("text", { class: "ax", x: pl - 6, y: y(v) + 3, "text-anchor": "end" }, v + "%"));
-  svg.append(sv("line", { class: "mid", x1: x(midD), x2: x(midD), y1: pt, y2: H - pb }), sv("line", { class: "mid", x1: pl, x2: W - pr, y1: y(50), y2: y(50) }));
+  const rules = sv("g", {});                                                        // the lines, under everything else: drawn below, once the names have their places
+  svg.append(rules, ...[0, 50, topM].map((v) => sv("text", { class: "ax", x: pl - 6, y: y(v) + 3, "text-anchor": "end" }, v + "%")));
   const placed = areas.map((a) => ({ x: x(a.demand) - 7, y: y(a.met) - 7, w: 14, h: 14 }));   // every dot's box first: no label goes over a dot
   const dots = placed.slice();                                                      // the dots alone, before any words
+  placed.push(...[0, 50, topM].map((v) => { const w = textW(v + "%", 10.5); return { x: pl - 6 - w, y: y(v) - 7, w, h: 13 }; }));   // the axis's own numbers: a label may stand left of the axis, never over them
   const words = (cx, cy, anchor, text, cls, step = 0) => {                         // a quiet line of words, its box kept so no label covers it
     const w = textW(text, 10.5);
-    for (const dy of step ? [0, step, 2 * step] : [0]) {                            // a corner's name moves off a dot that sits there, or is left out
+    for (const dy of [0]) {                                                         // a corner's name over a dot is left out: moved beside it, it read as the dot's name
       const box = { x: anchor === "end" ? cx - w : cx, y: cy + dy - 10, w, h: 13 };
-      if (step && dots.some((p) => box.x < p.x + p.w && box.x + box.w > p.x && box.y < p.y + p.h && box.y + box.h > p.y)) continue;
+      if (step && dots.some((p) => box.x < p.x + p.w + 8 && box.x + box.w > p.x - 8 && box.y < p.y + p.h + 8 && box.y + box.h > p.y - 8)) continue;   // near a dot it would read as its name
       placed.push(box);
       return sv("text", { class: cls, x: cx, y: cy + dy, "text-anchor": anchor }, text);
     }
@@ -199,20 +201,82 @@ function mapTile(d, host) {
   svg.append(...[words(W - pr - 2, pt + 10, "end", t("Strong where asked"), "qd", 14), words(W - pr - 2, H - pb - 6, "end", t("Build these first"), "qd", -14),
     words(pl + 4, pt + 10, "start", t("Strong, asked less"), "qd", 14), words(pl + 4, H - pb - 6, "start", t("Later"), "qd", -14),
     words(W - pr, H - 4, "end", t("lines asked for →"), "ax")].filter(Boolean));
-  const free = (b) => !placed.some((p) => b.x < p.x + p.w && b.x + b.w > p.x && b.y < p.y + p.h && b.y + b.h > p.y);
-  [...areas].sort((a, b) => b.demand - a.demand).forEach((a) => {                   // the most asked first: they get their labels
-    const cx = x(a.demand), cy = y(a.met), tone = metTone(a.met), name = t(a.area);
+  const meets = (b, p) => b.x < p.x + p.w && b.x + b.w > p.x && b.y < p.y + p.h && b.y + b.h > p.y;   // two boxes share a pixel
+  const spots = (cx, cy) => [[cx + 8, cy + 4, "start"], [cx - 8, cy + 4, "end"], [cx, cy - 10, "middle"], [cx, cy + 18, "middle"],   // right, left, above, below,
+    [cx + 6, cy - 8, "start"], [cx - 6, cy - 8, "end"], [cx + 6, cy + 16, "start"], [cx - 6, cy + 16, "end"],                       // then the four corners;
+    [cx + 22, cy + 4, "start"], [cx - 22, cy + 4, "end"], [cx, cy - 22, "middle"], [cx, cy + 30, "middle"],                         // no room beside it: a little
+    [cx + 18, cy - 18, "start"], [cx - 18, cy - 18, "end"], [cx + 18, cy + 28, "start"], [cx - 18, cy + 28, "end"],                 // further, with a line to it,
+    [cx + 30, cy - 30, "start"], [cx - 30, cy - 30, "end"], [cx, cy - 36, "middle"], [cx + 40, cy + 4, "start"], [cx - 40, cy + 4, "end"]];   // then further still
+  const NEAR = 8;                                                                   // the first eight touch the dot; the rest get a leader
+  const leadOf = (cx, cy, b) => {                                                   // a leader: from the dot's edge to the label's nearest point
+    const ex = Math.max(b.x, Math.min(cx, b.x + b.w)), ey = Math.max(b.y, Math.min(cy, b.y + b.h)), d = Math.hypot(ex - cx, ey - cy) || 1;
+    return { x1: cx + (ex - cx) * 7 / d, y1: cy + (ey - cy) * 7 / d, x2: ex, y2: ey };
+  };
+  const beads = (l) => [1, 2, 3, 4, 5, 6, 7].map((k) => ({ x: l.x1 + (l.x2 - l.x1) * k / 8 - 1, y: l.y1 + (l.y2 - l.y1) * k / 8 - 1, w: 2, h: 2 }));   // the line as small boxes: it crosses nothing, and nothing is set down across it
+  const gap = (b, px, py) => Math.hypot(Math.max(b.x - px, 0, px - (b.x + b.w)), Math.max(b.y - py, 0, py - (b.y + b.h)));   // from a box to a point, 0 inside it
+  const floor = { x: pl, y: y(0) - 1, w: W - pl - pr, h: 2 };                        // the 0% line: words are never set across it (it would underline or strike them)
+  const quiet = [50, topM].map((v) => ({ x: pl, y: y(v) - 1, w: W - pl - pr, h: 2 })).concat({ x: x(midD) - 1, y: pt, w: 2, h: H - pt - pb });   // the dashed middles and the top: crossed only when no place clears them
+  const place = (order) => {                                                        // one pass: each dot in turn takes the first free place around it
+    const taken = placed.slice(), at = new Map();                                   // the dots, the corner words and the axis's numbers stay clear
+    at.cost = 0;                                                                    // how far the names had to move, summed
+    for (const a of order) {
+      const cx = x(a.demand), cy = y(a.met), w = textW(t(a.area), 11) + 4, own = dots[areas.indexOf(a)];   // the label's width, as the font sets it, and the dot's own box
+      const all = spots(cx, cy).map(([lx, ly, anchor]) => {
+        const bx = anchor === "start" ? lx : anchor === "end" ? lx - w : Math.min(Math.max(lx - w / 2, 2), W - pr - w);   // above or below, it slides sideways to stay inside the picture
+        return { lx: anchor === "middle" ? bx + w / 2 : lx, ly, anchor, box: { x: bx, y: ly - 11, w, h: 13 } };
+      });
+      pick: for (const far of [false, true]) for (const clear of [true, false]) for (const c of far ? all.slice(NEAR) : all.slice(0, NEAR)) {   // beside the dot before apart from it, clear of the lines before across one
+        const box = c.box;
+        if (box.x < 2 || box.x + box.w > W - pr || box.y < 0 || box.y + box.h > H - 1 || meets(box, floor) || taken.some((p) => p !== own && meets(box, p))) continue;   // inside the picture (under the floor too, for a dot on it), clear of the rest (its own dot aside: the corner places touch it)
+        if (clear && quiet.some((l) => meets(box, l))) continue;                    // a dashed line would run through the words: another place first
+        if (!far && areas.some((o) => o !== a && (x(o.demand) !== cx || y(o.met) !== cy) && gap(box, x(o.demand), y(o.met)) < gap(box, cx, cy) + 5)) continue;   // as near another dot as its own: it would read as that dot's name (set apart, a line says whose it is)
+        const lead = far ? leadOf(cx, cy, box) : null, line = lead ? beads(lead) : [];   // set apart from its dot, it gets a line back to it
+        if (line.some((q) => taken.some((p) => p !== own && meets(q, p)))) continue;   // a line through another dot or another name would tie the wrong two together
+        taken.push(box, ...line); at.set(a, { lx: c.lx, ly: c.ly, anchor: c.anchor, lead, box });
+        at.cost += (far ? 8 : 0) + (clear ? 0 : 2);                                  // what the picture pays for this place: a leader most, a line through the words less
+        break pick;
+      }
+    }
+    return at;
+  };
+  const order = [...areas].sort((a, b) => b.demand - a.demand);                     // the most asked first: they get the places beside their dots
+  let at = place(order);
+  if (at.size < order.length || at.cost) {                                          // a dot left unnamed, or a name set apart from its dot: other orders are tried
+    const left = order.filter((a) => !at.has(a));                                   // the unnamed ones first,
+    const tries = [[...left, ...order.filter((a) => at.has(a))], [...order].reverse()];   // then the least asked first,
+    let seed = 11;                                                                  // then sixty shuffles, the same sixty every time (the picture must not change between two looks)
+    const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+    for (let k = 0; k < 60; k++) tries.push(order.map((a) => [rnd(), a]).sort((p, q) => p[0] - q[0]).map((p) => p[1]));
+    for (const o of tries) {
+      const got = place(o);
+      if (got.size > at.size || (got.size === at.size && got.cost < at.cost)) at = got;   // more dots named, or as many with less moved
+      if (at.size === order.length && !at.cost) break;                              // every name beside its dot
+    }
+  }
+  const names = [...at.values()].map((s) => s.box);                                 // where the names stand
+  const rule = (cls, from, to, fixed, flat) => {                                    // a line in pieces: left out where a name stands on it, so none runs through the words
+    const cuts = names.filter((b) => flat ? b.y - 1 < fixed && fixed < b.y + b.h + 1 : b.x - 1 < fixed && fixed < b.x + b.w + 1)
+      .map((b) => flat ? [b.x - 3, b.x + b.w + 3] : [b.y - 2, b.y + b.h + 2]).sort((p, q) => p[0] - q[0]);   // each name's stretch of the line, a little wider than the words
+    const parts = [];
+    let at0 = from;                                                                 // where the next piece starts
+    for (const [c0, c1] of cuts) {
+      if (c0 > at0 && at0 < to) parts.push([at0, Math.min(c0, to)]);                // the piece before this name
+      at0 = Math.max(at0, c1);                                                      // on from its far side
+    }
+    if (at0 < to) parts.push([at0, to]);                                            // the rest of the line
+    return parts.map(([p, q]) => sv("line", flat ? { class: cls, x1: p, x2: q, y1: fixed, y2: fixed } : { class: cls, x1: fixed, x2: fixed, y1: p, y2: q }));
+  };
+  rules.append(sv("line", { class: "grid", x1: pl, x2: W - pr, y1: y(0), y2: y(0) }),   // the floor whole: no name is ever set across it
+    ...rule("grid", pl, W - pr, y(50), true), ...rule("grid", pl, W - pr, y(topM), true),
+    ...rule("mid", pt, H - pb, x(midD), false), ...rule("mid", pl, W - pr, y(50), true));
+  for (const a of order) {
+    const cx = x(a.demand), cy = y(a.met), tone = metTone(a.met), name = t(a.area), spot = at.get(a);
     const g = sv("g", { class: "dot", tabindex: "0", "data-tip": t("{area}: {m}% met over {d} lines in {p} postings; {e} facts back it", { area: name, m: a.met, d: a.demand, p: a.postings, e: a.evidence }) });
     g.append(sv("circle", { class: "hit", cx, cy, r: 11 }), sv("circle", { class: "mk" + (a.soft ? " ring" : ""), cx, cy, r: 5, style: `--c:${MET[tone]}` }));
-    const w = textW(name, 11) + 4;                                                  // the label's width, as the font sets it
-    for (const [lx, ly, anchor] of [[cx + 8, cy + 4, "start"], [cx - 8, cy + 4, "end"], [cx, cy - 10, "middle"], [cx, cy + 18, "middle"],   // right, left, above, below,
-      [cx + 6, cy - 8, "start"], [cx - 6, cy - 8, "end"], [cx + 6, cy + 16, "start"], [cx - 6, cy + 16, "end"]]) {                       // then the four corners
-      const bx = anchor === "start" ? lx : anchor === "end" ? lx - w : lx - w / 2;
-      const box = { x: bx, y: ly - 11, w, h: 13 };
-      if (box.x >= pl && box.x + box.w <= W - pr && box.y >= 0 && box.y + box.h <= H - pb + 4 && free(box)) { placed.push(box); g.append(sv("text", { class: "lb", x: lx, y: ly, "text-anchor": anchor }, name)); break; }
-    }
+    if (spot && spot.lead) g.append(sv("line", { class: "lead", ...spot.lead }));   // the line from the dot to a name set apart from it
+    if (spot) g.append(sv("text", { class: "lb", x: spot.lx, y: spot.ly, "text-anchor": spot.anchor }, name));   // an unnamed dot still answers the pointer and the keyboard with its line
     svg.append(g);
-  });
+  }
   return tile("map", "map", "Strengths and gaps map", t("Each dot is an area of the postings"),
     legend([{ words: t(MET_WORD.strong), color: MET.strong }, { words: t(MET_WORD.weak), color: MET.weak }, { words: t(MET_WORD.none), color: MET.none }, { words: t("Any trade"), color: "var(--ink-3)", ring: true }]),
     areas.length ? svg : h("p", { class: "ins-none", text: t("Add a posting to see where you are strong.") }));
@@ -282,7 +346,7 @@ function readyTile(d) {
           c ? h("span", { class: "rd-cov", tabindex: "0", "data-tip": t("Interview map: {s} met, {w} in part, {n} not met, {k} scripts", { s: c.strong, w: c.weak, n: c.none, k: r.scripts }) },
             h("span", { class: "rd-seg", "aria-hidden": "true" }, ["strong", "weak", "none"].map((k) => c[k] ? h("i", { style: `flex-grow:${c[k]};--c:${MET[k]}` }) : null)), h("small", { text: t("map {p}%", { p: pct(c.strong, sum) }) }))
             : h("button", { class: "btn small", type: "button", onclick: () => goJob(r, "interview"), text: t("Make the kit") }),
-          r.questions ? h("small", { class: "rd-q", text: t("answers {a}/{n}", { a: r.answered, n: r.questions }) }) : null,
+          r.questions ? h("small", { class: "rd-q", text: t("form answers {a}/{n}", { a: r.answered, n: r.questions }) }) : null,
           r.next ? h("small", { class: "rd-next", text: r.next }) : r.interview ? h("small", { class: "rd-next", text: t("Interview {d}", { d: shortDay(r.interview) }) }) : null));
     })) : h("p", { class: "ins-none", text: t("No application is open.") }),
     all.length > rows.length ? h("button", { class: "btn small ghost ins-more", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); }, text: t("{n} more on the board", { n: all.length - rows.length }) }) : null);

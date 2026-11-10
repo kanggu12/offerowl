@@ -44,7 +44,7 @@ For example, a panel on port 9000 that the agent may only read:
 | `form_answers` | A job's own form questions with their limits and the answers kept, their state and problems | `GET /api/v1/jobs/<job>` |
 | `tracker` | The board's columns, the timeline and due reminders | `GET /api/v1/tracker` |
 | `insights` | The Insights view's numbers: funnel, results, weeks, fits, areas of the postings, career, readiness | `GET /api/v1/insights` |
-| `library` | Every file brought in or made, with the routes that open, copy or take each off | `GET /api/v1/library` |
+| `library` | Every file brought in or made, with the routes that open, copy or remove each | `GET /api/v1/library` |
 | `task` | A task's state by its key, or all of them; `wait` waits up to 600 seconds | `GET /api/v1/state` |
 | `add_job` | A job from a pasted posting or a link; its analysis starts by words | `POST /api/v1/jobs` |
 | `make_documents` | Resume, cover letter and interview kit together, with the AI backend | `POST /api/v1/jobs/tailor` |
@@ -58,7 +58,8 @@ For example, a panel on port 9000 that the agent may only read:
 | `reminder` | Add a reminder, or mark one done or remove it | `POST /api/v1/reminders` |
 
 A write tool that starts a task returns its key (`tailor:<job>`, `build:<job>`, `scripts:<job>`, `analyze:<job>`);
-`task` with `wait` says when it ends. A board move or a reminder is one undo step in the panel, as when you make it there.
+`task` with `wait` says when it ends. A board move or a reminder is one undo step in the panel, as when you make it there. No tool
+touches the Trash: deleting for good cannot be taken back, so it stays the person's, in the panel.
 A refusal comes back as a tool error that carries the API's own answer, for example
 `{"status": 400, "error": "bad_request", "what": "unsupported:2"}`.
 

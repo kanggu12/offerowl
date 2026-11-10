@@ -233,7 +233,8 @@ prints Korean.
 - Run the doctor first.
 - The logs are in the data folder's `logs/` (`panel.log`); in a container, `docker compose -f deploy/docker/compose.yaml
   logs`; in a cluster, `kubectl --namespace offerowl logs deploy/offerowl`.
-- "Port in use": another program holds 8797 or 8796. Stop it, or pick another port: `--port N` for the app and the package,
+- "Port in use" (`offerowl panel` says "port N is in use"): another program, or a panel already running, holds 8797 or 8796.
+  `offerowl open` shows a panel that runs. Stop the other program, or pick another port: `--port N` for the app and the package,
   `OFFEROWL_PANEL_PORT` and `OFFEROWL_INTERVIEW_PORT` for the container, `service.panelPort` and `service.interviewPort` for
   the chart.
 - The panel answers 403 in a browser: the address bar must say `127.0.0.1` or `localhost` and the panel's own port. A

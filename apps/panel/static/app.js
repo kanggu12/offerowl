@@ -122,13 +122,17 @@ function drawMenu() {                                                           
 async function restoreBackup(file) {                                               // a backup in the workspace's place, once the person agrees
   if (!file) return;                                                                // nothing picked
   if (file.size > 500e6) { toast(t("This file is too large to be a backup.")); return; }   // over the server's limit (web.py MAX_BACKUP): said before it is sent
-  if (!confirm(t("Replace your files with this backup? The ones you have now stay in a folder beside them."))) return;  // nothing is sent without that
+  if (!(await askFirst({ title: t("Restore this backup?"), ok: t("Restore"),         // nothing is sent without a yes
+    text: t("Your files are replaced by the backup's. The ones you have now are not deleted: they stay in a folder beside your workspace, listed in the Library's trash.") }))) return;
   let r;                                                                            // the answer
   try {
     r = await fetch("/api/v1/workspace/restore", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(file.name) } });  // the raw file
   } catch (_) { toast(t("The backup could not be restored.")); return; }            // the server is gone: said, not silent
   const j = await r.json().catch(() => ({}));                                       // a refusal answers with its reason
-  if (r.ok) { alert(t("Restored. The files you had are in the folder {name}, beside your workspace.", { name: j.kept })); location.reload(); return; }  // where the old files are, then the page reads the restored ones
+  if (r.ok) {                                                                       // where the old files are, then the page reads the restored ones
+    await askFirst({ title: t("Restored"), cancel: false, text: t("The files you had are in the folder {name}, beside your workspace. The Library's trash lists it, and can delete it once you no longer need it.", { name: j.kept }) });
+    location.reload(); return;
+  }
   toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup." }[j.error] || "The backup could not be restored."));  // why, in words
 }
 function openAgentMenu() { UI.agentPop = true; UI.menu = false; render(); window.scrollTo({ top: 0 }); }  // the agent's panel opens from the bar
@@ -270,6 +274,7 @@ function render() {                                                             
 // ---------------------------------------------------------------- the keyboard and the start
 
 document.addEventListener("keydown", (e) => {                                       // keys that work everywhere
+  if (UI.confirm != null) return;                                                   // the panel's question is answered first (core.js askFirst holds its keys)
   const field = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;  // typing in a field
   if (e.key === "Escape") {                                                         // close what is open
     if (UI.setup != null) { closeSetup(); return; }                                 // the setup guide, first: it lies over everything
@@ -347,9 +352,14 @@ $("folderpick").addEventListener("change", (e) => { const f = [...e.target.files
 window.addEventListener("resize", debounce(redrawAll, 200));                       // the pages are laid out for the new width
 PHONE.addEventListener?.("change", () => { $("canvas")._key = null; render(); });  // the phone layout turned on or off
 window.addEventListener("scroll", () => $("top").classList.toggle("under", window.scrollY > 4), { passive: true });   // the bar takes its glass once the page slides under it
+let barFrame = 0;                                                                   // one arranging per frame, however many changes asked for it
 if (window.ResizeObserver) new ResizeObserver(() => {                              // what sits under the bar starts below it, however many rows the bar takes
-  fitBar($("top").querySelector(".bar-in"));                                         // a bar that wrapped (its face loaded, a chip appeared) is arranged again first
-  const h = $("top").offsetHeight; if (h) document.documentElement.style.setProperty("--bar-h", `${h}px`);
+  if (barFrame) return;                                                             // already asked for this frame
+  barFrame = requestAnimationFrame(() => {                                          // a frame later: resizing the bar inside its own observer is a loop WebKit reports as an error
+    barFrame = 0;
+    fitBar($("top").querySelector(".bar-in"));                                       // a bar that wrapped (its face loaded, a chip appeared) is arranged again first
+    const h = $("top").offsetHeight; if (h) document.documentElement.style.setProperty("--bar-h", `${h}px`);
+  });
 }).observe($("top"));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitBar($("top").querySelector(".bar-in")));   // measured again with the bar's own face, wider than the stand-in
 document.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault(); });  // files may be dropped anywhere

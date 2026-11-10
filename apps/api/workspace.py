@@ -6,6 +6,7 @@ The layout is described in docs/ARCHITECTURE.md ("Your workspace"):
     sources/      the material added, materials.json, candidates.json, review.json, edits.json
     jobs/<job>/   posting.md, plan.json, status.json, resume/, cover/, interview/, submitted/, materials/ (materials.py)
     .history/     undo snapshots, newest last
+    .gone/        a job's folder on its way out after "Delete for good" (removed.py); swept, never in a backup
 
 Every change goes through Workspace.change(), which keeps the files it touches as they were, so one undo puts them
 back. Nothing here talks to the agent or renders anything.
@@ -25,6 +26,8 @@ import time  # undo coalescing
 from pathlib import Path  # paths
 
 HISTORY_MAX = 50  # undo steps kept; the oldest goes first
+PASSING = re.compile(r"\.\d+\.\d+\.tmp$")  # a write in progress (tmp_name): <name>.<process>.<thread>.tmp
+STALE_S = 3600  # a write takes a moment: one an hour old has no writer left
 COALESCE_S = 4.0  # typing in one field within this many seconds is one undo step
 STAGES = ("preparing", "submitted", "interview", "result")  # the board's columns, in order
 
@@ -61,11 +64,17 @@ def retried(op, *args):
     return op(*args)  # the last try: its error goes to the caller
 
 
+def dump_json(data) -> str:
+    """Data as the text every JSON file of the workspace holds. One spelling, so a file's text in an undo step that was
+    rewritten (Workspace.scrub) still compares equal to the file on disk when they hold the same."""
+    return json.dumps(data, ensure_ascii=False, indent=1) + "\n"  # readable on disk, Korean as it is
+
+
 def write_json(path: Path, data) -> None:
     """Write JSON through a temporary file and a rename, so a crash never leaves half a file behind."""
     path.parent.mkdir(parents=True, exist_ok=True)  # the folder may be new
     tmp = tmp_name(path)  # beside the target, same disk, unique to this writer
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")  # readable on disk
+    tmp.write_text(dump_json(data), encoding="utf-8")  # readable on disk
     retried(os.replace, tmp, path)  # atomic on every system
 
 
@@ -98,8 +107,12 @@ class Workspace:
     def __init__(self, root: Path):
         self.root = Path(root)  # the workspace folder
         self.lock = threading.RLock()  # re-entrant: change() calls write helpers that also lock
+        self.gone: set[str] = set()  # jobs deleted for good while this process runs: a late request or thread never makes their folder again, and their name is not given out
+        self._mine = threading.local()  # per thread: the name of the undo step this thread's last change made (a request's answer says it: mine())
         for sub in ("profile", "sources", "jobs", "style", ".history"):  # the layout of docs/ARCHITECTURE.md
             (self.root / sub).mkdir(parents=True, exist_ok=True)  # created on first use
+        self.sweep()  # what a deletion that was stopped half way left behind
+        self.sweep_writes()  # and what a write stopped half way left (the PC turned off mid-save)
 
     # ---------------------------------------------------------------- paths
 
@@ -109,9 +122,27 @@ class Workspace:
 
     def job_dir(self, job_id: str) -> Path:
         """A job's folder. The id is checked against the folder-name rule so it can never leave jobs/."""
-        if not re.fullmatch(r"[0-9a-z가-힣-]{1,40}", job_id or ""):  # same characters slug() makes
-            raise ValueError("job id")  # a request with a made-up id
+        if not re.fullmatch(r"[0-9a-z가-힣-]{1,40}", job_id or "") or job_id in self.gone:  # same characters slug() makes; a job deleted for good has no folder
+            raise ValueError("job id")  # a request with a made-up id, or one that came late
         return self.root / "jobs" / job_id  # inside jobs/
+
+    def sweep(self) -> None:
+        """Finish the deletions that could not finish: everything under .gone/ goes. A file someone still holds open (Windows)
+        stays for now and is tried again at the next start or the next deletion."""
+        shutil.rmtree(self.path(".gone"), ignore_errors=True)  # never follows a link: a link in its place is left alone
+
+    def sweep_writes(self) -> int:
+        """Delete the temporary files writes left behind when they were stopped half way (tmp_name's names), once they are an
+        hour old, so no writer can still be using one. The person's own files ending in .tmp never match. Returns how many."""
+        cutoff, n = time.time() - STALE_S, 0  # older than this, and how many went
+        for f in self.root.rglob("*.tmp"):  # never into a link to a folder
+            try:
+                if PASSING.search(f.name) and f.is_file() and not f.is_symlink() and f.stat().st_mtime < cutoff:  # a write's own, and old
+                    f.unlink()
+                    n += 1
+            except OSError:  # gone meanwhile, or held open (Windows): the next start tries again
+                continue
+        return n
 
     # ---------------------------------------------------------------- undo
 
@@ -159,10 +190,13 @@ class Workspace:
                     for rel, ids in made.items():  # the records this longer step made
                         last.setdefault("made", {})[rel] = sorted(set((last.get("made") or {}).get(rel) or []) | set(ids), key=str)
                     write_json(hist[-1], last)  # the same step covers this edit too
+                    self._mine.step = f"{int(hist[-1].stem)}:{last['t']}"  # its name now (newest() names it the same way)
                     return
             n = int(hist[-1].stem) + 1 if hist else 1  # next counter
+            t = time.time()  # the step's time, part of its name
             write_json(self.path(".history", f"{n:06d}.json"),
-                       {"t": time.time(), "label": label, "coalesce": coalesce, "files": before, "made": made})  # the restore point
+                       {"t": t, "label": label, "coalesce": coalesce, "files": before, "made": made})  # the restore point
+            self._mine.step = f"{n}:{t}"  # for the answer to this thread's request: its own step, whatever another writer did since
             for old in self._history()[:-HISTORY_MAX]:  # keep the newest HISTORY_MAX
                 old.unlink(missing_ok=True)  # the oldest steps go
 
@@ -176,8 +210,89 @@ class Workspace:
 
     def undo_label(self) -> dict | None:
         """What the next undo would take back, or None."""
+        return self.newest()[1]  # newest step's label
+
+    def newest(self) -> tuple[str | None, dict | None]:
+        """(a name for the newest step, its label), or (None, None) without one. The name is the step's number and time: a
+        page that offers to take back the change it just made sends it along, and the undo happens only while that step is
+        still the newest (a number alone comes round again once a step is undone and another is made)."""
         hist = self._history()  # all steps
-        return read_json(hist[-1], {}).get("label") if hist else None  # newest step's label
+        if not hist:  # nothing to undo
+            return None, None
+        rec = read_json(hist[-1], {})  # one read for both
+        return f"{int(hist[-1].stem)}:{rec.get('t')}", rec.get("label") or {}  # its name, what it was
+
+    def mine(self) -> str | None:
+        """The name of the undo step this thread's last change made (None when it made none since forget_mine): a write's
+        answer carries it, so a toast's Undo takes back that change and never one another writer made just after it."""
+        return getattr(self._mine, "step", None)
+
+    def forget_mine(self) -> None:
+        """Start a request with no step of its own (a thread may serve several, as the in-process client's does)."""
+        self._mine.step = None
+
+    def history_count(self) -> int:
+        """How many undo steps there are, by their files' names: the page's poll never reads the steps themselves."""
+        return len(self._history())
+
+    def snapshots(self, rel: str):
+        """Each undo step's copy of one file, newest first, as data (JSON files only): what a thing taken off before it was
+        kept aside can still be brought back from (removed.py)."""
+        for f in reversed(self._history()):  # newest first
+            text = (read_json(f, {}).get("files") or {}).get(rel)  # the file as it was before that step
+            if text:  # the step holds it
+                try:
+                    yield json.loads(text)  # as data
+                except ValueError:  # a copy of a broken file
+                    continue
+
+    def scrub(self, edit) -> int:
+        """Rewrite the undo steps after something was deleted for good, so that no step can bring it back. edit(step) changes
+        one step's record in place (the texts under "files", "made", the label) and says whether it did. A step left with
+        no file goes; so does a changed step that would now put back exactly what is there anyway (the removal of the thing
+        just deleted). A step is read again for a moment when the system holds it (Windows: an antivirus or the indexer);
+        one that is not a step's JSON, or still cannot be read, goes (it cannot be checked, and its text may hold anything).
+        A changed step that cannot be written is deleted instead; when one can be neither, every other step is still done
+        and ValueError("delete_failed") says so. Returns how many steps were changed."""
+        with self.lock:  # no change may add or use a step meanwhile
+            steps, changed, stuck = [], set(), []  # the readable steps oldest first, the ones the edit touched, the ones that stayed as they were
+            for f in self._history():  # every step
+                try:
+                    step = json.loads(retried(lambda f=f: f.read_text(encoding="utf-8")))  # its record, waited for while it is held
+                except FileNotFoundError:  # gone meanwhile
+                    continue
+                except (OSError, ValueError):  # unreadable, or not JSON
+                    step = None
+                if not isinstance(step, dict) or not isinstance(step.get("files"), dict):  # broken: nothing an undo could put back
+                    self._drop(f, stuck)  # gone with whatever it held
+                    continue
+                if edit(step):  # the caller took its thing out
+                    changed.add(f)
+                steps.append((f, step))
+            later = {}  # file -> its text right after the step in hand: the copy the next step up holds, else the file itself
+            for f, step in reversed(steps):  # newest first, so "after" is known before each step is judged
+                files = step["files"]  # relative path -> text before the step
+                if f in changed:  # only steps the deletion changed are judged or rewritten
+                    same = all(text == (later[rel] if rel in later else self._snapshot_files([rel])[rel]) for rel, text in files.items())  # undoing it would change nothing
+                    if not files or same:  # nothing left to put back
+                        self._drop(f, stuck)
+                    else:
+                        try:
+                            write_json(f, step)  # the step without the deleted thing
+                        except OSError:  # it cannot be written: it goes instead, with the thing it held
+                            self._drop(f, stuck)
+                later.update(files)  # for the step before this one, these are the texts after it
+            if stuck:  # a step that could be neither rewritten nor deleted still holds what was deleted
+                raise ValueError("delete_failed")
+            return len(changed)
+
+    @staticmethod
+    def _drop(f: Path, stuck: list) -> None:
+        """Delete one undo step, waited for while the system holds it; when it cannot be, name it in stuck."""
+        try:
+            retried(lambda: f.unlink(missing_ok=True))  # Windows lets go of a file in a moment
+        except OSError:  # held for good
+            stuck.append(f.name)
 
     def undo(self) -> dict | None:
         """Put back the files of the newest step and forget it. Returns its label, or None when there is nothing."""
@@ -234,7 +349,8 @@ class Workspace:
         with self.lock:  # one writer
             items = self.all_materials()  # existing
             on_disk = [int(m.group(1)) for f in self.path("sources").glob("m*_*") if (m := re.match(r"m(\d+)_", f.name))]  # files kept, listed or not
-            n = 1 + max([int(m["id"][1:]) for m in items if re.fullmatch(r"m\d+", m.get("id", ""))] + on_disk or [0])  # next id, never one a file already has
+            high = self.prefs().get("sources_high")  # the highest id ever given: a source deleted for good leaves neither a record nor a file to count
+            n = 1 + max([int(m["id"][1:]) for m in items if re.fullmatch(r"m\d+", m.get("id", ""))] + on_disk + [high if isinstance(high, int) else 0])  # next id, never one a file has or had
             mid = f"m{n}"  # material id
             base = re.sub(r"[^\w가-힣.() -]+", "_", Path(name).name).strip() or "file"  # safe file name, no folders
             stored = f"{mid}_{base}"[:120]  # unique by the id prefix
@@ -277,12 +393,14 @@ class Workspace:
         return out
 
     def update_material(self, mid: str, **values) -> None:
-        """Change a material's record (its reading state, its fact count)."""
+        """Change a material's record (its reading state, its fact count). A value of None takes the key out."""
         with self.lock:  # one writer
             items = self.all_materials()  # all records
             for m in items:  # find it
                 if m.get("id") == mid:
-                    m.update(values)  # new values
+                    m.update({k: v for k, v in values.items() if v is not None})  # new values
+                    for k in [k for k, v in values.items() if v is None]:  # a key no longer true of it (removed, once it is back)
+                        m.pop(k, None)
             write_json(self.path("sources", "materials.json"), items)  # saved
 
     def material_path(self, rec: dict) -> Path:
@@ -296,7 +414,7 @@ class Workspace:
         lists the named general editions instead (no posting, never on the board)."""
         out = []  # status records
         for d in sorted(self.path("jobs").iterdir()) if self.path("jobs").is_dir() else []:  # each job folder
-            st = read_json(d / "status.json", None)  # its status
+            st = read_json(d / "status.json", None) if d.name not in self.gone else None  # its status (a job deleted for good has none)
             if isinstance(st, dict) and (removed or not st.get("removed")) and (st.get("kind") or "job") == kind:  # a real, visible one of that kind
                 out.append(st)
         return sorted(out, key=lambda s: (s.get("created") or "", s.get("seq") or 0))  # oldest first
@@ -313,7 +431,7 @@ class Workspace:
     def new_edition_id(self, name: str) -> str:
         """A new folder name for a named edition: a dash, then the name (no company name starts with one), made unique."""
         base = ("-" + slug(name or "edition"))[:40]  # readable name, apart from every job's
-        taken = {d.name for d in self.path("jobs").iterdir()} if self.path("jobs").is_dir() else set()  # existing folders
+        taken = ({d.name for d in self.path("jobs").iterdir()} if self.path("jobs").is_dir() else set()) | self.gone  # existing folders, and the names of those deleted for good
         jid, n = base, 2  # first try the plain name
         while jid in taken or jid == "-general":  # already used, or the general edition's own folder
             jid, n = f"{base}-{n}"[:40], n + 1  # add a counter
@@ -322,7 +440,7 @@ class Workspace:
     def new_job_id(self, company: str, role: str) -> str:
         """A new folder name for a job: the company (else the role), made unique with -2, -3 ..."""
         base = slug(company or role or "job")  # readable name
-        taken = {d.name for d in self.path("jobs").iterdir()} if self.path("jobs").is_dir() else set()  # existing folders
+        taken = ({d.name for d in self.path("jobs").iterdir()} if self.path("jobs").is_dir() else set()) | self.gone  # existing folders, and the names of those deleted for good
         jid, n = base, 2  # first try the plain name
         while jid in taken:  # already used
             jid, n = f"{base}-{n}"[:40], n + 1  # add a counter

@@ -367,7 +367,10 @@ def summary(api, today: date | None = None) -> dict:
 def kit_coverage(api, jid: str) -> tuple[dict | None, int]:
     """({strong, weak, none} of the kit's likely questions, scripts) for one job's interview kit, or (None, 0)."""
     from . import studio                                                            # the interview board
-    kd = api.ws.job_dir(jid) / "interview"                                          # the kit's notes
+    try:
+        kd = api.ws.job_dir(jid) / "interview"                                      # the kit's notes
+    except ValueError:                                                              # deleted for good while the numbers were counted
+        return None, 0
     key = (jid, tuple(sorted((f.name, f.stat().st_mtime) for f in kd.iterdir() if f.is_file())) if kd.is_dir() else (), api.kit_stamp(jid))
     if key in KIT_CACHE:                                                            # nothing in the kit changed since
         return KIT_CACHE[key]

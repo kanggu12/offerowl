@@ -153,7 +153,7 @@ function heroCard() {                                                           
         text: `${next.company || next.id}, ${next.next}` }), untilWords(next) ? h("span", { class: "until", "data-until-job": next.id, text: untilWords(next) })
         : isPast(next) ? h("button", { class: "until past", type: "button", onclick: () => goJob(next, "progress"), text: t("Passed, write the result") }) : null) : null,   // how long until it, kept current (untilWords)
       made ? h("b", { text: t("Latest documents") }) : null,
-      made ? h("span", { text: `${made.name}, ${made.lang === "en" ? t("English") : t("Korean")}, ${made.at}` }) : null));
+      made ? h("span", {}, `${made.name}, ${made.lang === "en" ? t("English") : t("Korean")}, `, h("span", { class: "nowrap", text: made.at })) : null));   // its day and time never broken
 }
 function isPast(j) {                                                                // the interview's day is behind us
   const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(((j && (j.days || j.dates)) || {}).interview || "");   // a day left from a move taken back is not one
@@ -196,7 +196,7 @@ function activeStrip() {                                                        
       j.next ? h("p", { class: "ac-next", text: j.next }) : null,                     // its next step, when one is written
       stageTrack(j),                                                                   // where it stands, across the card's foot: every card's at one height
       h("div", { class: "ac-keys" },
-        h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "docs") }, icon("file"), t("Documents")),
+        h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "docs") }, icon("file"), t("Docs")),   // the short word: a note's two keys and its fit share one line
         h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "interview") }, icon("chat"), t("Interview")),
         (j.fit && j.fit.score) ? h("span", { class: "ac-fit", title: t("Fit {n}", { n: j.fit.score }) }, h("b", { text: String(j.fit.score) }), h("small", { text: t("Fit") })) : null)))));   // its fit, across from its keys
 }

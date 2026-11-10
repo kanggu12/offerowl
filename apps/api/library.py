@@ -1,7 +1,8 @@
 """Offerowl's API, the Library: every file the person brought in and every file Offerowl made, in one list. Each row
 names its file, whose it is (an application, an edition, or the profile), its size and date, and what can be done to
 it as the routes that do it: open it, copy it to the Desktop, take it off. The panel's Library view draws this list and
-calls those routes; GET /api/v1/library gives a program the same list and the same routes."""
+calls those routes; GET /api/v1/library gives a program the same list and the same routes. What was taken off is listed
+apart (GET /api/v1/removed, removed.py), to be put back or deleted for good."""
 
 from __future__ import annotations
 
@@ -93,7 +94,8 @@ def listing(api) -> dict:
     ph = api.photo_file()                                                           # the resume's photo
     if ph:
         rows.append({"group": "source", "id": "photo", "name": ph.name, "kind": ext(ph.name), "size": ph.stat().st_size, "date": stamp(ph), "owner": None,
-                     "note": {"photo": True}, "open": "/api/v1/photo", "remove": {"path": "/api/v1/photo/remove", "body": {}, "undo": False}})   # no undo: the view asks first
+                     "note": {"photo": True}, "open": "/api/v1/photo",
+                     "remove": {"path": "/api/v1/photo/remove", "body": {}, "undo": False}})   # no undo step (a picture is no text): its answer names it in the Trash, which puts it back
 
     def built(owner: dict, oid: str, builds: dict) -> None:                          # an edition's printed files, per language
         for lang, b in sorted((builds or {}).items()):
@@ -108,47 +110,48 @@ def listing(api) -> dict:
                              "export": {"path": "/api/v1/library/export", "body": {"id": f"made:{oid}:{lang}:{name}"}}})   # this very PDF to the Desktop
 
     for j in api.jobs_view():                                                       # every application
-        jid, jd = j["id"], ws.job_dir(j["id"])                                      # its id and folder
-        owner = {"job": jid, "company": j.get("company") or jid, "role": j.get("role") or "", "stage": j.get("stage")}
-        posting = jd / "posting.md"                                                 # the posting as it was read
-        if posting.is_file() and posting.stat().st_size:
-            rows.append({"group": "input", "id": "posting:" + jid, "name": "posting.md", "kind": "posting", "size": posting.stat().st_size,
-                         "date": stamp(posting), "owner": owner, "note": {"chars": j.get("posting_chars") or 0, "head": j.get("posting_head") or ""},
-                         "open": f"/api/v1/jobs/{q(jid)}/posting"})
-        for m in j.get("materials") or []:                                          # decks, notes and briefs for its interview
-            rows.append({"group": "input", "id": f"material:{jid}:{m['id']}", "name": m.get("name") or m.get("title"), "kind": m.get("kind") or ext(m.get("name") or ""),
-                         "size": m.get("size") or 0, "date": m.get("added") or "", "owner": owner, "note": {},
-                         "open": f"/api/v1/jobs/{q(jid)}/materials/{m['id']}",
-                         "export": {"path": "/api/v1/jobs/materials/export", "body": {"job": jid, "id": m["id"]}},
-                         "remove": {"path": "/api/v1/jobs/materials/remove", "body": {"job": jid, "id": m["id"]}, "undo": True}})   # off the list; the file stays
-        qs = j.get("questions") or []                                               # the application form's questions
-        if qs:
-            rows.append({"group": "input", "id": "questions:" + jid, "name": "questions", "kind": "questions", "size": 0,
-                         "date": "", "owner": owner, "note": {"answered": sum(1 for x in qs if str(x.get("answer") or "").strip()), "total": len(qs)},
-                         "export": {"path": "/api/v1/jobs/questions/export", "body": {"job": jid}}})   # the questions and answers as a text file
-        built(owner, jid, j.get("builds") or {})                                    # its editions
-        lk = j.get("locked")                                                        # what went out
-        if isinstance(lk, dict) and lk.get("folder"):
-            for name, digest in sorted((lk.get("files") or {}).items()):
-                f = sent_file(ws, jid, name)                                        # only a recorded copy
-                if f:
-                    rows.append({"group": "sent", "id": f"sent:{jid}:{name}", "name": name, "kind": ext(name), "lang": lk.get("lang"), "size": f.stat().st_size,
-                                 "date": lk.get("at") or stamp(f), "owner": owner, "note": {"sha256": str(digest)[:12]},
-                                 "open": f"/api/v1/jobs/{q(jid)}/sent/{name}",
-                                 "export": {"path": "/api/v1/library/export", "body": {"id": f"sent:{jid}:{name}"}}})   # this copy, as it went
-        kd = jd / "interview"                                                       # the interview kit's notes
-        if kd.is_dir():
-            for f in sorted(kd.iterdir()):
-                if f.is_file() and KIT_FILE.match(f.name):
-                    rows.append({"group": "kit", "id": f"kit:{jid}:{f.name}", "name": f.name, "kind": ext(f.name), "size": f.stat().st_size,
-                                 "date": stamp(f), "owner": owner, "note": {}, "open": f"/api/v1/jobs/{q(jid)}/kit/{q(f.name)}",
-                                 "export": {"path": "/api/v1/library/export", "body": {"id": f"kit:{jid}:{f.name}"}}})
-            for name in KIT_OUT:                                                    # the deck and plan the kit's maker wrote
-                f = kit_file(ws, jid, name, out=True)
-                if f:
-                    rows.append({"group": "kit", "id": f"kitout:{jid}:{name}", "name": name, "kind": ext(name), "size": f.stat().st_size,
-                                 "date": stamp(f), "owner": owner, "note": {"made": True}, "open": f"/api/v1/jobs/{q(jid)}/kit/out/{name}",
-                                 "export": {"path": "/api/v1/library/export", "body": {"id": f"kitout:{jid}:{name}"}}})
+        with api.gone_meanwhile(j["id"]):                                             # deleted for good while this was read: left out
+            jid, jd = j["id"], ws.job_dir(j["id"])                                      # its id and folder
+            owner = {"job": jid, "company": j.get("company") or jid, "role": j.get("role") or "", "stage": j.get("stage")}
+            posting = jd / "posting.md"                                                 # the posting as it was read
+            if posting.is_file() and posting.stat().st_size:
+                rows.append({"group": "input", "id": "posting:" + jid, "name": "posting.md", "kind": "posting", "size": posting.stat().st_size,
+                             "date": stamp(posting), "owner": owner, "note": {"chars": j.get("posting_chars") or 0, "head": j.get("posting_head") or ""},
+                             "open": f"/api/v1/jobs/{q(jid)}/posting"})
+            for m in j.get("materials") or []:                                          # decks, notes and briefs for its interview
+                rows.append({"group": "input", "id": f"material:{jid}:{m['id']}", "name": m.get("name") or m.get("title"), "kind": m.get("kind") or ext(m.get("name") or ""),
+                             "size": m.get("size") or 0, "date": m.get("added") or "", "owner": owner, "note": {},
+                             "open": f"/api/v1/jobs/{q(jid)}/materials/{m['id']}",
+                             "export": {"path": "/api/v1/jobs/materials/export", "body": {"job": jid, "id": m["id"]}},
+                             "remove": {"path": "/api/v1/jobs/materials/remove", "body": {"job": jid, "id": m["id"]}, "undo": True}})   # off the list; the file stays until it is deleted for good
+            qs = j.get("questions") or []                                               # the application form's questions
+            if qs:
+                rows.append({"group": "input", "id": "questions:" + jid, "name": "questions", "kind": "questions", "size": 0,
+                             "date": "", "owner": owner, "note": {"answered": sum(1 for x in qs if str(x.get("answer") or "").strip()), "total": len(qs)},
+                             "export": {"path": "/api/v1/jobs/questions/export", "body": {"job": jid}}})   # the questions and answers as a text file
+            built(owner, jid, j.get("builds") or {})                                    # its editions
+            lk = j.get("locked")                                                        # what went out
+            if isinstance(lk, dict) and lk.get("folder"):
+                for name, digest in sorted((lk.get("files") or {}).items()):
+                    f = sent_file(ws, jid, name)                                        # only a recorded copy
+                    if f:
+                        rows.append({"group": "sent", "id": f"sent:{jid}:{name}", "name": name, "kind": ext(name), "lang": lk.get("lang"), "size": f.stat().st_size,
+                                     "date": lk.get("at") or stamp(f), "owner": owner, "note": {"sha256": str(digest)[:12]},
+                                     "open": f"/api/v1/jobs/{q(jid)}/sent/{name}",
+                                     "export": {"path": "/api/v1/library/export", "body": {"id": f"sent:{jid}:{name}"}}})   # this copy, as it went
+            kd = jd / "interview"                                                       # the interview kit's notes
+            if kd.is_dir():
+                for f in sorted(kd.iterdir()):
+                    if f.is_file() and KIT_FILE.match(f.name):
+                        rows.append({"group": "kit", "id": f"kit:{jid}:{f.name}", "name": f.name, "kind": ext(f.name), "size": f.stat().st_size,
+                                     "date": stamp(f), "owner": owner, "note": {}, "open": f"/api/v1/jobs/{q(jid)}/kit/{q(f.name)}",
+                                     "export": {"path": "/api/v1/library/export", "body": {"id": f"kit:{jid}:{f.name}"}}})
+                for name in KIT_OUT:                                                    # the deck and plan the kit's maker wrote
+                    f = kit_file(ws, jid, name, out=True)
+                    if f:
+                        rows.append({"group": "kit", "id": f"kitout:{jid}:{name}", "name": name, "kind": ext(name), "size": f.stat().st_size,
+                                     "date": stamp(f), "owner": owner, "note": {"made": True}, "open": f"/api/v1/jobs/{q(jid)}/kit/out/{name}",
+                                     "export": {"path": "/api/v1/library/export", "body": {"id": f"kitout:{jid}:{name}"}}})
 
     g = api.general_view()                                                          # the edition with no posting
     built({"edition": g["id"], "name": ""}, g["id"], g.get("builds") or {})

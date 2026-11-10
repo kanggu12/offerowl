@@ -78,6 +78,8 @@ const ICONS = {                                                                 
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',   // practice out loud
   plus: '<path d="M12 5v14M5 12h14"/>',
   chart: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',   // the Insights view: columns on a baseline
+  trash: '<path d="M4 7h16M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',   // deleted for good: a bin, its lid lifted
+  restore: '<path d="M4 4v5h5"/><path d="M4.6 15a8 8 0 1 0 .9-7.7L4 9"/>',   // put back: an arrow coming round to where it was
 };
 // a company's mark: its initials on a square of its own colour, so a list of applications reads by face as well as by name
 const MONO_HUES = ["#2f6eba", "#0f766e", "#7c3aed", "#b45309", "#be185d", "#4d7c0f", "#475569", "#9a3412"];   // dark enough for white letters (4.5:1); never the brand navy, which the list itself is
@@ -225,7 +227,7 @@ const jobId = () => (job() || named() ? S.job : undefined);                     
 const edition = () => job() || named() || S.general || null;                        // what PDFs are made for: the job in view, a named edition, else the general edition
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
 const docLang = () => UI.docLang || (typeof job === "function" && job() && job().locked && job().locked.lang) || S.profile_lang || "ko";   // the document's language: chosen, else what a submitted application went out in
-const rev = () => [S.history, S.undo && S.undo.code, (S.facts || {}).counts && JSON.stringify(S.facts.counts), (S.facts || {}).rev,  // what changes when the profile changes (rev: any fact's rows)
+const rev = () => [S.history, S.undo_id, (S.facts || {}).counts && JSON.stringify(S.facts.counts), (S.facts || {}).rev,  // what changes when the profile changes (rev: any fact's rows; undo_id: a new or rewritten step)
   JSON.stringify((S.jobs || []).map((j) => [j.id, j.plan && j.plan.at, j.plan && (j.plan.projectOrder || []).join(), j.kit])),
   JSON.stringify(Object.entries(S.tasks || {}).map(([k, v]) => [k, v.state, v.t]))].join("|");
 
@@ -284,19 +286,83 @@ function errorText(e) {                                                         
     checks_failed: t("These documents did not pass their checks, so they stay here. The list above the document says what failed."),
     changed: t("The PDFs changed after they were checked. Make the PDFs again."), copy_unreadable: t("The copy on the Desktop did not read back, so it was taken away. Try again."),
     material_changed: t("This file changed after you added it, so no copy was made."), material: t("That file is no longer in the list. Open the job again."),
+    removed: t("That was put back or deleted already. The list shows how things are now."), busy: t("Wait until the work in progress ends, then try again."),
+    delete_failed: t("Some of its files could not be deleted: another program may have them open. Close it and try again."),
     blind_table: t("That file is not a mask table."), blind_unread: t("The blind edition's text could not be read, so nothing was exported. Make the PDFs again.") };
   return words[what] || errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;  // a known refusal, else the general words
 }
 
 // ---------------------------------------------------------------- small shared pieces
 
-function toast(text) {                                                              // a short note at the foot of the window
+function toast(text, key) {                                                         // a short note at the foot of the window; key {words, run, icon}: one key in it (Undo)
   const el = $("toast");                                                            // the one toast
-  el.textContent = text;                                                            // as text
-  el.classList.add("show");                                                         // shown
   clearTimeout(toast.tm);                                                           // the newest note decides how long
+  const hide = () => el.classList.remove("show", "keyed");                          // gone, and no longer in the way of a click
+  fill(el, h("span", { class: "toast-w", text }),                                   // the words, as text
+    key ? h("button", { class: "btn small toast-key", type: "button", onclick: () => { clearTimeout(toast.tm); hide(); key.run(); } }, icon(key.icon || "undo"), key.words) : null);
+  el.classList.toggle("keyed", !!key);                                              // a note with a key takes clicks (skin.css); the others let them through
+  el.classList.add("show");                                                         // shown
   const words = String(text || "").split(/\s+/).length;                            // a long message, an error's reason and its fix, needs the time to be read
-  toast.tm = setTimeout(() => el.classList.remove("show"), Math.min(12000, Math.max(3600, words * 350)));   // gone after it can be read
+  const stay = key ? 10000 : Math.min(12000, Math.max(3600, words * 350));          // a key needs the time to be reached as well
+  const later = () => { toast.tm = setTimeout(() => {                               // gone after it can be read, but never under the pointer or the keyboard
+    if (el.matches(":hover") || el.contains(document.activeElement)) later(); else hide(); }, stay); };
+  later();
+}
+async function removeAct(path, body, words) {                                       // a removal: done at once, and its note holds Undo (it asks nothing first: it comes back)
+  try {
+    const j = await api(path, body);                                                // done; the new state is drawn
+    schedule();                                                                     // polled while a task runs, as act() does
+    toast(words, j.step ? { words: t("Undo"), run: () => undoOnly(j.step) } : null);   // the step the answer names: this change, never one another writer made just after it
+    return j;
+  } catch (e) { if (e.message !== "offline") toast(errorText(e)); return null; }    // the reason in words
+}
+async function undoOnly(id) {                                                       // a note's Undo: the change it named, only while it is still the newest
+  const r = await act("/api/v1/undo", { only: id });                                // the server compares the names under its lock
+  if (r) toast(r.moved ? t("A later change came first, so nothing was undone. The history lists both.")
+    : r.undone ? t("Undone: {what}", { what: undoLabel(r.undone) }) : t("Nothing to undo."));
+}
+
+// ---------------------------------------------------------------- the panel's own question
+// Asked before what cannot be taken back (deleting for good, emptying the Removed list, restoring a backup, undoing several
+// changes at once), on the panel's own sheet instead of the browser's grey box: its title says what happens, its lines what
+// stays. The safe key holds the keyboard: Enter on it, Esc and a click beside the sheet all say no. With no cancel it is a
+// notice to read (in place of alert()). Resolves true for its main key.
+function askFirst({ title, text, lines, ok, danger, cancel = true }) {
+  return new Promise((resolve) => {
+    const host = $("confirm"), back = document.activeElement;                       // the sheet's place, and the key that asked
+    const keys = (e) => {                                                           // the keyboard while it is open, before any other handler
+      if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(false); return; }   // no
+      if (e.key !== "Tab") return;                                                  // Enter is the focused key's own
+      const ks = [...host.querySelectorAll("button")], i = ks.indexOf(document.activeElement);   // the keyboard goes round the sheet's keys only
+      e.preventDefault(); if (ks.length) ks[(i + (e.shiftKey ? ks.length - 1 : 1)) % ks.length].focus();
+    };
+    const close = (yes) => {                                                        // answered: the sheet goes, the keyboard goes back to the key that asked
+      document.removeEventListener("keydown", keys, true);
+      UI.confirm = null; lockPage(); host.hidden = true; fill(host);
+      const again = back && !back.isConnected && back.dataset && back.dataset.key ? document.querySelector(`[data-key="${CSS.escape(back.dataset.key)}"]`) : null;   // a poll drew that key anew meanwhile
+      const to = back && back.isConnected ? back : again;
+      if (to && to.focus) to.focus({ preventScroll: true });
+      resolve(yes);
+    };
+    const no = cancel ? h("button", { class: "btn", type: "button", "data-key": "confirm-no", onclick: () => close(false) }, t("Cancel")) : null;
+    const yes = h("button", { class: "btn " + (danger ? "danger-solid" : "primary"), type: "button", "data-key": "confirm-yes", onclick: () => close(true) },
+      danger ? icon("trash") : null, ok || t("OK"));                                // what it does, in the words of the action
+    UI.confirm = true; lockPage();                                                  // the page behind takes nothing
+    fill(host, h("div", { class: "confirm-scrim", onclick: () => close(false) }),
+      h("section", { class: "confirm" + (danger ? " danger" : ""), role: cancel ? "alertdialog" : "dialog", "aria-modal": "true", "aria-labelledby": "confirm-title", "aria-describedby": "confirm-text" },
+        h("h2", { id: "confirm-title", text: title }),
+        h("div", { id: "confirm-text", class: "confirm-text" }, text ? h("p", { text }) : null,
+          (lines || []).length ? h("ul", { class: "confirm-lines" }, lines.map((l) => h("li", {}, icon("check", 14), h("span", { text: l })))) : null),
+        h("footer", { class: "confirm-keys" }, no, yes)));
+    host.hidden = false;
+    document.addEventListener("keydown", keys, true);                               // first: Esc here never also closes what lies behind
+    (no || yes).focus({ preventScroll: true });                                     // the safe key, so a quick Enter says no
+  });
+}
+function lockPage() {                                                               // the page behind a sheet takes no click and no key: the setup guide, or a question over all
+  const sheet = UI.setup != null || UI.confirm != null;                             // a sheet is open
+  for (const id of ["skip", "top", "work", "askbar"]) { const n = document.getElementById(id); if (n) n.inert = sheet; }   // never the toast, which says what a key did
+  const guide = document.getElementById("setup"); if (guide) guide.inert = UI.confirm != null;   // a question over the guide: the guide waits too
 }
 function flashSaved() {                                                             // "Saved" in the bar for a moment
   const el = document.querySelector(".saved");                                      // drawn by the bar

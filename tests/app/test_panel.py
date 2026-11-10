@@ -541,6 +541,58 @@ class TestClientAndSchemas(unittest.TestCase):
         self.assertTrue(validate.check("resume", {"kind": "resume"}))  # missing parts
 
 
+class TestOnePortOneServer(unittest.TestCase):
+    """A port another server listens on stops the panel's start with words, not a traceback, before anything else runs; the
+    servers hold their port alone (src/ownport.py: on Windows SO_REUSEADDR would let two share it)."""
+
+    def test_a_taken_port_is_said_in_words(self):
+        import contextlib  # the error stream, read
+        import io  # in memory
+        sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
+        from ownport import Server  # the class every server binds with
+        held = Server(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)  # a server on a free port
+        try:
+            port = held.server_address[1]  # its port
+            with self.assertRaises(OSError):  # a second one is refused, as on every system
+                Server(("127.0.0.1", port), http.server.BaseHTTPRequestHandler).server_close()
+            tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-port-"))  # a data folder that must stay untouched
+            err = io.StringIO()
+            from unittest import mock  # main() points the agent's call log at its data folder: put back after
+            llm = sys.modules.get("llm")  # src/llm.py, when a test before this one loaded it
+            log = getattr(llm, "LOG", None)  # where it writes now
+            with contextlib.redirect_stderr(err), mock.patch.dict(os.environ):  # the environment as it was, afterwards
+                code = server.main(["--port", str(port), "--data", str(tmp / "data")])  # the panel on that port
+            if llm is not None:
+                llm.LOG = log  # the other tests' log place
+            self.assertEqual(2, code)  # a failed start
+            self.assertIn(f"port {port} is in use", err.getvalue())  # why
+            self.assertIn("--port", err.getvalue())  # and what to do
+            self.assertFalse((tmp / "data" / "workspace").exists())  # no workspace was opened, no agent asked
+            shutil.rmtree(tmp, ignore_errors=True)
+        finally:
+            held.server_close()
+
+
+class TestOwnPortOnWindows(unittest.TestCase):
+    """The class as Windows' Python builds it (this test runs on any system): SO_REUSEADDR off and its own bind, which sets
+    SO_EXCLUSIVEADDRUSE. On Windows itself a second bind of a port in use then fails with WinError 10048 (measured with
+    Windows' own Python; Linux refuses it either way, so the test above cannot tell the two classes apart there)."""
+
+    def test_the_windows_class_holds_its_port_alone(self):
+        import importlib  # the module built again under another platform's name
+        from unittest import mock  # that name
+        sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
+        import ownport  # src/ownport.py
+        try:
+            with mock.patch.object(sys, "platform", "win32"):  # as Windows' Python sees itself
+                win = importlib.reload(ownport)
+                self.assertFalse(win.Server.allow_reuse_address)  # never SO_REUSEADDR there
+                self.assertIn("server_bind", win.Server.__dict__)  # its own bind: SO_EXCLUSIVEADDRUSE first
+            self.assertIn("SO_EXCLUSIVEADDRUSE", (ROOT / "src" / "ownport.py").read_text(encoding="utf-8"))
+        finally:
+            importlib.reload(ownport)  # this system's class again, for every later test
+
+
 class TestKoreanTable(unittest.TestCase):
     """Every English text the page can show has its Korean (i18n/ko.js), and every placeholder survives."""
 
@@ -567,7 +619,7 @@ class TestKoreanTable(unittest.TestCase):
             used |= set(re.findall(r'\bseg\(\s*"([^"]+)"', js))  # seg's own label
             m = re.search(r"const L = \{(.*?)\};", js, re.S)  # the history's words
             if m:  # in this file
-                used |= set(re.findall(r':\s*"([^"]+)"', m.group(1)))  # its values
+                used |= set(re.findall(r'"([^"]+)"', m.group(1)))  # its values: each step's words with a name and without one
         used -= {"한국어", "English", "Claude Code", "Codex", "Stand-in"}  # names that stay as they are
         missing = sorted(k for k in used if k and k not in table and not re.fullmatch(r"[\s·,→+/]*", k))  # punctuation alone needs none
         self.assertEqual([], missing)  # every text has its Korean

@@ -68,8 +68,25 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 - Every reached stage's day can be set on the Progress tab (`dates` in `POST /api/v1/tracker/edit`, `move_job`).
 - MCP tools `form_answers` (a job's form questions and answers) and `add_fact` (a fact the person states); the cards the
   agent reads carry the rounds and the stages' days that count.
+- The Trash, under the Library's kinds: every file of the profile, the photo, application, named edition and application
+  file that was removed, newest first with the day it went. **Put back** brings one back where it was in one undo step (a
+  file of the profile with its facts as they were decided, even after later changes); **Delete for good** and **Empty the
+  trash** ask first and leave nothing of it in the workspace, its copies in the undo history included, while undo keeps
+  working for everything else. What stays is said before it happens: documents already made from a file's facts and the
+  details it filled in, copies on the Desktop, backups saved before, the command bar's history. The folders a backup's restore kept beside the workspace are
+  listed there too, to delete. `GET /api/v1/removed`, `POST /api/v1/removed/restore`, `POST /api/v1/removed/delete`.
+- A removal's note holds **Undo**, which takes back that change only (`POST /api/v1/undo {only}`, with the state's
+  `undo_id`); where things were removed, a quiet key says how many wait in the Trash. A named edition can be removed
+  from the Documents view's head.
+- The command bar's history can be emptied from the bar (`POST /api/v1/ask/clear`).
 
 ### Fixed
+
+- On Windows a second panel (or API, or interview kit server) started on a port one was already listening on, and the two
+  shared its requests: Python's HTTP server lets the system share a port in use there. Every server now holds its port
+  alone, and a taken port stops `offerowl panel` with a line that says so and what to do, before the workspace is opened.
+- A write stopped half way (the PC turned off mid-save) left its temporary file beside the workspace's file for good; one
+  an hour old goes at the next start.
 
 - The live resume on Documents breaks into the same pages as the typeset PDF, each section on the same page and at the
   same height within about a pixel: the PDF's margins, type sizes, line heights and gaps, its page-break rules
@@ -174,6 +191,13 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
   a client that asks for it. The profile's language and the deck source's stamp are worked out once per change instead
   of on every poll, a hidden tab stops polling until it is shown again (a slow poll stays while reminders can show as
   notifications), and the profile shows a small copy of the photo (`/api/v1/photo?w=240`).
+- Removing never asks first: a file of the profile, the photo (which before was gone at once, and now each removed photo
+  is kept under a name of its own), an application, an edition or an application's file waits in the Trash, and a removed
+  reminder or interview round comes back with its note's Undo. Questions before what cannot be taken back (deleting for
+  good, emptying the Trash, restoring a backup, undoing from the history) come on the panel's own sheet instead of the
+  browser's dialogs: it says what goes and what stays, and its safe key holds the keyboard. The undo history's labels name
+  what they take back where they can, and a step whose thing was deleted for good reads without its name. An application
+  in the Trash takes no work until it is put back. A write's answer names the undo step it made (`step`).
 
 ## [0.3.0] - 2026-11-08
 

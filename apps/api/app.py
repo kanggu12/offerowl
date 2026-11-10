@@ -6,6 +6,7 @@ Every change goes through Workspace.change(), so one undo takes it back and the 
 """
 from __future__ import annotations
 
+import contextlib  # a job read that a deletion may overtake
 import hashlib  # cache keys
 import json  # the example profile
 import logging  # what a refused backup held
@@ -21,7 +22,7 @@ from .agent import BACKENDS, AgentCard  # the agent card
 from .autopilot import runs as autopilot_runs  # the finished runs the page lists
 from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
 from .tasks import DECK_STYLES, FORMS, THEMES, Tasks, file_hash  # long tasks
-from .workspace import STAGES, Workspace, read_json, today, write_json, write_text  # files and undo
+from .workspace import STAGES, Workspace, read_json, retried, today, write_json, write_text  # files, undo, and moves waited for on Windows
 
 log = logging.getLogger("offerowl.api")  # the panel's log
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
@@ -114,10 +115,25 @@ class Api:
         f.write_bytes(clean)  # the picture alone
         self.set_settings({"photo": True})  # on the resume
 
-    def remove_photo(self) -> None:
-        """The resume's photo taken away."""
-        for f in (self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")):  # either kind
-            f.unlink(missing_ok=True)  # gone
+    def remove_photo(self, keep: bool = False) -> str | None:
+        """The resume's photo taken away. With keep (the person removed it) it waits in the Trash under a name of its own,
+        profile/removed-photo-<day>-<time>.<kind>, until it is put back or deleted for good (removed.py): a second photo
+        removed later never takes its place. A new photo that replaces it keeps nothing. Returns the Trash's id of the photo
+        kept aside ("photo:<day>-<time>"), or None."""
+        with self.ws.lock:  # one writer: a put-back or a deletion never meets this half way
+            f, kept = self.photo_file(), None  # the photo, if any; its id in the Trash
+            if f and keep:  # removed by the person: aside, whole
+                base = f"removed-photo-{time.strftime('%Y%m%d-%H%M%S')}"  # the moment it went
+                name, n = base, 2  # two removals in one second each keep their own
+                while any(self.ws.path("profile", name + ext).exists() for ext in (".jpg", ".png")):
+                    name, n = f"{base}-{n}", n + 1
+                aside = self.ws.path("profile", name + f.suffix)  # removed-photo-20261110-153000.jpg
+                retried(os.replace, f, aside)  # moved, not copied: the picture as it was
+                os.utime(aside)  # its date says when it was removed
+                kept = "photo:" + name[len("removed-photo-"):]  # how the Trash names it
+            for f in (self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")):  # either kind
+                f.unlink(missing_ok=True)  # gone
+            return kept
 
     def photo_state(self) -> dict | None:
         """What the page shows of the photo: when it changed (for a fresh picture) and whether it goes on the resume."""
@@ -321,6 +337,8 @@ class Api:
             kept = backup.restore(self.ws, data)  # swapped, or refused with the old files as they were
             self._fit_cache.clear()  # fits of the old files
             self.tasks.live_decks.clear()  # and their pages
+            self.tasks.live_figures.clear()  # and their pictures
+            self.ws.gone.clear()  # a job deleted for good before may be one the backup holds: its folder is the backup's now
             try:
                 self.state()  # what the page draws next: the names were fine, but what is in the files?
             except Exception as exc:  # a file of the backup the panel cannot read, which would stop it at every start
@@ -433,26 +451,41 @@ class Api:
 
     def jobs_view(self) -> list[dict]:
         """Every job with its analysis, its fit's summary and its last editions."""
-        from . import documents, tracker  # editions, and the days that count
         out = []  # one per job
         for st in self.ws.jobs():  # oldest first
-            jd = self.ws.job_dir(st["id"])  # its folder
-            plan = read_json(jd / "plan.json", {})  # the posting analysis
-            builds = documents.editions(self.tasks, st["id"])  # per language
-            for b in builds.values():  # each edition
-                b["stale"] = self.stale(st["id"], b)  # facts, the draft or the job's own edition changed since
-            posting = (jd / "posting.md").read_text(encoding="utf-8") if (jd / "posting.md").is_file() else ""  # empty when it is gone
-            f = self.fit(st["id"])  # the fit (cached)
-            out.append({**st, "plan": {k: plan.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder", "at", "by")},  # only what the page shows
-                        "questions": self.questions_of(st["id"]),  # the application's own questions and their answers
-                        "materials": materials.listing(self.ws, st["id"]),  # the decks, notes and briefs brought in for its interview
-                        "builds": builds, "posting_chars": len(posting),  # its editions and the posting's size
-                        "posting_head": posting.strip().splitlines()[0][:120] if posting.strip() else "",  # its first line, for the card
-                        "fit": {"score": f["score"], "counts": f["counts"], "gaps": len(f["gaps"])},  # the fit's summary
-                        "days": tracker.stage_days(st),  # the days of the stages it went through, as the board and the timeline show them
-                        "kit": self.kit_stamp(st["id"]),  # when the interview kit's map was last made (0: never)
-                        "own": self.tasks.own_langs(st["id"])})  # the languages of the resume the person brought in for it, if any
+            with self.gone_meanwhile(st["id"]):  # deleted for good while this was read: left out
+                out.append(self.job_view(st))
         return out  # in the board's order
+
+    @contextlib.contextmanager
+    def gone_meanwhile(self, jid: str):
+        """Read one job, and leave it out when it was deleted for good while it was read (removed.py takes its folder away
+        under the workspace's lock, which a read of the state does not take). Any other error is a bug and says so."""
+        try:
+            yield
+        except (ValueError, OSError):  # its id refused by job_dir, or a file of it gone between a look and a read
+            if jid not in self.ws.gone:  # not a deletion: as it was
+                raise
+
+    def job_view(self, st: dict) -> dict:
+        """One job as the page draws it: its analysis, its fit's summary and its last editions."""
+        from . import documents, tracker  # editions, and the days that count
+        jd = self.ws.job_dir(st["id"])  # its folder
+        plan = read_json(jd / "plan.json", {})  # the posting analysis
+        builds = documents.editions(self.tasks, st["id"])  # per language
+        for b in builds.values():  # each edition
+            b["stale"] = self.stale(st["id"], b)  # facts, the draft or the job's own edition changed since
+        posting = (jd / "posting.md").read_text(encoding="utf-8") if (jd / "posting.md").is_file() else ""  # empty when it is gone
+        f = self.fit(st["id"])  # the fit (cached)
+        return {**st, "plan": {k: plan.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder", "at", "by")},  # only what the page shows
+                "questions": self.questions_of(st["id"]),  # the application's own questions and their answers
+                "materials": materials.listing(self.ws, st["id"]),  # the decks, notes and briefs brought in for its interview
+                "builds": builds, "posting_chars": len(posting),  # its editions and the posting's size
+                "posting_head": posting.strip().splitlines()[0][:120] if posting.strip() else "",  # its first line, for the card
+                "fit": {"score": f["score"], "counts": f["counts"], "gaps": len(f["gaps"])},  # the fit's summary
+                "days": tracker.stage_days(st),  # the days of the stages it went through, as the board and the timeline show them
+                "kit": self.kit_stamp(st["id"]),  # when the interview kit's map was last made (0: never)
+                "own": self.tasks.own_langs(st["id"])}  # the languages of the resume the person brought in for it, if any
 
     def kit_stamp(self, job_id: str) -> float:
         """When the job's interview map was last written (0 when there is no kit): the page reads the board again on a change."""
@@ -497,7 +530,7 @@ class Api:
 
     def _state(self) -> dict:
         """state, inside one read."""
-        from . import tracker  # due reminders
+        from . import removed, tracker  # what was taken off, due reminders
         tasks = self.tasks.state()  # first, as the docstring says
         prof = self.facts.profile()  # the profile
         prefs = self.ws.prefs()  # the job in view, the guide
@@ -506,6 +539,7 @@ class Api:
         # that job, the general edition when it was chosen, or the newest job when the chosen one is gone
         editions = self.editions_view()  # the named general editions
         current = pick if pick == GENERAL or any(j["id"] == pick for j in jobs + editions) else (jobs[-1]["id"] if jobs else None)
+        undo_id, undo_label = self.ws.newest()  # what the undo key takes back, and its name: a toast's Undo sends the name, so it never takes back a later change
         return {  # one answer redraws the whole page
             "app": "offerowl", "api": API_VERSION, "version": app_version(), "settings": self.settings(), "styles": self.style_names(), "blind": self.blind_view(), "desk": self.desk_view(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.ws.materials(),
             "facts": self.facts_summary(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
@@ -514,7 +548,9 @@ class Api:
             "engine_needs": list(self.tasks.engine_needs),  # what the browser renderer lacks, when "engine" says so
             "renderer": self.tasks.renderer_in_use(),  # "html" (this PC's browser) or "container", for the guide's words
             "features": {"cover": self.tasks.cover_available(), "interview": self.tasks.interview_available()},
-            "undo": self.ws.undo_label(), "history": len(self.ws.history()), "themes": list(THEMES), "stages": list(STAGES),
+            "undo": undo_label, "undo_id": undo_id, "history": self.ws.history_count(),  # the steps counted by their files' names, not read
+            "removed": removed.counts(self),  # what the Trash holds, by kind: put back or deleted for good there
+            "themes": list(THEMES), "stages": list(STAGES),
             "today": today(), "due": tracker.due(jobs), "open": prefs.get("open")}  # the step an entry point asked to open first (src/ui opens the facts)
 
     # ------------------------------------------------------------------ material and facts
@@ -615,10 +651,11 @@ class Api:
         from . import documents  # editions
         out = []  # one per edition
         for st in self.ws.editions():  # oldest first
-            builds = documents.editions(self.tasks, st["id"])  # per language
-            for b in builds.values():  # each edition
-                b["stale"] = self.stale(st["id"], b)  # facts, the draft or the job's own edition changed since
-            out.append({**st, "builds": builds, "own": self.tasks.own_langs(st["id"])})  # with the languages of the resume brought in for it
+            with self.gone_meanwhile(st["id"]):  # deleted for good while this was read: left out
+                builds = documents.editions(self.tasks, st["id"])  # per language
+                for b in builds.values():  # each edition
+                    b["stale"] = self.stale(st["id"], b)  # facts, the draft or the job's own edition changed since
+                out.append({**st, "builds": builds, "own": self.tasks.own_langs(st["id"])})  # with the languages of the resume brought in for it
         return out
 
     OWN_KINDS = {"resume": (".pdf", ".docx"), "cover": (".pdf", ".docx"), "deck": (".pdf",)}  # what an own file may stand for, and its types
@@ -700,26 +737,37 @@ class Api:
             self.facts.rebuild()  # the profile follows
 
     def remove_material(self, mid: str) -> None:
-        """Take a material and every fact read from it out (the file stays until the workspace is cleaned)."""
-        example = any(m.get("id") == mid and m.get("example") for m in self.ws.materials())  # the fictional example
-        with self.ws.change({"code": "undo_remove_material"}, FACT_FILES):  # one undo brings it all back
-            self.ws.update_material(mid, removed=True)  # hidden
-            if example:  # its name, email and phone leave with it, unless the person changed them since
+        """Take a source and every fact read from it out of the profile. One undo brings it all back. Its file stays in
+        sources/ until it is deleted for good from the Removed list (removed.py), and what it takes along waits in
+        sources/removed/<id>.json (its facts, the imported profile it was, the example's details), so the list can put it
+        back after later changes too."""
+        rec = next((m for m in self.ws.materials() if m.get("id") == mid), None)  # listed and not taken off already
+        if not rec:  # a stale page, or a made-up id
+            raise ValueError("material")
+        stash = {"candidates": []}  # what it takes along, for the Removed list's put-back
+        # one undo brings it all back, the stash included: undone, the stash goes
+        with self.ws.change({"code": "undo_remove_material", "title": str(rec.get("name") or "")[:60]}, FACT_FILES + [f"sources/removed/{mid}.json"]):
+            self.ws.update_material(mid, removed=True, removed_at=today())  # hidden, with the day the list shows
+            if rec.get("example"):  # its name, email and phone leave with it, unless the person changed them since
                 from .facts import details_from  # the fields a profile file fills in
                 det = self.facts.details()  # what "Your details" holds
                 for doc in (EXAMPLE, EXAMPLE_EN):  # either language of the example
                     for k, v in details_from(json.loads(doc.read_text(encoding="utf-8"))).items():  # each field it fills
                         if v and det.get(k) == v:  # still the example's
-                            det.pop(k)  # empty again
-                            if isinstance(det.get("_src"), dict):
-                                det["_src"].pop(k, None)  # and where it came from
+                            stash.setdefault("details", {})[k] = det.pop(k)  # empty again; a put-back fills it once more
+                            if isinstance(det.get("_src"), dict) and k in det["_src"]:
+                                stash.setdefault("src", {})[k] = det["_src"].pop(k)  # and where it came from
                 write_json(self.ws.path("profile", "details.json"), det)  # saved
-            kept = [c for c in self.facts.candidates() if (c.get("source") or {}).get("material") != mid]  # its facts go
-            # was this material an imported profile file?
-            if any((c.get("source") or {}).get("material") == mid and c.get("origin") == "profile" for c in self.facts.candidates()):
-                self.ws.path("profile", "base.json").unlink(missing_ok=True)  # an imported profile takes its base with it
+            cands = self.facts.candidates()  # every fact listed now
+            stash["candidates"] = [c for c in cands if (c.get("source") or {}).get("material") == mid]  # its own, as they were
+            if any(c.get("origin") == "profile" for c in stash["candidates"]):  # an imported profile file
+                base = self.ws.path("profile", "base.json")  # the profile its facts point into
+                stash["base"] = read_json(base, None)  # kept for a put-back
+                base.unlink(missing_ok=True)  # it goes with them
             write_json(self.ws.path("sources", "candidates.json"),  # the list without its facts
-                       {"kept": kept, "dropped": read_json(self.ws.path("sources", "candidates.json"), {}).get("dropped", [])})  # the record stays
+                       {"kept": [c for c in cands if (c.get("source") or {}).get("material") != mid],
+                        "dropped": read_json(self.ws.path("sources", "candidates.json"), {}).get("dropped", [])})  # the record stays
+            write_json(self.ws.path("sources", "removed", f"{mid}.json"), stash)  # what a put-back takes from
             self.facts.rebuild()  # the profile follows
 
     # ------------------------------------------------------------------ jobs
@@ -805,68 +853,77 @@ class Api:
         return self.need_job(req) if req.get("job") else None  # checked like any job
 
     def need_job(self, req: dict) -> str:
-        """The job a request names, checked."""
+        """The job a request names, checked. A job or an edition in the Trash is refused like one that is not there: nothing
+        is made, changed or started for it until it is put back (removed.py), so no task writes into a folder on its way out."""
         jid = str(req.get("job") or "")  # which job
         if jid == GENERAL:  # the edition with no job: a folder with no card on the board
             return jid
-        if not jid or not self.ws.job(jid):  # no such job
+        st = self.ws.job(jid) if jid else None  # its card (a made-up id is refused by job_dir)
+        if not st or st.get("removed"):  # no such job, or one in the Trash
             raise ValueError("job")  # answered as bad_request
         return jid  # it exists
 
     def board(self, req: dict) -> None:
-        """Move a job on the board or change its date, next step or result."""
-        jid = self.need_job(req)  # which job
-        st = self.ws.job(jid)  # its status
-        # one undo step per change of the card
-        label = {"code": "undo_remove_job" if req.get("removed") is True else "undo_board", "company": st.get("company") or st.get("role")}  # a removal says so on the undo key
-        with self.ws.change(label, self.ws.job_files(jid),
-                            coalesce=f"board:{jid}:{','.join(sorted(k for k in req if k != 'job'))}"):  # typing in the same fields merges
-            if req.get("stage") in STAGES and req["stage"] != st.get("stage"):  # a move
-                st["stage"] = req["stage"]  # the new column
-                st.setdefault("dates", {})[req["stage"]] = today()  # the day it moved
-            if isinstance(req.get("date"), str) and (not req["date"] or is_day(req["date"])):  # a real day (YYYY-MM-DD), or empty to clear
-                st.setdefault("dates", {})[st["stage"]] = req["date"]  # the date of the stage it is in
-            for stage, day in (req.get("dates") or {}).items() if isinstance(req.get("dates"), dict) else ():   # any stage's day, as the progress tab edits them
-                if stage in STAGES and isinstance(day, str) and (not day or is_day(day)):   # a real day, or empty to clear
-                    st.setdefault("dates", {})[stage] = day
-            for k in ("next", "result", "company", "role"):  # the card's free text fields
-                if isinstance(req.get(k), str):  # only the fields that were sent
-                    st[k] = req[k].strip()[:200]  # trimmed and bounded
-            if req.get("removed") is True:  # only an explicit true removes
-                st["removed"] = True  # off the board (undo brings it back)
-            self.ws.save_job(st)  # one write for every change
+        """Move a job on the board or change its date, next step or result. Taking it off ({"removed": true}) records the
+        day, for the Removed list; undo or that list puts it back."""
+        with self.ws.lock:  # looked up and changed in one step: a job deleted for good meanwhile is refused, never half written
+            jid = self.need_job(req)  # which job
+            st = self.ws.job(jid)  # its status
+            off = req.get("removed") is True and not st.get("removed")  # taken off now (only an explicit true removes)
+            # one undo step per change of the card; a removal says so on the undo key, an edition in its own words
+            code = ("undo_remove_edition" if st.get("kind") == "edition" else "undo_remove_job") if off else "undo_board"
+            with self.ws.change({"code": code, "company": st.get("company") or st.get("role") or st.get("name")}, self.ws.job_files(jid),
+                                coalesce=f"board:{jid}:{','.join(sorted(k for k in req if k != 'job'))}"):  # typing in the same fields merges
+                st = self.ws.job(jid)  # read again inside the step
+                if req.get("stage") in STAGES and req["stage"] != st.get("stage"):  # a move
+                    st["stage"] = req["stage"]  # the new column
+                    st.setdefault("dates", {})[req["stage"]] = today()  # the day it moved
+                if isinstance(req.get("date"), str) and (not req["date"] or is_day(req["date"])):  # a real day (YYYY-MM-DD), or empty to clear
+                    st.setdefault("dates", {})[st["stage"]] = req["date"]  # the date of the stage it is in
+                for stage, day in (req.get("dates") or {}).items() if isinstance(req.get("dates"), dict) else ():  # any stage's day, as the progress tab edits them
+                    if stage in STAGES and isinstance(day, str) and (not day or is_day(day)):  # a real day, or empty to clear
+                        st.setdefault("dates", {})[stage] = day
+                for k in ("next", "result", "company", "role"):  # the card's free text fields
+                    if isinstance(req.get(k), str):  # only the fields that were sent
+                        st[k] = req[k].strip()[:200]  # trimmed and bounded
+                if off:  # off the board: undo, or the Removed list, brings it back
+                    st["removed"], st["removed_at"] = True, today()  # with the day the list shows
+                self.ws.save_job(st)  # one write for every change
 
     def next_stage(self, jid: str) -> None:
         """Move a job one column to the right."""
-        st = self.ws.job(jid)  # its status
-        if not st:  # no such job
-            raise ValueError("job")  # answered as bad_request
-        i = STAGES.index(st.get("stage", "preparing")) if st.get("stage") in STAGES else 0  # an unknown stage counts as the first
-        self.board({"job": jid, "stage": STAGES[min(i + 1, len(STAGES) - 1)]})  # through board(): undo and the date
+        with self.ws.lock:  # looked up and moved in one step (board takes the same lock again)
+            st = self.ws.job(jid)  # its status
+            if not st:  # no such job
+                raise ValueError("job")  # answered as bad_request
+            i = STAGES.index(st.get("stage", "preparing")) if st.get("stage") in STAGES else 0  # an unknown stage counts as the first
+            self.board({"job": jid, "stage": STAGES[min(i + 1, len(STAGES) - 1)]})  # through board(): undo and the date
 
     def round(self, req: dict) -> dict | None:
         """Add, change or remove an interview round on a job (tracker.set_round). One undo step."""
         from . import tracker  # the rounds' rules
-        jid = self.need_job(req)  # which job
-        st = self.ws.job(jid)  # its status
-        with self.ws.change({"code": "undo_round", "company": st.get("company") or st.get("role")}, self.ws.job_files(jid)):  # one undo step
-            rec = tracker.set_round(st, req)  # checked
-            self.ws.save_job(st)  # saved
+        with self.ws.lock:  # looked up and changed in one step: a job deleted for good meanwhile is refused
+            jid = self.need_job(req)  # which job
+            st = self.ws.job(jid)  # its status
+            with self.ws.change({"code": "undo_round", "company": st.get("company") or st.get("role")}, self.ws.job_files(jid)):  # one undo step
+                rec = tracker.set_round(st, req)  # checked
+                self.ws.save_job(st)  # saved
         return rec  # the round as kept
 
     def reminder(self, req: dict) -> dict | None:
         """Add a reminder to a job, or mark one done or remove it. One undo step."""
         from . import tracker  # the reminder rules
-        jid = self.need_job(req)  # which job
-        st = self.ws.job(jid)  # its status
-        with self.ws.change({"code": "undo_reminder", "company": st.get("company") or st.get("role")}, self.ws.job_files(jid)):  # one undo step
-            if req.get("id"):  # an existing reminder
-                tracker.set_reminder(st, str(req["id"]), done=req.get("done") if isinstance(req.get("done"), bool) else None,
-                                     remove=req.get("remove") is True)  # done, not done, or removed
-                rec = None  # nothing new
-            else:  # a new one
-                rec = tracker.add_reminder(st, str(req.get("at") or ""), str(req.get("text") or ""))  # checked
-            self.ws.save_job(st)  # saved
+        with self.ws.lock:  # looked up and changed in one step: a job deleted for good meanwhile is refused
+            jid = self.need_job(req)  # which job
+            st = self.ws.job(jid)  # its status
+            with self.ws.change({"code": "undo_reminder", "company": st.get("company") or st.get("role")}, self.ws.job_files(jid)):  # one undo step
+                if req.get("id"):  # an existing reminder
+                    tracker.set_reminder(st, str(req["id"]), done=req.get("done") if isinstance(req.get("done"), bool) else None,
+                                         remove=req.get("remove") is True)  # done, not done, or removed
+                    rec = None  # nothing new
+                else:  # a new one
+                    rec = tracker.add_reminder(st, str(req.get("at") or ""), str(req.get("text") or ""))  # checked
+                self.ws.save_job(st)  # saved
         return rec  # the new reminder, for the answer
 
     # ------------------------------------------------------------------ the first run

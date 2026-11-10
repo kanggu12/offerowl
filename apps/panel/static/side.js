@@ -187,14 +187,24 @@ function inspHistory() {                                                        
   if (!steps) return [h("p", { class: "hint", text: t("Reading the history…") })];  // loading
   if (!steps.length) return [h("p", { class: "hint", text: t("Nothing changed yet. Every change you make is kept here, and can be taken back.") })];
   return [h("p", { class: "hint", text: t("Click a change to undo it and everything after it.") }),
-    h("div", { class: "hist" }, steps.map((s, i) => h("button", { onclick: () => { if (confirm(tn(i + 1, "Undo {n} change?", "Undo {n} changes?"))) act("/api/v1/history/undo", { steps: i + 1 }, t("Undone.")); } },
+    h("div", { class: "hist" }, steps.map((s, i) => h("button", { onclick: async () => {   // asked first on the panel's own sheet: there is no redo
+      if (await askFirst({ title: tn(i + 1, "Undo {n} change?", "Undo {n} changes?"), ok: t("Undo"),
+        text: i ? t("Everything from \"{what}\" to the newest change is taken back.", { what: undoLabel(s.label) }) : t("\"{what}\" is taken back.", { what: undoLabel(s.label) }) }))
+        act("/api/v1/history/undo", { steps: i + 1 }, t("Undone.")); } },
       h("span", { text: undoLabel(s.label) }), h("time", { text: s.t ? ago(s.t) : "" }))))];
 }
 function undoLabel(l) {                                                             // an undo step in words
-  const L = { undo_keep: "Kept {title}", undo_drop: "Dropped {title}", undo_edit: "Edited {title}", undo_reset: "Put back {title}", undo_keep_all: "Kept {n} facts",
-    undo_typed: "Added {title}", undo_details: "Typed in your details", undo_remove_material: "Removed a file", undo_add_material: "Added files",
-    undo_add_job: "Added the job {company}", undo_add_edition: "Added the edition {company}", undo_analysis: "Ordered the resume for a job", undo_draft: "Wrote the resume", undo_figures: "Drew the deck's figures", undo_board: "Changed the card of {company}", undo_lock: "Locked the submitted copies",
-    undo_sentence: "Changed a sentence", undo_lock_sentence: "Locked a sentence", undo_unlock_sentence: "Unlocked a sentence", undo_reminder: "Changed a reminder of {company}", undo_round: "Changed an interview round of {company}",
-    undo_remove_job_material: "Removed {title}", undo_blind: "Changed the blind edition's table", undo_remove_job: "Removed the job {company}" };
-  return t(L[(l || {}).code] || "A change", { title: (l || {}).title || "", n: (l || {}).n || 0, company: (l || {}).company || "" });  // with its names
+  const x = l || {}, what = x.title || x.company || "";                             // the name it carries; a thing deleted for good leaves none
+  // with a name, and without one: older steps, and steps whose thing was deleted for good, carry none
+  const L = { undo_keep: ["Kept {what}", "Kept a fact"], undo_drop: ["Dropped {what}", "Dropped a fact"], undo_edit: ["Edited {what}", "Edited a fact"],
+    undo_reset: ["Set {what} to confirm again", "Put a fact back to confirm"], undo_keep_all: ["Kept {n} facts"], undo_typed: ["Added {what}", "Added a fact"],
+    undo_details: ["Typed in your details"], undo_remove_material: ["Removed {what}", "Removed a file"], undo_add_material: ["Added files"],
+    undo_add_job: ["Added the job {what}", "Added a job"], undo_add_edition: ["Added the edition {what}", "Added an edition"], undo_analysis: ["Ordered the resume for a job"],
+    undo_draft: ["Wrote the resume"], undo_figures: ["Drew the deck's figures"], undo_board: ["Changed the card of {what}", "Changed a card"], undo_lock: ["Locked the submitted copies"],
+    undo_sentence: ["Changed a sentence"], undo_lock_sentence: ["Locked a sentence"], undo_unlock_sentence: ["Unlocked a sentence"],
+    undo_reminder: ["Changed a reminder of {what}", "Changed a reminder"], undo_round: ["Changed an interview round of {what}", "Changed an interview round"],
+    undo_remove_job_material: ["Removed {what}", "Removed a file"], undo_blind: ["Changed the blind edition's table"], undo_remove_job: ["Removed the job {what}", "Removed a job"],
+    undo_remove_edition: ["Removed the edition {what}", "Removed an edition"], undo_put_back: ["Put back {what}", "Put back from the trash"] };
+  const words = L[x.code] || ["A change"];                                          // an unknown step still reads
+  return t(what || words.length === 1 ? words[0] : words[1], { what, n: x.n || 0 });   // with its name when it has one
 }

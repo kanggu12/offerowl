@@ -111,13 +111,17 @@ wherever `OFFEROWL_DATA_DIR` points):
 
 | Folder | What it holds |
 |:---|:---|
-| `workspace/profile/` | `profile.json` built from the confirmed facts, `evidence.json` (which facts each part rests on), your own details |
-| `workspace/sources/` | The files you added, the fact candidates, what you kept or dropped, your edits and locked sentences |
+| `workspace/profile/` | `profile.json` built from the confirmed facts, `evidence.json` (which facts each part rests on), your own details, the photo, and the photos removed, each waiting in the Trash under a name of its own (`removed-photo-<day>-<time>.*`) |
+| `workspace/sources/` | The files you added, the fact candidates, what you kept or dropped, your edits and locked sentences; `removed/<id>.json`: what a removed file took along (its facts, the imported profile it was), so the Trash can put it back |
 | `workspace/jobs/<job>/` | `posting.md`, the plan, the resume draft, the card and its reminders, each edition's PDFs and checks, the interview kit, the materials you brought in for its interview (`materials/`, each file as it came, with its hash in `index.json`), and frozen copies with hashes when you submit |
 | `workspace/out/interview/<job>/` | The question map, the drafted scripts and the practice sessions |
 | `workspace/out/desk_portfolio.json` | The portfolio copies the setting `desk_portfolio` wrote on the Desktop, by language: each name and its hash, the only files it replaces |
 | `workspace/blind.json` | Your own table for the blind edition, when you picked one (else `src/blind.json`, which covers nothing) |
-| `workspace/.history/` | The last 50 undo steps |
+| `workspace/ask/history.json` | The command bar's last 30 asks and answers, until emptied (`POST /api/v1/ask/clear`) |
+| `workspace/.history/` | The last 50 undo steps. Deleting a thing for good rewrites them, so none of them can bring it back |
+| `workspace/.gone/` | A job's folder for a moment while it is deleted for good; what a stopped deletion leaves goes at the next start. Never in a backup |
+| `*.<process>.<thread>.tmp` | A write in progress beside its file (every write goes through one and a rename). One an hour old, left by a write that was stopped half way, goes at the next start |
+| `workspace-before-restore-<day>-<time>/` | Beside `workspace/`: the workspace as it was before a backup was restored. The Trash lists these folders and deletes them |
 | `logs/` | Each log capped in size, with one older file kept |
 | `settings.json` | The language, the theme, the agent, and what the export writes |
 
@@ -159,6 +163,10 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 - A read answers with JSON, except the files: PDFs, page pictures, a job's materials and the calendar file.
 - A write answers `{"ok": true, ...}` with the new state of everything under `"state"`, so the panel redraws from one
   answer. Add `?state=0` to leave the state out. The in-process client leaves it out unless asked.
+- A write that made an undo step names it in `"step"`; `POST /api/v1/undo {"only": step}` takes back that change alone,
+  never one another writer made just after it.
+- A job or a named edition in the Trash is refused like one that is not there (`job`) by every route but the Trash's own,
+  so nothing is made, changed or started for it until it is put back.
 - A refusal answers `{"error": "bad_request", "what": "<check>"}` with status 400. `what` names the rule:
   `posting`, `job`, `sentence`, `locked`, `unsupported:<n>`, `not_built`, `bad_link` and the rest below.
 - An unknown path answers 404 `{"error": "not_found"}`.
@@ -168,7 +176,8 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 
 ### Safety
 
-- The server listens on 127.0.0.1 only.
+- The server listens on 127.0.0.1 only, and holds its port alone (`src/ownport.py`): on Windows, Python's HTTP server would
+  let a second server bind a port one is already listening on, and the two would share its requests.
 - It answers only when the `Host` header names this PC and its port, which stops DNS rebinding.
 - A write needs a JSON body (`Content-Type: application/json`). From a browser it also needs an `Origin` of the page
   itself, so a form or another site's page cannot write.
@@ -185,7 +194,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | Path | Answer |
 |---|---|
 | `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1}` |
-| `/api/v1/state` | Everything the panel draws: Offerowl's `version`, settings, the agent card and the day's calls (`agent_calls`), materials, the facts' counts and a stamp of their rows (`facts: {counts, rev}`; the rows themselves are `/api/v1/facts`), details, problems, jobs with their fit summary and editions, the job in view, tasks, the finished runs (`runs`), undo, due reminders, whether PDFs can be made here (`engine`, with what the browser lacks in `engine_needs`) and the renderer in use (`renderer`: `html` or `container`), and the names of the portfolio copies kept on the Desktop (`desk: {kept}`). It carries an `ETag`: a request with that tag in `If-None-Match` gets `304` with no body while nothing changed, and a client that sends `Accept-Encoding: gzip` gets it compressed |
+| `/api/v1/state` | Everything the panel draws: Offerowl's `version`, settings, the agent card and the day's calls (`agent_calls`), materials, the facts' counts and a stamp of their rows (`facts: {counts, rev}`; the rows themselves are `/api/v1/facts`), details, problems, jobs with their fit summary and editions, the job in view, tasks, the finished runs (`runs`), undo (`undo`: the next step's label, `undo_id`: its name, `history`: how many steps), what the Trash holds by kind (`removed: {sources, photo, jobs, editions, materials, all}`), due reminders, whether PDFs can be made here (`engine`, with what the browser lacks in `engine_needs`) and the renderer in use (`renderer`: `html` or `container`), and the names of the portfolio copies kept on the Desktop (`desk: {kept}`). It carries an `ETag`: a request with that tag in `If-None-Match` gets `304` with no body while nothing changed, and a client that sends `Accept-Encoding: gzip` gets it compressed |
 | `/api/v1/agent?refresh=1` | The agent card, read again |
 | `/api/v1/blind` | `{table, own, counts, stamp}`: the blind edition's table as kept (your own, else the shipped one), whether it is yours, how many patterns `mask`, `mask_whole` and `leak` hold, and a short hash of yours (an edition made with another table is stale). The state carries the same summary as `blind` |
 | `/api/v1/profile` | `{profile, problems, schema}`: the profile built from the kept facts, what stops a resume, and its schema problems |
@@ -211,6 +220,8 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/reminders/due` | The reminders that are due and not done (the desktop app can ask this to show them) |
 | `/api/v1/reminders.ics` | Every open reminder as an iCalendar file |
 | `/api/v1/history` | The undo steps, newest first: `{n, t, label}` |
+| `/api/v1/removed` | The Trash (apps/api/removed.py): `{rows, asides}`. `rows` is everything removed, newest first: `{id, kind, name, at, size, note, owner, restore, delete}`, with `kind` `source`, `photo`, `job`, `edition` or `material`, `at` the day it went (empty for one removed by an older Offerowl), and the routes that put it back and delete it for good. `asides` are the folders a restore kept beside the workspace, to delete only |
+| `/api/v1/ask` | `{history, running}`: the command bar's asks and answers, oldest first, and whether one runs now |
 | `/api/v1/schema/<name>` | A schema: `profile`, `job`, `plan`, `fit`, `resume`, `cover`, `interview`, `edition` |
 
 ### The agent card and the day's calls
@@ -242,7 +253,7 @@ p50), `tok_in`, `tok_out`, `model` and `recent` (the last 24 calls' seconds) cou
 | `/api/v1/style` | `{name, pack}` | A person's own style pack, checked, kept in the workspace's `style/` folder and chosen. Answers `{style}` |
 | `/api/v1/blind` | `{table}` or `{table: null}` | Replaces the blind edition's table with your own, kept as the workspace's `blind.json`, or takes it away (the shipped table applies again); one undo step. A table must be an object of at most 200,000 characters whose `mask`, `mask_whole` and `leak` hold at most 500 patterns of at most 300 characters, each compiling alike in Python and JavaScript and none matching empty text, with colours of six hex digits and short words for the band, the label and the contacts to unlink. Refused with `blind_table`, or `blind_pattern:<list>:<n>` for the first pattern that cannot be used. Answers `{blind}`, the summary |
 | `/api/v1/photo` | the picture's raw bytes (`application/octet-stream`, `X-File-Name`) | The resume's photo, a JPEG or a PNG by its bytes, kept as `profile/photo.jpg` or `.png` and put on the resume. `GET` answers the picture; `GET ?w=240` a small copy at most that wide for the panel's own display (with Pillow installed; else the picture itself) |
-| `/api/v1/photo/remove` | `{}` | The photo taken away (settings `{photo: false}` only takes it off the resume) |
+| `/api/v1/photo/remove` | `{}` | The photo removed: it waits in the Trash as `profile/removed-photo-<day>-<time>.*` (settings `{photo: false}` only takes it off the resume). It has no undo step: the answer's `removed` is its id in the Trash, which `/api/v1/removed/restore` puts back |
 | `/api/v1/jobs/questions` | `{job, questions: [{text, limit, unit}]}` | A job's application questions in order (at most 12; `unit` is `chars` or `words`); an unchanged question keeps its answer |
 | `/api/v1/jobs/questions/paste` | `{job, text}` | A form's questions pasted as the form shows them, read with their limits and added after the ones kept. Answers `{added}` |
 | `/api/v1/jobs/questions/file?job=<id>` | the file's raw bytes (`application/octet-stream`, `X-File-Name`) | A screenshot, a PDF or a saved page of the form: its questions read (by OCR for a picture) and added. Answers `{added}` |
@@ -251,12 +262,12 @@ p50), `tok_in`, `tok_out`, `model` and `recent` (the last 24 calls' seconds) cou
 | `/api/v1/jobs/questions/export` | `{job}` | The questions and answers as one text file on the Desktop; refused (`answers_need_attention`) while one has a problem |
 | `/api/v1/interview/scenes?job=<id>` | a scene file's raw bytes | Interview scenes written before into the job's kit; refused (`not_scenes`) when it holds none. Answers `{scenes, file}` |
 | `/api/v1/jobs/materials?job=<id>` | the file's raw bytes (`application/octet-stream`, `X-File-Name`) | Keeps one file as the job's material, byte for byte: PDF, PowerPoint (.pptx), Word (.docx), Markdown, HTML, text, Python, PNG or JPG, up to 50 MB. Refused with `material_kind`, `empty`, `job` (no such job; the general edition has none), or 413 `too_large`. Answers `{material}` |
-| `/api/v1/jobs/materials/remove` | `{job, id}` | Takes a material off the job's list (undoable; the file stays in the folder) |
+| `/api/v1/jobs/materials/remove` | `{job, id}` | Takes a material off the job's list, with the day (undoable; the file stays in the folder, and the Trash lists it) |
 | `/api/v1/jobs/materials/export` | `{job, id}` | Copies a material to the Desktop under the name it came with, never over another file, and reads the copy back against its hash. Refused with `material_changed` when the kept file is not the one added, `copy_unreadable` when the copy does not read back. Answers `{exported: [name]}` |
 | `/api/v1/autopilot/stop` | `{}` | Stops the run after the step in progress (checked between steps and between the pieces the agent reads), and drops what was waiting. A request sent after the stop runs |
 | `/api/v1/materials` | the raw file, with `X-File-Name` | Keeps a file in the workspace. Then read it with `/materials/read` |
 | `/api/v1/materials/read` | `{ids: [...]}` | Reads the files (task `ingest`). A profile file is read as it is; any other file goes to the agent |
-| `/api/v1/materials/remove` | `{id}` | Takes a file and its facts out (undoable) |
+| `/api/v1/materials/remove` | `{id}` | Takes a file and its facts out, with the day (undoable; the Trash puts both back later, or deletes them for good). Refused with `material` when the file is not listed |
 | `/api/v1/example` | `{}` | Adds the fictional example person and reads it: Make's "Try an example", which then keeps its facts |
 | `/api/v1/facts/decide` | `{cid, action: keep\|drop\|edit\|reset, fields}` | One fact kept, dropped, edited or put back |
 | `/api/v1/facts/keep-all` | `{}` | Keeps every fact still to confirm |
@@ -265,7 +276,7 @@ p50), `tok_in`, `tok_out`, `model` and `recent` (the last 24 calls' seconds) cou
 | `/api/v1/sentences/edit` | `{sid, text, lang}` | A sentence's new words, written into the fact it rests on. The answer's `sentence.state` says whether the evidence still covers it |
 | `/api/v1/sentences/lock` | `{sid, locked, lang, job}` | Locks a sentence against Edit and Regenerate, or unlocks it. A new draft keeps a locked sentence's words |
 | `/api/v1/sentences/regenerate` | `{sid, lang}` | New words from the sentence's evidence alone, from the agent and checked like every draft (task `regen:<sid>`) |
-| `/api/v1/undo` | `{}` | Takes back the last change |
+| `/api/v1/undo` | `{}` or `{only: id}` | Takes back the last change. With `only` (the state's `undo_id` when a change was made, as a removal's note sends it) only while that change is still the newest: otherwise nothing is undone and the answer says `moved: true` |
 | `/api/v1/history/undo` | `{steps: n}` | Takes back the last n changes |
 | `/api/v1/jobs` | `{posting}` or `{url}`, with `company` and `role` optional | A job from a pasted posting or a link. With neither `company` nor `role`, both are read from the posting, and so are any application questions it lists. Its analysis starts at once (task `analyze:<job>`): the agent's, or the fit by words without one |
 | `/api/v1/jobs/select` | `{job}` | The job in view |
@@ -277,7 +288,11 @@ p50), `tok_in`, `tok_out`, `model` and `recent` (the last 24 calls' seconds) cou
 | `/api/v1/workspace/restore` | the backup as the raw body, sent like a material | A backup in the workspace's place, refused while a task runs. The workspace as it was stays in a folder beside it, named in `kept` |
 | `/api/v1/jobs/figures` | `{job, lang}` | Starts task `figures:<job>`: the agent draws figures for each printed project from its evidence. Every number and name is checked, and a figure that fails twice is left out. Refused with `needs_draft` before the resume is written |
 | `/api/v1/jobs/lock` | `{job, lang}` | Freezes what was submitted: exact copies and their hashes. Refused like the export |
-| `/api/v1/jobs/remove` | `{job}` | Takes the job off the board (undoable) |
+| `/api/v1/jobs/remove` | `{job}` | Takes the job off the board, or a named edition off the editions, with the day (undoable; the Trash lists it) |
+| `/api/v1/removed/restore` | `{id}` | Puts one thing from the Trash back where it was, in one undo step (the photo has none): a file of the profile with its facts as they were decided, or unread (`read_again: true`) when they cannot come back whole. The photo put back sends a photo added since to the Trash in its place. Refused with `removed` when it is not in the Trash |
+| `/api/v1/removed/delete` | `{id}` or `{all: true}` | Deletes for good one thing in the Trash, or every row (an aside only by its own id): its files and records, the facts read from it, and its copies in the undo steps, which are rewritten so none can bring it back. Documents and drafts already made from a file's facts and the details it filled in, Desktop copies, backups and the command bar's history stay. Refused with `busy` while a task runs (for a file of the profile or a job), `removed` for anything not in the Trash, `delete_failed` when a file stayed (held open). Answers `{deleted, steps}` |
+| `/api/v1/ask` | `{text}` | The command bar: the person's words to the agent, which acts through Offerowl's own tools (task `ask`, apps/api/ask.py). Refused with `no_panel` from a process with no server of its own |
+| `/api/v1/ask/clear` | `{}` | Empties the command bar's history. Refused with `busy` while an ask runs. Answers `{cleared}` |
 | `/api/v1/jobs/own` | `{job, profile, langs, name, form}` | A resume the person already wrote for this job (or a named edition), brought in whole as its own edition: `profile` in the profile format, `langs` its languages, `form` its layout choices per language (`blind: true` among them makes it a blind edition until the switch says otherwise). A second one replaces the first. Returns `{facts}` |
 | `/api/v1/editions` | `{name}` | A named general edition: no posting, never on the board, listed in the state's `editions`. Returns `{job}`, its id, which the other job routes take |
 | `/api/v1/jobs/own-file?job=&lang=&kind=` | the file as the raw body, sent like a material | A document the person made for this edition: `kind` is `resume` or `cover` (PDF or Word) or `deck` (PDF). Making the PDFs uses it in place of the typeset one |

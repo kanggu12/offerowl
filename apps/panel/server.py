@@ -92,13 +92,29 @@ def setup_log(data: Path) -> None:
     root.setLevel(logging.INFO)  # info and above, no debug noise
 
 
+class PortTaken(OSError):
+    """The panel's port could not be bound: in use by another program or panel, or kept by the system."""
+
+    def __init__(self, port: int, exc: OSError):
+        from ownport import port_words  # src/ownport.py: why, in words
+        super().__init__(exc.errno, port_words(port, exc))  # the system's code, and the words main() prints
+
+
 def serve(port: int = PORT, host: str = "127.0.0.1", data: Path | None = None, workspace: Path | None = None,
           ready=None) -> http.server.ThreadingHTTPServer:
     """Make the server (not started). `ready`, when given, is called with the server once it is bound."""
+    from ownport import Server  # src/ownport.py: the port held alone, on Windows too
     data = Path(data or data_dir())  # the data folder
     setup_log(data)  # the log
-    api = Api(data, workspace)  # the state
-    srv = http.server.ThreadingHTTPServer((host, port), Handler)  # bound now (port 0 picks a free one)
+    try:
+        srv = Server((host, port), Handler)  # bound first (port 0 picks a free one): a port that is taken stops the start before anything else runs
+    except OSError as exc:  # in use, or kept by the system
+        raise PortTaken(port, exc) from exc  # main() says so in words
+    try:
+        api = Api(data, workspace)  # the state
+    except BaseException:  # a workspace that cannot be opened: the port is let go
+        srv.server_close()
+        raise
     real = srv.server_address[1]  # the port it got
     api.port = real  # the command bar's agent reaches this panel through it (apps/api/ask.py)
     Handler.bind(Router(api), real)  # the API's table, this PC's names and the page's origins
@@ -127,7 +143,12 @@ def main(argv: list | None = None) -> int:  # the command line; argv lets a call
     os.environ.setdefault("OFFEROWL_LLM_LOG", str(Path(a.data or data_dir()) / "logs" / "calls.jsonl"))
     if "llm" in sys.modules:  # already read the setting when it was imported
         sys.modules["llm"].LOG = Path(os.environ["OFFEROWL_LLM_LOG"])
-    srv = serve(a.port, a.host, a.data, a.workspace)  # bound
+    try:
+        srv = serve(a.port, a.host, a.data, a.workspace)  # bound
+    except PortTaken as exc:  # said in words, not as a traceback
+        print(f"offerowl panel: {exc.strerror}. `offerowl open` shows a panel that is running; `offerowl panel --port <number>` starts one on another port.",
+              file=sys.stderr, flush=True)
+        return 2  # the start failed
     url = f"http://127.0.0.1:{srv.server_address[1]}/"  # its address
     print(url, flush=True)  # for whoever started it
     if a.open:  # --open was given

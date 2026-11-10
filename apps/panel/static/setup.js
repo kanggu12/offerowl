@@ -116,7 +116,7 @@ function setupStart() {                                                         
 function drawSetup(el) {                                                            // the guide over the page, or nothing
   // the page behind is inert while the guide is open: Tab stays in the guide, and nothing behind it takes a click or the keyboard.
   // The skip link, the bar and the page; never the toast, which still says what a key in the guide did
-  for (const id of ["skip", "top", "work"]) { const n = document.getElementById(id); if (n) n.inert = UI.setup != null; }
+  lockPage();                                                                       // core.js: the same rule for the panel's own question
   if (UI.setup == null) { el.hidden = true; fill(el); return; }
   el.hidden = false;
   const at = Math.max(0, Math.min(SETUP_STEPS.length - 1, UI.setup)), last = at === SETUP_STEPS.length - 1;

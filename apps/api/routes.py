@@ -70,10 +70,13 @@ class Router:
             if method == "GET":  # reads
                 return self.get(path, query)  # status, answer, type
             if method == "POST":  # writes
+                self.api.ws.forget_mine()  # this request's own undo step, if it makes one, is named in its answer
                 out = self.post(path, body or {})  # the action
                 if out is not None and not isinstance(out, dict):  # a raw answer (never for writes today)
                     return 200, out, JSON  # as it is
                 answer = {"ok": True, **(out or {})}  # the action's own fields
+                if self.api.ws.mine() and "step" not in answer:  # the undo step this write made: {"only": step} takes back that one alone
+                    answer["step"] = self.api.ws.mine()
                 if str(query.get("state", "1")) != "0":  # the panel redraws from the state
                     answer["state"] = self.api.state()  # the whole new state
                 return 200, answer, JSON  # done
@@ -208,6 +211,9 @@ class Router:
         if path == "/api/v1/library":  # every file brought in or made, with what can be done to each
             from . import library  # listed on demand
             return 200, library.listing(a), JSON
+        if path == "/api/v1/removed":  # what was taken off, to put back or delete for good, and the folders restores kept aside
+            from . import removed  # listed on demand
+            return 200, removed.listing(a), JSON
         if path == "/api/v1/tracker":  # the board, the timeline and what is due
             jobs = a.jobs_view()  # every job
             return 200, {"stages": ["preparing", "submitted", "interview", "result"], "jobs": jobs,  # the columns and cards
@@ -269,8 +275,11 @@ class Router:
             if not documents.SID.match(sid):  # a made-up id
                 raise ValueError("sentence")  # refused
             return {"started": t.regen(sid, lang_of(req.get("lang")), a.job_in(req), str(req.get("way") or "")), "task": f"regen:{sid}"}  # the task's key, in the direction picked
-        if path == "/api/v1/undo":  # the undo button
-            label = a.ws.undo()  # the files back
+        if path == "/api/v1/undo":  # the undo button; {"only": id} from a toast takes back that step only
+            with a.ws.lock:  # the newest step is looked at and taken back in one go
+                if req.get("only") is not None and str(req["only"]) != a.ws.newest()[0]:  # another change came after it (or it was undone)
+                    return {"undone": None, "moved": True}  # nothing is taken back: the page says the change is in the history
+                label = a.ws.undo()  # the files back
             if label is not None:  # something was undone
                 a.facts.rebuild()  # the profile follows the restored facts
             return {"undone": label}  # the page says what came back
@@ -334,9 +343,15 @@ class Router:
             return {"job": a.add_edition(req)}  # its id: the other job routes take it
         if path == "/api/v1/jobs/own":  # a resume the person already wrote for this job, brought in whole
             return a.own_edition(req)  # how many facts it gave
-        if path == "/api/v1/jobs/remove":  # off the board (undo brings it back)
+        if path == "/api/v1/jobs/remove":  # off the board, or a named edition off the list (undo or the Removed list brings it back)
             a.board({"job": a.need_job(req), "removed": True})  # through the board: one undo step
             return None  # the new state is the whole answer
+        if path == "/api/v1/removed/restore":  # one thing taken off, put back
+            from . import removed  # the Removed list
+            return removed.restore(a, str(req.get("id") or ""))  # what came back, and whether a source is to be read again
+        if path == "/api/v1/removed/delete":  # deleted for good: one thing taken off, or every one ({"all": true})
+            from . import removed  # the Removed list
+            return removed.delete(a, str(req.get("id") or ""), every=req.get("all") is True)  # the ids that went
         if path == "/api/v1/tracker/edit":  # a card moved or edited
             a.board(req)  # one undo step
             return None  # the new state is the whole answer
@@ -363,6 +378,9 @@ class Router:
         if path == "/api/v1/ask":  # the command bar: the person's words to the agent, which acts through Offerowl's own tools
             from . import ask  # the agent's run
             return {"started": ask.start(a, str(req.get("text") or ""))}  # False while an ask still runs
+        if path == "/api/v1/ask/clear":  # the command bar's history emptied
+            from . import ask  # its file
+            return {"cleared": ask.clear(a)}  # how many asks went
         if path == "/api/v1/library/export":  # one Library row's file on the Desktop, exactly that file
             from . import library  # the Library's file rules
             return {"exported": [library.export(a, str(req.get("id") or ""))]}  # the name written
@@ -387,9 +405,8 @@ class Router:
             return None  # the new state is the whole answer
         if path == "/api/v1/jobs/questions/export":  # the questions and answers as a text file on the Desktop
             return {"exported": t.export_answers(a.need_job(req))}  # the name written
-        if path == "/api/v1/photo/remove":  # the resume's photo taken away
-            a.remove_photo()  # gone
-            return None  # the new state is the whole answer
+        if path == "/api/v1/photo/remove":  # the resume's photo removed: it waits in the Trash, which puts it back or deletes it for good
+            return {"removed": a.remove_photo(keep=True)}  # its id in the Trash, for the note's Undo (/api/v1/removed/restore)
         if path == "/api/v1/blind":  # the person's own mask table for the blind edition, replaced or taken away
             return {"blind": a.set_blind(req)}  # the new summary
         if path == "/api/v1/style":  # a person's own writing rules, added and chosen
