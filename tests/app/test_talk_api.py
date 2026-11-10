@@ -6,6 +6,7 @@ tested in tests/interview/test_talk.py and the panel's walk.
 
     python3 -m unittest tests/app/test_talk_api.py -v
 """
+import html  # the page's words as the page escapes them
 import json  # requests and answers
 import os  # environment
 import pathlib  # paths
@@ -22,6 +23,8 @@ from unittest import mock  # the environment
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
 from apps.panel import server  # noqa: E402  the panel (the page and the API)
+sys.path.insert(0, str(ROOT / "src"))  # src/interview, for the page's own words
+from interview import talk_page  # noqa: E402  the kit's /talk page
 
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting of a fictional company
 
@@ -113,7 +116,8 @@ class TalkApiTest(unittest.TestCase):
         code, body, ctype = self.raw(f"/kit/{urllib.parse.quote(self.job)}/talk")
         self.assertEqual(code, 200)
         self.assertIn("text/html", ctype)
-        self.assertIn("아직 만든 발표가 없습니다", body.decode("utf-8"))
+        page = body.decode("utf-8")
+        self.assertTrue(any(html.escape(W["none"]) in page for W in talk_page.WORDS.values()), page[:300])  # "no talk yet", in the kit's language
         self.assertNotIn(b"<script", body)
         code, _, _ = self.raw(f"/kit/{urllib.parse.quote(self.job)}/talk/deck.pdf")
         self.assertEqual(code, 404)

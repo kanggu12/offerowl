@@ -91,7 +91,7 @@ def script_html(result: dict, folder: pathlib.Path, served: bool = False, keys: 
     font = lambda w, f: ('@font-face { font-family: "Pretendard"; font-weight: 100 900; src: url("fonts/PretendardVariable.woff2") format("woff2"); }' if served  # noqa: E731
                          else f'@font-face {{ font-family: "Pretendard"; font-weight: {w}; src: url("{(ROOT / "fonts" / f).as_uri()}"); }}')  # the kit's font, or the deck's own files
     qa_html = "".join(f'<div class="q"><b>{rich(q["q"])}<span>{W["page"].format(n=pg)}</span></b><p>{rich(q.get("a", ""))}</p></div>' for q, pg in qa)
-    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{H.escape(W['title'].format(who=who))}</title><style>
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{H.escape(W['title'].format(who=who).strip(" ,"))}</title><style>
 {font(400, 'Pretendard-Regular.ttf')}
 {font(700, 'Pretendard-Bold.ttf')}
 @page {{ size: A4; margin: 13mm 13mm 14mm 13mm; }}
@@ -120,7 +120,7 @@ table {{ border-collapse: collapse; width: 100%; }} td, th {{ padding: 2px 6px; 
 @media print {{ .keys {{ display: none; }} }}
 </style></head><body>
 {f'<nav class="keys"><a href="talk/deck.pdf" target="_blank" rel="noopener">{W["deck_pdf"]}</a><a href="talk/script.pdf" target="_blank" rel="noopener">{W["script_pdf"]}</a></nav>' if served and keys else ''}
-<div class="hd"><h1>{H.escape(W['title'].format(who=who))}</h1><div>{H.escape(W['sub'].format(when=when, n=len(slides), m=round(total / 60), t=brief['minutes']))}</div>
+<div class="hd"><h1>{H.escape(W['title'].format(who=who).strip(" ,"))}</h1><div>{H.escape(W['sub'].format(when=when, n=len(slides), m=round(total / 60), t=brief['minutes']))}</div>
 {''.join(f'<div class="warn">{H.escape(n)}</div>' for n in notes)}</div>
 <div class="top"><table><tr><th>{W['part']}</th><th>{W['pages']}</th><th>{W['time']}</th><th>{W['run']}</th></tr>{''.join(rows)}</table>
 <div class="tips"><b>{W['late']}</b><p>{W['late_tip']}</p><b style="margin-top:4px">{W['speak']}</b><p>{W['speak_tip']}</p></div></div>
@@ -161,6 +161,6 @@ def served(folder: pathlib.Path, lang: str = "ko", keys: bool = True) -> str:
         result = json.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):  # not made yet, or being written
         W = WORDS["en" if lang == "en" else "ko"]
-        return (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{H.escape(W["title"].format(who=""))}</title>'
+        return (f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><title>{H.escape(W["title"].format(who="").strip(" ,"))}</title>'
                 f'<style>body {{ font-family: sans-serif; margin: 40px; color: #151515; }}</style></head><body><p>{H.escape(W["none"])}</p></body></html>')
     return script_html(result, folder, served=True, keys=keys)

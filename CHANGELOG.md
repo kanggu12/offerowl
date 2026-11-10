@@ -6,7 +6,10 @@ fixes come first in a release.
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-11-11
+## [0.5.1] - 2026-11-11
+
+The release of everything below. 0.5.0 was tagged but never released: its build stopped at a test that read the kit's page in
+one language only.
 
 ### Security
 
@@ -34,6 +37,7 @@ fixes come first in a release.
 
 ### Fixed
 
+- The talk's script page has no comma before its title when the talk names no company.
 - On a phone, the command bar's asks and answers stay inside the bar: a table in an answer wraps between words instead of
   pushing the asks past the bar's edge.
 
@@ -451,8 +455,8 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.0...HEAD
-[0.5.0]: https://github.com/kanggu12/offerowl/compare/v0.4.1...v0.5.0
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/kanggu12/offerowl/compare/v0.4.1...v0.5.1
 [0.4.1]: https://github.com/kanggu12/offerowl/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kanggu12/offerowl/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kanggu12/offerowl/compare/v0.2.1...v0.3.0
