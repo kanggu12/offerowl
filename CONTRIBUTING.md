@@ -52,7 +52,7 @@ The code is laid out by that path. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-modules-dark.svg">
-  <img alt="The modules. The desktop app starts the panel&#x27;s server, which serves the page and Offerowl&#x27;s one HTTP API; the page only calls the API. The API and the offerowl command call the engine in src: ingest reads files into fact candidates; the writing modules call the one AI backend through llm.py; the renderers typeset the resume, the deck and the cover letter; the checks hold every sentence and page to its evidence and layout; the interview package builds the kit; decide answers typed questions. core/schema describes the files they share" src="docs/assets/diagram-modules-light.svg">
+  <img alt="The modules. The desktop app starts the panel&#x27;s server, which serves the page and Offerowl&#x27;s one HTTP API; the page only calls the API, and the agent&#x27;s tools (apps/mcp) call it too. The API and the offerowl command call the engine in src: ingest reads files into fact candidates; the writing modules call the one AI backend through llm.py; the renderers typeset the resume, the deck and the cover letter; the checks hold every sentence and page to its evidence and layout; the interview package builds the kit and the talk; decide answers typed questions. core/schema describes the files they share" src="docs/assets/diagram-modules-light.svg">
 </picture>
 
 ## Set up

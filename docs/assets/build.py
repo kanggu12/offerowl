@@ -439,19 +439,20 @@ def diagram_ways() -> Fig:
 def diagram_modules() -> Fig:
     """The code as it is laid out today, grouped by the part of the pipeline each file serves."""
     f = Fig(900, 608, "The modules. The desktop app starts the panel's server, which serves the page and Offerowl's one HTTP API; "
-                      "the page only calls the API. The API and the offerowl command call the engine in src: ingest reads files "
+                      "the page only calls the API, and the agent's tools (apps/mcp) call it too. The API and the offerowl command call the engine in src: ingest reads files "
                       "into fact candidates; the writing modules call the one AI backend through llm.py; the renderers typeset the "
                       "resume, the deck and the cover letter; the checks hold every sentence and page to its evidence and layout; "
-                      "the interview package builds the kit; decide answers typed questions. core/schema describes the files they share")
-    top = [("apps/desktop", "the one-file app"), ("apps/panel", "the page and its server"), ("apps/api", "one HTTP API"), ("offerowl", "the command line")]
-    for i, (t, sub) in enumerate(top):  # the programs a person starts, left to right as they call each other
-        f.box(i * 228, 0, 216, 64, t, [sub], size=13.5, sub=12.5, mono_title=True)
-    f.arrow([(216.5, 32), (227, 32)], color="arrow")  # the app starts the panel's server
-    f.arrow([(444.5, 32), (455, 32)], color="arrow")  # the page calls the API
-    f.path("M564,64.5 V96 M792,64.5 V96 M108,96 H792", stroke="arrow", sw=1.6)  # the API and the command reach the engine on one line
+                      "the interview package builds the kit and the talk; decide answers typed questions. core/schema describes the files they share")
+    top = [("apps/desktop", "the one-file app"), ("apps/panel", "the page, its server"), ("apps/api", "one HTTP API"), ("apps/mcp", "the agent's tools"), ("offerowl", "the command line")]
+    for i, (t, sub) in enumerate(top):  # the programs, left to right as they call each other
+        f.box(i * 182, 0, 172, 64, t, [sub], size=13.5, sub=12.5, mono_title=True)
+    f.arrow([(172.5, 32), (181, 32)], color="arrow")  # the app starts the panel's server
+    f.arrow([(354.5, 32), (363, 32)], color="arrow")  # the page calls the API
+    f.arrow([(545.5, 32), (537, 32)], color="arrow")  # the agent's tools call the API too
+    f.path("M450,64.5 V96 M814,64.5 V96 M108,96 H814", stroke="arrow", sw=1.6)  # the API and the command reach the engine on one line
     for x in (108, 336, 564, 792):  # into each group of the engine
         f.arrow([(x, 96), (x, 119)], color="arrow")
-    f.text(450, 90, "call the engine in src/", size=12, anchor="middle", box=(340, 560))
+    f.text(632, 90, "call the engine in src/", size=12, anchor="middle", box=(470, 800))
     groups = [("Reading files", 0, ["ingest.py", "review.py", "probe_extract.py", "ocr_selfcheck.py"],
                ["files to fact candidates", "merge the facts you keep", "deck measurements", "scanned pages"]),
               ("Writing", 228, ["llm.py", "write_resume.py", "cover.py", "draft.py"],
@@ -468,8 +469,8 @@ def diagram_modules() -> Fig:
             f.box(x, 154 + i * 72, 216, 62, fn, [note], size=13.5, sub=12.5, color=color, mono_title=True)
     f.path("M0,478 H544", stroke="ink", sw=2)  # the interview kit's rule
     f.text(0, 500, "Interview kit, src/interview/", size=14, weight=700, fill="ink", box=(0, 544))
-    for i, (t, sub) in enumerate([("plan.py", "question map"), ("draft.py", "scenes"), ("audit.py", "audits"), ("server.py", "search, practice")]):
-        f.box(i * 140, 512, 124, 62, t, [sub], size=13.5, sub=12.5, mono_title=True)
+    for i, (t, sub) in enumerate([("plan.py", "the map"), ("draft.py", "scenes"), ("audit.py", "audits"), ("server.py", "the pages"), ("talk.py", "the talk")]):
+        f.box(i * 111, 512, 100, 62, t, [sub], size=12.5, sub=12, mono_title=True)
     f.path("M568,478 H900", stroke="ink", sw=2)  # the shared parts' rule, level with the kit's
     f.text(568, 500, "Decisions and shapes", size=14, weight=700, fill="ink", box=(568, 900))
     f.box(568, 512, 160, 62, "decide/", ["rules, the agent, small models"], size=13.5, sub=12.5, mono_title=True)

@@ -281,6 +281,7 @@ document.addEventListener("keydown", (e) => {                                   
     // each closes and gives the keyboard back to the key that opened it, not to the top of the page
     if (UI.menu || UI.agentPop) { const menu = UI.menu; UI.menu = false; UI.agentPop = false; render();   // the bar is drawn anew: its keys are found after
       const k = menu ? $("more") : document.querySelector(".barchip"); if (k) k.focus({ preventScroll: true }); return; }
+    if (UI.askOpen && typeof askToggle === "function") { askToggle(false); return; }   // the command bar, wherever the keyboard is: it closes into its key, which takes the focus
     if (UI.editing) { UI.editing = false; render(); const s = UI.sel && document.querySelector(`[data-sid="${CSS.escape(UI.sel)}"]`); if (s) s.focus({ preventScroll: true }); return; }   // the sentence
     if (UI.drawer) { UI.drawer = false; render(); const k = document.querySelector(".insp-toggle"); if (k) k.focus({ preventScroll: true }); return; }   // the drawer's key
     if (UI.sel) { UI.sel = null; render(); return; }                                // the selection

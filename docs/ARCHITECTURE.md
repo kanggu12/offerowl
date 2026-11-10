@@ -70,7 +70,7 @@ A locked sentence keeps its words: Edit, Regenerate and the rewrite buttons are 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagram-modules-dark.svg">
-  <img alt="The modules. The desktop app starts the panel&#x27;s server, which serves the page and Offerowl&#x27;s one HTTP API; the page only calls the API. The API and the offerowl command call the engine in src: ingest reads files into fact candidates; the writing modules call the one AI backend through llm.py; the renderers typeset the resume, the deck and the cover letter; the checks hold every sentence and page to its evidence and layout; the interview package builds the kit; decide answers typed questions. core/schema describes the files they share" src="assets/diagram-modules-light.svg">
+  <img alt="The modules. The desktop app starts the panel&#x27;s server, which serves the page and Offerowl&#x27;s one HTTP API; the page only calls the API, and the agent&#x27;s tools (apps/mcp) call it too. The API and the offerowl command call the engine in src: ingest reads files into fact candidates; the writing modules call the one AI backend through llm.py; the renderers typeset the resume, the deck and the cover letter; the checks hold every sentence and page to its evidence and layout; the interview package builds the kit and the talk; decide answers typed questions. core/schema describes the files they share" src="assets/diagram-modules-light.svg">
 </picture>
 
 Where to start reading:
@@ -221,6 +221,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 | `/api/v1/jobs/<job>` | One job with its posting |
 | `/api/v1/jobs/<job>/fit` | The fit (`job.schema.json#/$defs/fit`): a score from 0 to 100, each posting line rated strong, weak or none with the evidence that covers it, and the gaps. Worked out by words, with no model |
 | `/api/v1/jobs/<job>/interview?lang=ko` | The interview board (`documents/interview.schema.json`): the question map by category, the script cards with the dialogue first and its translation as one note below, and the links to the kit's search view, practice mode, cue cards and interview deck |
+| `/api/v1/jobs/<job>/talk` | The presentation interview: the brief as kept (`jobs/<job>/interview/talk.json`), whether the talk is made, and when it is, its slides, its scripted seconds against the brief's minutes, and the checks' counts (layout defects, slides whose words do not fit their time, texts the checks dropped) |
 | `/api/v1/workspace/backup` | The whole workspace as one zip file to save |
 | `/api/v1/jobs/<job>/deck/<lang>?theme=` | The deck as it will print, for the canvas's frame: `{html, slides}`, or `{missing}` when it cannot be drawn yet. The page holds its pictures and runs no script. Nothing stays in the engine's folder |
 | `/api/v1/jobs/<job>/files/<lang>/<name>` | A typeset edition's file: `resume.pdf`, `deck.pdf`, `cover.pdf`, `preview/r-1.png` (resume), `preview/d-1.png` (deck), `preview/c-1.png` (cover letter). The earlier `/doc/<job>/<lang>/<name>` still answers |
@@ -320,6 +321,9 @@ p50), `tok_in`, `tok_out`, `model` and `recent` (the last 24 calls' seconds) cou
 | `/api/v1/interview/kit` | `{job, lang}` | Makes the job's interview kit folder and its question map, with no model |
 | `/api/v1/interview/scripts` | `{job, lang}` | Writes the next 10 scripts, the likeliest questions first (task `scripts:<job>`, with `done` and `total`) |
 | `/api/v1/interview/start` | `{job}` | Serves the job's kit (search view, deck, cue cards, practice) on a port of its own in this process, reached at the panel's `/kit/<job>/`; the last four jobs' kits stay up |
+| `/api/v1/interview/talk/brief` | `{job, brief}` | Keeps the brief of a presentation interview: `topics` (in the interviewers' order), `minutes`, `when`, `format`, `request` (their words), `lang`; a brief with no topic is refused (`bad_brief`) |
+| `/api/v1/interview/talk` | `{job, lang}` | Makes the talk: its deck from the job's portfolio and its own slides, and its script (task `talk:<job>`; [INTERVIEW.md](INTERVIEW.md#the-talk)) |
+| `/api/v1/interview/talk/deliver` | `{job}` | Puts the talk's slides and script (PDF) on the Desktop, read back against their bytes |
 | `/api/v1/translate` | `{job}` | The English profile for English editions (task `translate`, needs the agent). When the job's resume draft holds English, only what the draft does not hold is translated, and the profile is marked partial |
 | `/api/v1/engine/setup` | `{}` | Installs the typesetting libraries (task `setup`, the one step that uses the network) |
 | `/api/v1/settings` | `{lang, theme, backend, agent, llm_url, llm_model, export_extras, export_pptx, desk_portfolio}` | The settings. `backend` is `auto`, `claude-code`, `codex`, `openai-compat` or `none`. `agent` is the switch: `off`, or `on` to go back to the backend chosen before. `OFFEROWL_LLM`, `OFFEROWL_LLM_URL` and `OFFEROWL_LLM_MODEL`, set when Offerowl starts, win over saved settings until the menu changes them. `export_extras` and `export_pptx` (off by default) add the Word and text files and the PowerPoint file to the export; `desk_portfolio` (off by default) keeps the general edition's portfolio on the Desktop after every build of it that passes, and when turned on copies one that passed already |
@@ -335,6 +339,7 @@ p50), `tok_in`, `tok_out`, `model` and `recent` (the last 24 calls' seconds) cou
 | `/materials/read` | The text of each file in parts of up to 12,000 characters; a profile file sends nothing |
 | `/jobs` (analysis with an agent), `/jobs/tailor` | The posting (up to 8,000 characters) and the names of the skill groups, strengths and projects; the cover letter's draft sends what src/cover.py sends; the scripts send what src/interview/draft.py sends |
 | `/interview/scripts`, and the scripts of `/jobs/tailor` | Once per job, the posting and the resume, for the expected questions; for each script, the passages of your profile, confirmed facts, stories, documents and research that share its question's rare words (up to 18,000 characters) |
+| `/interview/talk` | The brief and its pasted words, the posting and the company research notes, the titles of the talk's slides, and the blocks of your profile for the projects the talk shows; for the script, each slide's own words and the blocks it rests on |
 | `/sentences/regenerate` | The sentence and its evidence |
 | `/translate` | The profile's text fields in Korean, in batches; with a resume draft, only those the draft does not hold |
 | Everything else | Nothing. The fit, the question map, the canvas, the tracker and the checks run on this PC |

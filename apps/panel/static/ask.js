@@ -4,6 +4,8 @@
 // back here with the tools that ran. Ctrl+K or Cmd+K opens and closes it; Enter sends, Shift+Enter starts a new line.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
+const MAC = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");   // the key's name on this keyboard
+
 const ASK_WORDS = {                                                                // the answers that are the panel's own words, not the agent's
   needs_tool_agent: "The command bar needs Claude Code or Codex: a local model cannot act through Offerowl's tools.",
   ask_timeout: "The agent took more than 15 minutes and was stopped. Nothing it had not finished was kept.",
@@ -66,6 +68,16 @@ async function askClear() {                                                     
   if (r) { for (const k of Object.keys(UI.docs)) if (k.startsWith("ask|")) delete UI.docs[k]; UI.askKey = null; drawAsk(); toast(t("The command bar's history was cleared.")); }
 }
 
+function askToggle(open) {                                                          // the bar opened in its key's place, or closed back into it
+  if (open && !UI.askOpen) UI.askBack = document.activeElement;                    // where the person was, to go back to
+  UI.askOpen = open;
+  drawAsk();
+  if (open) { setTimeout(() => { const b = document.getElementById("askbox"); if (b) b.focus(); }, 30); return; }   // straight to the words
+  const back = UI.askBack; UI.askBack = null;                                       // the field it was opened from, else the key that stands again
+  const to = back && back.isConnected && back !== document.body ? back : document.querySelector(".ask-fab");
+  if (to) to.focus({ preventScroll: true });
+}
+
 function drawAsk() {                                                                // the key and, when open, the bar
   let host = document.getElementById("askbar");
   if (!host) { host = document.createElement("div"); host.id = "askbar"; document.body.append(host); }
@@ -77,9 +89,11 @@ function drawAsk() {                                                            
   const key = JSON.stringify([UI.askOpen, working, tk.t, hist.length, last.at, last.text, last.seconds, last.ok, String(last.answer || "").length, LANG, lamp, name]);
   if (host._key === key) return;                                                    // nothing new: the words being typed stay
   host._key = key;
-  const keyBtn = h("button", { class: "ask-fab" + (working ? " working" : ""), type: "button", "data-lamp": working ? "busy" : lamp[0], "aria-expanded": UI.askOpen ? "true" : "false", "aria-controls": "askpanel",   // its lamp drawn in its corner (skin.css)
-    title: t("Ask the agent (Ctrl+K)"), onclick: () => { UI.askOpen = !UI.askOpen; drawAsk(); if (UI.askOpen) setTimeout(() => { const b = document.getElementById("askbox"); if (b) b.focus(); }, 30); } },
-    icon("chat"), h("span", { class: "sr", text: t("Ask the agent") }));           // a conversation's sign (the bar's agent lamp keeps the agent's mark); its name for a screen reader
+  const keyBtn = h("button", { class: "ask-fab" + (working ? " working" : ""), type: "button", "data-lamp": working ? "busy" : lamp[0], "aria-haspopup": "dialog", "aria-controls": "askpanel",
+    title: t("Ask the agent (Ctrl+K)"), onclick: () => askToggle(true) },             // the bar opens in its place
+    h("span", { class: "ask-fab-i", "aria-hidden": "true" }, icon("agent")),        // the agent's mark, lit by its lamp as the bar's chip is: one mark, no dot beside it
+    h("span", { class: "ask-fab-w", text: t("Ask the agent") }),                   // the words the bar's box shows: a closed bar, not a chat bubble
+    h("kbd", { class: "ask-fab-k", "aria-hidden": "true", text: MAC ? "\u2318K" : "Ctrl K" }));   // its key on this keyboard (the title says it aloud)
   if (!UI.askOpen) return fill(host, keyBtn);
   const items = hist.slice(-12);                                                    // the last asks, oldest first
   const log = h("div", { class: "ask-log", role: "log", "aria-live": "polite" },
@@ -93,25 +107,24 @@ function drawAsk() {                                                            
     working ? h("div", { class: "ask-item" }, h("p", { class: "ask-me", text: UI.askLast || "" }), h("div", { class: "ask-ans" }, pill("busy", t("Working with Offerowl's tools…")))) : null);
   const box = h("textarea", { id: "askbox", "data-key": "ask-text", rows: 2, placeholder: t("Ask the agent"), value: UI.askDraft || "", "aria-label": t("Ask the agent"),
     oninput: (e) => { UI.askDraft = e.target.value; },
-    onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); UI.askLast = e.target.value.trim(); askSend(e.target); } else if (e.key === "Escape") { UI.askOpen = false; drawAsk(); } } });
+    onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); UI.askLast = e.target.value.trim(); askSend(e.target); } else if (e.key === "Escape") { e.stopPropagation(); askToggle(false); } } });   // Escape closes the top layer only: the drawer or selection under the bar stays
   const panel = h("section", { id: "askpanel", class: "ask-panel", role: "dialog", "aria-label": t("Ask the agent") },
     h("header", { class: "ask-head" }, icon("agent"), h("b", { text: name }), h("span", { class: "lit " + (working ? "busy" : lamp[0]), "aria-hidden": "true" }),
       h("span", { class: "ask-sub", text: t(lamp[1]) }), h("span", { class: "grow" }),
       hist.length ? h("button", { class: "btn icon small", type: "button", "data-key": "ask-clear", title: t("Clear this history"), "aria-label": t("Clear this history"),
         disabled: working || null, onclick: askClear }, icon("trash")) : null,   // the asks and answers kept in the workspace, emptied
-      h("button", { class: "btn icon small", type: "button", "aria-label": t("Close"), onclick: () => { UI.askOpen = false; drawAsk(); } }, icon("close"))),
+      h("button", { class: "btn icon small", type: "button", "aria-label": t("Close"), onclick: () => askToggle(false) }, icon("close"))),
     log,
     h("div", { class: "ask-input" }, box,
       h("button", { class: "btn primary", type: "button", disabled: working || null, "aria-label": t("Send"), onclick: () => { UI.askLast = box.value.trim(); askSend(box); } }, icon("send"))),
     h("p", { class: "ask-hint", text: t("Enter sends, Shift+Enter a new line. Sent to the agent, which acts only through Offerowl's tools.") }));
-  fill(host, panel, keyBtn);
+  fill(host, panel);                                                                // open: the bar stands where its key was
   requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });             // the newest in view
 }
 
 addEventListener("keydown", (e) => {                                               // Ctrl+K or Cmd+K: the bar, from anywhere
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && UI.confirm == null) {   // never from behind the panel's question
-    e.preventDefault(); UI.askOpen = !UI.askOpen; drawAsk();
-    if (UI.askOpen) setTimeout(() => { const b = document.getElementById("askbox"); if (b) b.focus(); }, 30);
+    e.preventDefault(); askToggle(!UI.askOpen);
   }
 });
 const renderBeforeAsk = render;                                                     // the page's own drawing, then the bar's

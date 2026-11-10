@@ -24,7 +24,7 @@ DECK = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/deck/(ko|en)$")  # a j
 FIGURE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/figures/(ko|en)/(timeline|stack|logo_[A-Za-z0-9_-]{1,80})\.png$")  # a picture the printed resume carries, for the canvas
 JOBFILE = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/(posting|sent/[A-Za-z0-9_.-]{1,80}|kit/(?:out/)?[A-Za-z0-9_.%()-]{1,240})$")  # a job's posting, a copy that went out, a file of its interview kit
 SOURCE = re.compile(r"^/api/v1/materials/(m\d{1,6})$")  # a file brought in for the profile, as it came
-JOBPART = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)(?:/(fit|interview))?$")  # one job, its fit or its interview board
+JOBPART = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)(?:/(fit|interview|talk))?$")  # one job, its fit, its interview board or its talk
 MATERIAL = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/materials(?:/(m\d{1,6})(?:/(preview|pages/(\d{1,4})\.png))?)?$")  # a job's materials, one of them, its preview or a page picture of it
 
 
@@ -193,6 +193,8 @@ class Router:
                 return 200, a.fit(jid), JSON  # cached until something changes
             if m.group(2) == "interview":  # the studio's board
                 return 200, studio.board(a.tasks, jid, lang_of(q.get("lang"))), JSON  # questions and scripts
+            if m.group(2) == "talk":  # the presentation interview: its brief, and the talk when it is made
+                return 200, a.tasks.talk_state(jid), JSON
             job = next(j for j in a.jobs_view() if j["id"] == jid)  # its card with the summary
             return 200, {**job, "posting": (a.ws.job_dir(jid) / "posting.md").read_text(encoding="utf-8")}, JSON  # and the posting
         m = FILE.match(path)  # an edition's PDF or page picture
@@ -370,6 +372,15 @@ class Router:
             # a submitted application still gets ready for its interview: the scripts go to the kit's own folder, and the
             # submitted copies stay as they went
             return {"started": t.write_scripts(jid, lang_of(req.get("lang"))), "task": f"scripts:{jid}"}  # the task's key
+        if path == "/api/v1/interview/talk/brief":  # the presentation interview's brief: topics, minutes, day, format, the interviewers' words
+            jid = a.need_job(req)  # which job
+            return {"brief": t.save_talk_brief(jid, req.get("brief"))}  # as kept; a brief with no topic is refused (400 bad_brief)
+        if path == "/api/v1/interview/talk":  # make the talk: its deck from the portfolio and its script (task talk:<job>)
+            jid = a.need_job(req)  # which job
+            return {"started": t.make_talk(jid, lang_of(req.get("lang"))), "task": f"talk:{jid}"}  # the task's key
+        if path == "/api/v1/interview/talk/deliver":  # the talk's slides and script on the Desktop
+            jid = a.need_job(req)  # which job
+            return {"files": t.deliver_talk(jid)}  # the names written
         if path == "/api/v1/interview/start":  # serve the kit's search view, at the panel's /kit/<job>/
             return {"started": bool(t.kit_url(a.need_job(req)))}  # this job's own kit server; False when it could not start
         if path == "/api/v1/jobs/materials/remove":  # a job's material off its list (its file stays, and undo brings it back)

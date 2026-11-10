@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href=".github/workflows/ci.yml"><img alt="CI: GitHub Actions" src="docs/assets/badges/ci.svg"></a>
-  <a href="https://github.com/kanggu12/offerowl/releases"><img alt="Release v0.4.1" src="docs/assets/badges/release.svg"></a>
+  <a href="https://github.com/kanggu12/offerowl/releases"><img alt="Release v0.5.0" src="docs/assets/badges/release.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="docs/assets/badges/license.svg"></a>
   <img alt="Runs on Windows, macOS and Linux" src="docs/assets/badges/runs-on.svg">
 </p>
@@ -73,7 +73,7 @@ docker compose -f deploy/docker/compose.yaml up -d --build
 **Python** 3.10 or newer
 
 ```bash
-pipx install https://github.com/kanggu12/offerowl/releases/download/v0.4.1/offerowl-0.4.1-py3-none-any.whl
+pipx install https://github.com/kanggu12/offerowl/releases/download/v0.5.0/offerowl-0.5.0-py3-none-any.whl
 offerowl panel --open
 ```
 
@@ -140,6 +140,7 @@ checks stopped when the AI backend drafted for the fictional example:
 | Cover letter, the posting's duties in the posting's order | PDF, DOCX with its fonts inside |
 | Answers to the application form's questions, within each limit | text |
 | Interview kit: the likely questions, scripts from your own documents, search, practice, cue cards and a deck to read before the day | a local page, PDF |
+| A talk for an interview that starts with a presentation: your portfolio's pages among slides drawn for the talk, in the interviewers' order, and the script to say over each slide with its time | PDF, a local page |
 | Application board: stages, dates, next steps, reminders | a local page, iCalendar |
 
 <p align="center">
@@ -170,7 +171,7 @@ products of Anthropic and OpenAI; Offerowl is an independent project.
 | [User guide](docs/README.md) | The panel, from your first files to a finished application |
 | [Installing](docs/INSTALL.md), [closed networks](docs/OFFLINE.md) | Every way to run it, updating and removing |
 | [Command line](docs/USAGE.md) | Every command, for scripts and automation, and the blind edition's table |
-| [Interview kit](docs/INTERVIEW.md) | The question map, scripts, search, practice, cue cards and the interview deck |
+| [Interview kit](docs/INTERVIEW.md) | The question map, scripts, search, practice, cue cards, the interview deck and the talk |
 | [Documents](docs/DOCUMENTS.md) | The resume's and the deck's parts, editions you bring in, the profile format |
 | [Drafting from evidence](docs/WRITING.md) | How every sentence is retrieved, written and checked |
 | [Architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) | The code, the data, the HTTP API and what was measured |

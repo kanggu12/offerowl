@@ -243,6 +243,7 @@ function errorInfo(code, ctx = {}) {                                            
   const E = {
     agent_unavailable: { msg: t("No agent is turned on, so the agent could not do this."), fix: t("Turn on the agent"), go: () => openAgentMenu() },
     agent_stopped: { msg: t("The agent stopped part way."), fix: t("Try again"), go: ctx.retry },
+    talk_failed: { msg: t("The talk could not be made. Check the brief's topics and that this job has a resume made."), fix: t("Try again"), go: ctx.retry },
     needs_draft: { msg: t("The slides use the resume's sentences. Write the resume first."), fix: t("Write the resume"), go: () => { const ed = edition(); if (ed) writeResume(ed.id); } },
     needs_translation: { msg: t("The English edition needs your profile in English."), fix: t("Translate with the agent"), sent: t("Translating sends the words of your profile that a draft does not hold to the agent."), go: () => act("/api/v1/translate", { job: jobId() }) },
     own_lang: { msg: t("The resume you brought in for this one has no edition in this language."), fix: null },   // an own edition, in its languages only

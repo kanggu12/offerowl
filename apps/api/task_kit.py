@@ -142,6 +142,94 @@ class Kits:
             log.exception("reading the deck failed")  # the reason for the log
             return ""  # the question map goes without it
 
+    # ---- the presentation interview (src/interview/talk.py)
+
+    def talk_folder(self, job_id: str) -> Path:
+        """Where a job's talk is written: the kit's output folder, as the command line writes it."""
+        from interview.job import Job  # noqa: E402
+        return Job(self.ws.job_dir(job_id), confined=True).out_path() / "talk"
+
+    def talk_brief(self, job_id: str) -> dict:
+        """The person's brief for the job's talk, as written (jobs/<job>/interview/talk.json), {} when none."""
+        f = self.ws.job_dir(job_id) / "interview" / "talk.json"
+        got = read_json(f, {}) or {}
+        return got if isinstance(got, dict) else {}
+
+    def save_talk_brief(self, job_id: str, brief: dict) -> dict:
+        """Keep the brief the panel's form sends: the topics in order, the minutes, the day, the format and the interviewers' words.
+        Every field is checked by talk.normalize before it is kept, so a brief that cannot make a talk is refused here."""
+        from interview import talk as ivtalk  # noqa: E402
+        if not isinstance(brief, dict):
+            raise ValueError("bad_brief")
+        keep = {k: brief[k] for k in ("lang", "minutes", "qa", "when", "format", "where", "request", "topics", "pages", "challenge", "order", "headline",
+                                      "theme", "company") if k in brief}  # only the brief's own keys
+        try:
+            ivtalk.normalize(keep, "en" if keep.get("lang") == "en" else "ko")  # the same checks the talk runs
+        except ivtalk.TalkError as e:
+            raise ValueError("bad_brief") from e
+        stored = self.talk_brief(job_id)  # what is kept now: keys the form does not show (pages, the theme, swaps) stay as they are
+        if isinstance(keep.get("topics"), list) and isinstance(stored.get("topics"), list):  # a topic's own minutes and kinds stay with its title
+            old = {str(x.get("title")): x for x in stored["topics"] if isinstance(x, dict)}
+            keep["topics"] = [{**old.get(str(x.get("title")), {}), **x} if isinstance(x, dict) else x for x in keep["topics"]]
+        merged = {**stored, **keep}
+        (self.ws.job_dir(job_id) / "interview").mkdir(parents=True, exist_ok=True)
+        write_json(self.ws.job_dir(job_id) / "interview" / "talk.json", merged)  # beside kit.json
+        return merged
+
+    def talk_state(self, job_id: str) -> dict:
+        """The job's talk for the panel: its brief, whether it is made, and what the checks said."""
+        f = self.talk_folder(job_id) / "talk.json"
+        made = read_json(f, None)
+        out = {"brief": self.talk_brief(job_id), "made": bool(made), "task": f"talk:{job_id}"}
+        if made:  # the summary the panel shows beside the pages
+            ch = made.get("checks") or {}
+            out.update(slides=len(made.get("slides") or []), seconds=made.get("seconds", 0), minutes=(made.get("brief") or {}).get("minutes"),
+                       lang=(made.get("brief") or {}).get("lang"), layout=sum(len(x.get("issues") or []) for x in ch.get("layout") or []),
+                       pace=len(ch.get("pace") or []), dropped=len(ch.get("dropped") or []), calls=(made.get("record") or {}).get("calls", 0),
+                       at=int(f.stat().st_mtime), pdf=(self.talk_folder(job_id) / "deck.pdf").is_file(), script=(self.talk_folder(job_id) / "script.pdf").is_file())
+        return out
+
+    def make_talk(self, job_id: str, lang: str = "ko") -> bool:
+        """The presentation interview's deck and script (task "talk:<job>")."""
+        return self.start(f"talk:{job_id}", self._make_talk, job_id, lang)
+
+    def _make_talk(self, job_id: str, lang: str) -> None:
+        key = f"talk:{job_id}"  # this task
+        from interview import talk as ivtalk  # noqa: E402  the talk
+        from interview.job import Job  # noqa: E402
+        self._set(key, step="talk")  # the page says what runs
+        job = Job(self.ws.job_dir(job_id), confined=True)  # the kit, kept inside the workspace: its files go into the agent's prompts
+        with self.model_lock, self.render_lock:  # the agent's words, then the deck's printing
+            backend = self.backend()  # which agent, 'none' when off
+            try:
+                summary = ivtalk.make(job, lang=lang, backend=backend, log=log.info)  # plan, write, draw, check
+            except ivtalk.TalkError as e:  # the brief, the profile or the portfolio stopped it: said on the page
+                self._set(key, state="error", error={"code": "talk", "detail": str(e).splitlines()[0][:200]})
+                return
+        self._set(key, state="done", step="", result={k: v for k, v in summary.items() if k != "folder"})  # no path of this PC on the page
+
+    def deliver_talk(self, job_id: str) -> list:
+        """The talk's two PDFs on the Desktop, read back against their bytes; the names written."""
+        from . import delivery  # noqa: E402  the Desktop
+        folder, out = self.talk_folder(job_id), []
+        made = read_json(folder / "talk.json", {}) or {}
+        lang = (made.get("brief") or {}).get("lang")  # the talk's language names its files
+        words = {"deck.pdf": "발표 자료" if lang != "en" else "Talk slides", "script.pdf": "발표 대본" if lang != "en" else "Talk script"}
+        desk = delivery.desktop_dir()
+        desk.mkdir(parents=True, exist_ok=True)
+        for name, word in words.items():
+            src = folder / name
+            if not src.is_file():
+                continue
+            base = delivery.safe_name(str(made.get("company") or "")[:60], word)  # a name any system takes
+            dst = desk / delivery.free_name(desk, base, ".pdf")  # never over a file that is there
+            data = src.read_bytes()
+            dst.write_bytes(data)
+            if dst.read_bytes() != data:  # read back: a sync folder or a full disk would leave a wrong copy
+                raise OSError(f"the copy on the Desktop differs: {dst.name}")
+            out.append(dst.name)
+        return out
+
     def write_scripts(self, job_id: str, lang: str = "ko", limit: int = SCRIPTS_AT_ONCE) -> bool:
         """More scripts for a job, the likeliest questions first (task "scripts:<job>")."""
         return self.start(f"scripts:{job_id}", self._write_scripts, job_id, lang, limit)  # one per job at a time

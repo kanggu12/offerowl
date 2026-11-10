@@ -511,17 +511,20 @@ function interviewPart(j) {                                                     
     h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote")),   // scripts written before, in the kit's markdown
     practice ? h("button", { class: "btn primary", onclick: () => openKit(j.id, "#practice") }, icon("mic"), t("Practice")) : null);   // the main key, last
   if (!b) return h("div", { class: "ivpart" }, keys, h("p", { class: "hint", text: t("Reading the interview kit…") }), materialsPart(j));   // loading; the materials need no kit
+  if (!b.ready && UI.ivPart === "talk") return h("div", { class: "ivpart" }, keys, talkPart(j), materialsPart(j));   // a talk needs no question map
   if (!b.ready) return h("div", { class: "ivpart" }, keys, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
     sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
     h("div", { class: "part-keys" }, h("button", { class: "btn", onclick: () => makeForJob(j.id), text: t("Make this job's documents") }),
+      h("button", { class: "btn", onclick: () => { UI.ivPart = "talk"; render(); }, text: t("Prepare a presentation") }),   // a talk the interviewers asked for, without the map
       h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }))), materialsPart(j));
   const tk = task("scripts:" + j.id);                                                // the writing task, when one runs
   const writing = tk.state === "running";                                           // writing now
-  const part = ["search", "deck", "map"].includes(UI.ivPart) ? UI.ivPart : "search"; // what the tab shows: the search view, the deck, or the map and its scripts
+  const part = ["search", "deck", "map", "talk"].includes(UI.ivPart) ? UI.ivPart : "search"; // what the tab shows: the search view, the deck, the map and its scripts, or the talk
   const switcher = h("div", { class: "seg ivseg", role: "tablist", "aria-label": t("Interview") },
-    [["search", t("Search the scripts"), "search"], ["deck", t("Interview deck"), "slides"], ["map", t("Question map and scripts"), "map"]].map(([k, w, ic]) =>
+    [["search", t("Search the scripts"), "search"], ["deck", t("Interview deck"), "slides"], ["map", t("Question map and scripts"), "map"], ["talk", t("Presentation"), "chart"]].map(([k, w, ic]) =>
       h("button", { type: "button", role: "tab", "aria-selected": part === k ? "true" : "false", onclick: () => { UI.ivPart = k; render(); } }, icon(ic), w)));
+  if (part === "talk") return h("div", { class: "ivpart" }, h("div", { class: "ivtop" }, switcher, keys), talkPart(j), materialsPart(j));   // the presentation interview
   if (part !== "map") return h("div", { class: "ivpart" }, h("div", { class: "ivtop" }, switcher, keys), ivFrame(j, b, part === "deck" ? "deck?lang=" + LANG : ""),   // the kit's own pages, inside the panel
     materialsPart(j));                                                              // and the person's own files for this job under them, as on every part
   return h("div", { class: "ivpart" }, h("div", { class: "ivtop" }, switcher, keys),
@@ -684,6 +687,60 @@ function scriptsPart(list) {                                                    
       s.turns.some((tn) => tn.ko) ? h("div", { class: "notes", "aria-label": t("Translation") },   // the translation after the dialogue, as a note: the spoken lines come first
         s.turns.filter((tn) => tn.ko).map((tn) => h("p", { class: tn.who }, h("b", { text: (tn.who === "me" ? t("You") : t("Interviewer")) + " " }), tn.ko.replace(/\*\*|==/g, "")))) : null));
 }
+// ---------------------------------------------------------------- the presentation interview (src/interview/talk.py): its brief, then its deck and script
+
+function talkOf(jid) {                                                              // the job's talk: its brief, and the talk when made
+  const tk = task("talk:" + jid);                                                   // a run changes it
+  const key = `talk|${jid}|${rev()}|${tk.run || 0}|${tk.state || ""}`;              // fetched again after each run
+  if (!UI.docs[key]) getDoc(key, `/api/v1/jobs/${enc(jid)}/talk`);
+  return UI.docs[key] || null;                                                      // null while it loads
+}
+function talkDraft(jid, st) {                                                       // the form's words: what the person typed, else the brief as kept
+  UI.talkDraft = UI.talkDraft || {};
+  if (!UI.talkDraft[jid]) {                                                         // first drawn from the brief
+    const b = (st && st.brief) || {};
+    UI.talkDraft[jid] = { topics: (b.topics || []).map((x) => (typeof x === "string" ? x : x.title || "")).filter(Boolean).join("\n"),
+      minutes: b.minutes || 30, when: b.when || "", format: b.format || "", request: b.request || "" };
+  }
+  return UI.talkDraft[jid];
+}
+function talkBrief(jid) {                                                           // the form as the API keeps it
+  const d = UI.talkDraft[jid];
+  return { topics: d.topics.split("\n").map((x) => x.trim()).filter(Boolean).map((title) => ({ title })), minutes: Number(d.minutes) || 30,
+    when: d.when.trim(), format: d.format.trim(), request: d.request.trim(), lang: docLang() };
+}
+async function talkMake(jid) {                                                      // keep the brief, then make the talk
+  const kept = await act("/api/v1/interview/talk/brief", { job: jid, brief: talkBrief(jid) });
+  if (kept) act("/api/v1/interview/talk", { job: jid, lang: docLang() });
+}
+function talkPart(j) {                                                              // the brief on the left, the made talk beside it
+  const st = talkOf(j.id);
+  if (!st) return h("p", { class: "hint", text: t("Reading the presentation…") });
+  const tk = task("talk:" + j.id), making = tk.state === "running";                 // a run in progress
+  const d = talkDraft(j.id, st);
+  const field = (label, k, attrs) => h("label", { class: "field" }, h("span", { text: label }),
+    h(attrs.rows ? "textarea" : "input", { ...attrs, value: d[k], "data-key": `talk-${k}-${j.id}`, oninput: (e) => { d[k] = e.target.value; } }));
+  const form = h("div", { class: "talk-brief card" }, h("h3", { text: t("What the interviewers asked for") }),
+    field(t("Topics, one a line, in their order"), "topics", { rows: 4, placeholder: t("About me and my strengths\nWhat my work taught me\nThe hardest problem I solved\nWhy this role, and my plan") }),
+    h("div", { class: "talk-row" }, field(t("Minutes"), "minutes", { type: "number", min: 5, max: 120 }), field(t("Day and time"), "when", { placeholder: "2026-11-20 14:00" }),
+      field(t("Format"), "format", { placeholder: t("Presentation + Q&A, video call") })),
+    field(t("Their words, pasted (optional)"), "request", { rows: 3 }),
+    sendNote(t("Making the talk sends the brief, your evidence and the posting to the agent.")),
+    h("div", { class: "part-keys" }, h("button", { class: "btn", disabled: making || null, onclick: () => act("/api/v1/interview/talk/brief", { job: j.id, brief: talkBrief(j.id) }, t("Saved.")) }, t("Save the brief")),
+      h("button", { class: "btn primary", disabled: making || null, onclick: () => talkMake(j.id) }, icon("agent"), st.made ? t("Make the talk again") : t("Make the talk"))));
+  const status = making ? h("div", { class: "band info", role: "status" }, h("span", { text: t("Making the talk: the agent writes from your evidence, then the slides are drawn and printed. It takes a few minutes.") }))
+    : tk.state === "error" ? band(tk.error.code === "talk" ? "talk_failed" : tk.error.code, { retry: () => talkMake(j.id) }) : null;
+  if (!st.made) return h("div", { class: "talk" }, status, form);
+  const sum = t("{n} slides, about {m} minutes as scripted (target {t}).", { n: st.slides, m: Math.round(st.seconds / 60), t: st.minutes }) +
+    (st.layout ? " " + t("{n} layout defects.", { n: st.layout }) : "") + (st.pace ? " " + t("{n} slides whose words do not fit their time.", { n: st.pace }) : "");
+  return h("div", { class: "talk" }, status,
+    h("div", { class: "part-keys" }, h("span", { class: "hint", text: sum }),
+      h("button", { class: "btn", onclick: () => openKit(j.id, "talk/deck.pdf") }, icon("slides"), t("Slides (PDF)")),
+      h("button", { class: "btn", onclick: () => openKit(j.id, "talk/script.pdf") }, icon("file"), t("Script (PDF)")),
+      h("button", { class: "btn", onclick: () => act("/api/v1/interview/talk/deliver", { job: j.id }).then((r) => { if (r && r.files) toast(t("On the Desktop: {names}", { names: r.files.join(", ") })); }) }, icon("download"), t("Save to the Desktop"))),
+    ivFrame(j, null, `talk?v=${st.at || 0}`), form);
+}
+
 function ivFrame(j, b, path) {                                                      // the kit's search view or deck in a frame: started for this job once, then shown
   UI.ivStarted = UI.ivStarted || {};                                                 // jobs whose kit this page asked to serve
   if (UI.ivStarted[j.id] !== "up") {                                                 // not asked yet, or on its way

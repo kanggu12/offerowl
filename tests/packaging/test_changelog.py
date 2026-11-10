@@ -33,6 +33,14 @@ class Changelog(unittest.TestCase):
         self.assertIn("[Semantic Versioning](https://semver.org/)", TEXT)  # how versions are counted
         self.assertIn("Each release's section here is its release notes.", TEXT)  # where the notes come from
 
+    def test_security_comes_first_in_a_release(self):
+        # a release's security fixes are the first thing its notes say, never under the long list of what was added
+        for v, body in re.findall(r"^## \[([^\]]+)\][^\n]*\n(.*?)(?=^## \[|^\[[^\]\n]+\]: |\Z)", TEXT, re.S | re.M):  # every section
+            kinds = re.findall(r"^### (.+)$", body, re.M)  # its kinds of change, in order
+            if "Security" in kinds:  # a release with security fixes
+                self.assertEqual("Security", kinds[0], v)  # says them first
+        self.assertIn("Security\nfixes come first in a release.", TEXT)  # and the file says so at the top
+
     def test_every_heading_is_unreleased_or_a_dated_release_newest_first(self):
         heads = re.findall(r"^## (.+)$", TEXT, re.M)  # every section
         self.assertEqual("[Unreleased]", heads[0])  # what is not released yet comes first

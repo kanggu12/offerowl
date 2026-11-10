@@ -36,13 +36,17 @@ FONT_FILES = {"PretendardVariable.woff2", "JetBrainsMono.woff2"}  # the only fil
 SCRIPT = re.compile(r"<script(?![^>]*\b(?:src|type)=)[^>]*>(.*?)</script>", re.S)  # an inline script that runs (not a JSON data block)
 
 
-def page_policy(body: str) -> str:
+def page_policy(body: str, scripts=None) -> str:
     """The script policy of one of this server's pages: only the scripts it was built with run, each named by its hash. A
     script or a handler that text from a scene, a posting or the agent got into the page by a mistake of escaping does not;
-    the panel serves these pages on its own address, where a script could call every route of the panel."""
-    hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(m.encode("utf-8")).digest()).decode()  # as the browser hashes it
-                      for m in SCRIPT.findall(body))  # every script the template put there: the data cannot add one ("<" is escaped)
-    return ("default-src 'self'; script-src 'self' " + hashes + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+    the panel serves these pages on its own address, where a script could call every route of the panel. `scripts` names the
+    page's own scripts (their text): the cue cards have their print key's, the interview deck and the talk none at all, so a
+    script that a planted file got into them never runs. None: every inline script of the body (the search page, whose data
+    script changes with the scenes and holds no '<')."""
+    found = SCRIPT.findall(body) if scripts is None else list(scripts)  # the page's own scripts
+    hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(m.encode("utf-8")).digest()).decode() for m in found)  # as the browser hashes them
+    src = ("'self' " + hashes) if found else "'none'"  # a page built without a script runs none
+    return ("default-src 'self'; script-src " + src + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
             "media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
             "form-action 'self'; frame-ancestors 'self'")  # practice plays back its recording from a blob; framed by its own address only
 SYNONYMS = json.loads((HERE / "synonyms.json").read_text(encoding="utf-8"))["groups"]  # built-in synonym groups
@@ -204,14 +208,25 @@ class Handler(http.server.BaseHTTPRequestHandler):  # the routes; make_server bi
             qs = urllib.parse.parse_qs(url.query)  # ?ids=A1,B2 or ?sec=A,B, and ?roles=scenes,deep
             roles = tuple(r for r in (qs.get("roles", ["scenes"])[0] or "scenes").split(",") if r)  # which kinds of item get cards
             body = cue.page(self.index.job, qs.get("ids", [""])[0] or None, qs.get("sec", [""])[0] or None, roles)  # the page
-            self._send(200, body, "text/html; charset=utf-8", {"Content-Security-Policy": page_policy(body)})  # printed by the browser
+            self._send(200, body, "text/html; charset=utf-8", {"Content-Security-Policy": page_policy(body, SCRIPT.findall(cue.PRINT_SCRIPT))})  # its print key's script only
         elif url.path == "/deck":  # the printable interview deck
             qs = urllib.parse.parse_qs(url.query)  # ?kinds=posting,resume  ?ids=A1,B2  ?n=6  ?lang=ko
             n = qs.get("n", [""])[0]  # scripts per part
             lang = qs.get("lang", [""])[0]  # the deck's own words
             body = deck.page(self.index.job, qs.get("kinds", [""])[0] or None, qs.get("ids", [""])[0] or None,  # the page
                              int(n) if n.isdigit() else None, lang if lang in ("ko", "en") else None)  # a bad value falls back
-            self._send(200, body, "text/html; charset=utf-8", {"Content-Security-Policy": page_policy(body)})  # printed by the browser
+            self._send(200, body, "text/html; charset=utf-8", {"Content-Security-Policy": page_policy(body, SCRIPT.findall(cue.PRINT_SCRIPT))})  # its print key's script only
+        elif url.path == "/talk":  # the presentation interview's script, with the keys to its PDFs (talk.py writes them)
+            from interview import talk_page  # the page
+            embed = urllib.parse.parse_qs(url.query).get("embed", [""])[0] == "1"  # inside the panel, which has the PDF keys itself
+            body = talk_page.served(self.index.job.out_path() / "talk", i18n.lang(), keys=not embed)
+            self._send(200, body, "text/html; charset=utf-8", {"Content-Security-Policy": page_policy(body, [])})  # built without a script: none runs
+        elif url.path in ("/talk/deck.pdf", "/talk/script.pdf"):  # the talk's slides and script, fixed names only
+            f = self.index.job.out_path() / "talk" / url.path.rsplit("/", 1)[1]  # never a name from the request
+            if f.is_file():
+                self._send(200, f.read_bytes(), "application/pdf", {"Content-Disposition": "inline"})  # shown in the browser's own viewer
+            else:
+                self._send(404, "not found", "text/plain; charset=utf-8")
         elif url.path in PRACTICE_GET:  # practice reads
             self._practice(url.path, {})  # no body
         else:

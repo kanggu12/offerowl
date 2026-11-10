@@ -19,6 +19,7 @@ python3 src/interview/cli.py draft --job <workspace>/jobs/<job>          # new s
 python3 src/interview/cli.py audit --job <workspace>/jobs/<job>          # posting coverage and portfolio claims; consistency with --consistency (model)
 python3 src/interview/cli.py cue   --job <workspace>/jobs/<job>          # printable cue cards
 python3 src/interview/cli.py deck  --job <workspace>/jobs/<job>          # the printable interview deck (16:9); --pdf prints it
+python3 src/interview/cli.py talk  --job <workspace>/jobs/<job>          # the presentation interview's slides and script (model; --backend none keeps to the documents)
 ```
 
 `--job` takes the job folder or its `interview/` folder. Every command also takes `--kit` (a kit.json kept somewhere
@@ -39,12 +40,12 @@ style/<name>.json             style packs
 jobs/<job>/posting.md         the posting
 jobs/<job>/research/*.md      company research notes
 jobs/<job>/submitted/         the resume and portfolio that were sent (text, markdown or PDF)
-jobs/<job>/interview/         scene files (*.md), kit.json, alts.json, eval_questions.json
+jobs/<job>/interview/         scene files (*.md), kit.json, alts.json, eval_questions.json, talk.json (a talk's brief)
 jobs/<job>/materials/         the panel's own: decks, notes and briefs brought in for the interview (docs/APP.md); the kit
                               does not read them
 out/interview/<job>/          what the commands write: plan, anticipated questions, drafts, audit, eval and card results,
-                              cue cards, and practice/ (one file per practice session) and model_cache/ (the audit's
-                              model answers)
+                              cue cards, practice/ (one file per practice session), model_cache/ (the audit's
+                              model answers) and talk/ (the talk's deck, script and record)
 ```
 
 Nothing is written into the job folder: every output goes to `--out`, by default `<workspace>/out/interview/<job>`.
@@ -239,6 +240,85 @@ A kit written by hand for one call, with every script in the order you expect it
 in kit.json. The deck then prints every question script once, in the file's order, under its file heading, with up to
 four common questions the map surely ties to it; deep dives, terms and references stay out. `?kinds` and `?ids` still
 pick from the map as above.
+
+## The talk
+
+Some interviews start with a presentation: the interviewers name the topics, the length and the day, and ask for a deck. `talk`
+makes that deck and the script to say over it, from the same profile, edition and portfolio the job's documents came from.
+
+**The brief** is `jobs/<job>/interview/talk.json` (the panel's Presentation part writes it):
+
+```json
+{
+ "lang": "ko",
+ "minutes": 45,
+ "when": "2026-11-20 14:00",
+ "format": "Presentation + Q&A, video call",
+ "request": "the interviewers' own words, pasted",
+ "topics": [{"title": "About me and my strengths"}, {"title": "What my work taught me", "minutes": 20},
+            {"title": "The hardest problem I solved"}, {"title": "Why this role, and my plan"}],
+ "pages": [9, 10, 14],
+ "challenge": {"page": 16},
+ "theme": {"frame": "#14213d", "accent": "#d9480f"}
+}
+```
+
+Only `topics` matters; every other key has a default. A topic's words say what it asks for (`kinds`, which may also be given):
+`intro`, `experience`, `challenge`, `motivation`, `plan` (motivation and plan together for "why this role, and your plan") or
+`custom`. Each kind's slides come once: a second topic that asks for a kind already taken is a topic of the person's own. A topic
+without `minutes` shares what the others leave, by what it asks for; given minutes that add up to more than the talk are scaled
+so that every topic keeps some time. `company` names the company on the cover and on the Desktop copies (else the kit's
+`company`, else the posting's); `headline` replaces the resume's headline on the cover; `swaps` (`[[from, to]]`) changes words of
+the portfolio's pages in the talk only. `pages` picks the portfolio pages of
+the experience part (else the pages that match the posting best, as many as the minutes hold, oldest first; `"order":
+"portfolio"` keeps the portfolio's order), `challenge` the story's page or project (else the resume's first selected project),
+and `theme` the company's two colours, which go on the cover, the dividers and the end, and mark only order and place.
+
+**The slides**, in the interviewers' order: the cover (the name, the role line, the headline and the day), the agenda (a time
+bar with a cell per part, each part's slides with their pages, the talk's three messages), and for each part its divider (the
+portfolio's chapter slide) and its slides:
+
+| Kind | Slides |
+|---|---|
+| `intro` | About me (the career, the education, the overview and the skills, in rows that line up across the columns) and the strengths with the pages that show them |
+| `experience` | The portfolio's own pages, as the portfolio prints them, then what the work taught (four to six principles, each from a real event) |
+| `challenge` | The story's portfolio page, then the problem (the two positions that met, and the open question), the way through (its steps) and what came of it |
+| `motivation` | Why this job: the person's reasons, three cards (this job as the posting describes it, the company now, what the person wants to do there) and the line to remember |
+| `plan` | Three phases, each with what it does, what it leaves and how it is measured, and what is still to build |
+| `custom` | The topic's points as cards |
+
+The deck holds no slide that holds the posting against the record line by line, and why this job gives reasons, never the
+posting's lines: it is a talk, not a checklist.
+
+The portfolio's pages come from the job's own deck source (the workspace's `deck/` folder) when there is one, else from the
+deck drawn from the profile: `src/talk_slides.js` builds the portfolio as the edition does, keeps its slides before they are
+written, and draws the talk's own slides with the same frame and drawing parts, so both kinds share one look. With no edition
+in the talk's language, the portfolio and the profile are read in that language from the profile.
+
+**The words.** What the documents already hold is used as it is: the headline, the introduction, the overview, the career, the
+strengths and the selected projects. The rest is written by the agent from the person's evidence in up to five calls (the
+messages and each part's opening; why; the story; the lessons; the plan), then the script in calls of a dozen slides. Every
+text the agent writes, a label included, cites evidence ids and faces the resume's checks: numbers, names and tools against the
+cited evidence, a claim no stronger than the evidence (labels are not held to the claim rule), the style pack's words. Only
+where to point, the questions an interviewer asks and a sentence that leads from one slide to the next may cite nothing, and
+then they may hold no number and no name. A text that fails goes back once with its reasons and is dropped if it still fails.
+A plan's wishes and the reasons for this job need no evidence, but their names and tools come from the posting, the company
+notes or the record. A slide's lede is one line. With `--backend none` the talk keeps to the documents' own words: no lessons
+and no plan, the story on one slide titled by its own cards, why this job as the documents' motivation, and a script made
+from each slide's own words and marked as a draft. A topic only the agent can write (a topic of the person's own) then has
+no slide: its part leaves the talk, the others keep its minutes, and the record lists it under what was dropped.
+
+**The script** gives each slide its seconds (the part's minutes shared by the slides' weights) and the running total, the
+sentences to say, where to point, the one line to say when time runs short, and the questions to expect with what backs each
+answer; at the end, every question again. The words of each slide are measured against its time (165 to 270 Korean characters
+a minute, 110 to 160 English words; slides under a minute and drafted scripts are not measured).
+
+**Checks and files.** The deck is measured by the browser as the portfolio is (overflow, overlap, small text, contrast, a
+word alone on a last line). Everything goes to `<out>/talk/`: `deck.pdf` and `deck.html`, `script.pdf` and `script.html`,
+`deck.probe.json`, `thumbs/`, and `talk.json` (the brief as used, every slide with its words and script, the checks, what was
+dropped and why, the calls made). The command's exit code is 2 when the deck has a layout defect. The kit's server shows the
+script at `/talk` (in the panel, the Presentation part of the Interview tab) and the two PDFs at `/talk/deck.pdf` and
+`/talk/script.pdf`.
 
 ## Checks
 

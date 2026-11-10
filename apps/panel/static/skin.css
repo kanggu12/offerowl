@@ -961,23 +961,31 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
 /* ================================================================ the command bar (ask.js): a key at the bottom right, a bar to write to the agent */
 #askbar { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 #askbar > * { pointer-events: auto; }
-.ask-fab { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px 0 12px; border-radius: 2px; cursor: pointer; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600;
+.ask-fab { display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 7px 0 13px; border-radius: 2px; cursor: pointer; color: var(--ink); font: inherit;
   border: 1.5px solid transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--rainbow) border-box; background-size: 100% 100%, 200% 100%;
-  box-shadow: var(--rainbow-glow), 0 8px 22px -12px rgba(0, 0, 0, .35); }
-.ask-fab svg { width: 16px; height: 16px; }
+  box-shadow: var(--rainbow-glow), 0 8px 22px -12px rgba(0, 0, 0, .35); }             /* a closed bar: the rim of the box where you write to the agent */
+.ask-fab-i { display: inline-flex; color: var(--fab-lamp, var(--ink-3)); }           /* the agent's mark in its lamp's colour */
+.ask-fab-i svg { width: 17px; height: 17px; }
+.ask-fab[data-lamp="ok"] { --fab-lamp: var(--green); } .ask-fab[data-lamp="warn"] { --fab-lamp: var(--amber); } .ask-fab[data-lamp="off"] { --fab-lamp: var(--ink-3); }
+.ask-fab[data-lamp="busy"] { --fab-lamp: var(--ink-2); } .ask-fab[data-lamp="busy"] .ask-fab-i { animation: lamp 1.2s var(--ease) infinite; }   /* working: the mark breathes, as the bar's chip does */
+.ask-fab-w { font-size: 13.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }   /* the box's own words, a step softer than what you type */
+.ask-fab:hover .ask-fab-w { color: var(--ink); }
+.ask-fab-k { margin-left: 4px; padding: 4px 6px; font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .02em; color: var(--ink-3); white-space: nowrap;
+  background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); border-radius: 2px; }   /* its key, as the version beside the wordmark is drawn */
 .ask-fab:hover { animation: rainbow-run 7s linear infinite; }
 .ask-fab.working { animation: rainbow-run 3s linear infinite; }
 html[data-motion="off"] .ask-fab { animation: none; }
+html[data-motion="off"] .ask-fab-i { animation: none !important; }
 .ask-panel { display: flex; flex-direction: column; width: min(540px, calc(100vw - 32px)); max-height: min(72vh, 680px); background: var(--surface); border: 1px solid var(--line-2);
   border-radius: 2px; box-shadow: var(--float); overflow: hidden; }
 .ask-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
 .ask-head > svg { width: 16px; height: 16px; color: var(--ink-2); }
 .ask-sub { font-size: 12px; color: var(--ink-3); }
-.ask-log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 12px; display: grid; gap: 12px; align-content: start; min-height: 120px; }
-.ask-item { display: grid; gap: 6px; }
+.ask-log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-height: 120px; }   /* one column never wider than the bar */
+.ask-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }   /* a wide table scrolls in its answer and never pushes the asks off the bar */
 .ask-me { justify-self: end; max-width: 86%; margin: 0; padding: 8px 10px; border-radius: 2px; background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim);
   font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ask-ans { max-width: 92%; display: grid; gap: 6px; padding: 8px 10px; border-left: 0; font-size: 13px; line-height: 1.55; color: var(--ink); }
+.ask-ans { max-width: 92%; min-width: 0; overflow-x: auto; display: grid; gap: 6px; padding: 8px 10px; border-left: 0; font-size: 13px; line-height: 1.55; color: var(--ink); }
 .ask-ans p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ask-ans.bad p { color: var(--ink-2); }
 .ask-ans small { font-size: 11.5px; color: var(--ink-3); }
@@ -989,7 +997,9 @@ html[data-motion="off"] .ask-fab { animation: none; }
 .ask-input textarea:focus { outline: none; box-shadow: var(--rainbow-glow); animation: rainbow-run 7s linear infinite; }
 .ask-input .btn { align-self: stretch; min-width: 44px; justify-content: center; }
 .ask-hint { margin: 0; padding: 4px 12px 10px; font-size: 11.5px; color: var(--ink-3); }
-@media (max-width: 720px) { #askbar { right: 12px; bottom: 12px; } .ask-fab-w { display: none; } .ask-fab { width: 44px; justify-content: center; padding: 0; } }
+@media (max-width: 2559px) { .ask-fab { width: 44px; padding: 0; justify-content: center; } .ask-fab-w, .ask-fab-k { display: none; } }   /* the closed bar needs the room beside the page (2560 px and up): narrower, the key is the agent's mark alone, so it covers no key of the page */
+@media (max-width: 720px) { #askbar { right: 12px; bottom: 12px; }   /* a phone */
+  .ask-ans { max-width: 100%; } #askpanel .ask-table th, #askpanel .ask-table td { padding: 5px 6px; word-break: keep-all; } #askpanel .ask-table td.nw { white-space: normal; } }   /* a phone's bar is narrow: an answer takes its width, and a cell may wrap between its words (never inside one) */
 .ask-ans ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .ask-ans code { font-family: var(--mono); font-size: 12px; padding: 0 4px; background: var(--badge-bg); border-radius: 2px; }
 .ask-table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
@@ -1011,12 +1021,7 @@ html[data-motion="off"] .ask-fab { animation: none; }
 .rhead-facts .until.past:hover { color: var(--ink); background: var(--hover); }
 .brand-ver { align-self: center; margin: 2px 14px 0 -6px; padding: 2px 6px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--ink-3);
   background: var(--badge-bg); box-shadow: inset 0 0 0 1px var(--badge-rim); border-radius: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* the bar's key small, the page's end clear of it; grey words on the notes and the board a step darker */
-.ask-fab { width: 44px; height: 44px; padding: 0; justify-content: center; position: relative; }
-.ask-fab-w { display: none; }
-.ask-fab::after { content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--fab-lamp, var(--off)); }   /* the agent's lamp, in the key's corner */
-.ask-fab[data-lamp="ok"] { --fab-lamp: var(--green); } .ask-fab[data-lamp="warn"] { --fab-lamp: var(--amber); } .ask-fab[data-lamp="busy"] { --fab-lamp: var(--eye-mark); }
-.ask-fab[data-lamp="off"]::after { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+/* the page's end clear of the bar's key; grey words on the notes and the board a step darker */
 #canvas { padding-bottom: 72px; }                                                  /* the last lines scroll clear of the bar's key */
 #toast { bottom: 76px; }                                                            /* a note shows above the key, never under it */
 :root:not([data-theme="dark"]) :is(.active-card, .tcard, section.col) { --ink-3: #575757; }   /* grey words on the post-its' paper: the paper is darker than a white card */
@@ -1250,3 +1255,12 @@ body:has(#setup:not([hidden])) #askbar { display: none; }                       
 .rhead-facts .until, .rhead-facts .until.past { line-height: 18px; }                 /* the same for the time left, and for the key it becomes once the day has passed */
 @media (max-width: 859px) { .insp .tabs [role="tab"] { align-self: flex-end; } }       /* beside the sheet's 44 px close key a tab stretched to 45: its own 44, still on the row's line */
 @media (min-width: 860px) { .bar-in { padding-bottom: 7px; } }                        /* the bar's 36 px keys in a 40 px row: two whole pixels above and below (39 left a half) */
+/* the presentation interview (views.js talkPart): the brief as a form, the made talk's keys, its script in the kit's frame */
+.talk { display: grid; gap: 12px; }
+.talk-brief { display: grid; gap: 10px; padding: 16px; }
+.talk-brief h3 { margin: 0; font-size: 15px; }
+.talk-row { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 10px; }
+.talk .field { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+.talk .field input, .talk .field textarea { font: inherit; font-size: 13.5px; color: var(--ink); padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 2px; background: var(--surface); }
+.talk .field textarea { resize: vertical; }
+@media (max-width: 720px) { .talk-row { grid-template-columns: 1fr; } }

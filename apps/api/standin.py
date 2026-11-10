@@ -172,8 +172,48 @@ def expected() -> dict:
                           {"kind": "technical", "en": "How do you read a slow request in the logs?", "ko": "느린 요청을 기록에서 어떻게 읽나요?"}]}  # both kinds
 
 
+def talk(prompt: str) -> dict:
+    """The talk's words (src/interview/talk_write.py): every text is an evidence unit's own words with its id, so it passes the
+    checks by construction; the slides it names are the first ones the prompt lists."""
+    rows = units(prompt) or [("", "")]  # the evidence
+    keys = re.findall(r"^([\w-]+) \| ", prompt.partition("The slides")[2].partition("Evidence (id, then text):")[0], re.M)  # the slides' keys, in order
+    pages = [k for k in keys if re.match(r"pf\d+$", k)] or keys[:1]  # the portfolio's pages first
+    pick = lambda n: rows[n % len(rows)]  # noqa: E731  the n-th unit, round and round
+    line = lambda n, k=60: {"text": said(pick(n)[1], k), "ev": [pick(n)[0]], "slides": pages[n % len(pages):n % len(pages) + 1] if pages else []}  # noqa: E731
+    if "framing words of a talk" in prompt:  # the messages and the parts
+        parts = re.findall(r"^(\d+) \| ", prompt.partition("The parts")[2].partition("The slides")[0], re.M)
+        return {"messages": [{"title": said(pick(i)[1], 14), **line(i)} for i in range(3)],
+                "parts": [{"part": int(n), "what": said(pick(i)[1], 40), "core": said(pick(i + 1)[1], 30), "lead": said(pick(i + 2)[1], 90), "ev": [pick(i)[0], pick(i + 1)[0], pick(i + 2)[0]]} for i, n in enumerate(parts)]}
+    if "says why the person wants this job" in prompt:  # why this job
+        return {"why": {"lede": said(pick(0)[1], 60), "ev": [pick(0)[0]],
+                        "cards": [{"title": "경험", "text": said(pick(i)[1], 70), "ev": [pick(i)[0]]} for i in range(3)], "close": ""}}
+    if "tell the hardest problem" in prompt:  # the story in three slides
+        part = lambda i: {"title": "경과", "sub": said(pick(i)[1], 30), "lede": said(pick(i)[1], 60), "ev": [pick(i)[0]],  # noqa: E731
+                          "cards": [{"title": "경과", "text": said(pick(i + j)[1], 80), "ev": [pick(i + j)[0]]} for j in range(3)]}
+        box = lambda i: {"title": ["기존 구조", "새 요구", "제약", "측정", "합의", "결과"][i % 6], "sub": ""}  # noqa: E731  a box that names nothing the evidence must back
+        return {"problem": {**part(0), "sides": [{"title": "현재", "items": [box(0), box(2)]}, {"title": "요구", "items": [box(1), box(3)]}],
+                            "question": said(pick(6)[1], 60), "scope": {"text": said(pick(7)[1], 70), "ev": [pick(7)[0]]}},
+                "approach": {**part(3), "steps": [box(3 + j) for j in range(3)]}, "result": part(6)}
+    if "what the person's work taught them" in prompt:  # the lessons and any topic of the person's own
+        out = {"lessons": [{"title": said(pick(i)[1], 30), "text": said(pick(i)[1], 110), "learned": "", "slides": line(i)["slides"], "ev": [pick(i)[0]]} for i in range(4)]}
+        own = re.findall(r'"part": (\d+), "lede"', prompt.partition("What to write:")[2].partition("Return JSON only")[0])
+        if own:
+            out["points"] = [{"part": int(n), "lede": said(pick(0)[1], 80), "ev": [pick(0)[0]], "cards": [{"title": "요점", "text": said(pick(j)[1], 70), "ev": [pick(j)[0]]} for j in range(3)]} for n in own]
+        return out
+    if "the career plan slide of a job-interview talk" in prompt:  # the plan: intentions in plain words that name nothing
+        phase = lambda w: {"when": w, "title": "익히기", "basis": "", "items": ["업무 흐름 익히기", "기존 문서 읽기", "팀과 기준 맞추기"], "output": "정리한 문서", "metric": "", "box": {"title": "", "items": []}}  # noqa: E731
+        return {"plan": {"lede": "", "phases": [phase("처음"), phase("다음"), phase("그 뒤")], "gaps": "", "ev": []}}
+    if "says over each slide of a talk" in prompt:  # the script
+        listed = re.findall(r"^([\w-]+) \| (\d+) \| ", prompt.partition("The slides (key")[2].partition("Evidence (id, then text):")[0], re.M)
+        return {"slides": [{"key": k, "lines": [{"text": said(pick(i + j)[1], 90), "ev": [pick(i + j)[0]]} for j in range(2)], "cue": "", "short": "", "questions": []}
+                           for i, (k, _) in enumerate(listed)]}
+    return {}
+
+
 def answer(prompt: str) -> str:
     """The stand-in's reply to one of Offerowl's prompts, as the text a model would write."""
+    if "job-interview talk" in prompt or "a talk one person gives in a job interview" in prompt or "a talk in a job interview" in prompt:  # src/interview/talk_write.py
+        return json.dumps(talk(prompt), ensure_ascii=False)  # the talk's words from the evidence
     if "You write one interview scene" in prompt:  # src/interview/draft.py
         return json.dumps(scene(prompt), ensure_ascii=False)  # one script
     if "You check one interview scene" in prompt:  # src/interview/draft.py, the second reading

@@ -260,6 +260,10 @@ every dated step.
   to print" (the posting line by line, then one script per likely question, on 16:9 pages: [the interview deck](INTERVIEW.md#the-interview-deck))
   open the kit's own pages on its own port; the API serves the kit for the job in its own process. A submitted
   application still gets its scripts written: they go to the kit's own folder, and the submitted copies stay as they went.
+- **Presentation**, the tab's fourth part: what the interviewers asked for (the topics, one a line in their order, the minutes,
+  the day, the format and their words), kept with **Save the brief**, and **Make the talk**, which makes the deck from the job's
+  portfolio and the talk's own slides, and the script to say over it ([the talk](INTERVIEW.md#the-talk)). The script shows in
+  the part itself, with keys to the slides and the script as PDFs and **Save to the Desktop**. It needs no question map.
 - "Add scenes you wrote" takes scene files in the kit's markdown into the job's kit folder (`POST /api/v1/interview/scenes`):
   a file with no scene is refused, a name already there gets a number, and files named `deep…`, `terms…` or `notes…` keep
   those roles in kit.json.

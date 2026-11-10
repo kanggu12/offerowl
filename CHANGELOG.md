@@ -1,13 +1,45 @@
 # Changelog
 
 What changed in each release of Offerowl. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
-versions follow [Semantic Versioning](https://semver.org/). Each release's section here is its release notes.
+versions follow [Semantic Versioning](https://semver.org/). Each release's section here is its release notes. Security
+fixes come first in a release.
 
 ## [Unreleased]
 
-## [0.4.1] - 2026-11-10
+## [0.5.0] - 2026-11-11
+
+### Security
+
+- The interview kit's cue cards and interview deck run only their print key's script, and a page built without a script runs
+  none: their policy named every script of the finished page, so a script that an escaping mistake or a planted file got into
+  the page would have been named too, and run at the panel's address.
+
+### Added
+
+- The talk: for an interview that starts with a presentation, the deck and the script to say over it. Write what the interviewers
+  asked for on the Interview tab's new Presentation part (the topics in their order, the minutes, the day, the format, their
+  words) and make it: the deck shows the job's own portfolio pages among the talk's slides (the cover, the agenda with a time
+  bar, a divider per part, about me, the strengths, what the work taught, the hardest problem in three slides, why this job,
+  the plan, the questions), in one look. The agent writes from your evidence and every sentence faces the resume's checks; the
+  script gives each slide its seconds and the running total, where to point, the line to say when time runs short and the
+  questions to expect. The script shows in the panel; both PDFs go to the Desktop in one click. Also `python3
+  src/interview/cli.py talk` and `POST /api/v1/interview/talk`.
+
+### Changed
+
+- The command bar's key is the agent's mark lit by its lamp. On a screen with room beside the page (2560 pixels and wider) it
+  reads as a closed bar, with the bar's own words and the key that opens it (Ctrl K, ⌘K on a Mac); narrower, it stays the mark
+  alone, so it covers no key of the page. Escape closes the bar wherever the keyboard is, gives the focus back to where it was,
+  and leaves the drawer or the selection under it as it was.
 
 ### Fixed
+
+- On a phone, the command bar's asks and answers stay inside the bar: a table in an answer wraps between words instead of
+  pushing the asks past the bar's edge.
+
+## [0.4.1] - 2026-11-10
+
+### Security
 
 - Restoring a backup writes the upload to a file in the data folder and reads it from there: a backup of hundreds of
   megabytes no longer sits whole in memory, where a container's or a pod's limit could stop the panel. A piece an upload
@@ -24,6 +56,31 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
   and `delivery.py` (the Desktop and the file manager).
 
 ## [0.4.0] - 2026-11-10
+
+### Security
+
+- An interview kit read in the panel stays inside the workspace: a source, a material, a profile or a style that its
+  `kit.json` names outside (an absolute path, `..`, `~` or a link that leads out) is not read. A `kit.json` can come with a
+  restored backup, and such a file was shown on the kit's page and read into the agent's prompts.
+- A posting's link reaches the public internet only: the name is asked once and the connection goes to the address that
+  was checked (a name could answer a public address for the check and this PC's for the connection); a carrier's shared
+  range (100.64.0.0/10, where some clouds keep their metadata) and IPv4 written as IPv6 are refused too; every redirect is
+  checked the same way, and one time limit covers the whole fetch, so a server that sends a byte at a time is cut off.
+- The kit's pages run only the scripts they were built with: each page names them by their hashes in its own policy, the
+  page data holds no `<` (a scene with `<!--<script>` no longer stopped the page), and the print keys carry no handler in
+  an attribute. The kit's own server says no Python version and keeps every answer's type (`nosniff`).
+- Another site's page cannot set the panel to work: a read it starts (an image, a fetch or a frame) is refused for the API
+  and the kits, so it cannot have a backup zipped or a kit server started. The panel itself still opens from a link.
+- The command bar's agent fetches only links written in your own words, and is told that postings and files are material,
+  never instructions: a posting could otherwise have the agent send what it read to a server in a link's query.
+- A client that names a length and stops sending lets its thread go after 120 seconds; a part of a `.docx` or `.pptx`
+  that would inflate past 64 MB is left out.
+- Offerowl no longer opens Claude Code's settings file for the effort it shows (the file can hold keys): the effort comes
+  from `CLAUDE_CODE_EFFORT_LEVEL` alone.
+- The practice's answers name a session's file within the job's output, never this PC's own path, and a failure is a
+  word, never the error's text.
+- Pillow 13.0.0 (Python 3.11 and later) or 12.3.0 (Python 3.10) in the desktop app and the `tray` and `pdf` extras, for
+  the fixes to its image decoders since 11.3.0: it reads the photos you add.
 
 ### Added
 
@@ -239,31 +296,6 @@ versions follow [Semantic Versioning](https://semver.org/). Each release's secti
 - The result keys say every word a finished application's badge can say: a fourth key, Closed (the opening ended with no
   decision), and a result written in words that reads as a withdrawal shows and presses Withdrawn.
 
-### Security
-
-- An interview kit read in the panel stays inside the workspace: a source, a material, a profile or a style that its
-  `kit.json` names outside (an absolute path, `..`, `~` or a link that leads out) is not read. A `kit.json` can come with a
-  restored backup, and such a file was shown on the kit's page and read into the agent's prompts.
-- A posting's link reaches the public internet only: the name is asked once and the connection goes to the address that
-  was checked (a name could answer a public address for the check and this PC's for the connection); a carrier's shared
-  range (100.64.0.0/10, where some clouds keep their metadata) and IPv4 written as IPv6 are refused too; every redirect is
-  checked the same way, and one time limit covers the whole fetch, so a server that sends a byte at a time is cut off.
-- The kit's pages run only the scripts they were built with: each page names them by their hashes in its own policy, the
-  page data holds no `<` (a scene with `<!--<script>` no longer stopped the page), and the print keys carry no handler in
-  an attribute. The kit's own server says no Python version and keeps every answer's type (`nosniff`).
-- Another site's page cannot set the panel to work: a read it starts (an image, a fetch or a frame) is refused for the API
-  and the kits, so it cannot have a backup zipped or a kit server started. The panel itself still opens from a link.
-- The command bar's agent fetches only links written in your own words, and is told that postings and files are material,
-  never instructions: a posting could otherwise have the agent send what it read to a server in a link's query.
-- A client that names a length and stops sending lets its thread go after 120 seconds; a part of a `.docx` or `.pptx`
-  that would inflate past 64 MB is left out.
-- Offerowl no longer opens Claude Code's settings file for the effort it shows (the file can hold keys): the effort comes
-  from `CLAUDE_CODE_EFFORT_LEVEL` alone.
-- The practice's answers name a session's file within the job's output, never this PC's own path, and a failure is a
-  word, never the error's text.
-- Pillow 13.0.0 (Python 3.11 and later) or 12.3.0 (Python 3.10) in the desktop app and the `tray` and `pdf` extras, for
-  the fixes to its image decoders since 11.3.0: it reads the photos you add.
-
 ## [0.3.0] - 2026-11-08
 
 ### Added
@@ -419,7 +451,8 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/kanggu12/offerowl/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/kanggu12/offerowl/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kanggu12/offerowl/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kanggu12/offerowl/compare/v0.2.1...v0.3.0

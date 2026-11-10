@@ -9,6 +9,7 @@
     python3 src/interview/cli.py draft --job <dir> [--ids P1,P2] [--limit N]   new scenes for planned questions
     python3 src/interview/cli.py audit --job <dir> [--consistency]       posting coverage and consistency with what was sent
     python3 src/interview/cli.py cue   --job <dir> [--ids A1,A2] [--sec A] [--pdf]   printable cue cards
+    python3 src/interview/cli.py talk  --job <dir> [--lang ko] [--backend none]   the presentation interview's deck and script
 
 <dir> is a job folder (<workspace>/jobs/<job>) or its interview folder. --kit names a kit.json kept elsewhere.
 Model calls go through src/llm.py (OFFEROWL_LLM picks the backend; backend none never calls a model).
@@ -126,6 +127,19 @@ def cmd_deck(a):  # the deck subcommand
     return deck.main(job, kinds=a.kinds, ids=a.ids, n=a.n, out=a.out, pdf=a.pdf, lang=a.lang)  # a file to print, and a PDF when asked
 
 
+def cmd_talk(a):  # the talk subcommand
+    """The presentation interview's deck and script."""
+    from interview import talk  # the talk
+    job = open_job(a)  # the job, with the message language set
+    try:
+        summary = talk.make(job, lang=a.lang, backend=a.backend, out=a.out, pdf=not a.no_pdf)  # plan, write, draw, check
+    except talk.TalkError as e:  # the brief, the profile or the portfolio stopped it: one line, no stack trace
+        print(f"talk: {e}", file=sys.stderr)
+        return 1
+    print(summary["folder"])  # where the deck and the script are
+    return 0 if not summary["layout"] else 2  # a deck with layout defects is made, but the exit code says so
+
+
 def utf8_stdio() -> None:
     """Print UTF-8 whatever the console's code page: the kit's lines hold Korean, which a Windows pipe or a redirected file in
     cp1252 would refuse at the first Hangul letter."""
@@ -235,6 +249,13 @@ def main(argv=None):  # the entry point, also called by the tests
     p.add_argument("--lang", choices=("ko", "en"), help="the deck's own words (default: the kit's)")  # the labels, not the scripts
     p.add_argument("--pdf", action="store_true", help="also print the page to PDF (Playwright)")  # a file to send or print
     p.set_defaults(fn=cmd_deck)  # main runs cmd_deck for this command
+
+    p = sub.add_parser("talk", help="the presentation interview's deck and script (the brief is <job>/interview/talk.json)")  # docs/INTERVIEW.md, The talk
+    job_args(p)  # the shared job options
+    p.add_argument("--lang", choices=("ko", "en"), help="the talk's language (default: the brief's, else the job's edition)")  # Korean or English slides
+    p.add_argument("--backend", help="the agent that writes the talk's own words (default: OFFEROWL_LLM); none keeps to the documents' words")  # no model at all with none
+    p.add_argument("--no-pdf", action="store_true", help="draw the deck and the script without printing the script")  # the deck's PDF is always printed: its pictures feed the script
+    p.set_defaults(fn=cmd_talk)  # main runs cmd_talk for this command
 
     a = ap.parse_args(argv)  # argv lets the tests call main without a shell
     return a.fn(a)  # run the chosen command; its return value is the exit code

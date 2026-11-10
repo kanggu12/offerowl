@@ -1,7 +1,7 @@
 """A browser walk through the panel on the fictional example: the make view and the example person (timed to the first resume), the workspace
 with the evidence of a sentence, an edit the evidence does not cover, the profile, a job with its fit, tailoring, the
-interview studio and the job's own materials, the tracker with reminders, every inspector tab and the menu, then the agent's own states through
-the stand-in, the agent's panel, the setup guide (its four steps the first time, and again from the menu), and a whole automatic
+interview studio, the job's own materials and its presentation, the tracker with reminders, every inspector tab and the menu, then the agent's own states through
+the stand-in, the agent's panel, the command bar open with a day's asks, the setup guide (its four steps the first time, and again from the menu), and a whole automatic
 run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
 dark, Korean and English, and kept as a screenshot.
 
@@ -363,6 +363,17 @@ def main() -> int:  # 0 only when nothing was found
             page.evaluate("UI.matOpen = S.job + '|' + job().materials[0].id; render()")  # opened on its preview
             w.wait("document.querySelector('.mats .mat-doc')")  # drawn as text: headings, lists, a table, a quote, code
             w.shoot("interview_materials", scroll=".mt.open")  # the application's own materials, one open
+            # ---- the presentation interview: its brief, then the talk made from the documents alone (the agent is off at this point of the walk)
+            page.evaluate("UI.matOpen = null; UI.ivPart = 'talk'; render()"); w.wait("document.querySelector('.talk-brief')")  # the brief's form
+            w.shoot("interview_talk_brief")  # what the interviewers asked for: topics, minutes, day, format
+            w.api("/api/v1/interview/talk/brief", {"job": jid, "brief": {"topics": [{"title": "소개와 핵심 역량"}, {"title": "업무로 배운 경험과 기술"},
+                  {"title": "가장 도전적이었던 문제"}, {"title": "지원 계기와 커리어 계획"}], "minutes": 30, "when": "2026-11-20 14:00", "format": "발표와 질의응답"}})  # a fictional brief
+            w.api("/api/v1/interview/talk", {"job": jid, "lang": "ko"})  # made: the portfolio's pages and the talk's own slides, then its script
+            w.wait("(S.tasks['talk:' + S.job] || {}).state === 'done'", timeout=600)  # drawn and printed
+            page.evaluate("UI.talkDraft = {}; refresh()"); w.wait("document.querySelector('.talk iframe.ivframe')", timeout=120)  # the script in the kit's frame
+            w.settle(1500)  # the frame's page loaded
+            w.shoot("interview_talk")  # the talk's keys, its script and the brief under it
+            errors += [] if (data / "workspace" / "out" / "interview" / jid / "talk" / "deck.pdf").is_file() else ["the talk made no deck"]  # the deck itself, not only the page
 
             # ---- the application's progress, then every application by stage and by date
             page.evaluate("go('jobs'); UI.jobsMode = 'list'; UI.jobTab = 'progress'; render()"); w.settle()  # its stage, next step and reminders
@@ -512,6 +523,23 @@ def main() -> int:  # 0 only when nothing was found
             page.click(".barchip"); w.settle()  # the agent's lamp opens its panel
             w.shoot("agent_panel")  # who, the model, what it takes on, the day's calls
             page.keyboard.press("Escape"); w.settle()  # closed
+            # ---- the command bar: its key opens the bar in its place, with two asks of a fictional day and their answers, written
+            # the way apps/api/ask.py keeps them (a list, a table, the tools that ran)
+            asked = [{"at": "2026-11-09 18:40", "text": "감마클라우드 1차 면접 끝났어. 결과는 다음 주에 알려 준대. 기록해 줘", "backend": "claude-code",
+                      "answer": "감마클라우드 지원을 **1차 면접**으로 옮기고 오늘 회차를 남겼습니다.\n\n- 다음 단계: 결과 기다리기\n- 알림: 2026-11-16 결과 확인",
+                      "tools": ["list_jobs", "move_job", "log_round", "reminder"], "ok": True, "seconds": 24.6},
+                     {"at": "2026-11-10 09:12", "text": "지금 진행 중인 지원 정리해 줘", "backend": "claude-code",
+                      "answer": "진행 중인 지원은 1건입니다.\n\n| 회사 | 직무 | 단계 | 다음 |\n|---|---|---|---|\n| 감마클라우드 | 백엔드 플랫폼 엔지니어 | 1차 면접 | 2026-11-16 결과 |",
+                      "tools": ["list_jobs", "tracker"], "ok": True, "seconds": 11.2}]
+            (data / "workspace" / "ask").mkdir(parents=True, exist_ok=True)  # the history's folder, as the first ask makes it
+            (data / "workspace" / "ask" / "history.json").write_text(json.dumps(asked, ensure_ascii=False), encoding="utf-8")
+            page.evaluate("for (const k of Object.keys(UI.docs)) if (k.startsWith('ask|')) delete UI.docs[k]; UI.askKey = null; drawAsk()")  # read again on the next open
+            page.click(".ask-fab")  # opened from its key, as a person does: Escape gives the focus back to the key that stands again
+            w.wait("document.querySelectorAll('#askpanel .ask-item').length === 2")  # both asks drawn
+            w.shoot("ask_open")  # the bar where its key was: the agent, its lamp, the asks, the box
+            page.keyboard.press("Escape"); w.settle()  # closed back into its key, which takes the focus
+            w.wait("document.activeElement && document.activeElement.classList.contains('ask-fab')")  # the keyboard is where the bar was
+            page.evaluate("document.activeElement.blur()")  # no ring in the next pictures
             # ---- the setup guide again, from the settings menu: the agent now signed in through the stand-in
             page.evaluate("UI.menu = true; render()"); w.settle()  # the menu
             page.click("#menu .item:has-text('설치 마법사')"); w.settle()  # its first item

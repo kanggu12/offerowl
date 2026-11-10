@@ -360,7 +360,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
       const band = `<div class="band"><span class="name">${esc(r.org)}</span><span class="title">${esc(r.title || "")}</span>` +   // the company's name, title, place and period
         `<span class="place">${esc(r.place || "")}</span><span class="period">${esc(r.period)}</span></div>`;   // the band's second half
       for (const p of ordered(r.projects).filter(p => p.figure && FIG[p.figure.type] && p.deck !== false))   // projects with a figure
-        deck.add({ company: r.org, part: r.org },    // a project slide counted for its company
+        deck.add({ company: r.org, part: r.org, kind: "project", project: p.id || null },   // a project slide counted for its company; its project for a talk that shows it
           eyebrow(h.sec(p.title + (p.period ? "  " + p.period : ""), "PROJECT"), r.org), band,   // the project title with its period, the company as eyebrow, the band
           p.summary ? lede(p.summary) : "",          // the summary as the lede
           h.grid("split-46", "", h.card(L.did, p.points && p.points.length ? p.points : [p.summary || ""]),   // what was done on the left: the points, else the summary
@@ -537,7 +537,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
           // The title plate shows the client's logo, else the chapter's (an in-house project)
           const logos = [p.logo && p.logo.file ? p.logo.file : null, p.logoId ? tile(p.logoId) : null, chTile].filter(Boolean).slice(0, 1);
           const ledeText = pg.lede || (pg === p ? p.lede || p.summary : "") || "";   // the page's lede, else the project's
-          deck.add({ rail: rail(p.page + k), ...meta },   // the slide, with the rail on its page
+          deck.add({ rail: rail(p.page + k), ...meta, kind: "project", project: p.id || null, spread: pages.length > 1 ? k + 1 : 0 },   // the slide, with the rail on its page; its project for a talk
             ST.projectHeader(sec, { lang, no: c.no, chapterName: c.name, index: i + 1, total: c.projects.length, period: p.period,   // the header: chapter, index, period
               role: p.role, context: p.context, stack: p.stack, chips: p.chips, logos }),   // role, context, stack line, chips and the logo
             ledeText ? lede(ledeText) : "", pageBody(p, pg, where));   // the lede, then figures and cards
