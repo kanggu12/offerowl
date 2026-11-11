@@ -403,20 +403,23 @@ removed, a quiet key says how many wait in the Trash: under the profile's files,
 ## The design system
 
 **The desk at night.** Offerowl is someone working late at a desk on a resume and the interviews ahead, and the boxes
-themselves carry it: every card is a pane of glass under the same desk lamp, its light falling from the card's top
-left corner and fading across it, its rim lit warm, its shadow falling right and down (88% white and blurred, 90% of a
-dark grey in the dark look, with a crisp contact shadow at its edge). The desk is light grey with a paper grain, a faint
+themselves carry it, as flat glass: every card is a pane under the same desk lamp, its light falling from the card's
+top left corner and fading across it, with a hairline rim, a one-pixel light along its top and one soft shadow under it
+(88% white and blurred, 90% of a dark grey in the dark look). The desk is light grey with a paper grain, a faint
 grid, the lamp's warmth from the top left and a shade toward the far corner. The boards that lie on it (the notes in
-progress on Make, the board's stages) are solid in the desk's own tone, so the grid stops at their rims; Make's three
-columns are their heads and cards, with no panel round them. After dark on this PC (20:00 to 06:00, `data-hour`
+progress on Make, the board's stages) show the desk's light and grid between their notes, and a note's paper keeps them
+from behind its words; Make's three columns are their heads and cards, with no panel round them. A note is paper: one
+even tint with a soft sheen, its folded corner the paper's lighter back, its keys and initials outlines drawn on it,
+its shadow following the fold. After dark on this PC (20:00 to 06:00, `data-hour`
 set by core.js) the lamp burns brighter. The colours come from the logo: the owl's blue on the main key (its white
 brows in the dark theme), its eyes' yellow where the keyboard is, on the view in use and for selected text; the
 logo's eyes in the bar glow while something is being made (`data-working`). No picture or character is drawn. The light falls on the page and never fills
 a surface with colour. A rainbow rim marks what goes to the AI agent and nothing else: the command bar's key and its box,
 and the places that take the files the agent reads (Make's and the profile's drop zones, the box for paths); every other
-field shows the focus colour while in use. Keys are lit by the same lamp as the cards: a lit top edge, a soft shadow down
-and to the right, pressed into the desk while held; the main key is filled with the owl's blue, a key whose work goes to
-the agent is orange, one that keeps or turns a thing on green, a move on the board its stage's colour, a removal red words.
+field shows the focus colour while in use. Keys are flat: a face with a hairline rim, a step deeper under the pointer
+and when held; the main key is filled with the owl's blue, a key whose work goes to the agent is a pale orange, one that
+keeps or turns a thing on green, a move on the board its stage's colour, a removal red words. Fields are flat panes with
+their rim, and a choice's track a hairline.
 
 
 `apps/panel/static/tokens.css` holds the base tokens and `components.css` builds the parts from them: keys, lamps (a

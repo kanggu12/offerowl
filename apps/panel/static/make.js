@@ -263,11 +263,11 @@ function chainCard() {                                                          
         ...(rest ? [{ n: rest, words: t("Other"), color: "var(--ink-3)" }] : [])], { label: t("Facts by kind"), id: "chain-kinds", compact: true })
         : h("p", { class: "ps-none", text: t("Kept facts show here by kind.") }), "profile"),
     step("sentences", "edit", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"),
-      c.sentences ? segBar([{ n: c.sentences - (c.unsupported || 0), words: t("With evidence"), color: "var(--amber-bar)" }, { n: c.unsupported || 0, words: t("Without evidence"), color: "var(--red-bar)" }],
+      c.sentences ? segBar([{ n: c.sentences - (c.unsupported || 0), words: t("With evidence"), color: "var(--violet-bar)" }, { n: c.unsupported || 0, words: t("Without evidence"), color: "var(--red-bar)" }],
         { label: t("Sentences"), id: "chain-ev", compact: true }) : h("p", { class: "ps-none", text: t("Each sentence cites its facts.") }), open, c.unsupported > 0),
     step("documents", "file", docs, tn(docs, "Document", "Documents"),
       docs ? h("div", { class: "ps-docs" }, segBar([["r", t("Resume"), 100], ["d", t("Portfolio deck"), 66], ["c", t("Cover letter"), 40]].map(([k, w, pc]) =>   // the documents by kind
-        ({ n: per[k], words: w, color: `color-mix(in srgb, var(--green-bar) ${pc}%, var(--surface))` })), { label: t("Documents"), id: "chain-docs", compact: true }),
+        ({ n: per[k], words: w, color: `color-mix(in srgb, var(--aqua-bar) ${pc}%, var(--surface))` })), { label: t("Documents"), id: "chain-docs", compact: true }),
         h("span", { class: "ps-langs", text: t("Korean {k}, English {e}", { k: langs.ko, e: langs.en }) })) : h("p", { class: "ps-none", text: t("The PDFs show here.") }), "documents"));
 }
 function sameName(mats, i) {                                                        // a file's name, told apart from another file of the same name by its number

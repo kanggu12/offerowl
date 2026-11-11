@@ -930,18 +930,16 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
    while the grid still shows faintly through it. One rhythm between the parts of a view: 12 px. A part's head and its
    cards sit in one box, never a box inside a box. */
 :root, :root[data-theme="light"] { --desk: #ebeae6; --desk-top: #efeeea; --desk-low: #e6e5e0; --card-glass: rgba(255, 255, 255, .88); --card-rim: rgba(29, 28, 29, .11);
-  --mat-line: rgba(29, 28, 29, .04); --board: rgba(29, 28, 29, .035); --board-rim: rgba(29, 28, 29, .08);
-  --board-solid: color-mix(in srgb, #1d1c1d 3.5%, var(--desk)); --lamp-wide: rgba(255, 184, 96, .14); --shade: rgba(40, 30, 20, .055);
+  --mat-line: rgba(29, 28, 29, .05); --board: rgba(29, 28, 29, .035); --board-rim: rgba(29, 28, 29, .08);
+  --lamp-wide: rgba(255, 184, 96, .16); --shade: rgba(40, 30, 20, .06);
   --card-shadow: 0 1px 2px rgba(29, 28, 29, .08), 5px 5px 12px rgba(29, 28, 29, .09), -4px -4px 10px rgba(255, 255, 255, .8); }
 :root[data-theme="dark"] { --desk: #0e0e10; --desk-top: #111113; --desk-low: #0b0b0c; --card-glass: rgba(33, 34, 38, .9); --card-rim: rgba(255, 255, 255, .1);
-  --mat-line: rgba(255, 255, 255, .035); --board: rgba(255, 255, 255, .03); --board-rim: rgba(255, 255, 255, .07);
-  --board-solid: color-mix(in srgb, #ffffff 3%, var(--desk)); --lamp-wide: rgba(255, 170, 80, .11); --shade: rgba(0, 0, 0, .34);
+  --mat-line: rgba(255, 255, 255, .04); --board: rgba(255, 255, 255, .03); --board-rim: rgba(255, 255, 255, .07);
+  --lamp-wide: rgba(255, 170, 80, .12); --shade: rgba(0, 0, 0, .36);
   --card-shadow: 0 1px 2px rgba(0, 0, 0, .5), 6px 6px 16px rgba(0, 0, 0, .5), -5px -5px 14px rgba(255, 255, 255, .035); }
-/* the same desk a step quieter (the grid at four fifths, the lamp's warmth and the far shade a step
-   down, none of them gone); a crisp contact shadow under every card, so its edge reads before its glass; and the boards that
-   lie straight on the desk (the notes in progress on Make, the stages' columns of the board) are solid in the desk's own
-   tone, so the grid stops at their rims and never runs behind a note or a line of words */
-.active, .col.glass, :root[data-theme] .col.glass { background: var(--board-solid); }
+/* the same desk a step quieter, its grid, lamp and shade each a little under what they were and none of them gone
+   (the boards still show them between their notes, and a note's opaque paper keeps them from behind its words); a crisp
+   contact shadow under every card, so its edge reads before its glass */
 #canvas { row-gap: 12px; }
 #canvas > .rhead, #canvas > .card.chain, #canvas > .active, #canvas > .flow { margin-bottom: 0; }
 .active { padding: 12px 12px 14px; }
@@ -1282,8 +1280,9 @@ body:has(#setup:not([hidden])) #askbar { display: none; }                       
 @media (min-width: 861px) { .active-row, .active-row.many { grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); } }
 
 /* ================================================================ the fields, one look
-   Every place to write is a well pressed into its sheet: a rim a step darker than a card's hairline (a white field on white
-   paper had no edge), a faint shade along its inner top, and in the dark a fill below its sheet's. The rim darkens under the
+   Every place to write is a flat pane on its sheet: a rim a step darker than a card's hairline (a white field on white
+   paper had no edge; its inner shade, --field-in, is flat since the panel went flat glass below), and in the dark a fill
+   below its sheet's. The rim darkens under the
    mouse; in use every field takes the panel's focus colour and its soft ring, eased in (the answers' boxes drew a thick
    outline instead, the Library's search a second ring inside its own). Words in a field are 13 px as on the page, a box of
    several lines a little more leading, the placeholder the quiet ink (4.5:1 or more in both looks). A choice (combo.js)
@@ -1320,3 +1319,81 @@ input[type="search"]::-webkit-search-cancel-button:hover { background: var(--ink
   :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea) { font-size: 16px !important; }   /* no zoom on a tap */
   :is(.field textarea, .qa textarea) { line-height: 22px; }
 }
+
+/* ================================================================ the palette in tune
+   Every meaning colour keeps its family, set in OKLCH so no family outweighs another. Words: one lightness and one chroma
+   per look (L .50 C .135 on light, 4.7:1 or more on paper, desk and card; L .78 C .12 on dark, a fifth less chroma than
+   before, so they glow less, 7.5:1 or more). Marks with no words (bars, steps, columns): the chart palette's validated steps,
+   in the light band L .43 to .77 and the dark band .48 to .67, and only neighbours that stay apart for colour-blind eyes
+   too (scripts/validate_palette.js of the dataviz method: Make's chain blue, yellow, violet, aqua; a sentence with evidence
+   violet beside red without; the weeks' columns blue and yellow; Insights' kinds blue and orange). The notes' papers: one
+   lightness and nearly one chroma, so the preparing yellow no longer outshouts the others */
+:root, :root[data-theme="light"] {
+  --blue: #2663ae; --violet: #5b55ac; --red: #a23d3a; --orange: #a0421c; --amber: #865901; --green: #087736; --teal: #05736a;
+  --blue-bar: #2a78d6; --violet-bar: #6250d6; --amber-bar: #eda100; --orange-bar: #eb6834; --green-bar: #008300; --aqua-bar: #1baf7a; --red-bar: #e34948; --teal-bar: #0b9488;
+  --stage-submitted: var(--blue); --stage-interview: var(--amber); --ev-submitted: var(--blue-bar); --ev-interview: var(--amber-bar);
+  --note-preparing: #f3eac8; --note-submitted: #dbecfe; --note-interview: #fee4ce; }
+:root[data-theme="dark"] {
+  --blue: #87bafe; --violet: #aeaefe; --red: #fb9890; --orange: #f89c7b; --amber: #e4ac59; --green: #7ccd8e; --teal: #44d0c1;
+  --blue-bar: #3987e5; --violet-bar: #9085e9; --amber-bar: #c98500; --orange-bar: #d95926; --green-bar: #008300; --aqua-bar: #199e70; --red-bar: #e66767; --teal-bar: #0d8d82;
+  --stage-submitted: var(--blue); --stage-interview: var(--amber); --ev-submitted: var(--blue-bar); --ev-interview: var(--amber-bar);
+  --note-preparing: #45402c; --note-submitted: #334150; --note-interview: #4c3c2e; }
+
+/* ================================================================ the notes, quieter
+   A note is paper first: one even tint with a soft sheen, a touch lighter where it is glued at the top and only a breath
+   deeper at its foot (never grey); its folded corner is the paper's own back in a lighter shade of the paper, a little
+   smaller, its shadow faint; the two lifted corners cast a soft shadow. What sits on it is drawn on the paper, not stuck
+   to it: the keys and the initials are outlines with no fill of their own, and the small grey words keep 4.5:1 on the
+   dark papers too */
+.active-card, .tcard, :root[data-theme] .active-card, :root[data-theme] .tcard {
+  --fold: 16px;
+  --paper-top: color-mix(in srgb, var(--note) 88%, #fff); --paper-foot: color-mix(in srgb, var(--note) 96%, #000);
+  background:
+    linear-gradient(to left top, transparent 50%, color-mix(in srgb, var(--note) var(--flap-pct), var(--flap-mix)) 50%, color-mix(in srgb, var(--note) 92%, var(--flap-mix)))
+      right bottom / var(--fold) var(--fold) no-repeat,
+    linear-gradient(-45deg, transparent calc(var(--fold) * .7071), var(--paper-foot) 0) left bottom / 100% var(--fold) no-repeat,
+    linear-gradient(180deg, var(--paper-top) 0, var(--note) 26%, var(--note) 70%, var(--paper-foot) 100%) left top / 100% calc(100% - var(--fold)) no-repeat; }
+:root, :root[data-theme="light"] { --flap-mix: #fff; --flap-pct: 62%; --note-key-rim: rgba(29, 28, 29, .18); }
+:root[data-theme="dark"] { --flap-mix: #fff; --flap-pct: 84%; --note-key-rim: rgba(255, 255, 255, .16); }
+.col[data-stage="result"] .tcard { --fold: 0px; }                                   /* an ended note still lies flat */
+:root[data-theme] :is(.active-card, .tcard) :is(.btn, .mono) { background: transparent; box-shadow: inset 0 0 0 1px var(--note-key-rim); border-color: transparent; }
+:root[data-theme] :is(.active-card, .tcard) .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent); }
+:root[data-theme="dark"] :is(.active-card, .tcard) { --ink-3: #b9b9b9; }             /* the small grey words on a dark paper: 4.5:1 or more */
+
+/* ================================================================ flat glass
+   The panel is flat glass, as Sidenote's panel is: a sheet is a pane with a hairline rim, a one-pixel light along its top
+   and one soft shadow under it; a key is a flat face with a hairline rim, a step deeper under the pointer and flat when
+   pressed, never lit from above or carved into the desk; the main key and the coloured keys are flat fills; a choice's
+   track and a field are flat with their rims; a note is flat paper, its folded corner kept, its shadow the paper's own
+   outline (a drop shadow follows the fold, where a box's would show a square corner under it) */
+:root, :root[data-theme="light"] {
+  --key-face: #ffffff; --key-face-hi: #f6f6f3; --key-held: #eeede9;
+  --key-edge: rgba(29, 28, 29, .14); --key-edge-hi: rgba(29, 28, 29, .26);
+  --key-lift: 0 1px 2px rgba(29, 28, 29, .05); --key-lift-hi: 0 1px 2px rgba(29, 28, 29, .08);
+  --key-sunk: none; --key-tint-lit: 0 0 0 0 transparent; --key-groove: inset 0 0 0 1px rgba(29, 28, 29, .08);
+  --card-lit: inset 0 1px 0 rgba(255, 255, 255, .9);
+  --card-shadow: 0 1px 2px rgba(40, 30, 15, .06), 10px 18px 36px -24px rgba(40, 30, 15, .26);
+  --field-in: 0 0 0 0 transparent;
+  --note-shadow: drop-shadow(0 1px 1px rgba(40, 30, 15, .08)) drop-shadow(4px 8px 10px rgba(40, 30, 15, .1)); }
+:root[data-theme="dark"] {
+  --key-face: #26272b; --key-face-hi: #2d2e33; --key-held: #1f2023;
+  --key-edge: rgba(255, 255, 255, .11); --key-edge-hi: rgba(255, 255, 255, .2);
+  --key-lift: 0 0 0 0 transparent; --key-lift-hi: 0 0 0 0 transparent;
+  --key-sunk: none; --key-tint-lit: 0 0 0 0 transparent; --key-groove: inset 0 0 0 1px rgba(255, 255, 255, .07);
+  --card-lit: inset 0 1px 0 rgba(255, 255, 255, .06);
+  --card-shadow: 0 1px 0 rgba(0, 0, 0, .4), 0 24px 48px -28px rgba(0, 0, 0, .8);
+  --field-in: 0 0 0 0 transparent;
+  --note-shadow: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)) drop-shadow(4px 8px 12px rgba(0, 0, 0, .35)); }
+:root[data-theme] :is(.btn.primary, .btn.small.primary, .btn.sm.primary, a.btn.primary) {
+  background: var(--primary); border-color: color-mix(in srgb, var(--primary) 85%, #000000); box-shadow: 0 1px 2px rgba(15, 25, 45, .12); }
+:root[data-theme] :is(.btn.primary, .btn.small.primary, .btn.sm.primary, a.btn.primary):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 88%, #ffffff); box-shadow: 0 1px 2px rgba(15, 25, 45, .16); }
+:root[data-theme] :is(.btn.primary, .btn.small.primary, .btn.sm.primary, a.btn.primary):active:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 90%, #000000); box-shadow: none; }
+:root[data-theme] :is(.btn, .btn.small, .btn.sm):is(.agent, .go, .move) { background: color-mix(in srgb, var(--kc) 10%, var(--surface)); box-shadow: none; }
+:root[data-theme] :is(.btn, .btn.small, .btn.sm):is(.agent, .go, .move):hover:not(:disabled) { background: color-mix(in srgb, var(--kc) 16%, var(--surface)); box-shadow: none; }
+:root[data-theme] :is(.btn, .btn.small, .btn.sm):is(.agent, .go, .move):active:not(:disabled) { background: color-mix(in srgb, var(--kc) 22%, var(--surface)); box-shadow: none; }
+:root[data-theme] .btn.danger-solid { box-shadow: none; }
+:is(.active-card, .tcard)::before, :is(.active-card, .tcard)::after { display: none; }   /* no lifted corners: flat paper */
+.active-card, .tcard { filter: var(--note-shadow); }
+.tcard.lifted { filter: none; }                                                        /* the note left behind while one is dragged, faded: no shadow of its own */

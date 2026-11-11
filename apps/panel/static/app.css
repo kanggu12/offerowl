@@ -104,9 +104,9 @@
 .chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 var(--gap-l); }
 .card.chain { padding: 22px var(--pad-l) 18px; border-color: transparent; border-radius: 16px; background: var(--sink-bg); box-shadow: var(--sink); }   /* a panel pressed into the desk, the line in it */
 .chain-step[data-kind="sources"] { --step: var(--blue); --bar: var(--blue-bar); --next: var(--amber-bar); }
-.chain-step[data-kind="facts"] { --step: var(--amber); --bar: var(--amber-bar); --next: var(--orange-bar); }
-.chain-step[data-kind="sentences"] { --step: var(--orange); --bar: var(--orange-bar); --next: var(--green-bar); }
-.chain-step[data-kind="documents"] { --step: var(--green); --bar: var(--green-bar); }   /* the words in the colour that reads, the node in the bright one */
+.chain-step[data-kind="facts"] { --step: var(--amber); --bar: var(--amber-bar); --next: var(--violet-bar); }
+.chain-step[data-kind="sentences"] { --step: var(--violet); --bar: var(--violet-bar); --next: var(--aqua-bar); }
+.chain-step[data-kind="documents"] { --step: var(--green); --bar: var(--aqua-bar); }   /* blue, yellow, violet, aqua: an order whose neighbours stay apart in both looks and to colour-blind eyes (yellow beside orange did not) */   /* the words in the colour that reads, the node in the bright one */
 .chain-step { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 30px var(--gap-s) 0; border: 0;
   background: none; color: inherit; text-align: center; font: inherit; cursor: pointer; }   /* a key that reads as a figure: drawn, not a box */
 .chain-step::before { content: ""; position: absolute; left: 50%; right: -50%; top: 8px; height: 4px; border-radius: 2px;   /* the line to the next node: a shallow groove */

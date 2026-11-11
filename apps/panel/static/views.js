@@ -101,9 +101,9 @@ function detailsSheet(d) {
         field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
         rich("headline", "Headline: one line on what you build and run", 2), rich("intro", "Introduction", 4))));
 }
-const KIND_COLOR = { role: "var(--band-ink, var(--ink))", project: "var(--blue)", education: "var(--green)", skill: "var(--violet)", layer: "var(--red)", competency: "var(--teal)",   // a kind's colour, as its chip: the big kinds each their own
-  paper: "var(--amber)", patent: "var(--amber)", award: "var(--amber)", certificate: "var(--amber)", card: "var(--orange)", highlight: "var(--orange)", about: "var(--orange)",
-  motivation: "var(--orange)", profile: "var(--orange)", typed: "var(--ink-2)", other: "var(--ink-3)" };
+const KIND_COLOR = { role: "var(--band-ink, var(--ink))", project: "var(--blue-bar)", education: "var(--green-bar)", skill: "var(--violet-bar)", layer: "var(--red-bar)", competency: "var(--teal-bar)",   // a kind's colour, as its chip: the big kinds each their own
+  paper: "var(--amber-bar)", patent: "var(--amber-bar)", award: "var(--amber-bar)", certificate: "var(--amber-bar)", card: "var(--orange-bar)", highlight: "var(--orange-bar)", about: "var(--orange-bar)",
+  motivation: "var(--orange-bar)", profile: "var(--orange-bar)", typed: "var(--ink-2)", other: "var(--ink-3)" };   // the bars' colours (marks with no words on them), each a kind's own
 const FACT_PAGE = 12;                                                               // rows on one page of facts: a long list reads in pages, never as one scroll
 function factsSheet(rows, c) {                                                      // the facts: their state, a search, the kinds, one page of rows
   const q = String(UI.factQuery || "").trim().toLowerCase();                        // the words searched for

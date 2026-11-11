@@ -377,7 +377,7 @@ function careerTile(d, host) {
   });
   const kinds = Object.entries(ev.kinds || {}).filter(([k]) => k !== "skill" && k !== "other");   // what the facts are, the skill lists aside
   const top = kinds.slice(0, 3), restN = kinds.slice(3).reduce((s, [, n]) => s + n, 0) + ((ev.kinds || {}).other || 0);   // three kinds, then the rest together
-  const KC = ["var(--blue-bar)", "var(--violet-bar)", "var(--ink-2)"];               // fixed order: the most common first
+  const KC = ["var(--blue-bar)", "var(--orange-bar)", "var(--ink-2)"];               // fixed order: the most common first (blue and orange stay apart; blue and violet did not)
   return tile("career", "layers", "Career and evidence", t("{n} facts, {m} of them with no company", { n: (d.kpi || {}).facts || 0, m: ev.unattached || 0 }),
     segBar([...top.map(([k, n], i) => ({ n, words: t(KIND[k] || k), color: KC[i] })), ...(restN ? [{ n: restN, words: t("Other"), color: "var(--line-2)" }] : [])],
       { label: t("Facts by kind"), id: "kinds", compact: true }),

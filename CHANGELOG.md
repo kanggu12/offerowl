@@ -6,18 +6,34 @@ fixes come first in a release.
 
 ## [Unreleased]
 
-## [0.5.2] - 2026-11-11
+## [0.5.3] - 2026-11-11
+
+0.5.2 was not released on its own: its changes come with this release.
 
 ### Changed
 
-- The desk is a step quieter and its cards stand clearer on it: the grid at four fifths of its strength, the lamp's warmth
-  and the far shade a step down, and a crisp contact shadow under every card. The boards that lie on the desk (the
-  applications in progress on Make, the stages' columns of the board) are solid in the desk's own tone, so the grid stops
-  at their rims and never runs behind a note or a line of words.
-- Every field has one look: a rim a step darker than a card's hairline (a white field on white paper had no edge), a faint
-  shade along its inner top, a darker fill below its sheet in the dark, the rim darker under the mouse, and the same focus
-  ring on each, eased in. A choice beside a field takes its rim and its 13 px words; the presentation's brief takes the
-  look of every other form.
+- The desk is a step quieter and its cards stand clearer on it: its grid, the lamp's warmth and the far shade each a
+  little under what they were, none of them gone, and a crisp contact shadow under every card. The boards still show the
+  desk's light and grid between their notes; a note's paper keeps them from behind its words.
+- The panel is flat glass: a card is a pane with a hairline rim, a one-pixel light along its top and one soft shadow, where
+  it had a raised bevel and a glow round it; keys are flat faces with hairline rims, a step deeper under the pointer and
+  when held, with no lit top or carved press; the main key and the coloured keys are flat fills; fields and a choice's
+  track are flat with their rims.
+- The notes in progress are quieter, flat paper: one even tint with a soft sheen (no grey toward the foot), the folded
+  corner the paper's own lighter back, no lifted corners (the shadow follows the paper's outline), the keys and the initials
+  drawn as outlines on the paper instead of white keys stuck to it, and the dark papers a step lighter and cleaner.
+- The panel's colours are in tune. Each meaning colour keeps its family, set in OKLCH so none outweighs another: the words
+  in one lightness and one chroma per look (4.7:1 or more on light, 7.5:1 or more on dark, where they glow less than
+  before), the marks with no words in the chart palette's validated steps, and the notes' papers in one lightness and
+  nearly one chroma, so the preparing yellow no longer outshouts the others.
+- Make's chain runs blue, yellow, violet and aqua: the facts' yellow beside the sentences' orange was hard to tell apart,
+  even with full colour vision. A sentence with evidence is violet beside the red of one without, the weeks' columns on
+  Insights are blue and yellow, and its kinds blue and orange, each pair checked for colour-blind eyes in both looks.
+- A kind's share of your facts is drawn in the marks' colours, which keep apart on the bar where the words' darker
+  colours ran together.
+- Every field has one look: a rim a step darker than a card's hairline (a white field on white paper had no edge), a
+  darker fill below its sheet in the dark, the rim darker under the mouse, and the same focus ring on each, eased in. A
+  choice beside a field takes its rim and its 13 px words; the presentation's brief takes the look of every other form.
 - The command bar's box starts at one line and grows with its words; its send key is a square at the box's foot, and the
   box has no grip of its own.
 - A number field has no arrows of the browser's own; a search's clear cross is drawn in the panel's quiet ink, and a field
@@ -491,8 +507,8 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.2...HEAD
-[0.5.2]: https://github.com/kanggu12/offerowl/compare/v0.5.1...v0.5.2
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/kanggu12/offerowl/compare/v0.5.1...v0.5.3
 [0.5.1]: https://github.com/kanggu12/offerowl/compare/v0.4.1...v0.5.1
 [0.4.1]: https://github.com/kanggu12/offerowl/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kanggu12/offerowl/compare/v0.3.0...v0.4.0
