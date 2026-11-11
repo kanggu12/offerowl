@@ -6,9 +6,10 @@ fixes come first in a release.
 
 ## [Unreleased]
 
-## [0.5.3] - 2026-11-11
+## [0.5.4] - 2026-11-11
 
-0.5.2 was not released on its own: its changes come with this release.
+The release of everything below. 0.5.2 was not released on its own, and 0.5.3 was tagged but never released: its build
+stopped at a Windows test that found a restore's upload still there a moment after the answer.
 
 ### Changed
 
@@ -57,6 +58,8 @@ fixes come first in a release.
 - The user guide's picture of a run in progress showed no run: it is taken as tall as the run's columns.
 - In English a note in progress let its fit reach past the paper onto its folded corner (23 px on a 205 px note): a little
   less room around its keys and notes never narrower than 214 px keep both inside, in either language.
+- A restore removed its upload only after it had answered, so a client that looked at once could still find the file:
+  it goes before the answer.
 
 ## [0.5.1] - 2026-11-11
 
@@ -507,8 +510,8 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.3...HEAD
-[0.5.3]: https://github.com/kanggu12/offerowl/compare/v0.5.1...v0.5.3
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.4...HEAD
+[0.5.4]: https://github.com/kanggu12/offerowl/compare/v0.5.1...v0.5.4
 [0.5.1]: https://github.com/kanggu12/offerowl/compare/v0.4.1...v0.5.1
 [0.4.1]: https://github.com/kanggu12/offerowl/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kanggu12/offerowl/compare/v0.3.0...v0.4.0

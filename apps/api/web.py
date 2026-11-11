@@ -459,8 +459,12 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if f is None:  # refused, and answered
             return  # nothing more
         try:
-            return self.send(200, {"ok": True, **self.router.api.restore(f)})  # the page reloads
+            try:
+                done = self.router.api.restore(f)  # the workspace, from the file
+            finally:
+                with contextlib.suppress(OSError):  # held a moment longer on Windows: the hour-old sweep above takes it then
+                    f.unlink(missing_ok=True)  # the upload's own file, whatever happened, gone before the answer (after it, a
+                    # client that looked at once could still find it: Windows' CI did)
         except ValueError as exc:  # not a backup, too large, or a task is running
             return self.send(400, {"error": str(exc)})  # the page says which
-        finally:
-            f.unlink(missing_ok=True)  # the upload's own file, whatever happened
+        return self.send(200, {"ok": True, **done})  # the page reloads
