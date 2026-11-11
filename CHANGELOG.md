@@ -37,6 +37,8 @@ What a check of every view, its keys and its code found after 0.6.0.
   keeps its PDF, waits as long as the print does, and starts the browser once more after a stop; a second stop, or a
   browser that cannot start, is the deck's failure in words. The browser's throwaway profile no longer asks the macOS
   keychain or a desktop keyring for a key, where a dialog nobody answers would hold it.
+- The drafting and autopilot tests removed their temporary folder while a job's analysis could still be running, and
+  the analysis wrote part of it again: they wait for the panel's tasks to end first.
 
 ### Changed
 
