@@ -32,6 +32,11 @@ What a check of every view, its keys and its code found after 0.6.0.
   a run's chip; the bar drawn again moved a note's room away from under it; on Windows a note stood a scroll bar's width
   off its place.
 - In the timeline a link sat inside the step's key; it stands beside it.
+- Without Docker, a browser that did not finish reading the portfolio deck ended the build as an unexpected failure
+  (seen on a slow macOS runner). The read keeps the whole page a browser wrote out before it was stopped, as the print
+  keeps its PDF, waits as long as the print does, and starts the browser once more after a stop; a second stop, or a
+  browser that cannot start, is the deck's failure in words. The browser's throwaway profile no longer asks the macOS
+  keychain or a desktop keyring for a key, where a dialog nobody answers would hold it.
 
 ### Changed
 
