@@ -220,7 +220,8 @@ site that reads a file by itself or asks you to paste). The resume's and the cov
 goes inside them, so a PC without it shows the same letters, and their lines keep the heights the PDF has. **The portfolio as a PowerPoint
 file too** adds the deck as slides, each slide its page as a picture, with the cover's links still links. Where this PC has Word or
 PowerPoint, each such file is opened there first, unseen: a Word file must come out with as many pages as its PDF, and the slides
-one per page. A file that does not stays here, the PDFs go, and the note at the foot of the window says why.
+one per page. A file that does not stays here, the PDFs go, and the note that shows in the top bar (at the foot of a
+phone's screen) says why.
 
 **The latest portfolio kept on the Desktop** copies the general edition's portfolio there each time its PDFs are made and pass their
 checks, in each language made, and replaces only the copy it put there itself. A file of that name it did not write, or its copy
@@ -328,7 +329,7 @@ applications. It acts through Offerowl's own tools only, the answer names the to
 Enter sends, Shift+Enter starts a new line, and Escape closes the bar. It needs Claude Code or Codex
 ([how it runs](APP.md#the-command-bar)).
 
-With an agent on, each action that sends something says so in orange, **Sent to the agent**, and says what it sends. The rest say **Stays on
+With an agent on, each action that sends something says so in orange, **Goes to the agent**, and says what it sends. The rest say **Stays on
 this PC** in blue. Practice says so beside its agent switch.
 
 ## 9. Your files

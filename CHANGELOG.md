@@ -6,10 +6,70 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-11-11
+
+A pass over every view on a phone, a laptop and a wide screen, measured on a large workspace as well as on the example,
+and read again in full.
+
 ### Added
 
 - A look at the panel in Safari itself, by hand (`.github/workflows/look.yml`, `.github/look/safari.py`): on a macOS runner,
   the views that slide under the top bar, measured with the walk's audit and kept as Safari draws them.
+
+### Changed
+
+- On a phone every key is at least 44 px high: the views (now three by two, which takes less height than three rows of
+  two), choices, pages, list rows, the timeline's events and the names that open a job.
+- The settings and the agent's panel open as sheets from the bar's foot to the window's, at the page's right edge (across on
+  a phone), with the page dimmed behind; where they hung from the bar, their foot ran across whatever lay under it. The open
+  command bar dims the page too, and on a phone it rises from the foot as the inspector does.
+- The command bar's key sits in the window's margin on laptops and wider screens, steps aside while a menu, a panel or a
+  question is open, and every page ends with room under it.
+- On a laptop or a wider screen a note shows in the top bar, left of its keys, where it had shown at the foot across
+  whatever card lay there; what of the bar it covers steps aside while it shows. On a phone it stays at the foot.
+- An ended application reads as two lines like the others: its name over its role, in the list and on the board. One with
+  no result recorded says so ("No result written"), and in Korean "Closed" no longer reads the same as "Ended".
+- Make's cards keep their own height instead of stretching to the tallest. Once facts are kept, the last column offers to
+  open the resume instead of the example again. A run in progress shows its step and its Stop key under the chain, and its
+  sentences still being checked are grey, not the red of a stopped one. A source's number says that it counts facts, and
+  the problems of the last run say which run they were.
+- An application's tabs fit one row on a phone (in English from 390 px; its questions tab says "Questions" there, and a
+  tab's count is left to the tab itself). The job's own main key steps down on the tabs with a main key of their own, and
+  an ended application's reminder is a plain key.
+- The interview tab shows each part's own keys only: the search view's window beside the search, the deck's print beside
+  the deck, cue cards and scenes beside the scripts.
+- The documents' job picker shows the company when closed (the role is in its list and in the page's heading), and a long
+  name grows the field instead of running over its rim. A document's state ("As you wrote it", "Submitted and locked")
+  reads as words with a sign, not as a key; Export and its lock stay on one row; a named edition's remove key is a trash
+  sign; the typeset pages stand in the middle of their column; every list section gets its own name in the margin.
+- The inspector counts the sentences resting on your own words among the sources, draws its evidence bar in Make's colours
+  and shows a source's fields with middle dots. Its history is the whole workspace's, as undo is, and says so; the same
+  change made again in a row is one line with its count.
+- Insights: an area counts as a strength from "in part" (35%) up, an area to build is under "met" (60%), and either says
+  "None yet" when empty. On a phone the map numbers its dots and names them under it, the career's lanes keep their whole
+  names and its years are spaced to be read. The number tiles share one top, the labels stay on one line, and the career's
+  bar adds up to the facts it counts.
+- The setup guide keeps one height through its steps, its agent menu is named "Which agent" under the agent's card, and
+  "Turn it on" carries the agent's sign instead of a tick, as the settings' "Setup guide" now does a list's.
+- A fact's edit form is laid out as the add form, and offers its kind for a fact read from a file or typed; an item imported
+  from a profile file keeps its place. Removal keys read red wherever they are; the photo's keys share one row.
+- Small words: "Find it automatically", "Goes to the agent" (it had read as already sent), "Your wording", a hint while a
+  sentence is typed over in place, "e.g." before a talk brief's examples, the deck's look "Clean" (not a second "Light"),
+  one name and one sign for saving to the Desktop, and in Korean one name for the command bar and a word of its own for a
+  reminder that is due.
+
+### Fixed
+
+- Below a laptop's width Make's chain kept its arrows and its third card stood 12 px out of the page: the arrow rule won
+  over the narrow one on specificity.
+- On a phone a note moved on by its key left the board's view: the board now slides to its new column.
+- Insights listed a 25% area under "Strongest areas" when only a few areas were rated.
+- The talk's slide count and minutes were printed twice; a chosen ended result kept a hollow ring; a cover letter's tab
+  said the agent "could not do this" before anything was asked, and the inspector repeated "No cover letter yet".
+- On a phone the Library's longest kind pushed its count against the edge, a stage's day was cut by its calendar key, and
+  the results left one alone on a row.
+- A Markdown code block in a job's material was drawn as a box to type in.
+- A stage whose day comes before the stage before it is pointed out, so an imported or mistyped day can be fixed.
 
 ## [0.5.4] - 2026-11-11
 
@@ -515,7 +575,8 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.4...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.5...HEAD
+[0.5.5]: https://github.com/kanggu12/offerowl/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/kanggu12/offerowl/compare/v0.5.1...v0.5.4
 [0.5.1]: https://github.com/kanggu12/offerowl/compare/v0.4.1...v0.5.1
 [0.4.1]: https://github.com/kanggu12/offerowl/compare/v0.4.0...v0.4.1

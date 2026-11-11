@@ -100,8 +100,10 @@ function kpiRow(d) {
 function personaTile(d) {
   const p = d.persona || {};
   const rated = (d.areas || []).filter((a) => a.demand >= 2 && a.met !== null);    // areas asked for often enough to judge
-  const strong = [...rated].sort((a, b) => b.met - a.met || b.demand - a.demand).slice(0, 3);   // met best
-  const weak = [...rated].sort((a, b) => a.met - b.met || b.demand - a.demand).filter((a) => !strong.includes(a)).slice(0, 3);   // met least
+  // strong only from "in part" up (the fit's own 35), so a 25% area never reads as a strength when only a few are rated;
+  // to build: what is under "met" (60) and not already strong. Either may be empty, and says so
+  const strong = rated.filter((a) => a.met >= 35).sort((a, b) => b.met - a.met || b.demand - a.demand).slice(0, 3);   // met best
+  const weak = rated.filter((a) => a.met < 60 && !strong.includes(a)).sort((a, b) => a.met - b.met || b.demand - a.demand).slice(0, 3);   // met least
   const row = (a) => h("li", { "data-tip": t("{area}: {s} met, {w} in part, {n} not met, of {d} lines in {p} postings", { area: t(a.area), s: a.strong, w: a.weak, n: a.none, d: a.demand, p: a.postings }), tabindex: "0" },
     h("span", { class: "pa-name", text: t(a.area) }), h("span", { class: "pa-bar", "aria-hidden": "true" }, h("i", { style: `width:${a.met}%;--c:${MET_SOLO[metTone(a.met)]}` })),
     h("b", { text: a.met + "%" }));
@@ -114,8 +116,8 @@ function personaTile(d) {
       (p.competencies || []).length ? h("ul", { class: "pa-chips", "aria-label": t("Competencies") }, p.competencies.slice(0, 6).map((c) => h("li", { text: c }))) : null),
     (p.cards || []).length ? h("dl", { class: "pa-cards" }, p.cards.map((c) => h("div", { class: "pa-card" }, h("dt", { text: c.title }), h("dd", { text: c.text })))) : null,
     h("div", { class: "pa-sw" }, rated.length ? [
-      h("div", {}, h("h4", {}, icon("check"), t("Strongest areas")), h("ol", { class: "pa-list" }, strong.map(row))),
-      h("div", {}, h("h4", {}, icon("refresh"), t("Areas to build")), h("ol", { class: "pa-list" }, weak.map(row)))]
+      h("div", {}, h("h4", {}, icon("check"), t("Strongest areas")), strong.length ? h("ol", { class: "pa-list" }, strong.map(row)) : h("p", { class: "ins-none", text: t("None yet") })),
+      h("div", {}, h("h4", {}, icon("refresh"), t("Areas to build")), weak.length ? h("ol", { class: "pa-list" }, weak.map(row)) : h("p", { class: "ins-none", text: t("None yet") }))]
       : h("p", { class: "ins-none", text: t("Add a posting to see where you are strong.") })));
 }
 
@@ -182,6 +184,8 @@ function mapTile(d, host) {
   const x = (v) => pl + (W - pl - pr) * v / maxD, y = (v) => pt + (H - pt - pb) * (1 - v / topM);   // demand across, the share met up
   const sorted = areas.map((a) => a.demand).sort((a, b) => a - b);
   const midD = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;           // the middle demand: left of it asked less often
+  const narrow = W < 420, byDemand = [...areas].sort((a, b) => b.demand - a.demand);   // a phone's map: too narrow for every name beside its dot
+  const label = (a) => narrow ? String(byDemand.indexOf(a) + 1) : t(a.area);       // there each dot carries its number, and the names are listed under the map
   const svg = sv("svg", { class: "ins-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: `width:${W}px`, "data-w": W, role: "img", "aria-label": t("Strengths and gaps map") });
   const rules = sv("g", {});                                                        // the lines, under everything else: drawn below, once the names have their places
   svg.append(rules, ...[0, 50, topM].map((v) => sv("text", { class: "ax", x: pl - 6, y: y(v) + 3, "text-anchor": "end" }, v + "%")));
@@ -220,7 +224,7 @@ function mapTile(d, host) {
     const taken = placed.slice(), at = new Map();                                   // the dots, the corner words and the axis's numbers stay clear
     at.cost = 0;                                                                    // how far the names had to move, summed
     for (const a of order) {
-      const cx = x(a.demand), cy = y(a.met), w = textW(t(a.area), 11) + 4, own = dots[areas.indexOf(a)];   // the label's width, as the font sets it, and the dot's own box
+      const cx = x(a.demand), cy = y(a.met), w = textW(label(a), 11) + 4, own = dots[areas.indexOf(a)];   // the label's width, as the font sets it, and the dot's own box
       const all = spots(cx, cy).map(([lx, ly, anchor]) => {
         const bx = anchor === "start" ? lx : anchor === "end" ? lx - w : Math.min(Math.max(lx - w / 2, 2), W - pr - w);   // above or below, it slides sideways to stay inside the picture
         return { lx: anchor === "middle" ? bx + w / 2 : lx, ly, anchor, box: { x: bx, y: ly - 11, w, h: 13 } };
@@ -274,12 +278,14 @@ function mapTile(d, host) {
     const g = sv("g", { class: "dot", tabindex: "0", "data-tip": t("{area}: {m}% met over {d} lines in {p} postings; {e} facts back it", { area: name, m: a.met, d: a.demand, p: a.postings, e: a.evidence }) });
     g.append(sv("circle", { class: "hit", cx, cy, r: 11 }), sv("circle", { class: "mk" + (a.soft ? " ring" : ""), cx, cy, r: 5, style: `--c:${MET[tone]}` }));
     if (spot && spot.lead) g.append(sv("line", { class: "lead", ...spot.lead }));   // the line from the dot to a name set apart from it
-    if (spot) g.append(sv("text", { class: "lb", x: spot.lx, y: spot.ly, "text-anchor": spot.anchor }, name));   // an unnamed dot still answers the pointer and the keyboard with its line
+    if (spot) g.append(sv("text", { class: "lb", x: spot.lx, y: spot.ly, "text-anchor": spot.anchor }, label(a)));   // an unnamed dot still answers the pointer and the keyboard with its line
     svg.append(g);
   }
   return tile("map", "map", "Strengths and gaps map", t("Each dot is an area of the postings"),
     legend([{ words: t(MET_WORD.strong), color: MET.strong }, { words: t(MET_WORD.weak), color: MET.weak }, { words: t(MET_WORD.none), color: MET.none }, { words: t("Any trade"), color: "var(--ink-3)", ring: true }]),
-    areas.length ? svg : h("p", { class: "ins-none", text: t("Add a posting to see where you are strong.") }));
+    areas.length ? svg : h("p", { class: "ins-none", text: t("Add a posting to see where you are strong.") }),
+    areas.length && narrow ? h("ol", { class: "map-key", "aria-label": t("Strengths and gaps map") }, byDemand.map((a, i) =>   // the numbers' names, the most asked first
+      h("li", {}, h("b", { text: String(i + 1) }), h("span", { text: t(a.area) }), h("small", { text: a.met + "%" })))) : null);
 }
 
 // ---------------------------------------------------------------- the areas: every requirement line, by area
@@ -297,7 +303,7 @@ function areasTile(d) {
       h("span", { class: "ar-name", text: t(a.area) }),
       h("span", { class: "ar-track", "aria-hidden": "true" }, h("span", { class: "ar-bar", style: `width:${100 * a.demand / max}%` },
         ["strong", "weak", "none"].map((k) => a[k] ? h("i", { style: `flex-grow:${a[k]};--c:${MET[k]}` }) : null))),
-      h("b", { class: "ar-n", text: String(a.demand) }), h("span", { class: "ar-ev", text: t("{n} facts", { n: a.evidence }) })))),
+      h("b", { class: "ar-n", text: String(a.demand), title: tn(a.demand, "{n} line asked for", "{n} lines asked for"), "aria-label": tn(a.demand, "{n} line asked for", "{n} lines asked for") }), h("span", { class: "ar-ev", text: t("{n} facts", { n: a.evidence }) })))),
     h("p", { class: "ins-foot", text: [more > 0 ? t("{n} more areas", { n: more }) : "", (u.other || 0) ? t("{n} lines of no area", { n: u.other }) : "", (u.process || 0) ? t("{n} lines about the hiring itself, left out", { n: u.process }) : ""].filter(Boolean).join(" · ") }));
 }
 
@@ -356,27 +362,30 @@ function readyTile(d) {
 
 function careerTile(d, host) {
   const ev = d.evidence || {}, lanes = ev.lanes || [];
-  const W = tileW(host, true), rowH = insLayout().wide === 6 ? 22 : 16, pl = Math.min(150, Math.round(W * 0.27)), pr = 54, pt = 4;   // a lane per span; the names on the left, the counts on the right
+  const W = tileW(host, true), rowH = insLayout().wide === 6 ? 22 : 16, pr = 54, pt = 4;   // a lane per span; the names on the left, the counts on the right
+  const need = Math.max(0, ...lanes.map((l) => textW(l.org, 11))) + 14;            // the longest name, whole
+  const pl = Math.min(Math.max(Math.round(W * 0.2), need), Math.round(W * 0.45));   // its column: as wide as that name, up to 45% of the tile (a phone's narrow one too)
   const H = pt + lanes.length * rowH + 18;
   const from = Math.floor(Math.min(...lanes.map((l) => ym(l.start)), 2020)), to = Math.ceil(Math.max(...lanes.map((l) => ym(l.end) + 1 / 12), from + 1));
   const x = (v) => pl + (W - pl - pr) * (v - from) / Math.max(1, to - from);
   const svg = sv("svg", { class: "ins-svg", width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: `width:${W}px`, "data-w": W, role: "img", "aria-label": t("Career and evidence") });
-  const every = to - from > 10 ? 2 : 1;                                             // a year's mark, every year or every other
+  const every = [1, 2, 4, 5, 10].find((e) => (W - pl - pr) / ((to - from) / e) >= 34) || 10;   // a year's mark as often as its four digits fit apart (a phone: every fourth or fifth)
   for (let yv = from; yv <= to; yv += every) svg.append(sv("line", { class: "grid v", x1: x(yv), x2: x(yv), y1: pt, y2: H - 16 }), sv("text", { class: "ax", x: x(yv), y: H - 4, "text-anchor": "middle" }, String(yv)));
   lanes.forEach((l, i) => {
     const y0 = pt + i * rowH, x0 = x(ym(l.start)), x1 = Math.max(x0 + 3, x(ym(l.end) + 1 / 12));   // the span, a month at least
-    let name = l.org;                                                               // the lane's name, kept to its room (a phone's is narrow)
-    while (name.length > 2 && textW(name, 11) > pl - 12) name = name.slice(0, -1);
+    let name = l.org;                                                               // the lane's name, whole in its column
+    const fs = textW(name, 11) > pl - 12 ? 10 : 11;                                  // a name longer than the column a size smaller
+    while (name.length > 2 && textW(name, fs) > pl - 12) name = name.slice(0, -1);   // past 45% of the tile even so: the last resort
     if (name !== l.org) name = name.slice(0, -1) + "…";
     const g = sv("g", { class: "lane " + l.kind, tabindex: "0", "data-tip": `${l.org} · ${l.title} · ${l.start.replace("-", ".")} ~ ${l.ongoing ? t("now") : l.end.replace("-", ".")} (${t("{n} months", { n: l.months })})` + (l.kind === "role" ? " · " + t("{n} facts", { n: l.facts }) : "") });
-    g.append(sv("text", { class: "lb", x: pl - 8, y: y0 + 12, "text-anchor": "end" }, name),
+    g.append(sv("text", { class: "lb", x: pl - 8, y: y0 + 12, "text-anchor": "end", style: fs < 11 ? "font-size:10px" : null }, name),
       sv("rect", { class: "hit", x: 0, y: y0, width: W, height: rowH }),
       sv("rect", { class: "mk", x: x0, y: y0 + 4, width: x1 - x0, height: rowH - 8 }));
     if (l.kind === "role") g.append(sv("text", { class: "ct", x: x1 + 6, y: y0 + 12 }, t("{n} facts", { n: l.facts })));
     svg.append(g);
   });
   const kinds = Object.entries(ev.kinds || {}).filter(([k]) => k !== "skill" && k !== "other");   // what the facts are, the skill lists aside
-  const top = kinds.slice(0, 3), restN = kinds.slice(3).reduce((s, [, n]) => s + n, 0) + ((ev.kinds || {}).other || 0);   // three kinds, then the rest together
+  const top = kinds.slice(0, 3), restN = kinds.slice(3).reduce((s, [, n]) => s + n, 0) + ((ev.kinds || {}).other || 0) + ((ev.kinds || {}).skill || 0);   // three kinds, then the rest together (the skill lists too: the bar adds up to the facts the head counts)
   const KC = ["var(--blue-bar)", "var(--orange-bar)", "var(--ink-2)"];               // fixed order: the most common first (blue and orange stay apart; blue and violet did not)
   return tile("career", "layers", "Career and evidence", t("{n} facts, {m} of them with no company", { n: (d.kpi || {}).facts || 0, m: ev.unattached || 0 }),
     segBar([...top.map(([k, n], i) => ({ n, words: t(KIND[k] || k), color: KC[i] })), ...(restN ? [{ n: restN, words: t("Other"), color: "var(--line-2)" }] : [])],

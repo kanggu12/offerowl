@@ -233,7 +233,7 @@ function viewLibrary(host) {
         h("span", { class: "lib-date", role: "cell", title: String(r.date || ""), text: shortDay(r.date) }),   // the day as 11-09; the hour shows on a hover
         h("span", { class: "lib-keys", role: "cell" },                               // three fixed places: open, to the Desktop, take off; a row without one keeps its place empty
           r.open ? h("a", { class: "btn icon small", href: r.open, target: "_blank", rel: "noopener", title: t("Open"), "aria-label": t("Open {name}", { name: fileName(r) }) }, icon("open")) : h("span", { class: "lib-slot", "aria-hidden": "true" }),
-          r.export ? h("button", { class: "btn icon small", type: "button", title: t("Copy to the Desktop"), "aria-label": t("Copy {name} to the Desktop", { name: fileName(r) }), onclick: () => libDo(r, "export") }, icon("desktop")) : h("span", { class: "lib-slot", "aria-hidden": "true" }),
+          r.export ? h("button", { class: "btn icon small", type: "button", title: t("Save to the Desktop"), "aria-label": t("Save {name} to the Desktop", { name: fileName(r) }), onclick: () => libDo(r, "export") }, icon("desktop")) : h("span", { class: "lib-slot", "aria-hidden": "true" }),
           r.remove ? h("button", { class: "btn icon small danger", type: "button", title: t("Remove"), "aria-label": t("Remove {name}", { name: fileName(r) }), onclick: () => libDo(r, "remove") }, icon("close")) : h("span", { class: "lib-slot", "aria-hidden": "true" }))))
         : h("p", { class: "ins-none lib-none", text: t("No file matches.") })),
     trash ? null : pager(page, pages, (p) => setUI("libPage", p), match.length ? t("{a}–{b} of {n}", { a: page * LIB_PAGE + 1, b: page * LIB_PAGE + shown.length, n: match.length }) : "")));   // the pages, numbered

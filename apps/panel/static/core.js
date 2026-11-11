@@ -298,13 +298,36 @@ function errorText(e) {                                                         
 
 // ---------------------------------------------------------------- small shared pieces
 
+function placeToast(el) {                                                          // a note never lies across a box: on a wide window it shows in the bar, left of its keys
+  document.querySelectorAll(".under-toast").forEach((x) => x.classList.remove("under-toast"));   // what the last note covered shows again
+  el.classList.remove("inbar");
+  const bar = document.querySelector("#top .bar-in");                              // the sticky bar
+  if (!bar || !matchMedia("(min-width: 861px)").matches) return;                    // a phone's bar scrolls away: its note stays at the foot
+  const keys = [...bar.children].filter((x) => x.matches(".barchip, .barpop, .actions") && x.getBoundingClientRect().width);   // the bar's own keys, at its right
+  const mark = bar.querySelector(".brand-ver") || bar.querySelector(".brand");     // the wordmark and its version, at its left
+  if (!keys.length || !mark) return;
+  const k = keys[0].getBoundingClientRect(), m = mark.getBoundingClientRect();
+  el.classList.add("inbar");
+  el.style.setProperty("--toast-right", `${Math.round(innerWidth - k.left + 12)}px`);   // just left of the keys
+  el.style.setProperty("--toast-max", `${Math.max(240, Math.round(k.left - 12 - m.right - 16))}px`);   // and no further left than the wordmark
+  const hgt = el.offsetHeight;                                                      // its height at that width (a long note takes two lines)
+  el.style.setProperty("--toast-top", `${Math.max(4, Math.round(k.top + k.height / 2 - hgt / 2))}px`);   // its middle on the keys' row, never above the window
+  requestAnimationFrame(() => {                                                      // laid out: what of the bar it lies over steps aside while it shows
+    const t = el.getBoundingClientRect();
+    for (const x of bar.querySelectorAll(".views > *, .jobpick, .saved")) {
+      const r = x.getBoundingClientRect();
+      if (r.width && r.right > t.left - 6 && r.left < t.right + 6 && r.bottom > t.top && r.top < t.bottom) x.classList.add("under-toast");
+    }
+  });
+}
 function toast(text, key) {                                                         // a short note at the foot of the window; key {words, run, icon}: one key in it (Undo)
   const el = $("toast");                                                            // the one toast
   clearTimeout(toast.tm);                                                           // the newest note decides how long
-  const hide = () => el.classList.remove("show", "keyed");                          // gone, and no longer in the way of a click
+  const hide = () => { el.classList.remove("show", "keyed"); document.querySelectorAll(".under-toast").forEach((x) => x.classList.remove("under-toast")); };   // gone, no longer in the way of a click, and what it covered back
   fill(el, h("span", { class: "toast-w", text }),                                   // the words, as text
     key ? h("button", { class: "btn small toast-key", type: "button", onclick: () => { clearTimeout(toast.tm); hide(); key.run(); } }, icon(key.icon || "undo"), key.words) : null);
   el.classList.toggle("keyed", !!key);                                              // a note with a key takes clicks (skin.css); the others let them through
+  placeToast(el);                                                                   // inside the bar on a wide window, at the foot on a phone
   el.classList.add("show");                                                         // shown
   const words = String(text || "").split(/\s+/).length;                            // a long message, an error's reason and its fix, needs the time to be read
   const stay = key ? 10000 : Math.min(12000, Math.max(3600, words * 350));          // a key needs the time to be reached as well
@@ -387,7 +410,7 @@ function sendNote(what) {                                                       
   return agentOn() ? h("p", { class: "hint" }, sentLine(true), " ", what) : null;    // with no agent nothing is sent, so there is nothing to say
 }
 function sentLine(sent, why) {                                                      // what an action sends to the agent, or that nothing leaves the PC; its sentence on hover
-  return sent ? h("span", { class: "chip ai", title: why || null, text: t("Sent to the agent") }) : h("span", { class: "chip pc", title: why || null, text: t("Stays on this PC") });
+  return sent ? h("span", { class: "chip ai", title: why || null, text: t("Goes to the agent") }) : h("span", { class: "chip pc", title: why || null, text: t("Stays on this PC") });
 }
 function ago(ts) {                                                                  // a time as "3 min ago"
   const s = Math.max(0, Math.round(Date.now() / 1000 - ts));                        // seconds since

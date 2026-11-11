@@ -12,7 +12,7 @@
 
   function label(sel) {                                                             // the words of the choice it is on now
     const o = sel.options[sel.selectedIndex];                                       // the chosen option
-    return o ? o.textContent : "";                                                  // nothing chosen: an empty key
+    return o ? (o.dataset.short || o.textContent) : "";                            // its short name on the closed key when it has one (the list shows it whole); nothing chosen: an empty key
   }
 
   function dress(sel) {                                                             // one <select> becomes a key and a hidden list

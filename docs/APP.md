@@ -163,7 +163,8 @@ scaled down to the width (a pinch enlarges them).
   them (header, headline, introduction, overview with key projects, career summary, education, core competencies,
   skills, experience, the other lists, about me, motivation), in the theme's colours. On a wide screen two pages sit
   side by side.
-- A margin column with a thin rule runs beside each page. It names each section in the app's language and marks a part with a
+- A margin column with a thin rule runs beside each page. It names each section in the app's language (a list of another
+  kind, such as certificates, by its own heading) and marks a part with a
   sentence without evidence ("No evidence", with a red dot) or a locked sentence.
 - With an agent on and no draft yet, "Write the resume" stands in the head with the other keys, its hover saying what it sends. The draft
   is kept with the job (`apps/api/drafts.py`), or as the general edition with no job in view, and a job with no draft of its own uses the
@@ -218,7 +219,7 @@ scaled down to the width (a pinch enlarges them).
 - Each resume sentence ends in the numbers of the evidence it rests on, small and not printed, numbered in the order the
   document first cites each fact or passage; a number's hover shows the first passage's words, and the inspector's passages
   carry the same numbers. With no sentence selected the inspector lists the resume's source files, in the order they are first
-  cited, with how many sentences rest on each.
+  cited, with how many sentences rest on each, and last how many rest only on what you typed.
 - **Edit**, or a double click or F2 on the sentence to type over it where it stands (Enter saves, Esc puts it back): new words go into the
   fact the sentence rests on, or into the draft that wrote it (one undo step). They are checked at once with
   src/factcheck.py: a number, a tool, a counted word or a company that the evidence does not hold, or a claim stronger
@@ -397,7 +398,7 @@ removed, a quiet key says how many wait in the Trash: under the profile's files,
 - No file paths or commands on screen. Files are named by the name the person gave them.
 - Errors say what happened and have one fix button, for example "No agent is turned on, so the agent could not do
   this." with "Turn on the agent".
-- Every action that sends something to the agent says so in orange ("Sent to the agent"); the rest say "Stays on this
+- Every action that sends something to the agent says so in orange ("Goes to the agent"); the rest say "Stays on this
   PC" in blue.
 
 ## The design system

@@ -14,7 +14,7 @@ function segBar(parts, opts = {}) {
     sum ? parts.filter((p) => p.n > 0).map((p) => h("span", { class: "vb-seg", style: `flex-grow:${p.n};--c:${p.color}`, title: `${p.words} ${p.n}` }))
       : h("span", { class: "vb-empty" }));                                          // nothing yet: an empty track, not a missing figure
   const legend = h("div", { class: "vb-legend", "aria-hidden": "true" }, parts.map((p) =>   // the same parts in words
-    h("span", { class: "vb-key" + (p.n ? "" : " zero"), style: `--c:${p.color}` }, h("i", {}), h("span", { text: p.words }), h("b", { text: String(p.n) }))));
+    h("span", { class: "vb-key" + (p.n ? "" : " zero"), style: `--c:${p.color}` }, h("i", {}), h("span", { text: p.words }), h("b", { text: opts.unit ? opts.unit(p.n) : String(p.n) }))));   // a count with its unit where the bar's own name does not say it
   fig.append(track, legend);
   return fig;
 }

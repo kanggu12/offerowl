@@ -16,7 +16,7 @@ function drawBar(el) {                                                          
         h("option", { value: GENERAL, selected: (!job() && !named()) || null, text: t("General edition") }),
         eds.map((e) => h("option", { value: e.id, selected: e.id === S.job || null, text: e.name }))),   // each named one, by its name
       jobs.length ? h("optgroup", { label: t("Applications") },                     // then each application
-        jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: [j.company, j.role].filter(Boolean).join(", ") || j.id }))) : null)) : null;
+        jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, "data-short": j.company && j.role ? j.company : null, text: [j.company, j.role].filter(Boolean).join(", ") || j.id }))) : null)) : null;   // closed, the bar shows the company: the role is in the list and in the page's own heading
   const undoText = S.undo ? undoLabel(S.undo) : "";                                 // what undo takes back
   const views = h("nav", { class: "views", "aria-label": t("Navigation") }, VIEWS.map(([k, w]) => {  // the views, as keys of one choice
     const n = viewCount(k);                                                         // a number that asks for attention
@@ -89,13 +89,13 @@ function pickTheme(c) {                                                         
 function pickLanguage(k) { setLang(k); act("/api/v1/settings", { lang: LANG }); redrawAll(); }   // the language, kept in this browser and told to the server
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files
   const s = S.settings || {}, found = (S.agent && S.agent.found) || [];             // the settings and the CLIs this PC has
-  const options = [["auto", "Find it by itself"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "No agent"]];  // the backends
+  const options = [["auto", "Find it automatically"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "No agent"]];  // the backends
   const themeNow = document.documentElement.dataset.themeChoice || "auto";          // the theme's choice
   const langNow = langPicked();                                                     // the language's choice
   const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
   const pickMotion = (m) => { try { localStorage.setItem("offerowl-motion", m); } catch (_) { /* blocked */ } applyMotion(m); redrawAll(); };
   return h("div", { class: "menu", id: "menu", role: "dialog", "aria-label": t("Settings") },
-    h("button", { class: "item", type: "button", onclick: () => openSetup(0) }, icon("check"), t("Setup guide")),   // the four steps again (setup.js)
+    h("button", { class: "item", type: "button", onclick: () => openSetup(0) }, icon("list"), t("Setup guide")),   // the four steps again (setup.js); a list of steps, not a tick a menu reads as "chosen"
     h("hr"),
     h("h3", {}, icon("sun"), t("Theme")),
     h("div", { class: "seg" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, w]) =>
@@ -180,7 +180,7 @@ function agentPanel() {                                                         
     h("div", { class: "src", "data-state": lamp[0] },
       h("div", { class: "src-top" }, h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),
       who, help,
-      a.state === "ready" ? facts([[t("Model"), c.model || t("Its default")], [t("Effort"), c.effort || t("Its default")]]) : null,
+      a.state === "ready" ? facts([[t("Model"), c.model || t("The agent's default")], [t("Effort"), c.effort || t("The agent's default")]]) : null,
       stats));
 }
 function clock(sec) { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }  // minutes:seconds
@@ -294,7 +294,7 @@ document.addEventListener("click", (e) => {                                     
   if (UI.menu && !e.target.closest("#menu") && !e.target.closest("#more")) { UI.menu = false; render(); }
   if (UI.agentPop && !e.target.closest(".barpop")) { UI.agentPop = false; render(); }
 });
-$("scrim").addEventListener("click", () => { UI.drawer = false; render(); });       // a tap beside the drawer closes it
+$("scrim").addEventListener("click", () => { UI.drawer = false; if (UI.askOpen) askToggle(false); render(); });   // a tap beside the drawer, or beside the open command bar, closes it
 $("filepick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // picked files start a run
 $("scenepick").addEventListener("change", async (e) => {                         // interview scenes written before, into the job in view
   const files = [...e.target.files]; e.target.value = ""; if (!files.length || !UI.scenesFor) return;

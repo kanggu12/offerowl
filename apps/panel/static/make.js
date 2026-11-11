@@ -118,7 +118,7 @@ function viewMake(host) {                                                       
   const r = task("autopilot"), runs = (S.runs || []).filter((x) => x.state === "done");  // the run, the ones that finished
   const done = runs.length ? resultCard(runs[0]) : madeCard();                      // the third column's first card, made first:
   const fixing = !!(done && done.querySelector && done.querySelector(".fixform"));    // its form to finish the PDFs is the main key then
-  fill(host, heroCard(), chainCard(), activeStrip(), h("div", { class: "flow" },
+  fill(host, heroCard(), chainCard(), r.state === "running" ? runBand(r) : null, activeStrip(), h("div", { class: "flow" },   // a run going: in sight under the chain
     // each column: its head, then its cards stacked at their own height (the heads share a row, so the first cards start on one line)
     h("div", { class: "flow-col" }, colHead(1, t("Add your sources"), t("Nothing to type: the files are the input")), h("div", { class: "flow-cards" }, inCard(r.state === "running", !fixing), materialsCard())),
     // the run's card stands only while there is a run to show (an empty "waiting" card was one more block of words)
@@ -234,6 +234,7 @@ function bandModel(jid) {                                                       
 }
 function chainCard() {                                                              // the evidence's way from your files to your documents: each step's count and what it is made of
   const mats = (S.materials || []).filter((m) => !m.removed);                       // the sources added
+  const writing = task("autopilot").state === "running";                            // a run is writing: its counts are not final
   const kept = (S.facts && S.facts.counts && S.facts.counts.kept) || 0;             // the facts kept, each with its quote
   const kinds = {};                                                                 // the kept facts by kind (the rows come from /api/v1/facts, views.js)
   for (const r of factRows()) if (r.status === "accepted") kinds[r.kind] = (kinds[r.kind] || 0) + 1;
@@ -257,14 +258,15 @@ function chainCard() {                                                          
     step("sources", "folder", mats.length, tn(mats.length, "Source", "Sources"),   // each file as long as the facts it gave
       mats.length ? segBar([...mats.slice(0, 4).map((x, i) => ({ n: x.facts || 0, words: sameName(mats, i), color: `color-mix(in srgb, var(--blue-bar) ${[100, 70, 48, 32][i]}%, var(--surface))` })),
         ...(mats.length > 4 ? [{ n: mats.slice(4).reduce((s, x) => s + (x.facts || 0), 0), words: t("and {n} more", { n: mats.length - 4 }), color: "var(--ink-3)" }] : [])],
-        { label: t("Facts by source"), id: "chain-files", compact: true }) : h("p", { class: "ps-none", text: t("Drop your files below.") }), "profile"),
+        { label: t("Facts by source"), id: "chain-files", compact: true, unit: (n) => tn(n, "{n} fact", "{n} facts") }) : h("p", { class: "ps-none", text: t("Drop your files below.") }), "profile"),   // a file's number is its facts: said
     step("facts", "check", kept, tn(kept, "Fact", "Facts"),
       top.length ? segBar([...top.slice(0, 4).map(([k, v]) => ({ n: v, words: t(KIND[k] || "Other"), color: KIND_COLOR[k] || "var(--ink-3)" })),
         ...(rest ? [{ n: rest, words: t("Other"), color: "var(--ink-3)" }] : [])], { label: t("Facts by kind"), id: "chain-kinds", compact: true })
         : h("p", { class: "ps-none", text: t("Kept facts show here by kind.") }), "profile"),
     step("sentences", "edit", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"),
-      c.sentences ? segBar([{ n: c.sentences - (c.unsupported || 0), words: t("With evidence"), color: "var(--violet-bar)" }, { n: c.unsupported || 0, words: t("Without evidence"), color: "var(--red-bar)" }],
-        { label: t("Sentences"), id: "chain-ev", compact: true }) : h("p", { class: "ps-none", text: t("Each sentence cites its facts.") }), open, c.unsupported > 0),
+      // while a run writes, a sentence without evidence yet is one still being checked: grey, not the red of a stopped one
+      c.sentences ? segBar([{ n: c.sentences - (c.unsupported || 0), words: t("With evidence"), color: "var(--violet-bar)" }, { n: c.unsupported || 0, words: t("Without evidence"), color: writing ? "var(--ink-3)" : "var(--red-bar)" }],
+        { label: t("Sentences"), id: "chain-ev", compact: true }) : h("p", { class: "ps-none", text: t("Each sentence cites its facts.") }), open, c.unsupported > 0 && !writing),
     step("documents", "file", docs, tn(docs, "Document", "Documents"),
       docs ? h("div", { class: "ps-docs" }, segBar([["r", t("Resume"), 100], ["d", t("Portfolio deck"), 66], ["c", t("Cover letter"), 40]].map(([k, w, pc]) =>   // the documents by kind
         ({ n: per[k], words: w, color: `color-mix(in srgb, var(--aqua-bar) ${pc}%, var(--surface))` })), { label: t("Documents"), id: "chain-docs", compact: true }),
@@ -356,6 +358,15 @@ function materialsCard() {                                                      
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the foot line sits on the card's foot
     null);                                                                            // each file's row already says how many facts it gave
 }
+function runBand(r) {                                                               // a run going, under the chain where the eye is: its step and its stop (every step is on its card below)
+  const steps = r.steps || [], at = steps.findIndex((s) => s.state === "running");  // the step in progress
+  const n = at < 0 ? steps.filter((s) => s.state === "done").length : at;           // or how far it got
+  const now = at < 0 ? t("Working") : t(RUN_STEPS[steps[at].id] || steps[at].id);  // in the person's words
+  return h("div", { class: "band info run-band", role: "status" }, pill("busy", steps.length ? t("Step {n} of {m}: {step}", { n: Math.min(n + 1, steps.length), m: steps.length, step: now }) : now),
+    h("span", { class: "grow" }),
+    h("button", { class: "btn sm", type: "button", onclick: () => { const c = document.querySelector('[aria-label="' + t("Automatic run") + '"]'); if (c) c.scrollIntoView({ block: "center", behavior: "smooth" }); } }, t("See every step")),
+    h("button", { class: "btn sm", type: "button", onclick: () => act("/api/v1/autopilot/stop", {}, t("It stops after the step in progress.")) }, icon("stop"), t("Stop")));
+}
 function runPanel(r) {                                                              // the run as it goes: its steps, its clock, its stop
   const steps = r.steps || [];                                                      // its steps
   const running = r.state === "running";                                            // in progress
@@ -429,7 +440,7 @@ function resultCard(run) {                                                      
     await act("/api/v1/details", { fields }); forget("mk-fix-");
     await act("/api/v1/autopilot", { again: run.job, theme: UI.theme, max_pages: UI.maxPages }, t("Making the PDFs again."));
   } },
-    h("p", { class: "hint", style: "grid-column:1/-1", text: t("The files do not write these. Fill them in and the PDFs are made again.") }),
+    h("p", { class: "hint", style: "grid-column:1/-1", text: t("Your files do not give these. Fill them in and the PDFs are made again.") }),
     needs.includes("name_missing") ? h("label", { class: "field" }, h("span", { text: t("Your name") }), h("input", { "data-key": "mk-fix-name_missing", value: det.name || "", autocomplete: "name",
       oninput: (e) => { UI.typed["mk-fix-name_missing"] = e.target.value; } })) : null,
     needs.includes("email_missing") ? h("label", { class: "field" }, h("span", { text: t("Email") }), h("input", { "data-key": "mk-fix-email_missing", type: "email", value: det.email || "", autocomplete: "email",
@@ -448,6 +459,7 @@ function resultCard(run) {                                                      
       ivDone ? h("button", { class: "tile tile-iv", onclick: () => { openApplication(run.job, "interview"); go("jobs"); } },   // a row of its own, across: the application's interview
         h("span", { class: "thumb" }, icon("chat", 22)), h("span", { class: "iv-words" }, h("b", { text: t("Interview scripts") }), h("span", { class: "sub", text: t("Search and practice") })), icon("open", 16)) : null)
       : h("p", { class: "usage-none", text: t("No PDF was made.") }),
+    probs.length && !needs.length ? h("p", { class: "hint", text: t("What the run of {at} could not do:", { at: dayTime(at) }) }) : null,   // that run's, not now's: the agent may be on since
     probs.length && !needs.length ? h("ul", { class: "problist" }, probs.map((p) => h("li", { class: "lit bad", text: [t(RUN_STEPS[p.step] || p.step), p.lang ? (p.lang === "ko" ? t("Korean") : t("English")) : "", problemWords(p.why)].filter(Boolean).join(", ") }))) : null,
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the Desktop line and the keys sit on the card's foot
     h("div", { class: "usage-sub" }, h("span", { text: files.length ? tn(files.length, "{n} file saved to your Desktop", "{n} files saved to your Desktop") : t("Nothing was copied.") }),
@@ -456,6 +468,12 @@ function resultCard(run) {                                                      
       icon("file"), t("Read and change the documents"))));
 }
 function emptyOut() {                                                               // before the first run: what will come out
+  const kept = (S.facts && S.facts.counts && S.facts.counts.kept) || 0;             // facts kept: the resume already reads in Documents
+  if (kept) return h("section", { class: "card", "aria-label": t("Your documents") },   // the next step, not the example again
+    h("h2", {}, t("Nothing made yet")),
+    h("p", { class: "usage-none", text: t("Your resume already reads in Documents, each sentence with its evidence. Make the PDFs there once it reads right.") }),
+    h("div", { class: "fill", "aria-hidden": "true" }),
+    h("div", { class: "nextkeys" }, h("button", { class: "btn", type: "button", onclick: () => go("documents") }, icon("file"), t("Open the resume"))));
   return h("section", { class: "card", "aria-label": t("Your documents") },
     h("h2", {}, t("Nothing made yet")),
     h("p", { class: "usage-none", text: t("A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.") }),

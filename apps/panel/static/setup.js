@@ -58,17 +58,17 @@ function setupAgent() {                                                         
   // and "on" brings that back); missing names the chosen agent's own install page, which the state carries
   const local = a.backend === "openai-compat";                                       // a server at an address: the fields below are its fix
   const key = a.state === "signed_out" && !local ? h("button", { class: "btn primary", type: "button", "data-key": "setup-signin", onclick: () => act("/api/v1/agent/login", {}) }, icon("agent"), a.signing_in ? t("Signing in…") : t("Sign in"))
-    : a.state === "off" ? h("button", { class: "btn primary", type: "button", "data-key": "setup-on", onclick: () => act("/api/v1/settings", { agent: "on" }) }, icon("check"), t("Turn it on"))
+    : a.state === "off" ? h("button", { class: "btn primary", type: "button", "data-key": "setup-on", onclick: () => act("/api/v1/settings", { agent: "on" }) }, icon("agent"), t("Turn it on"))
     : a.state === "missing" && a.install ? h("a", { class: "btn primary", "data-key": "setup-get", href: a.install, target: "_blank", rel: "noopener" }, icon("open"), t("How to get {name}", { name }))
     : null;
   const who = a.state === "ready" ? h("p", { class: "setup-who" }, icon("person", 14), h("span", { text: a.email || t("This PC's sign-in") })) : null;
-  const options = [["auto", "Find it by itself"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "No agent"]];   // as the menu lists them
+  const options = [["auto", "Find it automatically"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "No agent"]];   // as the menu lists them
   const note = a.state === "off" ? t("With no agent on, only an Offerowl profile file is read.")                 // what off means
     : local && a.state === "signed_out" ? t("Nothing answers at this address.") : "";                            // the address below is set, and dead
   return [
     h("p", { class: "setup-lede", text: t("The agent reads your files and writes the documents. Offerowl uses the one this PC is already signed in to.") }),
     setupCard(name, lamp, words, who, note ? h("p", { class: "setup-note", text: note }) : null, key ? h("div", { class: "setup-act" }, key) : null),   // what it is, then what fixes it
-    h("label", { class: "field" }, h("span", { text: t("AI agent") }),
+    h("label", { class: "field" }, h("span", { text: t("Which agent") }),   // the card above is named after the agent: the menu asks which one
       h("select", { "data-key": "s-backend", onchange: (e) => act("/api/v1/settings", { backend: e.target.value }) },
         options.map(([k, w]) => h("option", { value: k, selected: (s.backend || "auto") === k || null, text: t(w) + (found.includes(k) ? ", " + t("on this PC") : "") })))),
     s.backend === "openai-compat" ? h("div", { class: "setup-pair" },

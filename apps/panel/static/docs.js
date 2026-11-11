@@ -55,6 +55,7 @@ function sentenceOf(sid) {                                                      
 function sourcesOf(m) {                                                             // the document's source files in the order its sentences first cite them: [{file, n}]
   if (m._sources) return m._sources;                                                // worked out once per model
   const seen = new Map();                                                           // file -> its row
+  let typed = 0;                                                                    // sentences resting only on what the person typed
   for (const rec of Object.values(m.sentences || {})) {                            // every sentence, in the document's order
     for (const e of rec.evidence || []) {                                           // what it rests on
       if (!e || !e.file) continue;                                                  // the person's own words cite no file
@@ -62,8 +63,9 @@ function sourcesOf(m) {                                                         
     }
     const files = new Set((rec.evidence || []).map((e) => e && e.file).filter(Boolean));   // the files this sentence rests on, once each
     files.forEach((f) => { seen.get(f).n += 1; });                                  // a sentence more for each
+    if (!files.size && (rec.evidence || []).length) typed += 1;                     // it rests on the person's own words alone: counted too, so the list adds up
   }
-  m._sources = [...seen.values()];                                                  // numbered from one, in order
+  m._sources = [...seen.values(), ...(typed ? [{ file: t("Typed by you"), n: typed, typed: true }] : [])];   // numbered from one, in order; the person's own words last
   return m._sources;
 }
 // a piece of evidence by what it is: a fact of the profile (its id), or a passage of an imported file; the person's own details cite nothing
@@ -251,7 +253,7 @@ function sectionKey(b) {                                                        
   const byEn = { OVERVIEW: "overview", "CAREER SUMMARY": "career", EDUCATION: "edu", "CORE COMPETENCIES": "comp", "TECHNICAL SKILLS": "skills",
     "PROFESSIONAL EXPERIENCE": "detail", "ABOUT ME": "about", MOTIVATION: "motivation" };
   return { overview: "overview", career: "career", edu: "edu", comp: "comp", skills: "skills", detail: "detail", about: "about", motivation: "motivation" }[b.key]
-    || byEn[b.en] || "list";                                                        // other lists share one label
+    || byEn[b.en] || (b.title ? "list:" + b.title : "list");                        // any other list is named by its own heading (Certificates over certificates, not "Lists")
 }
 function themeVars(m) {                                                             // the theme's colours as the sheet's custom properties
   const c = m.colors || {}, hex = (k, d) => "#" + (c[k] || d);                      // a colour or its default
@@ -389,7 +391,7 @@ function drawResume(m, host) {                                                  
       for (const { unit, top } of placed) {                                         // each unit on it
         const y = (A4.top + top) * zoom;                                            // its top on screen
         if (unit.label && unit.label !== lastLabel) {                               // a section starts here
-          margin.append(h("div", { class: "mlabel", style: `top:${y}px`, text: t(MARGIN_NAME[unit.label] || "Lists") }));  // its name, in the app's language
+          margin.append(h("div", { class: "mlabel", style: `top:${y}px`, text: unit.label.startsWith("list:") ? unit.label.slice(5) : t(MARGIN_NAME[unit.label] || "Lists") }));  // its name, in the app's language (another list: its own heading)
           lastLabel = unit.label;                                                   // once
         }
         const bad = unit.sids.some((sid) => (m.sentences[sid] || {}).state === "unsupported");  // a sentence without evidence here
@@ -573,7 +575,8 @@ function viewDocuments(host) {                                                  
   const ed = edition(), b = ed && ed.builds && ed.builds[lang];                     // the typeset edition
   const sent = !!(j && j.locked && j.locked.lang === lang);                         // submitted in this language: export gives the copies that went out
   const why = sent ? null : !b ? t("Make the PDFs to export them.") : counts.unsupported > 0 ? t("Every sentence needs evidence before export.") : null;   // why export waits, said beside it
-  const exportBtn = h("button", { class: "btn" + (b ? " primary" : ""), disabled: why || null,   // export needs the PDFs, and evidence everywhere; the main key once they are there
+  const emptyCover = UI.doc === "cover" && (!j || !(coverModel() || {}).state || (coverModel() || {}).state !== "drafted");   // the cover letter's tab with no letter yet: its own key leads there
+  const exportBtn = h("button", { class: "btn" + (b && !emptyCover ? " primary" : ""), disabled: why || null,   // export needs the PDFs, and evidence everywhere; the main key once they are there
     title: why, onclick: () => exportPdfs() }, icon("desktop"), t("Export to Desktop"));
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
   const frozen = !!(j && j.locked);                                                  // a submitted application is not made again
@@ -585,17 +588,18 @@ function viewDocuments(host) {                                                  
   const blindSwitch = !ed ? null : h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: asked === null ? !!(b && b.blind) : asked,   // the pages as they are, or as asked
     disabled: building || !!S.engine || !!(j && j.locked) || null, onchange: (e) => makeBlind(e.target.checked) }), h("span", { class: "track" }), t("Blind edition"));   // a submitted edition stays as it went
   // a document the person made: their own file stands for the typeset resume, or the resume they wrote prints as written
-  const ownChip = b && (b.notes || []).includes("own_file") ? h("span", { class: "chip", text: t("Your own file") })
-    : ed && (ed.own || []).includes(lang) ? h("span", { class: "chip", text: t("As you wrote it") }) : null;
-  const lockBtn = !j ? null : j.locked ? h("span", { class: "chip ok", text: t("Submitted and locked") }) :  // the general edition is never submitted
+  // a state, not a key: words with their sign, never a box the height of the keys beside them
+  const ownChip = b && (b.notes || []).includes("own_file") ? h("span", { class: "docstate" }, icon("file", 14), h("span", { text: t("Your own file") }))
+    : ed && (ed.own || []).includes(lang) ? h("span", { class: "docstate" }, icon("edit", 14), h("span", { text: t("As you wrote it") })) : null;
+  const lockBtn = !j ? null : j.locked ? h("span", { class: "docstate ok" }, icon("lock", 14), h("span", { text: t("Submitted and locked") })) :  // the general edition is never submitted
     h("button", { class: "btn lockkey", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id), title: t("Lock when submitted"), "aria-label": t("Lock when submitted") },
       icon("lock"), h("span", { class: "w", text: t("Lock when submitted") }));  // the rule of the export; on a phone its sign alone, beside the other two
   fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(", ") || j.id }) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
       named() ? h("button", { class: "btn icon small quiet danger", type: "button", "data-key": "edition-remove", title: t("Remove this edition"), "aria-label": t("Remove the edition {name}", { name: named().name }),   // a named edition: off the list, into the Trash
-        onclick: () => removeAct("/api/v1/jobs/remove", { job: named().id }, t("Removed the edition {name}. It waits in the trash.", { name: named().name })) }, icon("close")) : null,
-      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, writeKey(), makeBtn, exportBtn, lockBtn,   // the page's actions beside its title, as one group
+        onclick: () => removeAct("/api/v1/jobs/remove", { job: named().id }, t("Removed the edition {name}. It waits in the trash.", { name: named().name })) }, icon("trash")) : null,
+      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, writeKey(), makeBtn, h("span", { class: "expgrp" }, exportBtn, lockBtn),   // Export and its lock keep one row together   // the page's actions beside its title, as one group
         why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null)),   // why export waits, right under it
     h("div", { class: "doctools" }, docTabs, modes, evsum, h("span", { class: "grow" }),   // what is shown; the inspector's key at the row's end where it is a drawer
       h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
@@ -665,7 +669,9 @@ function docBody(m, j) {                                                        
     if (c.state !== "drafted") return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("No cover letter yet") }),
       h("p", { text: t("The agent writes it from this job's posting and your evidence, and every sentence names the fact it rests on.") }),
       sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
-      S.agent.state !== "ready" ? band("agent_unavailable") : h("button", { class: "btn primary", onclick: () => tailorJob(j.id), text: t("Tailor this job") })));
+      S.agent.state !== "ready" ? h("div", { class: "band info" }, h("p", { text: t("Writing it needs the agent: turn it on to have it written.") }),   // nothing failed: it was never asked
+        h("button", { class: "btn small", onclick: () => openAgentMenu(), text: t("Turn on the agent") }))
+        : h("button", { class: "btn primary", onclick: () => tailorJob(j.id), text: t("Tailor this job") })));
     drawCover(c, m, body); return body;                                             // the letter
   }
   const d = deckModel();                                                            // the deck as it will print
@@ -794,6 +800,7 @@ function editInPlace(sid, tries = 12) {                                         
   el.focus();                                                                       // the keyboard goes here
   const range = document.createRange(); range.selectNodeContents(el);               // every word of it
   const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);    // selected, ready to be typed over
+  toast(t("Typing over the sentence: Enter or a click elsewhere saves, Esc puts it back."));   // the keys of a field with no keys of its own, said once
   const finish = async (save) => {                                                  // Enter or leaving the sentence saves, Esc puts it back
     if (UI.inplace !== sid) return;                                                 // already finished
     UI.inplace = null;                                                              // the canvas may be redrawn again

@@ -31,7 +31,7 @@ function inspEvidence() {                                                       
   const coverDoc = UI.doc === "cover";                                              // the cover letter has sentences and evidence of its own
   const m = coverDoc ? coverModel() : resumeModel();                                // the document in view (the deck prints the resume's sentences)
   if (coverDoc && !jobId()) return [h("div", { class: "ins-sec" }, h("h3", { text: t("A cover letter is written for one job") }))];   // the general edition has none
-  if (coverDoc && m && m.state === "none") return [h("div", { class: "ins-sec" }, h("h3", { text: t("No cover letter yet") }),   // nothing to count yet
+  if (coverDoc && m && m.state === "none") return [h("div", { class: "ins-sec" }, h("h3", { text: t("Evidence") }),   // nothing to count yet (the page beside says there is no letter)
     h("p", { class: "hint", text: t("Its sentences and the evidence of each show here once it is written.") }))];
   const counts = (m && m.counts) || {};                                             // its totals
   const rec = UI.sel ? sentenceOf(UI.sel) : null;                                   // the selected sentence
@@ -40,13 +40,13 @@ function inspEvidence() {                                                       
   const src = m && !coverDoc ? sourcesOf(m) : [];                                   // the document's sources (the resume's files; a letter cites facts sentence by sentence)
   const sources = src.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Sources of this document") }),   // what it was retrieved from
     // the files, each with a file sign (the numbers after the sentences count the facts they rest on, not these files)
-    h("ol", { class: "srclist" }, src.map((x) => h("li", {}, h("span", { class: "srcn", "aria-hidden": "true" }, icon("file", 13)),
+    h("ol", { class: "srclist" }, src.map((x) => h("li", {}, h("span", { class: "srcn", "aria-hidden": "true" }, icon(x.typed ? "edit" : "file", 13)),
       h("span", { class: "nm", text: x.file }), h("span", { class: "hint", text: tn(x.n, "{n} sentence", "{n} sentences") }))))) : null;
   if (!rec) return [sources, h("div", { class: "ins-sec" }, h("h3", { text: t("Click a sentence to see its evidence") })),
     m && m.draft && m.draft.counts && m.draft.at ? h("div", { class: "ins-sec" }, h("p", { class: "hint", text: t("Written by the agent on {at}: {n} texts, {r} rewritten after a check stopped them, {d} dropped.", { at: m.draft.at, n: m.draft.counts.written || 0, r: m.draft.counts.rewritten || 0, d: m.draft.counts.dropped || 0 }) }),
       agentOn() && edition() ? h("div", {}, h("button", { class: "btn small", onclick: () => writeResume(edition().id), text: t("Write it again") })) : null) : null,
-    m && m.counts && m.counts.sentences ? segBar([{ n: m.counts.sentences - (m.counts.unsupported || 0), words: t("With evidence"), color: "var(--green)" },   // the document's sentences by their evidence
-      { n: m.counts.unsupported || 0, words: t("Without evidence"), color: "var(--red)" }], { label: t("Sentences"), id: "ev", compact: true }) : null,
+    m && m.counts && m.counts.sentences ? segBar([{ n: m.counts.sentences - (m.counts.unsupported || 0), words: t("With evidence"), color: "var(--violet-bar)" },   // the document's sentences by their evidence, in the chain's own colours (Make)
+      { n: m.counts.unsupported || 0, words: t("Without evidence"), color: "var(--red-bar)" }], { label: t("Sentences"), id: "ev", compact: true }) : null,
     m && m.counts ? h("dl", { class: "kv" }, h("dt", { text: t("Sentences") }), h("dd", { text: String(counts.sentences || 0) }),
       counts.edited !== undefined ? [h("dt", { text: t("Edited by you") }), h("dd", { text: String(counts.edited) })] : null,   // the resume counts these; a letter does not
       counts.locked !== undefined ? [h("dt", { text: t("Locked") }), h("dd", { text: String(counts.locked) })] : null,
@@ -62,7 +62,7 @@ function inspEvidence() {                                                       
     h("div", { class: "ins-sec" }, h("div", { class: "ev-state" }, pill(st[0], t(st[1])), rec.locked ? h("span", { class: "chip" }, icon("lock", 12), t("Locked")) : null,
       rec.drafted ? h("span", { class: "chip ai", text: t("Written by the agent") }) : rec.kind ? h("span", { class: "chip", text: t(KIND[rec.kind] || "Other") }) : null),
       UI.editing ? editor : h("p", { class: "ev-sentence" }, marks(rec.text, "hl")),
-      (rec.issues || []).length ? h("ul", { class: "band issues" }, rec.issues.map((i) => h("li", { text: t(ISSUE[i.code] || ISSUE.other, { w: i.words, said: i.said || "" }) }))) : null),
+      (rec.issues || []).length ? h("ul", { class: "band issues" }, rec.issues.map((i) => { const why = t(ISSUE[i.code] || ISSUE.other, { w: i.words, said: i.said || "" }); return h("li", { text: why.charAt(0).toUpperCase() + why.slice(1) }); })) : null),   // a list item starts as a sentence does
     cover || UI.editing ? null : h("div", { class: "ev-actions" },
       h("button", { class: "btn small", disabled: rec.locked || null, onclick: () => { UI.editing = true; render(); const f = document.querySelector('[data-key="sentence-edit"]'); if (f) f.focus(); }, text: t("Edit") }),
       h("button", { class: "btn small", disabled: rec.locked || busy || null, onclick: () => regenerate(UI.sel), text: busy ? t("Writing…") : t("Regenerate from the evidence") }),
@@ -76,7 +76,7 @@ function inspEvidence() {                                                       
       (rec.evidence || []).length ? h("div", { class: "ev-list" }, rec.evidence.map((e) => e.where === "details" ? h("div", { class: "note", text: t("You wrote this in Your details.") })
         : h("div", { class: "note ev-note" }, m && evidenceIndex(m).has(evKey(e)) ? h("span", { class: "evn", text: String(evidenceIndex(m).get(evKey(e))) }) : null,   // the number the canvas shows
           h("q", {}, evidenceQuote(e.quote, rec.text)),
-          h("span", { class: "from", text: [e.where && e.where !== "profile" ? e.where : "", e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(", ") }))))
+          h("span", { class: "from", text: [e.where && e.where !== "profile" ? bars(e.where) : "", e.file ? t("From {file}", { file: e.file }) : ""].filter(Boolean).join(", ") }))))
         : h("p", { class: "hint", text: t("No fact backs this sentence. Edit it to say what your evidence says, regenerate it, or add the fact to your profile.") })),
   ];
 }
@@ -84,20 +84,21 @@ function inspEvidence() {                                                       
 // documents keep are never shown as raw characters
 function sentenceEditor(text) {
   const view = h("p", { class: "md-preview", "aria-live": "polite" }, marks(text, "hl"));   // drawn as the page draws it
-  const box = h("textarea", { name: "s", "data-key": "sentence-edit", rows: 4, "aria-label": t("New words"), oninput: (e) => view.replaceChildren(...marks(e.target.value, "hl")) }, text);
-  const mark = h("button", { class: "btn sm quiet", type: "button", title: t("Highlight the chosen words"), onclick: () => {
+  const box = h("textarea", { name: "s", "data-key": "sentence-edit", rows: 4, "aria-label": t("Your wording"), oninput: (e) => view.replaceChildren(...marks(e.target.value, "hl")) }, text);
+  const mark = h("button", { class: "btn sm", type: "button", title: t("Highlight the chosen words"), onclick: () => {   // a key with its rim: beside the field's name it read as a second name
     const a = box.selectionStart, b = box.selectionEnd;                             // the chosen words
     if (a === b) { toast(t("Choose the words to highlight first.")); return; }
     box.value = box.value.slice(0, a) + "==" + box.value.slice(a, b) + "==" + box.value.slice(b);
     box.dispatchEvent(new Event("input")); box.focus();
   } }, t("Highlight"));
-  return [h("div", { class: "field" }, h("span", { class: "rich-head" }, h("span", { text: t("New words") }), mark), box),
+  return [h("div", { class: "field" }, h("span", { class: "rich-head" }, h("span", { text: t("Your wording") }), mark), box),
     h("span", { class: "md-label", text: t("How it reads") }), view,
     h("p", { class: "hint", text: t("A number, tool or name that the evidence does not have stops the export.") })];
 }
+const bars = (s) => String(s || "").replace(/\s+\|\s+/g, " · ");                 // a unit's fields joined by bars (the form the model reads) shown as the profile shows them, with middle dots
 function evidenceQuote(quote, sentence) {                                           // the quote with the sentence's own words on the highlighter
   const words = new Set(unmarked(sentence).split(/[\s,.;:()·]+/).filter((w) => w.length >= 2));  // the sentence's words
-  return unmarked(quote).split(/(\s+)/).map((w) => {                               // each word of the quote, its marks dropped
+  return bars(unmarked(quote)).split(/(\s+)/).map((w) => {                         // each word of the quote, its marks dropped
     const bare = w.replace(/[,.;:()·]+$/g, "");                                     // without its punctuation
     return words.has(bare) || [...words].some((x) => x.length >= 3 && bare.startsWith(x.slice(0, -1))) ? h("mark", { text: w }) : document.createTextNode(w);  // shared words marked
   });
@@ -146,7 +147,7 @@ function inspStyle() {                                                          
   const blind = h("div", { class: "ins-sec" }, h("h3", { text: t("Blind edition") }),   // what a blind edition covers with bars
     h("dl", { class: "kv" }, h("dt", { text: t("Table") }), h("dd", { text: bl.own ? t("Your own") : t("Offerowl's own, which covers nothing") }),
       h("dt", { text: t("Covered") }), h("dd", { text: tn(bc.mask || 0, "{n} pattern", "{n} patterns") }),   // names, contacts and figures under bars
-      h("dt", { text: t("Covered whole") }), h("dd", { text: tn(bc.mask_whole || 0, "{n} pattern", "{n} patterns") }),   // values under one bar with their spaces
+      h("dt", { text: t("Hidden whole") }), h("dd", { text: tn(bc.mask_whole || 0, "{n} pattern", "{n} patterns") }),   // values under one bar with their spaces
       h("dt", { text: t("Never shown") }), h("dd", { text: tn(bc.leak || 0, "{n} word", "{n} words") })),   // words the export refuses to let through, matched as written
     h("button", { class: "btn small", onclick: () => $("blindpick").click() }, icon("upload"), t("Use your own table")),   // a JSON file of patterns
     bl.own ? h("button", { class: "btn small", onclick: () => act("/api/v1/blind", { table: null }, t("Offerowl's own table is in use again.")), text: t("Use Offerowl's own") }) : null,   // back to the shipped one
@@ -171,7 +172,7 @@ function inspTheme() {                                                          
     choice("form", set.form || "detailed", [["detailed", "Detailed"], ["compact", "One column"], ["table", "Tables"]]),
     h("p", { class: "hint", text: t({ detailed: "A career description with an overview, for readers who look closely.", compact: "One column with no table or figure: short, and read well by a job site's program.", table: "Tables like a standard Korean application form, then the work in detail." }[set.form || "detailed"]) })),
     h("div", { class: "ins-sec" }, h("h3", { text: t("Look of the deck") }),
-      choice("deck_style", set.deck_style || "classic", [["classic", "Classic"], ["clean", "Light"]]),
+      choice("deck_style", set.deck_style || "classic", [["classic", "Classic"], ["clean", "Clean"]]),   // not "Light": that is this app's own theme, a menu away
       h("p", { class: "hint", text: t("Make the PDFs again to see a new form or look in the typeset pages.") })),
     h("div", { class: "ins-sec" }, h("h3", { text: t("Colour of the resume and the deck") }),
     h("div", { class: "swatches" }, packs.map(([k, w, c]) => h("button", { class: "swatch", "aria-pressed": UI.theme === k ? "true" : "false", onclick: () => setDoc("theme", k, "offerowl-doctheme") },
@@ -186,12 +187,17 @@ function inspHistory() {                                                        
   const steps = (UI.docs[key] || {}).steps;                                         // newest first
   if (!steps) return [h("p", { class: "hint", text: t("Reading the history…") })];  // loading
   if (!steps.length) return [h("p", { class: "hint", text: t("Nothing changed yet. Every change you make is kept here, and can be taken back.") })];
-  return [h("p", { class: "hint", text: t("Click a change to undo it and everything after it.") }),
-    h("div", { class: "hist" }, steps.map((s, i) => h("button", { onclick: async () => {   // asked first on the panel's own sheet: there is no redo
-      if (await askFirst({ title: tn(i + 1, "Undo {n} change?", "Undo {n} changes?"), ok: t("Undo"),
-        text: i ? t("Everything from \"{what}\" to the newest change is taken back.", { what: undoLabel(s.label) }) : t("\"{what}\" is taken back.", { what: undoLabel(s.label) }) }))
-        act("/api/v1/history/undo", { steps: i + 1 }, t("Undone.")); } },
-      h("span", { text: undoLabel(s.label) }), h("time", { text: s.t ? ago(s.t) : "" }))))];
+  // the same change made again and again in a row (a card moved, then moved on) is one line with its count; undoing it takes
+  // back all of them. The list is the whole workspace's, as undo is one for the whole workspace
+  const rows = [];
+  steps.forEach((s, i) => { const w = undoLabel(s.label), last = rows[rows.length - 1];
+    if (last && last.w === w) { last.n += 1; last.to = i; } else rows.push({ w, n: 1, to: i, t: s.t }); });
+  return [h("p", { class: "hint", text: t("Every change in Offerowl, newest first. Click one to undo it and everything after it.") }),
+    h("div", { class: "hist" }, rows.map((r) => h("button", { onclick: async () => {   // asked first on the panel's own sheet: there is no redo
+      if (await askFirst({ title: tn(r.to + 1, "Undo {n} change?", "Undo {n} changes?"), ok: t("Undo"),
+        text: r.to ? t("Everything from \"{what}\" to the newest change is taken back.", { what: r.w }) : t("\"{what}\" is taken back.", { what: r.w }) }))
+        act("/api/v1/history/undo", { steps: r.to + 1 }, t("Undone.")); } },
+      h("span", { text: r.n > 1 ? `${r.w} ×${r.n}` : r.w }), h("time", { text: r.t ? ago(r.t) : "" }))))];
 }
 function undoLabel(l) {                                                             // an undo step in words
   const x = l || {}, what = x.title || x.company || "";                             // the name it carries; a thing deleted for good leaves none
