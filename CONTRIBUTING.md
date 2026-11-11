@@ -91,6 +91,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | The interview kit | `python3 -m unittest discover -s tests/interview` | seconds |
 | The panel or the API | `python3 -m unittest discover -s tests/app` (the Playwright tests skip without it) | seconds |
 | How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` (Chromium; `--engine firefox`, or `--engine webkit=ws://HOST:PORT/` for a Playwright server, such as one in a container; `--only STATE,...` for a few states) | minutes |
+| How the panel looks in Safari itself | Actions, `look`, **Run workflow** (a macOS runner: `.github/look/safari.py` measures the views that slide under the top bar with the walk's audit and keeps Safari's pictures as the run's artifact) | minutes |
 | Where the keyboard and the page stay when the panel redraws | `python3 -m unittest tests/app/test_panel_keys.py` (headless Chromium through Playwright) | seconds |
 | The renderer, or how a PDF is read | `python3 -m unittest discover -s tests/render` | seconds |
 | The Word and PowerPoint files the export writes, the portfolio kept on the Desktop | `python3 -m unittest tests/render/test_office.py tests/app/test_delivery.py` | seconds |

@@ -11,7 +11,7 @@ import unittest  # the test framework
 
 from pkg_support import ROOT, WORKFLOWS, need_yaml, run, tool, yaml
 
-NAMES = ("ci", "desktop", "release", "chart-e2e")
+NAMES = ("ci", "desktop", "release", "chart-e2e", "look")
 
 
 def load(name: str) -> dict:
@@ -44,7 +44,7 @@ class WorkflowFilesTest(unittest.TestCase):
     def setUp(self):
         need_yaml(self)
 
-    def test_all_four_workflows_exist_and_parse(self):
+    def test_every_workflow_exists_and_parses(self):
         for name in NAMES:
             doc = load(name)
             self.assertIn("jobs", doc, name)
@@ -277,6 +277,28 @@ class CiTest(unittest.TestCase):
         self.assertTrue((ROOT / "tests" / "packaging" / "image_smoke.sh").is_file())
         self.assertIn("tests/packaging/offline_e2e.sh offerowl-app:ci", (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))  # and with no network at all
         self.assertTrue((ROOT / "tests" / "packaging" / "offline_e2e.sh").is_file())
+
+
+class LookTest(unittest.TestCase):
+    """The look at the panel in Safari: by hand or from its own branch only, on a macOS runner, its pictures kept."""
+
+    def setUp(self):
+        need_yaml(self)
+        self.doc = load("look")
+
+    def test_it_is_started_by_hand_or_by_its_own_branch_never_by_main_or_a_tag(self):
+        on = self.doc["on"]
+        self.assertIn("workflow_dispatch", on)
+        self.assertEqual(on.get("push"), {"branches": ["look-safari"]})
+
+    def test_it_drives_safari_on_macos_and_keeps_what_it_saw(self):
+        job = self.doc["jobs"]["safari"]
+        self.assertTrue(job["runs-on"].startswith("macos"))
+        text = " ".join(scripts(self.doc))
+        self.assertIn("safaridriver --enable", text)
+        self.assertIn("python .github/look/safari.py look-safari", text)
+        self.assertTrue(any(s.get("uses", "").startswith("actions/upload-artifact@") for s in steps(job)))
+        self.assertTrue((ROOT / ".github" / "look" / "safari.py").is_file())
 
 
 class ActionlintTest(unittest.TestCase):

@@ -6,6 +6,11 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+### Added
+
+- A look at the panel in Safari itself, by hand (`.github/workflows/look.yml`, `.github/look/safari.py`): on a macOS runner,
+  the views that slide under the top bar, measured with the walk's audit and kept as Safari draws them.
+
 ## [0.5.4] - 2026-11-11
 
 The release of everything below. 0.5.2 was not released on its own, and 0.5.3 was tagged but never released: its build
