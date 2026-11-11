@@ -18,11 +18,12 @@ claude mcp add offerowl -- "$PWD/offerowl" mcp
 ```
 
 With the Python package, `offerowl` is on PATH: `claude mcp add offerowl -- offerowl mcp`. On Windows the
-command is `python C:\path\to\offerowl mcp`. Add `--scope user` to have it in every project.
+command is `python C:\path\to\offerowl mcp`. `claude mcp add --scope user offerowl -- ...` has it in every project; the
+option goes before `--`.
 
 | Option | What it does |
 |:---|:---|
-| `--url http://127.0.0.1:N` | The panel's address (default port 8797, or `OFFEROWL_PANEL_PORT`, or the whole address in `OFFEROWL_MCP_URL`). Only 127.0.0.1 and localhost are accepted |
+| `--url http://127.0.0.1:N` | The panel's address. Without it: `OFFEROWL_MCP_URL`, else 127.0.0.1 on `OFFEROWL_PANEL_PORT`, else port 8797. Only 127.0.0.1 and localhost are accepted |
 | `--read-only` | Offer only the tools that read: nothing is written or started |
 
 For example, a panel on port 9000 that the agent may only read:

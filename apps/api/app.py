@@ -830,7 +830,7 @@ class Api:
         if job and not self.facts.profile().get("roles"):  # nothing to tailor yet
             raise ValueError("no_files")
         theme = req.get("theme") if req.get("theme") in THEMES else "navy"  # the colour the person picked on the canvas
-        pages = max(1, min(6, int(req.get("max_pages") or 3))) if str(req.get("max_pages") or "3").isdigit() else 3  # the page limit, bounded
+        pages = max(1, min(7, int(req.get("max_pages") or 3))) if str(req.get("max_pages") or "3").isdigit() else 3  # the page limit, 1 to 7 as /jobs/build takes it (routes.pages_of) and the panel offers
         if not again and not job and not mids and not paths and not (with_job and self.facts.profile().get("roles")):  # nothing to read, and no career kept to tailor
             raise ValueError("no_files")
         files, skipped = AP.collect(paths)  # what the paths hold (walked once: the run reads this list)

@@ -86,9 +86,11 @@ def main(argv=None) -> int:
             for theme in ("light", "dark"):  # the README's Make: the band following the files, the steps lighting up
                 look(page, theme, *VIEW)
                 page.screenshot(path=str(a.out / f"01_make_run_en_{theme}_{VIEW[0]}x{VIEW[1]}.png"))
-            if a.guide:  # the run in progress, at the guide's size
+            if a.guide:  # the run in progress, at the guide's width and as tall as its columns: the run's card stands under the agent's
+                look(page, "light", *RUN)  # laid out at that width
+                tall = page.evaluate("() => Math.ceil(Math.max(...[...document.querySelectorAll('#canvas .flow-col .card')].map((e) => e.getBoundingClientRect().bottom + window.scrollY)) + 24)")
                 for theme in ("light", "dark"):
-                    look(page, theme, *RUN)
+                    look(page, theme, RUN[0], max(RUN[1], tall))  # the head, the band, the notes and every card of the run in one picture
                     page.screenshot(path=str(a.guide / f"guide-make-run-{theme}.png"))
             if not page.evaluate("(S.tasks.autopilot.steps || []).some((s) => s.id === 'typeset' && s.state === 'running')"):  # the four pictures one moment
                 raise SystemExit("the PDFs were made before the run's pictures were taken: run it again")

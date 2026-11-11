@@ -150,8 +150,9 @@ networkPolicy:
   allowFrom: []
 
 # More environment variables for the container, in Kubernetes' own form. The settings in docs/USAGE.md work here, for
-# example OFFEROWL_LLM_REASONING. Refused: the ones the chart sets (the port, the data folder, the AI backend and its
-# key, the time zone, the allowed hosts).
+# example OFFEROWL_LLM_REASONING. Refused: the ones the chart or the image sets (the port, the data folder, the AI backend
+# and its key, the language, the time zone, the allowed hosts, HOME, and OFFEROWL_DESKTOP, which the image points at
+# /data/export).
 extraEnv: []
 #   - name: OFFEROWL_LLM_REASONING
 #     value: "none"

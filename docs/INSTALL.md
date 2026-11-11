@@ -5,7 +5,7 @@ Four ways to run the same panel. Paste the block for yours; the panel opens in y
 | Way | For | Needs |
 |:---|:---|:---|
 | [The desktop app](#1-the-desktop-app) | most people | the file for your system; Edge or Chrome to print the PDFs |
-| [A container](#2-a-container-docker-compose) | one PC or a home server, nothing else installed | Docker 24 or newer with Compose |
+| [A container](#2-a-container-docker-compose) | one PC or a home server | Docker 24 or newer with Compose, and git |
 | [A Helm chart](#3-a-kubernetes-cluster-helm) | a Kubernetes cluster | Kubernetes 1.25 or newer, Helm 3.8 or newer |
 | [A Python package](#4-the-python-package) | the command line and scripts | Python 3.10 or newer |
 
@@ -24,7 +24,7 @@ If something is missing, `offerowl doctor` says what and how to fix it ([5](#5-t
 | System | Windows 10 or 11 (64-bit); macOS 13 or newer, Apple silicon or Intel; Linux on x86-64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12). The Docker image is built for x86-64 and ARM |
 | Memory | 8 GB; typesetting uses up to 4 GB while it runs |
 | Disk | about 200 MB for the app; 4 GB with Docker, whose typesetting image is about 1.5 GB |
-| Network | to download, to install the typesetting libraries once (the package), and to reach a model server that is not on your PC. Making documents works offline |
+| Network | to download; to install the typesetting libraries once (the package); for Claude Code and Codex, a model server that is not on your PC, and a posting's link. Making documents works offline ([closed networks](OFFLINE.md)) |
 
 **Typesetting.** The app prints with the Edge, Chrome or Chromium already on your PC. The container and the chart carry their
 own LibreOffice and Chromium. The package uses Docker where it is installed, and the browser otherwise and on Windows (then
@@ -80,14 +80,16 @@ sha256sum -c --ignore-missing SHA256SUMS
 gh attestation verify Offerowl-linux-x64 --repo kanggu12/offerowl
 ```
 
-On Windows, compare `Get-FileHash Offerowl.exe` with its line. The files are built and checked on Windows Server 2025,
-macOS 26 (Apple silicon), macOS 15 (Intel) and Ubuntu 22.04.
+On Windows, compare `Get-FileHash Offerowl.exe` with its line. The files are built and checked on Windows, on macOS (Apple
+silicon and Intel) and on Linux. The image has no line in `SHA256SUMS`; GitHub's record of where it was built is checked by
+name: `gh attestation verify oci://ghcr.io/kanggu12/offerowl-app:0.5.2 --repo kanggu12/offerowl`.
 
 **Options.** `--no-browser`, `--no-tray` (no notification area), `--port N`, and `--check` (a throwaway copy with a stand-in
 agent reads one file, makes the example's documents, and stops). [APP.md](APP.md) describes the panel.
 
 **Your files** are in the data folder: `%LOCALAPPDATA%\Offerowl` on Windows, `~/Library/Application Support/Offerowl` on
-macOS, `~/.local/share/offerowl` on Linux. `OFFEROWL_DATA_DIR` names another folder.
+macOS, `~/.local/share/offerowl` on Linux (`$XDG_DATA_HOME/offerowl` when that is set). `OFFEROWL_DATA_DIR` names another
+folder.
 
 **Update.** Quit the app and run the block again. The data folder stays.
 
@@ -103,12 +105,13 @@ docker compose -f deploy/docker/compose.yaml up -d --build
 ```
 
 The panel, the engine, the interview view and the typesetting tools run in one container, with a volume for your files. The
-first build takes several minutes; later starts take seconds. On Windows the last line is `python offerowl open`.
+first build takes several minutes; later starts take seconds. `./offerowl open` needs Python 3.10 or newer (on Windows,
+`python offerowl open`); without it, open http://127.0.0.1:8797.
 
 A published image instead of a build (the version is on the Releases page):
 
 ```bash
-OFFEROWL_APP_IMAGE=ghcr.io/kanggu12/offerowl-app OFFEROWL_APP_TAG=0.5.1 docker compose -f deploy/docker/compose.yaml up -d
+OFFEROWL_APP_IMAGE=ghcr.io/kanggu12/offerowl-app OFFEROWL_APP_TAG=0.5.2 docker compose -f deploy/docker/compose.yaml up -d
 ```
 
 Settings come from your shell or from a `.env` file next to `deploy/docker/compose.yaml`:
@@ -116,40 +119,48 @@ Settings come from your shell or from a `.env` file next to `deploy/docker/compo
 | Setting | Meaning | Default |
 |:---|:---|:---|
 | `OFFEROWL_PANEL_PORT` | the panel's port, the same number on your PC and in the container; the interview kit is on it too, at `/kit/<job>/` | 8797 |
-| `OFFEROWL_LLM`, `OFFEROWL_LLM_URL`, `OFFEROWL_LLM_MODEL`, `OFFEROWL_LLM_KEY` | the AI backend: `none`, or `openai-compat` with a model server ([USAGE.md](USAGE.md#settings)). A server on your PC is `http://host.docker.internal:11434` from the container | `none` |
-| `OFFEROWL_LANG` | `ko` or `en`, for the log messages | the locale |
-| `OFFEROWL_DATA` | a Docker volume name, or the absolute path of a folder | `offerowl-data` |
+| `OFFEROWL_LLM`, `OFFEROWL_LLM_URL`, `OFFEROWL_LLM_MODEL`, `OFFEROWL_LLM_KEY`, `OFFEROWL_LLM_REASONING` | the AI backend: `none`, or `openai-compat` with a model server ([USAGE.md](USAGE.md#settings)). A server on your PC is `http://host.docker.internal:11434` from the container | `none` |
+| `OFFEROWL_LANG` | `ko` or `en`, for the log messages | `en` |
+| `OFFEROWL_DATA` | the absolute path of a folder for your files, in place of the volume | the volume `offerowl-app_offerowl-data` |
 | `OFFEROWL_UID`, `OFFEROWL_GID` | the user the container runs as; with a folder in `OFFEROWL_DATA`, `$(id -u)` and `$(id -g)` | 10001 |
 | `OFFEROWL_CPUS`, `OFFEROWL_MEM` | the container's caps (Docker refuses a CPU cap above the CPUs it has) | 4, `4g` |
 | `OFFEROWL_APP_IMAGE`, `OFFEROWL_APP_TAG` | the image to run | `offerowl-app`, `local` |
 | `TZ` | the time zone of dates and logs | UTC |
 
-The port opens on your PC's loopback only, because the panel has no login and holds your documents. The container runs as a
-user that is not root, with a read-only root filesystem and no added privileges. The doctor and every command of
-[USAGE.md](USAGE.md) run inside it: `docker compose -f deploy/docker/compose.yaml exec app offerowl-doctor`.
+The container gets only the settings in this table. The port opens on your PC's loopback only, because the panel has no
+login and holds your documents. The container runs as a user that is not root, with a read-only root filesystem and no
+added privileges. The doctor and every command of [USAGE.md](USAGE.md) run inside it:
+`docker compose -f deploy/docker/compose.yaml exec app offerowl-doctor`.
+
+From another PC, forward the port over SSH with the same number on both sides: `ssh -L 8797:127.0.0.1:8797 <server>`, then
+open http://127.0.0.1:8797 there.
+
+**Your documents.** A container has no Desktop: **Export to Desktop** writes to `export/` in the data folder (`/data/export`).
+With a folder in `OFFEROWL_DATA` they are there; with the volume, this copies them out:
+`docker compose -f deploy/docker/compose.yaml cp app:/data/export .`
 
 **Update.** `git pull`, then the `up -d --build` line again; with a published image, the new `OFFEROWL_APP_TAG` and `up -d`.
 The volume stays.
 
-**Uninstall.** `docker compose -f deploy/docker/compose.yaml down` keeps your files; `--volumes` deletes them for good.
-`docker image rm offerowl-app:local` removes the image.
+**Uninstall.** `docker compose -f deploy/docker/compose.yaml down` keeps your files; `--volumes` deletes the volume for good
+(a folder in `OFFEROWL_DATA` stays). `docker image rm offerowl-app:local`, or the published image's name, removes the image.
 
 ## 3. A Kubernetes cluster (Helm)
 
 ```bash
-helm install offerowl oci://ghcr.io/kanggu12/charts/offerowl --version 0.5.1 --namespace offerowl --create-namespace
+helm install offerowl oci://ghcr.io/kanggu12/charts/offerowl --version 0.5.2 --namespace offerowl --create-namespace
 kubectl --namespace offerowl port-forward svc/offerowl 8797:8797
 ```
 
 Then `offerowl open`, or the address Helm's notes print. One pod with a claim for your files (5Gi by default); it needs a
-default storage class or a claim you name. The chart exposes nothing: the panel has no login, so it is reached by a
-port-forward with the same port on both sides. `helm test offerowl --namespace offerowl` asks its health check.
+default storage class or a claim you name. The chart exposes nothing; the panel is reached by a port-forward with the same
+port on both sides. `helm test offerowl --namespace offerowl` asks its health check.
 
 From a checkout, with an image you built and pushed where the cluster can pull it:
 
 ```bash
-docker build -f deploy/docker/Dockerfile -t registry.example.com/offerowl-app:0.5.1 .
-docker push registry.example.com/offerowl-app:0.5.1
+docker build -f deploy/docker/Dockerfile -t registry.example.com/offerowl-app:0.5.2 .
+docker push registry.example.com/offerowl-app:0.5.2
 helm install offerowl deploy/helm/offerowl --namespace offerowl --create-namespace --set image.repository=registry.example.com/offerowl-app
 ```
 
@@ -169,12 +180,19 @@ resources:
     memory: 6Gi
 ```
 
+Make the key's Secret first: `kubectl create namespace offerowl`, then
+`kubectl --namespace offerowl create secret generic offerowl-model-key --from-literal=key=<the key>`.
+
 - **The pod** runs as user 10001 with a read-only root filesystem, no capability and the runtime's seccomp profile, so the
   `restricted` Pod Security level accepts it. A NetworkPolicy lets no pod connect to the panel.
 - **The AI** is written into the panel's settings at every start: change it with `helm upgrade`, not in the panel. A model
   server's key is read from the Secret you name and stored nowhere else.
-- **An Ingress** (`ingress.enabled`) is off. The panel has no login of its own, so put one in front of it (basic-auth or
-  OAuth annotations, or an authenticating proxy) and use TLS. The chart passes the Ingress hosts as `OFFEROWL_ALLOWED_HOSTS`.
+- **An Ingress** (`ingress.enabled`) is off. With it on, the chart passes the Ingress hosts as `OFFEROWL_ALLOWED_HOSTS`, and
+  the Ingress controller's pods reach the panel once `networkPolicy.allowFrom` lists them (values.yaml has the form). The panel
+  has no login of its own: the Ingress takes your controller's basic-auth or OAuth annotations (`ingress.annotations`) and TLS
+  (`ingress.tls`).
+- **Your documents** go to `export/` on the claim (`/data/export`) when you choose **Export to Desktop**; this copies them
+  out: `kubectl --namespace offerowl exec deploy/offerowl -- tar -C /data -cf - export | tar -xf -`
 
 **Update.** `helm upgrade offerowl oci://ghcr.io/kanggu12/charts/offerowl --version <new> --namespace offerowl`. The claim
 stays.
@@ -185,7 +203,7 @@ stays.
 ## 4. The Python package
 
 ```bash
-pipx install https://github.com/kanggu12/offerowl/releases/download/v0.5.1/offerowl-0.5.1-py3-none-any.whl
+pipx install https://github.com/kanggu12/offerowl/releases/download/v0.5.2/offerowl-0.5.2-py3-none-any.whl
 offerowl panel --open
 ```
 
@@ -198,8 +216,9 @@ python3 -m venv ~/offerowl-venv && ~/offerowl-venv/bin/pip install .
 ```
 
 (On Windows the command is `offerowl-venv\Scripts\offerowl.exe`.) Extras: `pipx inject offerowl pystray pillow` for the
-`offerowl-app` icon by the clock, `pypdfium2 pillow` to read PDFs with no poppler, `playwright` for the interview page checks. The
-package carries the engine as data; `OFFEROWL_ENGINE_ROOT=<folder>` uses the engine in a checkout instead.
+`offerowl-app` icon by the clock, `pypdfium2 pillow` to read PDFs with no poppler; for the interview page checks,
+`pipx inject --include-apps offerowl playwright`, then `playwright install chromium` (it downloads Chromium). The package
+carries the engine as data; `OFFEROWL_ENGINE_ROOT=<folder>` uses the engine in a checkout instead.
 
 **Update.** `pipx install --force` with the new wheel's address, then `offerowl doctor`.
 
@@ -209,8 +228,8 @@ you delete it.
 ## 5. The doctor
 
 `offerowl doctor` (in the container, `offerowl-doctor`) changes nothing: it creates no folder, installs nothing, calls no
-model, and prints no key or address of yours. Each row ends in `OK`, `WARN` (a feature is missing; Offerowl still runs) or
-`FAIL` (documents cannot be made yet), and a row that is not `OK` has a `Fix:` line. It exits with 1 when a row fails.
+model, and prints no key, password or e-mail address. Each row ends in `OK`, `WARN` (a feature is missing; Offerowl still
+runs) or `FAIL` (documents cannot be made yet), and a row that is not `OK` has a `Fix:` line. It exits with 1 when a row fails.
 
 | Row | What it looks at |
 |:---|:---|
@@ -231,8 +250,9 @@ prints Korean.
 ## If something does not work
 
 - Run the doctor first.
-- The logs are in the data folder's `logs/` (`panel.log`); in a container, `docker compose -f deploy/docker/compose.yaml
-  logs`; in a cluster, `kubectl --namespace offerowl logs deploy/offerowl`.
+- The logs are in the data folder's `logs/`: `panel.log`, and for the app `app.log` (what stopped it) and
+  `server-console.log`; in a container, `docker compose -f deploy/docker/compose.yaml logs`; in a cluster,
+  `kubectl --namespace offerowl logs deploy/offerowl`.
 - "Port in use" (`offerowl panel` says "port N is in use"): another program, or a panel already running, holds 8797.
   `offerowl open` shows a panel that runs. Stop the other program, or pick another port: `--port N` for the app and the package,
   `OFFEROWL_PANEL_PORT` for the container, `service.panelPort` for the chart.

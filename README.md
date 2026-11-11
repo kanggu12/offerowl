@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href=".github/workflows/ci.yml"><img alt="CI: GitHub Actions" src="docs/assets/badges/ci.svg"></a>
-  <a href="https://github.com/kanggu12/offerowl/releases"><img alt="Release v0.5.1" src="docs/assets/badges/release.svg"></a>
+  <a href="https://github.com/kanggu12/offerowl/releases"><img alt="Release v0.5.2" src="docs/assets/badges/release.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="docs/assets/badges/license.svg"></a>
   <img alt="Runs on Windows, macOS and Linux" src="docs/assets/badges/runs-on.svg">
 </p>
@@ -28,7 +28,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens-dark.png">
-    <img alt="Four views of the panel with a fictional person, in one run. Make: the run on its way, the band counting 1 source, 31 facts kept with their source's words and 38 sentences each citing the facts it rests on, while the PDFs are made. Profile: every fact read from the file, to keep, edit or drop. Documents: a resume sentence selected, with the words of its source beside it. Applications: a posting rated line by line against the evidence" src="docs/assets/screens-light.png" width="100%">
+    <img alt="Four views of the panel with a fictional person, in one run. Make: the person's name and the application in progress, the band counting 1 source, 31 facts kept with their source's words and 38 sentences each citing the facts it rests on, and the agent's panel. Profile: every fact read from the file, to keep, edit or drop. Documents: a resume sentence selected, with the words of its source beside it. Applications: a posting rated line by line against the evidence" src="docs/assets/screens-light.png" width="100%">
   </picture>
 </p>
 
@@ -73,7 +73,7 @@ docker compose -f deploy/docker/compose.yaml up -d --build
 **Python** 3.10 or newer
 
 ```bash
-pipx install https://github.com/kanggu12/offerowl/releases/download/v0.5.1/offerowl-0.5.1-py3-none-any.whl
+pipx install https://github.com/kanggu12/offerowl/releases/download/v0.5.2/offerowl-0.5.2-py3-none-any.whl
 offerowl panel --open
 ```
 
@@ -82,11 +82,8 @@ To write, Offerowl uses the AI agent you are signed in to: sign in to
 profile file still becomes PDFs. [docs/INSTALL.md](docs/INSTALL.md) has the Kubernetes chart, updating, removing and what
 to choose if your system warns about the unsigned app; [docs/OFFLINE.md](docs/OFFLINE.md) covers networks with no internet.
 
-| Needs | |
-|:---|:---|
-| System | Windows 10 or 11 (64-bit), macOS 13 or newer, Linux on x86-64 with glibc 2.35 or newer |
-| Memory and disk | 8 GB of memory; about 200 MB of disk, 4 GB with Docker |
-| Browser | Edge or Chrome (Chromium on Linux), for printing the PDFs |
+[What it needs](docs/INSTALL.md#what-you-need): Windows, macOS or Linux, 8 GB of memory, and Edge or Chrome (Chromium on Linux)
+to print the PDFs.
 
 ## Features
 
@@ -97,7 +94,8 @@ to choose if your system warns about the unsigned app; [docs/OFFLINE.md](docs/OF
 - **Tailored to a posting.** Each line of the posting is rated against your evidence, and every document is written for it
   from the same facts.
 - **What you made stays yours.** A resume written for one job, a Word file, the PDF you sent, a portfolio you wrote as code:
-  each comes in as it is, and what was sent stays byte for byte.
+  each comes in as it is ([editions you bring in](docs/DOCUMENTS.md#editions-you-bring-in): through the API, or the workspace's
+  `deck/` folder), and what was sent stays byte for byte.
 - **Blind editions.** The names you choose under bars of their own width, and an export that refuses a PDF where one still shows.
 - **Ready for Word and PowerPoint.** Word files with their fonts inside and the PDF's line heights, the deck as slides; where
   this PC has Office, each is opened there first and must come out with the same pages.

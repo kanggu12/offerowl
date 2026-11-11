@@ -8,11 +8,11 @@ a container, or with the PC's own browser, and never call a model.
 
 ## What you need
 
-- Docker. The typesetting (LibreOffice, Chromium, Tesseract, the fonts) runs in a container, so the host stays clean.
-  Without Docker, `OFFEROWL_RENDERER=html` typesets with the Chrome or Edge on the PC and Node.js 22
-  ([The renderer](ARCHITECTURE.md#the-renderer)).
-- Python 3.10 or newer on the host. It only starts the container and talks to the AI agent; it needs no packages.
-- bash. On Windows, use WSL.
+- Docker, or the PC's own Chrome or Edge; [Typesetting](INSTALL.md#what-you-need) says which is used when and what each
+  needs.
+- Python 3.10 or newer on the host.
+- bash, for the container (`render/run.sh`). On Windows, run each command as `python offerowl <command>`; it typesets with
+  the browser.
 - For the AI steps, one of: Claude Code signed in, the Codex CLI (`codex login`), or a local model server (Ollama, vLLM,
   LM Studio). Without any of them the typesetting and the checks work as usual; the AI steps stop with a clear message
   and you fill in the facts yourself.
@@ -42,7 +42,10 @@ python3 src/figure_draft.py propose ~/my-application/profile.json   # (optional)
 ./offerowl build ~/my-application/profile.json ~/my-application/job.json   # resume and deck into output/, then the checks
 ```
 
-- An AI suggestion never overwrites its input. It comes out as a new file next to it.
+- An AI suggestion never overwrites its input: each step writes a new profile next to the one it reads (`profile.draft.json`,
+  `profile.jd.json`, `profile.en.json`), and `build` takes the one you name. `figure_draft.py propose` writes proposals only;
+  `review` and `apply` put the accepted ones in a new profile, `profile.figs.json`
+  ([Drafting figures](DOCUMENTS.md#drafting-figures-srcfigure_draftpy)).
 - A suggestion that holds a number, a tool name or a category that the evidence does not hold is dropped by the rules, and
   the reason is written to `output/_draft/`.
 - A check result has two kinds of finding. "Things to polish" (a lone word on a line, an almost empty last page) go away
@@ -56,17 +59,17 @@ python3 src/figure_draft.py propose ~/my-application/profile.json   # (optional)
 |---|---|---|
 | `init <folder> [--force] [--dry-run]` | Copies the example profile and a settings file into `<folder>`. Existing files are kept unless you add `--force`; `--dry-run` only lists what would be written | nothing |
 | `ingest <folder or file>...` | Reads PDF, DOCX, PPTX and images (OCR) and proposes fact candidates, each with a quote that must really be in the source | AI backend |
-| `draft write\|jd\|translate\|figures <profile.json>` | Asks the AI backend for sentences, job-posting fit, an English profile or figure data. Every suggestion goes through the fact check | AI backend |
-| `build <profile.json> [job.json]` | Builds the resume and the deck into `output/`, and the resume in plain words for job sites that read a file (`<out>_plain.docx`, `<out>_plain.txt`), then runs the document check | Docker, or Chrome or Edge with `OFFEROWL_RENDERER=html` |
+| `draft write\|check\|jd\|translate\|figures <profile.json>` | Asks the AI backend for sentences, job-posting fit, an English profile or figure data, each kept in a new file beside the profile; `check` holds a drafted profile against its evidence again, with no model. Every suggestion goes through the fact check | AI backend |
+| `build <profile.json> [job.json]` | Builds the resume and the deck into `output/`, and the resume in plain words for job sites that read a file (`<out>_plain.docx`, `<out>_plain.txt`), then runs the document check | Docker, or Chrome or Edge ([What you need](#what-you-need)) |
 | `cover ...` | Builds a cover letter from a profile and a job posting | see `offerowl cover --help` |
-| `interview ...` | Prepares the interview kit: question map, scenes, audits, search view | see `offerowl interview --help` |
+| `interview ...` | Prepares the interview kit: question map, scenes, audits, search view, cue cards, the interview deck and the talk ([INTERVIEW.md](INTERVIEW.md)) | see `offerowl interview --help` |
 | `panel` | Opens the local web panel | see `offerowl panel --help` |
 | `open [--port N]` | Brings up the panel that runs on this PC (the app, a container, a port-forward or `panel`) in your browser, and prints its address; on a computer with no screen the address is the way in | a running panel |
 | `api serve\|get\|post\|add-file ...` | Serves Offerowl's HTTP API alone, or calls one endpoint from the shell ([The HTTP API](ARCHITECTURE.md#the-http-api)) | see `offerowl api --help` |
 | `mcp [--url ...] [--read-only]` | Serves Offerowl's tools to an AI agent over MCP on stdio, driving the running panel ([MCP.md](MCP.md)) | a running panel |
 | `import <resume.json> [-o profile.json]` | Reads a JSON Resume file into a new profile | nothing |
 | `export <profile.json> [--lang ko\|en] [-o resume.json]` | Writes a profile as a JSON Resume file | nothing |
-| `selftest [--if-changed]` | Builds the fictional example end to end and checks it | Docker, or Chrome or Edge with `OFFEROWL_RENDERER=html` |
+| `selftest [--if-changed]` | Builds the fictional example end to end and checks it | Docker, or Chrome or Edge ([What you need](#what-you-need)) |
 | `llm [--list \| --probe <backend>]` | Shows which AI backend is in use and why; `--probe` makes one tiny test call | nothing |
 | `doctor [--json] [--only ...]` | Checks what Offerowl needs on this PC and says what to do about what is missing | nothing |
 
@@ -145,6 +148,10 @@ Settings are environment variables.
 | `OFFEROWL_BLIND_LANG` | `en` for the band and the label of an English blind edition | `ko` |
 | `OFFEROWL_BLIND_TABLE` | Your own table for the blind edition, a JSON file inside the repository (below) | `src/blind.json` |
 | `OFFEROWL_OFFICE` | `0` never opens a Word or PowerPoint file in this PC's Office before it goes (below) | opened where Office is reachable |
+
+The panel's own settings are with it: `OFFEROWL_PANEL_PORT` in [Start it](APP.md#start-it), `OFFEROWL_DATA_DIR` in
+[The data folder](APP.md#the-data-folder) and `OFFEROWL_LLM_LOG` in [The agent's panel](APP.md#the-agents-panel); the
+container's are in [INSTALL.md](INSTALL.md#2-a-container-docker-compose).
 
 `render/run.sh` hands `OFFEROWL_THEME`, `OFFEROWL_THEME_FILE`, `OFFEROWL_RENDERER`, `OFFEROWL_PDF_READER` and
 `OFFEROWL_BLIND` to the scripts in the container, along with `OFFEROWL_FRESH`, `OFFEROWL_NOLOGOS`, `OFFEROWL_PROFILE`,

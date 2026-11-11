@@ -930,9 +930,18 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
    while the grid still shows faintly through it. One rhythm between the parts of a view: 12 px. A part's head and its
    cards sit in one box, never a box inside a box. */
 :root, :root[data-theme="light"] { --desk: #ebeae6; --desk-top: #efeeea; --desk-low: #e6e5e0; --card-glass: rgba(255, 255, 255, .88); --card-rim: rgba(29, 28, 29, .11);
-  --mat-line: rgba(29, 28, 29, .055); --board: rgba(29, 28, 29, .035); --board-rim: rgba(29, 28, 29, .08); }
+  --mat-line: rgba(29, 28, 29, .04); --board: rgba(29, 28, 29, .035); --board-rim: rgba(29, 28, 29, .08);
+  --board-solid: color-mix(in srgb, #1d1c1d 3.5%, var(--desk)); --lamp-wide: rgba(255, 184, 96, .14); --shade: rgba(40, 30, 20, .055);
+  --card-shadow: 0 1px 2px rgba(29, 28, 29, .08), 5px 5px 12px rgba(29, 28, 29, .09), -4px -4px 10px rgba(255, 255, 255, .8); }
 :root[data-theme="dark"] { --desk: #0e0e10; --desk-top: #111113; --desk-low: #0b0b0c; --card-glass: rgba(33, 34, 38, .9); --card-rim: rgba(255, 255, 255, .1);
-  --mat-line: rgba(255, 255, 255, .045); --board: rgba(255, 255, 255, .03); --board-rim: rgba(255, 255, 255, .07); }
+  --mat-line: rgba(255, 255, 255, .035); --board: rgba(255, 255, 255, .03); --board-rim: rgba(255, 255, 255, .07);
+  --board-solid: color-mix(in srgb, #ffffff 3%, var(--desk)); --lamp-wide: rgba(255, 170, 80, .11); --shade: rgba(0, 0, 0, .34);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, .5), 6px 6px 16px rgba(0, 0, 0, .5), -5px -5px 14px rgba(255, 255, 255, .035); }
+/* the same desk a step quieter (the grid at four fifths, the lamp's warmth and the far shade a step
+   down, none of them gone); a crisp contact shadow under every card, so its edge reads before its glass; and the boards that
+   lie straight on the desk (the notes in progress on Make, the stages' columns of the board) are solid in the desk's own
+   tone, so the grid stops at their rims and never runs behind a note or a line of words */
+.active, .col.glass, :root[data-theme] .col.glass { background: var(--board-solid); }
 #canvas { row-gap: 12px; }
 #canvas > .rhead, #canvas > .card.chain, #canvas > .active, #canvas > .flow { margin-bottom: 0; }
 .active { padding: 12px 12px 14px; }
@@ -1260,7 +1269,54 @@ body:has(#setup:not([hidden])) #askbar { display: none; }                       
 .talk-brief { display: grid; gap: 10px; padding: 16px; }
 .talk-brief h3 { margin: 0; font-size: 15px; }
 .talk-row { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 10px; }
-.talk .field { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
-.talk .field input, .talk .field textarea { font: inherit; font-size: 13.5px; color: var(--ink); padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 2px; background: var(--surface); }
-.talk .field textarea { resize: vertical; }
 @media (max-width: 720px) { .talk-row { grid-template-columns: 1fr; } }
+
+/* ================================================================ a note's keys and fit, inside its paper
+   A note in progress holds its two keys and its fit on one line. English words are longer than Korean, and on a 205 px note
+   the fit reached 23 px past the paper onto its folded corner. A little less room around the keys and a note never narrower
+   than 214 px keep them inside, in either language, at every width from 870 to 3000 px (measured with two-digit fits); at
+   1440 px a row still holds six notes */
+@media (min-width: 641px) { .active-card { padding-inline: 12px; } }                   /* a phone keeps its own 10 px */
+.active-card .ac-keys { gap: 4px; }
+.active-card .ac-keys .btn { padding-inline: 8px; gap: 4px; }
+@media (min-width: 861px) { .active-row, .active-row.many { grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); } }
+
+/* ================================================================ the fields, one look
+   Every place to write is a well pressed into its sheet: a rim a step darker than a card's hairline (a white field on white
+   paper had no edge), a faint shade along its inner top, and in the dark a fill below its sheet's. The rim darkens under the
+   mouse; in use every field takes the panel's focus colour and its soft ring, eased in (the answers' boxes drew a thick
+   outline instead, the Library's search a second ring inside its own). Words in a field are 13 px as on the page, a box of
+   several lines a little more leading, the placeholder the quiet ink (4.5:1 or more in both looks). A choice (combo.js)
+   keeps a key's raised fill with the fields' rim and words. The browser's own parts (a number's arrows, a search's cross,
+   autofill's blue) take the panel's look or step aside. The command bar's box grows with its words from one line, its key a
+   square at the foot. A phone's fields write in 16 px: smaller, and Safari zooms the whole page in on a tap. */
+:root, :root[data-theme="light"] { --field-bg: #ffffff; --field-rim: #d4d4d4; --field-rim-hover: #a3a3a3; --field-in: inset 0 1px 2px rgba(0, 0, 0, .06); }
+:root[data-theme="dark"] { --field-bg: rgba(0, 0, 0, .24); --field-rim: #3d3e43; --field-rim-hover: #5c5d63; --field-in: inset 0 1px 2px rgba(0, 0, 0, .45); }
+:root[data-theme] :is(.input, .field input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), .field textarea, .qa textarea, .sendbox:not(.ai), .lib-q) {
+  border: 1px solid var(--field-rim); background: var(--field-bg); box-shadow: var(--field-in); color: var(--ink);
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+:root[data-theme] :is(.input, .field input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), .field textarea, .qa textarea, .sendbox:not(.ai), .lib-q):hover {
+  border-color: var(--field-rim-hover); }                                             /* under the mouse: the rim a step darker (in use, the focus colour below wins) */
+:root[data-theme] :is(.qa textarea, .tnext):focus { outline: none; border-style: solid; border-radius: 2px; border-color: var(--focus) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent) !important; background: var(--field-bg); }   /* the answers' boxes and a card's next step: the same focus as every field */
+.field.lib-q input:not([type="checkbox"], [type="radio"], [type="file"]):is(:focus, :focus-visible), .sendbox textarea:is(:focus, :focus-visible) {
+  outline: none; border: 0 !important; box-shadow: none !important; }                /* the words inside a search or a send box: the box shows the focus, once */
+:is(.field textarea, .qa textarea) { line-height: 20px; }                              /* several lines: 1.54 of 13 px, the answers' leading too */
+:is(input, textarea)::placeholder { color: var(--ink-3); opacity: 1; }                 /* the quiet ink, never the browser's grey (3.7:1 in the dark) */
+:root[data-theme] .combo-btn { border-color: var(--field-rim); }                       /* a choice beside a field: one rim */
+:root[data-theme] .combo-btn:hover:not(:disabled) { border-color: var(--field-rim-hover); }
+.field .combo-btn { font-size: 13px; padding-top: 1px; }                               /* a form's choice in the form's 13 px (an odd line: one pixel above, as for every 13 px key) */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }            /* a number is typed: no arrows of the browser's own */
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin: 0 0 0 6px; cursor: pointer; background: var(--ink-3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 1.5l7 7M8.5 1.5l-7 7' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / 10px 10px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 1.5l7 7M8.5 1.5l-7 7' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E") center / 10px 10px no-repeat; }   /* a search's cross in the quiet ink */
+input[type="search"]::-webkit-search-cancel-button:hover { background: var(--ink); }
+:is(input, textarea):-webkit-autofill { -webkit-text-fill-color: var(--ink); caret-color: var(--ink); transition: background-color 600000s 0s, color 600000s 0s; }   /* a filled-in name or mail keeps the field's own fill */
+.ask-input { align-items: flex-end; }                                                  /* the key at the foot of a box that grows */
+.ask-input textarea { min-height: 44px; padding: 10px 12px; font-size: 13px; line-height: 20px; resize: none; field-sizing: content; }   /* one line to start, as tall as its words up to 160 px */
+.ask-input .btn { align-self: flex-end; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }   /* a square key, the box's first line high */
+@media (max-width: 640px), (pointer: coarse) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea) { font-size: 16px !important; }   /* no zoom on a tap */
+  :is(.field textarea, .qa textarea) { line-height: 22px; }
+}

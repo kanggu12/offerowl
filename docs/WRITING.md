@@ -60,9 +60,8 @@ runs the checks and the assembly again with no call.
 
 ### Evidence ids
 
-Ids are the units of `src/cover.py`: `nara-2#3` is the third block of a project (a bullet, a paragraph or a table row),
-`nara#c1.2` a block of a role's context, `role:nara` the role's head, `skills#Storage`, `sections#3`, `education#1`,
-and `summary#l3` a hierarchy row. Notes to the ledger's owner (HTML comments) are never evidence and never reach a prompt.
+Ids are the units of `src/cover.py`, listed under [cover.json](DOCUMENTS.md#coverjson-offerowl-cover01): `nara-2#3` is the
+third block of a project. Notes to the ledger's owner (HTML comments) are never evidence and never reach a prompt.
 A drafted text may cite ledger units and hierarchy rows only; the summary, competency, about and motivation units are what
 the draft writes, so they cannot be cited by it.
 
@@ -128,9 +127,10 @@ makes the same claim without a qualifier, or when the sentence keeps the qualifi
 - For a cited project, the claim is held against the three blocks that share the most words with the sentence.
 
 It runs in the resume draft (repaired, then dropped), in the cover-letter draft (the same), in `cover.py check` (a
-`claims` check that fails the letter) and in the interview scene drafts (`src/interview/draft.py`: an overclaim in my
-lines sends the scene back once with the reason, then to the rejected file). `claim_text(issue, lang)` gives the message
-in Korean or English.
+`claims` check that fails the letter), in the interview scene drafts (`src/interview/draft.py`: an overclaim in my
+lines sends the scene back once with the reason, then to the rejected file), in the talk's texts
+(`src/interview/talk_write.py`: sent back once, then dropped) and on a sentence you edit on the canvas, which is then
+marked unsupported and blocks the export. `claim_text(issue, lang)` gives the message in Korean or English.
 
 ## Style packs
 
@@ -141,7 +141,8 @@ from the folders above the profile or the plan) or anywhere by path, and overrid
 In the panel, the inspector's Style tab chooses the pack (**Writing rules**) and takes a new one (**Add your own rules**): the file is
 checked first (a JSON object; `banned_chars` text; `resume` and `cover` objects; every `banned_patterns` entry a `[pattern, why]` pair
 whose pattern compiles), kept as `<workspace>/style/<name>.json` and chosen. From then on every draft, rewrite, translation, application
-answer and document check uses it (`Tasks.style_spec`).
+answer and document check uses it (`Tasks.style_spec`). The interview scenes and the talk read the kit's own pack instead
+(`style` in kit.json, [Style packs](INTERVIEW.md#style-packs)); the Style tab's choice does not reach them.
 
 ```json
 {

@@ -23,8 +23,8 @@ from pathlib import Path  # paths
 
 HERE = Path(__file__).resolve().parent  # the installed package's folder
 MESSAGES = {  # the one message of this file, in both languages; the engine's own messages are in the launcher
-    "en": {"missing": "offerowl: the engine folder {path} is missing or incomplete. Reinstall: python -m pip install --force-reinstall offerowl"},
-    "ko": {"missing": "offerowl: 엔진 폴더 {path}이(가) 없거나 덜 설치되었다. 다시 설치한다: python -m pip install --force-reinstall offerowl"},
+    "en": {"missing": "offerowl: the engine folder {path} is missing or incomplete. Install the release's wheel again: pipx install --force <its address> (docs/INSTALL.md, \"4. The Python package\")"},
+    "ko": {"missing": "offerowl: 엔진 폴더 {path}이(가) 없거나 덜 설치되었다. 릴리스의 wheel을 다시 설치한다: pipx install --force <그 주소> (docs/INSTALL.md, \"4. The Python package\")"},
 }
 
 

@@ -5,7 +5,7 @@
 // right: your files go in, the progress of the run, your documents come out.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
-const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|webp)$/i;   // what the readers take: the server's own list
+const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|webp|zip)$/i;   // what the readers take: the server's own list (apps/api/autopilot.py READABLE), a zip too: the server opens it into its files
 const SKIP_DIRS = new Set(["node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches",  // folders that hold no career
   "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)", "windows", "$recycle.bin", "system volume information"]);  // and a system's own, as the server skips them
 const MAX_FILES = 80;                                                               // files one run reads, as the server caps it

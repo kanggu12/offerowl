@@ -1,7 +1,8 @@
 # Interview kit
 
 The interview kit turns a job's scene files into a search view of your own scripts, checks those scenes before you
-rely on them, and lets you practise them aloud. The code is the `src/interview/` package; the commands run through
+rely on them, and lets you practise them aloud. For an interview that starts with a presentation it also makes the deck
+and the script ([The talk](#the-talk)). The code is the `src/interview/` package; the commands run through
 `src/interview/cli.py`.
 
 <picture>
@@ -19,17 +20,18 @@ python3 src/interview/cli.py draft --job <workspace>/jobs/<job>          # new s
 python3 src/interview/cli.py audit --job <workspace>/jobs/<job>          # posting coverage and portfolio claims; consistency with --consistency (model)
 python3 src/interview/cli.py cue   --job <workspace>/jobs/<job>          # printable cue cards
 python3 src/interview/cli.py deck  --job <workspace>/jobs/<job>          # the printable interview deck (16:9); --pdf prints it
-python3 src/interview/cli.py talk  --job <workspace>/jobs/<job>          # the presentation interview's slides and script (model; --backend none keeps to the documents)
+python3 src/interview/cli.py talk  --job <workspace>/jobs/<job>          # the presentation interview's slides and script (model; --backend none keeps to the documents; --lang ko|en; --no-pdf skips the script's PDF)
 ```
 
 `--job` takes the job folder or its `interview/` folder. Every command also takes `--kit` (a kit.json kept somewhere
 else), `--workspace`, `--profile` and `--out`. Messages are in Korean or English: `OFFEROWL_LANG=ko|en`, else the
 kit's `ui`, else Korean (the kit is written for Korean speakers who interview in English).
 
-Only `cards`, `eval` and `cue --pdf` need a browser (Playwright with Chromium: `pip install playwright && python3 -m
-playwright install chromium`). Only `draft`, `audit --consistency`, `audit --judge`, `plan --phrase`, `plan --anticipate`
-and practice mode with an agent call a model. Practice mode transcribes speech only when faster-whisper is installed. Everything
-else uses the Python standard library.
+Only `cards`, `eval`, `cue --pdf` and `deck --pdf` need Playwright with Chromium (`pip install playwright && python3 -m
+playwright install chromium`). `talk` draws and prints its deck with the renderer in use, as the documents are
+([The renderer](ARCHITECTURE.md#the-renderer)). Only `draft`, `talk`, `audit --consistency`, `audit --judge`,
+`plan --phrase`, `plan --anticipate` and practice mode with an agent call a model. Practice mode transcribes speech only
+when faster-whisper is installed. Everything else uses the Python standard library.
 
 ## The workspace
 
@@ -167,9 +169,9 @@ after you answer.
 
 - **Questions.** The question map (`plan`, built when practice first opens) gives the topics an interviewer has in
   front of them. Every topic a scene covers becomes one question, one per scene, the kinds taken in turn (posting,
-  resume, portfolio, behavioral and company by default; openings and terms on request). Without an agent the
-  question is the scene's own first interviewer line and the follow-ups are its later interviewer lines (the fixed
-  list). With an agent, one call per session (`src/llm.py run()`) phrases the questions as an interviewer would, and
+  resume, portfolio, behavioral, company, scenario and technical by default; openings and terms on request). Without an
+  agent the question is the scene's own first interviewer line and the follow-ups are its later interviewer lines (the
+  fixed list). With an agent, one call per session (`src/llm.py run()`) phrases the questions as an interviewer would, and
   one call per answer asks a follow-up about what you actually said, in English whatever language the agent usually
   answers you in; a follow-up that comes back in another language gives way to the scene's own.
 - **Answers.** Record answers aloud (the browser's MediaRecorder) or type them. A recording is transcribed on this
@@ -263,16 +265,18 @@ makes that deck and the script to say over it, from the same profile, edition an
 }
 ```
 
-Only `topics` matters; every other key has a default. A topic's words say what it asks for (`kinds`, which may also be given):
+Every key has a default: without `topics` the talk takes the four topics of the example above, in its language, and
+`minutes` is 30 unless the brief gives 5 to 120. A topic's words say what it asks for (`kinds`, which may also be given):
 `intro`, `experience`, `challenge`, `motivation`, `plan` (motivation and plan together for "why this role, and your plan") or
 `custom`. Each kind's slides come once: a second topic that asks for a kind already taken is a topic of the person's own. A topic
 without `minutes` shares what the others leave, by what it asks for; given minutes that add up to more than the talk are scaled
 so that every topic keeps some time. `company` names the company on the cover and on the Desktop copies (else the kit's
-`company`, else the posting's); `headline` replaces the resume's headline on the cover; `swaps` (`[[from, to]]`) changes words of
-the portfolio's pages in the talk only. `pages` picks the portfolio pages of
-the experience part (else the pages that match the posting best, as many as the minutes hold, oldest first; `"order":
-"portfolio"` keeps the portfolio's order), `challenge` the story's page or project (else the resume's first selected project),
-and `theme` the company's two colours, which go on the cover, the dividers and the end, and mark only order and place.
+`company`, else the posting's); `where` (the call's service, say) follows `format` on the cover; `headline` replaces the
+resume's headline on the cover; `swaps` (`[[from, to]]`) changes words of the portfolio's pages in the talk only. `pages`
+picks the portfolio pages of the experience part (else the pages that match the posting best, as many as the minutes hold,
+oldest first; `"order": "portfolio"` keeps the portfolio's order), `challenge` the story's page or project (else the
+resume's first selected project), and `theme` the company's two colours, which go on the cover, the dividers and the end,
+and mark only order and place.
 
 **The slides**, in the interviewers' order: the cover (the name, the role line, the headline and the day), the agenda (a time
 bar with a cell per part, each part's slides with their pages, the talk's three messages), and for each part its divider (the
@@ -317,8 +321,35 @@ a minute, 110 to 160 English words; slides under a minute and drafted scripts ar
 word alone on a last line). Everything goes to `<out>/talk/`: `deck.pdf` and `deck.html`, `script.pdf` and `script.html`,
 `deck.probe.json`, `thumbs/`, and `talk.json` (the brief as used, every slide with its words and script, the checks, what was
 dropped and why, the calls made). The command's exit code is 2 when the deck has a layout defect. The kit's server shows the
-script at `/talk` (in the panel, the Presentation part of the Interview tab) and the two PDFs at `/talk/deck.pdf` and
-`/talk/script.pdf`.
+script and the two PDFs ([The kit's address](#the-kits-address)).
+
+In the panel, the Interview tab's Presentation part saves the brief (`POST /api/v1/interview/talk/brief`), makes the talk
+(`POST /api/v1/interview/talk`, task `talk:<job>`) and shows it (`GET /api/v1/jobs/<job>/talk`), as
+[The HTTP API](ARCHITECTURE.md#the-http-api) lists them. **Save to the Desktop** copies both PDFs as
+`<company> Talk slides.pdf` and `<company> Talk script.pdf`, or `<company> 발표 자료.pdf` and `<company> 발표 대본.pdf` for a
+Korean talk, never over another file (`POST /api/v1/interview/talk/deliver`).
+
+## The kit's address
+
+`serve` answers these paths on its own port, and the panel answers them under `/kit/<job>/`
+([`/api/v1/interview/start`](ARCHITECTURE.md#writes-post)). The practice writes come from the page's own origin, each with
+a JSON body but the recording.
+
+| Method and path | What |
+|---|---|
+| `GET /` | The search view, with the scenes inlined |
+| `GET /cue`, `GET /deck` | [Cue cards](#cue-cards) and [the interview deck](#the-interview-deck), with the queries they take |
+| `GET /talk`, `/talk/deck.pdf`, `/talk/script.pdf` | [The talk](#the-talk)'s script (`?embed=1` leaves out its keys to the PDFs) and its two PDFs |
+| `GET /api/health` | `{ok, items, built_ms, model, state, error, vectors, rss_mb}` |
+| `GET /api/dense?q=`, `POST /api/model/on`, `POST /api/model/off` | Each item's similarity to the query, 503 while no model is on; the model's switch, with `--model` only |
+| `GET /api/practice/setup`, `GET /api/practice/history` | The interviewer, the speech model, the kinds and the recent sessions; `{sessions}` |
+| `POST /api/practice/start` | `{n, kinds, agent, seed}`: a session of 1 to 30 questions |
+| `POST /api/practice/answer` | `{sid, qid, turn, text, typed, seconds, speech_seconds, pauses, words, question}`: the feedback on one answer |
+| `POST /api/practice/followup`, `POST /api/practice/end` | `{sid, qid, turn}`: the next question; `{sid, seconds}`: the session's summary |
+| `POST /api/practice/transcribe` | The recording as the body, at most 30 MiB: its words, or 503 when no speech model runs here |
+
+In the panel, a job that is not there answers 404 `no_job`, one with no kit 404 `no_kit`, and a kit whose server stopped
+502 `kit_unreachable`.
 
 ## Checks
 

@@ -6,6 +6,42 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-11-11
+
+### Changed
+
+- The desk is a step quieter and its cards stand clearer on it: the grid at four fifths of its strength, the lamp's warmth
+  and the far shade a step down, and a crisp contact shadow under every card. The boards that lie on the desk (the
+  applications in progress on Make, the stages' columns of the board) are solid in the desk's own tone, so the grid stops
+  at their rims and never runs behind a note or a line of words.
+- Every field has one look: a rim a step darker than a card's hairline (a white field on white paper had no edge), a faint
+  shade along its inner top, a darker fill below its sheet in the dark, the rim darker under the mouse, and the same focus
+  ring on each, eased in. A choice beside a field takes its rim and its 13 px words; the presentation's brief takes the
+  look of every other form.
+- The command bar's box starts at one line and grows with its words; its send key is a square at the box's foot, and the
+  box has no grip of its own.
+- A number field has no arrows of the browser's own; a search's clear cross is drawn in the panel's quiet ink, and a field
+  the browser fills in (a name, a mail) keeps the panel's fill.
+- The guides were checked against the code and say what it does today: the talk, the command bar and interview rounds
+  in the user guide; what each request sends to the agent and every route the panel calls in the architecture; the kit's
+  own address; where a container's documents go, the model settings it takes and how to reach it from another PC in the
+  install guide; and the release steps and tests in CONTRIBUTING.
+
+### Fixed
+
+- The Library's search drew a second focus ring inside its own, and the answers to a form's questions a thick outline
+  where every other field shows a soft ring.
+- Placeholders were the browser's grey, 3.7:1 on the dark fields: they are the panel's quiet ink, 4.5:1 or more in both looks.
+- On a phone, tapping a field zoomed the whole page in (Safari does so under 16 px): a phone's fields write in 16 px.
+- A zip dropped or chosen on Make (LinkedIn's data export, a folder someone zipped) never reached the server: the panel's
+  file filter left zips out, while the server opens a zip into the files in it.
+- The automatic run held the documents to six pages while the panel offered seven and the other builds take seven: it takes
+  seven too.
+- The MCP server offered three of the six colour sets, and the resume's schema named three: both name all six.
+- The user guide's picture of a run in progress showed no run: it is taken as tall as the run's columns.
+- In English a note in progress let its fit reach past the paper onto its folded corner (23 px on a 205 px note): a little
+  less room around its keys and notes never narrower than 214 px keep both inside, in either language.
+
 ## [0.5.1] - 2026-11-11
 
 The release of everything below. 0.5.0 was tagged but never released: its build stopped at a test that read the kit's page in
@@ -455,7 +491,8 @@ cover letter and an interview kit from them.
   its check. An English list written apart from the Korean one (strengths, cards, about me) rests on its own rows, and the English files
   on the Desktop carry your English name.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/kanggu12/offerowl/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/kanggu12/offerowl/compare/v0.4.1...v0.5.1
 [0.4.1]: https://github.com/kanggu12/offerowl/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kanggu12/offerowl/compare/v0.3.0...v0.4.0

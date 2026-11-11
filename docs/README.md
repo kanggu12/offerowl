@@ -23,7 +23,7 @@ In this guide:
 | [Installing](INSTALL.md) | Each way to run it, the doctor, updating and removing |
 | [Closed networks](OFFLINE.md) | What to carry to a PC or cluster with no internet, and what cannot work there |
 | [The command line](USAGE.md) | Every command, for scripts and automation |
-| [The interview kit](INTERVIEW.md) | The question map, the scripts, search, practice, cue cards and the interview deck |
+| [The interview kit](INTERVIEW.md) | The question map, the scripts, search, practice, cue cards, the interview deck and the talk |
 | [The portfolio deck](DOCUMENTS.md#the-portfolio-deck) and [cover letters](DOCUMENTS.md#cover-letters) | The deck's slides and figures, and how a letter answers a posting |
 | [The panel and the app](APP.md) | Every view of the panel, the desktop app and its one-file build |
 | [AI agents (MCP)](MCP.md) | Letting Claude Code or another agent drive Offerowl through typed tools |
@@ -58,10 +58,12 @@ It opens by itself once in a browser. **Setup guide**, the first item of the set
 
 ## 2. Make: your files in, your documents out
 
-The panel opens on **Make**. The band at the top follows your files to your documents with this workspace's own numbers: the
-files you added, the facts kept from them with their quotes, the sentences of the document in view (and any without
-evidence), and the documents made. A click opens the view each one lives in. Under it, three columns read from left to right:
-**Add your sources**, **Grounded writing** (your AI agent reads the files and writes from the facts alone) and **Finished
+The panel opens on **Make**. Its head is your resume's: your name (or **Add your name**), where your applications stand, the
+next date and the latest documents. Under it, the band follows your files to your documents with this workspace's own numbers:
+the files you added, the facts kept from them with their quotes, the sentences of the document in view (and any without
+evidence), and the documents made. A click opens the view each one lives in. Every application still going stands under the
+band as a note with **Docs** and **Interview**; **See the board** shows them by stage. Then three columns read from left to
+right: **Add your sources**, **Grounded writing** (your AI agent reads the files and writes from the facts alone) and **Finished
 documents**.
 
 <picture>
@@ -77,6 +79,7 @@ documents**.
    certifications and the like, never your connections or messages. A run starts the moment they land.
 2. **A posting, if you have one.** Paste its link or its text in the posting box before you drop the files, and the run makes the
    documents for that job. Give it later and a second run tailors them from the facts already kept, without reading your files again.
+   Without one, the run makes your general edition: it keeps the resume text your profile already has and writes only what is missing.
 3. **Progress.** The middle column shows the agent's panel and the run's steps: find the files, read them, sort the career
    facts, find the name and contact, read the posting, write the resume, make the English edition, draw the figures, answer the
    form's questions when the posting lists them, make the PDFs, write interview scripts and save to the Desktop. Without a
@@ -89,17 +92,17 @@ documents**.
 </picture>
 
 4. **Your documents.** Each document comes out as a tile with its first page: the resume and the portfolio in Korean and English and,
-   for a posting, the cover letter and the interview scripts. A tile opens the PDF. The same files are copied to your Desktop under
-   readable names, never over a file already there. Before a run in this session, the column lists the documents made so far,
-   and one opens in **Documents**.
+   for a posting, the cover letter and the interview scripts. A tile opens its PDF; the scripts' tile opens the application's
+   **Interview** tab. The same files are copied to your Desktop under readable names, never over a file already there. A step that
+   fails leaves the others to run, and the result lists what went wrong, one line each, beside what did come out. Before a run in
+   this session, the column lists the documents made so far, and one opens in **Documents**.
 
 The facts a run keeps are the ones whose quotes are found in their files. The name, email and phone come from the top of your old
 resume: the email and the phone by their shape, the name as the files write it. When the files do not write one of them, the result
 asks for it in one line and makes the PDFs again.
 
-With no agent, a run still reads an Offerowl profile file and makes its PDFs. **Try an example** shows the whole panel with the
-fictional person in `examples/`, with no agent. When you then drop your own files, the example leaves first, with its facts and the
-name and contact it filled in.
+**Try an example** shows the whole panel with the fictional person in `examples/`, with no agent. When you then drop your own
+files, the example leaves first, with its facts and the name and contact it filled in.
 
 ## 3. Your profile
 
@@ -159,14 +162,19 @@ try to fix it before the sentence is dropped. If you change a fact afterwards, t
 With an agent on, **Write the resume** writes it again from your facts, and on the **Portfolio deck** tab **Draw the figures** draws the
 slides' figures from each project's evidence; a figure that says what the evidence does not is left out.
 
+On **Documents**, the picker in the bar chooses the edition in view: under **General editions**, your documents for no job in
+particular and any named editions; under **Applications**, each application's own. An application's **Documents** tab opens each
+of its documents here with **Open**.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-documents-dark.png">
   <img alt="A resume on the canvas with one sentence selected, and the inspector beside it showing the source's own words" src="assets/guide-documents-light.png">
 </picture>
 
 **Click any sentence** of the resume or the letter to see its evidence on the right: the source's own words, the project and the file.
-When a document draws on more than one file, a small number after each sentence says which, and with no sentence selected the
-inspector lists the document's sources with how many sentences rest on each. A resume sentence also has these buttons:
+Each resume sentence ends in the small numbers of the facts it rests on, and its passages in the inspector carry the same numbers
+(the PDF prints none); with no sentence selected, the inspector lists the resume's source files with how many sentences rest on
+each. A resume sentence also has these buttons:
 
 - **Edit**, or double-click the sentence to type over it where it stands: your words are checked at once. A number, tool or company the evidence
   does not hold, or "led" where it says "helped", marks the sentence.
@@ -188,7 +196,7 @@ The inspector, which only Documents has, also holds **Fit** for the job in view,
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-inspector-theme-dark.png">
-  <img alt="The theme tab of the inspector, with the resume's colours and the app's light, dark or automatic look" src="assets/guide-inspector-theme-light.png">
+  <img alt="The inspector's Theme tab: the resume's form, the deck's look, the colour of both and the app's light, dark or automatic look" src="assets/guide-inspector-theme-light.png">
 </picture>
 
 The deck's tab shows the slides as they will print, and follows your changes without a PDF.
@@ -204,7 +212,7 @@ terms for coined ones, rules in your own words. It is checked when it comes in, 
 draft, every rewrite, the English edition, the answers to an application's questions and the document checks.
 
 After a change, **Make PDFs** typesets the resume and the deck again, and the cover letter when one is written. It asks no agent, so the letter stays as it
-is. It needs no job: with none in view you get a general edition of your resume and deck, which keeps the resume text your profile already has and drafts only what is missing. **Typeset PDF** then shows the pages as they
+is. It needs no job: with none in view you get the general edition of your resume and deck. **Typeset PDF** then shows the pages as they
 came out, and **Export to Desktop** copies the PDFs: only documents that passed their checks, byte for byte as checked, and each copy
 is read back (its pages, and a title and an author of its own, such as "홍길동 이력서", never a build name). **Word and text files on the
 Desktop too**, in the Style tab, adds the Word files and the resume in plain words (a one-column Word file and a text file, for a job
@@ -221,12 +229,14 @@ hashes, so you can always see what you sent; the export of a submitted applicati
 
 ## 6. Prepare for the interview
 
-Open an application's **Interview** tab. The question map comes from the posting, your resume, your deck once its PDF is made, and the terms you used,
-by category, with a lamp for whether a script answers each question.
+Open an application's **Interview** tab. It has four parts: **Search the scripts**, where it opens, **Interview deck**,
+**Question map and scripts** and **Presentation**; before the kit is made it offers **Make the question map**, made on your PC
+with no agent, and **Prepare a presentation**. On **Question map and scripts**, the question map comes from the posting, your
+resume, your deck once its PDF is made, and the terms you used, by category, with a lamp for whether a script answers each question.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-interview-board-dark.png">
-  <img alt="An application's Interview tab: columns of likely questions from posting lines, resume lines and terms, each with a coloured lamp" src="assets/guide-interview-board-light.png">
+  <img alt="An application's Interview tab on Question map and scripts: columns of likely questions (behavioral, company, posting lines, resume lines), each with a lamp for whether a script answers it" src="assets/guide-interview-board-light.png">
 </picture>
 
 **Add scenes you wrote** takes interview scripts written before, in the kit's own markdown (`### Q1. question` headings with
@@ -236,8 +246,8 @@ written over. They join the board, the search view and practice at once.
 A run from **Make** with a posting writes the first ten scripts, and **Write 10 more scripts** goes on from there, the likeliest
 questions first: behavioral and company questions, then what the agent expects this job to ask about the work itself, then the lines of your
 posting, resume and deck. Each script joins the search view and practice as soon as it is written. Below the board every script is listed beside the one you read:
-English first, the translation under it, the interviewer dimmed. Each answer marks breaths, sentence ends, stress and one key phrase. Read a draft
-before you rely on it: what it says you did is checked against your documents, and how a tool works comes from the agent's own knowledge.
+English first, the translation under it, the interviewer dimmed. Each answer marks breaths, sentence ends, stress and one key phrase. What a
+draft says you did is checked against your documents; what it says about how a tool works comes from the agent's own knowledge.
 
 - **Open the search view**: type a word from the question and the scene comes up.
 - **Practice**: the app asks, you answer aloud, and it shows your length and pauses, and where you left your facts. A transcript needs
@@ -256,14 +266,22 @@ print them: with Docker, in the container, or with LibreOffice installed on your
 **Open the file**, **Save to the Desktop** (a copy checked byte for byte) and **Remove** (undo or the Trash brings it back) sit above it. They
 stay on your PC, and nothing of them goes to the agent.
 
+**Presentation** prepares an interview that starts with a talk. Write what the interviewers asked for: the topics, one a line in
+their order, the minutes, the day and time, the format and, if you have them, their own words. **Save the brief** keeps it, and
+**Make the talk** makes the deck, this job's portfolio pages among slides drawn for the talk, and the script to say over it, each
+slide with its seconds; with no agent on, the talk keeps to your documents' own words. The script shows in the part, with
+**Slides (PDF)**, **Script (PDF)** and **Save to the Desktop** above it. It needs no question map ([the talk](INTERVIEW.md#the-talk)).
+
 From a checkout of the repository, `offerowl interview audit --job <workspace>/jobs/<job>` rates how well the scripts cover each
 posting line, and with `--consistency` (calls to the agent) compares each script with the resume and portfolio you submitted
 ([INTERVIEW.md](INTERVIEW.md)).
 
 ## 7. Keep track
 
-An application's **Progress** tab holds its stage, its next step and its reminders. **Board** in **Applications** shows every application by
-stage:
+An application's **Progress** tab holds its stage and the day of each, how it ended, its next step, its **Interview rounds** and its
+reminders. After each call or interview, **Add a round** keeps its kind, day and time, the questions asked and how it went; a round
+ahead shows on **Make** under **Next**. **Remind me** adds a reminder, and **Show reminders as notifications on this PC** lets the
+browser show the due ones. **Board** in **Applications** shows every application by stage:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-tracker-dark.png">
@@ -286,8 +304,10 @@ requirements to work on, and how ready each open application is for its intervie
 ## 8. The AI agent
 
 The agent's panel stands in the middle of **Make**, and its lamp in the bar opens it from any view. It shows
-the agent in use, its sign-in with the account and the plan, the model the last call ran on, one switch, and the day's
-requests: how many, how long they usually took, and the tokens they read and wrote, with a bar for each recent request. These figures
+the agent in use, its sign-in with the account and the plan, the model the last call ran on and its effort, one switch, and the
+day's requests: how many, how long they usually took (**Response p50**), the average wait for the first token (**Avg TTFT**) and
+the tokens a second while writing (**Avg TPS**), the tokens they read and wrote with a bar for each recent request, the dollar sum
+the CLI reports for them (on a subscription, what the API would have charged), and the failures with the last one's code. These figures
 are counted on your PC from Offerowl's own requests (the CLI's JSON result); Offerowl never opens the CLI's login files.
 
 <picture>
@@ -301,6 +321,12 @@ are counted on your PC from Offerowl's own requests (the CLI's JSON result); Off
 | Codex | Install it, press **Sign in** on the agent's panel, and turn the switch on |
 | A local model | Start Ollama, vLLM or LM Studio. In **Settings**, set **AI agent** to **Local model** and type the server's address. `OFFEROWL_LLM=openai-compat` and `OFFEROWL_LLM_URL`, set before starting, do the same and win over a saved choice ([USAGE.md](USAGE.md#the-ai-backend)) |
 | No AI | Leave the switch off. You still get the canvas, the fit by words, typesetting, every check, search, practice and the tracker |
+
+**The command bar.** The key at the bottom right of every view, or Ctrl+K (Cmd+K on a Mac), opens a bar where you write to the
+agent as you would to Claude Code: an interview's result to record, a posting to make a resume for, a question about your
+applications. It acts through Offerowl's own tools only, the answer names the tools that ran, and undo takes back what it changed.
+Enter sends, Shift+Enter starts a new line, and Escape closes the bar. It needs Claude Code or Codex
+([how it runs](APP.md#the-command-bar)).
 
 With an agent on, each action that sends something says so in orange, **Sent to the agent**, and says what it sends. The rest say **Stays on
 this PC** in blue. Practice says so beside its agent switch.
@@ -317,9 +343,10 @@ its top.
 </picture>
 
 Removing never asks: a file, the photo, an application or an edition you remove waits in the **Trash**, the last key of
-the Library's kinds, and the note that says it was removed holds **Undo**. In the Trash, **Put back** returns a thing where
-it was (a file of your profile with its facts as you decided them), and **Delete for good** removes it for good, also from
-the undo history, so no undo brings it back. That one asks first and says what stays: documents already made from a file's
+the Library's kinds, and the note that says it was removed holds **Undo**. **Remove this job**, at the foot of an application's
+**Progress** tab, removes an application, and the cross beside a named edition's name on **Documents** removes that edition.
+In the Trash, **Put back** returns a thing where it was (a file of your profile with its facts as you decided them), and
+**Delete for good** removes it for good, also from the undo history, so no undo brings it back. That one asks first and says what stays: documents already made from a file's
 facts, the details it filled in, copies on your Desktop, backups you saved, and the command bar's history. **Empty the trash** does it for everything there. The folders a restore kept
 beside your workspace are listed under the Trash too.
 
@@ -336,14 +363,16 @@ Everything is in one folder of plain files:
 | macOS | `~/Library/Application Support/Offerowl` |
 | Linux | `~/.local/share/offerowl` |
 
-To back up, copy the folder. To move to another PC, copy it there. To start over, quit Offerowl and delete it, which deletes your
+In the container and the Helm chart, the folder is the data volume, and what goes to the Desktop goes to a folder in it
+([INSTALL.md](INSTALL.md#2-a-container-docker-compose)).
+
+To back up or move to another PC, copy the folder. To start over, quit Offerowl and delete it, which deletes your
 profile and documents for good. The panel leaves no copy in the engine's own folder. The `offerowl` commands write there, in `output/`, until you
 uninstall the package or delete that folder ([INSTALL.md](INSTALL.md#4-the-python-package)). [ARCHITECTURE.md](ARCHITECTURE.md#your-workspace) lists what is inside.
 
-To move to another PC, or to keep a copy aside, open **Settings** and choose **Back up my files**: your browser saves the whole workspace as
-one file. **Restore a backup** puts such a file in its place. The files you had stay in a folder beside it, so nothing is lost; the Trash
-lists that folder, to delete once you no longer need it. A backup holds everything you added, including what waits in the Trash,
-so keep it as you would the files themselves, and restore only one you made.
+In **Settings**, **Back up my files** has your browser save the whole workspace as one file. **Restore a backup** puts such a
+file in its place. The files you had stay in a folder beside it, so nothing is lost; the Trash lists that folder, to delete once
+you no longer need it. A backup holds everything you added, including what waits in the Trash.
 
 ## 10. Keys, screens and languages
 
@@ -351,9 +380,10 @@ so keep it as you would the files themselves, and restore only one you made.
 |:---|:---|
 | Alt+1 to Alt+6 | Make, Profile, Applications, Documents, Insights, Library |
 | Enter or Space | Open a sentence's evidence |
-| Arrows, Home, End | Move between the inspector's tabs, an application's tabs and the setup guide's steps |
+| Arrows, Home, End | Move between the inspector's tabs and an application's tabs; the left and right arrows also move between the setup guide's steps |
 | F2 | Type over the sentence in view on the canvas |
 | Escape | Close what is open |
+| Ctrl+K (Cmd+K on a Mac) | Open or close the command bar |
 | Ctrl+Z, outside a field | Undo |
 
 The panel runs from a phone to a 2560-pixel screen. Make's three columns become two below 1280 pixels and one on a phone, the inspector
@@ -391,13 +421,17 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 
 - **What stays on your PC:** your files, profile, documents, tracker and practice sessions.
 - **What goes to the agent:** with the agent on, the text of a file you add; your facts and the posting when you write the resume or tailor a
-  job; each project's evidence when you draw the deck's figures; the evidence of the part being written; the passages of your materials that speak to a question when it writes an interview script; the words of your profile that a draft does not hold when you ask for the English edition; and, in practice, your answers. It goes
+  job; each project's evidence when you draw the deck's figures; the evidence of the part being written; the facts that speak to each form
+  question and the posting when it writes the answers; the passages of your profile, facts and documents that speak to a question when it
+  writes an interview script; the brief, your evidence and the posting when it makes a talk; the words of your profile that a draft does not
+  hold when you ask for the English edition; what you write in the command bar, and what the agent reads through Offerowl's tools to answer
+  it; and, in practice, your answers. It goes
   to Anthropic for Claude Code, to OpenAI for Codex, and only to the server you named for a local model. Adding a job and making PDFs send nothing,
-  and nothing is sent with the agent off.
+  and nothing is sent with the agent off ([what each call sends](ARCHITECTURE.md#what-is-sent-to-the-agent)).
 - **A posting's link** is fetched once from your PC, only from the public internet (each redirect is checked too), and only its text is kept.
 - **No telemetry.** Offerowl sends nothing about you or your use.
 - **The panel has no login**, so it refuses requests addressed to any other host and stays on your own PC: the app and the Python package listen on
-  127.0.0.1, the compose file publishes its ports on 127.0.0.1, and the Helm chart's Service stays inside the cluster. Do not publish its port to a network.
+  127.0.0.1, the compose file publishes its ports on 127.0.0.1, and the Helm chart's Service stays inside the cluster.
   A Helm install exposes nothing by default, and an Ingress needs a login in front of it ([INSTALL.md](INSTALL.md#3-a-kubernetes-cluster-helm)).
 - **Practice recordings** are transcribed on your PC and never saved. Each session's text and feedback are kept in its output folder.
 

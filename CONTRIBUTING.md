@@ -89,21 +89,22 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | Drafting, claim strength, style packs, JSON Resume | `python3 -m unittest discover -s tests/write` | seconds |
 | The cover letter | `python3 -m unittest discover -s tests/cover` | seconds |
 | The interview kit | `python3 -m unittest discover -s tests/interview` | seconds |
-| The panel or the API | `python3 -m unittest tests/app/test_panel.py tests/app/test_choices.py tests/app/test_draft.py tests/app/test_materials.py tests/app/test_removed.py tests/app/test_blind.py tests/app/test_deck_source.py tests/app/test_mcp.py` | seconds |
+| The panel or the API | `python3 -m unittest discover -s tests/app` (the Playwright tests skip without it) | seconds |
 | How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` (Chromium; `--engine firefox`, or `--engine webkit=ws://HOST:PORT/` for a Playwright server, such as one in a container; `--only STATE,...` for a few states) | minutes |
 | Where the keyboard and the page stay when the panel redraws | `python3 -m unittest tests/app/test_panel_keys.py` (headless Chromium through Playwright) | seconds |
-| The renderer, or how a PDF is read | `python3 -m unittest tests/render/test_render.py tests/render/test_pdftools.py tests/render/test_blind_figures.py` | seconds |
+| The renderer, or how a PDF is read | `python3 -m unittest discover -s tests/render` | seconds |
 | The Word and PowerPoint files the export writes, the portfolio kept on the Desktop | `python3 -m unittest tests/render/test_office.py tests/app/test_delivery.py` | seconds |
 | Resume parts, the full example | `python3 tests/parts/run.py` | minutes |
 | The deck and its figures | `python3 tests/deck/run.py` | minutes |
 | The app, an image, the chart, the package | `python3 -m unittest discover -s tests/packaging` | under a minute |
-| The app image with no network at all | `docker build -f deploy/docker/Dockerfile -t offerowl-app:local .`, then `tests/packaging/offline_e2e.sh` | minutes |
+| The app image and the chart, running | `docker build -f deploy/docker/Dockerfile -t offerowl-app:local .` (with the network), then `tests/packaging/image_smoke.sh --selftest`, `tests/packaging/offline_e2e.sh` and `tests/packaging/chart_e2e.sh` (kind, helm and kubectl; it pulls kind's node image once) | minutes |
 | The one-file app | `pip install -r apps/desktop/requirements-build.txt`, `python apps/desktop/build.py`, then `python3 tests/desktop/e2e.py --app dist/Offerowl-linux-x64 --out /tmp/e2e` | minutes |
 | A decision backend | `python3 -m unittest discover -s tests/decide` | seconds |
 | Everything a document goes through | `./offerowl selftest` | under a minute |
 
-CI runs these on pushes to main and on pull requests, with no model anywhere (`OFFEROWL_LLM=none`). `walk.py` is yours to run, and the one-file app's
-run starts only when its files change. Tests that need a model use stand-ins, so no test costs anything or needs an account.
+CI runs these on pushes to main and on pull requests, with no model anywhere (`OFFEROWL_LLM=none`). No CI job installs Playwright, so `walk.py`
+and `test_panel_keys.py` are yours to run. The one-file app's run starts only when its files change, and the chart's cluster test runs on main
+only. Tests that need a model use stand-ins, so no test costs anything or needs an account.
 
 `walk.py` drives the panel through every state it lists (about sixty) at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
 overlaps, stray markup, file paths on screen, contrast, rows and columns, and the words of each key in its middle, and keeps a screenshot of each view. Look at the screenshots too: the measure finds
@@ -133,30 +134,30 @@ the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Which number.** A fix is a patch (0.1.1). A new feature that leaves profiles, settings and the API as they were is a
   minor (0.2.0). A change that asks people to change a profile, a setting or a call is a major. Before 1.0.0 a minor may
   also break something, and its notes say what.
-- **One place.** The version is set in `deploy/python/offerowl/__init__.py`. Its copies (`package.json`, the chart, the
-  image's label, the release badge and the commands in README.md, [docs/INSTALL.md](docs/INSTALL.md) and [docs/OFFLINE.md](docs/OFFLINE.md)) are checked against
-  it by `tests/packaging`, which names any copy left behind.
+- **One place.** The version is set in `deploy/python/offerowl/__init__.py`. `tests/packaging` checks the copies against it
+  and names any left behind.
 - **The steps.**
-  1. Move what is under `## [Unreleased]` into a new `## [x.y.z] - YYYY-MM-DD` section, under `### Added`, `### Changed`,
-     `### Fixed` or `### Removed`. Leave `## [Unreleased]` empty above it, and give each its link at the end of the file.
-  2. Write `x.y.z` in `deploy/python/offerowl/__init__.py`, `package.json`, `deploy/helm/offerowl/Chart.yaml` (`version`
-     and `appVersion`), the `org.opencontainers.image.version` label of `deploy/docker/Dockerfile`, and the commands of
-     README.md, [docs/INSTALL.md](docs/INSTALL.md) and [docs/OFFLINE.md](docs/OFFLINE.md). Run `sh .github/badges.sh` for the release badge, then
+  1. Move what is under `## [Unreleased]` into a new `## [x.y.z] - YYYY-MM-DD` section, under `### Security` (first), `### Added`,
+     `### Changed`, `### Fixed` or `### Removed`. Leave `## [Unreleased]` empty above it, and give each its link at the end of the file.
+  2. Write `x.y.z` in `deploy/python/offerowl/__init__.py`, `package.json` and `package-lock.json` (its two `version` lines),
+     `deploy/helm/offerowl/Chart.yaml` (`version` and `appVersion`), `deploy/docker/Dockerfile` (`OFFEROWL_VERSION` and the
+     `org.opencontainers.image.version` label), and the commands of README.md, [docs/INSTALL.md](docs/INSTALL.md) and
+     [docs/OFFLINE.md](docs/OFFLINE.md). Run `sh .github/badges.sh` for the release badge (it fetches it from shields.io), then
      `python3 -m unittest discover -s tests/packaging`, and commit.
   3. Push the tag `vx.y.z`. `.github/workflows/release.yml` checks that the tag, the package and the notes agree before it
      builds anything, then publishes the section as the release's notes.
-- **A trial run.** A tag such as `v0.1.0-rc.1` goes through the same steps as a pre-release, with its version's notes or,
-  before they are written, the Unreleased ones.
+- **Before the tag.** The desktop builds and the chart's cluster test, which the release runs first, can be started by hand
+  (Actions, `desktop` or `chart-e2e`, **Run workflow**).
 - **The repository's About.** Its description, website and topics (the five or so words a person looking for it types, never
-  the stack) are kept in `.github/repo.json`: `sh .github/repo-meta.sh`
-  sets them on GitHub, once the repository is public and after the file changes.
+  the stack) are kept in `.github/repo.json`: `sh .github/repo-meta.sh` sets them on GitHub after the file changes, and turns
+  on Discussions and the private vulnerability reports of [SECURITY.md](.github/SECURITY.md).
 
 ## Recipes
 
 ### Add a colour set
 
 1. Add a set to `src/themes.json`. Its header says what each field colours.
-2. Offer it on the panel: `inspTheme` in `apps/panel/static/side.js`, `THEMES` in `apps/api/tasks.py`, and the list in `core/schema/documents/edition.schema.json`.
+2. Offer it on the panel and to agents: `inspTheme` in `apps/panel/static/side.js`, `THEMES` in `apps/api/tasks.py` and in `apps/mcp/server.py`, and the `theme` lists in `core/schema/documents/edition.schema.json` and `resume.schema.json`.
 3. Build it: `OFFEROWL_THEME=<name> ./offerowl build examples/sample_full_en.json examples/job_full_en.json`, and look at both documents.
 
 The resume stays in one accent colour with dark grey text, so it prints well.
@@ -165,7 +166,7 @@ The resume stays in one accent colour with dark grey text, so it prints well.
 
 A form is a list of parts in print order: `FORMS` in `src/resume_form.js`. A new form reuses the parts there, and any new part draws with `src/layout.js`.
 
-1. Add it to `FORMS`, and name it in `FORMS` of `apps/api/tasks.py`, in `FORM_PARTS` of `apps/api/documents.py` and in `inspTheme` of `apps/panel/static/side.js`.
+1. Add it to `FORMS`, and name it in `FORMS` of `apps/api/tasks.py`, in `FORM_PARTS` of `apps/api/documents.py`, in `inspTheme` of `apps/panel/static/side.js` and in the `form` list of `core/schema/documents/edition.schema.json`.
 2. Add it to the loop in `tests/parts/run.py`, which builds it in both languages with the document check. Every project the resume prints must appear.
 3. Build it and look at it: set `"form"` in a job file, then `./offerowl build examples/sample_full_en.json <job file>`.
 
@@ -253,19 +254,8 @@ How the README's and the guides' pictures are made, and the brand they share.
   (the lockup), `brand-light.svg` and `brand-dark.svg` (this board). The desktop app draws the same mark in code for its icon by
   the clock and for the Windows and macOS app icons (`apps/desktop/app.py`, `tray_image`).
 
-The panel's look (`apps/panel/static/skin.css`, over `tokens.css` and `components.css`) is restrained: an even
-near-white page (near-black in the dark theme), boxes with a hairline rim, square corners, type set tight, and keys that
-are flat. The values were measured from a design system known for that restraint (Vercel's Geist) and kept with
-Offerowl's own choices. What holds controls is glass (a translucent face, a blur, a lit top edge and one soft shadow:
-the cards, the board's columns, the bar once the page slides under it, menus); what holds words to read is opaque (your
-details, the facts, the documents). Colour is for meaning only, never a background: a key's colour says what it does
-(the one main key near-black, keeping green, what goes to the AI agent orange, dropping red, a move the colour of the
-stage it goes to); a stage or a result is a badge of a pale fill and a strong word (preparing gray, submitted blue,
-interview amber, finished gray, an offer green); a company's mark takes its stage's colour; the figures (stages, the
-fit, the facts by kind, scripts by coverage) draw counts the page already has, with their words beside them.
-Dropdowns are drawn by the panel (`combo.js`). Make opens with the resume's head (the name, and beside it where the
-applications stand, the next date and the latest documents), then the sunken chain from your files to your documents,
-every application still going, and the three columns.
+The panel's look (`apps/panel/static/skin.css`, over `tokens.css` and `components.css`) is described in
+[docs/APP.md](docs/APP.md#the-design-system).
 
 ### The house style of the pictures
 

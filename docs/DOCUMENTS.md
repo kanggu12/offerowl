@@ -1,9 +1,10 @@
 # The documents
 
-What Offerowl makes and how each document is put together: the parts of the resume and the deck, the portfolio deck
-and its figures, cover letters, and the profile file every document is drawn from.
+What Offerowl makes and how each document is put together: the parts of the resume and the deck, the editions you bring
+in, the portfolio deck and its figures, cover letters, and the profile file every document is drawn from.
 
 - [Resume and deck parts](#resume-and-deck-parts)
+- [Editions you bring in](#editions-you-bring-in)
 - [The portfolio deck](#the-portfolio-deck)
 - [Cover letters](#cover-letters)
 - [The profile format](#the-profile-format)
@@ -91,7 +92,7 @@ own smaller canvas.
 
 - `node tests/parts/loader_test.js`: the loader (tenure, periods, language pairs, ledger markdown, ledger-form profiles) and
   the figure templates' data checks and drawings.
-- `python3 tests/parts/run.py`: builds the fictional full example in both languages with the chapter deck and an ledger-form
+- `python3 tests/parts/run.py`: builds the fictional full example in both languages with the chapter deck and a ledger-form
   fixture, then checks the document check, raw markup in the text layer, every part listed above, embedded images,
   deck structure, deck defects and cut figure text. `--no-build` checks existing outputs.
 - The fictional examples are `examples/sample_full_ko.json`, `examples/sample_full_en.json` with `examples/job_full_ko.json` and
@@ -105,13 +106,14 @@ Offerowl also keeps the documents you made before you used it, so moving to it l
   (`POST /api/v1/jobs/own`). Its words are its own facts, kept in the job's folder (`jobs/<job>/own/`) apart from your profile, and the job's
   PDFs print them as written, in the languages it came in. The person's name, email and phone stay your profile's. The layout choices it
   was made with come along per language (`form`: `plain`, `footerLabel`, `competencyFigure`, `photo`, `titleView`, `skillsFocus`,
-  `skillsStrong`, `skillsHighlight`), and the posting's own order does not reorder it.
+  `skillsStrong`, `skillsHighlight`, `blind`), and the posting's own order does not reorder it.
 - **Named general editions.** Editions with no posting, such as one for headhunters or one per target role
   (`POST /api/v1/editions`). They are kept like a job's, in a folder whose name starts with a dash, but never appear on the board.
   Documents lists them under General editions, beside the general edition made from your profile.
 - **Your own file.** A resume or a cover letter as a PDF or a Word file, or a portfolio as a PDF, kept for one edition and language
   (`POST /api/v1/jobs/own-file`). Making the PDFs then uses it in place of the typeset document: a PDF as it is, a Word file through
-  the renderer's LibreOffice. It suits a form Offerowl does not typeset, such as a two-column resume or a full career record.
+  LibreOffice (the container's, or this PC's own with the browser renderer). It suits a form Offerowl does not typeset, such
+  as a two-column resume or a full career record.
 - **What you sent.** The files that went out with an application (`POST /api/v1/jobs/sent-file`) are kept as its submitted copies,
   byte for byte, the same way "Lock when submitted" keeps them, and the job counts as submitted.
 - **Your own deck source.** A portfolio you wrote as code, slide by slide, lives in the workspace's `deck/` folder with its pictures,
@@ -398,7 +400,7 @@ python3 src/cover.py check examples/sample_ko.json examples/cover/cover_en.json 
 Without `-o`, the files of a posting that sits in `jobs/<job>/` go to `jobs/<job>/cover/` (`plan.json`, `cover.json`,
 `cover.docx`, `cover.pdf`), and those of any other posting go beside it.
 `python3 src/cover.py run <profile> <posting> --dir <folder>` runs the four steps in a row. The last line of `check` is
-the verdict, for example `cover check: PASS (9 passed, 0 not run)`. Messages follow `OFFEROWL_LANG` (`ko` or `en`).
+the verdict, for example `cover check: PASS (10 passed, 0 not run)`. Messages follow `OFFEROWL_LANG` (`ko` or `en`).
 
 ### The four steps
 
@@ -463,6 +465,7 @@ if even the tightest does not, `build` says by how much to shorten the letter. F
 | fact check | no sentence has a number, a name, a tool or an organisation that its cited evidence lacks |
 | no resume sentence repeated | no sentence copies the resume (below) |
 | duties covered in order | every planned line is answered, in the posting's order, and no line rated `none` is answered |
+| claim strength | no sentence gives the person a larger part than its cited evidence does ([Claim strength](WRITING.md#claim-strength)) |
 | no claim beyond the profile | no tool of `gap_terms` appears in the letter |
 | style pack | no banned character, pattern or word; no run-on sentence |
 | length | within the word (English) or character (Korean) budget |
@@ -533,8 +536,9 @@ none), so one posting analysis can serve both.
 | `plan`, `stats`, `style` | the plan it answers, word and call counts, the style pack name |
 
 Evidence ids: `alpha-1` is a project, `alpha-1#3` its third block (a bullet, a paragraph or a table row), `alpha#c1.2` a
-block of the role's context section, `role:alpha` the role's header, `summary#intro`, `competencies#2`, `about#1`,
-`skills#Platform`, `sections#1`, `education#1` the loose parts of the profile.
+block of the role's context section, `role:alpha` the role's header, and `summary#intro`, `summary#c1` (a card),
+`summary#l3` (a row of the hierarchy figure), `competencies#2`, `about#1`, `skills#Platform`, `sections#1`, `education#1`
+the loose parts of the profile.
 
 #### job.json (render settings)
 
@@ -566,7 +570,8 @@ The same JSON as the resume's style pack (`src/style/<name>.json`, `<workspace>/
   evidence, not that the translation is good.
 - Anything about the company beyond the posting. There is no research step; the motivation paragraph may only restate
   what the posting says.
-- Framing sentences make no claim that the checker can see, so they are limited to two or three per letter by the prompt.
+- Framing sentences make no claim that the checker can see, so the check keeps them to the opening, the motivation and
+  the closing (`frame_where`), and the prompt keeps the opening and the closing to one or two sentences.
 
 ### For the app
 
@@ -588,8 +593,8 @@ the skeleton path run without a model.
 
 ## The profile format
 
-The shape of the one file that holds a person's facts. The panel builds it from the facts you keep, and `offerowl init` copies an
-example to start one by hand. It holds personal data, so keep it out of any repository.
+The shape of the one file that holds a person's facts. The panel builds it from the facts you keep and keeps it in the data
+folder ([Your workspace](ARCHITECTURE.md#your-workspace)); `offerowl init` copies an example to start one by hand.
 
 A profile comes in two forms, and the loader (`src/profile_loader.js`) reads both.
 
@@ -607,13 +612,13 @@ A profile comes in two forms, and the loader (`src/profile_loader.js`) reads bot
 | `education[]`, `service[]` | list | Education and military service (the period and the Korean and English names) |
 | `skills[]` | list | `category`, `items[]`. The `skillsFocus` of an application edition uses these category names |
 | `sections[]` | list | The remaining sections: papers, patents, awards, certificates, training, press, outside activities (`title`, `body_md`, `source`) |
-| `confirmed[]` | list | Sections of facts the person confirmed. The source priority is conversation, then confirmed, then profile, then _raw |
+| `confirmed[]` | list | Notes of facts the person confirmed (`title`, `body_md`): the interview kit's evidence reads them, and so does the check of a form answer you write |
 
 Every body field carries a `source`. A claim that the LLM makes during extraction cannot get in without a `source` as its evidence either.
 
 ### Profile fields
 
-These are the fields that `src/resume_form.js` (the resume) and `src/deck_slides.js` (the portfolio deck) read. The example is `examples/sample_ko.json` (a fictional person). Start with `python3 src/resume.py init <folder>`.
+These are the fields that `src/resume_form.js` (the resume) and `src/deck_slides.js` (the portfolio deck) read. The example is `examples/sample_ko.json` (a fictional person).
 
 | Key | Shape |
 |---|---|
@@ -628,19 +633,17 @@ These are the fields that `src/resume_form.js` (the resume) and `src/deck_slides
 | `summary.cards` | (optional) `[[title, text], ...]`, an even number. The two-column cards of the overview (for example target roles, main fields, strengths, industry domains) |
 | `summary.highlights` | (optional) `[{title, where, rows: [[row name, text], ...]}, ...]`, up to four. The representative project cards (problem, what was done, result). The portfolio cover card uses them too |
 | `summary.layers` | (optional) `[[layer, technology, place], ...]`. The hierarchy figure of the core competencies |
-| `competencies` | (optional) `[[head, text], ...]`. The core competency bullets. A name listed in `competencyWeak` of the settings goes to the back, faded (an unknown name stops the build) |
+| `competencies` | (optional) `[[head, text], ...]`. The core competency bullets. A name listed in `competencyWeak` of the settings goes to the back and one in `competencyDrop` is left out (an unknown name stops the build) |
 | `about` | (optional) `[[title, paragraph or list of paragraphs], ...]`. The self-introduction band |
 | `motivation` | (optional) The motivation paragraph (the `motivation` of the settings comes first) |
 
-Text that differs by language can be given as `{ "ko": ..., "en": ... }` (`summary.intro`, `cards`, `highlights`, `layers`, `competencies`, `about`, `motivation`).
 The English edition is built from the `<name>.en.json` that `python3 src/resume.py draft translate` makes, with the setting `lang: "en"` (the English name comes first).
 The overview figures (timeline, hierarchy) are drawn by `src/overview_figures.py` before the build, at a fixed size, in the deck's font and colours.
 
-Settings (job.json): `out`, `lang` (ko, en), `theme` (the name of a colour set), `form` (`detailed`, `compact` or `table`), `deckStyle` (`classic` or `clean`), `skillsFocus` (the list of skill categories to put in the front layer), `skillsStrong` and `skillsHighlight` (skill names set in bold, and the few of them marked), `competencyWeak`, `projectOrder` (the order of project ids), `motivation`, `photo` (`{file, layout, w}`), `plain` (true: section titles with a rule only, no accent bar, no English section name, no rail or outer card border), `footerLabel` (the older footer: the name, then this word for the document kind), `competencyFigure` (false leaves the hierarchy figure out), `titleView` (`full` puts a role's long label on the timeline), `style` (the style pack `src/style/<name>.json`, default `default`), `maxPages` (the page limit of the resume, default 3). `python3 src/resume.py draft jd` proposes `skillsFocus`, `competencyWeak` and `projectOrder` from a job posting.
+Settings (job.json): `out`, `lang` (ko, en), `theme` (the name of a colour set), `form` (`detailed`, `compact` or `table`), `deckStyle` (`classic` or `clean`), `deck` (`"chapters"`: [Deck parts](#deck-parts-srcdeck_slidesjs-srcdeck_structurejs-srcdeck_figuresjs)), `skillsFocus` (the list of skill categories to put in the front layer), `skillsStrong` and `skillsHighlight` (skill names set in bold, and the few of them marked), `skillsEdit` (`{order, text, only}`: the skills table's rows reordered, rewritten or kept for this job), `competencyWeak`, `competencyDrop`, `projectOrder` (the order of project ids), `tenure`, `sections` and `widths` ([Resume parts](#resume-parts-srcresume_formjs)), `motivation`, `photo` (`{file, layout, w}`), `plain` (true: section titles with a rule only, no accent bar, no English section name, no rail or outer card border), `footerLabel` (the older footer: the name, then this word for the document kind), `competencyFigure` (false leaves the hierarchy figure out), `titleView` (`full` puts a role's long label on the timeline), `style` (the style pack `src/style/<name>.json`, default `default`), `maxPages` (the page limit of the resume, default 3). `python3 src/resume.py draft jd` proposes `skillsFocus`, `competencyWeak` and `projectOrder` from a job posting.
 A profile in the ledger form holds evidence text (`body_md`) instead of sentences. The loader reads it too (see [Resume and deck parts](#resume-and-deck-parts)), but without the drafting step (`python3 src/draft.py write`, see [WRITING.md](WRITING.md)) the resume lists the ledger's project titles only.
 
 Year and month are read as `2022.03`, `2022-03`, `2022/3`, `2022년 3월` or `2022`. An entry that cannot be read for a figure is left out of it and reported (the build continues).
-When a per-language field (`{ko, en}`) has no text in the language being built, the build stops (so nothing is dropped silently). For the English edition, `draft translate` fills in `en`.
 
-AI: when `OFFEROWL_LLM` is not set, the signed-in Claude Code is the default, else Codex. A local model (`openai-compat`) is optional.
-The AI backend reads files into fact candidates and drafts what a person reads: the resume's sentences, the translation, the deck's figures, the cover letter, the form's answers, the interview scripts and the posting's analysis. Every result must pass the rules of `src/factcheck.py` (numbers and units, number words, English words and company or institution names that the evidence lacks) before it enters a profile or a document.
+Which AI backend runs: [The AI backend](USAGE.md#the-ai-backend). What it writes and the checks each text passes:
+[The way of a sentence](ARCHITECTURE.md#the-way-of-a-sentence).

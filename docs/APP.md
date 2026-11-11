@@ -24,13 +24,12 @@ canvas needs neither.
 Options of `apps/panel/server.py`:
 
 - `--port N`: another port on 127.0.0.1 (default 8797, also `OFFEROWL_PANEL_PORT`). A port another program or panel holds
-  stops the start with a line that says so, before the workspace is opened; on Windows too, where Python's own server would
-  otherwise share a port that is in use (`src/ownport.py`).
+  stops the start with a line that says so, before the workspace is opened ([Safety](ARCHITECTURE.md#safety)).
 - `--workspace DIR`: another workspace folder. Without it the workspace
   is the data folder's `workspace/`.
 - `--open`: open the panel in the browser.
 
-The panel serves each job's interview kit at its own address, `/kit/<job>/` (the search view), `/kit/<job>/deck` and `/kit/<job>/cue`, so one address holds everything: each job's kit runs on a free port of its own inside the panel (the last four kept), so two tabs on two jobs never swap one kit under the other. The desktop app takes `--no-browser`,
+The panel serves each job's interview kit at its own address, `/kit/<job>/` (the search view), `/kit/<job>/deck`, `/kit/<job>/cue` and `/kit/<job>/talk` (the talk's script and its two PDFs), so one address holds everything: each job's kit runs on a free port of its own inside the panel (the last four kept), so two tabs on two jobs never swap one kit under the other. The desktop app takes `--no-browser`,
 `--no-tray`, `--port N` and `--check`.
 
 ## The data folder
@@ -70,10 +69,12 @@ The panel serves each job's interview kit at its own address, `/kit/<job>/` (the
 
 ## Make
 
-The panel opens on Make. A band over the columns follows the files to the documents with the workspace's own numbers, each a
+The panel opens on Make: first the resume's head (the name, or "Add your name"; where the applications stand; the next date;
+the latest documents), then a band that follows the files to the documents with the workspace's own numbers, each a
 key to the view it lives in: the files added (not removed), the facts kept with their quotes, the sentences of the document in
 view with the count of those without evidence in red, and the PDFs made across the jobs, the named editions and the general
-one. Under it, three columns read from left to right.
+one. Under the band, every application still going (a dozen at most) stands as a note with "Docs" and "Interview", beside
+"See the board". Under them, three columns read from left to right.
 
 1. **Add your sources**: drop files or a folder anywhere on the page, choose them, or paste a path in the box **Paste a path instead** opens (Windows' `C:\...`, a
    `\\wsl.localhost\...` path, or a Linux one; under WSL the server maps them). A folder is walked with its subfolders, past
@@ -91,8 +92,8 @@ one. Under it, three columns read from left to right.
    Only the editions this run made are copied and shown: an English edition that failed this time never stands in with an
    older one.
    When a PDF waits for a name or an email the files do not write, the result asks for it and makes the PDFs again.
-   With no run in this session, the column lists the documents made most recently, six rows at most, one per edition and
-   language with its date, and a click opens that edition in Documents.
+   With no run in this session, the column lists the documents made most recently, seven rows at most, one per edition and
+   language with its date, and a key to the rest in the Library; a click opens that edition in Documents.
 
 The run is `apps/api/autopilot.py`, one task (`autopilot`) whose steps are the panel's own tasks, so a run makes exactly
 what the buttons would. Files or a posting sent while a run goes wait and run right after it, from the facts already kept;
@@ -111,18 +112,20 @@ The scripted first look, "Try an example" with the agent off, reaches the exampl
 ## The agent's panel
 
 The agent in use with a lamp and one switch; its sign-in, with the account and the plan as the CLI reports them; the model
-the last call ran on; and the day's requests: how many, how long they usually took, the tokens they read and wrote, and a
-bar per recent request. The figures are read from `src/llm.py`'s call log, which the panel and the app keep with the data
-(`logs/calls.jsonl` in the data folder; the command line's is `output/_llm/calls.jsonl`, and `OFFEROWL_LLM_LOG` names
-another). It keeps sizes, times, tokens and
-the model of each call and never its text; Claude Code is asked for its JSON result to know them. Offerowl never opens a
-CLI's login files. The panel stands in the middle of Make, and the agent's lamp in the bar opens it from any view.
+the last call ran on and the effort named; and the day's requests: how many, their median time, the mean wait for the first
+token and the tokens a second, the tokens they read and wrote, a bar per recent request with its first-token wait marked inside
+it, the dollar sum the CLI reports and the failures with the last one's code, each as
+[the agent card](ARCHITECTURE.md#the-agent-card-and-the-days-calls) defines it. The figures are read from `src/llm.py`'s call
+log, which the panel and the app keep with the data (`logs/calls.jsonl` in the data folder; the command line's is
+`output/_llm/calls.jsonl`, and `OFFEROWL_LLM_LOG` names another). It keeps sizes, times, tokens and the model of each call
+and never its text; Claude Code is asked for its JSON result to know them. Offerowl never opens a CLI's login files. The
+panel stands in the middle of Make, and the agent's lamp in the bar opens it from any view.
 
 ## The other views
 
 - **The bar**: the wordmark with Offerowl's version beside it, the views (Make, Profile, Applications, Documents, Insights,
   Library, with a count where one asks for attention), the job in view on Documents, the run's lamp while a run goes, the
-  agent's lamp, Undo and Settings (the setup guide, theme, language, the agent, the workspace folder, backup and restore,
+  agent's lamp, Undo and Settings (the setup guide, theme, motion, language, the agent, the workspace folder, backup and restore,
   and the version again at its foot).
 - **Setup guide** (`setup.js`): four steps over the page, the AI agent, the typesetting, the look and a first start. Each
   step draws its state as the panel draws it elsewhere (the agent's lamp and keys, the typesetting's error and its fix, the
@@ -162,9 +165,10 @@ scaled down to the width (a pinch enlarges them).
   side by side.
 - A margin column with a thin rule runs beside each page. It names each section in the app's language and marks a part with a
   sentence without evidence ("No evidence", with a red dot) or a locked sentence.
-- With an agent on and no draft yet, a band above the resume offers "Write the resume" and says what it sends. The draft is kept with the
-  job (`apps/api/drafts.py`), or as the general edition with no job in view, and a job with no draft of its own uses the general one. If a
-  fact changes afterwards, a band offers to write it again, and sentences that rested on that fact are marked.
+- With an agent on and no draft yet, "Write the resume" stands in the head with the other keys, its hover saying what it sends. The draft
+  is kept with the job (`apps/api/drafts.py`), or as the general edition with no job in view, and a job with no draft of its own uses the
+  general one, which a band over its page offers to write for the job. If a fact changes afterwards, a band offers to write it again, and
+  sentences that rested on that fact are marked.
 - Tabs: Resume, Cover letter (drawn from the letter's draft, every sentence with its evidence units), Portfolio deck. With an agent on, the deck's
   tab offers "Draw the figures" once the resume is written, and says what it sends. The tab shows the slides as they will print,
   without a PDF: the deck's own page in a frame that runs no script, made again when the profile, the draft or the colours change.
@@ -211,17 +215,19 @@ scaled down to the width (a pinch enlarges them).
 - Every sentence is a key. A click (or Enter) opens its evidence in the inspector: the source's own words in a note
   box with the sentence's words on the highlighter, the company and project it belongs to, and the name of the file it
   came from. The person's own words ("Your details") say so.
-- When the document's sentences rest on more than one file, each sentence ends in the numbers of its files, small and not
-  printed (the file names on hover), and with no sentence selected the inspector lists the document's sources in that order
-  with how many sentences rest on each. With one file, the list alone names it.
+- Each resume sentence ends in the numbers of the evidence it rests on, small and not printed, numbered in the order the
+  document first cites each fact or passage; a number's hover shows the first passage's words, and the inspector's passages
+  carry the same numbers. With no sentence selected the inspector lists the resume's source files, in the order they are first
+  cited, with how many sentences rest on each.
 - **Edit**, or a double click or F2 on the sentence to type over it where it stands (Enter saves, Esc puts it back): new words go into the
   fact the sentence rests on, or into the draft that wrote it (one undo step). They are checked at once with
   src/factcheck.py: a number, a tool, a counted word or a company that the evidence does not hold, or a claim stronger
   than the evidence ("led" where it says "helped"), marks the sentence.
 - **Regenerate from the evidence**: the agent writes new words from that evidence alone, and they are used only when
   they pass the same checks. The inspector says that the evidence is sent.
-- **Shorter**, **Plainer**, **Result first**: one press rewrites the sentence in that direction from the same evidence; the new
-  words are kept only when they pass the same checks.
+- **Shorter**, **Plainer**, **Result first**: one press rewrites the sentence in that direction from the same evidence
+  (`POST /api/v1/sentences/regenerate` with `way` set to `shorter`, `plainer` or `result`); the new words are kept only when they
+  pass the same checks.
 - **Lock**: a locked sentence cannot be edited, regenerated or rewritten until it is unlocked, and a new draft keeps its words.
 - A sentence without evidence has a red wave under it, the toolbar counts it, a band offers "Show the first one", and
   the export and the lock are refused until it is fixed.
@@ -250,8 +256,12 @@ every dated step.
 
 ### An application's interview
 
-- The question board, on the application's Interview tab: the question map by category (posting lines, resume lines, terms, behavioral, company, opening),
-  each question with a lamp for whether a script answers it.
+- The tab's four parts: **Search the scripts** (the kit's search view in a frame, where the tab opens), **Interview deck** (the
+  kit's deck in a frame), **Question map and scripts** and **Presentation**. With no kit yet it offers "Make the question map"
+  (no model) and "Prepare a presentation".
+- The question board, on **Question map and scripts**: the question map by category (posting lines, resume lines, portfolio
+  pages, terms, behavioral, company, opening, scenarios, technical questions), each question with a lamp for whether a script
+  answers it.
 - The scripts, listed beside the one read: the key line, the dialogue in English first with the interviewer dimmed, then its
   translation as one note under the dialogue (never line by line between the spoken lines), and the speech
   marks drawn as the interview view draws them (a faint slash for a breath, a new line for a sentence end, stress in
@@ -340,7 +350,8 @@ did stays, and undo takes it back as before.
 Every file brought in or made, in one table (`library.js`, the list from `GET /api/v1/library`): the profile's files and
 photo; each application's posting, materials and form questions; the PDFs of every edition and language; the copies
 that went out; the interview kits. Filter by kind, by owner or by name; 14 rows to a page. Each row opens its file,
-copies it to the Desktop or removes it, in three fixed places so a key stands in the same column on every row. Backup,
+copies it to the Desktop or removes it through the routes the list names for it (`POST /api/v1/library/export` for most
+copies), in three fixed places so a key stands in the same column on every row. Backup,
 restore and the workspace folder are at the top.
 
 **Removing and the Trash.** Removing never asks first. A file of the profile, the photo, an application, a named edition or
@@ -393,8 +404,11 @@ removed, a quiet key says how many wait in the Trash: under the profile's files,
 
 **The desk at night.** Offerowl is someone working late at a desk on a resume and the interviews ahead, and the boxes
 themselves carry it: every card is a pane of glass under the same desk lamp, its light falling from the card's top
-left corner and fading across it, its rim lit warm, its shadow falling right and down (glass as Sidenote draws it,
-72% white and blurred, on a light grey desk with a paper grain). After dark on this PC (20:00 to 06:00, `data-hour`
+left corner and fading across it, its rim lit warm, its shadow falling right and down (88% white and blurred, 90% of a
+dark grey in the dark look, with a crisp contact shadow at its edge). The desk is light grey with a paper grain, a faint
+grid, the lamp's warmth from the top left and a shade toward the far corner. The boards that lie on it (the notes in
+progress on Make, the board's stages) are solid in the desk's own tone, so the grid stops at their rims; Make's three
+columns are their heads and cards, with no panel round them. After dark on this PC (20:00 to 06:00, `data-hour`
 set by core.js) the lamp burns brighter. The colours come from the logo: the owl's blue on the main key (its white
 brows in the dark theme), its eyes' yellow where the keyboard is, on the view in use and for selected text; the
 logo's eyes in the bar glow while something is being made (`data-working`). No picture or character is drawn. The light falls on the page and never fills
@@ -412,11 +426,10 @@ corners, flat keys coloured by what they do, stage badges of a pale fill and a s
 controls and opaque surfaces for what is read. `combo.js` draws every dropdown (a key and a list of the panel's own, by
 mouse and keyboard) and leaves the `<select>` hidden in place, so the views read its value and its `change` as before.
 `viz.js` draws the figures: a bar of parts with its legend (the applications by stage, the posting's lines by rating,
-the facts by kind, a kind of question by how much a script answers it) and the fit's score on its bar. Make opens with
-the resume's head (the name, where the applications stand, the next date and the latest documents), then the chain,
-every application still going as a sticky note on a board (a square of paper in its stage's colour, its bottom right
-corner folded up; the Board's cards are the same notes) and the three columns; an application's interview tab frames the kit's search view and
-deck in the panel's theme (`?embed=1&theme=`).
+the facts by kind, a kind of question by how much a script answers it) and the fit's score on its bar. Make's
+applications in progress are sticky notes (a square of paper in its stage's colour, its bottom right corner folded up),
+and so are the Board's cards; an application's interview tab frames the kit's search view and deck in the panel's theme
+(`?embed=1&theme=`).
 
 - Rows and columns line up. Keys, fields, menus and segmented choices are one height (34 pixels; 28 for the small
   keys inside cards) and share a middle when they stand in one line. Cards that share a row end together: Make's three
@@ -431,7 +444,8 @@ deck in the panel's theme (`?embed=1&theme=`).
   when what it shows is new. Motion is on by default; the menu's Motion turns it off, or **Auto** follows the system's
   request for less.
 - Everything works with the keyboard: Tab order follows the page, arrows move between the inspector's tabs, Enter or
-  Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+4 open the views, Ctrl+Z undoes.
+  Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+6 open the views, Ctrl+K (Cmd+K) opens the
+  command bar, Ctrl+Z undoes.
 - Screen readers get names for the panes, the tabs, every key with an icon, the lamps and the state of each sentence;
   a skip link leads to the document.
 - Contrast is measured in both looks (tests/app/audit.js): 4.5:1 for text, 3:1 for large text.
@@ -439,10 +453,7 @@ deck in the panel's theme (`?embed=1&theme=`).
 
 ## Safety
 
-The API's rules ([The HTTP API](ARCHITECTURE.md#the-http-api)): 127.0.0.1 only; a Host header that names this PC and its port; a write needs a JSON body
-and an Origin of the page itself; an upload needs its own body type and header, so a browser asks first and the server
-never says yes; job ids, sentence ids and file names are checked against fixed patterns before they touch the disk; a
-link is fetched only from the public internet, with a time limit and a size cap.
+The panel and its API follow the rules in [Safety](ARCHITECTURE.md#safety).
 
 ## Tests
 

@@ -20,12 +20,13 @@ maker's server cannot work there, and this page says which parts those are.
 
 | Way | Files | Also needed on the closed side |
 |:---|:---|:---|
-| The app | `Offerowl-<system>-<machine>`, about 55 MB | Chrome or Edge, for PDFs |
+| The app | `Offerowl-<system>-<machine>`, about 55 MB | Edge, Chrome or Chromium, for PDFs |
 | A container | the image as one compressed file, about 600 MB (about 1.5 GB once loaded), and `deploy/docker/compose.yaml` | Docker with Compose |
 | A Helm chart | the image, and `offerowl-<version>.tgz` | a registry the cluster pulls from. The chart needs this one image and no other, its test pod included |
-| The Python package | the wheel, Pillow and pypdfium2, and `node_modules`, for the same system and machine | Python 3.10 or newer, Node.js 22 or newer, Chrome or Edge |
+| The Python package | the wheel, Pillow and pypdfium2, and `node_modules`, for the same system, machine and Python version | Python 3.10 or newer, Node.js 22 or newer, Edge, Chrome or Chromium |
 
-Use `sha256sum -c SHA256SUMS` before you carry a release's files across.
+Check the files against the release's `SHA256SUMS` before you carry them across, as [installing](INSTALL.md#1-the-desktop-app)
+shows.
 
 ## The app
 
@@ -37,35 +38,37 @@ Copy the file and start it ([installing](INSTALL.md#1-the-desktop-app)). Turn th
 On a connected PC:
 
 ```bash
-docker pull ghcr.io/kanggu12/offerowl-app:0.5.1
-docker save ghcr.io/kanggu12/offerowl-app:0.5.1 | gzip > offerowl-app-0.5.1.tar.gz
+docker pull ghcr.io/kanggu12/offerowl-app:0.5.2
+docker save ghcr.io/kanggu12/offerowl-app:0.5.2 | gzip > offerowl-app-0.5.2.tar.gz
 ```
 
 Carry that file and `deploy/docker/compose.yaml`. On the closed side:
 
 ```bash
-docker load -i offerowl-app-0.5.1.tar.gz
-OFFEROWL_APP_IMAGE=ghcr.io/kanggu12/offerowl-app OFFEROWL_APP_TAG=0.5.1 \
+docker load -i offerowl-app-0.5.2.tar.gz
+OFFEROWL_APP_IMAGE=ghcr.io/kanggu12/offerowl-app OFFEROWL_APP_TAG=0.5.2 \
   docker compose -f compose.yaml up -d --no-build --pull never
 ```
+
+Then open http://127.0.0.1:8797 in a browser on that PC.
 
 ## A Helm chart
 
 On a connected PC, save the image as above and fetch the chart:
 
 ```bash
-helm pull oci://ghcr.io/kanggu12/charts/offerowl --version 0.5.1
+helm pull oci://ghcr.io/kanggu12/charts/offerowl --version 0.5.2
 ```
 
 On the closed side, push the image to your registry and install from the file:
 
 ```bash
-docker load -i offerowl-app-0.5.1.tar.gz
-docker tag ghcr.io/kanggu12/offerowl-app:0.5.1 registry.internal/offerowl-app:0.5.1
-docker push registry.internal/offerowl-app:0.5.1
+docker load -i offerowl-app-0.5.2.tar.gz
+docker tag ghcr.io/kanggu12/offerowl-app:0.5.2 registry.internal/offerowl-app:0.5.2
+docker push registry.internal/offerowl-app:0.5.2
 
-helm install offerowl ./offerowl-0.5.1.tgz --namespace offerowl --create-namespace \
-  --set image.repository=registry.internal/offerowl-app --set image.tag=0.5.1 \
+helm install offerowl ./offerowl-0.5.2.tgz --namespace offerowl --create-namespace \
+  --set image.repository=registry.internal/offerowl-app --set image.tag=0.5.2 \
   --set ai.backend=openai-compat --set ai.url=http://models.internal:11434 --set ai.model=<model name>
 ```
 
@@ -73,11 +76,12 @@ A registry that asks for a login takes `--set 'imagePullSecrets[0].name=<secret>
 
 ## The Python package
 
-On a connected PC with the same system and machine, from a checkout, for the release you want:
+On a connected PC with the same system, machine and Python version (Pillow's wheels are made for one Python version), from a
+checkout of the release's tag:
 
 ```bash
 mkdir carry
-cp offerowl-0.5.1-py3-none-any.whl carry/       # from the Releases page
+cp offerowl-0.5.2-py3-none-any.whl carry/       # from the Releases page
 pip download "pillow==13.0.0; python_version >= '3.11'" "pillow==12.3.0; python_version < '3.11'" "pypdfium2==5.14.0" -d carry   # the versions the release was tested with
 npm ci --omit=dev && tar -czf carry/node_modules.tar.gz node_modules
 ```
@@ -91,7 +95,11 @@ ENGINE=$(~/offerowl-venv/bin/python -c 'import offerowl, os; print(os.path.dirna
 tar -xzf carry/node_modules.tar.gz -C "$ENGINE"
 export OFFEROWL_RENDERER=html
 ~/offerowl-venv/bin/offerowl doctor
+~/offerowl-venv/bin/offerowl panel --open
 ```
+
+Keep `OFFEROWL_RENDERER=html` in every shell that starts Offerowl there (your shell's profile): on a PC with Docker the package
+otherwise typesets in the render container, whose image is built with the network.
 
 ## A model inside the network
 
@@ -109,7 +117,8 @@ Code, not with a local model.
 
 ## How this was checked
 
-On 2026-11-05, on Linux:
+On 2026-11-05, on Linux (the first check also runs in CI on every push to main and every pull request: ci.yml, job
+`app-image`):
 
 - `tests/packaging/offline_e2e.sh` ran the image with no network at all: the example, a pasted posting, the resume written by a stand-in model
   server, the deck, the PDFs, the plain resume, the question map and the interview view.

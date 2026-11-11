@@ -87,7 +87,7 @@ Settings that cannot work, refused before anything is rendered, with the sentenc
 {{- $reserved := list "OFFEROWL_PANEL_PORT" "OFFEROWL_DATA_DIR" "OFFEROWL_LLM" "OFFEROWL_LLM_URL" "OFFEROWL_LLM_MODEL" "OFFEROWL_LLM_KEY" "OFFEROWL_ALLOWED_HOSTS" "OFFEROWL_DESKTOP" "OFFEROWL_LANG" "HOME" "TZ" -}}
 {{- range $var := .Values.extraEnv -}}
 {{- if has (toString $var.name) $reserved -}}
-{{- fail (printf "extraEnv may not set %s: the chart sets it (values.yaml says from which value)" $var.name) -}}
+{{- fail (printf "extraEnv may not set %s: the chart or the image sets it (values.yaml, extraEnv)" $var.name) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
