@@ -121,7 +121,7 @@ function factsSheet(rows, c) {                                                  
   const rest = rows.length - named.slice(0, 5).reduce((s, [, n]) => s + n, 0);       // every other fact, the unnamed kinds with them: one "Other", never two
   return h("section", { class: "paper facts-sheet", "aria-label": t("Facts") },
     rows.length ? h("div", { class: "facts-viz" }, segBar([...named.slice(0, 5).map(([k, n]) => ({ n, words: t(KIND[k]), color: KIND_COLOR[k] || "var(--ink-3)" })),   // the five biggest named kinds, then the rest together
-      ...(rest > 0 ? [{ n: rest, words: t("Other"), color: "var(--line-2)" }] : [])],
+      ...(rest > 0 ? [{ n: rest, words: t("Other"), color: "var(--ink-3)" }] : [])],   // "Other" as Make draws it (line-2 was 1.5:1)
       { label: t("Facts by kind"), id: "kinds" })) : null,
     h("div", { class: "facts-tools" },
       h("div", { class: "seg", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
@@ -177,7 +177,8 @@ function dropZone(reading, lead = true) {                                       
     h("strong", { text: reading ? t("Reading your files…") : t("Drop your old resume, portfolio or notes here") }),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
       h("button", { class: "btn" + (lead ? " primary" : ""), disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
-      h("button", { class: "btn", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // not while a run reads the person's own
+      ((S.facts && S.facts.counts && S.facts.counts.kept) || 0) ? null   // facts kept already: the example would only mix a fictional person into them
+        : h("button", { class: "btn", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // not while a run reads the person's own
   z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("over"); });   // a file held over it
   z.addEventListener("dragleave", () => z.classList.remove("over"));                // moved away
   z.addEventListener("drop", async (e) => { e.preventDefault(); z.classList.remove("over"); makeFrom({ files: await droppedFiles(e.dataTransfer) }); });  // dropped: one run, as on Make
@@ -205,9 +206,10 @@ function factRow(r) {                                                           
   const open = !editing && UI.factOpen === r.cid;                                   // its words and source shown
   const plain = (x) => unmarked(x).replace(/…$/, "").trim();                         // a text without marks, for comparing and for showing
   const said = r.quote && plain(r.quote) !== plain(v.title) ? plain(r.quote) : "";  // the source's words, unless they are the title itself
-  // closed, the first of those words and an ellipsis that says there is more; the row opens all of them (no box cuts a line)
-  // (the cut's own end punctuation goes first: a cut after a sentence's full stop read as four dots)
-  const brief = (s, n = 60) => { if (s.length <= n) return s; const cut = s.slice(0, n), at = cut.lastIndexOf(" "); return (at > n * 0.6 ? cut.slice(0, at) : cut).trimEnd().replace(/[.,;:·…]+$/, "") + "…"; };
+  // closed, the source's words in sight as a retrieval interface shows them, but never cut mid-way with an ellipsis: whole
+  // when short, else their first sentence whole and a word that says there is more (a sentence too long to stop early stays
+  // whole); the row opens all of them
+  const lead = (x) => { if (x.length <= 140) return [x, false]; const first = x.split(/(?<=[.!?。])\s+/)[0]; return first.length < x.length && first.length <= 160 ? [first, true] : [x, false]; };
   return h("article", { class: "fact" + (dropped ? " dropped" : "") + (open || editing ? " open" : ""), "aria-label": `${t(KIND[v.kind] || "Other")}: ${v.title || ""}` },
     h("button", { class: "fact-row", type: "button", "aria-expanded": open ? "true" : "false", disabled: editing || null,   // the row opens its words
       onclick: () => { UI.factOpen = open ? null : r.cid; render(); } },
@@ -216,7 +218,8 @@ function factRow(r) {                                                           
         (v.org || v.period) ? h("span", { class: "meta", text: [v.org, v.period].filter(Boolean).join(", ") }) : null,
         // its evidence in sight, as a retrieval interface shows a claim with its source: the source's own words and the file,
         // under every fact; before, they waited behind a click
-        h("span", { class: "fact-ev" }, said ? h("q", { title: open || brief(said) === said ? null : said, text: open ? said : brief(said) }) : null,   // all of them on hover too
+        h("span", { class: "fact-ev" }, said ? (() => { const [shown, more] = open ? [said, false] : lead(said);   // all of them on hover too
+          return h("q", { title: more ? said : null }, shown, more ? h("span", { class: "ev-more", text: t("Read all") }) : null); })() : null,   // the word for more at the end of the line, not a line of its own
           h("span", { class: "fact-src" }, icon("file", 12), r.source && r.source.name ? r.source.name : t("Typed by you")))),
       r.edited ? h("span", { class: "chip", text: t("Edited") }) : null),
     editing ? null : h("div", { class: "acts" },
@@ -361,27 +364,27 @@ function answerRow(j, q) {                                                      
     (q.cited || []).length ? h("p", { class: "hint", text: t("From your facts: {names}", { names: q.cited.map((c) => c.title).filter(Boolean).join(", ") }) }) : null,
     h("div", { class: "qa-keys" },
       h("button", { class: "btn sm", disabled: !agentOn() || task("answers:" + j.id).state === "running" || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id, ids: [q.id] }) }, icon("refresh"), t("Write this one again")),
-      q.answer ? h("button", { class: "btn sm", onclick: () => navigator.clipboard.writeText(q.answer).then(() => toast(t("Copied."))) }, icon("copy"), t("Copy")) : null));
+      q.answer ? h("button", { class: "btn sm", onclick: () => navigator.clipboard.writeText(q.answer).then(() => toast(t("Copied."), null, "done")) }, icon("copy"), t("Copy")) : null));
 }
 function questionsCard(j) {                                                         // the questions a form asks, with their limits, answered from the facts
   const qs = j.questions || [], tk = task("answers:" + j.id), busy = tk.state === "running";   // the questions, their task
   const add = h("form", { class: "qa-add", onsubmit: async (e) => { e.preventDefault();       // the form's questions, pasted as it shows them
     const text = String(UI.typed["qa-new"] || "").trim(); if (!text) { toast(t("Paste the questions first.")); return; }
     const r = await act("/api/v1/jobs/questions/paste", { job: j.id, text });          // read with their limits by the server
-    if (r) { forget("qa-"); toast(tn(r.added, "{n} question added.", "{n} questions added.")); } } },
+    if (r) { forget("qa-"); toast(tn(r.added, "{n} question added.", "{n} questions added."), null, "done"); } } },
     h("label", { class: "field wide" }, h("span", { text: t("The form's questions, as it shows them") }),
       h("textarea", { "data-key": "qa-new", rows: 3, placeholder: t("1. Why this company? (700 characters)"), oninput: (e) => { UI.typed["qa-new"] = e.target.value; },
         ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); questionsFromFile(j.id, f); } } })),   // a screenshot dropped on the box, and only here: the page's own drop would start a run with it
     h("div", { class: "qa-keys" }, h("button", { class: "btn", type: "submit" }, icon("check"), t("Read the questions")),
       h("button", { class: "btn", type: "button", onclick: () => { UI.formFor = j.id; $("formpick").click(); } }, icon("upload"), t("Read from a screenshot or a file"))));
   return h("section", { class: "qcard", "aria-label": t("Application questions") },   // inside the job's tab: no box of its own
-    h("div", { class: "card-h" }, sentLine(agentOn()),
+    h("div", { class: "card-h" }, h("h3", { text: qs.length ? tn(qs.length, "{n} question", "{n} questions") : t("No questions yet") }), sentLine(agentOn()),   // a name before the chip that says where they go
       busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),
     qs.map((q) => answerRow(j, q)), add,
     qs.length ? h("div", { class: "nextkeys" },
       h("button", { class: "btn primary", disabled: busy || !agentOn() || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id }) }, icon("edit"), qs.some((q) => q.answer) ? t("Write every answer again") : t("Write the answers")),
       qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: () => navigator.clipboard.writeText(qs.filter((q) => q.answer).map((q, i) => `${i + 1}. ${q.text}\n\n${q.answer}`).join("\n\n")).then(() => toast(t("Copied."))) }, icon("copy"), t("Copy all")) : null,
-      qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: async () => { const r = await act("/api/v1/jobs/questions/export", { job: j.id }); if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] })); } }, icon("download"), t("Save to the Desktop")) : null) : null,
+      qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: async () => { const r = await act("/api/v1/jobs/questions/export", { job: j.id }); if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] }), null, "done"); } }, icon("download"), t("Save to the Desktop")) : null) : null,
     tk.state === "error" ? band(tk.error.code, { retry: () => act("/api/v1/jobs/questions/write", { job: j.id }) }) : null);
 }
 function jobDetail(j, phone) {                                                      // one application: its head, its tabs and the part open (on a phone, the way back to the list)
@@ -641,9 +644,9 @@ function matBlocks(blocks) {                                                    
   for (const b of blocks || []) {                                                   // each block the server read
     if (b.t !== "row") table = null;                                                // a table ends where its rows do
     if (b.t === "h") out.push(h(b.n <= 2 ? "h3" : "h4", { text: b.text }));         // two sizes of heading are enough in a preview
-    else if (b.t === "p") out.push(h("p", { text: b.text }));                       // a paragraph
-    else if (b.t === "li") out.push(h("div", { class: "mli", style: `--d:${b.depth || 0}` }, h("span", { class: "mk", "aria-hidden": "true", text: b.mark || "•" }), h("span", { text: b.text })));   // a list item, stepped in by its depth
-    else if (b.t === "quote") out.push(h("blockquote", { text: b.text }));          // a quote
+    else if (b.t === "p") out.push(h("p", {}, linked(b.text)));                      // a paragraph, its links live
+    else if (b.t === "li") out.push(h("div", { class: "mli", style: `--d:${b.depth || 0}` }, h("span", { class: "mk", "aria-hidden": "true", text: b.mark || "•" }), h("span", {}, linked(b.text))));   // a list item, stepped in by its depth
+    else if (b.t === "quote") out.push(h("blockquote", {}, linked(b.text)));         // a quote
     else if (b.t === "code") out.push(h("pre", { class: "mat-code", "aria-label": t("Code") }, h("code", { text: b.text })));   // code as written, to read: a block of the page, not a box to type in
     else if (b.t === "hr") out.push(h("hr", {}));                                   // a rule between parts
     else if (b.t === "row") {                                                       // a table row
@@ -684,7 +687,7 @@ async function addMaterials(jid, files) {                                       
 }
 async function saveMaterial(jid, m) {                                               // a copy on the Desktop, byte for byte
   const r = await act("/api/v1/jobs/materials/export", { job: jid, id: m.id });     // refused when the file changed since it came in
-  if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] }));
+  if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] }), null, "done");
 }
 function scriptsPart(list) {                                                        // the scripts: every title on the left, the one open read on the right
   const at = Math.min(Math.max(0, UI.scriptOpen || 0), list.length - 1);            // the open one, within range
@@ -754,7 +757,7 @@ function talkPart(j) {                                                          
     h("div", { class: "part-keys" }, sum ? h("span", { class: "hint", text: sum }) : null,
       h("button", { class: "btn", onclick: () => openKit(j.id, "talk/deck.pdf") }, icon("slides"), t("Slides (PDF)")),
       h("button", { class: "btn", onclick: () => openKit(j.id, "talk/script.pdf") }, icon("file"), t("Script (PDF)")),
-      h("button", { class: "btn", onclick: () => act("/api/v1/interview/talk/deliver", { job: j.id }).then((r) => { if (r && r.files) toast(t("On the Desktop: {names}", { names: r.files.join(", ") })); }) }, icon("desktop"), t("Save to the Desktop"))),
+      h("button", { class: "btn", onclick: () => act("/api/v1/interview/talk/deliver", { job: j.id }).then((r) => { if (r && r.files) toast(t("On the Desktop: {names}", { names: r.files.join(", ") }), null, "done"); }) }, icon("desktop"), t("Save to the Desktop"))),
     ivFrame(j, null, `talk?v=${st.at || 0}`), form);
 }
 
@@ -779,7 +782,7 @@ async function openKit(jid, hash) {                                             
   const tab = window.open("", "_blank");                                            // opened in the click itself: after the waits below the browser would block it
   if (tab) tab.opener = null;                                                       // the kit's page cannot reach back into this one
   const r = await act("/api/v1/interview/start", { job: jid });                     // started (or already up)
-  if (!r || !r.started) { if (tab) tab.close(); toast(t("The interview kit could not start.")); return; }
+  if (!r || !r.started) { if (tab) tab.close(); toast(t("The interview kit could not start."), null, "bad"); return; }
   const to = `/kit/${enc(jid)}/` + (hash === "cue" ? "cue" : hash || "");          // the kit, at the panel's own address (web.py kit_proxy)
   if (to && tab) tab.location.href = to;                                            // the tab opened in the click
   else if (to) window.open(to, "_blank", "noopener");                               // a browser that gave none: a tab of its own now
@@ -816,6 +819,7 @@ function progressPart(j) {                                                      
           onclick: () => { if (on && j.result !== k) return; act("/api/v1/tracker/edit", { job: j.id, result: on ? "" : k }); } }, h("span", { class: "lit " + (on ? RESULT_CLS[k] : "off"), "aria-hidden": "true" }), t(RESULT[k])); }))) : null,   // lit when chosen: an unchosen offer is no green
       h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `p-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"),
         oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }))),
+    linksIn(j.next).length ? h("p", { class: "next-links" }, linkKeys(j.next)) : null,   // the next step's links, to open from here
     ownResult(j) ? h("p", { class: "hint own-result" }, t("Result") + ": " + ownResult(j),   // a result the person wrote in words: a key above replaces it, undo brings it back
       resultDay(j) ? h("button", { class: "btn small", type: "button", onclick: () => act("/api/v1/tracker/edit", { job: j.id, dates: { result: resultDay(j) } }),
         text: t("Set the result's day to {d}", { d: resultDay(j) }) }) : null) : null,   // its words start with the day it ended, the card says another
@@ -853,7 +857,8 @@ function trackBoard(jobs) {                                                     
           onblur: () => { UI.nextEdit = null; render(); }, onkeydown: (e) => { if (e.key === "Enter" || e.key === "Escape") e.target.blur(); } })
           : h("button", { class: "tnext-view" + (j.next ? "" : " none"), type: "button", title: t("Next step"),   // words the card can be lifted by; a click opens the box
             onclick: () => { UI.nextEdit = j.id; render(); requestAnimationFrame(() => { const i = document.querySelector(`[data-key="b-${CSS.escape(j.id)}-next"]`); if (i) i.focus(); }); },
-            text: j.next || t("Add a next step") }),
+            text: unlinked(j.next) || t("Add a next step") }),
+        UI.nextEdit === j.id ? null : linkKeys(j.next),                             // its links beside the words, to open at once
         h("div", { class: "tfoot" }, h("span", { class: "when", text: t("Since {date}", { date: (j.dates || {})[st] || j.created || "" }) }),
           st !== "result" ? h("button", { class: "btn small move", "data-to": S.stages[S.stages.indexOf(st) + 1], onclick: () => { UI.boardFollow = { id: j.id, to: S.stages[S.stages.indexOf(st) + 1] }; act("/api/v1/tracker/next", { job: j.id }); }, text: t("Move to {stage}", { stage: t(STAGE[S.stages[S.stages.indexOf(st) + 1]]) }) }) : null))),
       jobs.some((j) => j.stage === st) ? null : h("p", { class: "hint col-empty", text: t("Nothing here yet.") }));   // an empty stage says so
@@ -890,7 +895,7 @@ function trackTimeline() {                                                      
     h("span", { class: "tl-day" }, d.items.map((e) => h("button", { class: "tl-ev", type: "button", "data-stage": e.st || null, "data-kind": e.kind,   // each step: the company and what happened, in the stage's colour
       onclick: () => openApplication(e.job, "progress"), title: String(e.at).replace("T", " ") },   // the name opens its progress; the time on hover
       h("b", { text: e.name }), e.kind === "reminder" ? h("span", { class: "chip pc", text: e.done ? t("Done") : e.due ? t("Due") : t("Reminder") }) : null,
-      h("span", { class: "tl-what", text: e.text })))))));
+      h("span", { class: "tl-what" }, linked(e.text))))))));
 }
 // ---------------------------------------------------------------- the interview rounds of one application (tracker.set_round)
 const ROUND_KIND = { call: "Recruiter call", first: "First interview", second: "Second interview", third: "Third interview", final: "Final interview",
@@ -918,7 +923,7 @@ function roundRow(r, j) {                                                       
       h("button", { class: "btn small quiet", type: "button", onclick: () => { UI.roundEdit = { job: j.id, id: r.id }; render(); } }, icon("edit"), t("Edit"))),
     asked.length ? h("div", { class: "round-asked" }, h("span", { class: "k", text: tn(asked.length, "{n} question asked", "{n} questions asked") }),
       h("ul", {}, asked.map((q) => h("li", { text: q })))) : null,
-    r.notes ? h("p", { class: "round-notes", text: r.notes }) : null);
+    r.notes ? h("p", { class: "round-notes" }, linked(r.notes)) : null);
 }
 function roundForm(j, r) {                                                          // a round written or changed: its kind, day, time, the questions, notes
   const last = (j.rounds || []).slice(-1)[0];
@@ -967,7 +972,7 @@ function reminders(jobs, one) {                                                 
       perm === "granted" ? h("span", { class: "pill ok", text: t("Notifications are on") }) : null,
       h("a", { class: "btn small", href: "/api/v1/reminders.ics", download: "offerowl-reminders.ics", text: t("Add them to your calendar") })),
     jobs.some((j) => (j.reminders || []).length) ? h("div", { class: "rows" }, jobs.flatMap((j) => (j.reminders || []).map((r) => h("div", { class: "remrow" },
-      h("span", {}, one ? null : h("b", { text: (j.company || j.role || j.id) + " " }), r.text, " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
+      h("span", {}, one ? null : h("b", { text: (j.company || j.role || j.id) + " " }), linked(r.text), " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
       h("span", { class: "part-keys" }, h("button", { class: "btn small", "data-key": "rem-done-" + r.id, "aria-pressed": r.done ? "true" : "false", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, done: !r.done }), text: r.done ? t("Done") : t("Mark done") }),
         h("button", { class: "btn small quiet danger", "data-key": "rem-remove-" + r.id, onclick: () => removeAct("/api/v1/reminders", { job: j.id, id: r.id, remove: true }, t("Reminder removed.")), text: t("Remove") })))))) : null);
 }

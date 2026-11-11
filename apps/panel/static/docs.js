@@ -408,7 +408,8 @@ function drawResume(m, host) {                                                  
       grid.append(h("div", { class: "pagewrap" }, margin, sheet));                  // the margin, then the page
     });
     host.append(grid);                                                              // on the desk
-    if (phone) fitPhone(grid);                                                      // a phone: each page at A4, scaled to the phone's width
+    if (phone && UI.pageZoom !== "actual") fitPhone(grid);                          // a phone: each page at A4, scaled to the phone's width
+    else if (phone) grid.classList.add("actual");                                   // or at its own size, the pages sliding sideways: a sentence a finger can hit
     placeCites(grid, m);                                                            // the source numbers beside the sentences, once the lines are where they print
     $("canvas").dataset.ready = "resume";                                           // the first-run timer waits for this
   };
@@ -428,7 +429,7 @@ function refitInPlace() {                                                       
   if (PHONE.matches) {                                                              // a phone now: one page under another, each scaled to its width
     if (!grid.dataset.cols) grid.dataset.cols = grid.style.getPropertyValue("--cols") || "1";   // a wide screen's spread, kept to put back
     grid.style.setProperty("--cols", "1");
-    fitPhone(grid);
+    if (UI.pageZoom !== "actual") fitPhone(grid); else grid.classList.add("actual");   // fitted, or at its own size
   } else {                                                                          // wide again: the spread and the desk's own scale come back
     if (grid.dataset.cols) { grid.style.setProperty("--cols", grid.dataset.cols); delete grid.dataset.cols; }
     for (const s of grid.querySelectorAll(".sheet.rs")) { s.style.transform = ""; s.style.marginRight = ""; s.style.marginBottom = ""; delete s.dataset.fit; }
@@ -438,6 +439,12 @@ function refitInPlace() {                                                       
   grid.querySelectorAll(".cite.over").forEach((x) => x.remove());
   try { placeCites(grid, resumeModel()); } catch (_) { /* no model in hand: the numbers come back when the typing ends */ }
   grid.querySelectorAll(`.cite.over[data-for="${CSS.escape(UI.inplace)}"]`).forEach((x) => { x.hidden = true; });
+}
+function zoomSeg() {                                                               // a phone's choice: the page fitted to the screen, or at its own size to read and tap
+  if (!PHONE.matches || UI.doc !== "resume" || UI.mode === "typeset") return null;   // the live resume on a phone only
+  const now = UI.pageZoom === "actual" ? "actual" : "fit";
+  return h("div", { class: "seg zoomseg", role: "group", "aria-label": t("Page size") }, [["fit", "Fit the screen"], ["actual", "Actual size"]].map(([k, w]) =>
+    h("button", { type: "button", "aria-pressed": now === k ? "true" : "false", onclick: () => { UI.pageZoom = k; $("canvas")._key = null; render(); }, text: t(w) })));
 }
 function fitPhone(grid) {
   for (let pass = 0; pass < 2; pass++) {
@@ -599,9 +606,10 @@ function viewDocuments(host) {                                                  
       h("span", { class: "sub", text: j ? t("For {job}", { job: [j.company, j.role].filter(Boolean).join(", ") || j.id }) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
       named() ? h("button", { class: "btn icon small quiet danger", type: "button", "data-key": "edition-remove", title: t("Remove this edition"), "aria-label": t("Remove the edition {name}", { name: named().name }),   // a named edition: off the list, into the Trash
         onclick: () => removeAct("/api/v1/jobs/remove", { job: named().id }, t("Removed the edition {name}. It waits in the trash.", { name: named().name })) }, icon("trash")) : null,
-      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, writeKey(), makeBtn, h("span", { class: "expgrp" }, exportBtn, lockBtn),   // Export and its lock keep one row together   // the page's actions beside its title, as one group
-        why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null)),   // why export waits, right under it
-    h("div", { class: "doctools" }, docTabs, modes, evsum, h("span", { class: "grow" }),   // what is shown; the inspector's key at the row's end where it is a drawer
+      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, writeKey(), makeBtn, h("span", { class: "expgrp" }, exportBtn, lockBtn))),   // the page's actions beside its title, as one group; Export and its lock on one row
+    // what is shown; why export waits at the row's right (under the keys it came and went, and the head jumped 27 px); the
+    // inspector's key at the row's end where it is a drawer
+    h("div", { class: "doctools" }, docTabs, modes, zoomSeg(), evsum, h("span", { class: "grow" }), why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null,
       h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
   fill(host,
     counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
@@ -629,7 +637,7 @@ function sentPanel(j, sent) {                                                   
     h("ul", { class: "matlist" }, files.map(([f, hash]) => h("li", {}, h("span", { class: "nm", text: label(f) }), h("span", { class: "hint mono-hash", text: String(hash).slice(0, 12) })))),
     h("div", { class: "part-keys" }, h("button", { class: "btn primary", type: "button", onclick: async () => {   // the copies as they went, in the language they went in
         const r = await act("/api/v1/jobs/export", { job: j.id, lang: sent.lang });
-        if (r && r.exported) toast(r.exported.length ? t("On your Desktop: {names}", { names: r.exported.join(", ") }) : t("Make the PDFs first."));
+        if (r && r.exported) toast(r.exported.length ? t("On your Desktop: {names}", { names: r.exported.join(", ") }) : t("Make the PDFs first."), null, r.exported.length ? "done" : "info");
       } }, icon("desktop"), t("Export to Desktop")),
       h("button", { class: "btn", type: "button", onclick: () => openApplication(j.id, "docs") }, icon("case"), t("Open the application"))));
 }
@@ -713,7 +721,7 @@ function selectNextBad() {                                                      
 }
 async function makePdfs(blind) {                                                   // the typeset PDFs of the job in view
   const ed = edition(); if (!ed) return;                                            // the job in view, else the general edition
-  if (S.engine) { toast(errorInfo(S.engine).msg); return; }                         // the typesetting cannot run here
+  if (S.engine) { toast(errorInfo(S.engine).msg, null, "bad"); return; }                         // the typesetting cannot run here
   const b = ed.builds && ed.builds[docLang()];                                      // the edition as last made
   // a blind edition stays blind and an ordinary one ordinary, unless the switch says otherwise; before the first PDFs the server
   // decides (a resume brought in as a blind edition is made blind)
@@ -772,12 +780,13 @@ function writeKey() {                                                           
   if (!ed || !m || m.draft || !agentOn() || (job() && job().locked) || (ed.own || []).includes(docLang()) || ownFileIn(ed)) return null;   // a draft exists, or nothing to write
   const busy = task("write:" + ed.id).state === "running";                         // writing now
   return h("button", { class: "btn agent", disabled: busy || null, title: job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent."),
-    onclick: () => writeResume(ed.id) }, icon("agent"), busy ? t("Writing the resume from your evidence") : t("Write the resume"));
+    onclick: () => writeResume(ed.id) }, icon("agent"), busy ? t("Writing the resume from your evidence")
+      : (m.counts || {}).sentences ? t("Rewrite with the agent") : t("Write the resume"));   // a resume on the page already (your profile's own words): the agent writes it again
 }
 function writeResume(jid) { return act("/api/v1/jobs/write", { job: jid, lang: docLang() }); }  // the task starts; the band follows it
 async function lockJob(jid) {                                                       // keep exact copies of what was sent
   const r = await act("/api/v1/jobs/lock", { job: jid, lang: docLang() });          // refused when a sentence lacks evidence
-  if (r && r.locked) toast(t("Locked. Exact copies of what you submitted are kept with this job."));
+  if (r && r.locked) toast(t("Locked. Exact copies of what you submitted are kept with this job."), null, "done");
 }
 async function exportPdfs() {                                                       // copies on the Desktop
   const ed = edition(); if (!ed) return;                                            // the job in view, else the general edition
@@ -789,7 +798,7 @@ let lastHit = { sid: "", at: 0 };                                               
 function editInPlace(sid, tries = 12) {                                             // type over a sentence where it stands on the page
   const rec = sentenceOf(sid), el = document.querySelector(`#canvas .s[data-sid="${CSS.escape(sid)}"]`);  // its record and its words on the page
   if (!rec || sid.startsWith("cover.")) return;                                     // only the resume's sentences can be changed
-  if (rec.locked) { toast(errorInfo("locked").msg); return; }                       // said plainly
+  if (rec.locked) { toast(errorInfo("locked").msg, null, "warn"); return; }                       // said plainly
   if (!el) { if (tries) setTimeout(() => editInPlace(sid, tries - 1), 50); return; }  // the pages are still being laid out
   UI.inplace = sid;                                                                 // the canvas is not redrawn under the caret
   document.querySelectorAll(`#canvas .s[data-sid="${CSS.escape(sid)}"]`).forEach((x) => { if (x !== el) x.hidden = true; });   // a sentence broken over two pages is typed whole in its first piece

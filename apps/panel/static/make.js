@@ -72,7 +72,7 @@ async function makeFrom({ files = [], paths = [], posting } = {}) {             
   const left = files.length - take.length + (files.more || 0);                      // the ones skipped, and the readable ones past the cap
   const given = posting === undefined ? (UI.typed["mk-posting"] || "") : posting;   // a posting typed in its box goes with the files
   if (!take.length && !paths.length && !given.trim()) {                             // nothing to read
-    toast(files.length ? t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") : t("Drop files or folders, or paste their paths."));
+    toast(files.length ? t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") : t("Drop files or folders, or paste their paths."), null, files.length ? "bad" : "info");
     return;
   }
   if (UI.view !== "make") go("make");                                               // the run is followed here
@@ -84,7 +84,7 @@ async function makeFrom({ files = [], paths = [], posting } = {}) {             
   if (typing && typing.dataset && /^mk-/.test(typing.dataset.key || "")) typing.blur();   // or its words would come back with the redraw
   forget("mk-");                                                                    // the boxes are empty again
   UI.lastStart = { files: r.files, skipped: left + (r.skipped || []).length };      // what the sheet says about this start
-  toast(r.queued ? t("It starts when the run in progress ends.") : r.started ? t("Started. About {m} min, nothing to click until it ends.", { m: r.estimate.minutes }) : t("It did not start. Try again."));
+  toast(r.queued ? t("It starts when the run in progress ends.") : r.started ? t("Started. About {m} min, nothing to click until it ends.", { m: r.estimate.minutes }) : t("It did not start. Try again."), null, r.queued || r.started ? "info" : "bad");
   $("canvas")._key = null; render();                                                // the boxes empty on screen
 }
 function problemWords(code) {                                                       // one step's reason in words (an error code, or a count)
@@ -149,8 +149,11 @@ function heroCard() {                                                           
       ahead.length || next ? h("b", { text: t("Next") }) : null,
       ahead.length ? h("span", { class: "agenda" }, ahead.map(({ j, r }) => h("button", { class: "next", type: "button", onclick: () => goJob(j, "progress"),   // each round ahead opens its application
         text: `${whenWords(r.at)} ${j.company || j.id}, ${t(ROUND_KIND[r.kind] || "Other round")}` })))
-      : next ? h("span", {}, h("button", { class: "next", type: "button", onclick: () => goJob(next, next.stage === "interview" ? "interview" : "progress"),
-        text: `${next.company || next.id}, ${next.next}` }), untilWords(next) ? h("span", { class: "until", "data-until-job": next.id, text: untilWords(next) })
+      : next ? h("span", {}, linksIn(next.next).length                              // the next step's links open where they stand; its company opens the application
+          ? h("span", { class: "next-line" }, h("button", { class: "next", type: "button", onclick: () => goJob(next, next.stage === "interview" ? "interview" : "progress"),
+              text: next.company || next.id }), ", ", linked(next.next))
+          : h("button", { class: "next", type: "button", onclick: () => goJob(next, next.stage === "interview" ? "interview" : "progress"),
+              text: `${next.company || next.id}, ${next.next}` }), untilWords(next) ? h("span", { class: "until", "data-until-job": next.id, text: untilWords(next) })
         : isPast(next) ? h("button", { class: "until past", type: "button", onclick: () => goJob(next, "progress"), text: t("Passed, write the result") }) : null) : null,   // how long until it, kept current (untilWords)
       made ? h("b", { text: t("Latest documents") }) : null,
       made ? h("span", {}, `${made.name}, ${made.lang === "en" ? t("English") : t("Korean")}, `, h("span", { class: "nowrap", text: made.at })) : null));   // its day and time never broken
@@ -199,7 +202,7 @@ function activeStrip() {                                                        
     h("div", { class: "active-h" }, h("h2", {}, t("Applications in progress"), h("span", { class: "chip count", text: String(list.length) })), h("button", { class: "btn ghost sm", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); } }, icon("columns"), t("See the board"))),
     h("div", { class: "active-row" + (list.length > 1 ? " many" : "") }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // square notes, as many as fit a row (skin.css); on a phone one row that slides
       h("div", { class: "ac-name" }, mono(j.company || j.id, "", j.stage), h("div", {}, h("b", { class: "ac-co", text: j.company || j.id }), h("span", { class: "ac-role", text: j.role || "" }))),
-      j.next ? h("p", { class: "ac-next", text: j.next }) : null,                     // its next step, when one is written
+      j.next ? h("p", { class: "ac-next" }, linked(j.next)) : null,                    // its next step, when one is written, its links live
       stageTrack(j),                                                                   // where it stands, across the card's foot: every card's at one height
       h("div", { class: "ac-keys" },
         h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "docs") }, icon("file"), t("Docs")),   // the short word: a note's two keys and its fit share one line
@@ -252,15 +255,15 @@ function chainCard() {                                                          
     onclick: () => (typeof where === "function" ? where() : go(where)) },
     h("span", { class: "ps-head" }, h("span", { class: "ps-icon", "aria-hidden": "true" }, icon(ic)), h("span", { class: "ps-label", text: label }), h("b", { class: "ps-n", text: String(n) })),
     body);
-  const top = Object.entries(kinds).sort((a, b) => b[1] - a[1]);                   // the kinds, the most first
-  const rest = top.slice(4).reduce((s, [, v]) => s + v, 0);                         // the smaller kinds together
+  const top = Object.entries(kinds).filter(([k]) => KIND[k] && KIND[k] !== "Other").sort((a, b) => b[1] - a[1]);   // the kinds with a name, the most first: split as Profile splits them
+  const rest = Object.values(kinds).reduce((s, v) => s + v, 0) - top.slice(0, 5).reduce((s, [, v]) => s + v, 0);   // every other fact, the unnamed kinds with them: one "Other"
   return h("section", { class: "card chain pipe", "aria-label": t("From your sources to your documents") },
     step("sources", "folder", mats.length, tn(mats.length, "Source", "Sources"),   // each file as long as the facts it gave
       mats.length ? segBar([...mats.slice(0, 4).map((x, i) => ({ n: x.facts || 0, words: sameName(mats, i), color: `color-mix(in srgb, var(--blue-bar) ${[100, 70, 48, 32][i]}%, var(--surface))` })),
         ...(mats.length > 4 ? [{ n: mats.slice(4).reduce((s, x) => s + (x.facts || 0), 0), words: t("and {n} more", { n: mats.length - 4 }), color: "var(--ink-3)" }] : [])],
         { label: t("Facts by source"), id: "chain-files", compact: true, unit: (n) => tn(n, "{n} fact", "{n} facts") }) : h("p", { class: "ps-none", text: t("Drop your files below.") }), "profile"),   // a file's number is its facts: said
     step("facts", "check", kept, tn(kept, "Fact", "Facts"),
-      top.length ? segBar([...top.slice(0, 4).map(([k, v]) => ({ n: v, words: t(KIND[k] || "Other"), color: KIND_COLOR[k] || "var(--ink-3)" })),
+      top.length || rest ? segBar([...top.slice(0, 5).map(([k, v]) => ({ n: v, words: t(KIND[k] || "Other"), color: KIND_COLOR[k] || "var(--ink-3)" })),
         ...(rest ? [{ n: rest, words: t("Other"), color: "var(--ink-3)" }] : [])], { label: t("Facts by kind"), id: "chain-kinds", compact: true })
         : h("p", { class: "ps-none", text: t("Kept facts show here by kind.") }), "profile"),
     step("sentences", "edit", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"),

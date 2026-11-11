@@ -370,11 +370,11 @@ def version(places=None) -> str:  # shown in the head line
         except OSError:  # not there in this layout
             continue
         if m:
-            return m.group(1)  # e.g. 0.4.0
+            return m.group(1)  # e.g. 0.6.0
     try:  # the metadata exists only for an installed package
         from importlib.metadata import PackageNotFoundError, version as installed  # standard library
         try:  # a checkout has no metadata
-            return installed("offerowl")  # for example 0.1.0
+            return installed("offerowl")  # for example 0.6.0
         except PackageNotFoundError:  # not installed as a package
             return "checkout"  # a folder of source files
     except ImportError:  # a very old Python: cannot happen on 3.10+, kept so that the head line never fails

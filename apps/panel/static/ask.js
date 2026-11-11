@@ -101,8 +101,8 @@ function drawAsk() {                                                            
       h("p", { class: "ask-me", text: it.text }),
       h("div", { class: "ask-ans" + (it.ok ? "" : " bad") },
         ASK_WORDS[it.answer] || !it.answer ? h("p", { text: t(ASK_WORDS[it.answer] || "No answer came back.") }) : answerView(it.answer),
-        (it.tools || []).length ? h("div", { class: "ask-tools" }, [...new Set(it.tools)].map((x) => h("span", { class: "pill on", text: x }))) : null,
-        h("small", { text: [it.at, it.backend, it.seconds ? t("{n} s", { n: it.seconds }) : ""].filter(Boolean).join(" · ") }))))
+        (it.tools || []).length ? h("div", { class: "ask-tools" }, [...new Set(it.tools)].map((x) => h("span", { class: "pill on", title: x, text: String(x).replace(/^.*__/, "").replace(/_/g, " ") }))) : null,   // a tool by its words (list jobs), its own name on the hover
+        h("small", { text: [it.at, it.backend ? t(AGENT_NAME[it.backend] || it.backend) : "", it.seconds ? t("{n} s", { n: it.seconds }) : ""].filter(Boolean).join(" · ") }))))   // the agent by its name, not its setting's id
       : h("p", { class: "ask-empty", text: t("Write what you would ask Claude Code: an interview's result to record, a posting to make a resume for, a question about your applications.") }),
     working ? h("div", { class: "ask-item" }, h("p", { class: "ask-me", text: UI.askLast || "" }), h("div", { class: "ask-ans" }, pill("busy", t("Working with Offerowl's tools…")))) : null);
   const box = h("textarea", { id: "askbox", "data-key": "ask-text", rows: 2, placeholder: t("Ask the agent"), value: UI.askDraft || "", "aria-label": t("Ask the agent"),

@@ -45,7 +45,7 @@ function rowWords(r) {                                                          
   if (r.kind === "questions") return t("{a} of {n} answered", { a: n.answered || 0, n: n.total || 0 });
   if (r.group === "made") return [lang, n.count ? (r.name === "deck.pdf" ? t("{n} slides", { n: n.count }) : t("{n} pages", { n: n.count })) : "", n.stale ? t("older than your facts") : ""].filter(Boolean).join(" · ");
   if (r.group === "sent") return [lang, "sha256 " + (n.sha256 || "")].filter(Boolean).join(" · ");
-  if (r.group === "kit") return n.made ? t("Made from the kit") : t("Kit note");
+  if (r.group === "kit") return n.made ? t("Made from the kit") : r.kind === "json" ? t("The kit's settings") : t("Kit note");   // a kit's JSON is how it is set up, not a note
   return t(LIB_KIND_WORD[r.kind] || r.kind || "");
 }
 function fileName(r) {                                                              // a file's name as a person reads it
@@ -57,7 +57,7 @@ async function libDo(r, what) {                                                 
   if (what === "export") {
     const a = await act(r.export.path, r.export.body);                              // copied to the Desktop
     const names = a ? [].concat(a.exported || []).map((x) => String(x).split(/[\\/]/).pop()).filter(Boolean) : [];
-    if (a) toast(names.length ? t("On the Desktop: {name}", { name: names.join(", ") }) : t("Nothing was copied."));
+    if (a) toast(names.length ? t("On the Desktop: {name}", { name: names.join(", ") }) : t("Nothing was copied."), null, names.length ? "done" : "info");
     return;
   }
   if (what === "remove") {                                                          // removed at once, never asked: it waits in the Trash
@@ -124,7 +124,7 @@ async function trashDo(r, what) {                                               
   if (!ok) return;
   const j = await act(r.delete.path, r.delete.body);                                // gone, also from the undo steps
   trashForget();                                                                    // read again: a folder kept aside counts nowhere, so no count would say it went
-  if (j) toast(t("{name} was deleted for good.", { name: trashName(r) }));
+  if (j) toast(t("{name} was deleted for good.", { name: trashName(r) }), null, "done");
 }
 async function emptyTrash(rows) {                                                   // every row of the Trash for good, once the person agrees (the asides one by one)
   const n = rows.length;                                                            // what goes
@@ -133,7 +133,7 @@ async function emptyTrash(rows) {                                               
   if (!ok) return;
   const j = await act("/api/v1/removed/delete", { all: true });
   trashForget();                                                                    // read again, whatever the answer
-  if (j) toast(tn((j.deleted || []).length, "{n} thing was deleted for good.", "{n} things were deleted for good."));
+  if (j) toast(tn((j.deleted || []).length, "{n} thing was deleted for good.", "{n} things were deleted for good."), null, "done");
 }
 function trashRow(r) {                                                              // one removed thing: its name, what it was, the day it went, and its two keys
   const ic = TRASH_ICON[r.kind] || "folder";                                       // its mark, in grey
@@ -207,7 +207,7 @@ function viewLibrary(host) {
       h("div", { class: "lib-acts" },
         h("a", { class: "btn small", href: "/api/v1/workspace/backup", download: "" }, icon("download"), t("Back up my files")),
         h("label", { class: "btn small" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); } })),
-        h("button", { class: "btn small", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with.")); } }, icon("folder"), t("Open the folder")))),
+        h("button", { class: "btn small", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with."), null, "warn"); } }, icon("folder"), t("Open the folder")))),
     h("div", { class: "lib-filters" },
       h("div", { class: "seg lib-groups", role: "group", "aria-label": t("What the files are") }, LIB_GROUPS.map(([k, w, ic]) =>
         h("button", { type: "button", "data-key": "lib-g-" + k, "aria-pressed": group === k ? "true" : "false", onclick: () => setUI("libGroup", k) },

@@ -41,13 +41,25 @@
     const p = m[1].split(/[ ,]+/).filter(Boolean).map(Number);                      // rgb or rgba channels
     return p.length > 3 ? p[3] : 1;                                                 // rgba's alpha, or opaque rgb
   };
+  const imageAlpha = (img) => {                                                     // a gradient's thinnest stop: what it lets through at most
+    const stops = [...String(img || "").matchAll(/rgba?\(([^)]*)\)/g)].map((m) => fillAlpha(`rgba(${m[1]})`));
+    return stops.length ? Math.min(...stops) : 0;
+  };
+  const hides = (x) => {                                                            // a layer that hides the text under it: an opaque fill, or frosted glass
+    for (const cs of [getComputedStyle(x), getComputedStyle(x, "::before")]) {      // the box itself, and a frost drawn on a layer of its own (the bar's)
+      const a = 1 - (1 - fillAlpha(cs.backgroundColor)) * (1 - imageAlpha(cs.backgroundImage));   // its fill, colour and gradient together
+      const blur = Number((/blur\(([\d.]+)px\)/.exec(cs.backdropFilter || cs.webkitBackdropFilter || "") || [])[1] || 0);   // how far it frosts what is behind
+      if (a >= 0.9 || (a >= 0.5 && blur >= 12)) return true;                        // opaque, or half filled over a blur no words survive
+    }
+    return false;
+  };
   const covered = (r, el) => {                                                      // hidden under a fixed or sticky layer it is not part of
     const top = document.elementFromPoint(Math.min(Math.max((r.left + r.right) / 2, 0), vw - 1), Math.min(Math.max((r.top + r.bottom) / 2, 0), vh - 1));  // what is drawn at its middle
     if (!top || top === el || el.contains(top) || top.contains(el)) return false;   // itself
     if (!pinned(top) || pinned(top).contains(el)) return false;                     // not a bar, or the text is part of it
     for (let x = top; x && x !== document.documentElement; x = x.parentElement) {   // the cover's fills, from the point upward
       if (x.contains(el)) return false;                                             // reached the text's own branch first: drawn over nothing opaque
-      if (fillAlpha(getComputedStyle(x).backgroundColor) >= 0.9) return true;       // an opaque fill above the text hides it
+      if (hides(x)) return true;                                                     // an opaque fill above the text hides it, or glass frosted past reading
     }
     return false;                                                                   // glass all the way: the text shows through, so it counts as overlapping
   };

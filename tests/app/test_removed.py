@@ -330,7 +330,7 @@ class TestRemoved(PanelCase):
     def test_what_an_older_offerowl_removed_is_listed_and_comes_back(self):
         from apps.api.facts import FACT_FILES  # the files a fact change touches
         ws, facts = self.api.ws, self.api.facts  # the running panel's own
-        rec = ws.add_material("old-notes.txt", b"fictional notes")  # a file an agent read, as 0.3.0 kept it
+        rec = ws.add_material("old-notes.txt", b"fictional notes")  # a file an agent read, as an earlier version kept it
         cand = {"kind": "skill", "org": "", "period": "", "title": "Old fact", "statement": "Read by an agent", "quote": "Read by an agent",
                 "cid": "oldcid000001", "origin": "ingest", "source": {"material": rec["id"], "name": "old-notes.txt", "offset": 0, "more": 0}}
         with ws.change({"code": "undo_add_material", "n": 1}, FACT_FILES):  # its reading, one undo step
@@ -339,7 +339,7 @@ class TestRemoved(PanelCase):
             facts.rebuild()
         ws.update_material(rec["id"], state="done", facts=1)
         self.post("/api/v1/materials/remove", {"id": rec["id"]})  # removed
-        ws.update_material(rec["id"], removed_at=None)  # as 0.3.0 left it: no day,
+        ws.update_material(rec["id"], removed_at=None)  # as an earlier version left it: no day,
         ws.path("sources", "removed", rec["id"] + ".json").unlink()  # nothing kept aside
         self.assertEqual("", self.row("source:" + rec["id"])["at"])  # listed, its day unknown
         out = self.post("/api/v1/removed/restore", {"id": "source:" + rec["id"]})
@@ -349,12 +349,12 @@ class TestRemoved(PanelCase):
         self.wait_task("analyze:" + jid)
         mat = self.send(f"/api/v1/jobs/materials?job={q(jid)}", "old brief.md", b"# fictional\n")["material"]
         self.post("/api/v1/jobs/materials/remove", {"job": jid, "id": mat["id"]})
-        (ws.root / "jobs" / jid / "materials" / "removed_at.json").unlink()  # 0.3.0 kept no day
+        (ws.root / "jobs" / jid / "materials" / "removed_at.json").unlink()  # an earlier version kept no day
         self.assertEqual("", self.row(f"material:{jid}:{mat['id']}")["at"])
         self.post("/api/v1/removed/restore", {"id": f"material:{jid}:{mat['id']}"})  # back
         self.post("/api/v1/jobs/remove", {"job": jid})
         st = ws.job(jid)
-        st.pop("removed_at")  # 0.3.0 kept no day
+        st.pop("removed_at")  # an earlier version kept no day
         ws.save_job(st)
         self.assertEqual("", self.row("job:" + jid)["at"])
         self.post("/api/v1/removed/delete", {"id": "job:" + jid})  # and it can go for good

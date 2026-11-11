@@ -606,8 +606,8 @@ is none, or with `OFFEROWL_TEST_BROWSER=0`) and compares it with itself through 
    action that sends something says so.
 5. **No terminal for normal use, and nothing to click in between.** Files or a folder are dropped, and one run makes every
    document. Nothing asks for a key or a command. The command line stays for automation and tests.
-6. **One design language.** The envelope mark in navy and amber; paper cards and printed pages on a plain neutral desk, glass
-   only for what floats over the page, the highlighter on evidence, Pretendard, light and dark, Korean and English. Colour carries meaning: blue stays on this PC, orange goes to the AI backend, yellow is the
+6. **One design language.** The envelope mark in navy and amber; frosted glass cards and bar on a desk lit by a lamp, printed pages
+   and what is read opaque, the highlighter on evidence, Pretendard, light and dark, Korean and English. Colour carries meaning: blue stays on this PC, orange goes to the AI backend, yellow is the
    evidence, red is stopped by a check, green is ready or done.
 7. **Checks you can run.** Every claim in these docs about quality comes from a script: the tests, `tools/measure.py` for the
    pictures, and `tests/decide/evaluate.py` for [decision models](DECISIONS.md). Fictional people only, so anyone can run them.

@@ -52,7 +52,7 @@ def version() -> str:
         except OSError:  # not there in this layout
             continue  # the next place
         if m:  # found
-            return m.group(1)  # e.g. 0.4.0
+            return m.group(1)  # e.g. 0.6.0
     return "0"  # unknown, never a guess
 
 
@@ -459,7 +459,8 @@ class Server:
 
         @tool("move_job", "Move an application on the board or edit its card: a stage, the stage's date (YYYY-MM-DD), any stage's "
                           "day (`dates`: {stage: YYYY-MM-DD}, empty to clear), the next step or the result. `advance` moves it "
-                          "one column right. One undo step.",
+                          "one column right. Write a link the next step comes with (a meeting's, a booking page's) into `next` "
+                          "whole, as it was given: the panel shows it as a link to open. One undo step.",
               S({"job": JOB, "stage": {"type": "string", "enum": list(STAGES)}, "date": {"type": "string"},
                  "dates": {"type": "object", "properties": {s: {"type": "string"} for s in STAGES}, "additionalProperties": False},
                  "next": {"type": "string"}, "result": {"type": "string"}, "advance": {"type": "boolean"}}, ("job",)), read=False)
@@ -477,7 +478,8 @@ class Server:
             return card(next(j for j in p.get("/api/v1/jobs")["jobs"] if j["id"] == jid))  # the card as it is now
 
         @tool("log_round", "Keep an interview round on an application: its kind, its day (`at` YYYY-MM-DD or YYYY-MM-DDTHH:MM), "
-                           "the questions asked (`asked`, one a line) and how it went (`notes`). With `id`, change that round; "
+                           "the questions asked (`asked`, one a line) and how it went (`notes`, with any link it came with "
+                           "written whole). With `id`, change that round; "
                            "with `id` and `remove`, take it off. A recorded round counts as an interview reached. One undo step.",
               S({"job": JOB, "kind": {"type": "string", "enum": list(ROUND_KINDS)}, "at": {"type": "string"}, "asked": {"type": "string"},
                  "notes": {"type": "string"}, "id": {"type": "string"}, "remove": {"type": "boolean"}}, ("job",)), read=False)

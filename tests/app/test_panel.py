@@ -695,7 +695,7 @@ class TestServingLimit(unittest.TestCase):
 
 class TestStandinAsAProgram(unittest.TestCase):
     """The stand-in started as a program, as the closed-network test starts it in the app image (`python3 apps/api/standin.py
-    serve <port>`): from another folder, with no PYTHONPATH, it still binds through src/ownport.py and answers. 0.4.0's first
+    serve <port>`): from another folder, with no PYTHONPATH, it still binds through src/ownport.py and answers. An earlier
     build died there at once (no module named ownport), so the agent read signed out and nothing was written."""
 
     def test_it_serves_from_any_folder(self):

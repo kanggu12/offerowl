@@ -59,6 +59,8 @@ const ICONS = {                                                                 
   open: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   copy: '<rect x="9" y="9" width="11.5" height="11.5" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3h-7A2.5 2.5 0 0 0 3 5.5v7A2.5 2.5 0 0 0 5.5 15"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11.2v5"/><path d="M12 7.9v.1"/>',   // a note that tells
+  alert: '<path d="M12 4.2l8.6 15H3.4z"/><path d="M12 10v4.2"/><path d="M12 16.9v.1"/>',   // a note that something went wrong
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
   desktop: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M9 20.5h6M12 17v3.5"/>',
@@ -156,8 +158,8 @@ async function api(path, body) {                                                
   return j;                                                                         // callers read extra fields such as started or undone
 }
 async function act(path, body, okText) {                                            // a write from a button: errors become a toast
-  try { const j = await api(path, body); if (okText) toast(okText); schedule(); return j; }  // done, and polled while a task runs
-  catch (e) { if (e.message !== "offline") toast(errorText(e)); return null; }      // the reason in words
+  try { const j = await api(path, body); if (okText) toast(okText, null, "done"); schedule(); return j; }  // done, and polled while a task runs
+  catch (e) { if (e.message !== "offline") toast(errorText(e), null, "bad"); return null; }      // the reason in words
 }
 let stateTag = { tag: "", of: null };                                               // the ETag of the state drawn, and that very state object
 async function refresh() {                                                          // the state again
@@ -298,33 +300,95 @@ function errorText(e) {                                                         
 
 // ---------------------------------------------------------------- small shared pieces
 
-function placeToast(el) {                                                          // a note never lies across a box: on a wide window it shows in the bar, left of its keys
+// ---------------------------------------------------------------- addresses in words a person or the agent wrote
+// A meeting's link, a booking page, a posting's address: written into a next step, a round's notes, a reminder or a file
+// the person added, each shows as a link that opens in a new tab, named for its service (Google Meet, Zoom, Calendly) or
+// its site, the whole address on hover. Only http and https; nothing of this page is passed on (noopener, noreferrer).
+const LINK_RE = /\bhttps?:\/\/[^\s<>"'`]+/gi;                                          // an address, up to a space or a quote
+const LINK_END = /[.,;:!?)\]}>'"’”…]+$/;                                            // the stop or bracket that ends a sentence, not the address
+const LINK_NAMES = [[/(^|\.)meet\.google\.com$/, "Google Meet"], [/(^|\.)zoom\.(us|com)$/, "Zoom"], [/(^|\.)teams\.(microsoft|live)\.com$/, "Microsoft Teams"],
+  [/(^|\.)webex\.com$/, "Webex"], [/(^|\.)calendly\.com$/, "Calendly"], [/^cal\.com$/, "Cal.com"], [/^calendar\.(google\.com|app\.google)$/, "Google Calendar"],
+  [/^forms\.gle$/, "Google Forms"]];                                                // the services a meeting or a booking usually comes through
+function linksIn(text) {                                                            // each address in the words: [start, end, address]
+  const s = String(text || ""), out = [];
+  for (const m of s.matchAll(LINK_RE)) {
+    let u = m[0]; const tail = LINK_END.exec(u); if (tail) u = u.slice(0, tail.index);   // "...meet.google.com/abc." ends before the stop
+    if (u.length > 10) out.push([m.index, m.index + u.length, u]);                  // "http://" alone is not an address
+  }
+  return out;
+}
+function linkName(u) {                                                              // what a link is called: its service, else its site
+  let host = ""; try { host = new URL(u).hostname.replace(/^www\./, ""); } catch (_) { return u; }
+  const known = LINK_NAMES.find(([re]) => re.test(host));
+  return known ? known[1] : host;
+}
+function linkKey(u) {                                                               // one link: its name and the mark of a new tab, the address on hover
+  return h("a", { class: "xlink", href: u, target: "_blank", rel: "noopener noreferrer", title: u, draggable: "false",
+    onclick: (e) => e.stopPropagation() }, linkName(u), icon("open"));              // a click opens it, not the card it is on
+}
+function linked(text) {                                                             // words with their addresses as links
+  const s = String(text || ""), out = []; let at = 0;
+  for (const [a, b, u] of linksIn(s)) { if (a > at) out.push(s.slice(at, a)); out.push(linkKey(u)); at = b; }
+  if (at < s.length) out.push(s.slice(at));
+  return out;
+}
+function unlinked(text) {                                                           // the words with each address as its name: inside a key, where a link cannot be
+  const s = String(text || ""); let out = "", at = 0;
+  for (const [a, b, u] of linksIn(s)) { out += s.slice(at, a) + linkName(u); at = b; }
+  return out + s.slice(at);
+}
+function linkKeys(text) {                                                           // the links alone, to stand beside a key that holds the words
+  const ls = linksIn(text);
+  return ls.length ? h("span", { class: "xlinks" }, ls.map(([, , u]) => linkKey(u))) : null;
+}
+function placeToast(el) {                                                          // a note never lies across a box: on a wide window it shows in the bar, in the room between the views and the keys
   document.querySelectorAll(".under-toast").forEach((x) => x.classList.remove("under-toast"));   // what the last note covered shows again
   el.classList.remove("inbar");
   const bar = document.querySelector("#top .bar-in");                              // the sticky bar
-  if (!bar || !matchMedia("(min-width: 861px)").matches) return;                    // a phone's bar scrolls away: its note stays at the foot
+  if (!bar) return;
+  if (!matchMedia("(min-width: 861px)").matches) return stepAside(el, bar, ".brand, .brand-ver, .barpop, .actions, .views");   // a phone's bar scrolls away: its note is a band across the window's top (skin.css)
   const keys = [...bar.children].filter((x) => x.matches(".barchip, .barpop, .actions") && x.getBoundingClientRect().width);   // the bar's own keys, at its right
   const mark = bar.querySelector(".brand-ver") || bar.querySelector(".brand");     // the wordmark and its version, at its left
   if (!keys.length || !mark) return;
   const k = keys[0].getBoundingClientRect(), m = mark.getBoundingClientRect();
   el.classList.add("inbar");
-  el.style.setProperty("--toast-right", `${Math.round(innerWidth - k.left + 12)}px`);   // just left of the keys
-  el.style.setProperty("--toast-max", `${Math.max(240, Math.round(k.left - 12 - m.right - 16))}px`);   // and no further left than the wordmark
-  const hgt = el.offsetHeight;                                                      // its height at that width (a long note takes two lines)
+  const most = m.right + 16;                                                        // no further left than the wordmark
+  const v = bar.querySelector(".views")?.getBoundingClientRect();                   // the views, when they share the keys' row
+  const from = v && v.width && Math.abs(v.top + v.height / 2 - (k.top + k.height / 2)) < 8 ? v.right + 12 : most;   // where the room beside them starts
+  const last = keys[keys.length - 1].getBoundingClientRect();                       // Undo and the settings: never under a note
+  const chipFree = !bar.querySelector(".barpop .pop");                              // the agent's chip may step aside, unless its panel is open
+  const rooms = [[from, k.left - 12], chipFree && keys.length > 1 ? [from, last.left - 12] : null, [most, (chipFree ? last : k).left - 12]].filter(Boolean);
+  const fit = ([l, r]) => {                                                         // in a room: its size there, against the room's right end
+    el.style.setProperty("--toast-right", `${Math.round(innerWidth - r)}px`);
+    el.style.setProperty("--toast-max", `${Math.round(Math.max(240, r - l))}px`);
+    return [el.offsetWidth, el.offsetHeight];
+  };
+  let wid = 0, hgt = 0, room = rooms[rooms.length - 1];
+  for (const r of rooms) {                                                          // the room the views leave, then with the agent's chip aside, then over the views
+    [wid, hgt] = fit(r); room = r;
+    if (r[1] - r[0] >= 200 && hgt <= k.height + 12) break;                          // two lines at most, within the bar's row
+  }
+  el.style.setProperty("--toast-right", `${Math.round(innerWidth - (room[0] + room[1]) / 2 - wid / 2)}px`);   // centred in its room, as Sidenote's notes stand
   el.style.setProperty("--toast-top", `${Math.max(4, Math.round(k.top + k.height / 2 - hgt / 2))}px`);   // its middle on the keys' row, never above the window
-  requestAnimationFrame(() => {                                                      // laid out: what of the bar it lies over steps aside while it shows
-    const t = el.getBoundingClientRect();
-    for (const x of bar.querySelectorAll(".views > *, .jobpick, .saved")) {
+  stepAside(el, bar, ".views, .jobpick, .saved, .barpop");                         // the views' track whole: a note never lies across its rim
+}
+function stepAside(el, bar, what) {                                                 // laid out: what of the bar the note lies over steps aside while it shows (its glass would show it blurred)
+  requestAnimationFrame(() => {
+    const t = { left: el.offsetLeft, top: el.offsetTop, right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight };   // where it comes to rest, not where its slide in has it now
+    for (const x of bar.querySelectorAll(what)) {
       const r = x.getBoundingClientRect();
       if (r.width && r.right > t.left - 6 && r.left < t.right + 6 && r.bottom > t.top && r.top < t.bottom) x.classList.add("under-toast");
     }
   });
 }
-function toast(text, key) {                                                         // a short note at the foot of the window; key {words, run, icon}: one key in it (Undo)
+function toast(text, key, kind) {                                                   // a short note in the bar (at the top on a phone); key {words, run, icon}: one key in it (Undo)
   const el = $("toast");                                                            // the one toast
   clearTimeout(toast.tm);                                                           // the newest note decides how long
   const hide = () => { el.classList.remove("show", "keyed"); document.querySelectorAll(".under-toast").forEach((x) => x.classList.remove("under-toast")); };   // gone, no longer in the way of a click, and what it covered back
-  fill(el, h("span", { class: "toast-w", text }),                                   // the words, as text
+  const k = kind || (key ? "done" : "info");                                        // what kind of note: done (it can be undone), warn (it held back), bad (it failed), or info
+  el.dataset.kind = k;                                                              // its mark's colour (skin.css)
+  fill(el, h("span", { class: "toast-mark", "aria-hidden": "true" }, icon({ done: "check", bad: "alert", warn: "alert" }[k] || "info")),   // the kind at a glance, its words say the rest
+    h("span", { class: "toast-w", text }),                                          // the words, as text
     key ? h("button", { class: "btn small toast-key", type: "button", onclick: () => { clearTimeout(toast.tm); hide(); key.run(); } }, icon(key.icon || "undo"), key.words) : null);
   el.classList.toggle("keyed", !!key);                                              // a note with a key takes clicks (skin.css); the others let them through
   placeToast(el);                                                                   // inside the bar on a wide window, at the foot on a phone
@@ -341,7 +405,7 @@ async function removeAct(path, body, words) {                                   
     schedule();                                                                     // polled while a task runs, as act() does
     toast(words, j.step ? { words: t("Undo"), run: () => undoOnly(j.step) } : null);   // the step the answer names: this change, never one another writer made just after it
     return j;
-  } catch (e) { if (e.message !== "offline") toast(errorText(e)); return null; }    // the reason in words
+  } catch (e) { if (e.message !== "offline") toast(errorText(e), null, "bad"); return null; }    // the reason in words
 }
 async function undoOnly(id) {                                                       // a note's Undo: the change it named, only while it is still the newest
   const r = await act("/api/v1/undo", { only: id });                                // the server compares the names under its lock

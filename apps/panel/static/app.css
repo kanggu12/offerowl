@@ -31,7 +31,6 @@
 .layout { max-width: var(--page-w); margin: 0 auto; padding: var(--gap-xl) var(--pad-x) 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-xl); align-items: start; }
 .layout[data-view="documents"] { grid-template-columns: minmax(0, 1fr) var(--insp-w); }   /* a document and its inspector */
 .dochead { grid-column: 1 / -1; display: grid; gap: var(--gap-m); min-width: 0; }    /* the title, the actions and the choices, over both */
-.docacts .why { flex-basis: 100%; text-align: right; }                              /* why export waits, right under it */
 .stage { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-l); align-content: start; }   /* one track, never wider than the page */
 .stage:focus { outline: none; }                                                      /* focus moves here on a view change; no ring around the page */
 .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-l); align-items: start; }   /* the profile: details and files, then the facts */
@@ -586,7 +585,7 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
   .viewhead .seg.modes { flex: 1 1 100%; }                                            /* list, board, timeline across */
   .facts-tools .grow { display: none; }                                               /* the add key under the choices, not alone at the right */
   .factlist .fact:not(.open) > .acts { display: none; }                               /* a row's keys once it is opened: rows stay one line or two */
-  .docacts { justify-content: flex-start; } .docacts .why { text-align: left; } .viewhead .docacts { flex: 1 1 100%; }   /* the actions from the left and across the row, as the rest of the page */
+  .docacts { justify-content: flex-start; } .viewhead .docacts { flex: 1 1 100%; }   /* the actions from the left and across the row, as the rest of the page */
   .viewhead > .btn, .viewhead .docacts > .btn, .drop-keys > .btn { flex: 1 1 40%; }   /* keys of a row share it evenly */
   .tl { grid-template-columns: 92px 14px minmax(0, 1fr); }
   /* a letter reflows to the phone's width; the resume's pages keep their A4 layout (.sheet.rs), scaled down whole by

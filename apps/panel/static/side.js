@@ -108,11 +108,11 @@ async function saveSentence(text) {                                             
   if (!r) return;                                                                   // refused: the toast says why
   UI.editing = false; forget("sentence-edit");                                      // the form closes
   const st = (r.sentence || {}).state;                                              // what the check found
-  toast(st === "unsupported" ? t("Saved, but the evidence does not cover it: it will not be exported until it does.") : t("Saved. Undo takes it back."));
+  toast(st === "unsupported" ? t("Saved, but the evidence does not cover it: it will not be exported until it does.") : t("Saved. Undo takes it back."), null, st === "unsupported" ? "warn" : "done");
   render();                                                                         // drawn
 }
 async function regenerate(sid, way) {                                               // new words from the evidence, in a direction when one was picked
-  if (S.agent.state !== "ready") { toast(errorInfo("agent_unavailable").msg); return; }  // no agent, said plainly
+  if (S.agent.state !== "ready") { toast(errorInfo("agent_unavailable").msg, null, "warn"); return; }  // no agent, said plainly
   await act("/api/v1/sentences/regenerate", { sid, lang: docLang(), job: jobId(), way: way || undefined });   // the task starts
 }
 
@@ -139,8 +139,9 @@ function inspStyle() {                                                          
     h("button", { "aria-pressed": now === v ? "true" : "false", onclick: () => setDoc(key, v, store), text: t(w) }))));   // pressed: the value in force, chosen or not
   const rulesNow = (S.settings && S.settings.style) || "default";                   // the writing rules in use
   const rules = h("div", { class: "ins-sec" }, h("h3", { text: t("Writing rules") }),  // the style pack every sentence is written and checked by
-    h("div", { class: "seg" }, [["default", t("Offerowl's own")], ...(S.styles || []).map((n) => [n, n])].map(([k, w]) =>
-      h("button", { "aria-pressed": rulesNow === k ? "true" : "false", onclick: () => act("/api/v1/settings", { style: k }), text: w }))),
+    (S.styles || []).length ? h("div", { class: "seg" }, [["default", t("Offerowl's own")], ...(S.styles || []).map((n) => [n, n])].map(([k, w]) =>
+      h("button", { "aria-pressed": rulesNow === k ? "true" : "false", onclick: () => act("/api/v1/settings", { style: k }), text: w })))
+      : h("dl", { class: "kv" }, h("dt", { text: t("In use") }), h("dd", { text: t("Offerowl's own") })),   // one set of rules: said, as the blind table's is, not a choice of one
     h("button", { class: "btn small", onclick: () => $("stylepick").click() }, icon("upload"), t("Add your own rules")),   // a JSON file of rules
     h("p", { class: "hint", text: t("Your rules come first in every draft and every check: words to avoid, numbers or none, how long each part is.") }));
   const bl = S.blind || {}, bc = bl.counts || {};                                   // the blind edition's table in use, and its lists' sizes

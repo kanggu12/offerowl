@@ -166,7 +166,7 @@ scaled down to the width (a pinch enlarges them).
 - A margin column with a thin rule runs beside each page. It names each section in the app's language (a list of another
   kind, such as certificates, by its own heading) and marks a part with a
   sentence without evidence ("No evidence", with a red dot) or a locked sentence.
-- With an agent on and no draft yet, "Write the resume" stands in the head with the other keys, its hover saying what it sends. The draft
+- With an agent on and no draft yet, "Rewrite with the agent" ("Write the resume" while the page is empty) stands in the head with the other keys, its hover saying what it sends. The draft
   is kept with the job (`apps/api/drafts.py`), or as the general edition with no job in view, and a job with no draft of its own uses the
   general one, which a band over its page offers to write for the job. If a fact changes afterwards, a band offers to write it again, and
   sentences that rested on that fact are marked.
@@ -304,6 +304,10 @@ every dated step.
   is green.
 - The board (Applications, Board): four columns (preparing, submitted, interview, result). Drag a card, or use its "Move to" key,
   which names the next column; a card's name opens its application. Each card has its next step, saved as you type.
+- Links: an address written in a next step, a round's notes, a reminder, the timeline or a file's preview is a link that
+  opens in a new tab (`noopener`, `noreferrer`), named for its service (Google Meet, Zoom, Microsoft Teams, Webex,
+  Calendly, Cal.com, Google Calendar) or its site, the whole address on hover; on a key that holds the words (a card's
+  next step) the links stand beside it (`core.js` `linked`).
 - A timeline of every dated step and reminder, newest first.
 - Days and times read one way across the panel: 2026-11-09, 11-09 on a card or an axis, 19:00. The day and time fields
   show them so, whatever the browser's own pattern, and the calendar or clock key beside one opens the browser's own; a day
@@ -333,7 +337,8 @@ phone, and the figures are drawn for the width they get.
 
 ### The command bar
 
-A key at the bottom right of every view, or Ctrl+K (Cmd+K), opens a bar where you write to the agent as you would in
+A key at the bottom right of every view (on a phone or a tablet, a frosted bar along the foot of the screen, so it
+never lies over a card), or Ctrl+K (Cmd+K), opens a bar where you write to the agent as you would in
 Claude Code: an interview's result to record, a posting to make a resume for, a question about your applications. The
 agent runs once, in an empty scratch folder, with Offerowl's MCP server pointed at the panel the ask came through
 (`apps/api/ask.py`): Claude Code with `--strict-mcp-config` and no built-in tools, or Codex with that server as the only
@@ -404,12 +409,16 @@ removed, a quiet key says how many wait in the Trash: under the profile's files,
 ## The design system
 
 **The desk at night.** Offerowl is someone working late at a desk on a resume and the interviews ahead, and the boxes
-themselves carry it, as flat glass: every card is a pane under the same desk lamp, its light falling from the card's
-top left corner and fading across it, with a hairline rim, a one-pixel light along its top and one soft shadow under it
-(88% white and blurred, 90% of a dark grey in the dark look). The desk is light grey with a paper grain, a faint
-grid, the lamp's warmth from the top left and a shade toward the far corner. The boards that lie on it (the notes in
-progress on Make, the board's stages) show the desk's light and grid between their notes, and a note's paper keeps them
-from behind its words; Make's three columns are their heads and cards, with no panel round them. A note is paper: one
+themselves carry it, as frosted glass: every card is a milky pane with the frost's fine grain under the same desk lamp,
+brighter at its lit top left corner and thinner toward the bottom right, with a bright rim, a one-pixel light along its
+top and one soft shadow under it (half white over a 20 px blur, half a dark slate in the dark look). Nothing is carved
+into the desk or raised off it, and there is no grid. The desk is a cool pale grey (a deep slate in the dark look) with a
+paper grain, the lamp's warmth spreading from the top left and the night's blue gathering in the far corner, so every
+pane has light to frost.
+The top bar is such a pane across the window at every scroll: the views are a track in it, the view in use a key
+standing in the track, and what scrolls under the bar is frosted past reading. The boards that lie on it (the notes in
+progress on Make, the board's stages) are trays of thinner frosted glass, the desk's light between their notes, and a
+note's paper keeps it from behind its words; Make's three columns are their heads and cards, with no panel round them. A note is paper: one
 even tint with a soft sheen, its folded corner the paper's lighter back, its keys and initials outlines drawn on it,
 its shadow following the fold. After dark on this PC (20:00 to 06:00, `data-hour`
 set by core.js) the lamp burns brighter. The colours come from the logo: the owl's blue on the main key (its white
@@ -417,16 +426,23 @@ brows in the dark theme), its eyes' yellow where the keyboard is, on the view in
 logo's eyes in the bar glow while something is being made (`data-working`). No picture or character is drawn. The light falls on the page and never fills
 a surface with colour. A rainbow rim marks what goes to the AI agent and nothing else: the command bar's key and its box,
 and the places that take the files the agent reads (Make's and the profile's drop zones, the box for paths); every other
-field shows the focus colour while in use. Keys are flat: a face with a hairline rim, a step deeper under the pointer
-and when held; the main key is filled with the owl's blue, a key whose work goes to the agent is a pale orange, one that
-keeps or turns a thing on green, a move on the board its stage's colour, a removal red words. Fields are flat panes with
-their rim, and a choice's track a hairline.
+field shows the focus colour while in use. Keys are flat panes of the same glass with a hairline rim, as Sidenote's
+keys are: no light along their top and no shadow, brighter under the pointer and a shade deeper when held; the main key
+is a flat fill of the owl's blue, a key whose work goes to the agent a pale orange, one that keeps or turns a thing on
+green, a move on the board its stage's colour, a removal red words. Fields are flat panes with their rim. No box stands inside another: a choice of a few is its
+words in a row, the one chosen in the ink with the line of the view in use under it (as the bar's views and every tab);
+a badge is its dot and its words; a count is its number; Make's three steps are each one pane with its head inside and
+its parts divided by a hairline; an application's tabs hold no panes; a quote is a line beside its words; the command
+bar opens as a sheet beside the page, as the settings do. A note (the toast) is frosted
+glass in the top bar, in the room between the views and the keys (two lines at most there, else over the views, which
+step aside while it shows), with a mark of its kind before its words and its key as words in the link colour: done
+(green), held back (amber), failed (red) or word of something (blue). On a phone it is a band across the top of the screen, and the bar's row under it steps aside.
 
 
 `apps/panel/static/tokens.css` holds the base tokens and `components.css` builds the parts from them: keys, lamps (a
 dot and a word), toggles, chips, segmented choices, tabs, fields, cards, the note box, the drop zone, bands and the
-toast. `skin.css` lays the look over both, as CONTRIBUTING.md describes it: a near-white page, hairline rims, square
-corners, flat keys coloured by what they do, stage badges of a pale fill and a strong word, glass for what holds
+toast. `skin.css` lays the look over both, as CONTRIBUTING.md describes it: a lit desk, hairline rims, square corners,
+flat keys coloured by what they do, stage badges of a pale fill and a strong word, frosted glass for what holds
 controls and opaque surfaces for what is read. `combo.js` draws every dropdown (a key and a list of the panel's own, by
 mouse and keyboard) and leaves the `<select>` hidden in place, so the views read its value and its `change` as before.
 `viz.js` draws the figures: a bar of parts with its legend (the applications by stage, the posting's lines by rating,
@@ -511,8 +527,8 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   - overflow: text outside its box, text cut by a box that does not scroll, a word broken across lines, the page
     wider than the window;
   - truncated: text cut short with an ellipsis;
-  - overlap: two lines of text on top of each other (text under an opaque fixed bar is hidden, not overlapping; under
-    glass it counts);
+  - overlap: two lines of text on top of each other (text under a fixed layer that is opaque, or frosted past reading
+    with half a fill over a blur of 12 px or more, is hidden, not overlapping; under clear glass it counts);
   - markup: `==`, `**`, tags, entities, `{name}`, `undefined`, `NaN` or `null` on screen;
   - paths: a file path, a command or a setting name on screen;
   - contrast: text under 4.5:1 (3:1 when large) against what is behind it, glass composited over the desk;

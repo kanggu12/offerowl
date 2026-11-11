@@ -159,7 +159,7 @@ link. Each application keeps what it asks for in its own tabs: **Fit**, **Docume
 Open **Documents** to read and change what a run made. The canvas shows the document as it will print, and the inspector beside it shows
 where each sentence came from. Every sentence cites its evidence, a check stops what the evidence does not back, and the agent gets one
 try to fix it before the sentence is dropped. If you change a fact afterwards, the canvas says so and marks the sentences that rested on it.
-With an agent on, **Write the resume** writes it again from your facts, and on the **Portfolio deck** tab **Draw the figures** draws the
+With an agent on, **Rewrite with the agent** writes it again from your facts, and on the **Portfolio deck** tab **Draw the figures** draws the
 slides' figures from each project's evidence; a figure that says what the evidence does not is left out.
 
 On **Documents**, the picker in the bar chooses the edition in view: under **General editions**, your documents for no job in
@@ -220,8 +220,8 @@ site that reads a file by itself or asks you to paste). The resume's and the cov
 goes inside them, so a PC without it shows the same letters, and their lines keep the heights the PDF has. **The portfolio as a PowerPoint
 file too** adds the deck as slides, each slide its page as a picture, with the cover's links still links. Where this PC has Word or
 PowerPoint, each such file is opened there first, unseen: a Word file must come out with as many pages as its PDF, and the slides
-one per page. A file that does not stays here, the PDFs go, and the note that shows in the top bar (at the foot of a
-phone's screen) says why.
+one per page. A file that does not stays here, the PDFs go, and the note that shows in the top bar (across the top of
+a phone's screen) says why.
 
 **The latest portfolio kept on the Desktop** copies the general edition's portfolio there each time its PDFs are made and pass their
 checks, in each language made, and replaces only the copy it put there itself. A file of that name it did not write, or its copy
@@ -282,7 +282,9 @@ posting line, and with `--consistency` (calls to the agent) compares each script
 An application's **Progress** tab holds its stage and the day of each, how it ended, its next step, its **Interview rounds** and its
 reminders. After each call or interview, **Add a round** keeps its kind, day and time, the questions asked and how it went; a round
 ahead shows on **Make** under **Next**. **Remind me** adds a reminder, and **Show reminders as notifications on this PC** lets the
-browser show the due ones. **Board** in **Applications** shows every application by stage:
+browser show the due ones. A link in a next step, a round's notes, a reminder or a file you added (a meeting's, a
+booking page's) opens in a new tab, named for its service (Google Meet, Zoom, Teams, Calendly) or its site. **Board** in
+**Applications** shows every application by stage:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-tracker-dark.png">
@@ -306,10 +308,11 @@ requirements to work on, and how ready each open application is for its intervie
 
 The agent's panel stands in the middle of **Make**, and its lamp in the bar opens it from any view. It shows
 the agent in use, its sign-in with the account and the plan, the model the last call ran on and its effort, one switch, and the
-day's requests: how many, how long they usually took (**Response p50**), the average wait for the first token (**Avg TTFT**) and
-the tokens a second while writing (**Avg TPS**), the tokens they read and wrote with a bar for each recent request, the dollar sum
-the CLI reports for them (on a subscription, what the API would have charged), and the failures with the last one's code. These figures
-are counted on your PC from Offerowl's own requests (the CLI's JSON result); Offerowl never opens the CLI's login files.
+day's requests: how many, how long they usually took (**Median response**), the average wait for the first token (**Time to
+first token**) and the average tokens a second while writing (**Tokens per second**), the tokens they read and wrote with a bar for
+each recent request, the dollar sum the CLI reports for them (on a subscription, what the API would have charged), and the
+failures with the last one's code. These figures are counted on your PC from Offerowl's own requests (the CLI's JSON result);
+Offerowl never opens the CLI's login files.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-agent-dark.png">
@@ -323,7 +326,8 @@ are counted on your PC from Offerowl's own requests (the CLI's JSON result); Off
 | A local model | Start Ollama, vLLM or LM Studio. In **Settings**, set **AI agent** to **Local model** and type the server's address. `OFFEROWL_LLM=openai-compat` and `OFFEROWL_LLM_URL`, set before starting, do the same and win over a saved choice ([USAGE.md](USAGE.md#the-ai-backend)) |
 | No AI | Leave the switch off. You still get the canvas, the fit by words, typesetting, every check, search, practice and the tracker |
 
-**The command bar.** The key at the bottom right of every view, or Ctrl+K (Cmd+K on a Mac), opens a bar where you write to the
+**The command bar.** The key at the bottom right of every view (on a phone or a tablet, the bar along the foot of the screen),
+or Ctrl+K (Cmd+K on a Mac), opens a bar where you write to the
 agent as you would to Claude Code: an interview's result to record, a posting to make a resume for, a question about your
 applications. It acts through Offerowl's own tools only, the answer names the tools that ran, and undo takes back what it changed.
 Enter sends, Shift+Enter starts a new line, and Escape closes the bar. It needs Claude Code or Codex

@@ -114,31 +114,31 @@ function drawMenu() {                                                           
       onchange: (e) => act("/api/v1/settings", { llm_url: e.target.value }) })), h("label", { class: "field" }, h("span", { text: t("Model name") }), h("input", { "data-key": "m-model", value: s.llm_model || "",
         onchange: (e) => act("/api/v1/settings", { llm_model: e.target.value }) }))] : null,
     h("hr"),
-    h("button", { class: "item", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with.")); } }, icon("folder"), t("Open the workspace folder")),
+    h("button", { class: "item", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with."), null, "warn"); } }, icon("folder"), t("Open the workspace folder")),
     h("a", { class: "item", href: "/api/v1/workspace/backup", download: "" }, icon("download"), t("Back up my files")),  // the browser saves it, in every way Offerowl runs
     h("label", { class: "item" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); } })),   // emptied: the same file can be picked again
     S.version && S.version !== "0" ? [h("hr"), h("p", { class: "menu-ver", text: t("Offerowl version {v}", { v: S.version }) })] : null);   // the version, also here: the bar's narrowest width has no room for it  // a label is the input's key
 }
 async function restoreBackup(file) {                                               // a backup in the workspace's place, once the person agrees
   if (!file) return;                                                                // nothing picked
-  if (file.size > 500e6) { toast(t("This file is too large to be a backup.")); return; }   // over the server's limit (web.py MAX_BACKUP): said before it is sent
+  if (file.size > 500e6) { toast(t("This file is too large to be a backup."), null, "bad"); return; }   // over the server's limit (web.py MAX_BACKUP): said before it is sent
   if (!(await askFirst({ title: t("Restore this backup?"), ok: t("Restore"),         // nothing is sent without a yes
     text: t("Your files are replaced by the backup's. The ones you have now are not deleted: they stay in a folder beside your workspace, listed in the Library's trash.") }))) return;
   let r;                                                                            // the answer
   try {
     r = await fetch("/api/v1/workspace/restore", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(file.name) } });  // the raw file
-  } catch (_) { toast(t("The backup could not be restored.")); return; }            // the server is gone: said, not silent
+  } catch (_) { toast(t("The backup could not be restored."), null, "bad"); return; }            // the server is gone: said, not silent
   const j = await r.json().catch(() => ({}));                                       // a refusal answers with its reason
   if (r.ok) {                                                                       // where the old files are, then the page reads the restored ones
     await askFirst({ title: t("Restored"), cancel: false, text: t("The files you had are in the folder {name}, beside your workspace. The Library's trash lists it, and can delete it once you no longer need it.", { name: j.kept }) });
     location.reload(); return;
   }
-  toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup." }[j.error] || "The backup could not be restored."));  // why, in words
+  toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup." }[j.error] || "The backup could not be restored."), null, "bad");  // why, in words
 }
 function openAgentMenu() { UI.agentPop = true; UI.menu = false; render(); window.scrollTo({ top: 0 }); }  // the agent's panel opens from the bar
 async function undo() {                                                             // the bar's undo
   const r = await act("/api/v1/undo", {});                                          // the files back
-  if (r) toast(r.undone ? t("Undone: {what}", { what: undoLabel(r.undone) }) : t("Nothing to undo."));
+  if (r) toast(r.undone ? t("Undone: {what}", { what: undoLabel(r.undone) }) : t("Nothing to undo."), null, r.undone ? "done" : "info");
 }
 
 // ---------------------------------------------------------------- the agent's control panel
@@ -161,14 +161,16 @@ function agentPanel() {                                                         
       text: a.state === "missing" ? t("Set the local server's address in the settings menu.") : t("Nothing answers at the local server's address. Check it in the settings menu.") })
     : a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code."), " ",
     a.install ? h("a", { href: a.install, target: "_blank", rel: "noopener", text: t("How to get {name}", { name }) }) : null)   // the chosen agent's own page, as the state names it
+    : a.state === "signed_out" && !local ? h("p", { class: "usage-none", style: "margin-top:8px",   // signed out: what signing in is for, and where the agent is chosen
+      text: t("Offerowl writes with the agent you are signed in to on this PC: sign in once, and it reads your files and writes from them. The settings menu chooses which agent.") })
     : !on && a.state !== "signed_out" ? h("p", { class: "usage-none", style: "margin-top:8px", text: t("While it is off, only an Offerowl profile file is read. Turn it on to read your other files and write.") }) : null;   // what off means, in one line
   const sec = (v) => (v == null ? "–" : `${v} s`);                                  // an en dash where there is no figure yet
   const stats = a.state === "ready" ? h("div", { class: "usage" },
     h("div", { class: "usage-top" },
       h("span", { class: "stat" }, h("b", { text: String(c.calls || 0) }), h("span", { class: "k", text: t("Requests today") })),
-      h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Response p50") })),
-      h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Avg TTFT") })),
-      h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "–" : String(c.tps_avg) }), h("span", { class: "k", text: t("Avg TPS") }))),
+      h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Median response") })),
+      h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Time to first token") })),
+      h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "–" : String(c.tps_avg) }), h("span", { class: "k", text: t("Tokens per second") }))),
     (c.bars || []).length ? h("div", { class: "ag-bars", "aria-hidden": "true" }, (() => { const max = Math.max(...c.bars.map((b) => b.sec || 0), 1);   // the day's calls: first token, then writing
       return c.bars.map((b) => h("i", { style: `height:${Math.max(8, (b.sec / max) * 100)}%`, title: `${b.sec} s` },
         b.ttft ? h("b", { style: `height:${Math.min(100, (b.ttft / b.sec) * 100)}%` }) : null)); })()) : null,
@@ -186,7 +188,7 @@ function agentPanel() {                                                         
 function clock(sec) { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }  // minutes:seconds
 async function openDesktop() {                                                      // the Desktop folder in the file manager
   const r = await act("/api/v1/open", { what: "desktop" });                         // the server opens it
-  if (r && !r.opened) toast(t("This PC has no file manager to open it with."));     // a server without one
+  if (r && !r.opened) toast(t("This PC has no file manager to open it with."), null, "warn");     // a server without one
 }
 
 // ---------------------------------------------------------------- drawing
@@ -306,7 +308,7 @@ $("scenepick").addEventListener("change", async (e) => {                        
       if (r.ok) scenes += j.scenes || 0; else refused++;                            // counted
     } catch (_) { refused++; }
   }
-  toast(refused ? t("{n} scenes added; {m} files held no scenes.", { n: scenes, m: refused }) : tn(scenes, "{n} scene added.", "{n} scenes added."));
+  toast(refused ? t("{n} scenes added; {m} files held no scenes.", { n: scenes, m: refused }) : tn(scenes, "{n} scene added.", "{n} scenes added."), null, refused ? "warn" : "done");
   if (typeof boardReload === "function") boardReload(UI.scenesFor);                 // the board reads them again
   refresh();
 });
@@ -321,33 +323,33 @@ async function questionsFromFile(jid, f) {                                      
   try {
     const r = await fetch(`/api/v1/jobs/questions/file?job=${enc(jid)}`, { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(f.name) } });
     const j = await r.json().catch(() => ({}));                                     // its answer
-    toast(r.ok ? tn(j.added, "{n} question added.", "{n} questions added.") : t("No question was found in it. Paste the form's questions as they appear."));
-  } catch (_) { toast(t("No question was found in it. Paste the form's questions as they appear.")); }
+    toast(r.ok ? tn(j.added, "{n} question added.", "{n} questions added.") : t("No question was found in it. Paste the form's questions as they appear."), null, r.ok ? "done" : "bad");
+  } catch (_) { toast(t("No question was found in it. Paste the form's questions as they appear."), null, "bad"); }
   refresh();                                                                        // the card shows them
 }
 $("photopick").addEventListener("change", async (e) => {                         // the resume's photo
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one picture
   try {
     const r = await fetch("/api/v1/photo", { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream", "X-File-Name": enc(f.name) } });
-    if (!r.ok) { toast(r.status === 413 ? t("That picture is too large.") : t("Use a JPEG or PNG photo.")); return; }   // refused
-    toast(t("The photo goes on the resume.")); refresh();                           // kept, and drawn
+    if (!r.ok) { toast(r.status === 413 ? t("That picture is too large.") : t("Use a JPEG or PNG photo."), null, "bad"); return; }   // refused
+    toast(t("The photo goes on the resume."), null, "done"); refresh();                           // kept, and drawn
   } catch (_) { /* the server stopped: the band says so */ }
 });
 $("stylepick").addEventListener("change", async (e) => {                         // a person's own writing rules
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one file
   let pack = null;                                                                  // its rules
   try { pack = JSON.parse(await f.text()); } catch (_) { /* not JSON */ }
-  if (!pack || typeof pack !== "object" || Array.isArray(pack)) { toast(t("That file is not a rules file.")); return; }
+  if (!pack || typeof pack !== "object" || Array.isArray(pack)) { toast(t("That file is not a rules file."), null, "bad"); return; }
   const r = await act("/api/v1/style", { name: f.name.replace(/\.json$/i, ""), pack });   // checked and kept, then in use
-  if (r) toast(t("The rules {name} are in use.", { name: r.style }));
+  if (r) toast(t("The rules {name} are in use.", { name: r.style }), null, "done");
 });
 $("blindpick").addEventListener("change", async (e) => {                         // a person's own table for the blind edition
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one file
   let table = null;                                                                 // its patterns
   try { table = JSON.parse((await f.text()).replace(/^\uFEFF/, "")); } catch (_) { /* not JSON */ }   // a byte-order mark from a Windows editor is not part of it
-  if (!table || typeof table !== "object" || Array.isArray(table)) { toast(t("That file is not a mask table.")); return; }
+  if (!table || typeof table !== "object" || Array.isArray(table)) { toast(t("That file is not a mask table."), null, "bad"); return; }
   const r = await act("/api/v1/blind", { table });                                  // checked on the server, then kept in the workspace
-  if (r && r.blind) toast(tn(r.blind.counts.mask, "Your table is in use: {n} pattern to cover.", "Your table is in use: {n} patterns to cover."));
+  if (r && r.blind) toast(tn(r.blind.counts.mask, "Your table is in use: {n} pattern to cover.", "Your table is in use: {n} patterns to cover."), null, "done");
 });
 $("folderpick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // a picked folder, every file in it
 window.addEventListener("resize", debounce(redrawAll, 200));                       // the pages are laid out for the new width

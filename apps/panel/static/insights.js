@@ -54,7 +54,7 @@ function tile(name, ic, title, sub, ...body) {                                  
 }
 function legend(parts) {                                                            // a row of keys: a mark of the colour, its words, its number
   return h("div", { class: "ins-legend", "aria-hidden": "true" }, parts.map((p) =>
-    h("span", { class: "ins-key" + (p.ring ? " ring" : "") }, h("i", { style: `--c:${p.color}` }), h("span", { text: p.words }), p.n !== undefined ? h("b", { text: String(p.n) }) : null)));
+    h("span", { class: "ins-key" + (p.ring ? " ring" : "") + (p.shape ? " " + p.shape : "") }, h("i", { style: `--c:${p.color}` }), h("span", { text: p.words }), p.n !== undefined ? h("b", { text: String(p.n) }) : null)));   // its mark the chart's own: a square for a bar, a dot for a dot, a dashed square for a dashed bar
 }
 const pct = (n, d) => d ? Math.round(100 * n / d) : 0;                              // a share in whole percent
 let measurer = null;                                                                // one canvas to measure words with, made once
@@ -282,7 +282,8 @@ function mapTile(d, host) {
     svg.append(g);
   }
   return tile("map", "map", "Strengths and gaps map", t("Each dot is an area of the postings"),
-    legend([{ words: t(MET_WORD.strong), color: MET.strong }, { words: t(MET_WORD.weak), color: MET.weak }, { words: t(MET_WORD.none), color: MET.none }, { words: t("Any trade"), color: "var(--ink-3)", ring: true }]),
+    legend([...["strong", "weak", "none"].map((k) => ({ words: t(MET_WORD[k]), color: MET[k], shape: "dot", n: areas.filter((x) => metTone(x.met) === k).length })),   // each mark with how many areas it marks
+      { words: t("Any trade"), color: "var(--ink-3)", ring: true, n: areas.filter((x) => x.soft).length }]),   // the map's marks are dots
     areas.length ? svg : h("p", { class: "ins-none", text: t("Add a posting to see where you are strong.") }),
     areas.length && narrow ? h("ol", { class: "map-key", "aria-label": t("Strengths and gaps map") }, byDemand.map((a, i) =>   // the numbers' names, the most asked first
       h("li", {}, h("b", { text: String(i + 1) }), h("span", { text: t(a.area) }), h("small", { text: a.met + "%" })))) : null);
@@ -331,6 +332,8 @@ function gapsTile(d, host) {
   const lines = [...pick, soft].filter(Boolean).flatMap((a) => (a.unmet || []).filter((l) => l.rating === "none").slice(0, a === soft ? 1 : 2).map((l) => ({ ...l, area: a.area })));
   return tile("gaps", "refresh", "Requirements to work on", t("Not met, in the areas asked most"),
     h("h4", { class: "ins-h4", text: t("Fit per posting") }), svg,
+    fits.length ? legend(["preparing", "submitted", "interview", "result"].map((st) => ({ words: t(STAGE[st]), color: `var(--stage-${st})`, shape: "dot", n: fits.filter((f) => f.stage === st).length })).filter((k) => k.n)) : null,   // the dots' colours are the stages
+    lines.length ? h("h4", { class: "ins-h4", text: t("Lines not met") }) : null,   // the tile's second part named too: the strip above is the postings, these their lines
     lines.length ? h("ul", { class: "gp-rows" }, lines.slice(0, 6).map((l) => h("li", { class: "gp-row" },
       mono(l.company, "sm", ((S.jobs || []).find((j) => j.id === l.job) || {}).stage), h("div", { class: "gp-t" }, h("span", { class: "gp-area", text: t(l.area) + " · " + l.company }), h("span", { class: "gp-text", text: l.text, title: l.text })))))
       : h("p", { class: "ins-none", text: t("Nothing unmet yet.") }));
@@ -391,7 +394,7 @@ function careerTile(d, host) {
     segBar([...top.map(([k, n], i) => ({ n, words: t(KIND[k] || k), color: KC[i] })), ...(restN ? [{ n: restN, words: t("Other"), color: "var(--line-2)" }] : [])],
       { label: t("Facts by kind"), id: "kinds", compact: true }),
     lanes.length ? svg : h("p", { class: "ins-none", text: t("No role with a period yet.") }),
-    legend([{ words: t("Employment"), color: "var(--ink-2)" }, { words: t("Education"), color: "var(--ink-3)", ring: true }]));
+    legend([{ words: t("Employment"), color: "var(--ink-2)" }, { words: t("Education"), color: "var(--ink-3)", shape: "dash" }]));   // a school's lane is a dashed bar
 }
 
 // ---------------------------------------------------------------- the view
