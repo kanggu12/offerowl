@@ -306,6 +306,8 @@ class Router:
                 if req.get("only") is not None and str(req["only"]) != a.ws.newest()[0]:  # another change came after it (or it was undone)
                     return {"undone": None, "moved": True}  # nothing is taken back: the page says the change is in the history
                 label = a.ws.undo()  # the files back
+                if label is not None and not t.busy("ingest"):  # a reading's step put back the list as it was while those files were read
+                    t.unstick()  # so none stays "reading" with no reading running (under the lock: a reading starting now marks its files after this)
             if label is not None:  # something was undone
                 a.facts.rebuild()  # the profile follows the restored facts
             return {"undone": label}  # the page says what came back
@@ -320,12 +322,14 @@ class Router:
                     if label is None:  # nothing left
                         break  # stop
                     done.append(label)  # remembered
+                if done and not t.busy("ingest"):  # as for one undo: no file stays "reading" with no reading running
+                    t.unstick()
             if done:  # the profile follows
                 a.facts.rebuild()  # once
             return {"undone": done}  # what came back
         if path == "/api/v1/jobs":  # a pasted posting or a link
             jid = a.add_job(req)  # its folder and card
-            t.analyze(jid, agent=False)  # the analysis starts at once, by words: adding a job sends nothing to the agent
+            t.analyze(jid, agent=False, step=False)  # the analysis starts at once, by words: adding a job sends nothing to the agent; the add's step holds its plan
             return {"job": jid}  # the new job's id
         if path == "/api/v1/jobs/select":  # another job in view
             a.ws.set_prefs(job=a.need_job(req))  # remembered with the workspace
@@ -341,7 +345,7 @@ class Router:
         if path == "/api/v1/jobs/posting":  # a job's posting written again (the part with the duties pasted in), read again at once
             jid = a.need_job(req)  # which job
             a.set_posting(jid, str(req.get("posting") or ""))  # one undo step
-            return {"job": jid, "started": t.analyze(jid, agent=False)}  # by words: nothing goes to the agent
+            return {"job": jid, "started": t.analyze(jid, agent=False, step=False)}  # by words: nothing goes to the agent; the paste's step holds the plan
         if path == "/api/v1/jobs/tailor":  # resume, cover letter and interview kit together
             jid = a.need_job(req)  # which job
             if (a.ws.job(jid) or {}).get("locked"):  # submitted copies are frozen

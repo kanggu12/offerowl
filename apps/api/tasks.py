@@ -212,18 +212,40 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
             no = self.run_no  # kept in its record
             self.tasks[key] = {"state": "running", "step": "queued", "t": time.time(), "run": no}  # shown at once
 
-        def body():
-            try:
-                fn(*args)  # the task sets done or error itself
-                with self.state_lock:  # read and written in one step
-                    rec = self.tasks.get(key) or {}  # the record now
-                    if rec.get("state") == "running" and rec.get("run") == no:  # still this task, and it returned without saying
-                        rec.update(state="done", t=time.time())  # a task that set nothing counts as done
-            except (Exception, SystemExit) as exc:  # a bug, or a tool that stopped with a message: shown as an error with a retry, logged in full
-                log.exception("task %s failed", key)  # the trace goes to the log, not the page
-                self._set(key, state="error", error={"code": "unexpected", "detail": type(exc).__name__})  # the page gets a code and a retry
-        threading.Thread(target=body, name=f"task-{key}", daemon=True).start()  # in the background
+        threading.Thread(target=self._run, args=(key, no, fn, args), name=f"task-{key}", daemon=True).start()  # in the background
         return True  # started
+
+    def _run(self, key: str, no: int, fn, args) -> None:
+        """Task `key`'s body, run number `no`: fn sets done or error itself; one that returns without saying is done, and
+        one that raises is an error with a retry, its trace in the log."""
+        try:
+            fn(*args)  # the task sets done or error itself
+            with self.state_lock:  # read and written in one step
+                rec = self.tasks.get(key) or {}  # the record now
+                if rec.get("state") == "running" and rec.get("run") == no:  # still this task, and it returned without saying
+                    rec.update(state="done", t=time.time())  # a task that set nothing counts as done
+        except (Exception, SystemExit) as exc:  # a bug, or a tool that stopped with a message: shown as an error with a retry, logged in full
+            log.exception("task %s failed", key)  # the trace goes to the log, not the page
+            self._set(key, state="error", error={"code": "unexpected", "detail": type(exc).__name__})  # the page gets a code and a retry
+
+    def run_here(self, key: str, fn, *args, wait_s: float = 900) -> bool:
+        """Run fn(*args) in this thread as task `key`, the way start() runs it in a thread of its own: the page sees it
+        running, and a start of the same key meanwhile is refused (a build the page asks for while tailoring typesets the
+        same edition would write its folder twice at once). A run of the key already going (a build the page started) is
+        waited for, up to wait_s. False when it never got its turn."""
+        deadline = time.time() + wait_s  # how long a running twin is waited for
+        while True:
+            with self.state_lock:  # check and mark in one step, as start() does
+                if (self.tasks.get(key) or {}).get("state") != "running":  # its turn
+                    self.run_no += 1  # this run's number
+                    no = self.run_no
+                    self.tasks[key] = {"state": "running", "step": "queued", "t": time.time(), "run": no}  # shown at once
+                    break
+            if time.time() > deadline:  # the other run never ended
+                return False
+            time.sleep(0.5)  # the other run is still going
+        self._run(key, no, fn, args)  # here, not in a thread: the caller goes on once it is done
+        return True
 
     @contextlib.contextmanager
     def turn(self, key: str, *locks):
@@ -339,6 +361,11 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
         name_of = {str(self.ws.material_path(m)): (m["id"], m["name"]) for m in files}  # file -> material
         new = self.facts.ingest_candidates(kept, lambda f: name_of.get(f, ("", "")))  # panel candidates
         with self.ws.change({"code": "undo_add_material", "n": len(recs)}, FACT_FILES):  # one undo takes it all back
+            alive = {m["id"] for m in self.ws.materials()}  # a source taken off while it was read brings nothing in
+            by_mid = {mid: v for mid, v in by_mid.items() if mid in alive}
+            new = [c for c in new if c["source"]["material"] in alive]
+            dropped = [d for d in dropped if name_of.get(str((d.get("source") or {}).get("file", "")), ("", ""))[0] in alive | {""}]  # one of no known source stays
+            files = [m for m in files if m["id"] in alive]
             count = 0  # facts added
             for mid, (_, doc) in by_mid.items():  # the profile files read earlier
                 n = self.facts.import_profile(doc, mid, recs[mid]["name"])  # its items as facts to confirm
@@ -467,15 +494,35 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
         DOC.resume(self, lang, "navy", job_id)  # a draft the canvas cannot read must fail here, inside the task
         return {"state": "done", **record["counts"]}  # the task's result
 
-    def analyze(self, job_id: str, agent: bool = True) -> bool:
-        """Match the posting to the profile (task "analyze:<job>"). agent=False keeps it on this PC, by words."""
-        return self.start(f"analyze:{job_id}", self._analyze, job_id, agent)  # one analysis per job at a time
+    def analyze(self, job_id: str, agent: bool = True, step: bool = True) -> bool:
+        """Match the posting to the profile (task "analyze:<job>"). agent=False keeps it on this PC, by words. step=False
+        makes no undo step of its own: the analysis that follows adding a job or pasting its posting belongs to that change,
+        whose step holds plan.json (a step of its own would come after it and turn the toast's Undo into "moved")."""
+        return self.start(f"analyze:{job_id}", self._analyze, job_id, agent, step)  # one analysis per job at a time
 
-    def _analyze(self, job_id: str, agent: bool = True) -> None:
+    def _analyze(self, job_id: str, agent: bool = True, step: bool = True) -> None:
         import draft  # src/draft.py
         from . import fit  # the fit by words
         key = f"analyze:{job_id}"  # this task
-        posting = (self.ws.job_dir(job_id) / "posting.md").read_text(encoding="utf-8")  # the posting
+        rel = f"jobs/{job_id}/plan.json"  # where the plan is kept
+        for _ in range(3):  # a posting pasted again, or taken back by an undo, while this ran: the plan follows the newer text
+            path = self.ws.job_dir(job_id) / "posting.md"  # the posting
+            if not path.is_file():  # the job was taken back meanwhile (the toast's Undo): no plan for a job no longer there
+                self._set(key, state="done", step="", result={})
+                return
+            posting = path.read_text(encoding="utf-8")  # the posting as it is now
+            plan = self._plan_of(key, posting, agent, draft, fit)  # the analysis itself
+            with (self.ws.change({"code": "undo_analysis"}, [rel]) if step else self.ws.lock):  # its own undo step, or part of the change that started it
+                if path.is_file() and path.read_text(encoding="utf-8") == posting:  # still the posting it was made from
+                    write_json(self.ws.path(rel), plan)  # saved with the job
+                    break
+        else:  # the posting kept changing: the last paste's own analysis, or the next one, writes the plan
+            self._set(key, state="done", step="", result={})
+            return
+        self._set(key, state="done", step="", result={k: plan.get(k) for k in ("skillsFocus", "projectOrder", "by")})  # the page shows these
+
+    def _plan_of(self, key: str, posting: str, agent: bool, draft, fit) -> dict:
+        """The plan of one posting against the profile as it is now: the agent's when it answers, else the fit by words."""
         prof = self.facts.profile()  # the profile as it is now
         self._set(key, step="asking_agent")  # the step the page shows
         cfg, by = None, "words"  # the agent's plan when it answers, else the words
@@ -492,9 +539,7 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
             cfg = fit.plan_by_words(prof, fit.compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates()))  # no model
         plan = {k: cfg.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder") if cfg.get(k)}  # what the build uses
         plan.update(at=today(), profile=file_hash(self.ws.path("profile", "profile.json")), by=by)  # when, from which profile, by whom
-        with self.ws.change({"code": "undo_analysis"}, [f"jobs/{job_id}/plan.json"]):  # undo takes the analysis back
-            write_json(self.ws.job_dir(job_id) / "plan.json", plan)  # saved with the job
-        self._set(key, state="done", step="", result={k: plan.get(k) for k in ("skillsFocus", "projectOrder", "by")})  # the page shows these
+        return plan
 
     # ------------------------------------------------------------------ the English profile
 
@@ -1405,7 +1450,7 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
             return  # nothing else to do
         if typeset and not self.engine_ready():  # the PDFs too, where the typesetting can run
             self._set(key, step="typesetting_resume", parts=dict(parts))  # the step the page shows
-            self._build(job_id, lang, theme, max_pages, with_cover, write_cover=True)  # the existing build (its own task record keeps the details)
+            self.run_here(f"build:{job_id}", self._build, job_id, lang, theme, max_pages, with_cover, True)  # the existing build, as a build of its own (its task record keeps the details; the page's own build waits)
             built = read_json(self.build_dir(job_id, lang) / "build.json", {})  # what it made
             parts["cover"] = ((built.get("cover") or {}).get("state") or "failed") if with_cover and not built.get("blind") else "skipped"  # the letter came with it; a blind edition has none
         elif with_cover:  # the letter drafted without typesetting

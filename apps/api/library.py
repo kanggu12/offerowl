@@ -12,7 +12,7 @@ import urllib.parse
 from collections import Counter
 from pathlib import Path
 
-from .materials import KINDS, TEXT, decodes
+from .materials import KINDS, ODD, RESERVED, TEXT, decodes
 
 GROUPS = ("source", "input", "made", "sent", "kit")                                 # brought in for the profile, brought in for an application, made, sent, the interview kit
 KIT_FILE = re.compile(r"^[\w가-힣 .()-]{1,80}\.(md|json|txt)$")                   # a kit's own files: notes and tables, Hangul names too, never a path
@@ -184,6 +184,23 @@ def file_of(api, row_id: str) -> tuple[Path, str] | None:
     return None
 
 
+def desk_name(name: str) -> str:
+    """A Library file's name as it lands on the Desktop, one every system takes: no character Windows refuses, no name it
+    keeps for a device (CON.md), no dot or space at the end, at most 180 bytes with the extension kept whole (a disk takes
+    255; a twin's number needs room)."""
+    name = ODD.sub("_", name)  # refused characters out
+    stem, dot, ext = name.rpartition(".")  # the last extension
+    if not dot or not stem or not re.fullmatch(r"\w{1,16}", ext):  # no extension, a dot file, or a dot followed by no extension ("notes. ")
+        stem, ext = name, ""  # all of it is the name
+    stem = stem.strip(" .") or "file"  # Windows takes no name that ends in a dot or a space
+    if RESERVED.fullmatch(stem.split(".")[0]):  # a device name of Windows, whatever follows it
+        stem = "_" + stem  # a mark before it, and it can be made
+    suffix = f".{ext}" if ext else ""  # kept whole: the system opens the file by it
+    while len((stem + suffix).encode("utf-8")) > 180 and len(stem) > 1:  # one character fewer, never half of one
+        stem = stem[:-1]
+    return stem.rstrip(" .") + suffix
+
+
 def export(api, row_id: str) -> str:
     """Copy one Library row's file to the Desktop, byte for byte, under a name of its own (never over another file).
     Returns the name written; refuses a row with no file."""
@@ -193,7 +210,7 @@ def export(api, row_id: str) -> str:
     if not found:                                                                   # no such row, or no file behind it
         raise ValueError("no_file")
     f, name = found
-    name = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]', "_", name)                        # a name every system accepts
+    name = desk_name(name)                                                          # a name every system accepts
     dest_dir = desktop_dir()
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / name
