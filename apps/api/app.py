@@ -844,7 +844,7 @@ class Api:
             raise ValueError("no_files")
         files, skipped = AP.collect(paths)  # what the paths hold (walked once: the run reads this list)
         paths = [str(f) for f in files] or paths  # the files themselves, so the run does not walk the folders again (none found: the run says why)
-        est = AP.estimate(len(mids) + len(files), with_job)  # calls and minutes
+        est = AP.estimate(len(mids) + len(files), with_job, agent=(self.card.chosen() or "none") != "none")  # calls and minutes; with no agent, the typesetting's few
         said = {"task": "autopilot", "files": len(mids) + len(files), "skipped": skipped[:20], "estimate": est}  # the answer's facts
         req_now = (mids, paths, posting, url, again, theme, pages, job)  # this request
         for _ in range(3):  # a run that ends between the look and the start: look again

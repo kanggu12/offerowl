@@ -2239,3 +2239,25 @@ body::before { background: radial-gradient(1100px 780px at 3% -12%, var(--lamp-w
 }
 @media (max-width: 640px), (pointer: coarse) { .dt-cell .pickfield > input:not(.pick) { min-height: 44px; } }   /* a thumb: the field as tall as its calendar key (44 px), as on the progress tab */
 
+/* ---------------------------------------------------------------- 0.9.2: long words, the run's lines, the server gone */
+/* a word longer than its column (a 40-letter name, or a Korean compound that keep-all holds whole) wraps inside its card:
+   it pushed the board's cards over the next column and the page sideways, and Make's notes over each other */
+.tcard { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+:is(.tcard .co, .tcard .ro, .ac-co, .ac-role, .jobrow .co, .jobrow .ro, .tl-ev b, .tl-ev .tl-what, .viewhead .sub) { min-width: 0; overflow-wrap: anywhere; }
+.active-card { min-width: 0; }
+.tl-ev { height: auto; max-width: 100%; flex-wrap: wrap; padding-block: 2px; }      /* an event's words wrap in its chip: one ran 1281 px wide on a phone */
+@media (min-width: 641px) and (pointer: fine) { .tl-ev { min-height: 26px; } }       /* 26 px on one line, as before; a phone's 44 px rule stands */
+/* the photo's two keys in the edit form's 136 px column: the removal goes under the change, never over the next column's label */
+.photo-keys { flex-wrap: wrap; } .photo-keys > .btn { flex: 1 1 auto; justify-content: center; }
+/* Make's head with no application yet: its label on the line of its words (the padding that lines it up with the stage bar left it 10 px low) */
+.rhead-facts > b:first-of-type:has(+ .none-yet) { align-self: baseline; padding-top: 0; } .rhead-facts > .none-yet { align-self: baseline; }
+/* Insights' strengths: "100%" whole on its line */
+.pa-list li { grid-template-columns: minmax(0, 1fr) 64px minmax(34px, auto); } .pa-list b { white-space: nowrap; }
+/* the server gone: one band under the bar, the page's width */
+.bar-off { max-width: var(--page-w); margin: 0 auto; padding: 0 var(--pad-x) var(--gap-s); } .bar-off .band { margin: 0; }
+/* a fact just typed in, marked for a moment where the list put it */
+.fact.flash { animation: kit-flash 1.2s ease-out; }
+/* a run's problems: each a sentence, its key beside it, or under it when the line is full */
+.problist li { flex-wrap: wrap; } .problist .pl-w { flex: 1 1 240px; min-width: 0; color: var(--ink); } .problist .btn { flex: none; }
+/* a finger's target: the name to write on Make's head, on a phone */
+@media (max-width: 640px), (pointer: coarse) { .rhead-name .n.none .linkish { display: inline-flex; align-items: center; min-height: 44px; } }
