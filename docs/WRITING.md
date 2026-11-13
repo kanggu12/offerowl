@@ -228,6 +228,13 @@ that breaks says it did not run.
 The panel words every finding by its code in the person's language (`--report` writes them with their values), lists the
 defects over the pages, which keep the PDFs home as before, and the notes to polish in a quieter band.
 
+### Across documents
+
+A pack's `parity` object holds the person's own words for the checks that hold an application's documents together: the
+Korean and the English edition, and the resume and its deck. `aliases` and `glossary` say what the English may say for a Korean
+word, `deck_only` and `whole_period` name slides and projects, and `dates` makes a list out of date order a defect.
+[Checks across documents](DOCUMENTS.md#checks-across-documents) says what each check looks at and the shape of each key.
+
 ## Cover letters
 
 - **Weak lines get a paragraph** when the model judged them partly shown (a compiler requirement shown by porting work,

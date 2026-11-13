@@ -14,7 +14,10 @@ import unittest  # the test framework
 from support import LAUNCHER, SRC
 
 sys.path.insert(0, str(SRC))
+import baseline  # noqa: E402  its messages
+import check_blind  # noqa: E402  its messages
 import check_documents  # noqa: E402  its messages
+import check_parity  # noqa: E402  its messages
 import check_render  # noqa: E402  its messages
 import draft  # noqa: E402  its messages
 import ingest  # noqa: E402  its messages
@@ -40,6 +43,9 @@ TABLES = {
     "resume": (resume.MSG, SRC / "resume.py"),
     "check_documents": (check_documents.MSG, SRC / "check_documents.py"),
     "check_render": (check_render.MSG, SRC / "check_render.py"),
+    "check_parity": (check_parity.MSG, SRC / "check_parity.py"),
+    "check_blind": (check_blind.MSG, SRC / "check_blind.py"),
+    "baseline": (baseline.MSG, SRC / "baseline.py"),
     "draft": (draft.MSG, SRC / "draft.py"),
     "ingest": (ingest.MSG, SRC / "ingest.py"),
     "ocr_selfcheck": (ocr_selfcheck.MSG, SRC / "ocr_selfcheck.py"),
