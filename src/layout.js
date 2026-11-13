@@ -40,12 +40,19 @@ function run(text, o = {}) {
 // Highlight marking. A ==phrase== inside a text is painted on a pale yellow background (FFF0A0, not a saturated
 // highlighter yellow). The marker characters do not appear in the render.
 const HILITE = "FFF0A0";
+// What rich() set, for the line checks (src/check_lines.py): every highlighted phrase in the order it was drawn, and every
+// paragraph it set (the introduction, a card's cells, a competency, an item, about me, the motivation) without its marks.
+// render() writes them beside the document as <name>.highlights.json; the checks find each in the PDF's word boxes and
+// say whether a highlight broke across two lines, how long it is, and whether a paragraph ends on a word of its own
+const HIGHLIGHTS = [];
+const PARAS = [];
 function rich(text, o = {}) {
+  PARAS.push(String(text).replace(/==/g, ""));                                  // the paragraph as it reads
   // split() with a capture group puts the captured (marked) phrases at the odd positions. Empty pieces are filtered out
   // only after the pairing, so the parity stays right
   return String(text).split(/==(.+?)==/)
     .map((t, i) => [t, i % 2 === 1]).filter(([t]) => t !== "")
-    .map(([t, marked]) => run(t, marked ? { ...o, fill: HILITE, color: INK } : o));
+    .map(([t, marked]) => { if (marked) HIGHLIGHTS.push(t); return run(t, marked ? { ...o, fill: HILITE, color: INK } : o); });   // a highlight, in drawing order
 }
 function p(text, o = {}) {
   return new Paragraph({
@@ -708,6 +715,9 @@ function render(ch, outPath) {
       children: ch,
     }],
   });
+  // the highlights and paragraphs set, beside the document, for the line checks (written before the save, so a document
+  // that saved always has them, and an older pair is never read beside a newer document)
+  require("fs").writeFileSync(outPath.replace(/\.docx$/, ".highlights.json"), JSON.stringify({ highlights: HIGHLIGHTS, paras: PARAS }, null, 1));
   require("./save").save(doc, outPath, { fieldResults: PLAIN || !!FOOTER_NAME });   // page fields filled in when the footer or the plain look shows them
 }
 

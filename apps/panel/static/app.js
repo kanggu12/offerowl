@@ -211,9 +211,10 @@ function paneKey(name) {                                                        
   // a redraw then would close an open list and drop an address being typed
   if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, S.engine_needs, S.renderer, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked()]);
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
-    UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel)]);
+    UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel),
+    UI.doc, UI.mode, sentAway(), S.agent && S.agent.state]);                       // the cover tab showed the resume's evidence until another change came
   const framed = kitFramed();                                                       // a kit's page is in its frame
-  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.editDays, todayMarks(), UI.nextEdit, UI.jobTab, UI.ivPart, UI.ivWide, UI.roundEdit, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
+  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.view === "documents" ? "" : UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.editDays, todayMarks(), UI.nextEdit, UI.jobTab, UI.ivPart, UI.ivWide, UI.roundEdit, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen,
     UI.matOpen, UI.matSending, UI.libGroup, UI.libOwner, UI.libQuery, UI.libPage, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),
     (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.next]),                     // a card moved on the board, or its next step changed: drawn at once   // a job's materials: one added or taken off, one opened, an upload going
     // with a kit's frame up, a document fetched for another view (Insights arrives three seconds after the page) and a window
@@ -279,6 +280,7 @@ function render() {                                                             
   $("side").hidden = UI.view !== "documents";                                       // the inspector's column
   $("dochead").hidden = UI.view !== "documents";                                    // the documents' head, over both columns
   if (UI.view === "documents") drawPane($("inspector"), "insp", drawInspector);     // drawn when it shows
+  if (UI.view === "documents") markSelected();                                      // the selected sentence marked where it stands: the canvas is not drawn again for a click
   $("scrim").classList.toggle("open", UI.drawer && UI.view === "documents");        // the shade behind an open drawer
   $("skip").textContent = t("Skip to the document");                                // the first key on the page
   drawPane($("setup"), "setup", drawSetup);                                         // the setup guide over the page, when open (setup.js)

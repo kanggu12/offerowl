@@ -113,6 +113,7 @@ const UI = {                                                                    
   docLang: localStore("offerowl-doclang") || null,                                   // the document's language (null: the profile's own)
   theme: localStore("offerowl-doctheme") || "navy",                                 // the resume's colour pack
   maxPages: Number(localStore("offerowl-maxpages") || 3),                           // the page limit
+  maxPagesChosen: localStore("offerowl-maxpages") !== null,                          // picked in this browser; else an edition made before keeps its own limit
   cover: localStore("offerowl-cover") !== "0",                                      // tailoring writes the cover letter too
   typeset: localStore("offerowl-typeset") === "1",                                  // tailoring makes the PDFs too
   tab: "evidence",                                                                  // the inspector's tab
@@ -292,6 +293,7 @@ const job = () => (S.jobs || []).find((j) => j.id === S.job) || null;           
 const named = () => (S.editions || []).find((e) => e.id === S.job) || null;       // the named general edition in view, if one is
 const jobId = () => (job() || named() ? S.job : undefined);                         // the job or named edition a request names: none for the general edition
 const edition = () => job() || named() || S.general || null;                        // what PDFs are made for: the job in view, a named edition, else the general edition
+const sentAway = () => !!(job() && job().locked);                                   // the job in view was submitted and locked: its documents stay as they went
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
 const docLang = () => UI.docLang || (typeof job === "function" && job() && job().locked && job().locked.lang) || S.profile_lang || "ko";   // the document's language: chosen, else what a submitted application went out in
 const taskMarks = () => Object.entries(S.tasks || {}).map(([k, v]) => [k, Object.entries(v || {}).filter(([f]) => f !== "t")]);   // the tasks without their clocks
