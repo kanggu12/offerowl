@@ -1053,7 +1053,7 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Comparisons):
                 "own": self.own_stamp(job_id),  # and from which own edition or files, when the job has them
                 "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id),  # what the panel shows; the draft it was made from
                 "checks": checks, "polish": polish}  # the findings with their codes: the panel words them in the person's language
-        changes = self.compare_baseline(job_id, lang, out_dir, hashes)  # the pages changed since the copy that last went out (task_compare.py)
+        changes = self.compare_baseline(job_id, lang, out_dir, hashes, blind)  # the pages changed since the copy that last went out (task_compare.py)
         if changes is not None:  # the edition has a baseline
             info["changes"] = changes
         from .task_compare import MATCHED  # beside the record, out of the state the panel polls

@@ -821,6 +821,8 @@ CATALOGS.ko = {
   "Patterns of your blind table that match nothing in your blind editions: {n}. What they were written for may go out uncovered: {patterns}": "블라인드 표의 패턴 가운데 어느 블라인드판에도 걸리지 않는 것이 {n}개입니다. 가리려던 글이 그대로 나갈 수 있습니다: {patterns}",
   "The blind edition's bars were not checked: its ordinary twin could not be typeset.": "블라인드판의 막대를 검사하지 못했습니다. 가리지 않은 짝 판을 조판하지 못했습니다.",
   "Resume: pages {pages}": "이력서: {pages}쪽", "Portfolio deck: slides {pages}": "포트폴리오: {pages}장", "Cover letter: pages {pages}": "자기소개서: {pages}쪽",
+  "Resume: page {pages}": "이력서: {pages}쪽", "Portfolio deck: slide {pages}": "포트폴리오: {pages}장", "Cover letter: page {pages}": "자기소개서: {pages}쪽",
+  "Open it at full size": "원래 크기로 열기",
   "Resume: pages {pages} ({before} pages before, {after} now)": "이력서: {pages}쪽(이전 {before}쪽, 지금 {after}쪽)",
   "Portfolio deck: slides {pages} ({before} slides before, {after} now)": "포트폴리오: {pages}장(이전 {before}장, 지금 {after}장)",
   "Cover letter: pages {pages} ({before} pages before, {after} now)": "자기소개서: {pages}쪽(이전 {before}쪽, 지금 {after}쪽)",

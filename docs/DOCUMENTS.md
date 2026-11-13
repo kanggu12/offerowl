@@ -663,7 +663,8 @@ the deck when Offerowl draws one). `src/check_blind.py` then holds the blind edi
 ### The pages that went out
 
 When an edition goes out (exported to the Desktop, or locked as submitted), its page pictures are kept as its baseline
-(`src/baseline.py`), in the edition's folder beside its previews (`baseline/`): two thirds of the previews' size, each colour
+(`src/baseline.py`), in the edition's folder beside its previews (`baseline/`, and `baseline_blind/` for its blind edition, whose
+bars are no change to the ordinary copy): two thirds of the previews' size, each colour
 channel rounded to six levels, about 40 KB a page and 20 KB a slide. Every later build of the edition puts its pictures in the
 same form and compares them pixel by pixel. One reader draws the same page the same way, so an unchanged page is the same
 picture in this form, while a changed letter, a highlight moved or a line broken elsewhere is not. The build's record says

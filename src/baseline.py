@@ -81,14 +81,18 @@ MSG = {  # what this tool says, in both languages with the same keys
 }
 
 
-def t(key: str, **kw) -> str:
-    """A message of this tool in the person's language."""
+def t(key: str, lang: str | None = None, **kw) -> str:
+    """A message of this tool in the person's language, or in `lang` (the picture of an edition speaks the edition's language,
+    whatever the panel's process was started in)."""
+    if lang in MSG:  # a language asked for by name
+        text = MSG[lang].get(key) or MSG["en"][key]
+        return text.format(**kw) if kw else text
     return llm.message(MSG, key, **kw)
 
 
-def doc_word(doc: str) -> str:
-    """A document's name in the person's language."""
-    return t("resume") if doc == "resume" else t("deck") if doc == "deck" else t("cover")
+def doc_word(doc: str, lang: str | None = None) -> str:
+    """A document's name in the person's language, or in `lang`."""
+    return t("resume", lang) if doc == "resume" else t("deck", lang) if doc == "deck" else t("cover", lang)
 
 
 def palette() -> list:
@@ -216,9 +220,10 @@ def font(size: int):
     return ImageFont.truetype(str(f), size) if f.is_file() else ImageFont.load_default()  # a copy without the fonts still labels in Latin
 
 
-def picture(previews: pathlib.Path, kept: pathlib.Path, found: dict, out: pathlib.Path) -> bool:
+def picture(previews: pathlib.Path, kept: pathlib.Path, found: dict, out: pathlib.Path, lang: str | None = None) -> bool:
     """One picture of every changed band, before | now, top to bottom, each under a label that names its document and page
-    in the person's language. Written to `out`; False when nothing changed that can be drawn (only pages added or taken away)."""
+    in the person's language, or in `lang` (the edition's). Written to `out`; False when nothing changed that can be drawn (only
+    pages added or taken away)."""
     from PIL import Image, ImageDraw  # Pillow
     label_font = font(13)  # the labels' face
     strips = []  # one image per band
@@ -233,7 +238,7 @@ def picture(previews: pathlib.Path, kept: pathlib.Path, found: dict, out: pathli
             for y0, y1 in (info["bands"][str(page)])[:MAX_BANDS]:  # each band of the page
                 top, bottom = max(0, y0 - PAD), min(h, y1 + PAD + 1)  # with a little of what is around it
                 bottom = min(bottom, top + MAX_ROWS)  # a large change shows its top
-                words = t("slide" if prefix == "d" else "page", doc=doc_word(doc), n=page)  # "이력서 2쪽: 이전 | 지금"
+                words = t("slide" if prefix == "d" else "page", lang, doc=doc_word(doc, lang), n=page)  # "이력서 2쪽: 이전 | 지금"
                 s = Image.new("RGB", (w * 2 + 12, bottom - top + 22), "white")  # the strip: a label line, then the two halves
                 s.paste(a.crop((0, top, a.width, min(bottom, a.height))), (0, 22))  # before, left
                 s.paste(b.crop((0, top, b.width, min(bottom, b.height))), (w + 12, 22))  # now, right
@@ -334,7 +339,7 @@ def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)  # the arguments
     cmd = args[0] if args else ""  # the command
     rest = args[1:]  # its arguments
-    pos = [a for i, a in enumerate(rest) if not a.startswith("--") and (i == 0 or rest[i - 1] not in ("--picture", "--json", "--dpi", "--record", "--only"))]  # files and folders
+    pos = [a for i, a in enumerate(rest) if not a.startswith("--") and (i == 0 or rest[i - 1] not in ("--picture", "--json", "--dpi", "--record", "--only", "--lang"))]  # files and folders
     if cmd in ("-h", "--help", "help"):  # the commands in plain words
         print(__doc__.strip())
         return 0
@@ -349,8 +354,8 @@ def main(argv=None) -> int:
     elif cmd == "diff" and len(pos) == 2:  # the same, for the comparison
         only = set(option(rest, "--only").split(",")) if option(rest, "--only") else None  # the documents the build made
         found = compare(pathlib.Path(pos[0]), pathlib.Path(pos[1]), only)
-        if option(rest, "--picture") and changed(found):  # the picture beside the edition
-            picture(pathlib.Path(pos[0]), pathlib.Path(pos[1]), found, pathlib.Path(option(rest, "--picture")))
+        if option(rest, "--picture") and changed(found):  # the picture beside the edition, in its language
+            picture(pathlib.Path(pos[0]), pathlib.Path(pos[1]), found, pathlib.Path(option(rest, "--picture")), option(rest, "--lang"))
     else:  # anything else
         print(t("usage"), file=sys.stderr)
         return 2

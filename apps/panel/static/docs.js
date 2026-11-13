@@ -707,7 +707,8 @@ function polishBand(b) {                                                        
 }
 // The pages an edition changed since the copy that last went out (its baseline: apps/api/task_compare.py), above the pages:
 // which pages of which document, the picture of the changed bands on a click, and the key that keeps these pages as the baseline
-const CHANGED_PAGES = { resume: "Resume: pages {pages}", deck: "Portfolio deck: slides {pages}", cover: "Cover letter: pages {pages}" };   // as many pages as before
+const CHANGED_ONE = { resume: "Resume: page {pages}", deck: "Portfolio deck: slide {pages}", cover: "Cover letter: page {pages}" };   // one page changed
+const CHANGED_PAGES = { resume: "Resume: pages {pages}", deck: "Portfolio deck: slides {pages}", cover: "Cover letter: pages {pages}" };   // several, as many pages as before
 const CHANGED_COUNT = { resume: "Resume: pages {pages} ({before} pages before, {after} now)", deck: "Portfolio deck: slides {pages} ({before} slides before, {after} now)",
   cover: "Cover letter: pages {pages} ({before} pages before, {after} now)" };   // a page added or taken away
 const SINCE = { export: "Changed since the copy you exported on {at}:", submitted: "Changed since the copy you submitted on {at}:", accepted: "Changed since the pages you kept on {at}:" };
@@ -718,7 +719,7 @@ function changesBand(b, ed) {
     text: t("Keep these pages as the baseline") });                                 // a change that was meant: compared with these from now on
   if (c.reader_changed) return h("div", { class: "band info", role: "status" }, h("p", { text: t("Another PDF reader drew the pages you kept, so they cannot be compared with these.") }), keep);
   const lines = Object.entries(c.docs || {}).filter(([doc, d]) => d && (d.pages || []).length && CHANGED_PAGES[doc]).map(([doc, d]) =>   // the documents with a changed page
-    t((d.before === d.after ? CHANGED_PAGES : CHANGED_COUNT)[doc], { pages: d.pages.join(", "), before: d.before, after: d.after }));   // a page added or taken away says the counts
+    t((d.before !== d.after ? CHANGED_COUNT : d.pages.length === 1 ? CHANGED_ONE : CHANGED_PAGES)[doc], { pages: d.pages.join(", "), before: d.before, after: d.after }));   // a page added or taken away says the counts
   if (!lines.length) return null;                                                   // nothing changed
   const open = UI.changesOpen === ed.id + "|" + lang;                               // the picture is shown
   const v = enc(Object.values(b.hashes || {}).join("") || b.at || "");               // a new build's picture is never the browser's older one
@@ -726,8 +727,9 @@ function changesBand(b, ed) {
     h("ul", { class: "checklist" }, lines.map((x) => h("li", { text: x }))),
     c.picture ? h("button", { class: "btn small", type: "button", "aria-expanded": open ? "true" : "false", onclick: () => { UI.changesOpen = open ? null : ed.id + "|" + lang; render(); },
       text: open ? t("Hide what changed") : t("See what changed") }) : null, keep,
-    open && c.picture ? h("div", { class: "shots deck" }, h("img", { class: "shot", src: `/api/v1/jobs/${enc(ed.id)}/files/${lang}/preview/changes.png?v=${v}`, loading: "lazy",
-      alt: t("The changed parts of the pages: before on the left, now on the right") })) : null);
+    open && c.picture ? h("div", { class: "shots deck" }, h("a", { href: `/api/v1/jobs/${enc(ed.id)}/files/${lang}/preview/changes.png?v=${v}`, target: "_blank", rel: "noopener",
+      title: t("Open it at full size") }, h("img", { class: "shot", src: `/api/v1/jobs/${enc(ed.id)}/files/${lang}/preview/changes.png?v=${v}`, loading: "lazy",
+      alt: t("The changed parts of the pages: before on the left, now on the right") }))) : null);   // a click shows the picture at its own size
 }
 function buildBand(ed) {                                                            // the last PDFs of an edition failed: the reason, and the key that fixes it
   const bt = ed ? task("build:" + ed.id) : {};

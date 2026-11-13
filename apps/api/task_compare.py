@@ -27,7 +27,7 @@ from .workspace import read_json, write_json  # noqa: E402
 log = logging.getLogger("offerowl.panel")  # the panel's log
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 LANGS = ("ko", "en")  # the editions
-BASELINE = "baseline"  # the folder in an edition's folder that keeps its baseline pages
+BASELINE = "baseline"  # the folder in an edition's folder that keeps its baseline pages (a blind edition's: baseline_blind)
 CHANGES = "changes.png"  # the picture of the changed bands, beside the edition's page pictures
 MATCHED = "blind_matched.json"  # the mask patterns a blind edition's words took, beside its record (kept out of the state the panel polls)
 _record_lock = threading.Lock()  # a build record read, changed and written again by the export and the baseline key
@@ -201,9 +201,10 @@ class Comparisons:
 
     # ------------------------------------------------------------------ the baseline: the pages of the copy that last went out
 
-    def baseline_dir(self, job_id: str, lang: str) -> Path:
-        """Where an edition's baseline pages are kept: beside its previews, in the edition's own folder."""
-        return self.build_dir(job_id, lang) / BASELINE
+    def baseline_dir(self, job_id: str, lang: str, blind: bool = False) -> Path:
+        """Where an edition's baseline pages are kept: beside its previews, in the edition's own folder, one for the ordinary
+        edition and one for the blind one (the bars are no change to a page that went out without them)."""
+        return self.build_dir(job_id, lang) / (BASELINE + ("_blind" if blind else ""))
 
     @staticmethod
     def pillow_here() -> bool:
@@ -280,7 +281,7 @@ class Comparisons:
         if not rec or not previews.is_dir() or not any(previews.glob("[rdc]-*.png")):  # nothing made, or no pictures of it
             return None
         record = {"at": time.strftime("%Y-%m-%d %H:%M"), "why": why, "reader": self.page_reader(), "hashes": rec.get("hashes") or {}, "build": rec.get("at") or ""}
-        kept = self.baseline_dir(job_id, lang)  # where they go
+        kept = self.baseline_dir(job_id, lang, rec.get("blind") is True)  # where they go: the blind edition's apart
         only = self.made_docs(out_dir)  # the documents this build made
         if self.pillow_here():  # here
             import baseline  # src/baseline.py
@@ -297,11 +298,11 @@ class Comparisons:
                     write_json(out_dir / "build.json", now)
         return got
 
-    def compare_baseline(self, job_id: str, lang: str, out_dir: Path, hashes: dict) -> dict | None:
+    def compare_baseline(self, job_id: str, lang: str, out_dir: Path, hashes: dict, blind: bool = False) -> dict | None:
         """What this build's pages changed since the edition's baseline, for its build record: {"since", "why", "docs":
         {resume|deck|cover: {before, after, pages, bands}}, "picture"}, or None when the edition has no baseline. A baseline
         drawn by another reader says so (reader_changed) instead of naming every page."""
-        kept = self.baseline_dir(job_id, lang)  # the baseline
+        kept = self.baseline_dir(job_id, lang, blind)  # the baseline of the same kind of edition
         rec = read_json(kept / "baseline.json", None)  # its record
         previews = out_dir / "preview"  # this build's pages
         (previews / CHANGES).unlink(missing_ok=True)  # an older comparison's picture never stands for this one
@@ -316,9 +317,9 @@ class Comparisons:
         only = self.made_docs(out_dir)  # the documents this build made
         if self.pillow_here():  # here
             docs = BL.compare(previews, kept, only)
-            picture = BL.changed(docs) and BL.picture(previews, kept, docs, previews / CHANGES)
+            picture = BL.changed(docs) and BL.picture(previews, kept, docs, previews / CHANGES, lang)  # labelled in the edition's language
         else:  # in the render container
-            docs = self._baseline_run("diff", previews, kept, ["--only", ",".join(sorted(only))]) or {}
+            docs = self._baseline_run("diff", previews, kept, ["--only", ",".join(sorted(only)), "--lang", lang]) or {}
             picture = (previews / CHANGES).is_file()
         docs = {k: {x: v.get(x) for x in ("before", "after", "pages")} for k, v in docs.items() if isinstance(v, dict)}  # the bands are in the picture: the record the panel polls stays small
         return {**head, "docs": docs, "picture": bool(picture)}

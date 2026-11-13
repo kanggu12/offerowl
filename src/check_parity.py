@@ -301,9 +301,9 @@ def langs(ko_view: dict, ko_cfg: dict, en_view: dict, en_cfg: dict, pack: dict, 
         if miss:
             out.append(issue("parity_words", polish=notes, where=where, words=", ".join(f"'{x}'" for x in miss[:6])))
 
-    def field(where, ko_val, en_val):  # printed in one edition and empty in the other
+    def field(where, ko_val, en_val, name=""):  # printed in one edition and empty in the other; the field's key kept for a tool
         if bool(str(ko_val or "").strip()) != bool(str(en_val or "").strip()):
-            out.append(issue("parity_field", polish=notes, where=where, ko=str(ko_val or "")[:40], en=str(en_val or "")[:40]))
+            out.append(issue("parity_field", polish=notes, where=where, ko=str(ko_val or "")[:40], en=str(en_val or "")[:40], field=name))
 
     # companies, their projects, and their periods
     if len(a["roles"]) != len(b["roles"]):
@@ -314,7 +314,7 @@ def langs(ko_view: dict, ko_cfg: dict, en_view: dict, en_cfg: dict, pack: dict, 
         if norm_period(ra.get("period")) != norm_period(rb.get("period")):
             out.append(issue("parity_period", polish=notes, where=where, ko=ra.get("period") or "", en=rb.get("period") or ""))
         for f in ("dept", "place", "title", "note", "badge", "desc"):  # what the career table and the band print
-            field(f"{where} ({f})", ra.get(f), rb.get(f))
+            field(where, ra.get(f), rb.get(f), f)
         words(where, " ".join(str(ra.get(f) or "") for f in ("dept", "desc", "sub")), " ".join(str(rb.get(f) or "") for f in ("dept", "desc", "sub")))
         if len(ra["items"]) != len(rb["items"]):
             out.append(issue("parity_items", polish=notes, where=where, ko=len(ra["items"]), en=len(rb["items"])))
@@ -336,14 +336,15 @@ def langs(ko_view: dict, ko_cfg: dict, en_view: dict, en_cfg: dict, pack: dict, 
         if norm_period(ea.get("period")) != norm_period(eb.get("period")):
             out.append(issue("parity_period", polish=notes, where=where, ko=ea.get("period") or "", en=eb.get("period") or ""))
         for f in ("sub", "major", "majorSub", "degree", "note"):  # the table's cells, a grey line each
-            field(f"{where} ({f})", ea.get(f), eb.get(f))
+            field(where, ea.get(f), eb.get(f), f)
         words(where, text_of([ea.get(f) for f in ("sub", "major", "majorSub", "degree", "note")]), text_of([eb.get(f) for f in ("sub", "major", "majorSub", "degree", "note")]))
     sa, sb = a.get("service") or {}, b.get("service") or {}  # military service, when there is one
     if sa or sb:
         n += 1
-        field("service", sa.get("label"), sb.get("label"))
+        where = f"{sa.get('label') or '-'} ({sb.get('label') or '-'})"  # the service as each edition names it
+        field(where, sa.get("label"), sb.get("label"), "label")
         if norm_period(f"{sa.get('start') or ''} ~ {sa.get('end') or ''}") != norm_period(f"{sb.get('start') or ''} ~ {sb.get('end') or ''}"):
-            out.append(issue("parity_period", polish=notes, where="service", ko=f"{sa.get('start') or ''} ~ {sa.get('end') or ''}", en=f"{sb.get('start') or ''} - {sb.get('end') or ''}"))
+            out.append(issue("parity_period", polish=notes, where=where, ko=f"{sa.get('start') or ''} ~ {sa.get('end') or ''}", en=f"{sb.get('start') or ''} - {sb.get('end') or ''}"))
     # competencies, skills, the overview
     if len(a["competencies"]) != len(b["competencies"]):
         out.append(issue("parity_competencies", polish=notes, ko=len(a["competencies"]), en=len(b["competencies"])))
