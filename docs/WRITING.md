@@ -286,7 +286,7 @@ shape the person keeps (`src/check_ledger.py`).
 | `ledger.lists` | an entry of a section or group of these titles (its item, its dated line's main text, its table row's cell with the most letters) is not in the profile, read by its first 40 letters with spaces aside and in any case |
 | `ledger.required` | words every edition prints are missing (spaces aside, any case); an entry that is a list passes with any of its words |
 | `ledger.core` | a project no edition leaves out is not printed |
-| `ledger.min_items` | a company (by any of its names) prints fewer items than this; a project marked `resume: false` or written for the other language is not printed |
+| `ledger.min_items` | in a general edition, a company (by any of its names) prints fewer items than this; a project marked `resume: false` or written for the other language is not printed. An application's edition is not held to it: it drops items for its posting on purpose |
 | `structure.sections` | a section title is missing, or the printed ones are in another order (an entry that is a list names alternatives) |
 | `structure.figures` | a figure the form places (`timeline`, `stack`) is not placed |
 | `structure.about_max` | about me has more parts (stage bands and boxed statements) than this |

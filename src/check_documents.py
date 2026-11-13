@@ -387,7 +387,7 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int, ledger=None, 
     bad += CL.check(pdf, edition, **line_rules(pack, edition))  # highlights and last lines, from the word boxes
     held = CLG.ledger_text(ledger) if ledger is not None else None  # the profile's words, for the rules that rest on them
     bad += CC.check(CC.doc_text(pdf), pack, edition, general=general, blind=BT is not None, ledger=held)  # phrases fixed once
-    bad += CLG.check(text, prof, parts, pack, edition, ledger, shown)  # the edition against the facts and the shape kept
+    bad += CLG.check(text, prof, parts, pack, edition, ledger, shown, general=general)  # the edition against the facts and the shape kept
     bad += CP.check(pdf, parts, pack, application=not general)  # what the pages show
     return bad + style_issues(text, style)
 

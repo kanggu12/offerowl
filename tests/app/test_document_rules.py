@@ -148,6 +148,9 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(["items_fewer"], codes(bad))  # a deck-only project and the other language's are not printed
         self.assertEqual((1, 2), (bad[0].values["n"], bad[0].values["min"]))
         self.assertEqual([], CLG.min_items_issues(prof, {"알파페이": 2}, "en"))  # the English edition prints a and c
+        pack = {"ledger": {"min_items": {"알파페이": 5}}}  # more than the company prints
+        self.assertIn("items_fewer", codes(CLG.check("", prof, {}, pack, "ko", general=True)))  # a general edition keeps its items
+        self.assertNotIn("items_fewer", codes(CLG.check("", prof, {}, pack, "ko", general=False)))  # an application drops some on purpose
 
     def test_the_ledger_rules_wait_for_a_ledger(self):
         pack = {"ledger": {"periods": True, "ids": [{"printed": "X(\\d+)"}], "lists": ["논문"]}}

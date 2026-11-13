@@ -10,7 +10,7 @@ checks read what the edition prints against what the person's profile (the ledge
   ledger.lists      the entries of these sections or groups (papers, patents) are the ledger's own, by their title
   ledger.required   words every edition prints (spaces aside), one list or one per language; an entry may list alternatives
   ledger.core       projects no edition leaves out
-  ledger.min_items  at least this many items under a company (by its name)
+  ledger.min_items  at least this many items under a company (by its name), in a general edition
   structure.sections   the section titles in this order (an entry may list alternatives), none missing
   structure.figures    the figures the form places (timeline, stack) are placed
   structure.about_max  about me in at most this many parts
@@ -328,7 +328,7 @@ def skills_issues(prof: dict, patterns: list, lang: str) -> list:
     return out
 
 
-def check(text: str, prof: dict, parts: dict, pack: dict, lang: str, ledger=None, shown=lambda s: s) -> list:
+def check(text: str, prof: dict, parts: dict, pack: dict, lang: str, ledger=None, shown=lambda s: s, general: bool = True) -> list:
     """The ledger and structure problems of one typeset resume. text: its printed words; prof: the edition's profile;
     parts: the sidecar's "parts" ({} when the typesetting left none); ledger: the profile it is held to, None when the check
     was given none (the ledger rules are not read then); shown: what a blind edition prints of a word."""
@@ -343,7 +343,8 @@ def check(text: str, prof: dict, parts: dict, pack: dict, lang: str, ledger=None
         out += list_issues(prof, words, led.get("lists") or [], lang)
     out += required_issues(text, led.get("required"), lang, shown)
     out += core_issues(text, led.get("core") or [], shown)
-    out += min_items_issues(prof, led.get("min_items") or {}, lang)
+    if general:  # a general edition keeps its items; an application drops some for its posting on purpose (RM lowered its minimum by them)
+        out += min_items_issues(prof, led.get("min_items") or {}, lang)
     if parts:  # what the typesetting set: a document it did not set (a file the person made) is not read here
         out += section_issues(parts.get("sections") or [], st.get("sections"), lang)
         out += figure_issues(parts.get("figures") or [], st.get("figures") or [])
