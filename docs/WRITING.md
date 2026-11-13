@@ -239,7 +239,7 @@ language (`{"ko": [...], "en": [...]}`); every pattern is a Python regular expre
 
 ```json
 "claims": {
- "retired": {"ko": [["사내 배포 플랫폼 구축", "사내 배포 경로 정리", "the platform was the team's", "배포 경로를 하나로 모았다"]]},
+ "retired": {"ko": [["배포를 혼자 맡아", "배포 경로를 팀과 정리", "the platform was the team's", "팀 공용 배포 경로"]]},
  "shared": [["주문 이벤트", "Kafka 이벤트로 내보내", "one wording of the order events in every general edition"]],
  "proposal": [["체크포인트 복구", "제안|설계안|propos", "the recovery was designed and proposed only"]]
 }
@@ -296,9 +296,9 @@ shape the person keeps (`src/check_ledger.py`).
 
 The ledger rules are read only when the check has a ledger (`--ledger`; the panel's build always gives the workspace's profile). What
 the typesetting set comes from its sidecar (`<name>.highlights.json`, its `parts`: section titles, figures, about-me parts, job titles,
-company bands), so a document typeset without one (an older engine's) is held to its printed words only. In a blind edition a required word or a core
-project counts as printed when the letters its bars leave are there. Every finding is a defect. A word that may never be printed
-(`GPA`, a client's name) is a `banned_patterns` entry, which every document check already reads.
+company bands), so a document typeset without one (an older engine's) is held to its printed words only. In a blind edition a
+required word or a core project counts as printed when the letters its bars leave are there. Every finding is a defect. A word that
+may never be printed (`GPA`, a client's name) is a `banned_patterns` entry, which every document check already reads.
 
 ### What the pages show
 

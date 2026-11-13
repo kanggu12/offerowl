@@ -3,7 +3,7 @@
 and what the pages show (src/check_claims.py, src/check_ledger.py, src/check_pages.py). The fictional full example passes
 every rule held to values it meets; a seeded copy of it fails on each one. Typeset in the render container, as the panel's
 builds are, and checked there with the ledger and the edition's kind the build hands over.
-  python3 -m unittest tests/render/test_document_rules.py -v
+  python3 -m unittest tests/render/test_rules_typeset.py -v
 """
 import copy  # the seeded copy
 import json  # profiles, packs and reports
