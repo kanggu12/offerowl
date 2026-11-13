@@ -66,7 +66,7 @@ MSG = {  # what these checks say, in both languages with the same keys
 # the rank words of a job title: one of each list together, or one twice, is the rank said twice
 RANKS = {"en": ("Lead", "Head", "Owner", "Manager", "Chief", "Director"), "ko": ("리드", "팀장", "총괄", "책임자", "오너", "매니저")}
 SIDE = r"(\d ?\d ?(?:\d ?\d ?)?)\. ?(\d ?\d?)"  # one side of a period: 2024.05 or 24.05, digits a wide letter spacing may split
-PERIOD = re.compile(SIDE + r"(?:\. ?\d ?\d?)?\s*[~\-–—]\s*" + SIDE + r"(?!\d)")  # a closed period as printed (an open one names no end)
+PERIOD = re.compile(SIDE + r"(?:\. ?\d ?\d?)?[ \t\u00a0]*[~\-–—][ \t\u00a0]*" + SIDE + r"(?!\d)")  # a closed period as printed, on one line (an open one, "2023.03 ~", names no end, and the next line's start is not it)
 
 
 def t(key: str, **kw) -> str:

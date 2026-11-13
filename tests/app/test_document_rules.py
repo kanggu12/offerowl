@@ -113,6 +113,7 @@ class LedgerTests(unittest.TestCase):
         spaced = "2 0 2 0.0 3 ~ 2 0 2 1 .0 4"  # a slide header's wide letter spacing splits the digits
         self.assertEqual(["ledger_period"], codes(CLG.period_issues(spaced, self.LEDGER)))  # read, not passed over
         self.assertEqual([], CLG.period_issues("2019.07 ~ 2022.02, 2023.01 - 2023.09", self.LEDGER))  # start and end fields, and a written period
+        self.assertEqual([], CLG.period_issues("박사과정 2023.03 ~\n2019.03 ~ 2021.02 석사", {"profiles": [{"education": [{"start": "2019.03", "end": "2021.02"}]}]}))  # an open period, then the next row
 
     def test_identifiers_are_printed_as_the_profile_writes_them(self):
         rules = [{"printed": r"KR(\d{9})0000", "ledger": r"KR(\d{9})B1", "why": "a patent", "all": True}]

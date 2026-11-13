@@ -65,7 +65,11 @@ class DocumentRulesTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        shutil.rmtree(cls.tmp, ignore_errors=True)
+        shutil.rmtree(cls.tmp, ignore_errors=True)  # the profiles, packs and ledger of the test
+        out = ROOT / "output"  # and what the two builds left in the engine's folder
+        for name in ("rules_example", "rules_seeded"):
+            for f in [*out.glob(f"{name}.*"), *out.glob(f"_figures/{name}_*"), *out.glob(f"_inputs/*{name}*")]:
+                f.unlink(missing_ok=True)
 
     def put(self, name: str, data) -> pathlib.Path:
         """A JSON file in the test's folder, written as bytes."""
