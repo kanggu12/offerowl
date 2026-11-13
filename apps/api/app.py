@@ -272,7 +272,12 @@ class Api:
             raise ValueError("style")
         if not isinstance(pack.get("banned_patterns", []), list):  # a list of [pattern, why]
             raise ValueError("style")
-        for row in pack.get("banned_patterns") or []:  # each pattern must compile, or every check would stop on it
+        printed = pack.get("printed", {})  # the rules for printed words (docs/WRITING.md "Printed words")
+        if not isinstance(printed, dict) or not words(printed.get("colloquial", [])) or not words(printed.get("highlight_names", [])) \
+                or printed.get("lines", "polish") not in ("fail", "polish") or not isinstance(printed.get("editing_notes", []), list) \
+                or not (printed.get("not_a_but_b") is None or (isinstance(printed.get("not_a_but_b"), int) and not isinstance(printed.get("not_a_but_b"), bool))):
+            raise ValueError("style")
+        for row in [*(pack.get("banned_patterns") or []), *printed.get("editing_notes", []), *[[p, ""] for p in printed.get("colloquial", [])]]:  # each pattern must compile, or every check would stop on it
             if not (isinstance(row, list) and len(row) == 2 and all(isinstance(x, str) for x in row)):  # [pattern, why]
                 raise ValueError("style")
             try:

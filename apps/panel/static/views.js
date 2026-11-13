@@ -355,7 +355,8 @@ function issueWords(code) {                                                     
   const [k, rest] = String(code).split(/:(.*)/s);                                   // its kind, and what it names
   const [n, lim] = String(rest || "").split("/");                                   // a length and its limit
   return { too_long: t("Over the limit: {n} of {limit}", { n, limit: lim }), too_short: t("Short: {n} of {limit}, room for more", { n, limit: lim }),
-    unsupported: t("Not in your facts: {what}", { what: rest }), style: rest || t("Against your rules"), empty: t("Empty"), markup: t("Marks such as ** or # show as they are in a form's box."), agent_stopped: t("The agent stopped part way.") }[k] || code;
+    unsupported: t("Not in your facts: {what}", { what: rest }), style: rest || t("Against your rules"), empty: t("Empty"), markup: t("Marks such as ** or # show as they are in a form's box."), agent_stopped: t("The agent stopped part way."),
+    placeholder: t("Still a blank to fill in: {what}", { what: rest }) }[k] || code;   // a slot left in the answer (<link>, TODO, ○○): a form would send it as it is
 }
 async function saveQuestions(j, list) {                                             // the job's questions, in order
   await act("/api/v1/jobs/questions", { job: j.id, questions: list.map((q) => ({ text: q.text, limit: q.limit, unit: q.unit })) });
@@ -396,6 +397,8 @@ function questionsCard(j) {                                                     
     h("div", { class: "card-h" }, h("h3", { text: qs.length ? tn(qs.length, "{n} question", "{n} questions") : t("No questions yet") }), sentLine(agentOn()),   // a name before the chip that says where they go
       busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),
     qs.map((q) => answerRow(j, q)), add,
+    qs.length && !agentOn() ? h("div", { class: "band info" }, h("p", { text: t("Writing the answers needs the agent. You can write them yourself in the boxes.") }),   // why the writing keys wait
+      h("button", { class: "btn small", onclick: () => openAgentMenu(), text: t("Turn on the agent") })) : null,
     qs.length ? h("div", { class: "nextkeys" },
       h("button", { class: "btn primary", disabled: busy || !agentOn() || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id }) }, icon("edit"), qs.some((q) => q.answer) ? t("Write every answer again") : t("Write the answers")),
       qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: () => navigator.clipboard.writeText(qs.filter((q) => q.answer).map((q, i) => `${i + 1}. ${q.text}\n\n${q.answer}`).join("\n\n")).then(() => toast(t("Copied."))) }, icon("copy"), t("Copy all")) : null,
@@ -491,10 +494,21 @@ function docsPart(j, tk) {                                                      
   const qs = j.questions || [], answered = qs.filter((q) => q.answer).length;       // the form's questions and the answers written
   const built = (lang) => (j.builds || {})[lang] || {};                             // an edition's record, or nothing before its first PDFs
   const made = (n, one, many) => (n ? h("span", { class: "dp-v", text: tn(n, one, many) }) : h("span", { class: "dp-v none", text: t("Not made yet") }));   // a count, or that there is none
-  const openDoc = (doc) => { UI.doc = doc; UI.sel = null; if (S.job !== j.id) { S.job = j.id; act("/api/v1/jobs/select", { job: j.id }); } go("documents"); };   // on the canvas, this job's edition
+  const openDoc = (doc) => { UI.doc = doc; UI.sel = null; if (j.locked && j.locked.lang) UI.docLang = j.locked.lang;   // a submitted application opens in the language it went out in
+    if (S.job !== j.id) { S.job = j.id; act("/api/v1/jobs/select", { job: j.id }); } go("documents"); };   // on the canvas, this job's edition
   const key = (fn, words) => h("button", { class: "btn sm", type: "button", onclick: fn, text: t(words || "Open") });   // a row's key: what it does, "Open" when there is something to open
   const row = (name, cells, fn, words) => h("div", { class: "dp", role: "row" }, h("b", { role: "rowheader", text: name }), cells, key(fn, words));   // one document: its name, a cell per language or one across, its key
   const langs = [["ko", t("Korean")], ["en", t("English")]];                        // the editions' columns
+  const lk = j.locked && typeof j.locked === "object" ? j.locked : null;            // submitted and locked: the copies that went out
+  const SENT_NAMES = { "resume.pdf": t("Resume"), "deck.pdf": t("Portfolio deck"), "cover.pdf": t("Cover letter") };
+  if (lk) return h("div", { class: "docpart" },                                     // what went out, and the key that shows it
+    h("div", { class: "band info", role: "status" }, h("p", { text: t("Submitted on {date} in {lang}: {names}. The copies are kept as they went.", { date: lk.at || "",
+      lang: lk.lang === "en" ? t("English") : t("Korean"), names: Object.keys(lk.files || {}).map((f) => (lk.brought && lk.name && f === "deck.pdf" ? lk.name : SENT_NAMES[f] || f)).join(", ") || t("no file") }) })),   // the head's key shows them
+    h("div", { class: "docparts", role: "table", "aria-label": t("Documents") },   // what the application still has to do: its answers and its interview
+      row(t("Application questions"), h("span", { class: "dp-v across" + (qs.length ? "" : " none"), text: qs.length ? t("{a} of {n} answered", { a: answered, n: qs.length }) : t("No questions yet") }),
+        () => { UI.jobTab = "questions"; render(); }, qs.length ? "" : "Add questions"),
+      row(t("Interview kit"), h("span", { class: "dp-v across" + (iv && iv.ready ? "" : " none"), text: !iv ? t("Reading the interview kit…") : iv.ready ? t("{q} questions, {s} scripts", { q: iv.counts.questions, s: iv.counts.scripts }) : t("Not made yet") }),
+        () => { UI.jobTab = "interview"; render(); }, iv && !iv.ready ? "Make the kit" : "")));
   return h("div", { class: "docpart" },
     making ? h("div", { class: "band info", role: "status" }, pill("busy", t("A run is making these documents")),
       h("button", { class: "btn small", onclick: () => go("make"), text: t("Follow it on Make") })) : null,

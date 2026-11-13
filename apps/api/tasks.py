@@ -943,7 +943,11 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
             # export was refused with nothing the person could change
             limit = max_pages if own is None else max(max_pages, pdfmeta.pages(pdf))
             issues, notes = ([], ["own_file"]) if mine else self._check(str(out_dir / "profile.json"), pdf, deck, limit, env)
-            checks = [] if mine else self.read_checks(pdf)  # the same defects with their codes, for the panel's own words
+            checks, polish = ([], []) if mine else self.read_checks(pdf)  # the same findings with their codes, for the panel's own words
+            if deck and from_source and deck_src:  # a deck written from the person's source: the checks that source ships, on this deck
+                more = self._deck_tools(Path(str(deck)), deck_src, env)
+                issues += [x["text"] for x in more]  # the deck's issues: they keep the documents home as its own checks would
+                checks += more  # with their codes, for the panel
             self._set(key, step="previews")  # the step the page shows
             for f in ("resume.pdf", "resume.docx", "resume_plain.docx", "resume.txt", "deck.pdf"):  # the last edition's files go first
                 (out_dir / f).unlink(missing_ok=True)  # an old file must never pass for a new one
@@ -992,7 +996,7 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
                 "at": time.strftime("%Y-%m-%d %H:%M"), "profile": content_hash(self.ws.path("profile", "profile.json")),  # when, and from which profile's content (stale editions are marked)
                 "own": self.own_stamp(job_id),  # and from which own edition or files, when the job has them
                 "maxPages": max_pages, "cover": cover, "draft": self.draft_stamp(job_id),  # what the panel shows; the draft it was made from
-                "checks": checks}  # the defects with their codes: the panel words them in the person's language
+                "checks": checks, "polish": polish}  # the findings with their codes: the panel words them in the person's language
         if blind:  # a blind edition says so, and which table its bars came from (another table makes it stale)
             info.update(blind=True, blind_table=self.blind_stamp())
         if deck and from_source:  # its deck was written from the person's deck source: which one (another makes it stale)
@@ -1279,6 +1283,9 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
         # its words in the edition's language: a line the panel cannot word from its code (a layout check, the measurement of a
         # slide) is shown as written, and the container's own locale would write it in English under a Korean edition
         env = {**(env or os.environ), "OFFEROWL_LANG": "en" if Path(str(pdf)).stem.endswith("_en") else "ko"}
+        table = self.blind_file()  # the person's table: its never-shown names never go inside a highlight either
+        if table:  # staged where the container reads it (resume.rel); _clean_engine takes the copy away with the others
+            env["OFFEROWL_HIGHLIGHT_TABLE"] = resume.rel(str(table))
         r = resume.sh(["python3", "src/check_documents.py", resume.rel(profile), resume.rel(str(pdf)), *([resume.rel(str(deck))] if deck else []),  # the document checks, in the render container
                        "--style", spec if spec == "default" else resume.rel(spec), "--max-pages", str(max_pages), "--report", resume.rel(str(report))], env)  # the pack the documents were written with; a workspace file is staged where the container sees it
         out = (r.stdout or "") + (r.stderr or "")  # their report
@@ -1290,20 +1297,48 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
             issues = ["check_failed"]  # the page says the checks did not run
         return issues, notes  # defects and notes
 
+    DECK_TOOLS = (("check_deck", "pdf"), ("check_align", "html"), ("check_density", "html"), ("check_contrast", "html"))  # a deck source's own checks, and what each reads
+
+    def _deck_tools(self, deck: Path, deck_src: str, env: dict | None) -> list:
+        """The checks a person's deck source ships in its tools/ folder (check_deck.py on the PDF and its .probe.json,
+        check_align.py, check_density.py and check_contrast.py on the page), run on this build's deck before its working
+        files are cleaned. Each one that fails gives its lines as the deck's issues; one that cannot run says so."""
+        import resume  # its sh() runs a tool where the typesetting runs
+        page = deck.with_suffix(".html")  # the page the deck was printed from, beside it
+        out = []
+        for tool, reads in self.DECK_TOOLS:
+            script = ROOT / deck_src / "tools" / f"{tool}.py"  # in the staged copy of the source
+            target = deck if reads == "pdf" else page
+            if not script.is_file() or not target.is_file():  # the source ships no such check, or there is nothing for it to read
+                continue
+            r = resume.sh(["python3", f"{deck_src}/tools/{tool}.py", resume.rel(str(target))], env)  # where the typesetting ran
+            if r.returncode == 0:  # passed
+                continue
+            text = (r.stdout or "") + (r.stderr or "")  # what it said
+            unpathed = lambda s: re.sub(r"(/[\w.\-가-힣]+)+/?", "", s).strip()  # noqa: E731  a line without the paths it names
+            if "Traceback (most recent call last)" in text:  # it broke: the deck was not checked, which is said as such
+                last = ([ln.strip() for ln in text.splitlines() if ln.strip()][-1:] or [""])[0]
+                out.append({"code": "deck_tool_failed", "tool": tool, "what": unpathed(last)[:200], "text": f"{tool}: {unpathed(last)[:200]}"})
+                continue
+            lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+            found = [ln.lstrip("-•*").strip() for ln in lines if re.match(r"\s*[-•*]\s", ln)] or lines[-3:]  # its list of problems, else its last words
+            out += [{"code": "deck_tool", "tool": tool, "what": unpathed(w)[:240], "text": f"{tool}: {unpathed(w)[:240]}"} for w in found[:20]]
+        return out
+
     @staticmethod
     def check_report(pdf: Path) -> Path:
         """Where src/check_documents.py writes an edition's defects with their codes: beside the engine's PDF, in the engine's
         folder the container sees (its clean-up takes it with the edition's other working files)."""
         return ROOT / "output" / f"{Path(str(pdf)).stem}.checks.json"
 
-    def read_checks(self, pdf: Path) -> list:
-        """The defects of the last check of a PDF with their codes and values, for the panel to word in its own language
-        ([] when the check wrote none: a stand-in, an older engine, or a check that did not run)."""
+    def read_checks(self, pdf: Path) -> tuple[list, list]:
+        """The defects and the notes to polish of the last check of a PDF, with their codes and values, for the panel to word
+        in its own language (([], []) when the check wrote none: a stand-in, an older engine, or a check that did not run)."""
         f = self.check_report(pdf)  # beside it
         got = read_json(f, None) if f.is_file() else None  # what the check wrote
         f.unlink(missing_ok=True)  # read once
-        items = got.get("defects") if isinstance(got, dict) else None  # its list
-        return [x for x in items if isinstance(x, dict) and isinstance(x.get("text"), str)][:200] if isinstance(items, list) else []  # well formed only
+        well = lambda items: [x for x in items if isinstance(x, dict) and isinstance(x.get("text"), str)][:200] if isinstance(items, list) else []  # noqa: E731  well formed only
+        return (well(got.get("defects")), well(got.get("polish"))) if isinstance(got, dict) else ([], [])
 
     def _previews(self, pdf: Path, folder: Path, prefix: str, dpi: int, last: int | None = None) -> int:
         """One PNG per page (r-1.png, d-1.png ...) for the canvas's typeset view, up to page `last` when it is given (a job's
