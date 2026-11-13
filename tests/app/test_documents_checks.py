@@ -228,6 +228,24 @@ class LineChecksTests(unittest.TestCase):
             self.assertIn(code, codes, codes)
         self.assertEqual(2, seen["found"])
 
+    def test_a_cards_paragraph_read_row_by_row_is_followed_down_its_column(self):
+        # two cards side by side whose rows line up: the text layer reads each card's first line, then the second card's
+        # second line, and the first card's second line last, as pdftotext read the resume's cards once their labels
+        # shared rows (0.9.2); the first card's paragraph is measured down its own column, not lost
+        def line(words, y):  # one line of word boxes at height y
+            return "<line>" + "".join(f'<word xMin="{x0}" yMin="{y}" xMax="{x1}" yMax="{y + 10}">{w}</word>' for w, x0, x1 in words) + "</line>"
+        rows = [line([("정산과", 10, 40), ("알림이", 45, 75), ("주문", 80, 100), ("서비스를", 105, 140)], 100),   # card 1, line 1
+                line([("승인", 210, 230), ("기능을", 235, 265), ("분리하고", 270, 305), ("멱등", 310, 330)], 100),  # card 2, line 1
+                line([("키를", 210, 230), ("정했다", 235, 265)], 114),                                             # card 2, line 2
+                line([("불렀다", 10, 40)], 114)]                                                                  # card 1, line 2, read last
+        xml = f'<html xmlns="http://www.w3.org/1999/xhtml"><body><doc><page width="595" height="842"><flow><block>{"".join(rows)}</block></flow></page></doc></body></html>'
+        data = {"highlights": [], "paras": ["정산과 알림이 주문 서비스를 불렀다", "승인 기능을 분리하고 멱등 키를 정했다"]}
+        bad, seen = CL.analyze(CL.words_from_xml(xml), data, "ko")
+        codes = [x.code for x in bad]
+        self.assertEqual(2, seen["measured"], codes)  # both paragraphs measured
+        self.assertNotIn("para_missing", codes)
+        self.assertIn("last_word", codes)  # the first card ends on one word: found where it stands
+
     def test_no_sidecar_means_nothing_to_measure(self):
         self.assertEqual([], CL.check(str(ROOT / "output" / "no_such_resume.pdf")))
 

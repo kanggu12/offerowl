@@ -406,12 +406,10 @@ CONTACT_KEYS = ("email", "linkedin", "github", "scholar", "website", "homepage",
 def contact_links(pdf: pathlib.Path, person: dict) -> int:
     """Put a link on page 1 over each contact the header prints: an email as mailto:, an address as itself, found by the word
     the page shows (the address without https:// and www.). LibreOffice exports a hyperlink in a paragraph but drops one in a
-    table cell, where the header keeps its contacts, so the Word file had all of them and the PDF none. Needs pikepdf; without
-    it the PDF keeps its words as they are. Returns how many links were added."""
-    try:
-        import pikepdf  # a full rewrite of the file, with the new annotations
-    except ImportError:  # the PDF stays readable, only without the links
-        return 0
+    table cell, where the header keeps its contacts, so the Word file had all of them and the PDF none. Written as one more
+    incremental update (src/pdfmeta.py add_links), with no library, so the title written after it is an ordinary one too.
+    Returns how many links were added."""
+    import pdfmeta  # the update
     import pdftools  # the words of page 1 with their boxes
     want = {}  # the word the page shows -> the address it opens
     for k in CONTACT_KEYS:
@@ -422,10 +420,23 @@ def contact_links(pdf: pathlib.Path, person: dict) -> int:
             want[v] = "mailto:" + v
         elif v.lower().startswith(("http://", "https://")):  # a web address, shown without its scheme and www.
             want[re.sub(r"^https?://(www\.)?", "", v).rstrip("/")] = v
+    for link in person.get("links") or []:  # the profile format's own list, [name, shown text, address], as the header prints it
+        if not isinstance(link, (list, tuple)) or len(link) < 2:
+            continue
+        shown = str(link[1] or "").strip()  # the words on the page
+        address = str(link[2] if len(link) > 2 else "").strip() or shown  # what it opens; a link written with no address opens its words
+        if shown and address.lower().startswith(("http://", "https://", "mailto:")):
+            want[shown] = address
+        elif shown and re.match(r"^[\w.-]+\.[a-z]{2,}(/\S*)?$", address, re.I):  # an address written without its scheme
+            want[shown] = "https://" + address
     if not want:
         return 0
+    try:
+        layout = pdftools.bbox_layout(pdf)  # page 1 comes first
+    except Exception:  # noqa: BLE001  a file no reader opens (PDFium raises where poppler reads nothing): its words stay as they are, never a failed build for a link
+        return 0
     words = re.findall(r'<page width="([\d.]+)" height="([\d.]+)">|<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]+)</word>',
-                       pdftools.bbox_layout(pdf))  # page 1 comes first
+                       layout)
     boxes, pages = [], 0
     for pw, ph, x0, y0, x1, y1, text in words:
         if pw:  # a new page
@@ -438,26 +449,7 @@ def contact_links(pdf: pathlib.Path, person: dict) -> int:
             boxes.append((float(x0), float(y0), float(x1), float(y1), want[text]))
     if not boxes:
         return 0
-    added = 0
-    with pikepdf.open(str(pdf), allow_overwriting_input=True) as doc:
-        page = doc.pages[0].obj
-        top = float(page.MediaBox[3])  # pdftotext counts y from the top, a PDF from the bottom
-        have = {str(a.A.URI) for a in page.get("/Annots", []) if "/A" in a and "/URI" in a.A}  # links already there
-        for x0, y0, x1, y1, uri in boxes:
-            if uri in have:
-                continue
-            annot = pikepdf.Dictionary(Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Link, Rect=[x0, top - y1, x1, top - y0], Border=[0, 0, 0],
-                                       A=pikepdf.Dictionary(S=pikepdf.Name.URI, URI=pikepdf.String(uri)))
-            if "/Annots" not in page:
-                page.Annots = doc.make_indirect(pikepdf.Array())
-            page.Annots.append(doc.make_indirect(annot))
-            have.add(uri)
-            added += 1
-        if added:  # written in classic form, so the title update after it is an ordinary incremental one
-            doc.save(str(pdf) + ".links", object_stream_mode=pikepdf.ObjectStreamMode.disable)
-    if added:
-        os.replace(str(pdf) + ".links", str(pdf))
-    return added
+    return pdfmeta.add_links(pdf, boxes)
 
 
 def failed_output(r: subprocess.CompletedProcess) -> str:

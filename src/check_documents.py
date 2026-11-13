@@ -66,7 +66,7 @@ MSG = {  # what this check prints, in both languages with the same keys
         "comma_ending": "a comma after a connective ending: '{near}'",
         "instead": "the contrastive '{word}': '{near}'",
         "not_a_but_b": "'{form}' {n} times (the rules allow {limit})",
-        "latin_and": "와/과 between Latin words (write a slash): '{near}'",
+        "latin_and": "a Korean 'and' between Latin words (write a slash): '{near}'",
         "colloquial": "a machine said to act like a person: '{near}'",
         "repeated_word": "'{word}' twice in one sentence: '{near}'",
         "deck_tool": "the deck's own check {tool}: {what}",
@@ -128,6 +128,12 @@ def report_item(b: str) -> dict:
     """One defect as the report writes it: its code and values when it has them, and its words."""
     vals = {k: v for k, v in (getattr(b, "values", None) or {}).items() if isinstance(v, (str, int, float))}  # plain values only
     return {"code": getattr(b, "code", ""), **vals, "text": str(b)}
+
+
+def deck_tool_item(tool: str, what: str, failed: bool = False) -> dict:
+    """A deck source's own check as a build reports it (apps/api/tasks.py): a line it found, or that it could not run, worded
+    in the person's language with its code and values kept, as every other finding is."""
+    return report_item(issue("deck_tool_failed" if failed else "deck_tool", tool=tool, what=what))
 
 
 def flat(s: str) -> str:

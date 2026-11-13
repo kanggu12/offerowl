@@ -743,7 +743,9 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
         d = self.deck_dir()  # the source, if any
         if d is None:
             return ""
-        files = sorted(p for p in d.rglob("*") if p.is_file())  # every file of it
+        files = sorted(p for p in d.rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")  # every file of it but
+        # the bytecode Python leaves beside a deck's own tools when they run: a check run is no change to the slides (it marked
+        # every edition's deck stale again after each run)
         stats = [p.stat() for p in files]  # one stat per file, not one per number below
         key = (str(d), len(files), max((st.st_mtime_ns for st in stats), default=0), sum(st.st_size for st in stats))  # cheap to read
         if getattr(self, "_deck_stamp", (None, ""))[0] != key:  # changed since it was last worked out
@@ -1349,6 +1351,7 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
         check_align.py, check_density.py and check_contrast.py on the page), run on this build's deck before its working
         files are cleaned. Each one that fails gives its lines as the deck's issues; one that cannot run says so."""
         import resume  # its sh() runs a tool where the typesetting runs
+        import check_documents as CD  # the findings worded as every other check's
         page = deck.with_suffix(".html")  # the page the deck was printed from, beside it
         out = []
         for tool, reads in self.DECK_TOOLS:
@@ -1363,11 +1366,11 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks):
             unpathed = lambda s: re.sub(r"(/[\w.\-가-힣]+)+/?", "", s).strip()  # noqa: E731  a line without the paths it names
             if "Traceback (most recent call last)" in text:  # it broke: the deck was not checked, which is said as such
                 last = ([ln.strip() for ln in text.splitlines() if ln.strip()][-1:] or [""])[0]
-                out.append({"code": "deck_tool_failed", "tool": tool, "what": unpathed(last)[:200], "text": f"{tool}: {unpathed(last)[:200]}"})
+                out.append(CD.deck_tool_item(tool, unpathed(last)[:200], failed=True))
                 continue
             lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
             found = [ln.lstrip("-•*").strip() for ln in lines if re.match(r"\s*[-•*]\s", ln)] or lines[-3:]  # its list of problems, else its last words
-            out += [{"code": "deck_tool", "tool": tool, "what": unpathed(w)[:240], "text": f"{tool}: {unpathed(w)[:240]}"} for w in found[:20]]
+            out += [CD.deck_tool_item(tool, unpathed(w)[:240]) for w in found[:20]]
         return out
 
     @staticmethod

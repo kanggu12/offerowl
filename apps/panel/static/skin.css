@@ -2251,10 +2251,12 @@ body::before { background: radial-gradient(1100px 780px at 3% -12%, var(--lamp-w
 .viewhead .edrm { margin-left: 2px; }
 .ins-sec.agent-off { gap: 8px; }
 /* a phone: the inspector's tabs keep a finger's width; the lock keeps its words, as a key that enters a state says what it does */
-@media (max-width: 859px) { .insp .tabs { flex-wrap: nowrap; } .insp .tabs [role="tab"] { min-width: 44px; padding: 0 6px; justify-content: center; white-space: nowrap; } }   /* five tabs and the close key on one row */
+@media (max-width: 859px) { .insp .tabs { flex-wrap: nowrap; gap: 6px; } .insp .tabs [role="tab"] { min-width: 44px; padding: 0 6px; justify-content: center; white-space: nowrap; } }   /* five tabs and the close key on one row: 6 px between them (the desktop 18 px made the English row 2 px wider than a 390 px phone) */
 @media (max-width: 640px) {
   .viewhead .docacts > .btn.lockkey, .expgrp > .btn.lockkey { flex: 0 1 auto; width: auto; padding: 0 var(--ctl-px-sm); }
   .viewhead .docacts > .btn.lockkey .w, .expgrp > .btn.lockkey .w { display: inline; }
+  .expgrp { flex-wrap: wrap; gap: 4px; }   /* Export and the lock keep one row at 4 px apart (the lock's words made the pair 2 px
+                                              wider than a 390 px phone in English); on a narrower screen the lock goes under Export */
 }
 /* ---------------------------------------------------------------- 0.9.2: long words, the run's lines, the server gone */
 /* a word longer than its column (a 40-letter name, or a Korean compound that keep-all holds whole) wraps inside its card:

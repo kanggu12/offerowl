@@ -350,7 +350,9 @@ class TestTracker(PanelCase):
         funnel = self.get("/api/v1/insights")["funnel"]
         self.assertGreaterEqual(funnel["interview"], 1)  # a recorded round is an interview reached, whatever the column
         # every stage's own day, as the progress tab edits them
-        self.post("/api/v1/tracker/edit", {"job": jid, "dates": {"preparing": "2026-10-01", "submitted": "2026-10-05", "interview": "nope"}})
+        # a day no calendar has is refused in words and changes nothing (0.9.2: it was dropped without a word)
+        self.post("/api/v1/tracker/edit", {"job": jid, "dates": {"preparing": "2026-10-01", "submitted": "2026-10-05", "interview": "nope"}}, expect=400)
+        self.post("/api/v1/tracker/edit", {"job": jid, "dates": {"preparing": "2026-10-01", "submitted": "2026-10-05"}})
         job = next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid)
         self.assertEqual("2026-10-01", job["dates"]["preparing"])
         self.assertEqual("2026-10-05", job["dates"]["submitted"])
@@ -1259,7 +1261,9 @@ class TestJobUndoAndBoard(unittest.TestCase):
         self.c.settle()
         self.c.post("/api/v1/tracker/edit", {"job": jid, "date": "2026-03-01"})  # a day
         for bad in ("abcd-efghi", "2026-02-30", "2026/03/01"):
-            self.c.post("/api/v1/tracker/edit", {"job": jid, "date": bad})  # refused quietly, the day stays
+            with self.assertRaises(RuntimeError) as no:  # refused in words (0.9.2: it was refused quietly), the day stays
+                self.c.post("/api/v1/tracker/edit", {"job": jid, "date": bad})
+            self.assertIn('"what": "date"', str(no.exception))
         st = self.c.api.ws.job(jid)
         self.assertEqual("2026-03-01", st["dates"][st["stage"]])  # only the real day was kept
 

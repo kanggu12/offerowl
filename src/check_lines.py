@@ -147,6 +147,60 @@ def place(text: str, owner: list, toks: list, cur: int, taken) -> tuple:
     return None, None
 
 
+def lines_of(words: list) -> dict:
+    """Each line as the text layer set it: its number -> [page, left edge, top, bottom, first word, last word]."""
+    out = {}  # line number -> its record
+    for k, w in enumerate(words):  # the words in reading order
+        if w[1] not in out:  # the line's first word
+            out[w[1]] = [w[0], w[3], w[4], w[6], k, k]
+        else:  # a later word of it
+            r = out[w[1]]
+            r[2], r[3], r[5] = min(r[2], w[4]), max(r[3], w[6]), k  # its box grows, its last word moves on
+    return out
+
+
+def follow(words: list, lines: dict, start: int, letters: int) -> list:
+    """The words of a paragraph whose first line is `start`, read down its own column: the nearest line below on the same
+    page whose left edge stands within three points of the first line's, until `letters` letters are read. A text layer
+    reads cells that stand side by side row by row (three cards whose labels share rows: every card's first line, then
+    every card's second line), so a cell's paragraph is not in one piece of the reading order."""
+    page, left, _, bottom, a, b = lines[start]  # the first line
+    got = list(range(a, b + 1))  # its words
+    have = sum(len(words[k][2]) for k in got)  # the letters read so far
+    height = bottom - lines[start][2]  # a line's height, for how far the next one may be
+    while have < letters:  # more of the paragraph to read
+        below = [(r[2], n) for n, r in lines.items()  # the lines that may continue it
+                 if r[0] == page and abs(r[1] - left) <= 3 and r[2] >= bottom - 1 and r[2] - bottom <= 1.2 * height]
+        if not below:  # the column ends
+            break
+        _, n = min(below)  # the nearest one
+        r = lines[n]
+        got += list(range(r[4], r[5] + 1))  # its words
+        have += sum(len(words[k][2]) for k in range(r[4], r[5] + 1))
+        bottom = r[3]  # the next one is looked for under it
+    return got
+
+
+def place_in_column(text: str, owner: list, words: list, lines: dict, toks: list, taken) -> tuple:
+    """place() for a paragraph the reading order splits (a table cell's, a card's): its first three words found, the
+    rest read down its column with follow(). (head, tail) in place()'s form, or (None, None)."""
+    key = re.sub(r"\s+", "", norm(" ".join(toks)))  # the paragraph's letters
+    h = locate(text, owner, " ".join(toks[:3]), 0, taken)  # where it starts
+    while h:
+        got = follow(words, lines, words[h[1]][1], len(key) + sum(len(words[k][2]) for k in range(lines[words[h[1]][1]][4], h[1])))
+        got = [k for k in got if k >= h[1] or words[k][1] != words[h[1]][1]]  # from its first word on (a line may hold a label first)
+        joined, last, read = "", None, 0  # the letters read down the column, and the word where the paragraph ends
+        for k in got:
+            joined += words[k][2]
+            read += len(words[k][2])
+            if last is None and read >= len(key):  # the paragraph's last letter is in this word
+                last = k
+        if last is not None and joined.startswith(key):  # the column reads as the paragraph
+            return h, (h[0], h[1], last, h[3])  # the cursor stays after its head: what follows in the reading order is not past it
+        h = locate(text, owner, " ".join(toks[:3]), h[0] + 1, taken)  # another paragraph with the same start
+    return None, None
+
+
 def split_rows(ws: list) -> list:
     """Words as the lines they stand on: on one page, a centre more than six tenths of a letter's height away starts a
     new line (a superscript or a smaller face stays on its line)."""
@@ -206,9 +260,12 @@ def analyze(words: list, data: dict, lang: str = "ko", hl_range: tuple | None = 
     # 3: a paragraph's last line. A cell with its own line breaks (a table's company cell) and a text under four words are left out
     paras = [norm(p) for p in data.get("paras") or [] if "\n" not in p and len(norm(p).split()) >= 4]
     measured, lost, cur, taken = 0, [], 0, set()
+    lines = lines_of(words)  # the lines with their boxes, for a paragraph the reading order splits
     for p in paras:
         toks = p.split()
         head, tail = place(text, owner, toks, cur, taken)
+        if not head:  # not in one piece of the reading order: read down its column (a table cell, a card)
+            head, tail = place_in_column(text, owner, words, lines, toks, taken)
         if not head:
             lost.append(p)
             continue
