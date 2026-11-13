@@ -323,6 +323,13 @@ FONTS = "bash src/fonts.sh >/dev/null 2>&1; "  # register the fonts first or Lib
 CHROME = "chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --virtual-time-budget=30000 "
 
 
+# LibreOffice's PDF export with every picture kept whole: its default re-encodes pictures as JPEG at 300 ppi, so a logo tile came
+# out 69 px wide and the photo and the figures looked soft when zoomed (the author's earlier generator fixed the same blur on
+# 2026-10-13; it was not carried over). JSON filter options need LibreOffice 7.4 or newer, as the renderer's image has
+PDF_EXPORT = ('pdf:writer_pdf_Export:{"ReduceImageResolution":{"type":"boolean","value":"false"},'
+              '"UseLosslessCompression":{"type":"boolean","value":"true"}}')
+
+
 def build(profile: str, cfg: str | None = None, env: dict | None = None) -> pathlib.Path:
     """Make the resume DOCX from the profile and convert it to PDF; returns the PDF path. The old output is deleted first
     so that a failure cannot hide behind a file from an earlier run. env: the environment of this build's steps (the panel
@@ -335,8 +342,8 @@ def build(profile: str, cfg: str | None = None, env: dict | None = None) -> path
     c = load_cfg(cfg)
     # Draw the overview figures (timeline, hierarchy) first (src/overview_figures.py); the theme name goes in as OFFEROWL_FIG_THEME.
     script = (FONTS + 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null && '
-              'node src/resume_form.js "$1" "$2" && soffice --headless --convert-to pdf --outdir output "output/$3.docx" >/dev/null')
-    r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy"], env)  # run.sh hands the blind switches on
+              'node src/resume_form.js "$1" "$2" && soffice --headless --convert-to "$6" --outdir output "output/$3.docx" >/dev/null')
+    r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy", PDF_EXPORT], env)  # run.sh hands the blind switches on
     if r.returncode != 0 or not pdf.exists():
         raise SystemExit(t("build_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
     stamp_meta(pdf, profile, cfg, "resume", env)  # its title and author
@@ -353,10 +360,10 @@ def docx_to_pdf(docx: pathlib.Path) -> pathlib.Path:
         soffice = shutil.which("soffice") or shutil.which("libreoffice")  # its command
         if not soffice:
             raise SystemExit(t("build_failed") + "\nLibreOffice")
-        r = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(ROOT / "output"), str(ROOT / src)], cwd=ROOT,
+        r = subprocess.run([soffice, "--headless", "--convert-to", PDF_EXPORT, "--outdir", str(ROOT / "output"), str(ROOT / src)], cwd=ROOT,
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
     else:
-        r = sh(["bash", "-c", FONTS + 'soffice --headless --convert-to pdf --outdir output "$1" >/dev/null', "_", src])  # in the container
+        r = sh(["bash", "-c", FONTS + 'soffice --headless --convert-to "$2" --outdir output "$1" >/dev/null', "_", src, PDF_EXPORT])  # in the container
     if r.returncode != 0 or not out.exists():
         raise SystemExit(t("build_failed") + "\n" + (r.stdout or "")[-800:] + (r.stderr or "")[-800:])
     return out
@@ -384,9 +391,73 @@ def stamp_meta(pdf: pathlib.Path, profile: str, cfg: str | None, kind: str, env:
     import blind  # src/blind.py: a blind edition's table
     if blind.on(env):  # a blind edition: no covered word in its title or author, where no bar can stand
         table = blind.load(env)  # the table it was made with
-        pdfmeta.stamp(pdf, blind.title(f"{name} {word}", table, lang), blind.plain(name, table) or table["footer"][lang])  # its label stands for a covered name
+        pdfmeta.stamp(pdf, blind.title(f"{name} {word}", table, lang), blind.plain(name, table) or table["footer"][lang], creator="")  # its label stands for a covered name
         return
-    pdfmeta.stamp(pdf, f"{name} {word}", name)  # False for a file with cross-reference streams: it keeps its own
+    if kind == "resume":  # the header's contacts as links a recruiter can click (LibreOffice drops a link inside a table cell)
+        contact_links(pdf, person)
+    # no tool's name in a document that goes out: a recruiter who opens its properties sees the person, not the program
+    # (Creator was "Offerowl"; LibreOffice's Producer is dropped with the old information dictionary)
+    pdfmeta.stamp(pdf, f"{name} {word}", name, creator="")  # False for a file with cross-reference streams: it keeps its own
+
+
+CONTACT_KEYS = ("email", "linkedin", "github", "scholar", "website", "homepage", "blog", "portfolio")  # person fields that are addresses
+
+
+def contact_links(pdf: pathlib.Path, person: dict) -> int:
+    """Put a link on page 1 over each contact the header prints: an email as mailto:, an address as itself, found by the word
+    the page shows (the address without https:// and www.). LibreOffice exports a hyperlink in a paragraph but drops one in a
+    table cell, where the header keeps its contacts, so the Word file had all of them and the PDF none. Needs pikepdf; without
+    it the PDF keeps its words as they are. Returns how many links were added."""
+    try:
+        import pikepdf  # a full rewrite of the file, with the new annotations
+    except ImportError:  # the PDF stays readable, only without the links
+        return 0
+    import pdftools  # the words of page 1 with their boxes
+    want = {}  # the word the page shows -> the address it opens
+    for k in CONTACT_KEYS:
+        v = str(person.get(k) or "").strip()
+        if not v:
+            continue
+        if "@" in v and not v.lower().startswith(("http://", "https://")):  # an email address
+            want[v] = "mailto:" + v
+        elif v.lower().startswith(("http://", "https://")):  # a web address, shown without its scheme and www.
+            want[re.sub(r"^https?://(www\.)?", "", v).rstrip("/")] = v
+    if not want:
+        return 0
+    words = re.findall(r'<page width="([\d.]+)" height="([\d.]+)">|<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]+)</word>',
+                       pdftools.bbox_layout(pdf))  # page 1 comes first
+    boxes, pages = [], 0
+    for pw, ph, x0, y0, x1, y1, text in words:
+        if pw:  # a new page
+            pages += 1
+            if pages > 1:  # page 1 only: the header
+                break
+            continue
+        text = text.replace("&amp;", "&")
+        if text in want:
+            boxes.append((float(x0), float(y0), float(x1), float(y1), want[text]))
+    if not boxes:
+        return 0
+    added = 0
+    with pikepdf.open(str(pdf), allow_overwriting_input=True) as doc:
+        page = doc.pages[0].obj
+        top = float(page.MediaBox[3])  # pdftotext counts y from the top, a PDF from the bottom
+        have = {str(a.A.URI) for a in page.get("/Annots", []) if "/A" in a and "/URI" in a.A}  # links already there
+        for x0, y0, x1, y1, uri in boxes:
+            if uri in have:
+                continue
+            annot = pikepdf.Dictionary(Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Link, Rect=[x0, top - y1, x1, top - y0], Border=[0, 0, 0],
+                                       A=pikepdf.Dictionary(S=pikepdf.Name.URI, URI=pikepdf.String(uri)))
+            if "/Annots" not in page:
+                page.Annots = doc.make_indirect(pikepdf.Array())
+            page.Annots.append(doc.make_indirect(annot))
+            have.add(uri)
+            added += 1
+        if added:  # written in classic form, so the title update after it is an ordinary incremental one
+            doc.save(str(pdf) + ".links", object_stream_mode=pikepdf.ObjectStreamMode.disable)
+    if added:
+        os.replace(str(pdf) + ".links", str(pdf))
+    return added
 
 
 def run_steps(steps: list, env: dict, fail_key: str) -> None:

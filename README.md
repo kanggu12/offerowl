@@ -77,8 +77,8 @@ pipx install https://github.com/kanggu12/offerowl/releases/download/v0.9.1/offer
 offerowl panel --open
 ```
 
-To write, Offerowl uses the AI agent you are signed in to: sign in to
-[Claude Code](https://code.claude.com/docs/en/setup) once, or use Codex or a local model. With no AI at all, an Offerowl
+To write, Offerowl uses the AI agent you are signed in to: [Claude Code](https://github.com/anthropics/claude-code) or
+[Codex](https://github.com/openai/codex), or a local model (Ollama, vLLM, LM Studio). With no AI at all, an Offerowl
 profile file still becomes PDFs. [docs/INSTALL.md](docs/INSTALL.md) has the Kubernetes chart (one person's, or several
 people's, each with an Offerowl of their own), updating, removing and what to choose if your system warns about the
 unsigned app; [docs/OFFLINE.md](docs/OFFLINE.md) covers networks with no internet.

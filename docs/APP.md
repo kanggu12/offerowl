@@ -375,8 +375,8 @@ phone, and the figures are drawn for the width they get.
 
 ### The command bar
 
-**Ask the AI**, a prompt floating at the window's bottom right with its key at its end (on a phone or a tablet, a frosted
-bar along the foot of the screen), or Ctrl+K (Cmd+K), opens a sheet flush with the window's right edge, from the top bar
+**Ask the AI**, a floating button at the window's bottom right (a raised pill in the main key's colour with the AI's
+sparkles and its words, the same on a phone), or Ctrl+K (Cmd+K), opens a sheet flush with the window's right edge, from the top bar
 to the window's foot, where you write to the agent as you would in Claude Code or Codex: an interview's result to record, a
 posting to make a resume for, a question about your applications. With no agent that can use the tools (Claude Code or
 Codex, on and signed in) the sheet says so before anything is typed, with a key to the agent's panel. The
