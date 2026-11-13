@@ -705,7 +705,6 @@ function sentPanel(j, sent) {                                                   
 }
 function docBody(m, j) {                                                            // the page area under the toolbar
   const body = h("div", { id: "docbody" });                                         // where the pages go
-  if (UI.offline) return fill(body, band("unexpected", { retry: refresh }));         // the server is gone
   if (!m || m.error) return fill(body, h("div", { class: "empty glass" }, h("p", { text: t("Laying out your pages…") })));  // loading, or refused for now (never read as "no resume yet")
   const sent = j && j.locked ? j.locked : null;                                     // what this application sent, frozen
   // a submitted application with nothing to draw, or whose own files went out (no pages of Offerowl's, in either view: the

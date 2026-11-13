@@ -128,7 +128,7 @@ function drawAsk() {                                                            
     oninput: (e) => { UI.askDraft = e.target.value; },
     onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); UI.askLast = e.target.value.trim(); askSend(e.target); } else if (e.key === "Escape") { e.stopPropagation(); askToggle(false); } } });   // Escape closes the top layer only: the drawer or selection under the bar stays
   const able = ["claude-code", "codex"].includes(S.agent.backend) && S.agent.state === "ready";   // an agent that can act through Offerowl's tools, on and signed in
-  const panel = h("section", { id: "askpanel", class: "ask-panel", role: "dialog", "aria-label": t("Ask the AI") },
+  const panel = h("section", { id: "askpanel", class: "ask-panel", role: "dialog", "aria-modal": "true", "aria-label": t("Ask the AI"), onkeydown: (e) => trapTab(e, e.currentTarget) },   // the page behind is dimmed: Tab goes round in here
     h("header", { class: "ask-head" }, icon("agent"), h("b", { text: t("Ask the AI") }),   // what the sheet is for, as its key says
       h("span", { class: "ask-sub" }, h("span", { class: "lit " + (working ? "busy" : lamp[0]), "aria-hidden": "true" }), h("span", { text: `${name} · ${t(lamp[1])}` })),   // which agent answers, and its state
       h("span", { class: "grow" }),
