@@ -338,7 +338,7 @@ def build(profile: str, cfg: str | None = None, env: dict | None = None) -> path
               'node src/resume_form.js "$1" "$2" && soffice --headless --convert-to pdf --outdir output "output/$3.docx" >/dev/null')
     r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy"], env)  # run.sh hands the blind switches on
     if r.returncode != 0 or not pdf.exists():
-        raise SystemExit(t("build_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+        raise SystemExit(t("build_failed") + "\n" + failed_output(r))
     stamp_meta(pdf, profile, cfg, "resume", env)  # its title and author
     return pdf
 
@@ -389,12 +389,21 @@ def stamp_meta(pdf: pathlib.Path, profile: str, cfg: str | None, kind: str, env:
     pdfmeta.stamp(pdf, f"{name} {word}", name)  # False for a file with cross-reference streams: it keeps its own
 
 
+def failed_output(r: subprocess.CompletedProcess) -> str:
+    """A failed tool's output for its message: the lines that name a thrown error first (node prints its `Error:` line above
+    a stack that, with long paths, pushed it out of the tail kept below, so the panel had no reason to show), then the end
+    of each stream."""
+    out, err = r.stdout or "", r.stderr or ""  # either may be empty
+    named = [line.strip() for line in (err + "\n" + out).splitlines() if "Error:" in line][:3]  # node's thrown message, and a cause or two
+    return "\n".join([*named, out[-1500:] + err[-1500:]])  # the reason first, then the tails as before
+
+
 def run_steps(steps: list, env: dict, fail_key: str) -> None:
     """Run the writer steps of the html renderer one after the other on this PC; stop at the first that fails"""
     for cmd in steps:
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
         if r.returncode != 0:
-            raise SystemExit(t(fail_key) + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+            raise SystemExit(t(fail_key) + "\n" + failed_output(r))
 
 
 def html_env(base: dict | None = None, **extra) -> dict:
@@ -529,7 +538,7 @@ def build_deck(profile: str, cfg: str | None = None, env: dict | None = None) ->
     r = sh(["bash", "-c", script, "_", rel(profile), job, out], env)  # run.sh hands the blind switches on
     pdf = ROOT / "output" / f"{out}.pdf"
     if r.returncode != 0 or not pdf.exists():
-        raise SystemExit(t("deck_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+        raise SystemExit(t("deck_failed") + "\n" + failed_output(r))
     stamp_meta(pdf, profile, cfg, "deck", env)  # its title and author
     return pdf
 
@@ -543,7 +552,7 @@ def build_plain(profile: str, cfg: str | None = None) -> tuple:
         f.unlink(missing_ok=True)
     r = sh(["node", "src/resume_plain.js", rel(profile), job])
     if r.returncode != 0 or not docx.exists():
-        raise SystemExit(t("build_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+        raise SystemExit(t("build_failed") + "\n" + failed_output(r))
     return docx, txt
 
 
@@ -567,7 +576,7 @@ def deck_page(profile: str, cfg: str | None = None, env: dict | None = None) -> 
     script = 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null; ' + writer + ' >/dev/null'  # in the container
     r = sh(["bash", "-c", script, "_", rel(profile), job, out, lang, theme], env)
     if r.returncode != 0 or not page.exists():
-        raise SystemExit(t("deck_failed") + "\n" + r.stdout[-1500:] + r.stderr[-1500:])
+        raise SystemExit(t("deck_failed") + "\n" + failed_output(r))
     return page
 
 

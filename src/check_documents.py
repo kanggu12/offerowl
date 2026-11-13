@@ -12,7 +12,10 @@ here, so only checks that fit everyone are kept.
   blind: in a blind edition (OFFEROWL_BLIND=1, the table src/blind.py reads) a company or a project counts as listed when the
          words its bars leave are there: a covered name is a bar in the text layer (square glyphs), never its words
 
-  python3 src/check_documents.py <profile.json> <resume.pdf> [deck.pdf] [--style name] [--max-pages N]
+  python3 src/check_documents.py <profile.json> <resume.pdf> [deck.pdf] [--style name] [--max-pages N] [--report out.json]
+
+--report also writes each defect as JSON, {"defects": [{"code", its values..., "text"}]}: a reader that words the checks in
+its own language (the panel) reads the code and the values; a line with no code of its own ("") keeps only its text.
 """
 import json  # the profile, the measurement result, the style pack
 import pathlib  # file paths
@@ -81,6 +84,25 @@ def t(key: str, **kw) -> str:
     return llm.message(MSG, key, **kw)
 
 
+class Issue(str):
+    """One problem in words, as every caller reads it, that also carries its code and its values for --report."""
+    code = ""  # MSG's key; "" for a line worded elsewhere (a layout check, the style pack's own words)
+    values: dict = {}  # what the words were made from
+
+
+def issue(key: str, **kw) -> Issue:
+    """A problem worded in the person's language, with its code and values kept for the report."""
+    out = Issue(t(key, **kw))  # the words, a str to every caller
+    out.code, out.values = key, kw  # and what they say, for a reader that words them itself
+    return out
+
+
+def report_item(b: str) -> dict:
+    """One defect as the report writes it: its code and values when it has them, and its words."""
+    vals = {k: v for k, v in (getattr(b, "values", None) or {}).items() if isinstance(v, (str, int, float))}  # plain values only
+    return {"code": getattr(b, "code", ""), **vals, "text": str(b)}
+
+
 def flat(s: str) -> str:
     """For comparison: removes whitespace and emphasis marks"""
     return re.sub(r"\s+|==", "", s or "")
@@ -112,9 +134,9 @@ def style_issues(text: str, style: str) -> list:
     """Banned characters and banned patterns of the style pack (a shipped name, or the path of a workspace's own pack)"""
     f = pathlib.Path(style) if ("/" in style or "\\" in style or style.endswith(".json")) else ROOT / "src" / "style" / f"{style}.json"
     if not f.exists():
-        return [t("no_pack", style=style)]
+        return [issue("no_pack", style=style)]
     pack = json.loads(f.read_text(encoding="utf-8"))
-    out = [t("banned", c=c) for c in pack.get("banned_chars", "") if c in text]
+    out = [issue("banned", c=c) for c in pack.get("banned_chars", "") if c in text]
     for pat, why in pack.get("banned_patterns", []):
         m = re.search(pat, text)
         if m:
@@ -145,7 +167,7 @@ def form_issues(prof: dict, edition: str) -> list:
         for suffix in FORM_SUFFIXES:
             ends = [v.endswith(suffix) for _, v in vals]
             if sum(ends) >= 2 and not all(ends):  # the others say it one way and a line another
-                out += [t("form_suffix", school=school, value=v, suffix=suffix) for (school, v), e in zip(vals, ends) if not e]
+                out += [issue("form_suffix", school=school, value=v, suffix=suffix) for (school, v), e in zip(vals, ends) if not e]
     return out
 
 
@@ -153,14 +175,14 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
     """Resume checks. The list of problems"""
     text = P.text(pdf)
     if not text.strip():
-        return [t("no_text")]
+        return [issue("no_text")]
     # the text to look in: a blind edition's bars (square glyphs) leave the words beside them, so they are taken out first
     bad, ft = [], flat(text.replace("■", "") if BT is not None else text)
     hangul = len(re.findall(r"[가-힣]", text))  # the edition's language, read from the page: a Korean edition is mostly Hangul
     edition = "ko" if hangul > 0.2 * max(1, len(re.findall(r"[A-Za-z가-힣]", text))) else "en"
     for r in prof.get("roles", []):  # every company and project must appear (nothing may be dropped silently)
         if r.get("org") and flat(shown(r["org"])) not in ft:  # a blind edition's covered name is its bar
-            bad.append(t("no_role", name=r["org"]))
+            bad.append(issue("no_role", name=r["org"]))
         for p in r.get("projects", []):
             if p.get("resume") is False:  # a draft left it off the resume on purpose
                 continue  # kept in the profile for the deck
@@ -169,7 +191,7 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
             title = p.get("title")  # a text, or one per language in a drafted profile
             names = [x for x in title.values() if isinstance(x, str)] if isinstance(title, dict) else [title or ""]  # every spelling it has
             if not any(flat(shown(x)) in ft for x in names):  # the edition prints one of them (a blind one, what its bars leave)
-                bad.append(t("no_project", name=names[0] if names else ""))
+                bad.append(issue("no_project", name=names[0] if names else ""))
     if edition == "en":  # an English edition prints no Korean but the person's own name
         own = {re.sub(r"\s+", "", w) for v in _texts((prof.get("person") or {}).get("name")) for w in re.findall(r"[가-힣][가-힣\s]*", v)}  # the name in Hangul, syllables joined
         left = [w for w in re.findall(r"[가-힣](?:[가-힣 \t]*[가-힣])?", text) if re.sub(r"\s+", "", w) not in own]  # every other run of Hangul, within a line
@@ -182,13 +204,13 @@ def check_resume(prof: dict, pdf: str, style: str, max_pages: int) -> list:
             if end < len(line) and line.rfind(" ", at + len(left[0]), end) > 0:  # cut inside a word after it: end at the last whole word
                 end = line.rfind(" ", at + len(left[0]), end)
             near = line[start:end]  # whole words only
-            bad.append(t("korean_left", text=re.sub(r"\s+", " ", near).strip(), n=len(left)))
+            bad.append(issue("korean_left", text=re.sub(r"\s+", " ", near).strip(), n=len(left)))
     pages = text.count("\f")
     if pages > max_pages:
-        bad.append(t("too_long", pages=pages, limit=max_pages))
+        bad.append(issue("too_long", pages=pages, limit=max_pages))
     bad += CR.footer_clearance(pdf) + CR.number_unit_split(pdf)  # layout checks shared with the other paths
     if pages > 1 and last_fill(pdf) < LAST_FILL_MIN:  # a one-page resume may be short
-        bad.append(t("empty_last", fill=last_fill(pdf), floor=LAST_FILL_MIN))
+        bad.append(issue("empty_last", fill=last_fill(pdf), floor=LAST_FILL_MIN))
     bad += form_issues(prof, edition)  # the lines of a table said alike
     return bad + style_issues(text, style)
 
@@ -197,19 +219,21 @@ def check_deck(pdf: str, style: str) -> list:
     """Deck checks. The browser measurement (.probe.json) and the PDF"""
     probe = pathlib.Path(pdf).with_suffix(".probe.json")
     if not probe.exists():
-        return [t("no_probe", name=probe.name)]
+        return [issue("no_probe", name=probe.name)]
     slides = json.loads(probe.read_text(encoding="utf-8"))["slides"]
     info = P.info(pdf)  # its page count and size
     bad = []
     pages = info["pages"]
     if pages != len(slides):
-        bad.append(t("slide_count", pages=pages, slides=len(slides)))
+        bad.append(issue("slide_count", pages=pages, slides=len(slides)))
     if abs(info["width"] - 960) > 1 or abs(info["height"] - 540) > 1:  # 16:9 at the deck's own size, within rounding
-        bad.append(t("not_wide"))
+        bad.append(issue("not_wide"))
     for s in slides:
         tag = t("slide", n=s["n"], title=s["title"][:20])
-        bad += [f"{tag}: {i}" for i in s["issues"]]  # element outside the slide, overflow, footer intrusion
-        bad += [f"{tag}: [{i['kind']}] {i['msg']}" for i in s.get("svg", [])]  # defects inside figures
+        for words in [str(i) for i in s["issues"]] + [f"[{i['kind']}] {i['msg']}" for i in s.get("svg", [])]:  # element outside the slide, overflow, footer intrusion; defects inside figures
+            line = Issue(f"{tag}: {words}")  # as the command line prints it
+            line.code, line.values = "slide", {"n": s["n"], "title": s["title"][:20], "what": words}  # the slide's number and the measurement's own words
+            bad.append(line)
     cut = pathlib.Path(str(pdf)[:-len(".pdf")] + ".cut.json")  # text that did not fit its figure frame and was cut out (deck_slides.js)
     if cut.exists():
         bad += json.loads(cut.read_text(encoding="utf-8"))
@@ -221,7 +245,8 @@ def main() -> int:
     args = sys.argv[1:]
     style = args[args.index("--style") + 1] if "--style" in args else "default"
     max_pages = int(args[args.index("--max-pages") + 1]) if "--max-pages" in args else 3
-    pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] not in ("--style", "--max-pages"))]
+    report = args[args.index("--report") + 1] if "--report" in args else None  # the defects as JSON too
+    pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] not in ("--style", "--max-pages", "--report"))]
     if len(pos) < 2:
         print(__doc__)
         return 1
@@ -231,6 +256,8 @@ def main() -> int:
         bad += check_deck(pos[2], style)
     warn = [b for b in bad if any(w in b for w in WARN)]
     bad = [b for b in bad if b not in warn]
+    if report:  # the defects with their codes, for a reader that words them itself
+        pathlib.Path(report).write_text(json.dumps({"defects": [report_item(b) for b in bad]}, ensure_ascii=False), encoding="utf-8")
     for w in warn:
         print(t("polish", item=w))
     if bad:

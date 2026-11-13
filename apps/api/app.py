@@ -178,7 +178,8 @@ class Api:
         from . import answers as A  # the counting
         qs = read_json(self.ws.job_dir(jid) / "questions.json", {}).get("questions") or []  # as kept
         heads = {c["cid"]: " · ".join(x for x in (c.get("org"), c.get("title")) if x) for c in self.facts.candidates()} if any(q.get("cites") for q in qs) else {}  # each fact's name
-        return [{**q, "count": A.count(q.get("answer", ""), q.get("unit", "chars")), "cited": [{"id": c, "title": heads.get(c, "")} for c in q.get("cites") or [] if c in heads]} for q in qs]
+        return [{**q, "issues": A.with_placeholders(q), "count": A.count(q.get("answer", ""), q.get("unit", "chars")),  # a slot left to fill is said even under an answer checked before
+                 "cited": [{"id": c, "title": heads.get(c, "")} for c in q.get("cites") or [] if c in heads]} for q in qs]
 
     def set_questions(self, req: dict) -> None:
         """A job's questions as the page sends them, in order; a question that did not change keeps its answer."""
