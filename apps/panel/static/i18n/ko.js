@@ -85,7 +85,6 @@ CATALOGS.ko = {
   "It is installed but not signed in. Signing in opens its own page in your browser.": "설치는 되어 있지만 로그인하지 않았습니다. 로그인하면 브라우저에 로그인 화면이 열립니다.",
   "No AI agent found": "AI 에이전트를 찾지 못함", "The AI agent is turned off": "AI 에이전트를 꺼 둠",
   "Offerowl still makes your documents from a profile file. Turn the agent on to read other files and write cover letters.": "프로필 파일만으로도 서류를 만듭니다. 다른 파일을 읽거나 자기소개서를 쓰려면 에이전트를 켜세요.",
-  "Offerowl still makes your documents from a profile file. Reading other files and writing cover letters need an agent such as Claude Code.": "프로필 파일만으로도 서류를 만들 수 있습니다. 다른 파일을 읽거나 자기소개서를 쓰려면 Claude Code 같은 에이전트가 필요합니다.",
   "How to get {name}": "{name} 설치 방법",
   "Only the text of the files you add and the postings you paste go to it, and the panel marks each one.": "넣은 파일의 글과 붙여 넣은 공고만 보내며, 보낼 때마다 표시합니다.",
   "Continue without AI": "AI 없이 계속", "Continue": "계속", "Use {agent}": "{agent} 쓰기",
