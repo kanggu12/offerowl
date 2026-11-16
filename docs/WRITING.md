@@ -291,7 +291,7 @@ shape the person keeps (`src/check_ledger.py`).
 | `structure.figures` | a figure the form places (`timeline`, `stack`) is not placed |
 | `structure.about_max` | about me has more parts (stage bands and boxed statements) than this |
 | `structure.title_lead` | `latin`: the job title printed under a company band (after its department and ` / `) has Hangul before its first comma; `same`: those titles lead in two scripts |
-| `structure.title_ranks` | a job title says its rank twice (`Lead` with `리드`, or `Lead` twice) |
+| `structure.title_ranks` | a job title says one rank twice: the same rank twice, or a Korean rank with its English word (`Project Lead, 플랫폼 운영 리드`). A gloss in parentheses translates the rank before it (`팀장(Platform Lead)`), and two different ranks are two positions (`Team Lead, Release Owner`): neither is a finding |
 | `structure.not_skills` | a category or a skill of the skills table matches one of these patterns: experience, not a stack |
 
 The ledger rules are read only when the check has a ledger (`--ledger`; the panel's build always gives the workspace's profile). What

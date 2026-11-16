@@ -63,8 +63,13 @@ MSG = {  # what these checks say, in both languages with the same keys
         "not_skill": "보유기술에 기술 스택이 아닌 경험이 있다: '{what}'",
     },
 }
-# the rank words of a job title: one of each list together, or one twice, is the rank said twice
+# the rank words of a job title, and the English words a Korean rank translates to. A title says a rank twice when the same
+# rank stands twice, or a Korean rank stands with its English word ("Project Lead, 플랫폼 운영 리드"): the second only restates
+# the first. A gloss in parentheses translates the rank before it and claims nothing more ("팀장(Platform Lead)"), and two
+# different ranks are two positions the person held ("Team Lead, Release Owner"): neither is the rank said twice
 RANKS = {"en": ("Lead", "Head", "Owner", "Manager", "Chief", "Director"), "ko": ("리드", "팀장", "총괄", "책임자", "오너", "매니저")}
+SAME_RANK = {"리드": ("Lead",), "팀장": ("Lead", "Head"), "총괄": ("Head", "Chief", "Director"), "책임자": ("Head", "Owner"),
+             "오너": ("Owner",), "매니저": ("Manager",)}
 SIDE = r"(\d ?\d ?(?:\d ?\d ?)?)\. ?(\d ?\d?)"  # one side of a period: 2024.05 or 24.05, digits a wide letter spacing may split
 PERIOD = re.compile(SIDE + r"(?:\. ?\d ?\d?)?[ \t\u00a0]*[~\-–—][ \t\u00a0]*" + SIDE + r"(?!\d)")  # a closed period as printed, on one line (an open one, "2023.03 ~", names no end, and the next line's start is not it)
 
@@ -303,9 +308,12 @@ def title_issues(titles: list, lead, ranks: bool) -> list:
         out.append(issue("title_mixed", titles=" / ".join(x for x, _ in leads)[:120]))
     if ranks:  # a rank said twice
         for x, _ in leads:
-            en = [w for w in RANKS["en"] if re.search(rf"\b{w}\b", x)]  # its English ranks, as words (Leader is no Lead)
-            ko = [w for w in RANKS["ko"] if w in x]  # its Korean ranks
-            if (en and ko) or any(len(re.findall(rf"\b{w}\b", x)) > 1 for w in en) or any(x.count(w) > 1 for w in ko):  # both kinds, or one twice
+            bare = re.sub(r"\([^)]*\)", " ", x)  # a gloss in parentheses left out: it translates, it claims no second rank
+            en = [w for w in RANKS["en"] for _ in re.findall(rf"\b{w}\b", bare)]  # its English ranks, as words (Leader is no Lead), each time it stands
+            ko = [w for w in RANKS["ko"] for _ in range(bare.count(w))]  # its Korean ranks, each time
+            twice = len(en) > len(set(en)) or len(ko) > len(set(ko))  # the same rank twice
+            restated = any(w in SAME_RANK.get(k, ()) for k in ko for w in en)  # a Korean rank with its English word
+            if twice or restated:
                 out.append(issue("title_rank", title=x))
     return out
 

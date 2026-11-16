@@ -190,6 +190,10 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(["title_rank"], codes(CLG.title_issues(["Project Lead, 플랫폼 운영 리드"], None, True)))
         self.assertEqual(["title_rank"], codes(CLG.title_issues(["Lead Engineer, Team Lead"], None, True)))
         self.assertEqual([], CLG.title_issues(["SRE Lead, Technical Project Owner", "Leader of nothing"], None, True))
+        # a gloss in parentheses translates the rank before it; two different ranks are two positions the person held
+        self.assertEqual([], CLG.title_issues(["팀장(Platform Lead), Release Owner", "Team Lead (Platform Lead), Release Owner"], None, True))
+        self.assertEqual(["title_rank"], codes(CLG.title_issues(["팀장 Platform Lead"], None, True)))  # no parentheses: said twice
+        self.assertEqual(["title_rank"], codes(CLG.title_issues(["Release Owner, 릴리스 책임자"], None, True)))  # restated in Korean
 
     def test_the_skills_table_holds_stacks_only(self):
         pats = ["Soft Skills", "Statistics", r"Experiment(?:ation|s)?\b", "A/B Test"]
