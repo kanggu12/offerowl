@@ -304,28 +304,6 @@ class Pools:
 
 # ---------------------------------------------------------------- the checks that need no agent
 
-CIRCUMSTANCE = {  # circumstances written as achievements, per language: the work belongs where they stand
-    "ko": [r"유일한\s*(?:개발\s*인력|개발자|엔지니어|인력|담당자?|구성원|멤버)", r"(?:초기|창업|창립)\s*(?:멤버|구성원|인력|개발\s*인력|개발자)",
-           r"(?<![가-힣])혼자(?:서)?(?![가-힣])", r"(?<![가-힣])홀로(?!그램)", r"(?:단독으로|1인으로|한\s*명이)\s*(?:개발|구축|설계|운영|맡|담당|진행|수행|만들)",
-           r"1인\s*(?:개발|운영|체제)", r"첫\s*(?:번째\s*)?(?:개발자|엔지니어|직원|채용)",
-           r"\d+\s*명(?:의|으로|인|짜리)?\s*(?:팀|조직|개발팀|인원)", r"입사(?:\s*직후|하자마자|\s*\d+\s*(?:개월|주|일)\s*만에|\s*첫\s*(?:해|달|주))", r"합류(?:\s*직후|하자마자)"],
-    "en": [r"\b(?:the\s+)?(?:only|sole|lone|first|single|founding)\s+(?:\w+\s+)?(?:developer|engineer|programmer|hire|employee|member)\b",
-           r"\bsingle-?handedly\b", r"\b(?:by myself|on my own)\b", r"(?<![\w-])alone\b",
-           r"\bteam of (?:\d+|two|three|four|five|six|seven|eight|nine|ten)\b", r"\b\d+-(?:person|member|engineer)\b",
-           r"\b(?:right |soon )?after joining\b", r"\bwithin \w+ (?:days|weeks|months) of joining\b"],
-}
-
-
-def circumstances(text: str, lang: str) -> list:
-    """The circumstance phrases a text prints, as written (the first of each pattern)."""
-    out = []  # phrases in reading order
-    for pat in CIRCUMSTANCE["ko"] + CIRCUMSTANCE["en"]:  # every pattern on every text: a Korean edition may print English words too
-        m = re.search(pat, text or "", re.I)  # the first place it stands
-        if m and m.group(0) not in out:  # once each
-            out.append(m.group(0))  # as printed
-    return out
-
-
 def names_of(text: str) -> set:
     """The names a text prints: Latin words (tools, products, programs) and Korean organisation names, as the fact check
     reads them (src/factcheck.py)."""
@@ -368,7 +346,7 @@ def match_old(unit: dict, old_units: list) -> dict | None:
 def rule_findings(unit: dict, lang: str, old: dict | None) -> list:
     """The findings that need no agent: circumstance phrases, and the names the copy that went out printed and this unit lost."""
     out = []  # findings
-    said = circumstances(unit.get("text", ""), lang)  # circumstance phrases
+    said = F.circumstances(unit.get("text", ""))  # circumstance phrases (src/factcheck.py)
     if said:  # one at least
         q = said[0]  # the first is quoted
         out.append(finding(unit, "depth_circumstance", t("m_circumstance", lang, quote=q), "ask", question=t("q_circumstance", lang, quote=q), by="rule", quote=q))
@@ -468,7 +446,7 @@ def checked_rewrite(f: dict, unit: dict, pool_ids: set, ctx, lang: str) -> tuple
     R = ctx.style["resume"]  # the pack's lengths: one sentence may take most of an item's room, not more
     limit = int(W.per_lang(R["item_words"] if lang == "en" else R["item_chars"], lang, 75 if lang == "en" else 300) * 0.6)  # a rewrite that runs on would push the pages
     issues = W.text_issues(text, lang, ev, names, ctx, kind="item" if unit["kind"] == "item" else "deck", marks=(0, 1), limit=limit)  # the draft's own checks
-    bad = [i for i in issues if i["code"] in W.FACT_CODES | W.STYLE_CODES | W.CLAIM_CODES]  # facts, style and claims refuse it; polish does not
+    bad = [i for i in issues if i["code"] in W.FACT_CODES | W.STYLE_CODES | W.CLAIM_CODES | {"circumstance"}]  # facts, style and claims refuse it, and a circumstance (the very thing a review takes out); other polish does not
     if bad:  # it says what the evidence does not, or how the rules do not allow
         return None, list(dict.fromkeys(i["code"] for i in bad))  # each reason once
     return {"replaces": replaces, "text": text, "ev": ev, "names": names}, []

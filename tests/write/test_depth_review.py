@@ -17,6 +17,7 @@ HERE = pathlib.Path(__file__).resolve().parent  # tests/write
 sys.path.insert(0, str(ROOT / "src"))  # the modules under test
 sys.path.insert(0, str(ROOT))  # apps/, for the canvas's own sentence cut
 import depth_review as D  # noqa: E402
+import factcheck as F  # noqa: E402  the circumstance patterns live with the other fact rules
 import write_resume as W  # noqa: E402
 
 LEDGER = json.loads((HERE / "fixtures" / "ledger_ko.json").read_text(encoding="utf-8"))  # the fictional ledger
@@ -97,9 +98,9 @@ class RuleChecks(unittest.TestCase):
     def test_circumstances_are_found_in_both_languages(self):  # the only developer, alone, a team's size, a join date
         for text in ("첫 개발자로 앱 개발", "플랫폼을 혼자 이관", "5명 팀을 맡아 운영", "첫 달에 배포 절차 구축",
                      "As the sole developer, built the app", "Built it single-handedly", "Led a team of four engineers", "Moved it alone"):
-            self.assertTrue(D.circumstances(text, "ko"), text)
+            self.assertTrue(F.circumstances(text), text)
         for text in ("홀로그램 화면 개발", "단독 서버를 이관", "a standalone service", "Kubernetes로 이관"):  # words that only look like one
-            self.assertEqual([], D.circumstances(text, "ko"), text)
+            self.assertEqual([], F.circumstances(text), text)
 
     def test_without_an_agent_only_the_rules_run_and_say_so(self):  # the none backend: no call, the rule findings, the notes
         rec = D.review(edition(), "ko", backend="none")
