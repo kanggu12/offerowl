@@ -191,6 +191,19 @@ class AgentPart(unittest.TestCase):
         self.assertEqual("ask", by["depth_hard"]["way"])  # a rewrite with no words becomes the question
         self.assertEqual([], next(u for u in rec["units"] if u["id"] == "item:dasom-ko1")["findings"])  # nothing usable: no finding
 
+    def test_an_id_without_its_kind_and_a_second_try_of_one_code(self):  # a model wrote "nara-1" for "item:nara-1", and tried one code twice
+        def ask(task, prompt, required):
+            return {"units": [{"id": "nara-1", "findings": [
+                {"code": "hard", "missing": "a", "way": "rewrite", "replaces": "", "text": "AWS로 이관", "ev": ["nara-1#2"]},  # fails: a name the block lacks
+                {"code": "hard", "missing": "b", "way": "rewrite", "replaces": "", "text": "한 서버에 몰려 있던 분석 플랫폼의 이관", "ev": ["nara-1#1"]},  # passes
+                {"code": "hard", "missing": "c", "way": "ask", "question": "?"}]}]}  # a third of the code: the passing one stays
+        rec = D.review(edition(), "ko", ask=ask)
+        nara = next(u for u in rec["units"] if u["id"] == "item:nara-1")
+        self.assertTrue(nara["reviewed"])  # read, though its id came without its kind
+        hard = [f for f in nara["findings"] if f["code"] == "depth_hard"]
+        self.assertEqual(1, len(hard))  # one per code
+        self.assertEqual(("rewrite", "b"), (hard[0]["way"], hard[0]["missing"]))  # the try that passed the checks
+
     def test_the_call_limit_and_the_count_before(self):  # a review makes as many calls as counted, and never more than allowed
         pages = [f"결제 데이터 플랫폼 이관 {n} " + "분석 플랫폼을 옮긴 일의 설명이 이어진다. " * 40 for n in range(40)]  # forty long pages
         need = D.calls_needed(edition(), "ko", pages)

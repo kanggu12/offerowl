@@ -489,22 +489,28 @@ def checked_rewrite(f: dict, unit: dict, pool_ids: set, ctx, lang: str) -> tuple
 def agent_findings(unit: dict, answer: dict, pool_ids: set, ctx, lang: str) -> list:
     """The model's findings for one unit, each checked: a known code, a way on, and a rewrite that passes the checks (a
     rewrite that fails becomes the question, so nothing the evidence does not hold is ever offered as words to print)."""
-    out, seen = [], set()  # findings, codes already found for this unit
+    out, seen = [], {}  # findings; per code, where its finding stands in out and whether its rewrite passed
     for f in C.as_list(answer.get("findings")) if isinstance(answer, dict) else []:  # each one the model gave
         if not isinstance(f, dict):  # a stray value
             continue
         code = SHORT.get(str(f.get("code") or "").strip().lower().removeprefix("depth_"))  # "hard" or "depth_hard" alike
-        if not code or code in seen:  # an unknown code, or a second finding of one code
+        if not code or (code in seen and seen[code][1]):  # an unknown code, or a code whose finding already offers words that pass
             continue
-        seen.add(code)  # one per code
         hint = {"quote": next(iter(F.circumstances(unit.get("text", ""))), ""), "lost": ""}  # what a code's own question quotes, when the words hold it
         missing = str(f.get("missing") or "").strip() or t("q_" + code[6:], lang, **hint)  # what is missing; the question's words when it said none
         rw, why = (checked_rewrite(f, unit, pool_ids, ctx, lang) if str(f.get("way")) == "rewrite" else (None, []))  # the rewrite, checked
         question = str(f.get("question") or "").strip() or t("q_" + code[6:], lang, **hint)  # its own question, else the code's
         if rw:  # the evidence holds it, and the words pass
-            out.append(finding(unit, code, missing, "rewrite", rewrite=rw, question=question if f.get("question") else ""))
+            made = finding(unit, code, missing, "rewrite", rewrite=rw, question=question if f.get("question") else "")
         else:  # the person is asked
-            out.append(finding(unit, code, missing, "ask", question=question, rejected=why))  # a rewrite that failed says why
+            made = finding(unit, code, missing, "ask", question=question, rejected=why)  # a rewrite that failed says why
+        if code in seen:  # a second finding of a code whose first offers no words that pass
+            if not rw:  # it offers none either: the first stands
+                continue
+            out[seen[code][0]] = made  # its passing rewrite takes the first one's place: one finding per code
+        else:
+            out.append(made)
+        seen[code] = (out.index(made), bool(rw))  # where it stands, and whether it offers words
     return out
 
 
@@ -548,7 +554,14 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
             except W.Stopped as e:  # the backend stopped
                 stopped = str(e)[:300]  # said in the review
                 break  # what was found so far stays
-            answers = {str(a.get("id")): a for a in C.as_list((got or {}).get("units") if isinstance(got, dict) else None) if isinstance(a, dict)}  # by unit id
+            answers = {}  # by unit id, as the prompt wrote it or with its kind left off ("alpha-1" for "item:alpha-1")
+            for a in C.as_list((got or {}).get("units") if isinstance(got, dict) else None):
+                if isinstance(a, dict):
+                    k = str(a.get("id") or "").strip()  # the id the model wrote
+                    answers[k] = a
+                    for kind in ("item:", "slide:"):  # a model may drop the kind before the id: the unit is the same
+                        if ":" not in k:
+                            answers.setdefault(kind + k, a)
             for u, pool, _ in batch:  # each unit of the batch
                 a = answers.get(u["id"])  # its answer
                 if a is None:  # the model left it out
