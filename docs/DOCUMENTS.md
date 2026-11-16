@@ -109,6 +109,8 @@ lines ([Printed words](WRITING.md#printed-words)), a style pack can hold an edit
 - **What the pages show** (`pages`, [What the pages show](WRITING.md#what-the-pages-show)): an application's last page filled with
   facts, no hole in a middle page, the career summary on page 1, the bands' words and logos at their middles, and each company's lines
   following its tenure.
+- **What it is held to beside it** ([Checks across documents](#checks-across-documents)): the edition in the other language, the
+  deck beside the resume, a blind edition's ordinary twin, and the pages of the copy that last went out.
 
 What the typesetting set is read from the sidecar `src/layout.js` writes beside the document (`<name>.highlights.json`): the
 highlights and paragraphs for the line checks, and `parts` for these rules (the section titles in print order, the figures placed with
