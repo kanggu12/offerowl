@@ -143,6 +143,20 @@ DEPTH_SAID = {"en": {"more": "The evidence says more than the words.", "none": "
               "ko": {"more": "근거에 글보다 많은 내용이 있습니다.", "none": "글에 쓰여 있지 않습니다."}}
 
 
+class StandInStop(RuntimeError):
+    """The stand-in stops, as an agent that stopped part way: the CLI front end exits with an error."""
+
+
+def depth_mode() -> str:
+    """How the stand-in answers a depth review, so a walk can show the sheet's other states: "stop" (the agent stops part way)
+    or "skip" (its answer leaves every unit but the first out), from a file in the stand-in's home; none: answered in full."""
+    f = Path.home() / ".offerowl-standin-depth"  # the walk's own home, never a person's
+    try:
+        return f.read_text(encoding="utf-8").strip() if f.is_file() else ""
+    except OSError:  # unreadable: answered in full
+        return ""
+
+
 def depth(prompt: str) -> dict:
     """The depth review (src/depth_review.py): for each unit, what made it hard quoted from its first sentence that says how
     it was hard (the review's own rule, depth_review.shows_difficulty: a sentence that only names the situation is not it),
@@ -269,7 +283,13 @@ def answer(prompt: str) -> str:
     if "Propose figure data for portfolio slides" in prompt:  # src/figure_draft.py
         return json.dumps(figures(prompt), ensure_ascii=False)  # one figure per project
     if "of one person's job application in" in prompt and '{"units": [' in prompt:  # src/depth_review.py (its units list evidence too, so it is asked first)
-        return json.dumps(depth(prompt), ensure_ascii=False)  # a rewrite from the evidence's own words, and a question
+        mode = depth_mode()  # the walk shows the sheet's other states this way
+        if mode == "stop":  # an agent that stops part way
+            raise StandInStop("the stand-in stopped, as an agent that stops part way would")
+        got = depth(prompt)  # a rewrite from the evidence's own words, and a question
+        if mode == "skip":  # an answer that leaves every unit but the first out
+            got["units"] = got["units"][:1]
+        return json.dumps(got, ensure_ascii=False)
     if "Evidence (id, then text):" in prompt:  # src/write_resume.py
         return json.dumps(write_parts(prompt), ensure_ascii=False)  # every part from the evidence's own words
     if "Whose documents are these?" in prompt:  # apps/api/autopilot.py, the contact step
@@ -346,7 +366,11 @@ def as_claude(argv: list) -> int:
         return 0
     if "-p" in argv:  # one prompt on stdin, the answer on stdout
         prompt = sys.stdin.read()  # the prompt comes on stdin, as llm.py sends it
-        text = answer(prompt)  # the answer's text
+        try:
+            text = answer(prompt)  # the answer's text
+        except StandInStop as exc:  # an agent that stops: an error, as the CLI's own
+            print(str(exc), file=sys.stderr)
+            return 1
         if "json" in argv:  # --output-format json: the CLI's result object, with its usage
             print(json.dumps({"type": "result", "is_error": False, "result": text, "total_cost_usd": 0,
                               "usage": {"input_tokens": len(prompt) // 4, "output_tokens": len(text) // 4}, "modelUsage": {"claude-opus-5-5": {}}}, ensure_ascii=False))

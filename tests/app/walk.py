@@ -2,7 +2,8 @@
 with the evidence of a sentence, an edit the evidence does not cover, the profile, a job with its fit, tailoring, the
 interview studio, the job's own materials and its presentation, a job's resume started from a named edition's words (the key, its sheet, the
 head after it, the sheet before a replace), the depth review's sheet (with the agent off, and as a draft's last stage: thin items first,
-a rewrite used and an answer kept, a thin item filled), the tracker with reminders, every inspector tab and the menu, then the agent's own states through
+a rewrite used and an answer kept, a thin item filled, an agent that stopped, an answer that left parts out, a review that could not
+run), the tracker with reminders, every inspector tab and the menu, then the agent's own states through
 the stand-in, the agent's panel, the command bar open with a day's asks, the setup guide (its four steps the first time, and again from the menu), and a whole automatic
 run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
 dark, Korean and English, and kept as a screenshot.
@@ -566,6 +567,28 @@ def main() -> int:  # 0 only when nothing was found
             page.keyboard.press("Escape"); w.settle()  # closed
             page.evaluate("document.activeElement && document.activeElement.blur()")  # no ring in the next pictures
             w.api("/api/v1/undo", {}); w.api("/api/v1/undo", {}); w.api("/api/v1/undo", {})  # the leave, the answer and the rewrite taken back, for the rest of the walk
+
+            # ---- the sheet's other states: an agent that stops part way, an answer that leaves parts out, a review that cannot run
+            flag = home / ".offerowl-standin-depth"  # the stand-in reads it (apps/api/standin.py depth_mode); the walk's own home
+            done = "task('depth:' + edition().id).state === 'done'"  # the review ran to its end, whatever it found
+            flag.write_text("stop", encoding="utf-8")  # the agent stops
+            page.click("[data-key=depth-open]"); w.settle()  # the sheet, with the last review
+            page.evaluate("depthRun()"); w.settle(600); w.wait(done, 60); w.settle(1200)  # reviewed again: the agent stopped
+            w.wait("document.querySelector('#depthpanel .band[role=alert]')", 30)  # the stop's band with its retry
+            w.shoot("depth_stopped")  # what was not read, and why
+            flag.write_text("skip", encoding="utf-8")  # the agent's answer leaves parts out
+            page.evaluate("depthRun()"); w.settle(600); w.wait(done, 60); w.settle(1200)  # reviewed again
+            w.wait("!document.querySelector('#depthpanel .band[role=alert]')", 30)  # no stop this time
+            w.shoot("depth_unread")  # the parts the answer left out, said as such
+            flag.unlink()  # answered in full again
+            page.keyboard.press("Escape"); w.settle()
+            page.evaluate("UI.docLang = 'en'; render()"); w.settle()  # the English edition: no profile in English yet
+            page.click("[data-key=depth-open]")  # the key starts a first review, which cannot run
+            w.wait("document.querySelector('#depthpanel .band[role=alert]')", 30)  # its band, with the fix
+            w.shoot("depth_failed")  # the review that could not run, and the way on
+            page.keyboard.press("Escape"); w.settle()
+            page.evaluate("UI.docLang = 'ko'; render()"); w.settle()  # back to the Korean edition for the rest of the walk
+            page.evaluate("document.activeElement && document.activeElement.blur()")  # no ring in the next pictures
 
             # ---- the deck: the offer to draw its figures, then the drawing
             page.evaluate("UI.sel = null; UI.doc = 'deck'; UI.mode = 'live'; render()"); w.wait("document.querySelector('.deckframe iframe')", 30); w.settle(800)  # the deck's tab, with its slides

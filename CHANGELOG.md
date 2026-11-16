@@ -18,7 +18,8 @@ a correction made once stays made.
   question for the person, whose answer is kept as a fact of that project for the next draft
   ([WRITING.md](docs/WRITING.md#the-depth-review)). It runs as a drafting run's last stage, from Documents (**Review each
   project's depth**, a sheet at the window's right edge), through the API, `offerowl depth` and the MCP tools. With no agent,
-  circumstances and lost names are still found. No finding stops an export.
+  circumstances and lost names are still found. No finding stops an export, and an answer never prints by itself. A review
+  takes eight calls at most (`OFFEROWL_DEPTH_CALLS`; `draft write --depth-calls`), and `draft write` says them before it runs.
 - **A verdict per item.** The agent quotes the words that state what made the work hard, the decision and its alternative,
   and why it worked; a part counts only when its words are found in the item, and a quote for what made it hard that only
   names the starting situation (a setting, the equipment, the material or a state, with no word of how it was hard) does not

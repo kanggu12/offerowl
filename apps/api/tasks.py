@@ -422,7 +422,11 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Comparisons):
         try:
             rec = depth.run(self, job_id, lang, ask=self.depth_ask, key=key)  # the agent in use, else the checks that need none
         except ValueError as exc:  # no English profile yet, say
-            self._set(key, state="error", error={"code": str(exc)})  # the band names the fix
+            self._set(key, state="error", error={"code": str(exc), "lang": lang})  # the band names the fix, on the sheet of that language
+            return
+        except Exception as exc:  # noqa: BLE001  a review that broke: the sheet says so with a retry, the trace goes to the log
+            log.exception("depth review of %s %s failed", job_id, lang)
+            self._set(key, state="error", error={"code": "unexpected", "detail": type(exc).__name__, "lang": lang})
             return
         self._set(key, state="done", step="", result=depth.summary(rec))  # the page reads the review itself
 

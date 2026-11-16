@@ -58,6 +58,7 @@ MSG = {  # one table per language with the same keys; t() falls back to English
         "done": "write: {parts} drafted in {langs}; {kept} texts kept, {dropped} dropped, {calls} model calls -> {out}  (record {rec})",
         "stopped": "No model answered ({why}). Nothing was drafted; the profile is unchanged.",
         "stopped_mid": "The model stopped part way ({why}). The parts drafted so far were kept.",
+        "depth_calls": "depth review next: {n} model calls, at most {limit} (OFFEROWL_DEPTH_CALLS or --depth-calls sets the limit; --no-depth skips the review)",
         "drop": "  dropped {at} [{lang}]: {why}",
         "check_head": "resume check: {n} sentences in {fields} fields",
         "check_line": "  [{mark}] {name}: {detail}",
@@ -82,6 +83,7 @@ MSG = {  # one table per language with the same keys; t() falls back to English
         "done": "초안: {parts} 를 {langs} 로 씀; 글 {kept}개 남김, {dropped}개 버림, 모델 호출 {calls}번 -> {out}  (기록 {rec})",
         "stopped": "모델이 답하지 않았다({why}). 아무것도 쓰지 않았고 프로필은 그대로다.",
         "stopped_mid": "모델이 중간에 멈췄다({why}). 그때까지 쓴 부분은 남겼다.",
+        "depth_calls": "이어서 깊이 검토: 모델 호출 {n}번, 많아야 {limit}번(한도는 OFFEROWL_DEPTH_CALLS 나 --depth-calls, 검토를 건너뛰려면 --no-depth)",
         "drop": "  버림 {at} [{lang}]: {why}",
         "check_head": "이력서 검사: 칸 {fields}개, 문장 {n}개",
         "check_line": "  [{mark}] {name}: {detail}",
@@ -1489,8 +1491,11 @@ def cmd_write(a) -> int:
     write_json(out, new)  # the new profile
     if not a.no_depth and not rec["stopped"]:  # the drafting run's last stage: what each item still leaves out (src/depth_review.py)
         import depth_review as DR  # the review
+        limit = a.depth_calls if a.depth_calls is not None else DR.call_limit()  # the calls it may take: the option, else the setting, else its default
+        asking = ask is not None or llm.chosen(a.backend)[0] != "none"  # whether a model is asked at all
+        print(t("depth_calls", n=min(DR.calls_needed(new, langs[0]), limit) if asking else 0, limit=limit), flush=True)  # said before it runs: the review costs calls of its own
         try:
-            seen = DR.review(new, langs[0], style=style, ask=ask, backend=a.backend, raw=raw)  # the first language written: the source of the other
+            seen = DR.review(new, langs[0], style=style, ask=ask, backend=a.backend, raw=raw, max_calls=limit)  # the first language written: the source of the other
         except Stopped as e:  # the replay ran out, or the model stopped: the draft stands
             seen = {"counts": {}, "calls": 0, "notes": ["stopped"], "stopped": str(e)[:200]}
         rec["depth"] = {k: seen.get(k) for k in ("lang", "counts", "calls", "notes", "units")}  # kept with the record: findings and their ways on
@@ -1540,6 +1545,7 @@ def main(argv=None) -> int:
     w.add_argument("--raw", help="keep the model's answers here, for audit and replay")  # the answers, for replay
     w.add_argument("--replay", help="use stored answers instead of the model")  # a replay instead of the model
     w.add_argument("--no-depth", action="store_true", help="skip the depth review at the end of the run")  # the review costs calls of its own
+    w.add_argument("--depth-calls", type=int, help="model calls the depth review may take (default: OFFEROWL_DEPTH_CALLS, else 8)")  # the review's limit
     c = sub.add_parser("check", help="check a drafted profile against its evidence")  # checking a drafted profile
     c.add_argument("profile")  # the drafted profile
     c.add_argument("--style")  # the style pack

@@ -7,7 +7,9 @@ state), and thin units come first: their missing parts are the procedure's gate.
 the item's evidence (it passed the draft's own checks) or a question for the person. Nothing here changes a document by
 itself, and no finding stops an export.
 
-    workspace/jobs/<job>/depth.<lang>.json    the edition's last review in that language
+    workspace/jobs/<job>/depth.<lang>.json    the edition's last review in that language (a review writes only this file)
+    workspace/jobs/<job>/depth.<lang>.acts.json   what the person did with each finding: used, answered, left (the undo steps
+                                               take back this file, never a review)
     GET  /api/v1/jobs/<job>/depth?lang=ko      the review, thin units first, each marked when its words changed since
     POST /api/v1/jobs/depth                    {job, lang}: review the edition again (task depth:<job>)
     POST /api/v1/jobs/depth/answer             {job, lang, finding, text}: the person's answer, kept as a fact of that project
@@ -17,13 +19,15 @@ itself, and no finding stops an export.
 
 An answer goes through the fact flow: a typed fact of kind project that names its project, which the profile keeps as one
 more line of that project's ledger (src/review.py accept), so the next draft can cite it and the canvas counts it as that
-item's evidence. A rewrite goes through the canvas's own sentence path: a drafted sentence's link takes the rewrite's ids, a
+item's evidence. It never prints by itself: a deck page that names no project asks which project the answer belongs to, and
+an answer whose project is gone is refused. A rewrite goes through the canvas's own sentence path: a drafted sentence's link takes the rewrite's ids, a
 sentence of a fact records the entries it now rests on in the item's `evidence` list. Each is one undo step, with the review.
 """
 from __future__ import annotations
 
 import argparse  # the command line
 import json  # the review's file and the answers printed
+import uuid  # each review's own id, which the person's acts on it name
 import logging  # the panel's log
 import re  # the job named on the command line
 import sys  # the streams the command line prints to
@@ -45,14 +49,77 @@ DEPTH_CALLS = 8  # model calls one review may take: a long career's items and a 
 
 # ---------------------------------------------------------------- where a review lives, and what it reads
 
-def rel(job: str, lang: str) -> str:
-    """The review's file as the workspace names it (for an undo step)."""
-    return f"jobs/{job}/depth.{lang}.json"
-
-
 def path(tasks, job: str, lang: str) -> Path:
     """The review's file."""
     return tasks.ws.job_dir(job) / f"depth.{lang}.json"  # beside the job's draft
+
+
+def acts_rel(job: str, lang: str) -> str:
+    """The acts file as the workspace names it (an answer's, a leave's and a rewrite's undo step takes it back)."""
+    return f"jobs/{job}/depth.{lang}.acts.json"
+
+
+def acts_path(tasks, job: str, lang: str) -> Path:
+    """What the person did with each finding, apart from the review: a review that finishes meanwhile never writes over an act,
+    and an undo of an act never brings back an older review."""
+    return tasks.ws.job_dir(job) / f"depth.{lang}.acts.json"
+
+
+def read_acts(tasks, job: str, lang: str) -> dict:
+    """{finding id: act}: each act's state (applied, answered, left), the review it was made on (rid) and the words of its
+    unit it holds for (hash), with an answer's fact and words."""
+    got = read_json(acts_path(tasks, job, lang), None)  # the journal
+    return got.get("acts") if isinstance(got, dict) and isinstance(got.get("acts"), dict) else {}  # a broken file holds no act
+
+
+def put_act(tasks, job: str, lang: str, fid: str, act: dict) -> None:
+    """One finding's act kept in the journal (inside the caller's undo step)."""
+    acts = read_acts(tasks, job, lang)  # the acts so far
+    acts[fid] = act  # this finding's, the latest
+    write_json(acts_path(tasks, job, lang), {"schema": "offerowl-depth-acts/0.1", "acts": acts})
+
+
+def with_acts(rec: dict, acts: dict) -> dict:
+    """The review with the person's acts on it: an act holds on the review it was made on, and on a later review while its unit's
+    words stay the ones it was made for (a gate answered or a sentence used stays done, as one left stays left)."""
+    for u in rec.get("units") or []:  # every unit
+        for f in u.get("findings") or []:  # every finding
+            a = acts.get(f.get("id"))  # what the person did with it, if anything
+            if isinstance(a, dict) and a.get("state") in ("applied", "answered", "left") and (a.get("rid") == rec.get("rid") or a.get("hash") == u.get("hash")):
+                f["state"] = a["state"]  # done, as the person did it
+                f.update({k: a[k] for k in ("fact", "answer") if a.get(k)})  # an answer's fact and words
+    return rec
+
+
+def place_of(prof: dict, pid: str) -> tuple[int, int] | None:
+    """Where a project stands in a profile: (role number, project number), from 1, or None."""
+    import write_resume as W  # the id rule
+    for ri, r in enumerate(prof.get("roles") or [], 1):  # numbered from 1 as the draft numbers them
+        for pi, q in enumerate((r.get("projects") or []) if isinstance(r, dict) else [], 1):
+            if isinstance(q, dict) and W.project_id(q, W.role_key(r, ri), pi) == pid:  # the one
+                return ri, pi
+    return None
+
+
+def source_project(tasks, job: str, lang: str, pid: str) -> tuple[str | None, dict | None, dict | None]:
+    """(its id, its role, the project) in the facts this edition prints from, for a project id of the edition in this language.
+    The same id first; an English edition translated from a Korean profile keeps every project at the same place, so its
+    place finds the project the fact belongs to when the ids differ. (None, None, None) when the project is not there."""
+    import write_resume as W  # the id rule
+    src = tasks.facts_for(doc_job(job)).profile()  # the facts' own profile: where an answer's ledger line goes
+    role, proj = project_of(src, pid)  # the same id
+    if proj is not None:
+        return pid, role, proj
+    at = place_of(edition_profile(tasks, job, lang), pid)  # its place in the edition
+    if at is None:  # not in the edition either: gone
+        return None, None, None
+    ri, pi = at
+    roles = src.get("roles") or []
+    r = roles[ri - 1] if ri - 1 < len(roles) and isinstance(roles[ri - 1], dict) else None  # the role at that place
+    q = (r.get("projects") or [])[pi - 1] if r and pi - 1 < len(r.get("projects") or []) else None  # the project at that place
+    if not isinstance(q, dict):  # the facts changed since
+        return None, None, None
+    return W.project_id(q, W.role_key(r, ri), pi), r, q
 
 
 def doc_job(job: str) -> str | None:
@@ -114,16 +181,14 @@ def run(tasks, job: str, lang: str, ask=None, key: str | None = None) -> dict:
     prof = edition_profile(tasks, job, lang)  # what the edition prints
     pages, deck_at = deck_pages(tasks, job, lang)  # its deck's words, when one was made
     old, out_info = went_out(tasks, job, lang)  # the copy that last went out
-    earlier = read_json(path(tasks, job, lang), None)  # the last review: the findings the person left stay left
     style = W.load_style(tasks.style_spec())  # the person's rules, as every draft reads them
-    earlier = earlier if isinstance(earlier, dict) else None  # a broken file is no review
     if ask is None and tasks.card.chosen() == "none":  # no agent: the rule-based checks only, no lock to wait for
-        rec = DR.review(prof, lang, style=style, pages=pages, old=old, backend="none", earlier=earlier)
+        rec = DR.review(prof, lang, style=style, pages=pages, old=old, backend="none")  # what the person did lives in the acts file, never here
     else:  # an agent is asked: one model task at a time
         with tasks.turn(key or f"depth:{job}", tasks.model_lock):  # the page says it waits its turn
             name = tasks.backend() if ask is None else "none"  # which agent; a test's stand-in answers instead
-            rec = DR.review(prof, lang, style=style, pages=pages, old=old, ask=ask, backend=name, max_calls=DEPTH_CALLS, earlier=earlier)
-    rec.update(job=job, deck_at=deck_at, went_out=out_info)  # which edition, which deck, and what it was held against
+            rec = DR.review(prof, lang, style=style, pages=pages, old=old, ask=ask, backend=name, max_calls=DR.call_limit())  # the configured limit
+    rec.update(job=job, deck_at=deck_at, went_out=out_info, rid=uuid.uuid4().hex[:12])  # which edition, which deck, what it was held against, and its own id
     write_json(path(tasks, job, lang), rec)  # kept with the job; a review is no undo step, as a build's record is none
     return rec
 
@@ -142,13 +207,16 @@ def view(tasks, job: str, lang: str) -> dict:
     if not isinstance(rec, dict):  # never reviewed
         return {"none": True, "lang": lang, "job": job}
     try:
-        now = {u["id"]: DR.short_hash(u.get("text")) for u in DR.items_of(edition_profile(tasks, job, lang), lang)}  # the items' words now
+        items = DR.items_of(edition_profile(tasks, job, lang), lang)  # the items the edition prints now
     except ValueError:  # no profile in this language any more
-        now = {}
+        items = []
+    now = {u["id"]: DR.short_hash(u.get("text")) for u in items}  # the items' words now
+    rec["projects"] = [{"pid": u["pid"], "title": u.get("title", "")} for u in items]  # what an unpaired page's answer may belong to
     for u in rec.get("units") or []:  # each unit reviewed
         if u.get("kind") == "item":  # a deck page is read again with the next build
             u["changed"] = now.get(u["id"]) != u.get("hash")  # its words moved on since the review
     rec["stale"] = any(u.get("changed") for u in rec.get("units") or [])  # the page offers to review again
+    with_acts(rec, read_acts(tasks, job, lang))  # what the person did with each finding, kept apart from the review
     rec["units"] = sorted(rec.get("units") or [], key=DR.order_key)  # thin first, whatever order the file kept
     rec["now"] = {"open": sum(1 for u in rec["units"] for f in u.get("findings") or [] if f.get("state") == "open"),  # what is left to act on
                   "gates": sum(1 for u in rec["units"] if DR.gate_open(u))}  # thin units with a missing part still open
@@ -165,11 +233,11 @@ def find(rec: dict, fid: str) -> tuple[dict, dict]:
 
 
 def load(tasks, job: str, lang: str) -> dict:
-    """The kept review, or ValueError("depth_none") before the first one."""
+    """The kept review with the person's acts on it, or ValueError("depth_none") before the first one."""
     rec = read_json(path(tasks, job, lang), None)  # the kept review
     if not isinstance(rec, dict):  # never reviewed
         raise ValueError("depth_none")
-    return rec
+    return with_acts(rec, read_acts(tasks, job, lang))
 
 
 def fact_rels(tasks, job: str) -> list:
@@ -194,38 +262,48 @@ def project_of(prof: dict, pid: str) -> tuple[dict | None, dict | None]:
     return None, None
 
 
-def answer(tasks, job: str, lang: str, fid: str, text: str) -> dict:
+def answer(tasks, job: str, lang: str, fid: str, text: str, project: str | None = None) -> dict:
     """The person's answer to a finding's question, kept as a fact of that project (one more line of its ledger, which the next
-    draft may cite and the canvas counts as the item's evidence), and the finding marked answered. One undo step."""
+    draft may cite and the canvas counts as the item's evidence), and the finding marked answered. The project is the unit's
+    own (an item's, or the one its deck page was paired with) or, for a page that names none, the one the request names.
+    An answer never prints by itself: with no project, or one that is gone, it is refused (depth_no_project). A submitted
+    application's edition is refused (locked). One undo step: the fact and the act, never the review."""
     words = " ".join(str(text or "").split())[:2000]  # one paragraph, bounded as a typed fact is
     if not words:  # nothing said
         raise ValueError("empty")
+    if job != GENERAL and (tasks.ws.job(job) or {}).get("locked"):  # a submitted application stays as it went
+        raise ValueError("locked")
     rec = load(tasks, job, lang)  # the kept review
     unit, f = find(rec, fid)  # the finding
-    prof = edition_profile(tasks, job, lang)  # the edition as it prints
-    pid = unit.get("pid") or ""  # the project it is about (a deck page names one when it was paired)
-    role, proj = project_of(prof, pid) if pid else (None, None)  # where it lives
+    pid = str(unit.get("pid") or project or "")  # the project it is about: the unit's own first
+    src_pid, role, proj = source_project(tasks, job, lang, pid) if pid else (None, None, None)  # where its ledger lives
+    if proj is None:  # no project: an answer of its own would print in a section of its own
+        raise ValueError("depth_no_project")
     org = text_of((role or {}).get("org")) or text_of(((role or {}).get("career") or {}).get("ko", {}).get("name")) or text_of((role or {}).get("heading"))  # the company, for the fact's card
-    fields = {"kind": "project" if proj else "other", "org": org, "title": text_of((proj or {}).get("title")) or unit.get("title", ""),  # a fact of that project
-              "period": text_of((proj or {}).get("period")), "statement": words, "project": pid if proj else ""}  # the person's own words are its evidence
+    fields = {"kind": "project", "org": org, "title": text_of(proj.get("title")) or unit.get("title", ""),  # a fact of that project
+              "period": text_of(proj.get("period")), "statement": words, "project": src_pid}  # the person's own words are its evidence
     facts = tasks.facts_for(doc_job(job))  # where the edition's words live
-    with tasks.ws.change({"code": "undo_depth_answer", "title": fields["title"][:60]}, fact_rels(tasks, job) + [rel(job, lang)]):  # one undo step: the fact and the finding
+    with tasks.ws.change({"code": "undo_depth_answer", "title": fields["title"][:60]}, fact_rels(tasks, job) + [acts_rel(job, lang)]):  # one undo step: the fact and the act
         cid = facts.add_typed(fields)  # listed and kept
         facts.rebuild()  # the profile follows: the project's ledger has one more line
-        f.update(state="answered", fact=cid, answer=words[:400])  # what became of the finding
-        write_json(path(tasks, job, lang), rec)  # kept with the review
+        put_act(tasks, job, lang, fid, {"state": "answered", "fact": cid, "answer": words[:400], "rid": rec.get("rid"), "hash": unit.get("hash"), "unit": unit.get("id")})
     return {"cid": cid, "finding": fid}
 
 
 def leave(tasks, job: str, lang: str, fid: str) -> dict:
-    """A finding the person decided to leave as it is: the next review keeps it left while the item's words stay the same.
-    One undo step."""
+    """A finding the person decided to leave as it is: later reviews keep it left while the unit's words stay the same. One undo
+    step: the act, never the review."""
     rec = load(tasks, job, lang)  # the kept review
     unit, f = find(rec, fid)  # the finding
-    with tasks.ws.change({"code": "undo_depth_leave", "title": str(unit.get("title") or "")[:60]}, [rel(job, lang)]):  # one undo step
-        f["state"] = "left"  # the person's decision, kept
-        write_json(path(tasks, job, lang), rec)
+    with tasks.ws.change({"code": "undo_depth_leave", "title": str(unit.get("title") or "")[:60]}, [acts_rel(job, lang)]):  # one undo step
+        put_act(tasks, job, lang, fid, {"state": "left", "rid": rec.get("rid"), "hash": unit.get("hash"), "unit": unit.get("id")})  # the person's decision, kept
     return {"finding": fid}
+
+
+def words_hash(tasks, job: str, lang: str, uid: str) -> str:
+    """The hash of an item's words as the edition prints them now (after a rewrite went in): what a used finding holds for."""
+    import depth_review as DR  # the units and their hash
+    return next((DR.short_hash(u.get("text")) for u in DR.items_of(edition_profile(tasks, job, lang), lang) if u["id"] == uid), "")
 
 
 def sentence_id(R, prof: dict, pid: str, replaces: str) -> tuple[str, int, str]:
@@ -253,8 +331,10 @@ def sentence_id(R, prof: dict, pid: str, replaces: str) -> tuple[str, int, str]:
 
 def apply(tasks, job: str, lang: str, fid: str) -> dict:
     """The finding's rewrite in place of the sentence it replaces (or after the item's last one), through the canvas's own
-    sentence path, and the finding marked applied. One undo step. Refused: locked (a submitted application), depth_no_rewrite,
-    depth_changed (the item's words moved on since the review), depth_unsupported (the canvas's evidence would not hold it)."""
+    sentence path, and the finding marked applied. One undo step: the words and the act, never the review. Refused: locked (a
+    submitted application), depth_no_rewrite, depth_changed (the item's words moved on since the review), edit_in_korean (an
+    English sentence of a Korean profile that no draft wrote: its words are a translation, as the canvas says),
+    depth_unsupported (the canvas's evidence would not hold it)."""
     import cover as C  # the units' text
     import depth_review as DR  # the sentence cut
     import factcheck  # the canvas's own fact rules
@@ -278,7 +358,7 @@ def apply(tasks, job: str, lang: str, fid: str) -> dict:
     label = {"code": "undo_depth_apply", "title": str(unit.get("title") or "")[:60]}  # the undo key's words
     if sid in R.link_of:  # a sentence the draft wrote: its words and its link live in the draft
         d, owner = D.load(tasks, doc_job(job))  # the stored draft
-        with tasks.ws.change(label, D.files(owner) + [rel(job, lang)]):  # one undo step: the draft and the review
+        with tasks.ws.change(label, D.files(owner) + [acts_rel(job, lang)]):  # one undo step: the draft and the act, never the review
             if not D.put_sentence(d, R.prof, sid, lang, new, E.replaced):  # found by its id
                 raise ValueError("depth_changed")
             mine = DR.plain(rw["text"])  # the new sentence's words
@@ -286,15 +366,16 @@ def apply(tasks, job: str, lang: str, fid: str) -> dict:
                 if isinstance(x, dict) and x.get("lang") == lang and DR.plain(x.get("text")) == mine:
                     x.update(ev=list(rw.get("ev") or []), names={**(x.get("names") or {}), **(rw.get("names") or {})})  # the same checks look at it again
             write_json(tasks.ws.job_dir(owner) / "draft.json", d)  # saved with the job
-            f.update(state="applied")  # what became of the finding
-            write_json(path(tasks, job, lang), rec)
+            put_act(tasks, job, lang, fid, {"state": "applied", "rid": rec.get("rid"), "hash": words_hash(tasks, job, lang, unit["id"]), "unit": unit["id"]})  # used, on the words it made
         return {"sentence": sid, "finding": fid}
+    if lang == "en" and tasks.profile_lang() == "ko":  # an English sentence of a Korean profile: its words are a translation (documents.edit_sentence)
+        raise ValueError("edit_in_korean")  # the page says to edit the Korean sentence and translate again
     place, field, k = E.field_for(sid)  # where a fact's words live
     cids = [c for c in R.facts_at(place) if not c.startswith("details:")]  # the facts behind the item
     if not cids or field != "statement":  # nothing to write into
         raise ValueError("no_fact")
     U = C.units_of(W.ledger_view(R.prof), lang)  # the units the rewrite cites
-    refs = sorted({C.project_of(U, i) for i in rw.get("ev") or [] if C.known_id(U, i)})  # the entries it rests on, by project
+    refs = sorted({str(i) for i in rw.get("ev") or [] if C.known_id(U, i)})  # the blocks it cites: the entries it rests on, never their whole projects
     cid = cids[0]  # the first fact speaks for the item, as an edit on the canvas writes it
     fact = R.by_cid.get(cid) or {}  # the fact
     facts = tasks.facts_for(doc_job(job))  # where its words live
@@ -305,12 +386,11 @@ def apply(tasks, job: str, lang: str, fid: str) -> dict:
     if factcheck.unsupported(rw["text"].replace("==", ""), held):  # a name or a number the item's evidence would not hold
         raise ValueError("depth_unsupported")
     old = text_of(current.get("statement")) or text_of(item.get("summary") if isinstance(item, dict) else "")  # the paragraph as it is
-    with tasks.ws.change(label, fact_rels(tasks, job) + [rel(job, lang)]):  # one undo step: the fact and the review
+    with tasks.ws.change(label, fact_rels(tasks, job) + [acts_rel(job, lang)]):  # one undo step: the fact and the act, never the review
         facts.set_edit(cid, {"statement": E.replaced(old, k, new) if old else new, "evidence": named})  # the paragraph with the sentence replaced, and what it rests on
         facts.set_status(cid, "accepted")  # an edited fact is kept
         facts.rebuild()  # the profile follows
-        f.update(state="applied")  # what became of the finding
-        write_json(path(tasks, job, lang), rec)
+        put_act(tasks, job, lang, fid, {"state": "applied", "rid": rec.get("rid"), "hash": words_hash(tasks, job, lang, unit["id"]), "unit": unit["id"]})  # used, on the words it made
     return {"sentence": sid, "finding": fid}
 
 
@@ -330,6 +410,7 @@ MSG = {  # what `offerowl depth` says, in both languages with the same keys
         "help_json": "print the API's own answer as JSON",
         "help_finding": "the finding's id, as show prints it",
         "help_text": "your answer, in your own words",
+        "help_project": "the project the answer belongs to, for a deck page that names none (its id, as show lists the items)",
         "none": "{job} ({lang}): no review yet. Run `offerowl depth review {job}`.",
         "refused": "refused: {why}",
         "answered": "kept as a fact ({cid}): the next draft can cite it",
@@ -355,6 +436,7 @@ MSG = {  # what `offerowl depth` says, in both languages with the same keys
         "help_json": "API 의 답을 JSON 으로 그대로 보여 준다",
         "help_finding": "찾은 것의 id, show 가 보여 주는 대로",
         "help_text": "답, 직접 쓴 말로",
+        "help_project": "프로젝트를 짚지 못한 덱 쪽의 답이 속할 프로젝트(그 id, show 가 보여 주는 항목대로)",
         "none": "{job} ({lang}): 아직 검토가 없다. `offerowl depth review {job}` 를 먼저 돌린다.",
         "refused": "거절: {why}",
         "answered": "사실로 남겼다({cid}): 다음 초안이 근거로 쓸 수 있다",
@@ -427,6 +509,7 @@ def main(argv: list | None = None) -> int:
             p.add_argument("finding", help=t("help_finding"))
         if name == "answer":  # with the person's words
             p.add_argument("text", help=t("help_text"))
+            p.add_argument("--project", help=t("help_project"))  # an unpaired page's answer names its project
     a = ap.parse_args(argv)  # exits with 2 and a usage line on a wrong command line
     from .client import Client  # the API in this process, as `offerowl api` calls it
     c = Client(a.data)  # the same routes the panel calls
@@ -445,7 +528,7 @@ def main(argv: list | None = None) -> int:
                 print(t("none", job="general" if job == GENERAL else job.lstrip("-"), lang=a.lang), file=sys.stderr)
                 return 1
         else:  # one finding acted on
-            body = {"job": job, "lang": a.lang, "finding": a.finding, **({"text": a.text} if a.cmd == "answer" else {})}
+            body = {"job": job, "lang": a.lang, "finding": a.finding, **({"text": a.text, "project": a.project or ""} if a.cmd == "answer" else {})}
             got = c.post(f"/api/v1/jobs/depth/{a.cmd}", body)
     except RuntimeError as exc:  # refused, with the API's code
         why = json.loads(str(exc)).get("what") or json.loads(str(exc)).get("error") or ""

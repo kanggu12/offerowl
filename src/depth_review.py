@@ -75,7 +75,10 @@ BATCH_CHARS = 36_000  # the units of one call, in characters: big enough for a c
 POOL_CHARS = 2_800  # the evidence one unit shows the model: its best blocks, not its whole ledger
 PAGE_CHARS = 1_600  # the words of one deck page the model reads: a dense slide holds about this many
 MIN_PAGE = 160  # a page with fewer letters of words is a cover, a divider or an end page: nothing to review
-MAX_CALLS = 8  # calls one review may take unless the caller says otherwise
+HEAD_CHARS = 240  # a page's title area: its first lines with words, where the section label, the project's number and its title stand
+PAIR_FLOOR = 0.6  # the share of a project's title (its rare words weighing more) a page's title area must hold to be paired with it
+PAIR_MARGIN = 0.15  # how far the best project must stand ahead of the next: closer, the page names two and stays unpaired
+MAX_CALLS = 8  # calls one review may take unless the caller or OFFEROWL_DEPTH_CALLS says otherwise
 SYSTEM = ("You review resume items and portfolio pages for the depth a senior engineer's documents need. Judge only from the "  # what every call is
           "printed words and the evidence given. A rewrite uses only facts its cited evidence states, and never makes the person's "
           "part larger than the evidence does. Never invent a difficulty, a reason, an alternative or a mechanism. Return only JSON.")
@@ -86,6 +89,7 @@ MSG = {  # what this step says, in both languages with the same keys
         "no_agent": "  no AI backend: only the checks that need none ran (circumstances, what the copy that went out printed)",
         "unreviewed": "  {n} units were not read by the agent",
         "unreviewed_limit": "  {n} units were not read by the agent: the call limit ({calls}) was reached",
+        "unanswered": "  {n} of them were in a batch the agent answered, but its answer left them out",
         "stopped": "  the AI backend stopped part way: {why}",
         "no_deck": "  the deck was not read: no deck PDF was given",
         "no_baseline": "  no copy went out yet: nothing to compare with",
@@ -126,6 +130,7 @@ MSG = {  # what this step says, in both languages with the same keys
         "no_agent": "  AI 백엔드 없음: 모델이 필요 없는 검사만 돌았다(상황 서술, 나간 사본과의 대조)",
         "unreviewed": "  {n}개 단위는 에이전트가 읽지 못했다",
         "unreviewed_limit": "  {n}개 단위는 에이전트가 읽지 못했다: 호출 한도({calls})에 닿았다",
+        "unanswered": "  그 가운데 {n}개는 에이전트가 답한 묶음에 있었지만 답에서 빠졌다",
         "stopped": "  AI 백엔드가 중간에 멈췄다: {why}",
         "no_deck": "  덱은 읽지 않았다: 덱 PDF가 없다",
         "no_baseline": "  아직 나간 사본이 없다: 견줄 것이 없다",
@@ -160,6 +165,12 @@ MSG = {  # what this step says, in both languages with the same keys
         "m_thinner": "나간 사본에 있던 {lost}가 이 글에는 없다.",
     },
 }
+
+
+def call_limit() -> int:
+    """The calls one review may take: OFFEROWL_DEPTH_CALLS when it is a whole number of zero or more, else MAX_CALLS."""
+    v = str(os.environ.get("OFFEROWL_DEPTH_CALLS") or "").strip()  # the person's setting, if any
+    return int(v) if v.isdigit() else MAX_CALLS  # a word or a negative number is no limit: the default stands
 
 
 def ui_lang() -> str:
@@ -250,22 +261,31 @@ def items_of(profile: dict, lang: str) -> list:
 
 
 def pages_of(pdf: str | pathlib.Path) -> list[str]:
-    """The words of each page of a deck PDF, one string per page (src/pdftools.py: poppler or PDFium)."""
+    """The words of each page of a deck PDF, one string per page, its lines kept (src/pdftools.py: poppler or PDFium): the first
+    lines hold the page's title, which pairs the page with its project."""
     import pdftools as P  # the PDF's text, read only when a deck is given
     n = P.info(str(pdf)).get("pages") or 0  # how many pages
-    return [" ".join(P.text(str(pdf), first=k, last=k).split()) for k in range(1, int(n) + 1)]  # each page's words on one line
+    return ["\n".join(" ".join(line.split()) for line in P.text(str(pdf), first=k, last=k).splitlines() if line.strip())  # each line on one line, the lines kept
+            for k in range(1, int(n) + 1)]
 
 
 def slides_of(pages: list, lang: str) -> list:
     """The deck's pages as units: each page whose words are long enough to describe work (a cover, a divider or an end page
     holds a few words and is left out)."""
     out = []  # one unit per page worth reading
-    for n, words in enumerate(pages or [], 1):  # numbered from 1, as a reader numbers pages
-        words = " ".join(str(words or "").split())  # one line
+    for n, page in enumerate(pages or [], 1):  # numbered from 1, as a reader numbers pages
+        lines = [" ".join(line.split()) for line in str(page or "").splitlines() if line.strip()]  # its lines, each on one line
+        words = " ".join(lines)  # its words on one line
         if len(re.sub(r"\s", "", words)) < MIN_PAGE:  # a cover, a divider, an end page
             continue  # nothing to weigh
+        head = ""  # the title area: the first lines that hold words (a section label, the company, the project's number, its title)
+        for line in lines:  # in reading order
+            if re.search(r"[A-Za-z가-힣]{2,}", line):  # a page number or a date is no title
+                head = f"{head} {line}".strip()
+            if len(head) >= HEAD_CHARS:  # enough to hold a title and a subtitle
+                break
         out.append({"id": f"slide:{n}", "kind": "slide", "page": n, "title": words[:80], "where": f"p.{n}", "text": words[:PAGE_CHARS],  # its words, bounded
-                    "sentences": []})  # a page's words are not cut into sentences: a rewrite of a page is a suggestion to use
+                    "head": head[:HEAD_CHARS], "sentences": []})  # its title area; a page's words are not cut into sentences: a rewrite of a page is a suggestion to use
     return out
 
 
@@ -285,7 +305,7 @@ class Pools:
         self.printed = set()  # the projects the resume prints in this language
         self.roles = {}  # project id -> role key
         self.named = {}  # project id -> the entries it names as its evidence
-        self.titles = {}  # project id -> its title, to pair a deck page with its project
+        self.titles = {}  # project id -> its titles (the ledger's, and the one the edition prints), to pair a deck page with its project
         self.elsewhere = set()  # the other language's own items: never a unit's evidence
         for ri, r in enumerate(C.as_list(self.base.get("roles")), 1):  # every project of every role
             rk = W.role_key(r, ri)  # the role's key
@@ -295,11 +315,19 @@ class Pools:
                 pid = W.project_id(p, rk, pi)  # the id the units use
                 self.roles[pid] = rk  # its role
                 self.named[pid] = [str(x) for x in C.as_list(p.get("evidence")) if isinstance(x, str)]  # the entries it says it rests on
-                self.titles[pid] = C.clean_text(W.pick(p.get("title"), lang))  # its title in this language
+                self.titles[pid] = [C.clean_text(W.pick(p.get("title"), lang))]  # its ledger title in this language
                 if p.get("resume") is not False and (not p.get("lang") or p.get("lang") == lang):  # printed in this language
                     self.printed.add(pid)  # its blocks are its own words, never another item's evidence
                 elif p.get("resume") is not False and p.get("lang"):  # the other language's own item: the same words translated, no ledger
                     self.elsewhere.add(pid)
+        for ri, r in enumerate(C.as_list(profile.get("roles")), 1):  # the titles the edition prints (a draft may word them otherwise)
+            rk = W.role_key(r, ri) if isinstance(r, dict) else ""
+            for pi, p in enumerate(C.as_list(r.get("projects")) if isinstance(r, dict) else [], 1):
+                if isinstance(p, dict):
+                    shown = C.clean_text(W.pick(p.get("title"), lang))  # its printed title in this language
+                    pid = W.project_id(p, rk, pi)
+                    if shown and shown not in self.titles.setdefault(pid, []):
+                        self.titles[pid].append(shown)
 
     def text(self, uid: str) -> str:
         """One unit's text."""
@@ -350,51 +378,58 @@ class Pools:
         return out
 
     def pair(self, unit: dict) -> str | None:
-        """The project a deck page speaks of: the one whose title's words its first words hold most, its rare words weighing
-        more (a slide often words its title otherwise than the resume's item does): a printed item with a third of its title held,
-        else a ledger project with half, two words at least either way. None when no title is held so."""
+        """The project a deck page speaks of, by its title (docs/WRITING.md): the project whose title's words the page's title
+        area holds most, its rare words weighing more (a slide often words its title otherwise than the resume's item does),
+        two words and PAIR_FLOOR of the title at least. None when no title is held so, or when two projects are held within
+        PAIR_MARGIN of each other (a contents page, a page about two pieces of work): an unpaired page's answer names its project."""
         if unit.get("kind") != "slide":  # only a page is paired
             return None
         words = lambda text: set(re.findall(r"[0-9A-Za-z가-힣]{2,}", str(text or "").lower()))  # noqa: E731  the words of a text, two letters at least
-        head = words(unit.get("text", "")[:320])  # the page's first words, where its title and its subtitle stand
-        df = {}  # in how many titles each word stands: "development" names no project, a product's name does
-        for ttl in self.titles.values():
-            for w in words(ttl):
+        head = words(unit.get("head") or str(unit.get("text", ""))[:HEAD_CHARS])  # the page's title area
+        titles = {p: [words(t) for t in ts if len(words(t)) >= 2] for p, ts in self.titles.items()}  # each project's titles, as words
+        df = {}  # in how many projects' titles each word stands: "development" names no project, a product's name does
+        for ts in titles.values():
+            for w in set().union(*ts) if ts else set():
                 df[w] = df.get(w, 0) + 1
-        weight = lambda w: math.log(1 + len(self.titles) / df.get(w, 1))  # noqa: E731  a rarer word weighs more
-        for printed, floor in ((True, 0.34), (False, 0.5)):  # the resume's own items first: a deck shows what the resume prints; then the ledger, held to more
-            best, key = None, None  # the project, and how well its title is held
-            for p, ttl in self.titles.items():  # every project's title
-                if (p in self.printed) != printed:  # this tier's projects only
-                    continue
-                tw = words(ttl)  # its words
-                shared = tw & head  # those the page holds
-                share = sum(weight(w) for w in shared) / (sum(weight(w) for w in tw) or 1)  # how much of the title, its rare words counting most
-                if len(tw) < 2 or len(shared) < 2 or share < floor:  # a title the page does not name
-                    continue
-                k = (share, len(shared))  # the share first, then how many words
-                if key is None or k > key:  # better held
-                    best, key = p, k
-            if best:  # found in this tier
-                return best
-        return None
+        weight = lambda w: math.log(1 + max(1, len(titles)) / df.get(w, 1))  # noqa: E731  a rarer word weighs more
+        scored = []  # (how much of its best title the page holds, project)
+        for p, ts in titles.items():  # every project
+            best = 0.0
+            for tw in ts:  # each of its titles
+                shared = tw & head  # the words the page holds
+                if len(shared) >= 2:  # one word names no project
+                    best = max(best, sum(weight(w) for w in shared) / (sum(weight(w) for w in tw) or 1))
+            if best >= PAIR_FLOOR:  # held enough to be named
+                scored.append((best, p))
+        if not scored:  # the page names no project's title
+            return None
+        scored.sort(key=lambda x: -x[0])  # the best held first
+        if len(scored) > 1 and scored[0][0] - scored[1][0] < PAIR_MARGIN:  # two projects held alike: which one is not known
+            return None
+        return scored[0][1]
 
 
 # ---------------------------------------------------------------- the checks that need no agent
 
-def names_of(text: str) -> set:
-    """The names a text prints: Latin words (tools, products, programs) and Korean organisation names, as the fact check
-    reads them (src/factcheck.py)."""
+def names_of(text: str, lang: str = "ko") -> set:
+    """The names a text prints: the tools, products, clients and places a copy can lose, as the fact check reads them
+    (src/factcheck.py, src/cover.py). In a Korean text every Latin word is such a name (three letters at least), with the
+    Korean organisation names; in an English text every word is Latin, so only the words that look like names count:
+    capitals inside a sentence, acronyms, inner capitals, digits (Kubernetes, AWS, PostgreSQL, S3), never an ordinary word."""
     plain_text = re.sub(r"[\u2010-\u2013\u2212]", "-", str(text or "").replace("==", ""))  # marks are no words; a typeset hyphen (Blue\u2011green) is the plain one
+    if lang == "en":  # an English text: the name-like words only
+        return {w.lower() for w, initial in C.name_parts(plain_text) if C.name_like(w, initial) and w.lower() not in C.COMMON_CAPS
+                and len(re.sub(r"[^a-z]", "", w.lower())) >= 3} | F.korean_orgs(plain_text)  # a month, a language or "AI" alone is no name a copy can lose
     latin = {w for w in F.latin_tokens(plain_text) if len(re.sub(r"[^a-z]", "", w)) >= 3}  # three letters at least: AI or PM alone is no name a copy can lose
     return latin | F.korean_orgs(plain_text)  # with the organisations a Korean text names
 
 
-def lost_names(old: str, new: str) -> list:
-    """The names an older version printed and the new words do not, in the older version's order."""
-    now = names_of(new)  # what the new words name
+def lost_names(old: str, new: str, lang: str = "ko") -> list:
+    """The names an older version printed and the new words do not, in the older version's order. A name the new words still
+    hold in any case or form counts as kept."""
+    now = names_of(new, lang) | F.latin_tokens(re.sub(r"[\u2010-\u2013\u2212]", "-", str(new or "")))  # every Latin word of the new words: a name written in lower case is still there
     gone, seen = [], set()  # in order, once each
-    for w in sorted(names_of(old), key=lambda x: str(old).lower().find(x.lower())):  # in the order the old words name them
+    for w in sorted(names_of(old, lang), key=lambda x: str(old).lower().find(x.lower())):  # in the order the old words name them
         if w not in now and not F.plural_ok(w, now) and w not in seen:  # gone from the new words
             seen.add(w)  # once
             gone.append(w)  # lost
@@ -402,23 +437,11 @@ def lost_names(old: str, new: str) -> list:
 
 
 def match_old(unit: dict, old_units: list) -> dict | None:
-    """The same unit in an older version: by project id, else by its title, else the title sharing most words (at least half)."""
+    """The same item in an older version: the one with the same project id, or None. A title is no identity: another project
+    may share most of its words, and holding an item to another project's words would invent what it lost."""
     if unit.get("kind") != "item":  # a page has no stable identity across versions
         return None
-    for o in old_units:  # the same project
-        if o.get("pid") == unit.get("pid"):  # one id, one project
-            return o
-    for o in old_units:  # the same title
-        if C.flat(o.get("title")) and C.flat(o.get("title")) == C.flat(unit.get("title")):  # renamed id, same title
-            return o
-    mine = set(re.findall(r"[\w가-힣]{2,}", (unit.get("title") or "").lower()))  # the title's words
-    best, score = None, 0.0  # the closest title
-    for o in old_units:  # each older item
-        theirs = set(re.findall(r"[\w가-힣]{2,}", (o.get("title") or "").lower()))  # its title's words
-        s = len(mine & theirs) / max(1, len(mine | theirs))  # the share of words both titles hold
-        if s > score:  # closer
-            best, score = o, s  # remembered
-    return best if score >= 0.5 else None  # half the words at least, or no match
+    return next((o for o in old_units if o.get("pid") and o.get("pid") == unit.get("pid")), None)  # one id, one project
 
 
 def rule_findings(unit: dict, lang: str, old: dict | None) -> list:
@@ -429,7 +452,7 @@ def rule_findings(unit: dict, lang: str, old: dict | None) -> list:
         q = said[0]  # the first is quoted
         out.append(finding(unit, "depth_circumstance", t("m_circumstance", lang, quote=q), "ask", question=t("q_circumstance", lang, quote=q), by="rule", quote=q))
     if old:  # the copy that went out had this unit
-        gone = lost_names(old.get("text", ""), unit.get("text", ""))  # what it named and this one does not
+        gone = lost_names(old.get("text", ""), unit.get("text", ""), lang)  # what it named and this one does not, by the edition's language
         if gone:  # the unit is thinner than what went out
             names = ", ".join(gone[:6])  # the first few, for the words
             out.append(finding(unit, "depth_thinner", t("m_thinner", lang, lost=names), "ask", question=t("q_thinner", lang, lost=names), by="rule", lost=gone[:12], went_out=old.get("text", "")[:600]))
@@ -623,7 +646,7 @@ def shows_difficulty(quote) -> bool:
 # Where the work began: a place or an environment, the equipment, the material, a structure or a state. A quote whose last word
 # is one of them, with no word of DIFFICULTY in it, only names the starting situation ("scattered metadata", "a slow query",
 # "a closed network"), however it is described: not what made solving it hard. A quote that ends on an event, a problem or a
-# consequence ("blocked at the file layer", "a loophole", "a deadlock") is left to the agent's judgment.
+# consequence ("a race between two writers", "a stale cache key", "the retry storm") is left to the agent's judgment.
 SETTING_KO = ("환경", "망", "네트워크", "센터", "서버룸", "클러스터", "인프라", "시스템", "플랫폼", "서버", "장비", "가속기", "노드", "현장",
               "데이터", "산출물", "로그", "코드", "코드베이스", "문서", "쿼리", "스크립트", "설정", "파일", "구조", "상태", "상황", "체계", "운영", "레거시")
 SETTING_KO_NOT = ("전망", "희망", "욕망", "사망", "도망")  # words that end like a network and are none
@@ -649,17 +672,30 @@ def is_situation(quote) -> bool:
     return last in SETTING_EN or last.rstrip("s") in SETTING_EN or last.removesuffix("es") in SETTING_EN  # a plural is the same thing
 
 
+MIN_PIECE = 4  # letters each piece of a quote holds at least: "AI" or "설계" alone points at nothing
+
+
+def found_in_order(pieces: list, words: str) -> bool:
+    """Whether the pieces stand in the words one after another, in the order given."""
+    at = 0  # where the next piece may start
+    for piece in pieces:  # in the quote's order
+        k = words.find(piece, at)  # the first place at or after the last piece's end
+        if k < 0:  # not there, or only before the piece that comes first
+            return False
+        at = k + len(piece)  # the next piece comes after this one
+    return True
+
+
 def said_in(quote, text) -> bool:
     """Whether a quote the agent gave stands in the unit's words: each of its pieces (a quote may skip words with "...") is
-    found in them, as written or with the spaces left out (Korean spacing varies as words are copied). A quote of fewer
-    than six letters points at nothing."""
+    found in them in the quote's order, as written or with the spaces left out (Korean spacing varies as words are
+    copied). Each piece holds four letters at least, and the quote six: fewer point at nothing."""
     pieces = [p.strip(" .,;:") for p in re.split(r"\.\.\.|\u2026", quote_words(quote))]  # the pieces either side of a skip, without the end marks a copy adds
     pieces = [p for p in pieces if p]  # a skip at either end leaves an empty piece
-    if sum(len(p) for p in pieces) < 6:  # "AI", "설계": nothing a reader could weigh
+    if not pieces or sum(len(p) for p in pieces) < 6 or any(len(p.replace(" ", "")) < MIN_PIECE for p in pieces):  # "AI", "설계", "... 및 ...": nothing a reader could weigh
         return False
     words = quote_words(text)  # the unit's words, the same way
-    tight = words.replace(" ", "")  # and without the spaces
-    return all(p in words or p.replace(" ", "") in tight for p in pieces)  # every piece is there
+    return found_in_order(pieces, words) or found_in_order([p.replace(" ", "") for p in pieces], words.replace(" ", ""))  # as written, or with the spaces left out
 
 
 def quote_counts(part: str, quote: str, printed: str) -> str:
@@ -672,34 +708,49 @@ def quote_counts(part: str, quote: str, printed: str) -> str:
     return ""  # it counts
 
 
-def stated_parts(unit: dict, answer: dict) -> dict | None:
-    """The core parts the unit's words state, by the agent's quotes: {part: the quote that counts, or ""}. A quote counts
-    when the words hold it, and for what made the work hard when it also says how (quote_counts). None when the answer rates
-    nothing (an answer in the shape before verdicts, or a garbled one): the unit has no verdict."""
+def judge_parts(unit: dict, answer: dict) -> tuple[dict, dict, dict] | None:
+    """The core parts the unit's words state, by the agent's quotes, with the quotes that did not count and why:
+    ({part: the quote that counts, or ""}, {part: a quote that did not count}, {part: why}). A quote counts when the words
+    hold it (said_in), for what made the work hard when it does not just name where the work began (quote_counts), when no
+    other part counted the same words ("repeated"), and when the three parts do not all come from one sentence ("one_sentence":
+    one sentence never makes a unit strong; the last of the three does not count). None when the answer rates nothing (an
+    answer in the shape before verdicts, or a garbled one): the unit has no verdict."""
     st = answer.get("stated") if isinstance(answer, dict) else None  # {"hard": "...", "decision": "", "mechanism": "..."}
     if not isinstance(st, dict):  # nothing rated
         return None
     printed = f"{unit.get('title', '')}\n{unit.get('text', '')}"  # what the unit prints: its title and its words
-    out = {}  # per part
+    parts, refused, why = {}, {}, {}  # per part: the quote that counts; a quote that did not, and why
     for p in CORE:  # the three parts
-        quotes = [q for q in C.as_list(st.get(p)) if isinstance(q, str) and q.strip()]  # one quote, or several
-        out[p] = next((" ".join(q.split()) for q in quotes if not quote_counts(p, q, printed)), "")  # the first that counts; one that does not states nothing
-    return out
+        quotes = [" ".join(q.split()) for q in C.as_list(st.get(p)) if isinstance(q, str) and q.strip()]  # one quote, or several
+        parts[p] = next((q for q in quotes if not quote_counts(p, q, printed)), "")  # the first that counts
+        if not parts[p] and quotes:  # the agent gave words, and none counted
+            refused[p], why[p] = quotes[0][:300], quote_counts(p, quotes[0], printed)
+    seen = {}  # the words each counted quote holds, by the part that counted them first
+    for p in CORE:  # in the parts' order
+        key = quote_words(parts[p]).replace(" ", "")  # the words, however spaced
+        if key and key in seen:  # the same words already counted for another part: once only
+            refused[p], why[p], parts[p] = parts[p][:300], "repeated", ""
+        elif key:
+            seen[key] = p
+    if all(parts[p] for p in CORE):  # all three: they must not all come from one sentence
+        cut = [unit.get("title", "")] + (unit.get("sentences") or sentences(unit.get("text", "")))  # the title, then each sentence (a page's words cut as an item's are)
+        where = [next((k for k, x in enumerate(cut) if said_in(parts[p], x)), None) for p in CORE]  # the one sentence that holds each quote, if one does
+        if where[0] is not None and where[0] == where[1] == where[2]:  # one sentence for all three
+            refused["mechanism"], why["mechanism"], parts["mechanism"] = parts["mechanism"][:300], "one_sentence", ""
+    return parts, refused, why
 
 
-def refused_quotes(unit: dict, answer: dict, parts: dict) -> tuple[dict, dict]:
-    """The quotes the agent gave for a part that do not count, and why (quote_counts): kept on the unit, so a reader sees why
-    a part it called stated counts as missing. Returns ({part: quote}, {part: why})."""
-    st = answer.get("stated") if isinstance(answer, dict) else None  # the agent's quotes
-    if not isinstance(st, dict):  # nothing rated
-        return {}, {}
-    printed = f"{unit.get('title', '')}\n{unit.get('text', '')}"  # the same words the quotes were held to
-    quotes, why = {}, {}  # per missing part with a quote
-    for p in CORE:  # the three parts
-        q = next((q for q in C.as_list(st.get(p)) if isinstance(q, str) and q.strip()), None) if not parts.get(p) else None  # a missing part's first quote
-        if q:  # the agent gave words that did not count
-            quotes[p], why[p] = " ".join(q.split())[:300], quote_counts(p, q, printed)
-    return quotes, why
+def stated_parts(unit: dict, answer: dict) -> dict | None:
+    """The core parts the unit's words state (judge_parts): {part: the quote that counts, or ""}, or None when nothing was rated."""
+    got = judge_parts(unit, answer)  # the whole judgment
+    return got[0] if got else None
+
+
+def refused_quotes(unit: dict, answer: dict, parts: dict | None = None) -> tuple[dict, dict]:
+    """The quotes the agent gave for a part that do not count, and why (judge_parts): kept on the unit, so a reader sees why a
+    part it called stated counts as missing. Returns ({part: quote}, {part: why})."""
+    got = judge_parts(unit, answer)  # the same judgment
+    return (got[1], got[2]) if got else ({}, {})
 
 
 def verdict_of(parts: dict) -> str:
@@ -754,11 +805,13 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
     found = {u["id"]: rule_findings(u, lang, o) for u, _, o in rows}  # the checks that need no agent
     agent_on = ask is not None or (llm.chosen(backend)[0] != "none")  # an agent can be asked
     calls, stopped, read, skipped = 0, "", set(), set()  # model calls, why it stopped, units the agent read, pages it set aside
+    limited, asked = False, set()  # whether the call limit left batches unasked; the units whose batch the agent answered
     rated = {}  # unit id -> (verdict, the parts its words state, the quotes that did not count, and why)
     if agent_on and rows:  # the agent's part
         ask = ask or model_ask(backend, raw)  # the model, a replay or a test's stand-in
         for batch in batches(rows):  # one call per batch
             if calls >= max_calls:  # the limit the caller set
+                limited = True  # the reason the rest stays unread, said in the notes
                 break  # the rest stays unread, and the review says how many
             calls += 1  # counted before it is made
             try:
@@ -775,6 +828,7 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
                         if ":" not in k:
                             answers.setdefault(kind + k, a)
             for u, pool, _ in batch:  # each unit of the batch
+                asked.add(u["id"])  # its batch was asked and answered: an unread one was left out by the agent
                 a = answers.get(u["id"])  # its answer
                 if a is None:  # the model left it out
                     continue  # unread: counted below
@@ -783,8 +837,9 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
                         skipped.add(u["id"])  # set aside: no findings
                     else:
                         mine = agent_findings(u, a, {i for i, _ in pool}, ctx, lang)  # the agent's findings, checked
-                        parts = stated_parts(u, a)  # the core parts its words state, by quotes found in them
-                        rate = (verdict_of(parts), parts, *refused_quotes(u, a, parts)) if parts is not None else None  # rated: the verdict follows the rule
+                        judged = judge_parts(u, a)  # the core parts its words state, by quotes found in them, and the quotes that did not count
+                        parts = judged[0] if judged else None
+                        rate = (verdict_of(parts), parts, judged[1], judged[2]) if judged else None  # rated: the verdict follows the rule
                         if rate:  # and the findings follow the verdict
                             mine = by_verdict(u, mine, parts, rate[0], lang)
                         found[u["id"]] = merge(found[u["id"]], mine)  # merged with the rule's
@@ -826,8 +881,13 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
     if old is None:  # nothing went out yet
         notes.append("no_baseline")
     unread = sum(1 for x in out_units if not x["reviewed"])  # units the agent never read
-    if unread:  # the limit was reached, or it stopped
+    if unread:  # the limit was reached, it stopped, or its answer left them out
         notes.append(f"unreviewed:{unread}")
+    left_out = sum(1 for x in out_units if not x["reviewed"] and x["id"] in asked)  # asked and answered, but not about them
+    if left_out:  # the agent's answer left these out (or answered them in a shape no check could read)
+        notes.append(f"unanswered:{left_out}")
+    if limited:  # the call limit stopped the review before every batch was asked
+        notes.append("limit")
     if stopped:  # the backend stopped
         notes.append("stopped")
     every = [f for x in out_units for f in x["findings"]]  # every finding
@@ -876,9 +936,11 @@ def print_review(rec: dict, out=None) -> None:
         key = n.split(":")[0]  # unreviewed:N carries its count
         if key == "no_agent":
             print(t("no_agent"), file=out)
-        elif key == "unreviewed":  # the limit is named only when it was the reason
-            limit = rec.get("calls", 0) >= (rec.get("max_calls") or MAX_CALLS) and not rec.get("stopped")
-            print(t("unreviewed_limit" if limit else "unreviewed", n=n.split(":")[1], calls=rec.get("max_calls")), file=out)
+        elif key == "unreviewed":  # each reason said as it was: the call limit, a stop (said below), or an answer that left units out
+            notes = rec.get("notes") or []
+            print(t("unreviewed_limit" if "limit" in notes else "unreviewed", n=n.split(":")[1], calls=rec.get("max_calls")), file=out)
+        elif key == "unanswered":
+            print(t("unanswered", n=n.split(":")[1]), file=out)
         elif key == "stopped":
             print(t("stopped", why=rec.get("stopped", "")[:160]), file=out)
         elif key == "no_deck":
@@ -899,7 +961,7 @@ def cmd_review(a) -> int:
     if a.count:  # only how many calls it would make
         print(calls_needed(prof, a.lang, pages, old))
         return 0
-    rec = review(prof, a.lang, style=style, pages=pages, old=old, ask=ask, backend=a.backend, max_calls=a.max_calls, raw=raw)  # the review
+    rec = review(prof, a.lang, style=style, pages=pages, old=old, ask=ask, backend=a.backend, max_calls=a.max_calls if a.max_calls is not None else call_limit(), raw=raw)  # the review
     if a.out:  # kept for the panel or a script
         W.write_json(a.out, rec)
     print_review(rec)  # what it found
@@ -923,7 +985,7 @@ def main(argv=None) -> int:
     r.add_argument("--deck", help="the edition's deck PDF")  # its pages are read too
     r.add_argument("--against", help="the profile of the copy that last went out")  # what it is held against
     r.add_argument("--backend", help="model backend (default: OFFEROWL_LLM or the default order)")  # the backend
-    r.add_argument("--max-calls", type=int, default=MAX_CALLS)  # the call limit
+    r.add_argument("--max-calls", type=int, default=None, help="model calls the review may take (default: OFFEROWL_DEPTH_CALLS, else 8)")  # the call limit
     r.add_argument("--count", action="store_true", help="print how many model calls the review would make, and stop")  # count before a real run
     r.add_argument("-o", "--out", help="keep the review here as JSON")  # for a script
     r.add_argument("--raw", help="keep the model's answers here, for audit and replay")  # the answers

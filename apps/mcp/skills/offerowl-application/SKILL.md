@@ -105,7 +105,8 @@ Every finding has one way on:
 - a **rewrite** that cites the item's evidence and already passed the draft's checks: use it (`apply_depth_rewrite`) when it
   is right; or
 - a **question** for the person: ask it, word for word if you like, and keep their answer (`answer_depth`). Their answer
-  becomes evidence of that project; then draft again or rewrite the item from it.
+  becomes evidence of that project, never a line of its own; then draft again or rewrite the item from it. A deck page that
+  names no project (`needs_project`) needs the person to say which project it is about: pass it as `project`.
 
 Leave a finding only when the person says so (`leave_depth_finding`): it stays left while the item's words stay the same.
 Never answer a question yourself, and never fill a gate with words the evidence does not hold. A review never blocks an

@@ -5,6 +5,9 @@ One item is written as a draft writes it (its ledger kept under "ledger"), one b
 (a resume kept by hand, with its company's projects off the resume), and a deck of three fictional pages. The stand-in is a
 plain function with the model's signature; no real model and no container."""
 import copy  # profiles are copied before a test changes them
+import io  # the command line's words, caught
+import os  # the language of messages
+from unittest import mock  # one test's environment
 import json  # every file is JSON
 import pathlib  # paths
 import subprocess  # the command line
@@ -289,7 +292,7 @@ class Verdicts(unittest.TestCase):
         for quote in ("외부 저장소를 쓸 수 없는 폐쇄망", "배포가 승인 경로를 멈추던 구조", "승인 요청이 몰리면 배포가 멈췄다", "재기동에 사흘이 걸렸다",  # a word of how it was hard
                       "정확도와 지연을 동시에 맞춰야 했다", "첫 시도의 적중률이 기대에 못 미쳤다", "서비스를 멈추지 않고 옮겨야 했다",
                       "a closed network where packages could not be installed", "Deploys stopped whenever approvals piled up", "The restart took three days",
-                      "일반 권한으로는 저장소에서 막힘", "연결이 바닥나던 잠금 충돌", "적립금이 남는 틈", "a race between two writers"):  # an event or a problem: the agent's judgment
+                      "야간 백업이 끝나기 전에 집계 작업이 시작되던 순서", "두 작업이 같은 행을 고치던 경합", "옛 값을 내주던 캐시 키", "a race between two writers"):  # an event or a problem: the agent's judgment
             self.assertFalse(D.is_situation(quote), quote)
         self.assertTrue(D.shows_difficulty("폐쇄망이라서 패키지를 받지 못했다"))  # the words of how it was hard, in both languages
         self.assertTrue(D.shows_difficulty("could not reach the package mirror"))
@@ -371,6 +374,75 @@ class Verdicts(unittest.TestCase):
         self.assertIn('Under "stated", copy for each part the printed words that state it, exactly as printed', p)
         self.assertIn("All three stated: the unit is strong. Give it no findings, except \"names\" or \"routine\" when they matter.", p)
         self.assertIn('"stated": {"hard":', p)  # the shape of the answer
+
+
+class ReviewFindings(unittest.TestCase):
+    """What the harness must hold in the engine, each held here (fictional words only)."""
+
+    def test_a_page_pairs_by_its_title_and_a_page_naming_two_stays_unpaired(self):  # the title area decides, held to more; two alike: no pair
+        P = D.Pools(edition(), "ko")
+        body = "당번이 받는 알림을 줄인 일의 설명이 이어진다. " * 8  # the page's own words, no title in them
+        own = D.slides_of(["02\nNARA CLOUD\nPROJECT 02 / 03\n온콜 체계 수립\n플랫폼 이관 뒤의 " + body], "ko")[0]  # its title names nara-2; its words hold half of nara-1's title
+        self.assertEqual("nara-2", P.pair(own))
+        both = D.slides_of(["CONTENTS\n온콜 체계 수립 / 모니터링 대시보드 구축 지원\n" + body], "ko")[0]  # a contents page: two titles alike
+        self.assertIsNone(P.pair(both))
+        rec = D.review(edition(), "ko", pages=["CONTENTS\n온콜 체계 수립 / 모니터링 대시보드 구축 지원\n" + body], backend="none")
+        self.assertNotIn("pid", next(u for u in rec["units"] if u["kind"] == "slide"))  # its answers name their project
+
+    def test_an_english_item_loses_names_not_words(self):  # in English every word is Latin: only names count as lost
+        self.assertEqual(["kubernetes", "grafana"], D.lost_names("Moved the billing platform to Kubernetes and watched latency in Grafana.",
+                                                                 "Moved the billing platform and cut its latency.", "en"))
+        old, now = edition(), edition()
+        old["roles"][0]["projects"][0]["summary"]["en"] = "Took on the Gasang Bank analytics platform. Moved it to Kubernetes and watched queries in Grafana."
+        now["roles"][0]["projects"][0]["summary"]["en"] = "Took on the Gasang Bank analytics platform. Moved it and cut the waiting."
+        rec = D.review(now, "en", backend="none", old=old)
+        f = next(f for f in rec["units"][0]["findings"] if f["code"] == "depth_thinner")
+        self.assertEqual(["kubernetes", "grafana"], f["lost"])  # never "watched" or "queries"
+
+    def test_quote_pieces_keep_their_order_and_a_length(self):  # "A ... B" means A, then B, each long enough to point at words
+        words = "서버를 늘리는 대신 배치를 노드마다 나눠 돌리도록 Kubernetes로 옮겼다."
+        self.assertTrue(D.said_in("서버를 늘리는 대신 ... Kubernetes로 옮겼다", words))
+        self.assertFalse(D.said_in("Kubernetes로 옮겼다 ... 서버를 늘리는 대신", words))  # out of order
+        self.assertFalse(D.said_in("서버를 늘리는 대신 ... 노드", words))  # a piece of two letters points at nothing
+
+    def test_one_sentence_never_states_all_three(self):  # the same words or the same sentence for every part: not strong
+        p = edition()
+        p["roles"][0]["projects"][0]["summary"]["ko"] = "야간 배치가 아침까지 밀리자 서버를 늘리는 대신 배치를 노드마다 나눠 돌려 지연을 줄였다."
+        one = {"hard": "야간 배치가 아침까지 밀리자", "decision": "서버를 늘리는 대신 배치를 노드마다 나눠", "mechanism": "나눠 돌려 지연을 줄였다"}
+        rec = D.review(p, "ko", ask=stand_in({"item:nara-1": {"stated": one, "findings": []}}))
+        nara = next(u for u in rec["units"] if u["id"] == "item:nara-1")
+        self.assertEqual(("adequate", ["mechanism"], {"mechanism": "one_sentence"}), (nara["verdict"], nara["missing"], nara["refused_why"]))
+        same = {"hard": "야간 배치가 아침까지 밀리자", "decision": "야간 배치가 아침까지 밀리자", "mechanism": ""}
+        rec = D.review(p, "ko", ask=stand_in({"item:nara-1": {"stated": same, "findings": []}}))
+        nara = next(u for u in rec["units"] if u["id"] == "item:nara-1")
+        self.assertEqual(("thin", {"decision": "repeated"}), (nara["verdict"], nara["refused_why"]))  # the same words count once
+
+    def test_the_scale_of_the_work_is_no_circumstance(self):  # an organisation or an audience is the work's size, never the person's
+        for text in ("임직원 3,000명 조직의 그룹웨어를 이관", "a 10,000-person organisation", "500만 명이 쓰는 앱", "직원 120명 회사의 ERP", "served 3,000 people"):
+            self.assertEqual([], F.circumstances(text), text)
+        for text in ("5명 팀을 맡아 운영", "a 4-person team", "Led a team of four engineers", "12명 개발팀을 이끌며"):  # a team's headcount stays one
+            self.assertTrue(F.circumstances(text), text)
+
+    def test_unread_units_say_why(self):  # an answer that left units out is not the call limit, nor a stop
+        rec, _ = AgentPart.review(AgentPart(), {"item:nara-1": {"findings": []}})  # dasom-ko1 left out of the answer
+        self.assertEqual(["no_deck", "no_baseline", "unreviewed:1", "unanswered:1"], rec["notes"])
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"OFFEROWL_LANG": "en"}):
+            D.print_review(rec, out)
+        self.assertIn("1 units were not read by the agent\n", out.getvalue())
+        self.assertIn("its answer left them out", out.getvalue())
+        self.assertNotIn("call limit", out.getvalue())
+        pages = [f"결제 데이터 플랫폼 이관 {n} " + "분석 플랫폼을 옮긴 일의 설명이 이어진다. " * 40 for n in range(40)]  # more batches than one call
+        rec, _ = AgentPart.review(AgentPart(), {}, pages=pages, max_calls=1)
+        self.assertIn("limit", rec["notes"])  # the limit is named only when it cut the review
+
+    def test_an_older_copy_is_matched_by_its_project_id_only(self):  # another project with the same title is not this item
+        old = edition()
+        moved = old["roles"][0]["projects"][0]
+        moved["id"] = "nara-9"  # another project...
+        moved["summary"]["ko"] = "가상은행 분석 플랫폼을 Kubernetes로 이관. Prometheus 지표로 확인"  # ...whose words named tools
+        rec = D.review(edition(), "ko", backend="none", old=old)
+        self.assertFalse([f for u in rec["units"] for f in u["findings"] if f["code"] == "depth_thinner"])  # nothing lost: it was never this item
 
 
 class CommandLine(unittest.TestCase):

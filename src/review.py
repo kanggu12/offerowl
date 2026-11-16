@@ -24,9 +24,11 @@ ROLE_FIELDS = ("title", "start", "end")  # fields a role candidate fills
 MSG = {  # what this step says, in both languages with the same keys
     "en": {"bad_profile": "this is not a profile in the expected form", "bad_field": "{field} is not in the expected form",
            "no_org": "Company not set", "role_kept": "This role already has a title and dates, so they were left as they are. If they differ, change them in the draft",
+           "project_gone": "The project this fact belongs to is not in the profile any more, so it was kept as evidence only and prints nowhere",
            "need_name": "Please fill in your name", "need_email": "Please fill in your email", "need_role": "Please add at least one role"},
     "ko": {"bad_profile": "프로필 꼴이 다르다", "bad_field": "{field} 꼴이 다르다",
            "no_org": "소속 미정", "role_kept": "이미 직무와 기간이 있어 바꾸지 않았다. 다르면 초안에서 고친다",
+           "project_gone": "이 사실이 속한 프로젝트가 프로필에 없어 근거로만 남기고 어디에도 인쇄하지 않았다",
            "need_name": "이름을 채워 주세요", "need_email": "이메일을 채워 주세요", "need_role": "경력을 하나 넣어 주세요"},
 }
 
@@ -160,6 +162,8 @@ def accept(draft: dict, cand: dict, c: str = None) -> str:
                 target["body_md"] = (str(body or "").rstrip() + "\n" + line).strip()
             target.setdefault("cand_lines", {})[c] = line  # what this fact added, for reject() and the evidence map
             return ""
+        if cand.get("project"):  # it names a project that is not there (gone, or an id of another edition): an answer never prints by itself
+            return t("project_gone")
         r = _role(draft, cand, c)
         p = {"id": "c" + c, "title": cand.get("title", ""), "period": cand.get("period", ""), "summary": cand.get("statement", ""), "cand": c}
         if isinstance(cand.get("evidence"), list) and cand["evidence"]:  # the entries an edited item rests on

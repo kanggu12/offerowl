@@ -63,7 +63,7 @@ For example, a panel on port 9000 that the agent may only read:
 | `move_job` | A stage, its date or any stage's day (`dates`), the next step (a link it comes with kept whole) or the result; `advance` moves one column right | `POST /api/v1/tracker/edit`, `next` |
 | `log_round` | Keep an interview round: its kind, day, the questions asked and notes; change or remove one | `POST /api/v1/tracker/round` |
 | `depth_review` | The depth review of an edition now (task `depth:<job>`), with the AI backend or the checks that need none | `POST /api/v1/jobs/depth` |
-| `answer_depth` | The person's answer to a finding's question, kept as a fact of that project | `POST /api/v1/jobs/depth/answer` |
+| `answer_depth` | The person's answer to a finding's question, kept as a fact of that project, never printed by itself; a deck page that names no project takes `project` (one of `depth_findings`' `projects`, as the person says) | `POST /api/v1/jobs/depth/answer` |
 | `apply_depth_rewrite` | A finding's rewrite in place of the sentence it replaces | `POST /api/v1/jobs/depth/apply` |
 | `leave_depth_finding` | A finding left as it is, by the person's choice | `POST /api/v1/jobs/depth/leave` |
 | `remember_rule` | One of the person's corrections kept as a row of their pack's claims (`retired`, `shared`, `proposal`) | `POST /api/v1/style/rule` |

@@ -400,8 +400,8 @@ class Router:
         if path in ("/api/v1/jobs/depth/answer", "/api/v1/jobs/depth/apply", "/api/v1/jobs/depth/leave"):  # what the person does with one finding
             from . import depth  # the finding's actions
             jid, lang, fid = a.need_job(req), lang_of(req.get("lang")), str(req.get("finding") or "")  # which edition and which finding
-            if path.endswith("/answer"):  # an answer to its question, kept as a fact of its project: one undo step
-                return depth.answer(a.tasks, jid, lang, fid, req.get("text"))
+            if path.endswith("/answer"):  # an answer to its question, kept as a fact of its project (a page that names none says which): one undo step
+                return depth.answer(a.tasks, jid, lang, fid, req.get("text"), str(req.get("project") or "") or None)
             if path.endswith("/apply"):  # its rewrite in place of the sentence it replaces: one undo step (refused once submitted)
                 return depth.apply(a.tasks, jid, lang, fid)
             return depth.leave(a.tasks, jid, lang, fid)  # left as it is: one undo step

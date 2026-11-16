@@ -32,6 +32,11 @@ CATALOGS.ko = {
   "One of the three is not said.": "셋 가운데 하나가 쓰여 있지 않습니다.", "The agent did not rate these.": "에이전트가 판정하지 않았습니다.",
   "Two or more of these are not said: what made it hard, the decision and its alternative, why it worked. Before this edition goes out, fix each from your evidence or answer its question.": "어려웠던 점, 결정과 대안, 효과가 난 까닭 가운데 둘 이상이 쓰여 있지 않습니다. 이 판을 내보내기 전에 하나씩 근거로 고쳐 쓰거나 질문에 답합니다.",
   "Filled: what was missing is used, answered or left.": "채움: 빠진 것마다 문장을 쓰거나 답하거나 그대로 두었습니다.",
+  "{n} part was not read: the agent's answer left it out. Review again to have it read.": "{n}곳은 읽히지 않았습니다. 에이전트의 답에서 빠졌습니다. 다시 검토하면 읽습니다.",
+  "{n} parts were not read: the agent's answer left them out. Review again to have them read.": "{n}곳은 읽히지 않았습니다. 에이전트의 답에서 빠졌습니다. 다시 검토하면 읽습니다.",
+  "This page names no project. The project it is about": "이 쪽은 프로젝트를 짚지 않습니다. 이 쪽이 다루는 프로젝트",
+  "Pick a project": "프로젝트 고르기", "Pick the project this page is about first: the answer is kept with it.": "이 쪽이 다루는 프로젝트를 먼저 고릅니다. 답은 그 프로젝트에 남습니다.",
+  "That answer names no project, so it was not kept: an answer never prints by itself. Pick the project the page is about.": "답이 속할 프로젝트가 없어 남기지 않았습니다. 답은 혼자 인쇄되지 않습니다. 이 쪽이 다루는 프로젝트를 고릅니다.",
   // Make's front door
   "Where things stand": "지금 상황", "Applications written from your evidence": "근거로 쓰는 지원 서류", "in progress": "진행 중", "at the interview": "면접 단계",
   "in all": "전체", "Next": "다음", "Applications in progress": "진행 중인 지원", "See the board": "보드로 보기", "Fit {n}": "적합도 {n}",

@@ -235,6 +235,140 @@ class EditionTests(Base):
         self.assertNotEqual("unsupported", s["state"], s)
 
 
+class ReviewFindingsAPI(Base):
+    """What the harness must hold in the API, each held here (the fictional example only)."""
+
+    def kept(self, c, units: list, lang: str = "ko", job: str = GENERAL) -> dict:
+        """A kept review with the given units, as a review writes it (its own id, its notes and counts)."""
+        rec = {"schema": "offerowl-depth/0.1", "lang": lang, "at": "2026-11-17 09:00", "agent": True, "rid": "r-kept", "notes": [], "counts": {}, "units": units}
+        write_json(c.api.tasks.ws.job_dir(job) / f"depth.{lang}.json", rec)
+        return rec
+
+    @staticmethod
+    def ask_unit(uid: str, pid: str | None, fid: str = "fq") -> dict:
+        """One unit with one open question: a deck page (paired with pid, or with none) or an item."""
+        return {"id": uid, "kind": "slide" if uid.startswith("slide:") else "item", "page": 3, "title": "승인 경로 분리", "where": "p.3", "text": "승인 경로 분리",
+                "hash": "h", "reviewed": True, **({"pid": pid} if pid else {}), "verdict": "thin", "missing": ["hard", "mechanism"], "gate": True,
+                "findings": [{"id": fid, "unit": uid, "code": "depth_hard", "missing": "무엇이 어려웠는지 없다", "way": "ask", "question": "무엇이 어려웠나요?",
+                              "by": "agent", "state": "open", "verdict": "thin", "gate": True}]}
+
+    @staticmethod
+    def printed(prof: dict, words: str) -> list:
+        """Where a profile prints some words of its own: a section's items, or a project's title or summary (a ledger line is evidence, never printed)."""
+        out = [x for sec in prof.get("sections") or [] for x in sec.get("items") or [] if words in json.dumps(x, ensure_ascii=False)]
+        return out + [p for r in prof.get("roles") or [] for p in r.get("projects") or [] if words in json.dumps([p.get("title"), p.get("summary")], ensure_ascii=False)]
+
+    def refused(self, c, path: str, body: dict) -> str:
+        """The API's refusal code for a request it must refuse."""
+        status, got, _ = c.router.handle("POST", path, {"state": "0"}, body)
+        self.assertEqual(400, status, got)
+        return got["what"]
+
+    def test_an_answer_never_prints_by_itself(self):  # a page that names no project, a project that is gone: refused; a named project: its ledger
+        c = self.world()
+        words = "승인 요청이 몰리면 배포가 승인 경로를 멈췄다"
+        self.kept(c, [self.ask_unit("slide:3", None)])  # a page the review could not pair
+        self.assertEqual("depth_no_project", self.refused(c, "/api/v1/jobs/depth/answer", {"job": GENERAL, "lang": "ko", "finding": "fq", "text": words}))
+        prof = c.api.tasks.facts.profile()
+        self.assertNotIn(words, json.dumps(prof, ensure_ascii=False))  # nowhere: no section of its own, no project of its own
+        c.post("/api/v1/jobs/depth/answer", {"job": GENERAL, "lang": "ko", "finding": "fq", "text": words, "project": "alpha-1"})  # the person names its project
+        prof = c.api.tasks.facts.profile()
+        alpha1 = next(p for r in prof["roles"] for p in r["projects"] if p.get("id") == "alpha-1")
+        self.assertIn("- " + words, alpha1["body_md"])  # one more line of that project's evidence
+        self.assertFalse(self.printed(prof, words))  # and nothing prints it by itself
+        self.kept(c, [self.ask_unit("item:gone-1", "gone-1", "fg")])  # an item whose project is gone since
+        self.assertEqual("depth_no_project", self.refused(c, "/api/v1/jobs/depth/answer", {"job": GENERAL, "lang": "ko", "finding": "fg", "text": "다른 말"}))
+
+    def test_a_submitted_application_takes_no_answer(self):  # as it takes no rewrite
+        c = self.world()
+        jid = c.post("/api/v1/jobs", {"company": "감마", "posting": (ROOT / "tests" / "app" / "fixtures" / "posting_ko.md").read_text(encoding="utf-8")})["job"]
+        c.wait(f"analyze:{jid}")
+        card = c.api.tasks.ws.job_dir(jid) / "status.json"  # its record
+        st = json.loads(card.read_text(encoding="utf-8"))
+        st["locked"] = {"at": "2026-11-07", "folder": "sent", "files": {}, "lang": "ko"}  # submitted, as the lock records it
+        card.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+        self.kept(c, [self.ask_unit("item:alpha-1", "alpha-1")], job=jid)
+        before = c.api.tasks.facts.profile()
+        self.assertEqual("locked", self.refused(c, "/api/v1/jobs/depth/answer", {"job": jid, "lang": "ko", "finding": "fq", "text": "승인 경로를 따로 배포했다"}))
+        self.assertEqual(before, c.api.tasks.facts.profile())  # no fact was kept
+
+    def test_an_english_edition_translated_from_korean(self):  # its sentences are a translation: no rewrite goes into the Korean fact; an answer goes to its project
+        c = self.world(agent="standin")
+        c.post("/api/v1/translate", {"job": GENERAL})  # the English profile, translated by the stand-in
+        self.assertEqual("done", c.wait("translate")["state"])
+        t = c.api.tasks
+        src_before = json.dumps(t.facts.profile(), ensure_ascii=False)  # the Korean facts as they are
+        rec = self.review_en(c)
+        u = next(x for x in rec["units"] if x["id"] == "item:alpha-1")
+        u["findings"].append({"id": "frw", "unit": u["id"], "code": "depth_decision", "missing": "x", "way": "rewrite", "by": "agent", "state": "open",
+                              "rewrite": {"replaces": "", "text": "Each request carried an idempotency key and retries backed off.", "ev": ["alpha-1#3"], "names": {}}})
+        write_json(t.ws.job_dir(GENERAL) / "depth.en.json", {k: v for k, v in rec.items() if k not in ("stale", "now", "projects")})
+        self.assertEqual("edit_in_korean", self.refused(c, "/api/v1/jobs/depth/apply", {"job": GENERAL, "lang": "en", "finding": "frw"}))
+        self.assertEqual(src_before, json.dumps(t.facts.profile(), ensure_ascii=False))  # the Korean source is untouched
+        f = next(f for f in u["findings"] if f["code"] == "depth_mechanism")  # a question of the English item
+        c.post("/api/v1/jobs/depth/answer", {"job": GENERAL, "lang": "en", "finding": f["id"], "text": "Approvals kept flowing once their path deployed on its own"})
+        prof = t.facts.profile()  # the Korean facts
+        alpha1 = next(p for r in prof["roles"] for p in r["projects"] if p.get("id") == "alpha-1")
+        self.assertIn("- Approvals kept flowing once their path deployed on its own", alpha1["body_md"])  # its project's evidence, in the person's words
+        self.assertFalse(self.printed(prof, "Approvals kept flowing"))  # nothing prints it by itself
+
+    def review_en(self, c) -> dict:
+        """The English edition reviewed with the test's stand-in, as the page reads it."""
+        c.api.tasks.depth_ask = stand_in()
+        c.post("/api/v1/jobs/depth", {"job": GENERAL, "lang": "en"})
+        self.assertEqual("done", c.wait(f"depth:{GENERAL}")["state"])
+        return c.get(f"/api/v1/jobs/{GENERAL}/depth", lang="en")
+
+    def test_a_failed_review_says_its_language(self):  # the sheet of that language shows the band
+        c = self.world()
+        c.post("/api/v1/jobs/depth", {"job": GENERAL, "lang": "en"})  # no English profile yet
+        got = c.wait(f"depth:{GENERAL}")
+        self.assertEqual(("error", {"code": "needs_translation", "lang": "en"}), (got["state"], got["error"]))
+
+    def test_a_review_that_finishes_keeps_what_was_done_meanwhile_and_undo_takes_back_only_its_step(self):
+        c = self.world()
+        first = self.review(c, stand_in())
+        f = self.finding(first, "item:beta-1", "depth_mechanism")
+
+        def answering(task, prompt, required):  # the person answers while the next review runs
+            c.post("/api/v1/jobs/depth/answer", {"job": GENERAL, "lang": "ko", "finding": f["id"], "text": "정산과 알림이 각자 이벤트를 읽어 서로 기다리지 않았다"})
+            return stand_in()(task, prompt, required)
+        second = self.review(c, answering)
+        self.assertEqual("answered", self.finding(second, "item:beta-1", "depth_mechanism")["state"])  # the review that finished kept the answer
+
+        def named(task, prompt, required):  # a third review that also finds a name missing on beta-2
+            got = stand_in()(task, prompt, required)
+            for x in got["units"]:
+                if x["id"] == "item:beta-2":
+                    x["findings"].append({"code": "names", "missing": "캐시 이름이 없다", "way": "ask", "question": "어떤 캐시였나요?"})
+            return got
+        third = self.review(c, named)
+        self.assertEqual("answered", self.finding(third, "item:beta-1", "depth_mechanism")["state"])  # carried over: its words did not change
+        c.post("/api/v1/undo", {})  # the answer taken back, and only the answer
+        now = c.get(f"/api/v1/jobs/{GENERAL}/depth", lang="ko")
+        self.assertEqual(third["rid"], now["rid"])  # the newest review stays
+        self.assertTrue(self.finding(now, "item:beta-2", "depth_names"))  # with what only it found
+        self.assertEqual("open", self.finding(now, "item:beta-1", "depth_mechanism")["state"])  # the answer is gone, the gate open again
+
+    def test_a_later_review_keeps_an_answered_gate_closed(self):  # answered, on the same words: done, as a left finding stays left
+        c = self.world()
+        rec = self.review(c, stand_in(rated={"item:beta-2": {"hard": "", "decision": "", "mechanism": ""}}))  # beta-2 thin
+        gate = [f for f in next(u for u in rec["units"] if u["id"] == "item:beta-2")["findings"] if f["gate"]]
+        for f in gate:  # each missing part answered
+            c.post("/api/v1/jobs/depth/answer", {"job": GENERAL, "lang": "ko", "finding": f["id"], "text": "조회가 몰리는 시간에 읽기가 한도에 닿았다"})
+        again = self.review(c, stand_in(rated={"item:beta-2": {"hard": "", "decision": "", "mechanism": ""}}))  # reviewed again: the same words
+        self.assertEqual(0, again["now"]["gates"])  # the gate stays closed
+        self.assertEqual({"answered"}, {f["state"] for f in next(u for u in again["units"] if u["id"] == "item:beta-2")["findings"] if f["gate"]})
+
+    def test_a_rewrite_records_the_blocks_it_cites(self):  # never the whole project
+        c = self.world()
+        rec = self.review(c, stand_in())
+        f = self.finding(rec, "item:alpha-1", "depth_decision")
+        c.post("/api/v1/jobs/depth/apply", {"job": GENERAL, "lang": "ko", "finding": f["id"]})
+        rested = [e.get("evidence") for e in c.api.tasks.facts.edits().values() if e.get("evidence")]
+        self.assertEqual([["alpha-1#3"]], rested)  # the block it cites
+
+
 class RuleTests(Base):
     """The person's corrections kept as rules of their pack: the harness's memory."""
 

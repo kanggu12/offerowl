@@ -198,11 +198,13 @@ def compact_depth(rec: dict) -> dict:
             fs.append(g)
         if fs:  # something is missing
             units.append({"unit": u.get("id"), "kind": u.get("kind"), "title": u.get("title"), "where": u.get("where"), "verdict": u.get("verdict"),
-                          "missing": u.get("missing") or [], "gate": u.get("verdict") == "thin", "changed": bool(u.get("changed")), "findings": fs})
+                          "missing": u.get("missing") or [], "gate": u.get("verdict") == "thin", "changed": bool(u.get("changed")),
+                          **({"project": u["pid"]} if u.get("pid") else {"project": None, "needs_project": u.get("kind") == "slide"}), "findings": fs})  # an unpaired page's answer names its project
         else:  # nothing missing
             clean.append({"title": u.get("title"), "verdict": u.get("verdict")})
     return {"reviewed": True, "at": rec.get("at"), "lang": rec.get("lang"), "agent": rec.get("agent"), "calls": rec.get("calls"), "counts": rec.get("counts"),
-            "now": rec.get("now"), "notes": rec.get("notes"), "stale": bool(rec.get("stale")), "went_out": rec.get("went_out"), "units": units, "clean": clean}
+            "now": rec.get("now"), "notes": rec.get("notes"), "stale": bool(rec.get("stale")), "went_out": rec.get("went_out"), "units": units, "clean": clean,
+            "projects": rec.get("projects") or []}  # the items an unpaired page's answer may belong to
 
 
 PROCEDURE = Path(__file__).resolve().parent / "skills" / "offerowl-application" / "SKILL.md"  # the procedure an agent works in (the harness)
@@ -586,10 +588,12 @@ class Server:
             return {"started": out.get("started"), "task": out.get("task")}
 
         @tool("answer_depth", "Keep the person's answer to a depth finding's question as a fact of that project (their own words, "
-                              "never yours): the next draft can cite it. One undo step.",
-              S({"job": JOB, "lang": LANG, "finding": {"type": "string"}, "text": {"type": "string"}}, ("job", "finding", "text")), read=False)
+                              "never yours): the next draft can cite it; it never prints by itself. A deck page that names no project "
+                              "needs `project` (an item's id from depth_findings' `projects`, as the person says). One undo step.",
+              S({"job": JOB, "lang": LANG, "finding": {"type": "string"}, "text": {"type": "string"}, "project": {"type": "string"}}, ("job", "finding", "text")), read=False)
         def answer_depth(a):
-            return p.post("/api/v1/jobs/depth/answer", {"job": need(a, "job"), "lang": a.get("lang") or "ko", "finding": need(a, "finding"), "text": need(a, "text")})
+            return p.post("/api/v1/jobs/depth/answer", {"job": need(a, "job"), "lang": a.get("lang") or "ko", "finding": need(a, "finding"), "text": need(a, "text"),
+                                                        "project": a.get("project") or ""})
 
         @tool("apply_depth_rewrite", "Use a depth finding's rewrite in place of the sentence it replaces, through the canvas's own "
                                      "checks. Refused for a question, a deck page, a submitted application or an item written again since. One undo step.",

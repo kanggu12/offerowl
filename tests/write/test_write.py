@@ -251,6 +251,29 @@ class CommandLineTests(unittest.TestCase):  # draft.py write and check
             self.assertIn("No model answered", r.stdout)  # the message says so
             self.assertFalse(out.exists())  # nothing was written
 
+    def test_draft_write_says_the_depth_review_s_calls_before_it_runs_and_keeps_its_limit(self):  # the review costs calls of its own
+        import contextlib  # the command's printed words
+        import io  # caught in memory
+        from unittest import mock  # one test's environment
+        with tempfile.TemporaryDirectory() as tmp, Model(**{"depth-review": {"units": []}}) as m:  # every call answered here; the review's answers leave units out
+            src = pathlib.Path(tmp) / "ledger.json"  # the fictional ledger as a file
+            src.write_text(json.dumps(LEDGER, ensure_ascii=False), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"OFFEROWL_LANG": "en", "OFFEROWL_DEPTH_CALLS": "5"}), \
+                    mock.patch.object(llm, "chosen", lambda backend=None: ("stand-in", None)):  # a model is there, whatever this PC has
+                W.main(["write", str(src), "-o", str(pathlib.Path(tmp) / "x.draft.json"), "--record", str(pathlib.Path(tmp) / "x.write.json"),
+                        "--style", PRIVATE, "--langs", "ko", "--depth-calls", "1"])
+            text = out.getvalue()
+            self.assertIn("depth review next: 1 model calls, at most 1 (", text)  # the option outranks the setting
+            self.assertLess(text.index("depth review next:"), text.index("depth review (ko):"))  # said before the review ran
+            self.assertEqual(1, sum(1 for c in m.calls if c[0] == "depth-review"))  # and it kept to the limit
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"OFFEROWL_LANG": "en"}), \
+                    mock.patch.object(llm, "chosen", lambda backend=None: ("stand-in", None)):
+                W.main(["write", str(src), "-o", str(pathlib.Path(tmp) / "y.draft.json"), "--record", str(pathlib.Path(tmp) / "y.write.json"),
+                        "--style", PRIVATE, "--langs", "ko", "--no-depth"])
+            self.assertNotIn("depth review", out.getvalue())  # --no-depth: no review, no calls of its own
+
     def test_draft_check_passes_a_drafted_profile_and_fails_an_edited_one(self):  # the verdict is the last line
         new, _, _ = run_draft()  # one run
         with tempfile.TemporaryDirectory() as tmp:  # a scratch folder

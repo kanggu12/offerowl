@@ -345,6 +345,10 @@ class TestDepthSummary(unittest.TestCase):
         self.assertEqual([True, None], [f.get("gate") for f in u["findings"]])  # the gate is marked; a suggestion carries no mark
         self.assertEqual([{"title": "사내 배포 파이프라인", "verdict": "strong"}], got["clean"])
         self.assertEqual({"open": 2, "gates": 1}, got["now"])  # what is still open, counted as the person acts
+        page = compact_depth({**rec, "projects": [{"pid": "nara-1", "title": "가상은행 분석 플랫폼 이관"}], "units": [{"id": "slide:4", "kind": "slide", "title": "목차", "verdict": None,
+                                                                                                                   "findings": [{"id": "f9", "code": "depth_hard", "way": "ask", "state": "open"}]}]})
+        self.assertEqual((None, True), (page["units"][0]["project"], page["units"][0]["needs_project"]))  # an unpaired page: its answer needs a project
+        self.assertEqual("nara-1", page["projects"][0]["pid"])  # the ones it may name
 
 
 if __name__ == "__main__":

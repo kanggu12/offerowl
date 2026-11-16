@@ -157,8 +157,10 @@ reads each project item the edition prints and each page of its last deck, in on
 
 Each unit the agent reads also gets a **verdict** on the three core parts: what made the work hard, the decision and the
 alternative it beat, and why the result came about. The agent copies the printed words that state each part; a part counts
-as stated only when those words are found in the unit (marks, quotation marks, hyphens and Korean spacing aside), so the
-verdict follows a rule, not a word the model picks. A quote for what made the work hard does not count when it only names
+as stated only when those words are found in the unit (marks, quotation marks, hyphens and Korean spacing aside; a quote
+that skips words with "..." holds its pieces in their order, four letters each at least), so the verdict follows a rule, not
+a word the model picks. The same words count for one part only, and one sentence never states all three: when every quote
+stands in one sentence, the last part does not count. A quote for what made the work hard does not count when it only names
 where the work began: its last word is a setting, the equipment, the material or a state ("scattered metadata", "a slow
 query", "a closed network") and no word in it says how the work was hard ("could not", "stayed at", "took three days", "had
 to", "at once", "because"; `depth_review.is_situation`, in both languages). Such a quote is a starting situation, and the part
@@ -172,26 +174,39 @@ counts as not said:
 
 A stated part takes no finding; a missing part always has one (the agent's, else the part's own question). Units are listed
 thin first (the most parts missing first), then adequate, then any the agent did not rate, then strong. Without an agent no
-unit has a verdict. A quote the unit's words do not hold is kept on the unit (`refused`), so a reader sees why a part the
-agent called stated counts as missing.
+unit has a verdict. A quote that did not count is kept on the unit (`refused`, and why in `refused_why`: `not_in_words`,
+`situation`, `repeated`, `one_sentence`), so a reader sees why a part the agent called stated counts as missing.
 
 - **Two ways on.** A finding is a **rewrite** when the item's evidence holds what is missing: one sentence that replaces a
   printed one or follows the last, citing the evidence, held to the draft's own checks (facts, names, claim strength, the
   pack's words); a rewrite that fails them, or cites what the item was not shown, is never offered and the finding becomes a
   **question** for the person ("What made this hard? What failed first? Why did it work?").
-- **An answer becomes evidence.** The person's answer is kept as a typed fact of that project: one more line of its ledger,
-  which the next draft may cite and the canvas counts as the item's evidence. Using a rewrite edits the sentence through
-  the canvas's own path (one undo step); leaving a finding keeps it left while the item's words stay the same.
+- **An answer becomes evidence, never a line of its own.** The person's answer is kept as a typed fact of that project: one
+  more line of its ledger, which the next draft may cite and the canvas counts as the item's evidence. A deck page that names
+  no project asks which project the answer belongs to; an answer with no project, or whose project is gone, is refused
+  (`depth_no_project`), and so is one on a submitted application (`locked`). Using a rewrite edits the sentence through the
+  canvas's own path and records the blocks it cites as the item's evidence (one undo step); on an English edition translated
+  from a Korean profile, only a sentence a draft wrote takes a rewrite, as the canvas refuses the rest (`edit_in_korean`).
+- **What the person did is kept apart.** Used, answered and left live in `depth.<lang>.acts.json`, never in the review: a
+  review that finishes while the person acts keeps what they did, an undo takes back that step only, and a later review of
+  the same words keeps each finding used, answered or left.
 - **What each unit is read with.** Its project's own ledger blocks, the entries it names in `evidence: [ids]`, its role's
   context, and for an item with no ledger of its own (a resume written by hand beside a ledger of the same company) the
-  role's projects that the resume does not print, best match first. A deck page is paired with the project its title names.
+  role's projects that the resume does not print, best match first. A deck page is paired with the project its title names:
+  the page's first lines that hold words must hold most of one project's title (its rare words weighing more), well ahead of
+  any other; a page that names two alike, or none, stays unpaired.
 - **Without an agent**, two checks still run: circumstance phrases (in both languages) and the names, tools and
-  organisations the copy that went out printed and the edition lost. The review says that the rest did not run.
+  organisations the copy that went out printed and the edition lost. A circumstance is the person's own (the only or first
+  developer, alone, a team's headcount, a join date), never the scale of the work ("an organisation of 3,000"); in an English
+  edition a lost name is a word that looks like one (Kubernetes, AWS, PostgreSQL), never an ordinary word. The review says
+  that the rest did not run.
 - **Against the copy that went out.** An export and a lock keep the edition's words beside its baseline pages
   ([The pages that went out](DOCUMENTS.md#the-pages-that-went-out)); a lock's frozen copy counts too, the newer one first.
-  Items are matched by their project's id, then by title.
-- **Calls.** One per batch of units (about 36,000 characters), eight at most for one review; units the limit left unread
-  are counted and said. `python3 src/depth_review.py review <profile.json> --count` says how many a review would make.
+  Items are matched by their project's id only: another project with the same title is not the same item.
+- **Calls.** One per batch of units (about 36,000 characters), eight at most for one review unless `OFFEROWL_DEPTH_CALLS`
+  says otherwise (`draft write --depth-calls N` too; `draft write` says the count before the review runs, and `--no-depth`
+  skips it). Units left unread are counted with their reason: the call limit, an agent that stopped, or an answer that left
+  them out. `python3 src/depth_review.py review <profile.json> --count` says how many calls a review would make.
 - **The gate is the procedure's, not the export's.** No finding stops an export. The procedure an agent works in makes a
   thin unit's missing parts its gate and the rest suggestions ([MCP.md](MCP.md#the-procedure)); the review's `now` counts
   the findings still open and the thin units whose gate is still open, as the person acts on them.
@@ -203,7 +218,7 @@ demand from Documents (**Review each project's depth**, whose sheet opens at the
 ```bash
 ./offerowl depth review gamma                     # the edition of the job gamma, Korean (--lang en for English)
 ./offerowl depth show general                      # the general edition's last review, thin units first (`general`: a shell reads -general as an option)
-./offerowl depth answer gamma f3a9c1d2e4 "..."     # the person's answer, kept as a fact of that project
+./offerowl depth answer gamma f3a9c1d2e4 "..."     # the person's answer, kept as a fact of that project (--project ID for a page that names none)
 ./offerowl depth apply gamma f0b1c2d3e4            # a rewrite in place of the sentence it replaces
 ./offerowl depth leave gamma f0b1c2d3e4            # left as it is
 python3 src/depth_review.py review profile.json --deck deck.pdf --against sent.json   # a profile on disk, its deck and what went out

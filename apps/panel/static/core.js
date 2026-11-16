@@ -383,6 +383,7 @@ function errorText(e) {                                                         
     depth_no_rewrite: t("That finding has no words to use, or they were used already."), depth_changed: t("The item was written again since the review. Review it again."),
     depth_unsupported: t("The item's evidence does not hold those words, so they were not used. Answer its question instead."),
     depth_finding: t("That finding is not in the review any more. Open the review again."), depth_none: t("This edition has no review yet."),
+    depth_no_project: t("That answer names no project, so it was not kept: an answer never prints by itself. Pick the project the page is about."),
     rule: t("That rule is not in the shape your writing rules keep.") };
   if (words[what]) return words[what];                                              // a known refusal
   if (e.status >= 400 && e.status < 500 && what !== "bad_request") return t("That could not be done. Open the page again and try once more.");   // a refusal with no words of its own: never "a problem on this PC"
