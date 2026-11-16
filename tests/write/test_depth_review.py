@@ -125,7 +125,7 @@ class RuleChecks(unittest.TestCase):
         self.assertEqual(["kubernetes", "prometheus"], f["lost"])  # in the order the old words name them
         self.assertIn("Prometheus", f["went_out"])  # the words that went out, for the person to compare
         self.assertNotIn("no_baseline", rec["notes"])
-        self.assertEqual([], D.lost_names("Fat-tree 패브릭", "Fat\u2011tree 패브릭"))  # a non-breaking hyphen writes the same name
+        self.assertEqual([], D.lost_names("Blue-green 배포", "Blue\u2011green 배포"))  # a non-breaking hyphen writes the same name
         same = D.review(old, "ko", backend="none", old=old)  # the same words as went out: nothing lost
         self.assertFalse([f for u in same["units"] for f in u["findings"] if f["code"] == "depth_thinner"])
 
@@ -245,7 +245,8 @@ class AgentPart(unittest.TestCase):
     def test_the_prompt_says_what_to_judge_and_lists_the_evidence(self):  # what the model is told
         _, calls = self.review({})
         p = calls[0]
-        self.assertIn("what made the work hard", p)
+        self.assertIn("what made solving it hard", p)
+        self.assertIn('A starting situation on its own is not it: "scattered metadata", "a slow query" or "a closed network"', p)  # where the work began is no difficulty
         self.assertIn("Never invent a difficulty, a reason, an alternative or a mechanism", p)
         self.assertIn("- 가상은행 분석 플랫폼 이관 과제.", p)  # the printed sentences, one a line
         self.assertIn("[nara-1#1] 가상은행의 분석 플랫폼이 한 서버에 몰려 있었다.", p)  # the evidence with its id
@@ -268,17 +269,42 @@ class Verdicts(unittest.TestCase):
         self.assertEqual("thin", D.verdict_of({}))  # nothing stated is nothing said
 
     def test_a_quote_counts_only_when_the_words_hold_it(self):  # copied with its marks dropped, its spaces moved, a skip: found; a paraphrase: not
-        words = "서버를 늘리는 대신 배치를 노드마다 나눠 돌리도록 Kubernetes로 옮겼다. ==쿼리 지연이 절반으로 줄었다==. Fat‑tree 패브릭"
+        words = "서버를 늘리는 대신 배치를 노드마다 나눠 돌리도록 Kubernetes로 옮겼다. ==쿼리 지연이 절반으로 줄었다==. Blue\u2011green 배포"
         self.assertTrue(D.said_in("서버를 늘리는 대신 배치를 노드마다 나눠", words))
         self.assertTrue(D.said_in("쿼리 지연이 절반으로 줄었다.", words))  # the highlight marks and the end mark are no words
-        self.assertTrue(D.said_in("“서버를 늘리는 대신”", words))  # curly quotation marks around it
-        self.assertTrue(D.said_in("Fat-tree 패브릭", words))  # a plain hyphen for a typeset one
+        self.assertTrue(D.said_in("\u201c서버를 늘리는 대신\u201d", words))  # curly quotation marks around it
+        self.assertTrue(D.said_in("Blue-green 배포", words))  # a plain hyphen for a typeset one
         self.assertTrue(D.said_in("배치를노드마다 나눠돌리도록", words))  # Korean spacing moved as it was copied
         self.assertTrue(D.said_in("서버를 늘리는 대신 ... Kubernetes로 옮겼다", words))  # a skip between two pieces the words hold
         self.assertFalse(D.said_in("서버를 늘리는 대신 ... 캐시를 붙였다", words))  # one piece they do not hold
         self.assertFalse(D.said_in("노드를 늘려 지연을 줄였다", words))  # a paraphrase states nothing
         self.assertFalse(D.said_in("대신", words))  # a word or two points at nothing
         self.assertFalse(D.said_in("", words))
+
+    def test_a_starting_situation_names_only_where_the_work_began(self):  # a setting, the equipment, the material or a state, said with no difficulty
+        for quote in ("여러 팀 폴더에 흩어진 실험 기록과 산출물", "느린 분석 쿼리", "폐쇄망", "폐쇄망 환경의 분석 플랫폼", "인터넷이 막힌 사내 환경", "제조사가 다른 스토리지 장비",
+                      "한 서버에 몰려 있던 분석 플랫폼", "수작업 중심의 배포 운영", "Scattered metadata and artifacts", "a slow query", "a closed network",
+                      "the legacy monolith", "an air-gapped data center"):
+            self.assertTrue(D.is_situation(quote), quote)
+        for quote in ("외부 저장소를 쓸 수 없는 폐쇄망", "배포가 승인 경로를 멈추던 구조", "승인 요청이 몰리면 배포가 멈췄다", "재기동에 사흘이 걸렸다",  # a word of how it was hard
+                      "정확도와 지연을 동시에 맞춰야 했다", "첫 시도의 적중률이 기대에 못 미쳤다", "서비스를 멈추지 않고 옮겨야 했다",
+                      "a closed network where packages could not be installed", "Deploys stopped whenever approvals piled up", "The restart took three days",
+                      "일반 권한으로는 저장소에서 막힘", "연결이 바닥나던 잠금 충돌", "적립금이 남는 틈", "a race between two writers"):  # an event or a problem: the agent's judgment
+            self.assertFalse(D.is_situation(quote), quote)
+        self.assertTrue(D.shows_difficulty("폐쇄망이라서 패키지를 받지 못했다"))  # the words of how it was hard, in both languages
+        self.assertTrue(D.shows_difficulty("could not reach the package mirror"))
+        self.assertFalse(D.shows_difficulty("100밀리초 응답"))  # milliseconds are no delay
+        self.assertFalse(D.shows_difficulty("took over the platform"))  # taking over is no cost of time
+
+    def test_a_starting_situation_is_no_difficulty(self):  # found in the words, but it only says where the work began
+        p = edition()
+        p["roles"][0]["projects"][0]["summary"]["ko"] = "분석 쿼리가 느린 플랫폼. 서버를 늘리는 대신 배치를 노드마다 나눠 돌리도록 Kubernetes로 옮김. 배치가 노드마다 따로 돌자 ==쿼리 지연이 줄었다=="
+        rec = D.review(p, "ko", ask=stand_in({"item:nara-1": {"stated": {"hard": "분석 쿼리가 느린 플랫폼", "decision": "서버를 늘리는 대신 배치를 노드마다 나눠",
+                                                                            "mechanism": "배치가 노드마다 따로 돌자"}, "findings": []}}))
+        nara = next(u for u in rec["units"] if u["id"] == "item:nara-1")
+        self.assertEqual(("adequate", ["hard"]), (nara["verdict"], nara["missing"]))  # a slow query is where it began, not what made it hard
+        self.assertEqual(({"hard": "분석 쿼리가 느린 플랫폼"}, {"hard": "situation"}), (nara["refused"], nara["refused_why"]))  # said, and why it did not count
+        self.assertEqual(["depth_hard"], [f["code"] for f in nara["findings"]])  # the person is asked what made it hard
 
     def test_a_strong_unit_keeps_only_names_and_routine(self):  # the agent gave a finding of every kind; a strong unit keeps the ones that matter
         p = edition()
@@ -301,7 +327,7 @@ class Verdicts(unittest.TestCase):
                          {"code": "decision", "missing": "x", "way": "ask"}]}}))  # a finding on a part the words state
         nara = next(u for u in rec["units"] if u["id"] == "item:nara-1")
         self.assertEqual(("thin", ["hard", "mechanism"], True), (nara["verdict"], nara["missing"], nara["gate"]))
-        self.assertEqual({"mechanism": "캐시로 쿼리 지연을 줄였다"}, nara["refused"])  # why a part the agent called stated counts as missing
+        self.assertEqual(({"mechanism": "캐시로 쿼리 지연을 줄였다"}, {"mechanism": "not_in_words"}), (nara["refused"], nara["refused_why"]))  # why a part the agent called stated counts as missing
         by = {f["code"]: f for f in nara["findings"]}
         self.assertEqual(["depth_hard", "depth_mechanism", "depth_circumstance"], [f["code"] for f in nara["findings"]])  # no decision: its words state it
         self.assertEqual("무엇이 어려웠나요?", by["depth_hard"]["question"])  # the agent's own question
@@ -320,7 +346,7 @@ class Verdicts(unittest.TestCase):
         p["roles"][1]["projects"].append({"id": "dasom-ko2", "lang": "ko", "title": "배포 승인 경로 분리", "summary": "승인 요청이 몰리면 배포가 멈췄다. 승인 경로만 따로 배포했다."})
         p["roles"][1]["projects"].append({"id": "dasom-ko3", "lang": "ko", "title": "장애 대응 문서", "summary": "장애 유형별 대응 절차를 문서로 만들었다."})
         rec = D.review(p, "ko", ask=stand_in({
-            "item:nara-1": {"stated": {"hard": "분석 쿼리가 한 서버에 몰려", "decision": "서버를 늘리는 대신", "mechanism": "배치가 노드마다 따로 돌자"}, "findings": []},
+            "item:nara-1": {"stated": {"hard": "야간 배치가 아침까지 밀렸다", "decision": "서버를 늘리는 대신", "mechanism": "배치가 노드마다 따로 돌자"}, "findings": []},
             "item:dasom-ko1": {"stated": {"hard": "", "decision": "", "mechanism": ""}, "findings": []},  # thin, all three missing
             "item:dasom-ko2": {"stated": {"hard": "승인 요청이 몰리면 배포가 멈췄다", "decision": "승인 경로만 따로 배포했다", "mechanism": ""}, "findings": []},  # adequate
             "item:dasom-ko3": {"findings": [{"code": "routine", "missing": "문서 작성은 일상 업무다", "way": "ask"}]}}))  # an answer with no rating

@@ -23,8 +23,10 @@ the fact flow (apps/api/depth.py). Findings are notes: an agent's judgment never
 
 Each unit the agent reads gets a verdict on the three core parts: what made the work hard, the decision with the alternative
 it beat, and why the result came about. The agent copies the printed words that state each part; a part counts as stated
-only when those words are found in the unit (said_in), so the verdict follows a rule the code applies, not a word the model
-picks (verdict_of): all three stated is strong, one missing is adequate, two or three missing is thin. A strong unit keeps
+only when those words are found in the unit (said_in), and for what made the work hard only when they do not just name where
+the work began (is_situation: "scattered metadata" or "a closed network" alone is a starting situation, not a difficulty).
+So the verdict follows a rule the code applies, not a word the model picks (verdict_of): all three stated is strong, one
+missing is adequate, two or three missing is thin. A strong unit keeps
 no finding of the agent's but names and routine; a stated part takes no finding; a missing part always has one (the agent's,
 else its own question). Thin units are listed first, and their missing parts are the procedure's gate: each is fixed from
 the evidence or answered by the person (apps/mcp/skills/offerowl-application/SKILL.md); the rest are suggestions.
@@ -383,7 +385,7 @@ class Pools:
 def names_of(text: str) -> set:
     """The names a text prints: Latin words (tools, products, programs) and Korean organisation names, as the fact check
     reads them (src/factcheck.py)."""
-    plain_text = re.sub(r"[\u2010-\u2013\u2212]", "-", str(text or "").replace("==", ""))  # marks are no words; a typeset hyphen (Fat‑tree) is the plain one
+    plain_text = re.sub(r"[\u2010-\u2013\u2212]", "-", str(text or "").replace("==", ""))  # marks are no words; a typeset hyphen (Blue\u2011green) is the plain one
     latin = {w for w in F.latin_tokens(plain_text) if len(re.sub(r"[^a-z]", "", w)) >= 3}  # three letters at least: AI or PM alone is no name a copy can lose
     return latin | F.korean_orgs(plain_text)  # with the organisations a Korean text names
 
@@ -575,16 +577,83 @@ def quote_words(text) -> str:
     """Words for finding a quote in a unit: no marks or quotation marks, a typeset hyphen or dash as the plain one, one space,
     lower case. A model that copies the words drops a mark or a curly quote; the words themselves stay."""
     s = str(text or "").replace("==", "").replace("**", "")  # the highlight and bold marks are no words
-    s = re.sub(r"[‐-―−]", "-", s)  # Fat‑tree, 2023–2024: one hyphen however it was typeset
-    s = re.sub(r"[\"'‘’“”「」『』]", "", s)  # quotation marks of both languages
+    s = re.sub(r"[\u2010-\u2015\u2212]", "-", s)  # Blue\u2011green, 2023\u20132024: one hyphen however it was typeset
+    s = re.sub(r"[\"'\u2018\u2019\u201c\u201d\u300c\u300d\u300e\u300f]", "", s)  # quotation marks of both languages
     return re.sub(r"\s+", " ", s).strip().lower()  # one space, one case
+
+
+# What made the work hard, in words that say how: a limit or an inability, a failure or a first try that did not work, a cost
+# of time or load, requirements held at once, something that had to hold, a cause. The verbs and connectives of each kind, in
+# both languages: a quote that holds one says how the work was hard, whatever it names.
+DIFFICULTY = re.compile("|".join((
+    # Korean: an inability or a limit ("할 수 없었다", "하지 못했다", "하면 안 되는", "한계", "부족")
+    r"수\s?(?:가\s)?없", r"못", r"불가", r"(?<![가-힣])안\s?(?:되|됐|돼)", r"않", r"어렵", r"어려", r"힘들", r"한계", r"제약", r"제한", r"부족",
+    r"모자", r"초과", r"넘쳐", r"넘치", r"병목", r"포화", r"감당",
+    # Korean: a failure, or what did not work first ("멈췄다", "끊겼다", "머물자", "처음에는", "했지만")
+    r"실패", r"멈[추췄춰춤]", r"끊[기겼어]", r"깨[지졌]", r"터[지졌]", r"다운[되됐돼]", r"죽[었는어]", r"누락", r"유실", r"어긋", r"틀어", r"꼬[여였이]",
+    r"머[물무]", r"그[쳤치]", r"처음에는", r"처음엔", r"첫\s?(?:시도|버전|프로토타입)", r"[했였됐었]으나", r"[했였됐었이하]지만", r"그러나", r"오히려", r"되돌", r"롤백",
+    # Korean: the cost of time or load ("사흘이 걸렸다", "아침까지 밀렸다", "요청이 급증")
+    r"걸[렸리려]", r"밀렸", r"밀려", r"밀리[면고는지]", r"늦[어게]", r"급증", r"폭증", r"쌓[여였이]",
+    # Korean: requirements held at once, and what had to hold ("동시에", "멈추지 않고", "중단 없이", "해야 했다", "이내")
+    r"동시에", r"상충", r"충돌", r"맞부딪", r"엇갈", r"면서도", r"사이에서", r"해야", r"하여야", r"지켜야", r"맞춰야", r"유지한\s?채", r"유지하며",
+    r"중단\s?없이", r"무중단으로", r"이내", r"만에",
+    # Korean: a cause ("때문에", "탓에", "~라서")
+    r"때문", r"탓에", r"라서",
+    # English: an inability or a limit
+    r"\bcould(?: not|n't)\b", r"\bcannot\b", r"\bcan't\b", r"\bunable\b", r"\bimpossible\b", r"\blimit", r"\bconstrain", r"\btoo\b", r"\bran out\b",
+    r"\bexceed", r"\bbottleneck", r"\bsaturat", r"\bhard to\b", r"\bdifficult",
+    # English: a failure, or what did not work first
+    r"\bfail", r"\bbroke", r"\bcrash", r"\bstall", r"\bstopped\b", r"\bwent down\b", r"\boutage", r"\blost\b", r"\bstuck\b", r"\bstayed at\b",
+    r"\bdid(?: not|n't) work\b", r"\bat first\b", r"\bfirst (?:attempt|try|version|prototype)\b", r"\bbut\b", r"\bhowever\b", r"\bthough\b", r"\broll(?:ed)? back\b",
+    # English: the cost of time or load
+    r"\btook (?:\w+ )?(?:minutes?|hours?|days?|weeks?|months?)\b", r"\bpiled\b", r"\bspiked\b", r"\bbacklog", r"\bslowed\b", r"\bdelayed\b", r"\bcostly\b", r"\bexpensive\b",
+    # English: requirements held at once, and what had to hold
+    r"\bat once\b", r"\bat the same time\b", r"\bwhile\b", r"\bconflict", r"\bcompeting\b", r"\btrade-?off", r"\bhad to\b", r"\bmust\b", r"\brequired\b",
+    r"\bwithout\b", r"\bwithin (?:a |an |one |two |three |\d)", r"\bno downtime\b", r"\bzero downtime\b",
+    # English: a cause
+    r"\bbecause\b", r"\bdue to\b",
+)))
+
+
+def shows_difficulty(quote) -> bool:
+    """Whether a quote holds a word that says how the work was hard (DIFFICULTY)."""
+    return bool(DIFFICULTY.search(quote_words(quote)))  # marks, quotes and case aside, as said_in reads it
+
+
+# Where the work began: a place or an environment, the equipment, the material, a structure or a state. A quote whose last word
+# is one of them, with no word of DIFFICULTY in it, only names the starting situation ("scattered metadata", "a slow query",
+# "a closed network"), however it is described: not what made solving it hard. A quote that ends on an event, a problem or a
+# consequence ("blocked at the file layer", "a loophole", "a deadlock") is left to the agent's judgment.
+SETTING_KO = ("환경", "망", "네트워크", "센터", "서버룸", "클러스터", "인프라", "시스템", "플랫폼", "서버", "장비", "가속기", "노드", "현장",
+              "데이터", "산출물", "로그", "코드", "코드베이스", "문서", "쿼리", "스크립트", "설정", "파일", "구조", "상태", "상황", "체계", "운영", "레거시")
+SETTING_KO_NOT = ("전망", "희망", "욕망", "사망", "도망")  # words that end like a network and are none
+SETTING_EN = ("environment", "network", "center", "centre", "cluster", "infrastructure", "system", "platform", "server", "hardware", "site",
+              "data", "metadata", "artifact", "log", "code", "codebase", "document", "doc", "query", "queries", "script", "configuration", "config",
+              "file", "structure", "state", "situation", "setup", "architecture", "monolith", "stack", "operation", "process", "accelerator", "node", "gpu")
+PARTICLES = ("에서는", "에서도", "에서", "에는", "으로", "에게", "에", "의", "은", "는", "이", "가", "을", "를", "로", "와", "과", "도", "만")  # what follows a Korean noun
+
+
+def is_situation(quote) -> bool:
+    """Whether a quote for what made the work hard only names where the work began: its last word is a setting, the equipment,
+    the material, a structure or a state (SETTING_KO, SETTING_EN), and no word in it says how the work was hard (DIFFICULTY)."""
+    words = quote_words(quote)  # the quote as said_in reads it
+    if not words or DIFFICULTY.search(words):  # nothing, or it says how it was hard
+        return False
+    last = re.sub(r"[^\w가-힣-]+$", "", words.split(" ")[-1])  # its last word, without a stop or a bracket after it
+    if re.search(r"[가-힣]$", last):  # a Korean word: the particle after the noun goes first
+        for pa in PARTICLES:  # the longest first, as listed
+            if last.endswith(pa) and len(last) > len(pa):
+                last = last[:-len(pa)]
+                break
+        return last.endswith(SETTING_KO) and not last.endswith(SETTING_KO_NOT)  # a compound ends on its head: 폐쇄망, 데이터센터
+    return last in SETTING_EN or last.rstrip("s") in SETTING_EN or last.removesuffix("es") in SETTING_EN  # a plural is the same thing
 
 
 def said_in(quote, text) -> bool:
     """Whether a quote the agent gave stands in the unit's words: each of its pieces (a quote may skip words with "...") is
     found in them, as written or with the spaces left out (Korean spacing varies as words are copied). A quote of fewer
     than six letters points at nothing."""
-    pieces = [p.strip(" .,;:") for p in re.split(r"\.\.\.|…", quote_words(quote))]  # the pieces either side of a skip, without the end marks a copy adds
+    pieces = [p.strip(" .,;:") for p in re.split(r"\.\.\.|\u2026", quote_words(quote))]  # the pieces either side of a skip, without the end marks a copy adds
     pieces = [p for p in pieces if p]  # a skip at either end leaves an empty piece
     if sum(len(p) for p in pieces) < 6:  # "AI", "설계": nothing a reader could weigh
         return False
@@ -593,9 +662,20 @@ def said_in(quote, text) -> bool:
     return all(p in words or p.replace(" ", "") in tight for p in pieces)  # every piece is there
 
 
+def quote_counts(part: str, quote: str, printed: str) -> str:
+    """Why a quote for a part counts or not: "" when it counts, "not_in_words" when the unit's words do not hold it, and
+    "situation" when it is a quote for what made the work hard that only names where the work began (is_situation)."""
+    if not said_in(quote, printed):  # the words do not say it
+        return "not_in_words"
+    if part == "hard" and is_situation(quote):  # a starting situation, not what made solving it hard
+        return "situation"
+    return ""  # it counts
+
+
 def stated_parts(unit: dict, answer: dict) -> dict | None:
-    """The core parts the unit's words state, by the agent's quotes: {part: the quote the words hold, or ""}. None when the
-    answer rates nothing (an answer in the shape before verdicts, or a garbled one): the unit has no verdict."""
+    """The core parts the unit's words state, by the agent's quotes: {part: the quote that counts, or ""}. A quote counts
+    when the words hold it, and for what made the work hard when it also says how (quote_counts). None when the answer rates
+    nothing (an answer in the shape before verdicts, or a garbled one): the unit has no verdict."""
     st = answer.get("stated") if isinstance(answer, dict) else None  # {"hard": "...", "decision": "", "mechanism": "..."}
     if not isinstance(st, dict):  # nothing rated
         return None
@@ -603,18 +683,23 @@ def stated_parts(unit: dict, answer: dict) -> dict | None:
     out = {}  # per part
     for p in CORE:  # the three parts
         quotes = [q for q in C.as_list(st.get(p)) if isinstance(q, str) and q.strip()]  # one quote, or several
-        out[p] = next((" ".join(q.split()) for q in quotes if said_in(q, printed)), "")  # the first the words hold; a quote they do not hold states nothing
+        out[p] = next((" ".join(q.split()) for q in quotes if not quote_counts(p, q, printed)), "")  # the first that counts; one that does not states nothing
     return out
 
 
-def refused_quotes(unit: dict, answer: dict, parts: dict) -> dict:
-    """The quotes the agent gave for a part that the unit's words do not hold: kept on the unit, so a reader sees why a part
-    it called stated counts as missing."""
+def refused_quotes(unit: dict, answer: dict, parts: dict) -> tuple[dict, dict]:
+    """The quotes the agent gave for a part that do not count, and why (quote_counts): kept on the unit, so a reader sees why
+    a part it called stated counts as missing. Returns ({part: quote}, {part: why})."""
     st = answer.get("stated") if isinstance(answer, dict) else None  # the agent's quotes
     if not isinstance(st, dict):  # nothing rated
-        return {}
-    return {p: " ".join(str(q).split())[:300] for p in CORE if not parts.get(p)  # a missing part
-            for q in C.as_list(st.get(p))[:1] if isinstance(q, str) and q.strip()}  # whose quote was not found
+        return {}, {}
+    printed = f"{unit.get('title', '')}\n{unit.get('text', '')}"  # the same words the quotes were held to
+    quotes, why = {}, {}  # per missing part with a quote
+    for p in CORE:  # the three parts
+        q = next((q for q in C.as_list(st.get(p)) if isinstance(q, str) and q.strip()), None) if not parts.get(p) else None  # a missing part's first quote
+        if q:  # the agent gave words that did not count
+            quotes[p], why[p] = " ".join(q.split())[:300], quote_counts(p, q, printed)
+    return quotes, why
 
 
 def verdict_of(parts: dict) -> str:
@@ -669,7 +754,7 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
     found = {u["id"]: rule_findings(u, lang, o) for u, _, o in rows}  # the checks that need no agent
     agent_on = ask is not None or (llm.chosen(backend)[0] != "none")  # an agent can be asked
     calls, stopped, read, skipped = 0, "", set(), set()  # model calls, why it stopped, units the agent read, pages it set aside
-    rated = {}  # unit id -> (verdict, the parts its words state, the quotes they did not hold)
+    rated = {}  # unit id -> (verdict, the parts its words state, the quotes that did not count, and why)
     if agent_on and rows:  # the agent's part
         ask = ask or model_ask(backend, raw)  # the model, a replay or a test's stand-in
         for batch in batches(rows):  # one call per batch
@@ -699,7 +784,7 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
                     else:
                         mine = agent_findings(u, a, {i for i, _ in pool}, ctx, lang)  # the agent's findings, checked
                         parts = stated_parts(u, a)  # the core parts its words state, by quotes found in them
-                        rate = (verdict_of(parts), parts, refused_quotes(u, a, parts)) if parts is not None else None  # rated: the verdict follows the rule
+                        rate = (verdict_of(parts), parts, *refused_quotes(u, a, parts)) if parts is not None else None  # rated: the verdict follows the rule
                         if rate:  # and the findings follow the verdict
                             mine = by_verdict(u, mine, parts, rate[0], lang)
                         found[u["id"]] = merge(found[u["id"]], mine)  # merged with the rule's
@@ -719,7 +804,7 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
             continue
         h = short_hash(u.get("text"))  # the words as reviewed
         fs = found[u["id"]]  # its findings
-        verdict, parts, refused = rated.get(u["id"], (None, None, {}))  # its verdict, when the agent rated it
+        verdict, parts, refused, refused_why = rated.get(u["id"], (None, None, {}, {}))  # its verdict, when the agent rated it
         for f in fs:  # a finding left before, on the same words, stays left
             if keep.get(f["id"]) == h:
                 f["state"] = "left"
@@ -730,7 +815,7 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
                           **({"pid": u["pid"], "role": u["role"]} if u["kind"] == "item" else {"page": u["page"], **({"pid": paired} if paired else {})}),
                           "sentences": u.get("sentences") or [], "hash": h, "reviewed": u["id"] in read or not agent_on,  # read by the agent, or only the rules were asked
                           "n": n, "verdict": verdict, "stated": parts, "missing": [p for p in CORE if not parts[p]] if parts else [],  # the verdict, the quotes of what is said, the parts not said
-                          **({"refused": refused} if refused else {}), "gate": verdict == "thin",  # a quote the words did not hold; a thin unit is the procedure's gate
+                          **({"refused": refused, "refused_why": refused_why} if refused else {}), "gate": verdict == "thin",  # a quote that did not count, and why; a thin unit is the procedure's gate
                           "evidence": [i for i, _ in pool], "findings": fs})
     out_units.sort(key=order_key)  # thin first: what to fill comes before what to polish
     notes = []  # what the review could not do, said

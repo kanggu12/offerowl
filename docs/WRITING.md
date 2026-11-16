@@ -158,7 +158,11 @@ reads each project item the edition prints and each page of its last deck, in on
 Each unit the agent reads also gets a **verdict** on the three core parts: what made the work hard, the decision and the
 alternative it beat, and why the result came about. The agent copies the printed words that state each part; a part counts
 as stated only when those words are found in the unit (marks, quotation marks, hyphens and Korean spacing aside), so the
-verdict follows a rule, not a word the model picks:
+verdict follows a rule, not a word the model picks. A quote for what made the work hard does not count when it only names
+where the work began: its last word is a setting, the equipment, the material or a state ("scattered metadata", "a slow
+query", "a closed network") and no word in it says how the work was hard ("could not", "stayed at", "took three days", "had
+to", "at once", "because"; `depth_review.is_situation`, in both languages). Such a quote is a starting situation, and the part
+counts as not said:
 
 | Verdict | Rule | Its findings |
 |---|---|---|

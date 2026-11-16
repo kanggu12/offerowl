@@ -17,10 +17,10 @@ The answers:
 - the resume draft (src/write_resume.py): each text is an evidence unit's own words, and the English says only that the
   work was done as recorded, so it claims nothing the evidence must back.
 - the deck's figures (src/figure_draft.py): a pipeline per project for the main slot and the side, its steps the evidence's own words.
-- the depth review (src/depth_review.py): each unit's core parts quoted from its own sentences in order (what was hard,
-  the decision, why it worked), as many as it prints, so three sentences rate strong, two adequate, one thin; an item that
-  misses a part and whose evidence says more gets that block as a sentence for its first missing part, and every other
-  missing part is asked.
+- the depth review (src/depth_review.py): each unit's core parts quoted from its own sentences: what made it hard from the
+  first sentence that says how it was hard (none: not said), then the decision and why it worked from the others in order;
+  an item that misses a part and whose evidence says more gets that block as a sentence for its first missing part, and
+  every other missing part is asked.
 - the profile's translation (src/draft.py task_translate): each Korean word becomes "word".
 - the probe of llm.py: {"ok": true}.
 """
@@ -139,11 +139,13 @@ DEPTH_ASK = {"hard": "What made this hard?", "decision": "What did you decide, a
 
 
 def depth(prompt: str) -> dict:
-    """The depth review (src/depth_review.py): for each unit, its printed sentences quoted in order as the three core parts
-    (one sentence states what was hard, two add the decision, three why it worked), so the verdict follows the unit's length:
-    three sentences strong (no findings), two adequate, one thin. An item that misses a part and whose evidence holds a block
-    its words do not say gets that block's own words as a sentence for its first missing part (the rewrite passes the checks
-    by construction); every other missing part is asked, which only the person can answer."""
+    """The depth review (src/depth_review.py): for each unit, what made it hard quoted from its first sentence that says how
+    it was hard (the review's own rule, depth_review.shows_difficulty: a sentence that only names the situation is not it),
+    then the decision and why it worked from its other sentences in order, so the verdict follows the unit's words. An item
+    that misses a part and whose evidence holds a block its words do not say gets that block's own words as a sentence for its
+    first missing part (the rewrite passes the checks by construction); every other missing part is asked, which only the
+    person can answer."""
+    from depth_review import shows_difficulty  # src/ is on the path (above): the same reading of what was hard
     out = []  # one answer per unit
     for head, body in re.findall(r"^### (\S+) \|[^\n]*\n(.*?)(?=^### |\Z)", prompt.partition("\nUnits:\n")[2].partition("\nReturn JSON only")[0], re.M | re.S):  # each unit
         printed, _, ev = body.partition("Evidence (id, then text):")  # its words, and its evidence
@@ -151,7 +153,9 @@ def depth(prompt: str) -> dict:
         fresh = [(i, t) for i, t in rows if len(t) >= 12 and said(t) and said(t) not in printed and " : " not in t and not i.startswith("role:")]  # what the words do not say yet
         lines = re.findall(r"^- (.+)$", printed, re.M) if "Printed sentences:" in printed else re.split(r"(?<=[.!?])\s", printed.partition("Words on the page:")[2].strip())  # an item's sentences, a page's
         lines = [x.replace("==", "").strip() for x in lines if len(x.replace("==", "").strip()) >= 6]  # each long enough to quote
-        stated = {p: (lines[k] if k < len(lines) else "") for k, p in enumerate(DEPTH_ASK)}  # in order: as many parts as sentences
+        hard = next((x for x in lines if shows_difficulty(x)), "")  # the first sentence that says how it was hard, if any
+        rest = [x for x in lines if x != hard]  # the others, in order
+        stated = {"hard": hard, "decision": rest[0] if rest else "", "mechanism": rest[1] if len(rest) > 1 else ""}  # as the words hold them
         missing = [p for p in DEPTH_ASK if not stated[p]]  # the parts its words do not state
         found = []  # its findings: none for a strong unit
         if missing and fresh and head.startswith("item:"):  # its evidence says more: the first missing part from that block

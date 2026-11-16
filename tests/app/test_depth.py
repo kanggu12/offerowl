@@ -260,12 +260,21 @@ class VerdictTests(Base):
     """Strong, adequate or thin through the routes and the command line: thin first, its missing parts the gate, counted again
     as the person acts on them."""
 
-    RATED = {"item:alpha-1": {"hard": "단일 애플리케이션에서 승인 기능을 분리해", "decision": "멱등 키와 재시도 정책을 정했다", "mechanism": "승인 경로를 독립 배포 단위로"},  # all three: strong
-             "item:beta-1": {"hard": "주문 상태 변경을 Kafka 이벤트로", "decision": "정산과 알림이 같은 흐름을 읽게 했다", "mechanism": ""},  # one missing: adequate
+    RATED = {"item:alpha-1": {"hard": "승인 요청이 몰리면 배포가 승인 경로를 멈췄다", "decision": "멱등 키와 재시도 정책을 정했다", "mechanism": "승인 경로를 독립 배포 단위로"},  # all three: strong
+             "item:beta-1": {"hard": "", "decision": "정산과 알림이 같은 흐름을 읽게 했다",  # what made it hard is not said
+                             "mechanism": "주문 상태 변경을 Kafka 이벤트로 내보내 정산과 알림이 같은 흐름을 읽게 했다"},  # so one missing: adequate
              "item:beta-2": {"hard": "", "decision": "자주 읽는 주문 조회에 Redis 캐시를 두고", "mechanism": ""}}  # two missing: thin
 
-    def test_thin_first_and_the_gate_closes_as_the_person_acts(self):
+    def rated_world(self):
+        """The example with alpha-1's first sentence saying what made the work hard, as a person might write it again."""
         c = self.world()
+        model = documents.resume(c.api.tasks, "ko", "navy", None)
+        sid = next(k for k, v in model["sentences"].items() if v["text"].startswith("단일 애플리케이션"))
+        c.post("/api/v1/sentences/edit", {"sid": sid, "text": "승인 요청이 몰리면 배포가 승인 경로를 멈췄다. ==승인 경로를 독립 배포 단위로== 분리했다.", "lang": "ko"})
+        return c
+
+    def test_thin_first_and_the_gate_closes_as_the_person_acts(self):
+        c = self.rated_world()
         rec = self.review(c, stand_in(rated=self.RATED))
         self.assertEqual(["item:beta-2", "item:beta-1", "item:alpha-2", "item:beta-3", "item:alpha-1"], [u["id"] for u in rec["units"]])  # thin, adequate, no verdict, strong
         self.assertEqual(["thin", "adequate", None, None, "strong"], [u["verdict"] for u in rec["units"]])
@@ -283,7 +292,7 @@ class VerdictTests(Base):
         self.assertEqual("thin", now["units"][0]["verdict"])  # the verdict stays the review's until the next review
 
     def test_the_command_line_lists_thin_first_and_says_what_is_left(self):
-        c = self.world()
+        c = self.rated_world()
         self.review(c, stand_in(rated=self.RATED))
         c.settle(60)
         out, err = io.StringIO(), io.StringIO()
@@ -297,7 +306,8 @@ class VerdictTests(Base):
         self.assertLess(text.index("[thin] 주문 조회 캐시 도입"), text.index("[adequate] 주문 이벤트 파이프라인 개발"))  # thin first
         self.assertIn(": not said: what made it hard, why it worked", text)
         self.assertIn("depth_hard (ask, open, fill first)", text)  # a thin item's missing part is the gate
-        self.assertIn("depth_mechanism (ask, open): ", text)  # an adequate item's is a suggestion
+        self.assertIn("- [adequate] 주문 이벤트 파이프라인 개발 [", text)  # one part not said
+        self.assertIn("depth_hard (ask, open): ", text)  # an adequate item's missing part is a suggestion
 
 
 class CommandLineTests(Base):
