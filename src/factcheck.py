@@ -290,7 +290,7 @@ CIRCUMSTANCE = (  # Korean and English patterns alike: a Korean edition may prin
     r"1인\s*(?:개발|운영|체제)", r"첫\s*(?:번째\s*)?(?:개발자|엔지니어|직원|채용)",  # a one-person shop, the first hire
     r"\d+\s*명(?:의|으로|인|짜리)?\s*(?:팀|조직|개발팀|인원)", r"입사(?:\s*직후|하자마자|\s*\d+\s*(?:개월|주|일)\s*만에|\s*첫\s*(?:해|달|주))", r"합류(?:\s*직후|하자마자)",  # a team's size, a join date
     r"\b(?:the\s+)?(?:only|sole|lone|first|single|founding)\s+(?:\w+\s+)?(?:developer|engineer|programmer|hire|employee|member)\b",  # the only, sole or first engineer
-    r"\bsingle-?handedly\b", r"\b(?:by myself|on my own)\b", r"(?<![\w-])alone\b",  # alone ("standalone" is a word of its own)
+    r"\bsingle-?handedly\b", r"\b(?:by myself|on my own)\b", r"\b(?:worked|working)\s+(?:\w+\s+)?alone\b", r"\bsolo\s+(?:developer|engineer|founder)\b",  # alone (never "the approval path alone", which is about the path)
     r"\bteam of (?:\d+|two|three|four|five|six|seven|eight|nine|ten)\b", r"\b\d+-(?:person|member|engineer)\b",  # a team's size
     r"\b(?:right |soon )?after joining\b", r"\bwithin \w+ (?:days|weeks|months) of joining\b")  # a join date
 CIRCUMSTANCE_RE = [re.compile(p, re.I) for p in CIRCUMSTANCE]  # compiled once
