@@ -211,6 +211,15 @@ class AgentPart(unittest.TestCase):
         self.assertEqual(1, len(hard))  # one per code
         self.assertEqual(("rewrite", "b"), (hard[0]["way"], hard[0]["missing"]))  # the try that passed the checks
 
+    def test_an_id_written_with_its_whole_head_line(self):  # a model copied "### item:nara-1 | title | place" as the id: the unit is the same
+        def ask(task, prompt, required):
+            head = next(line for line in prompt.splitlines() if line.startswith("### item:nara-1 | "))  # the unit's head line, as the prompt wrote it
+            return {"units": [{"id": head[4:], "stated": {"hard": "", "decision": "", "mechanism": ""}, "findings": []},  # without the marks
+                              {"id": "### item:dasom-ko1 | 사내 배포 파이프라인 | x", "findings": []}]}  # with them
+        rec = D.review(edition(), "ko", ask=ask)
+        self.assertEqual(0, rec["counts"]["unreviewed"])  # both read
+        self.assertEqual("thin", next(u for u in rec["units"] if u["id"] == "item:nara-1")["verdict"])
+
     def test_the_call_limit_and_the_count_before(self):  # a review makes as many calls as counted, and never more than allowed
         pages = [f"결제 데이터 플랫폼 이관 {n} " + "분석 플랫폼을 옮긴 일의 설명이 이어진다. " * 40 for n in range(40)]  # forty long pages
         need = D.calls_needed(edition(), "ko", pages)

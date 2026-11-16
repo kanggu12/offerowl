@@ -681,10 +681,10 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
             except W.Stopped as e:  # the backend stopped
                 stopped = str(e)[:300]  # said in the review
                 break  # what was found so far stays
-            answers = {}  # by unit id, as the prompt wrote it or with its kind left off ("alpha-1" for "item:alpha-1")
+            answers = {}  # by unit id, as the prompt wrote it, with its kind left off ("alpha-1" for "item:alpha-1"), or with the rest of its head line
             for a in C.as_list((got or {}).get("units") if isinstance(got, dict) else None):
                 if isinstance(a, dict):
-                    k = str(a.get("id") or "").strip()  # the id the model wrote
+                    k = str(a.get("id") or "").strip().removeprefix("###").split(" | ")[0].strip()  # the id the model wrote; a model that copies the whole "### id | title | place" line still names its unit
                     answers[k] = a
                     for kind in ("item:", "slide:"):  # a model may drop the kind before the id: the unit is the same
                         if ":" not in k:
