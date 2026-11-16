@@ -87,6 +87,7 @@ MSG = {  # what this step says, in both languages with the same keys
         "q_names": "Which systems, tools or clients was this about?",
         "q_routine": "What came of this work beyond keeping it running?",
         "q_circumstance": "What did you build or decide there? Write the work instead of the circumstance ('{quote}').",
+        "q_circumstance_plain": "What did you build or decide there? Write the work instead of the circumstance.",
         "q_thinner": "The copy that went out named {lost}. Do they still hold? Bring them back if they do.",
         "m_circumstance": "It states a circumstance ('{quote}') where the work should be.",
         "m_thinner": "The copy that went out named {lost}, which these words no longer say.",
@@ -111,6 +112,7 @@ MSG = {  # what this step says, in both languages with the same keys
         "q_names": "어떤 시스템, 도구, 고객사에 대한 일이었나요?",
         "q_routine": "유지하는 일 말고 그 일로 무엇이 달라졌나요?",
         "q_circumstance": "거기서 무엇을 만들거나 정했나요? 상황('{quote}') 대신 한 일을 씁니다.",
+        "q_circumstance_plain": "거기서 무엇을 만들거나 정했나요? 상황 대신 한 일을 씁니다.",
         "q_thinner": "나간 사본에는 {lost}가 있었습니다. 아직 맞다면 되살립니다.",
         "m_circumstance": "한 일 자리에 상황('{quote}')을 썼다.",
         "m_thinner": "나간 사본에 있던 {lost}가 이 글에는 없다.",
@@ -497,9 +499,10 @@ def agent_findings(unit: dict, answer: dict, pool_ids: set, ctx, lang: str) -> l
         if not code or (code in seen and seen[code][1]):  # an unknown code, or a code whose finding already offers words that pass
             continue
         hint = {"quote": next(iter(F.circumstances(unit.get("text", ""))), ""), "lost": ""}  # what a code's own question quotes, when the words hold it
-        missing = str(f.get("missing") or "").strip() or t("q_" + code[6:], lang, **hint)  # what is missing; the question's words when it said none
+        key = "q_circumstance_plain" if code == "depth_circumstance" and not hint["quote"] else "q_" + code[6:]  # never an empty quote in the words
+        missing = str(f.get("missing") or "").strip() or t(key, lang, **hint)  # what is missing; the question's words when it said none
         rw, why = (checked_rewrite(f, unit, pool_ids, ctx, lang) if str(f.get("way")) == "rewrite" else (None, []))  # the rewrite, checked
-        question = str(f.get("question") or "").strip() or t("q_" + code[6:], lang, **hint)  # its own question, else the code's
+        question = str(f.get("question") or "").strip() or t(key, lang, **hint)  # its own question, else the code's
         if rw:  # the evidence holds it, and the words pass
             made = finding(unit, code, missing, "rewrite", rewrite=rw, question=question if f.get("question") else "")
         else:  # the person is asked

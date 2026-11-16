@@ -189,6 +189,10 @@ class AgentPart(unittest.TestCase):
                               "item:dasom-ko1": {"findings": "not a list"}})  # and a unit answered in another shape
         by = {f["code"]: f for f in rec["units"][0]["findings"]}
         self.assertIn("혼자", by["depth_circumstance"]["question"])  # its own question, quoting the words that hold it
+        plain = edition()
+        plain["roles"][0]["projects"][0]["summary"]["ko"] = "가상은행 분석 플랫폼 이관 과제. ==쿼리 지연 개선=="  # no circumstance in its words
+        again = D.review(plain, "ko", ask=stand_in({"item:nara-1": {"findings": [{"code": "circumstance", "way": "ask"}]}}))
+        self.assertNotIn("('')", again["units"][0]["findings"][0]["question"])  # nothing to quote: no empty quote
         self.assertTrue(by["depth_thinner"]["question"])  # a placeholder with no value is left empty, never an error
         self.assertEqual("ask", by["depth_hard"]["way"])  # a rewrite with no words becomes the question
         self.assertEqual([], next(u for u in rec["units"] if u["id"] == "item:dasom-ko1")["findings"])  # nothing usable: no finding
