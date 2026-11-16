@@ -428,8 +428,8 @@ def main(argv: list | None = None) -> int:
             got = c.get(f"/api/v1/jobs/{job}/depth", lang=a.lang)  # the review as the page reads it
         elif a.cmd == "show":  # the last review
             got = c.get(f"/api/v1/jobs/{job}/depth", lang=a.lang)
-            if got.get("none"):  # never reviewed
-                print(t("none", job=job, lang=a.lang), file=sys.stderr)
+            if got.get("none"):  # never reviewed: the hint names the job as a shell takes it (no leading dash)
+                print(t("none", job="general" if job == GENERAL else job.lstrip("-"), lang=a.lang), file=sys.stderr)
                 return 1
         else:  # one finding acted on
             body = {"job": job, "lang": a.lang, "finding": a.finding, **({"text": a.text} if a.cmd == "answer" else {})}
