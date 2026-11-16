@@ -163,8 +163,9 @@ class Builds(Person):
         self.calls gets (step, the environment's OFFEROWL_BLIND* names, whether the named table was there at that moment); a
         blind edition's ordinary twin is typeset as steps "twin" and "twin_deck" (its settings name it ..._twin)."""
         self.calls = []  # every step, in order
-        out = self.tmp / "made"  # what the steps "make"
-        out.mkdir(exist_ok=True)
+        (ROOT / "output").mkdir(exist_ok=True)  # the engine's folder, where real builds make their PDFs
+        out = pathlib.Path(tempfile.mkdtemp(prefix="made-", dir=str(ROOT / "output")))  # what the steps "make": in the engine's folder, as the
+        self.addCleanup(shutil.rmtree, out, True)  # typesetting writes them, so no check stages a copy of them into output/_inputs
         lock = threading.Lock()  # two builds at once write here
 
         def seen(step, env):  # what one step was given

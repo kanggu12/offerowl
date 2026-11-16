@@ -637,7 +637,7 @@ new words: it is refused with `parity:<n>` (`n` differences), or `parity_uncheck
 | for a project whose name holds a word of the pack's `whole_period`, the resume prints the slide's whole period, every spell of it | `deck_whole_period` |
 | the deck's page uses the resume's colours: the theme's name fill, accent, band and rule, and the highlight (`FFF0A0`) | `deck_theme` |
 | the two PDFs share a font family | `deck_font` |
-| a dated list of the other sections runs newest first (a note to polish; a defect with the pack's `"dates": "fail"`) | `dates_order` |
+| a dated list the pack's `newest_first` names runs newest first; a table whose first cells name kinds (first author, co-author) runs newest first within each kind | `dates_order` |
 
 A deck Offerowl draws prints the resume's names, periods, colours and faces by construction; the check matters most for a
 deck written from your own deck source (`deck/`). A portfolio you made as a PDF is yours as it is and is not measured.
@@ -692,7 +692,7 @@ when the pack is added.
  "glossary": [["백업", "backup"], ["무중단", "without (?:downtime|interruption)|zero-downtime"]],
  "deck_only": ["Platform work at a glance"],
  "whole_period": ["Payments platform"],
- "dates": "fail"
+ "newest_first": ["Awards", "Talks", "Publications"]
 }
 ```
 
@@ -702,7 +702,7 @@ when the pack is added.
 | `glossary` | `[Korean pattern, English pattern]`: when a Korean text holds the first, its English text must hold the second |
 | `deck_only` | titles of slides that stand for no single project of the resume |
 | `whole_period` | words of project names whose resume period must be the slide's whole period |
-| `dates` | `fail` makes a dated list that does not run newest first a defect; a note to polish otherwise |
+| `newest_first` | words of the names of the lists that must run newest first (a list grouped by kind, or ordered by weight, is left as it is) |
 
 ## The profile format
 

@@ -24,7 +24,8 @@ the deck use, src/profile_loader.js, with the job's own choices), never from nam
              whole_period names projects whose slide's whole period the resume must print;
            - the deck uses the resume's colours (the theme's name fill, accent, band, rule and the highlight) and shares a
              font family with it;
-           - a dated list of a section runs newest first (a note to polish, a defect when the pack's parity.dates says "fail").
+           - a dated list the pack's parity.newest_first names runs newest first (within each kind of entry, when a table's
+             first cells name kinds: first-author papers, then co-author ones).
 
     python3 src/check_parity.py langs <ko profile.json> <ko job.json> <en profile.json> <en job.json> [--style pack] [--notes] [--report out.json]
     python3 src/check_parity.py edition <profile.json> <job.json> <resume.pdf> [<deck.pdf>] [--style pack] [--report out.json]
@@ -194,6 +195,27 @@ def printed(view: dict, cfg: dict) -> dict:
     return {"roles": roles, "education": view.get("education") or [], "service": view.get("service"), "competencies": comps,
             "skills": view.get("skills") or [], "sections": sections, "about": view.get("about") or [], "summary": summary,
             }
+
+
+def dated_runs(s: dict) -> list:
+    """(name, [dates of each kind of entry]) of each list a section prints: each entry's first date, in order. A table whose
+    first cells repeat (a kind: first author, co-author) is split by them, as its rows run newest first within each kind."""
+    out = []  # the lists
+    for g in (s.get("groups") or [s]):  # captions with lists of their own, else the section
+        name = f"{s.get('title') or ''} / {g.get('title') or ''}" if s.get("groups") else str(s.get("title") or "")
+        rows = [r for r in g.get("rows") or [] if isinstance(r, (list, tuple)) and r]  # a table's rows
+        rows += [r for b in g.get("blocks") or [] if b.get("table") for r in b["table"].get("rows") or [] if r]  # and a ledger body's
+        kind = [text_of(r[0]).strip() for r in rows]  # each row's first cell
+        repeats = len(set(kind)) < len(kind)  # a kind shared by rows
+        runs = {}  # dates per kind, in order
+        for k, r in zip(kind, rows):
+            ds = dates(text_of(r))
+            if ds:
+                runs.setdefault(k if repeats else "", []).append(ds[0])
+        other = [text_of(x) for x in (g.get("items") or []) + (g.get("lines") or [])] + [text_of(b.get("item")) for b in g.get("blocks") or [] if b.get("item")]  # items and dated lines
+        line_dates = [ds[0] for ds in (dates(e) for e in other) if ds]
+        out.append((name, [*runs.values(), *([line_dates] if line_dates else [])]))
+    return out
 
 
 def entries_any(s: dict) -> bool:
@@ -404,6 +426,12 @@ def slide_title(s: str) -> str:
     return re.sub(r"\(\d+/\d+\)", "", flat(s))
 
 
+def names_it(title: str, name: str) -> bool:
+    """Does a slide's title (flat) name a project (flat)? The title starts with the name (a tagline may run on after it), or
+    the title is a cut-off start of the name: a deck's measurement may keep only the first 40 letters of a title."""
+    return bool(name) and (title.startswith(name) or (len(title) >= 16 and name.startswith(title)))
+
+
 def project_slides(probe: dict) -> list:
     """The deck's project slides: kind "project", or a slide of a company with no kind (a deck source that does not mark
     its slides)."""
@@ -460,11 +488,14 @@ def edition(view: dict, cfg: dict, raw: dict, resume_pdf, deck_pdf, pack: dict) 
     whole = [str(x).lower() for x in rules.get("whole_period") or [] if isinstance(x, str) and x.strip()]  # projects whose whole period the resume prints
     p = printed(view, cfg)  # what the resume prints
     out, paired = [], 0  # the findings, and the slides paired
-    for s in p["sections"]:  # a dated list runs newest first
-        for name, es in lists_of(s):
-            ds = [ds[0] for ds in (dates(e) for e in es) if ds]  # each entry's first date
-            if len(ds) > 1 and ds != sorted(ds, reverse=True):
-                out.append(issue("dates_order", polish=rules.get("dates") != "fail", where=name, dates=", ".join(ds)))
+    held = [str(x) for x in rules.get("newest_first") or [] if isinstance(x, str) and x.strip()]  # the lists the person keeps newest first
+    for s in p["sections"]:  # each of them runs newest first, kind by kind
+        for name, runs in dated_runs(s):
+            if not any(w in name for w in held):  # a list grouped by kind, or ordered by weight, is the person's own order
+                continue
+            for ds in runs:  # each kind of entry: a table's first-author papers, then its co-author ones
+                if len(ds) > 1 and ds != sorted(ds, reverse=True):
+                    out.append(issue("dates_order", where=name, dates=", ".join(ds)))
     if not deck_pdf or not pathlib.Path(deck_pdf).is_file():  # no deck in this edition
         return out, paired
     probe_f = pathlib.Path(str(deck_pdf)[:-4] + ".probe.json")  # the deck's measurement, beside it
@@ -478,9 +509,9 @@ def edition(view: dict, cfg: dict, raw: dict, resume_pdf, deck_pdf, pack: dict) 
     for s in project_slides(probe):  # each project slide
         title = slide_title(s.get("title"))  # its name as the slide prints it, its tagline after it
         n = int(s.get("n") or 0)  # its number
-        hit = max((x for x in items if title.startswith(x[0])), key=lambda x: len(x[0]), default=None)  # the resume's project it names, the longest name first
+        hit = max((x for x in items if names_it(title, x[0])), key=lambda x: len(x[0]), default=None)  # the resume's project it names, the longest name first
         if hit is None:  # not a project the resume prints
-            if not any(title.startswith(k) for k in known) and not any(title.startswith(k) for k in deck_only):  # nor any the profile has, nor one kept apart
+            if not any(names_it(title, k) for k in known) and not any(names_it(title, k) for k in deck_only):  # nor any the profile has, nor one kept apart
                 out.append(issue("deck_unpaired", n=n, title=str(s.get("title") or "")[:30]))
             continue
         paired += 1
@@ -514,8 +545,9 @@ def edition(view: dict, cfg: dict, raw: dict, resume_pdf, deck_pdf, pack: dict) 
 
 
 def pack_problem(pack: dict) -> str:
-    """Why a style pack's "parity" object cannot be used ("" when it can, or when there is none): the panel refuses such a
-    pack before it is kept (apps/api/app.py add_style), so a broken pattern never stops a build."""
+    """Why a style pack's "parity" object cannot be used ("" when it can, or when there is none): aliases, glossary, deck_only,
+    whole_period and newest_first of their shapes, every glossary pattern compiling. The panel refuses such a pack before it is
+    kept (apps/api/app.py add_style), so a broken pattern never stops a build."""
     rules = pack.get("parity", {}) if isinstance(pack, dict) else None  # the object, when the pack has one
     if not isinstance(rules, dict):  # an object or nothing
         return "parity"
@@ -525,8 +557,8 @@ def pack_problem(pack: dict) -> str:
         return "parity.aliases"
     if not words(rules.get("deck_only", [])) or not words(rules.get("whole_period", [])):  # names and words
         return "parity.names"
-    if rules.get("dates", "polish") not in ("fail", "polish"):  # a defect or a note
-        return "parity.dates"
+    if not words(rules.get("newest_first", [])):  # names of the lists held to date order
+        return "parity.newest_first"
     for row in rules.get("glossary", []) if isinstance(rules.get("glossary", []), list) else [None]:  # [Korean, English] pairs of patterns
         if not (isinstance(row, list) and len(row) == 2 and all(isinstance(x, str) and x for x in row)):
             return "parity.glossary"

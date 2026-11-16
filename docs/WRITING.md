@@ -232,7 +232,7 @@ defects over the pages, which keep the PDFs home as before, and the notes to pol
 
 A pack's `parity` object holds the person's own words for the checks that hold an application's documents together: the
 Korean and the English edition, and the resume and its deck. `aliases` and `glossary` say what the English may say for a Korean
-word, `deck_only` and `whole_period` name slides and projects, and `dates` makes a list out of date order a defect.
+word, `deck_only` and `whole_period` name slides and projects, and `newest_first` names the lists that must run newest first.
 [Checks across documents](DOCUMENTS.md#checks-across-documents) says what each check looks at and the shape of each key.
 
 ## Cover letters

@@ -81,11 +81,11 @@ MSG = {  # what this tool says, in both languages with the same keys
 }
 
 
-def t(key: str, lang: str | None = None, **kw) -> str:
-    """A message of this tool in the person's language, or in `lang` (the picture of an edition speaks the edition's language,
-    whatever the panel's process was started in)."""
-    if lang in MSG:  # a language asked for by name
-        text = MSG[lang].get(key) or MSG["en"][key]
+def t(key: str, in_lang: str | None = None, **kw) -> str:
+    """A message of this tool in the person's language, or in `in_lang` (the picture of an edition speaks the edition's
+    language, whatever the panel's process was started in). A message's own {lang} stays a value among kw."""
+    if in_lang in MSG:  # a language asked for by name
+        text = MSG[in_lang].get(key) or MSG["en"][key]
         return text.format(**kw) if kw else text
     return llm.message(MSG, key, **kw)
 

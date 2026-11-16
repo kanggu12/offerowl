@@ -288,6 +288,8 @@ class EditionTests(unittest.TestCase):
                           ("project", "Alpha Pay", "Payment authorization service redesign", "2023.02 - 2023.09")])  # another start
         self.assertEqual((["deck_period", "deck_unpaired"], 1), self.codes(deck))
         self.assertEqual((["deck_period"], 1), self.codes(deck, {"parity": {"deck_only": ["Payments platform rework"]}}))  # kept apart by the person
+        cut = self.deck([("project", "Alpha Pay", "Payment authorization servi", "2023.01 - 2023.09")])  # a measurement that kept the first letters only
+        self.assertEqual(([], 1), self.codes(cut))
         deck = self.deck([("project", "Alpha Pay", "Payment authorization service redesign", "2023.01 - 2023.09, 2024.01 - 2024.03")])  # two spells
         self.assertEqual(([], 1), self.codes(deck))  # the resume's period is one of the slide's
         self.assertEqual((["deck_whole_period"], 1), self.codes(deck, {"parity": {"whole_period": ["authorization"]}}))  # unless it must print them all
@@ -306,11 +308,15 @@ class EditionTests(unittest.TestCase):
         (self.tmp / "deck.probe.json").write_text(json.dumps({"slides": [{"n": 1, "title": "", "issues": []}], "own": True}), encoding="utf-8")
         self.assertEqual(([], 0), self.codes(deck))
 
-    def test_a_dated_list_newest_first(self):
-        found, _ = CP.edition(self.view, self.cfg, self.raw, self.resume, None, {})
-        self.assertEqual([("dates_order", True)], [(x.code, x.polish) for x in found])  # the example's talks run oldest first: a note
-        found, _ = CP.edition(self.view, self.cfg, self.raw, self.resume, None, {"parity": {"dates": "fail"}})
-        self.assertEqual([("dates_order", False)], [(x.code, x.polish) for x in found])  # the person's rules make it a defect
+    def test_a_list_the_person_keeps_newest_first(self):
+        self.assertEqual([], CP.edition(self.view, self.cfg, self.raw, self.resume, None, {})[0])  # a list's order is the person's own: not held by default
+        found, _ = CP.edition(self.view, self.cfg, self.raw, self.resume, None, {"parity": {"newest_first": ["Talks"]}})
+        self.assertEqual([("dates_order", False, "2021.11, 2024.05")], [(x.code, x.polish, x.values["dates"]) for x in found])  # the example's talks run oldest first
+        papers = {"title": "Papers", "rows": [["First author", "A", "2021.09"], ["First author", "B", "2018.09"], ["Co-author", "C", "2021.11"], ["Co-author", "D", "2019.02"]]}
+        self.assertEqual([("Papers", [["2021.09", "2018.09"], ["2021.11", "2019.02"]])], CP.dated_runs(papers))  # newest first within each kind of row
+        mixed = {"title": "Credentials", "groups": [{"title": "Held", "lines": [["Cert A", "", "2019.02"], ["Cert B", "", "2012.09"], ["Service", "", "2021.09"]]}]}
+        self.assertEqual([("Credentials / Held", [["2019.02", "2012.09", "2021.09"]])], CP.dated_runs(mixed))  # lines are one run: held only when named
+        self.assertEqual("parity.newest_first", CP.pack_problem({"parity": {"newest_first": "Talks"}}))  # a list of words, or the pack is refused
 
 
 # ---------------------------------------------------------------- in the panel: the build, the export, the baseline key
@@ -356,10 +362,10 @@ class PanelCompareTests(Builds):
             en["skills"][0]["items"].append("Rust")  # the English lists a tool the Korean does not
             ko_dir, en_dir = self.edition(a, "-general", "ko", example("ko")), self.edition(a, "-general", "en", en)
             name = "owl_" + a.tasks.short("-general") + "_en"  # the edition's name in the engine's folder
-            got = a.tasks.cross_checks("-general", "en", en_dir, name, en_dir / "resume.pdf", None, dict(os.environ), None)
+            got = a.tasks.cross_checks("-general", "en", en_dir, name, self.tmp_pdf(en_dir / "resume.pdf"), None, dict(os.environ), None)
             self.assertIn("parity_skills", [x["code"] for x in got["checks"]])  # a defect of the translation
             self.assertTrue(got["issues"])  # with its words for the build's own list
-            got = a.tasks.cross_checks("-general", "ko", ko_dir, name[:-2] + "ko", ko_dir / "resume.pdf", None, dict(os.environ), None)
+            got = a.tasks.cross_checks("-general", "ko", ko_dir, name[:-2] + "ko", self.tmp_pdf(ko_dir / "resume.pdf"), None, dict(os.environ), None)
             self.assertIn("parity_skills", [x["code"] for x in got["polish"]])  # a note on the source
             self.assertFalse([x for x in got["checks"] if x["code"].startswith("parity")])
             a.tasks._clean_engine("-general", "ko", ko_dir)  # the build's clean-up
@@ -385,10 +391,16 @@ class PanelCompareTests(Builds):
         self.assertIn("blind_unchecked", [x["code"] for x in rec["checks"]])  # its bars were not checked: never taken for passed
         self.assertTrue(rec["issues"])  # and the export says so
 
-    def tmp_pdf(self):
-        f = self.tmp / "made" / "r.pdf"
-        f.parent.mkdir(exist_ok=True)
-        write_pdf(f, [[(72, 72, 12, "Gildong Hong")]])
+    def tmp_pdf(self, src: pathlib.Path | None = None):
+        """A PDF in the engine's folder, where a build's own PDFs are (a check stages a copy of one from anywhere else)."""
+        (ROOT / "output").mkdir(exist_ok=True)
+        d = pathlib.Path(tempfile.mkdtemp(prefix="cmp-made-", dir=str(ROOT / "output")))
+        self.addCleanup(shutil.rmtree, d, True)
+        f = d / "r.pdf"
+        if src is not None:  # a copy of an edition's own
+            f.write_bytes(src.read_bytes())
+        else:
+            write_pdf(f, [[(72, 72, 12, "Gildong Hong")]])
         return f
 
     def test_patterns_another_blind_edition_matched_are_not_dead(self):
@@ -412,6 +424,7 @@ class PanelCompareTests(Builds):
         with mock.patch.object(a.tasks, "_compare_tool", side_effect=lambda argv, env, rep: reports["layout" if "check_blind.py" in argv[1] else "edition"]):
             got = a.tasks.cross_checks("-general", "ko", out_dir, "owl_x_ko", self.tmp_pdf(), None, {}, twin)
         self.assertEqual([(1, "Alphapay")], [(x["n"], x["patterns"]) for x in got["polish"] if x["code"] == "blind_unmatched"])
+        a.tasks._clean_engine("-general", "ko", out_dir)  # the edition's staged profile and settings go, as a build's clean-up takes them
 
     @unittest.skipUnless(PIL, "Pillow is not installed here")
     def test_the_baseline_is_kept_on_export_and_a_later_build_names_what_changed(self):
