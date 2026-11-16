@@ -319,6 +319,46 @@ class EditionTests(unittest.TestCase):
         self.assertEqual("parity.newest_first", CP.pack_problem({"parity": {"newest_first": "Talks"}}))  # a list of words, or the pack is refused
 
 
+# ---------------------------------------------------------------- the command line's build
+
+
+class CommandLineBuildTests(unittest.TestCase):
+    """`offerowl build` runs the checks across documents after the document check, as the panel's build does: the resume
+    against its deck, and a blind edition against its twin, which it typesets with no bars."""
+
+    def test_the_build_command_checks_the_deck_and_a_blind_edition_s_twin(self):
+        import subprocess  # a finished tool, stood in for
+        import resume  # src/resume.py
+        (ROOT / "output").mkdir(exist_ok=True)
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="cli-cross-", dir=str(ROOT / "output")))  # inside the repository, as the container needs
+        self.addCleanup(shutil.rmtree, tmp, True)
+        job = tmp / "job.json"
+        job.write_text(json.dumps({"out": "cli_cross_test", "lang": "ko"}), encoding="utf-8")
+        calls, builds = [], []  # the tools run, and the builds made with their environment
+
+        def sh(cmd, env=None):  # every tool says it passed
+            calls.append(cmd[:3])
+            return subprocess.CompletedProcess(cmd, 0, "ok", "")
+
+        def build(profile, cfg=None, env=None):  # the twin is typeset with no blind switch
+            builds.append((json.loads(pathlib.Path(cfg).read_text(encoding="utf-8"))["out"], (env or os.environ).get("OFFEROWL_BLIND")))
+            return tmp / "twin.pdf"
+        for p in (mock.patch.object(resume, "sh", side_effect=sh), mock.patch.object(resume, "build", side_effect=build),
+                  mock.patch.object(resume, "build_deck", side_effect=lambda profile, cfg=None, env=None: tmp / "twin_deck.pdf")):
+            p.start()
+            self.addCleanup(p.stop)
+        with mock.patch.dict(os.environ, {"OFFEROWL_BLIND": ""}):  # an ordinary edition: the deck check only
+            self.assertEqual(0, resume.cross(str(EX / "sample_full_ko.json"), str(job), tmp / "r.pdf", tmp / "d.pdf"))
+        self.assertEqual([["python3", "src/check_parity.py", "edition"]], calls)
+        calls.clear()
+        with mock.patch.dict(os.environ, {"OFFEROWL_BLIND": "1"}):  # a blind edition: its twin too
+            self.assertEqual(0, resume.cross(str(EX / "sample_full_ko.json"), str(job), tmp / "r.pdf", tmp / "d.pdf"))
+        self.assertEqual([["python3", "src/check_parity.py", "edition"], ["python3", "src/check_blind.py", "layout"]], calls)
+        self.assertEqual([("cli_cross_test_twin", None)], builds)  # under its own name, with no bars
+        for f in ("cli_cross_test_twin.cfg.json", "cli_cross_test.job.json"):  # the settings the build staged
+            (ROOT / "output" / "_inputs" / f).unlink(missing_ok=True)
+
+
 # ---------------------------------------------------------------- in the panel: the build, the export, the baseline key
 
 

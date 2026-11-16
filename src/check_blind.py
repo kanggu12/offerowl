@@ -50,6 +50,7 @@ MSG = {  # what these checks say, in both languages with the same keys
         "layout_ok": "blind layout: {n} words where the ordinary edition has them",
         "layout_bad": "blind layout: {n} finding(s)",
         "masks_ok": "blind masks: all {n} patterns match",
+        "unmatched_here": "  patterns these files' words do not take (another edition's words may): {patterns}",
         "usage": "usage: python3 src/check_blind.py layout <ordinary.pdf> <blind.pdf> | masks <table.json> <file>... [--report out.json]",
     },
     "ko": {
@@ -61,6 +62,7 @@ MSG = {  # what these checks say, in both languages with the same keys
         "layout_ok": "블라인드 조판: 낱말 {n}개가 원본판 자리에 있다",
         "layout_bad": "블라인드 조판: {n}건",
         "masks_ok": "블라인드 가림: 패턴 {n}개가 모두 걸린다",
+        "unmatched_here": "  이 파일들의 글에 걸리지 않는 패턴(다른 판의 글에는 걸릴 수 있다): {patterns}",
         "usage": "쓰는 법: python3 src/check_blind.py layout <원본판.pdf> <블라인드판.pdf> | masks <표.json> <파일>... [--report out.json]",
     },
 }
@@ -259,6 +261,9 @@ def main(argv=None) -> int:
             table = blind.merged(json.loads((ROOT / opt("--table")).read_text(encoding="utf-8")) if not pathlib.Path(opt("--table")).is_absolute()
                                  else json.loads(pathlib.Path(opt("--table")).read_text(encoding="utf-8")))  # over the shipped one, as the build read it
             extra["matched"] = matched(table, files)
+            here = [p for p in table.get("mask") or [] if p not in extra["matched"] and p not in set(table.get("mask_keep") or [])]  # this run's own
+            if here:  # said for a person at the command line; the panel joins every blind edition's matches before it names one
+                print(t("unmatched_here", patterns=", ".join(here[:8]) + (" …" if len(here) > 8 else "")))
     elif len(pos) >= 3 and pos[0] == "masks":  # a table and the twin's files
         table = blind.merged(json.loads(pathlib.Path(pos[1]).read_text(encoding="utf-8")))  # over the shipped one, as a build reads it
         found = masks(table, pos[2:])
