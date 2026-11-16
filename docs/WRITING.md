@@ -164,7 +164,7 @@ verdict follows a rule, not a word the model picks:
 |---|---|---|
 | **thin** | two or three parts not stated | one for each missing part: **the gate** (fixed from the evidence or answered before the edition goes out), the rest suggestions |
 | **adequate** | one part not stated | one for the missing part, the others only where they matter: suggestions |
-| **strong** | all three stated | none of the agent's but `depth_names` and `depth_routine`, when they matter |
+| **strong** | all three stated | none of the agent's but `depth_names` and `depth_routine`, when they matter; the two checks that need no agent still say a circumstance or a lost name |
 
 A stated part takes no finding; a missing part always has one (the agent's, else the part's own question). Units are listed
 thin first (the most parts missing first), then adequate, then any the agent did not rate, then strong. Without an agent no
