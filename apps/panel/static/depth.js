@@ -106,12 +106,12 @@ function depthBody(rec) {                                                       
   if (!rec || rec.error) return [h("p", { class: "hint", text: t("Reading the review…") })];
   if (rec.none) return [busy ? pill("busy", t("Reviewing each project's depth")) : h("p", { class: "depth-empty", text: t("This edition has no review yet.") }),
     busy ? null : h("button", { class: "btn" + (agentOn() ? " agent" : ""), type: "button", onclick: () => depthRun(), text: t("Review each project's depth") })];
-  const c = rec.counts || {}, units = rec.units || [];
+  const units = rec.units || [];
   const withF = units.filter((u) => (u.findings || []).length), clean = units.filter((u) => !(u.findings || []).length);
   return [
     busy ? pill("busy", t("Reviewing each project's depth")) : null,
     h("p", { class: "depth-sum", text: [t("Reviewed {at}", { at: rec.at || "" }), rec.agent ? t("by the agent") : t("by the checks alone"),
-      tn(c.open || 0, "{n} finding to act on", "{n} findings to act on")].join(" · ") }),
+      tn(units.reduce((n, u) => n + (u.findings || []).filter((f) => f.state === "open").length, 0), "{n} finding to act on", "{n} findings to act on")].join(" · ") }),   // counted now: a used or answered one is done
     ...depthNotes(rec),
     ...withF.map((u) => h("section", { class: "depth-unit", "aria-label": u.title || "" },
       h("h3", { text: u.title || "" }), h("p", { class: "depth-where", text: [u.kind === "slide" ? t("Deck page {n}", { n: u.page }) : u.where, u.changed ? t("written again since") : ""].filter(Boolean).join(" · ") }),
