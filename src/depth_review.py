@@ -122,10 +122,18 @@ def ui_lang() -> str:
     return "ko" if v.startswith("ko") else "en"  # only two languages exist
 
 
+class Blank(dict):
+    """Placeholders a message names and the caller did not give stay empty, never an error: a finding the agent gave without
+    its quote still gets its question."""
+
+    def __missing__(self, key):  # an absent value
+        return ""
+
+
 def t(key: str, in_lang: str | None = None, **kw) -> str:
     """One message in a language (the person's unless given), English when a Korean entry is missing."""
     table = MSG[in_lang or ui_lang()]  # a finding's own words follow the document, the lines on screen the person
-    return (table.get(key) or MSG["en"][key]).format(**kw)  # fall back to English, then fill the placeholders
+    return (table.get(key) or MSG["en"][key]).format_map(Blank(kw))  # fall back to English, then fill the placeholders
 
 
 # ---------------------------------------------------------------- sentences, as the canvas cuts them
@@ -487,9 +495,10 @@ def agent_findings(unit: dict, answer: dict, pool_ids: set, ctx, lang: str) -> l
         if not code or code in seen:  # an unknown code, or a second finding of one code
             continue
         seen.add(code)  # one per code
-        missing = str(f.get("missing") or "").strip() or t("q_" + code[6:], lang)  # what is missing; the question's words when it said none
+        hint = {"quote": next(iter(F.circumstances(unit.get("text", ""))), ""), "lost": ""}  # what a code's own question quotes, when the words hold it
+        missing = str(f.get("missing") or "").strip() or t("q_" + code[6:], lang, **hint)  # what is missing; the question's words when it said none
         rw, why = (checked_rewrite(f, unit, pool_ids, ctx, lang) if str(f.get("way")) == "rewrite" else (None, []))  # the rewrite, checked
-        question = str(f.get("question") or "").strip() or t("q_" + code[6:], lang)  # its own question, else the code's
+        question = str(f.get("question") or "").strip() or t("q_" + code[6:], lang, **hint)  # its own question, else the code's
         if rw:  # the evidence holds it, and the words pass
             out.append(finding(unit, code, missing, "rewrite", rewrite=rw, question=question if f.get("question") else ""))
         else:  # the person is asked
@@ -537,16 +546,19 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
             except W.Stopped as e:  # the backend stopped
                 stopped = str(e)[:300]  # said in the review
                 break  # what was found so far stays
-            answers = {str(a.get("id")): a for a in C.as_list((got or {}).get("units")) if isinstance(a, dict)}  # by unit id
+            answers = {str(a.get("id")): a for a in C.as_list((got or {}).get("units") if isinstance(got, dict) else None) if isinstance(a, dict)}  # by unit id
             for u, pool, _ in batch:  # each unit of the batch
                 a = answers.get(u["id"])  # its answer
                 if a is None:  # the model left it out
                     continue  # unread: counted below
-                read.add(u["id"])  # the agent read it
-                if a.get("skip") is True and u["kind"] == "slide":  # a page that is no piece of work
-                    skipped.add(u["id"])  # set aside: no findings
+                try:  # one unit's odd answer never costs the others theirs
+                    if a.get("skip") is True and u["kind"] == "slide":  # a page that is no piece of work
+                        skipped.add(u["id"])  # set aside: no findings
+                    else:
+                        found[u["id"]] = merge(found[u["id"]], agent_findings(u, a, {i for i, _ in pool}, ctx, lang))  # checked, merged with the rule's
+                    read.add(u["id"])  # the agent read it
+                except Exception:  # noqa: BLE001  an answer in a shape no check foresaw: the unit stays unread and is counted
                     continue
-                found[u["id"]] = merge(found[u["id"]], agent_findings(u, a, {i for i, _ in pool}, ctx, lang))  # checked, merged with the rule's
     keep = {}  # findings the person left, by id, with the words they were left on
     for eu in (earlier or {}).get("units") or []:  # the last review
         for f in eu.get("findings") or []:  # each of its findings

@@ -182,6 +182,15 @@ class AgentPart(unittest.TestCase):
         self.assertIn("unreviewed:1", rec["notes"])
         self.assertFalse(next(u for u in rec["units"] if u["id"] == "item:dasom-ko1")["reviewed"])
 
+    def test_a_finding_without_its_words_still_gets_its_question(self):  # the agent's circumstance finding came with no question and no quote
+        rec, _ = self.review({"item:nara-1": {"findings": [{"code": "circumstance", "way": "ask"}, {"code": "thinner", "way": "ask"}, {"code": "hard", "way": "rewrite", "ev": 7}]},
+                              "item:dasom-ko1": {"findings": "not a list"}})  # and a unit answered in another shape
+        by = {f["code"]: f for f in rec["units"][0]["findings"]}
+        self.assertIn("혼자", by["depth_circumstance"]["question"])  # its own question, quoting the words that hold it
+        self.assertTrue(by["depth_thinner"]["question"])  # a placeholder with no value is left empty, never an error
+        self.assertEqual("ask", by["depth_hard"]["way"])  # a rewrite with no words becomes the question
+        self.assertEqual([], next(u for u in rec["units"] if u["id"] == "item:dasom-ko1")["findings"])  # nothing usable: no finding
+
     def test_the_call_limit_and_the_count_before(self):  # a review makes as many calls as counted, and never more than allowed
         pages = [f"결제 데이터 플랫폼 이관 {n} " + "분석 플랫폼을 옮긴 일의 설명이 이어진다. " * 40 for n in range(40)]  # forty long pages
         need = D.calls_needed(edition(), "ko", pages)
