@@ -89,12 +89,18 @@ cutting margins or merging items. Notes to polish are worth a look.
 
 Gate: no defect is left, and every changed page since the copy that went out is a change you meant.
 
-## 7. The depth review: each finding fixed from evidence or asked
+## 7. The depth review: thin items are a gate, the rest suggestions
 
-The review reads each printed project item and each deck page as an engineer who hires reads them: the scope, what made the
-work hard, the decision and the alternative set aside, why the result came about, the names the evidence holds, routine
-work dressed up, circumstances, and what the copy that went out said that the edition lost (`depth_thinner`). Every finding
-has one way on:
+The review reads each printed project item and each deck page as an engineer who hires reads them. Each unit the agent read
+has a verdict on three core parts: what made the work hard, the decision and the alternative it beat, and why the result
+came about. A part counts only when the unit's own words state it.
+
+- **thin** (two or three parts not stated): a gate. Each finding marked `gate` is fixed from the evidence or answered by the
+  person before the edition goes out. Thin units come first in `depth_findings`.
+- **adequate** (one part not stated) and **strong** (all three stated): their findings are suggestions. Offer them to the
+  person; go on when they decline.
+
+Every finding has one way on:
 
 - a **rewrite** that cites the item's evidence and already passed the draft's checks: use it (`apply_depth_rewrite`) when it
   is right; or
@@ -102,13 +108,15 @@ has one way on:
   becomes evidence of that project; then draft again or rewrite the item from it.
 
 Leave a finding only when the person says so (`leave_depth_finding`): it stays left while the item's words stay the same.
-Never answer a question yourself. A review never blocks an export: you hold yourself to it.
+Never answer a question yourself, and never fill a gate with words the evidence does not hold. A review never blocks an
+export: you hold yourself to it.
 
 | MCP | API | CLI |
 |---|---|---|
 | `depth_review`, `depth_findings`, `answer_depth`, `apply_depth_rewrite`, `leave_depth_finding` | `POST /api/v1/jobs/depth`, `GET /api/v1/jobs/<job>/depth`, `POST /api/v1/jobs/depth/answer`, `.../apply`, `.../leave` | `offerowl depth review <job>`, `offerowl depth show <job>`, `offerowl depth answer <job> <finding> "<words>"`, `offerowl depth apply <job> <finding>`, `offerowl depth leave <job> <finding>` |
 
-Gate: every finding is used, answered or left by the person, and the review made after the last change shows nothing new.
+Gate: no thin unit's gate is open (`now.gates` is 0: each finding marked `gate` is used, answered or left by the person),
+the person has seen the suggestions, and a review made after the last change shows no new thin unit.
 
 ## 8. Keep each correction as a rule
 

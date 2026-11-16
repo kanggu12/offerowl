@@ -2328,6 +2328,12 @@ html[data-motion="off"] .depth-panel, .depth-panel.stay { animation: none !impor
 .depth-keys { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .depth-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--ink-2); }
 .depth-clean { margin: 0; }
+.depth-tally { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }                  /* the verdicts at a glance, with the fit's lamps: met, in part, not met */
+.depth-group { display: grid; gap: 2px; padding-top: 4px; }                           /* a verdict's heading over its units, thin first */
+.depth-group h2 { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.depth-group .hint { margin: 0; }
+.depth-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 0; font-size: 12.5px; color: var(--ink-2); }   /* the unit's verdict and what its words do not say */
+.depth-gate { margin-right: 6px; font-size: 11.5px; font-weight: 600; color: var(--met-none); }   /* a thin unit's missing part: the one colour that asks first */
 .depth-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); }
 .depth-foot .hint { margin: 0; }
 body:has(#depthpanel) #scrim { display: block; position: fixed; inset: var(--bar-h) 0 0 0; z-index: 34; background: rgba(0, 0, 0, .3); }   /* the page dims behind the sheet; a tap closes it (app.js) */

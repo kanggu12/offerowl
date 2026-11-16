@@ -46,7 +46,7 @@ For example, a panel on port 9000 that the agent may only read:
 | `checks` | What the checks found in an edition's last PDFs, per language: the defects, the notes to polish, the pages changed since the copy that went out; for an application, a named edition or `-general` | `GET /api/v1/state`, `GET /api/v1/jobs` |
 | `editions` | The editions with words of their own that a resume can start from, and what the job named has now | `GET /api/v1/editions` |
 | `procedure` | The procedure an agent makes or strengthens an application in ([below](#the-procedure)) | the file itself |
-| `depth_findings` | An edition's last depth review: each project item and deck page with what it leaves out, a rewrite that cites the evidence or a question, and its state | `GET /api/v1/jobs/<job>/depth` |
+| `depth_findings` | An edition's last depth review, thin units first: each project item and deck page with its verdict (strong, adequate, thin), what it leaves out, a rewrite that cites the evidence or a question, whether the finding is part of the gate, and its state | `GET /api/v1/jobs/<job>/depth` |
 | `tracker` | The board's columns, the timeline and due reminders | `GET /api/v1/tracker` |
 | `insights` | The Insights view's numbers: funnel, results, weeks, fits, areas of the postings, career, readiness | `GET /api/v1/insights` |
 | `library` | Every file brought in or made, with the routes that open, copy or remove each | `GET /api/v1/library` |
@@ -79,8 +79,8 @@ A refusal comes back as a tool error that carries the API's own answer, for exam
 ## The procedure
 
 The harness an agent works in when it makes or strengthens an application: gather the evidence, start the edition from
-another edition's words, draft, the checks as gates, the depth review with each finding fixed from the evidence or asked of
-the person, the comparison with the copy that went out, the person's approval before export and lock, and each correction
+another edition's words, draft, the checks as gates, the depth review (each thin unit's missing parts are a gate, fixed from
+the evidence or answered by the person; the rest are suggestions), the comparison with the copy that went out, the person's approval before export and lock, and each correction
 the person makes kept as a rule of their pack, so it never comes back. Each step names its MCP tool, its API route and its
 command line. It ships in three ways, for whichever agent drives Offerowl:
 

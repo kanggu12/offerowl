@@ -25,6 +25,13 @@ CATALOGS.ko = {
   "{n} parts were not read by the agent: the review reached its call limit.": "{n}곳은 에이전트가 읽지 못했습니다. 검토가 호출 한도에 닿았습니다.", "That finding has no words to use, or they were used already.": "쓸 문장이 없거나 이미 썼습니다.", "The item was written again since the review. Review it again.": "검토 뒤에 항목을 다시 썼습니다. 다시 검토합니다.",
   "The item's evidence does not hold those words, so they were not used. Answer its question instead.": "항목의 근거에 없는 말이라 쓰지 않았습니다. 대신 질문에 답합니다.", "That finding is not in the review any more. Open the review again.": "검토에 더는 없는 항목입니다. 검토를 다시 엽니다.", "That rule is not in the shape your writing rules keep.": "글쓰기 규칙이 담는 꼴이 아닙니다.",
   "Something is missing.": "빠진 것이 있습니다.",
+  // 0.11.0: the depth review's verdicts, thin first
+  "Thin": "빈약", "Adequate": "무난", "No verdict": "판정 없음", "Fill first": "먼저 채울 것", "Not said: {parts}": "빠진 것: {parts}",
+  "what made it hard": "어려웠던 점", "the decision and its alternative": "결정과 대안", "why it worked": "효과가 난 까닭",
+  "Thin: fill these first": "빈약: 먼저 채울 것", "Adequate: suggestions": "무난: 제안", "All three are said.": "셋 다 쓰여 있습니다.",
+  "One of the three is not said.": "셋 가운데 하나가 쓰여 있지 않습니다.", "The agent did not rate these.": "에이전트가 판정하지 않았습니다.",
+  "Two or more of these are not said: what made it hard, the decision and its alternative, why it worked. Before this edition goes out, fix each from your evidence or answer its question.": "어려웠던 점, 결정과 대안, 효과가 난 까닭 가운데 둘 이상이 쓰여 있지 않습니다. 이 판을 내보내기 전에 하나씩 근거로 고쳐 쓰거나 질문에 답합니다.",
+  "Filled: what was missing is used, answered or left.": "채움: 빠진 것마다 문장을 쓰거나 답하거나 그대로 두었습니다.",
   // Make's front door
   "Where things stand": "지금 상황", "Applications written from your evidence": "근거로 쓰는 지원 서류", "in progress": "진행 중", "at the interview": "면접 단계",
   "in all": "전체", "Next": "다음", "Applications in progress": "진행 중인 지원", "See the board": "보드로 보기", "Fit {n}": "적합도 {n}",
@@ -206,7 +213,7 @@ CATALOGS.ko = {
   "Not shown anywhere: {words}": "어디에도 없는 것: {words}",
   "Offerowl found no duty or requirement lines in this posting. Paste the part with the duties and requirements.": "이 공고에서 업무나 자격 요건 줄을 찾지 못했습니다. 업무와 요건이 있는 부분을 붙여 넣으세요.",
   "Add a fact to your profile if you have done this; the documents never claim what the evidence does not hold.": "해 본 일이라면 프로필에 사실로 넣으세요. 근거에 없는 내용은 서류에 쓰지 않습니다.",
-  "Remove this job": "이 지원 삭제", "Strong": "강함", "Weak": "약함", "None": "없음",
+  "Remove this job": "이 지원 삭제", "Strong": "충실", "Weak": "약함", "None": "없음",
   // the interview studio
   "An interview kit is made for one job": "면접 키트는 공고 하나에 맞춰 만듭니다", "Open the search view": "검색 화면 열기", "Open in a window": "새 창으로 열기", "Practice": "연습",
   "Cue cards to print": "인쇄용 큐카드", "Interview deck to print": "인쇄용 면접 대비 덱", "Reading the interview kit…": "면접 키트를 읽는 중…", "No interview kit for this job yet": "아직 이 공고의 면접 키트 없음",

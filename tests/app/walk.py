@@ -1,8 +1,8 @@
 """A browser walk through the panel on the fictional example: the make view and the example person (timed to the first resume), the workspace
 with the evidence of a sentence, an edit the evidence does not cover, the profile, a job with its fit, tailoring, the
 interview studio, the job's own materials and its presentation, a job's resume started from a named edition's words (the key, its sheet, the
-head after it, the sheet before a replace), the depth review's sheet (with the agent off, and as a draft's last stage with a rewrite used
-and an answer kept), the tracker with reminders, every inspector tab and the menu, then the agent's own states through
+head after it, the sheet before a replace), the depth review's sheet (with the agent off, and as a draft's last stage: thin items first,
+a rewrite used and an answer kept, a thin item filled), the tracker with reminders, every inspector tab and the menu, then the agent's own states through
 the stand-in, the agent's panel, the command bar open with a day's asks, the setup guide (its four steps the first time, and again from the menu), and a whole automatic
 run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
 dark, Korean and English, and kept as a screenshot.
@@ -554,15 +554,18 @@ def main() -> int:  # 0 only when nothing was found
             page.evaluate("UI.sel = null; render()"); w.settle()  # nothing selected
             page.click("[data-key=depth-open]")  # the review the draft's run made
             w.wait("document.querySelector('#depthpanel [data-key^=depth-use-]') && document.querySelector('#depthpanel .depth-unit textarea')", 30)  # its rewrite and its question
-            w.shoot("depth_findings")  # each project with what it leaves out, a rewrite to use and a question to answer
+            w.shoot("depth_findings")  # thin items first with what they leave out, then adequate, then the strong by title: a rewrite to use and questions to answer
             page.locator("#depthpanel [data-key^=depth-use-]").first.click(); w.settle(900)  # a rewrite used: the sentence takes its place
             page.locator("#depthpanel .depth-unit textarea").first.fill("승인 경로만 따로 배포하자 승인 요청이 몰려도 배포가 승인을 멈추지 않았다")  # the person's own words
             page.locator("#depthpanel button:has-text('답을 사실로 남기기')").first.click(); w.settle(900)  # kept as a fact of that project
             w.wait("document.querySelectorAll('#depthpanel .depth-f.done').length >= 2", 20)  # both said where they stood
             w.shoot("depth_used", prep="document.getElementById('toast').classList.remove('show')")  # the used rewrite and the kept answer, with their lamps
+            page.locator("#depthpanel .depth-unit.thin").first.locator(".depth-f:not(.done) button:has-text('그대로 두기')").first.click(); w.settle(900)  # the thin item's other missing part left, as the person decides
+            w.wait("document.querySelector('#depthpanel .depth-unit.thin .depth-passed')", 20)  # its gate is passed: each missing part answered or left
+            w.shoot("depth_gate_passed", prep="document.getElementById('toast').classList.remove('show')")  # the thin item says it is filled, its verdict kept until the next review
             page.keyboard.press("Escape"); w.settle()  # closed
             page.evaluate("document.activeElement && document.activeElement.blur()")  # no ring in the next pictures
-            w.api("/api/v1/undo", {}); w.api("/api/v1/undo", {})  # the answer and the rewrite taken back, for the rest of the walk
+            w.api("/api/v1/undo", {}); w.api("/api/v1/undo", {}); w.api("/api/v1/undo", {})  # the leave, the answer and the rewrite taken back, for the rest of the walk
 
             # ---- the deck: the offer to draw its figures, then the drawing
             page.evaluate("UI.sel = null; UI.doc = 'deck'; UI.mode = 'live'; render()"); w.wait("document.querySelector('.deckframe iframe')", 30); w.settle(800)  # the deck's tab, with its slides

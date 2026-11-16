@@ -19,6 +19,11 @@ a correction made once stays made.
   ([WRITING.md](docs/WRITING.md#the-depth-review)). It runs as a drafting run's last stage, from Documents (**Review each
   project's depth**, a sheet at the window's right edge), through the API, `offerowl depth` and the MCP tools. With no agent,
   circumstances and lost names are still found. No finding stops an export.
+- **A verdict per item.** The agent quotes the words that state what made the work hard, the decision and its alternative,
+  and why it worked; a part counts only when its words are found in the item. Three stated is strong (no findings but names
+  and routine), one missing adequate, two or three thin. Thin items come first in the sheet, the API, `offerowl depth` and
+  `depth_findings`, and the procedure makes their missing parts a gate: each fixed from the evidence or answered by the
+  person before the edition goes out; the rest are suggestions.
 - **The procedure.** A step-by-step way to make or strengthen an application, each step with its gate and its MCP tool, API
   route and command: the MCP tool `procedure` and a Claude Code skill folder (`apps/mcp/skills/offerowl-application/`)
   ([MCP.md](docs/MCP.md#the-procedure)).

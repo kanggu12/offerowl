@@ -3,7 +3,9 @@
 // window's right edge under the top bar (a phone: from the foot), as the command bar's does. Each finding is said in the
 // page's language by its code, with the agent's own words under it in the edition's language, and offers its way on: the
 // rewrite to use, or the question to answer, whose answer is kept as a fact of that project. "Leave it" keeps a finding left
-// while the item's words stay the same. The review never stops an export: it is the person's to act on.
+// while the item's words stay the same. Units the agent rated come in groups by their verdict, thin first: a thin unit's
+// missing parts are what to fill before the edition goes out, the rest are suggestions. The review never stops an export:
+// it is the person's to act on.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
 const DEPTH_WORDS = {                                                               // each finding's code in the page's words
@@ -16,6 +18,13 @@ const DEPTH_WORDS = {                                                           
   depth_circumstance: "A circumstance stands where the work should be.",
   depth_thinner: "It says less than the copy that went out." };
 const DEPTH_STATE = { applied: "Used", answered: "Kept as a fact", left: "Left as it is" };   // what became of a finding
+const DEPTH_VERDICT = { thin: "Thin", adequate: "Adequate", strong: "Strong" };    // a unit's verdict: how many of the three its words state
+const DEPTH_PARTS = { hard: "what made it hard", decision: "the decision and its alternative", mechanism: "why it worked" };   // the three a verdict weighs
+const DEPTH_GROUP = { thin: "Thin: fill these first", adequate: "Adequate: suggestions", none: "No verdict", strong: "Strong" };   // each group's heading, thin first
+const DEPTH_GROUP_NOTE = {                                                          // what each group asks of the person
+  thin: "Two or more of these are not said: what made it hard, the decision and its alternative, why it worked. Before this edition goes out, fix each from your evidence or answer its question.",
+  adequate: "One of the three is not said.", none: "The agent did not rate these.", strong: "All three are said." };
+const VERDICT_CLS = { thin: "rate none", adequate: "rate weak", strong: "rate strong" };   // the lamps the fit's lines use: not met, in part, met
 
 function depthFor() { const ed = edition(); return ed ? `${ed.id}|${docLang()}` : ""; }   // the edition and language a sheet is about
 function depthDoc() {                                                               // the edition's review, fetched again when its task or the workspace moves on
@@ -77,7 +86,8 @@ function depthNotes(rec) {                                                      
 }
 function depthFinding(u, f) {                                                       // one finding: what is missing, and its way on
   const lang = docLang(), open = f.state === "open";
-  const head = [h("p", { class: "depth-code", text: t(DEPTH_WORDS[f.code] || "Something is missing.") }),
+  const head = [h("p", { class: "depth-code" }, f.gate && open ? h("span", { class: "depth-gate", text: t("Fill first") }) : null,   // a thin unit's missing part: the gate
+      h("span", { text: t(DEPTH_WORDS[f.code] || "Something is missing.") })),
     f.missing ? h("p", { class: "depth-missing", lang, text: f.missing }) : null,  // the agent's own words, in the edition's language
     (f.lost || []).length ? h("p", { class: "depth-missing", text: t("What went out named: {names}", { names: f.lost.join(", ") }) }) : null];
   if (!open) return h("div", { class: "depth-f done" }, ...head, h("p", { class: "depth-state" }, h("span", { class: "lit " + (f.state === "left" ? "off" : "ok"), "aria-hidden": "true" }),
@@ -101,21 +111,40 @@ function depthFinding(u, f) {                                                   
       sentLine(false, t("Your answer is kept with your facts on this PC.")),
       h("button", { class: "btn small quiet", type: "button", onclick: () => depthLeave(f), text: t("Leave it") })));
 }
-function depthBody(rec) {                                                           // the review's findings, project by project
+function depthVerdict(u) {                                                          // a rated unit's verdict, and which of the three its words do not say
+  const parts = (u.missing || []).map((p) => t(DEPTH_PARTS[p] || p)).join(", ");
+  const passed = u.verdict === "thin" && !(u.findings || []).some((f) => f.gate && f.state === "open");   // each missing one used, answered or left
+  return h("p", { class: "depth-verdict" }, pill(VERDICT_CLS[u.verdict] || "", t(DEPTH_VERDICT[u.verdict] || "No verdict")),
+    parts ? h("span", { text: t("Not said: {parts}", { parts }) }) : null,
+    passed ? h("span", { class: "depth-passed", text: t("Filled: what was missing is used, answered or left.") }) : null);
+}
+function depthCard(u) {                                                             // one item or page with its verdict and findings
+  return h("section", { class: "depth-unit" + (u.verdict ? " " + u.verdict : ""), "aria-label": u.title || "" },
+    h("h3", { text: u.title || "" }), h("p", { class: "depth-where", text: [u.kind === "slide" ? t("Deck page {n}", { n: u.page }) : u.where, u.changed ? t("written again since") : ""].filter(Boolean).join(" · ") }),
+    u.verdict ? depthVerdict(u) : null,
+    ...(u.findings || []).map((f) => depthFinding(u, f)));
+}
+function depthBody(rec) {                                                           // the review's findings, thin units first
   const busy = depthBusy();
   if (!rec || rec.error) return [h("p", { class: "hint", text: t("Reading the review…") })];
   if (rec.none) return [busy ? pill("busy", t("Reviewing each project's depth")) : h("p", { class: "depth-empty", text: t("This edition has no review yet.") }),
     busy ? null : h("button", { class: "btn" + (agentOn() ? " agent" : ""), type: "button", onclick: () => depthRun(), text: t("Review each project's depth") })];
-  const units = rec.units || [];
+  const units = rec.units || [];                                                    // thin first, as the API lists them
+  const rated = units.some((u) => u.verdict);                                       // the agent gave verdicts: the units come in groups
   const withF = units.filter((u) => (u.findings || []).length), clean = units.filter((u) => !(u.findings || []).length);
+  const groups = rated ? ["thin", "adequate", "none", "strong"] : ["none"];         // with no verdict at all, one list as before
+  const tally = ["thin", "adequate", "strong"].map((v) => [v, units.filter((u) => u.verdict === v).length]).filter(([, n]) => n);   // how many of each
   return [
     busy ? pill("busy", t("Reviewing each project's depth")) : null,
     h("p", { class: "depth-sum", text: [t("Reviewed {at}", { at: rec.at || "" }), rec.agent ? t("by the agent") : t("by the checks alone"),
       tn(units.reduce((n, u) => n + (u.findings || []).filter((f) => f.state === "open").length, 0), "{n} finding to act on", "{n} findings to act on")].join(" · ") }),   // counted now: a used or answered one is done
+    tally.length ? h("p", { class: "depth-tally" }, ...tally.map(([v, n]) => pill(VERDICT_CLS[v], `${t(DEPTH_VERDICT[v])} ${n}`))) : null,   // the verdicts at a glance
     ...depthNotes(rec),
-    ...withF.map((u) => h("section", { class: "depth-unit", "aria-label": u.title || "" },
-      h("h3", { text: u.title || "" }), h("p", { class: "depth-where", text: [u.kind === "slide" ? t("Deck page {n}", { n: u.page }) : u.where, u.changed ? t("written again since") : ""].filter(Boolean).join(" · ") }),
-      ...u.findings.map((f) => depthFinding(u, f)))),
+    ...groups.flatMap((g) => {                                                      // each verdict's units under its heading
+      const these = withF.filter((u) => (u.verdict || "none") === g);
+      if (!these.length) return [];
+      return [rated ? h("div", { class: "depth-group " + g }, h("h2", { text: t(DEPTH_GROUP[g]) }), h("p", { class: "hint", text: t(DEPTH_GROUP_NOTE[g]) })) : null, ...these.map(depthCard)];
+    }),
     clean.length ? h("p", { class: "hint depth-clean", text: tn(clean.length, "{n} more part shows its depth: {names}", "{n} more parts show their depth: {names}", { names: clean.map((u) => u.title).join(", ") }) }) : null];
 }
 function drawDepth() {                                                              // the sheet at the edge, when open; drawn again only when what it shows moved on

@@ -155,6 +155,22 @@ reads each project item the edition prints and each page of its last deck, in on
 | `depth_circumstance` | a circumstance written where the work should be |
 | `depth_thinner` | a difficulty, a mechanism or names that the copy that went out printed and the edition lost |
 
+Each unit the agent reads also gets a **verdict** on the three core parts: what made the work hard, the decision and the
+alternative it beat, and why the result came about. The agent copies the printed words that state each part; a part counts
+as stated only when those words are found in the unit (marks, quotation marks, hyphens and Korean spacing aside), so the
+verdict follows a rule, not a word the model picks:
+
+| Verdict | Rule | Its findings |
+|---|---|---|
+| **thin** | two or three parts not stated | one for each missing part: **the gate** (fixed from the evidence or answered before the edition goes out), the rest suggestions |
+| **adequate** | one part not stated | one for the missing part, the others only where they matter: suggestions |
+| **strong** | all three stated | none of the agent's but `depth_names` and `depth_routine`, when they matter |
+
+A stated part takes no finding; a missing part always has one (the agent's, else the part's own question). Units are listed
+thin first (the most parts missing first), then adequate, then any the agent did not rate, then strong. Without an agent no
+unit has a verdict. A quote the unit's words do not hold is kept on the unit (`refused`), so a reader sees why a part the
+agent called stated counts as missing.
+
 - **Two ways on.** A finding is a **rewrite** when the item's evidence holds what is missing: one sentence that replaces a
   printed one or follows the last, citing the evidence, held to the draft's own checks (facts, names, claim strength, the
   pack's words); a rewrite that fails them, or cites what the item was not shown, is never offered and the finding becomes a
@@ -172,8 +188,9 @@ reads each project item the edition prints and each page of its last deck, in on
   Items are matched by their project's id, then by title.
 - **Calls.** One per batch of units (about 36,000 characters), eight at most for one review; units the limit left unread
   are counted and said. `python3 src/depth_review.py review <profile.json> --count` says how many a review would make.
-- **A note, never a gate.** No finding stops an export. The procedure an agent works in holds it to fixing or asking each
-  one ([MCP.md](MCP.md#the-procedure)).
+- **The gate is the procedure's, not the export's.** No finding stops an export. The procedure an agent works in makes a
+  thin unit's missing parts its gate and the rest suggestions ([MCP.md](MCP.md#the-procedure)); the review's `now` counts
+  the findings still open and the thin units whose gate is still open, as the person acts on them.
 
 It runs as the last stage of a drafting run (the panel's write and tailor tasks, `draft write` unless `--no-depth`), on
 demand from Documents (**Review each project's depth**, whose sheet opens at the window's right edge), through the API
@@ -181,7 +198,7 @@ demand from Documents (**Review each project's depth**, whose sheet opens at the
 
 ```bash
 ./offerowl depth review gamma                     # the edition of the job gamma, Korean (--lang en for English)
-./offerowl depth show general                      # the general edition's last review (`general`: a shell reads -general as an option)
+./offerowl depth show general                      # the general edition's last review, thin units first (`general`: a shell reads -general as an option)
 ./offerowl depth answer gamma f3a9c1d2e4 "..."     # the person's answer, kept as a fact of that project
 ./offerowl depth apply gamma f0b1c2d3e4            # a rewrite in place of the sentence it replaces
 ./offerowl depth leave gamma f0b1c2d3e4            # left as it is
