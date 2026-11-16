@@ -11,12 +11,16 @@ import re  # find {placeholders}
 import sys  # module search path
 import unittest  # the test framework
 
-from support import LAUNCHER, SRC
+from support import LAUNCHER, ROOT, SRC
 
 sys.path.insert(0, str(SRC))
+sys.path.insert(0, str(ROOT))  # apps/: the edition command's messages
 import baseline  # noqa: E402  its messages
 import check_blind  # noqa: E402  its messages
+import check_claims  # noqa: E402  its messages
 import check_documents  # noqa: E402  its messages
+import check_ledger  # noqa: E402  its messages
+import check_pages  # noqa: E402  its messages
 import check_parity  # noqa: E402  its messages
 import check_render  # noqa: E402  its messages
 import draft  # noqa: E402  its messages
@@ -25,6 +29,7 @@ import llm  # noqa: E402  its messages
 import ocr_selfcheck  # noqa: E402  its messages
 import resume  # noqa: E402  its messages
 import review  # noqa: E402  its messages
+from apps.api import editions  # noqa: E402  its messages (offerowl edition)
 
 
 def load_launcher():
@@ -42,6 +47,9 @@ TABLES = {
     "llm": (llm.MSG, SRC / "llm.py"),
     "resume": (resume.MSG, SRC / "resume.py"),
     "check_documents": (check_documents.MSG, SRC / "check_documents.py"),
+    "check_claims": (check_claims.MSG, SRC / "check_claims.py"),
+    "check_ledger": (check_ledger.MSG, SRC / "check_ledger.py"),
+    "check_pages": (check_pages.MSG, SRC / "check_pages.py"),
     "check_render": (check_render.MSG, SRC / "check_render.py"),
     "check_parity": (check_parity.MSG, SRC / "check_parity.py"),
     "check_blind": (check_blind.MSG, SRC / "check_blind.py"),
@@ -51,6 +59,7 @@ TABLES = {
     "ocr_selfcheck": (ocr_selfcheck.MSG, SRC / "ocr_selfcheck.py"),
     "review": (review.MSG, SRC / "review.py"),
     "launcher": (launcher.MSG, LAUNCHER),
+    "editions": (editions.MSG, ROOT / "apps" / "api" / "editions.py"),
 }
 
 

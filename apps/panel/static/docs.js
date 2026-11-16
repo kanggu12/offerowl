@@ -624,9 +624,12 @@ function viewDocuments(host) {                                                  
   // "For {job}" only when this edition was written or brought in for it; a job with none of its own shows the general
   // resume, and says so (a submitted application's own files are its own)
   const ownForJob = !!(j && ((m && m.draft && m.draft.own) || (ed && (ed.own || []).includes(lang)) || ownFileIn(ed) || (j.locked && j.locked.brought)));
+  const from = (((j || named()) || {}).own_info || {}).from;                        // the edition its words were started from, when they were
   fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
-      h("span", { class: "sub", text: j ? (ownForJob ? t("For {job}", { job: jobName }) : t("For {job}: the general resume as it is", { job: jobName })) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it") }),
+      h("span", { class: "sub", text: (j ? (ownForJob ? t("For {job}", { job: jobName }) : t("For {job}: the general resume as it is", { job: jobName })) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it"))
+        + (from ? " · " + t("Started from {name}", { name: from.name || from.job }) : "") }),   // and where its words came from
+      startKey(),                                                                   // beside what the edition prints: start it from another edition's words
       h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, writeKey(), makeBtn, h("span", { class: "expgrp" }, exportBtn, lockBtn)),   // the page's actions beside its title, as one group; Export and its lock on one row
       named() ? h("button", { class: "btn small quiet danger edrm", type: "button", "data-key": "edition-remove", "aria-label": t("Remove the edition {name}", { name: named().name }),   // a named edition: off the list, into the Trash; at the row's end, away from its name and the keys that make it
         onclick: () => removeAct("/api/v1/jobs/remove", { job: named().id }, t("Removed the edition {name}. It waits in the trash.", { name: named().name })) }, icon("trash"), t("Remove this edition")) : null),
@@ -681,14 +684,37 @@ const CHECK_WORDS = {
   blind_moved: "Words the bars moved from their place in the ordinary edition: {n}. The first is '{word}' on page {page} ({dx} pt across, {dy} pt down).",
   blind_pushed: "Words the bars pushed out of their place in the ordinary edition: {n}. The first is '{word}' on page {page}.",
   blind_unmatched: "Patterns of your blind table that match nothing in your blind editions: {n}. What they were written for may go out uncovered: {patterns}",
-  blind_unchecked: "The blind edition's bars were not checked: its ordinary twin could not be typeset." };
+  blind_unchecked: "The blind edition's bars were not checked: its ordinary twin could not be typeset.",
+  // 0.10.0: phrases fixed once, the edition against the profile, the shape kept, and what the pages show (docs/WRITING.md)
+  claim_retired: "A phrase taken out once is printed again: '{old}'{instead} ({why})", claim_shared: "It speaks of '{topic}' without the phrase every edition uses: '{phrase}' ({why})",
+  claim_proposal: "Work that ended as a proposal reads as done: '{near}' ({why})", claim_anchor: "A rule of your phrases rests on words your profile no longer has: '{words}' ({rule})",
+  ledger_period: "A period your profile does not have: {period}", ledger_id: "A number your profile does not have: {id} ({why})",
+  ledger_id_missing: "A number of your profile is not printed: {id} ({why})", ledger_entry: "An entry of '{list}' that your profile does not have: '{entry}'",
+  required_missing: "Words every edition prints are missing: '{words}'", core_missing: "A project no edition leaves out is missing: {name}",
+  items_fewer: "{org} has {n} items, fewer than your rules keep ({min}).", section_missing: "A section is missing: {title}",
+  section_order: "The sections are not in the order your rules keep: {order}", figure_missing: "A figure your rules keep is not on the pages: {figure}",
+  about_parts: "About me has {n} parts, more than {limit}: {parts}", title_lead: "A job title does not lead in Latin letters as the others do: '{title}'",
+  title_mixed: "The job titles lead in two scripts: {titles}", title_rank: "A job title says its rank twice: '{title}'",
+  not_skill: "The skills table holds experience, not a stack: '{what}'",
+  last_page_room: "The last page leaves {gap}% empty at its foot, more than {limit}%: about {lines} more lines fit. Fill it with facts, never by cutting the margins.",
+  page_gap: "Page {page} leaves {gap}% empty at its foot, more than {limit}%: a block moved whole to the next page.", summary_spills: "'{title}' runs past page 1.",
+  band_off: "Page {page}, the band of {name}: the {part} sits {off} pt off the band's middle (at most {limit}).",
+  band_logo: "Page {page}, the band of {name}: its logo sticks {over} pt out of the band, {off} pt off its middle.",
+  band_count: "{found} company bands were found on the pages for {want} set.",
+  volume_order: "{short} ({m_short} months) has {n_short} lines, more than {long} ({m_long} months) with {n_long}.",
+  volume_density: "{org} has {density} lines a month, {times} times the median {median} (at most {limit}).",
+  volume_section: "The section '{title}' was not found, so the lines per company were not measured.",
+  volume_band: "The band of {name} was found {n} times, so the lines per company were not measured." };
 const OVERVIEW_PARTS = { cards: "cards", highlights: "selected projects", layers: "hierarchy rows" };   // parity_overview's part, in the page's words
+const BAND_PARTS = { name: "company name", place: "place of work", period: "period of work", badge: "company badge", title: "band title" };   // the part of a band the band check measured
 function checkWords(x) {                                                            // one finding in the page's words
   if (typeof x === "string") return x === "check_failed" ? t("The checks did not run.") : x;   // a line as the checks wrote it
   if (!x || !CHECK_WORDS[x.code]) return (x && x.text) || "";                       // no code of the page's own: as written
   const size = x.code === "hl_size" ? (docLang() === "en" ? tn(x.size, "{n} word", "{n} words") : t("{n} letters", { n: x.size })) : "";   // a highlight's size in the edition's unit
   const what = x.code === "parity_overview" && OVERVIEW_PARTS[x.part] ? t(OVERVIEW_PARTS[x.part]) : x.what;   // the overview's part in the page's language, not the check's
-  return t(CHECK_WORDS[x.code], { ...x, size, what });
+  const instead = x.code === "claim_retired" && x.new ? t(", write '{new}'", { new: x.new }) : "";   // what the phrase was fixed to, when the rules say
+  const part = x.code === "band_off" && BAND_PARTS[x.which] ? t(BAND_PARTS[x.which]) : x.part;   // the band's part, in the page's words
+  return t(CHECK_WORDS[x.code], { ...x, size, what, instead, part });
 }
 function checksBand(b) {                                                            // the checks a typeset edition failed: what keeps its PDFs from going out
   const coded = b && Array.isArray(b.checks) && b.checks.length ? b.checks : null;  // the findings with their codes, when the build kept them
@@ -883,6 +909,44 @@ function blindBand(b) {                                                         
     ...(b.notes || []).filter((n) => BLIND_NOTES[n] && n !== "blind_no_cover").map((n) => t(BLIND_NOTES[n]))].filter(Boolean);   // what it left out (the letter is said on its own tab)
   return h("div", { class: "band info", role: "status" }, h("p", { text: words.join(" ") }),
     typeset ? null : h("button", { class: "btn small", onclick: () => { UI.mode = "typeset"; render(); }, text: t("Typeset PDF") }));
+}
+// ---------------------------------------------------------------- an edition started from another one's words (0.10.0)
+// A new application starts from the sentences the person last wrote (a named edition they keep for it) or from an earlier
+// application's: its own edition takes that edition's words as they are now, to be rewritten for its posting on the page.
+// The same list and copy as `offerowl edition` (apps/api/editions.py): GET /api/v1/editions, POST /api/v1/jobs/own/copy.
+function startKey() {                                                               // the key, for a job or a named edition that is not submitted, when there is an edition to start from
+  const ed = job() || named();                                                      // the general edition is the profile itself: nothing to start
+  if (!ed || ed.locked) return null;                                                // a submitted application keeps what went out
+  if (![...(S.editions || []), ...(S.jobs || [])].some((e) => e.id !== ed.id && (e.own || []).length)) return null;   // no other edition has words of its own: no key that offers nothing
+  return h("button", { class: "btn small quiet edstart", type: "button", "data-key": "edition-start", onclick: () => startFrom(ed) },
+    icon("copy"), t("Start from another edition"));                                 // what it does, in words
+}
+const FILE_KIND = { resume: "Resume", cover: "Cover letter", deck: "Portfolio deck" };   // a file brought in, by its kind
+function fileWordsOf(name) {                                                        // "resume_ko" as "Resume (Korean)"
+  const [kind, lang] = String(name).split("_");
+  return t("{doc} ({lang})", { doc: t(FILE_KIND[kind] || "Resume"), lang: t(lang === "en" ? "English" : "Korean") });
+}
+async function startFrom(ed) {                                                      // the editions to start from on the panel's own sheet, then the copy
+  let got;                                                                          // the list as it is now, and what this edition has
+  try { got = await api(`/api/v1/editions?job=${enc(ed.id)}`); }
+  catch (e) { toast(e.message === "offline" ? t("Offerowl is not answering, so this was not saved.") : errorText(e), null, "bad"); return; }   // said, never silent
+  const list = got.editions || [], target = got.target || {}, own = target.own || {};   // the editions; this one's own things
+  if (!list.length) { toast(t("No other edition has words of its own yet."), null, "info"); return; }   // gone meanwhile
+  const name = target.name || ed.name || [ed.company, ed.role].filter(Boolean).join(", ") || ed.id;   // as the head names it
+  const langs = (r) => (r.langs || []).map((l) => t(l === "en" ? "English" : "Korean")).join(", ");   // an edition's languages
+  const choices = list.map((r) => ({ value: r.job, title: r.name, group: t(r.kind === "edition" ? "Named editions" : "Applications"),   // named editions first, as the list comes
+    hint: [langs(r), r.at ? t("Words of {date}", { date: r.at }) : "", r.from ? t("Started from {name}", { name: r.from.name || r.from.job }) : "", r.locked ? t("Submitted") : ""].filter(Boolean).join(" · ") }));
+  const has = (target.langs || []).length > 0;                                      // words of its own already: they are replaced, said first
+  const words = has ? [t("{name} has its own edition already, from {date}.", { name, date: own.at || "" }),   // what would be replaced, and what of the person's work goes with it
+    own.from ? t("It was started from {src}.", { src: own.from.name || own.from.job }) : "",
+    own.edited ? t("You rewrote {n} of its facts.", { n: own.edited }) : "", own.locked ? t("You locked {n} of its sentences.", { n: own.locked }) : "",   // "of its" reads for one and for many
+    t("The edition you pick replaces its words.")] : [t("{name} prints your general resume now. It takes the words of the edition you pick, as they are now, and you rewrite them for it on the page.", { name })];
+  const lines = [t("The edition you pick stays as it is."), has ? t("One undo brings its words back.") : t("One undo takes it back."),   // what stays
+    (own.files || []).length ? t("The files you brought in for it stay, and still stand for their documents: {files}.", { files: own.files.map(fileWordsOf).join(", ") }) : ""].filter(Boolean);
+  const pick = await askFirst({ title: t("Start {name} from another edition", { name }), text: words.filter(Boolean).join(" "), lines, ok: t("Start from it"), choices });
+  if (!pick) return;                                                                // no, or nothing picked
+  const src = list.find((r) => r.job === pick) || { name: pick };                   // its name, for the note
+  await act("/api/v1/jobs/own/copy", { job: ed.id, from: pick, replace: has }, t("Started from {src}: {name}", { name, src: src.name }));   // never replaces what the sheet did not show: the server refuses an edition that came meanwhile
 }
 function ownFileIn(ed, doc = "resume") {                                           // the edition's resume (or letter) is the person's own file in this language
   const b = ed && ed.builds && ed.builds[docLang()];                                // the typeset edition
