@@ -2,7 +2,7 @@
 """The document checks of 0.10.0, with stand-ins for the pages: phrases fixed once (src/check_claims.py), the edition against
 the profile and the shape kept (src/check_ledger.py), what the pages show (src/check_pages.py), the style pack's validator for
 them, and the build handing the check its ledger and the edition's kind. Each rule passes what it should and fails a seeded
-defect, with fictional words. Fictional people only.
+defect. Fictional people and words only.
   python3 -m unittest tests/app/test_document_rules.py -v
 """
 import json  # packs, sidecars and ledgers
@@ -35,7 +35,7 @@ class ClaimsTests(unittest.TestCase):
         "retired": {"ko": [["사내 배포 플랫폼 구축", "사내 배포 경로 정리", "the platform was the team's", "배포 경로를 하나로 모았다"]],
                     "en": [["Built the deploy platform", "", "the platform was the team's"]]},
         "shared": [["주문 이벤트", "Kafka 이벤트로 내보내", "one wording in every general edition"]],
-        "proposal": {"ko": [["체크포인트 복구", "제안|설계안", "the recovery was proposed only"]]},
+        "proposal": {"ko": [["주문 재처리", "제안|설계안", "the reprocessing was proposed only"]]},
     }}
 
     def test_a_retired_phrase_is_named_with_what_to_write(self):
@@ -58,13 +58,13 @@ class ClaimsTests(unittest.TestCase):
         self.assertEqual([], CC.check(text + " 주문 상태를 Kafka 이벤트로 내보내 정산을 떼었다.", self.PACK, "ko", general=True))  # with the phrase
 
     def test_a_proposal_says_so_in_its_own_sentence(self):
-        # The need in the same sentence passes, only in the next one fails
-        rules = {"claims": {"proposal": {"ko": [["체크포인트 복구", "제안|설계|계획", "a test"]]}}}
-        self.assertEqual([], CC.check("결제 승인의 체크포인트 복구를 설계안으로 제안했습니다. 다음 문장", rules, "ko"))
-        self.assertEqual(["claim_proposal"], codes(CC.check("체크포인트 복구를 구현했습니다. 이어서 다른 설계를 했다", rules, "ko")))
-        self.assertEqual([], CC.check("체크포인트 복구를 구현", rules, "en"))  # the other language's rules are not read
-        lead = {"claims": {"proposal": {"ko": [["학습 복구를 플랫폼이 맡", "제안", "a test"]]}}}
-        old = "사용자가 코드를 다시 실행해야 하던 학습 복구를 플랫폼이 맡는 구조로 설계함. 환경 변수로 켜게 해"
+        # the need in the same sentence passes, only in the next one fails
+        rules = {"claims": {"proposal": {"ko": [["주문 재처리", "제안|설계|계획", "a test"]]}}}
+        self.assertEqual([], CC.check("결제 승인의 주문 재처리를 설계안으로 제안했습니다. 다음 문장", rules, "ko"))
+        self.assertEqual(["claim_proposal"], codes(CC.check("주문 재처리를 구현했습니다. 이어서 다른 설계를 했다", rules, "ko")))
+        self.assertEqual([], CC.check("주문 재처리를 구현", rules, "en"))  # the other language's rules are not read
+        lead = {"claims": {"proposal": {"ko": [["재처리를 배치가 맡", "제안", "a test"]]}}}
+        old = "운영자가 손으로 다시 넣어야 하던 주문 재처리를 배치가 맡는 구조로 설계함. 설정 값으로 켜게 해"  # a rule's words in the middle of a long sentence
         self.assertEqual(["claim_proposal"], codes(CC.check(old, lead, "ko")))
         self.assertEqual([], CC.check(old.replace("설계함", "설계해 제안함"), lead, "ko"))
 
@@ -164,7 +164,7 @@ class StructureTests(unittest.TestCase):
     ORDER = ["개요", "경력요약", "학력사항", "핵심역량", "보유기술", "상세경력사항", "기타사항", "자기소개", ["지원 동기", "커리어 목표"]]
 
     def test_sections_in_their_order(self):
-        # The order holds, a moved section fails, the alternative title counts
+        # the order holds, a moved section fails, the alternative title counts
         self.assertEqual([], CLG.section_issues(["개요", "경력요약", "학력사항", "핵심역량", "보유기술", "상세경력사항", "기타사항", "자기소개", "지원 동기"], {"ko": self.ORDER}, "ko"))
         moved = ["개요", "경력요약", "핵심역량", "보유기술", "학력사항", "상세경력사항", "기타사항", "자기소개", "지원 동기"]
         self.assertEqual(["section_order"], codes(CLG.section_issues(moved, {"ko": self.ORDER}, "ko")))
@@ -186,19 +186,18 @@ class StructureTests(unittest.TestCase):
         self.assertEqual([], CLG.title_issues(titles[:2], "same", False))
 
     def test_a_title_says_its_rank_once(self):
-        # An English rank with a Korean one, or one twice, is the rank said twice; two English ranks are two
+        # an English rank with a Korean one, or one twice, is the rank said twice; two English ranks are two
         self.assertEqual(["title_rank"], codes(CLG.title_issues(["Project Lead, 플랫폼 운영 리드"], None, True)))
         self.assertEqual(["title_rank"], codes(CLG.title_issues(["Lead Engineer, Team Lead"], None, True)))
         self.assertEqual([], CLG.title_issues(["SRE Lead, Technical Project Owner", "Leader of nothing"], None, True))
 
     def test_the_skills_table_holds_stacks_only(self):
-        # The skills are a stack
-        pats = ["AI Helpers", "Statistics", r"Experiment(?:ation|s)?\b", "A/B Test"]
-        prof = {"skills": [{"category": "AI Helpers", "items": ["Claude Code"]}, {"category": "Statistics", "items": ["A/B Testing", "PCA"]},
-                           {"category": "Platform", "items": ["Experimentation"]}, {"category": "ML/LLM", "items": ["PyTorch", "TensorFlow", "MLflow"]},
+        pats = ["Soft Skills", "Statistics", r"Experiment(?:ation|s)?\b", "A/B Test"]
+        prof = {"skills": [{"category": "Soft Skills", "items": ["Mentoring"]}, {"category": "Statistics", "items": ["A/B Testing", "PCA"]},
+                           {"category": "Platform", "items": ["Experimentation"]}, {"category": "Backend", "items": ["Go", "PostgreSQL", "Kafka"]},
                            {"category": "Notes", "items": ["Statistics"], "lang": "en"}]}
         bad = CLG.skills_issues(prof, pats, "ko")
-        self.assertEqual(["AI Helpers", "Statistics", "A/B Testing", "Experimentation"], [x.values["what"] for x in bad])  # the English row is not printed here
+        self.assertEqual(["Soft Skills", "Statistics", "A/B Testing", "Experimentation"], [x.values["what"] for x in bad])  # the English row is not printed here
 
     def test_a_shape_the_checks_cannot_read_is_refused(self):
         good = {"ledger": {"periods": True, "ids": [{"printed": "a(\\d)", "ledger": "b(\\d)", "why": "w", "all": True}], "lists": ["x"],
@@ -216,7 +215,7 @@ class PagesTests(unittest.TestCase):
     """What the pages show: an empty foot, an application's last page, the summary's page, the lines per company."""
 
     def test_the_footer_zone_is_not_the_bodys_end(self):
-        # A bold footer made every page end at the footer
+        # a bold footer must not make every page end at the footer
         from PIL import Image, ImageDraw  # a page drawn by hand
         with tempfile.TemporaryDirectory() as tmp:
             f = pathlib.Path(tmp) / "p.png"
@@ -270,7 +269,7 @@ class PagesTests(unittest.TestCase):
         self.assertEqual(32, CP.months_of("2019.07 ~ 2022.02 (2년 8개월)"))  # both ends counted
         self.assertEqual(57, CP.months_of("2022.03 ~ 재직 중", datetime.date(2026, 11, 13)))
         names = {0: "A", 1: "B", 2: "C"}
-        # A clearly shorter tenure with more lines fails; more than 1.6 times the median density fails
+        # a clearly shorter tenure with more lines fails; more than 1.6 times the median density fails
         self.assertEqual(["volume_order"], codes(CP.volume_issues({0: 14, 1: 12}, {0: 24, 1: 5 * 12}, names, 9.0)))  # two years with more lines than five
         self.assertEqual(["volume_density"], codes(CP.volume_issues({0: 60, 1: 20, 2: 20}, {0: 20, 1: 20, 2: 20}, names, 1.6)))
         self.assertEqual([], CP.volume_issues({0: 30, 1: 20, 2: 18}, {0: 30, 1: 20, 2: 18}, names, 1.6))

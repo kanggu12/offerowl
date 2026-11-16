@@ -26,14 +26,14 @@ JOB = json.loads((ROOT / "examples" / "job_full_ko.json").read_text(encoding="ut
 ORDER = ["개요", "경력요약", "학력사항", "핵심역량", "보유기술", "상세경력사항", "기타사항", "자기소개", ["지원 동기", "커리어 목표"]]
 # every new rule on, at values the example meets
 STRICT = {
-    "claims": {"retired": {"ko": [["배포를 혼자 맡아", "배포 경로를 팀과 정리", "the platform was the team's", "승인 경로를 독립 배포 단위로"]]},
+    "claims": {"retired": {"ko": [["결제 표준을 홀로 세워", "결제 표준을 팀과 정리", "the standard was the team's", "승인 경로를 독립 배포 단위로"]]},
                "shared": [["주문 상태 변경", "Kafka 이벤트로 내보내", "one wording in every general edition"]],
-               "proposal": {"ko": [["체크포인트 복구", "제안", "the recovery was proposed only"]]}},
+               "proposal": {"ko": [["주문 재처리", "제안", "the reprocessing was proposed only"]]}},
     "ledger": {"periods": True, "ids": [{"printed": r"KR(\d{9})0000", "ledger": r"KR(\d{9})B1", "why": "a registered patent's number"}],
                "lists": ["발표"], "required": {"ko": ["정보처리기사", ["영어", "English"]]}, "core": ["장애 대응 자동화"],
                "min_items": {"알파페이": 3, "베타커머스": 3}},
-    "structure": {"sections": {"ko": ORDER}, "figures": ["timeline", "stack"], "about_max": 3, "title_lead": "latin", "title_ranks": True,
-                  "not_skills": ["Statistics", "AI Helpers"]},
+    "structure": {"sections": {"ko": ORDER}, "figures": ["timeline", "stack"], "about_max": 3, "title_lead": "same", "title_ranks": True,
+                  "not_skills": ["Statistics", "Soft Skills"]},
     "pages": {"fill_last": 55, "mid_gap": 22, "summary_first": ["경력요약"], "bands": 0.75, "volume": 1.6},
 }
 NEW = {"claim_retired", "claim_shared", "claim_proposal", "claim_anchor", "ledger_period", "ledger_id", "ledger_id_missing", "ledger_entry",
@@ -94,10 +94,9 @@ class DocumentRulesTests(unittest.TestCase):
         seeded = json.loads(json.dumps(prof, ensure_ascii=False).replace("Kafka 이벤트로 내보내", "큐로 보내"))  # the shared phrase gone everywhere
         alpha, beta, gamma = seeded["roles"]
         alpha["projects"][2]["resume"] = False  # a core project left out, and the company's items under its minimum
-        alpha["projects"][0]["summary"] += " 배포를 혼자 맡아 이끌었다. 학습의 체크포인트 복구를 구현했다."  # a retired phrase; a proposal said as done
+        alpha["projects"][0]["summary"] += " 결제 표준을 홀로 세워 이끌었다. 주문 재처리를 구현했다."  # a retired phrase; a proposal said as done
         alpha["projects"][1]["period"] = "2023.10 ~ 2024.05"  # a period the facts do not have
-        alpha["titleLong"] = "Platform Lead, 플랫폼 리드"  # a rank said twice
-        beta["titleLong"] = "소프트웨어 엔지니어"  # a title that does not lead in Latin letters
+        alpha["title"] = "Platform Lead, 플랫폼 리드"  # a rank said twice, and the one title that leads in Latin letters
         gamma["projects"] += [{"id": f"gamma-{i}", "title": f"출시 뒤 운영 과제 {i}", "period": "2017.07 ~ 2019.06",
                                "summary": "주문과 회원 API의 응답 지연을 줄이고 출시 뒤 운영 절차를 팀과 정리해 같은 장애가 다시 나지 않게 했다. " * 2} for i in range(2, 9)]  # two years with the most lines
         others = seeded["sections"][0]["groups"]
@@ -111,6 +110,7 @@ class DocumentRulesTests(unittest.TestCase):
         tight["ledger"]["ids"][0]["all"] = False
         tight["structure"]["sections"]["ko"] = ORDER[:3] + ["보유기술", "핵심역량"] + ORDER[5:]  # an order the form does not print
         tight["pages"].update({"fill_last": 12, "mid_gap": 5, "summary_first": ["자기소개"], "bands": 0.05})
+        tight["structure"]["title_lead"] = "latin"  # the titles printed under the bands are Korean: held to Latin leads, they fail
         tight_f = self.put("tight.json", tight)
         code, rep = check(ssrc, spdf, tight_f, ledger, "general")  # as a general edition
         found = {x.get("code") for x in rep.get("defects") or []}

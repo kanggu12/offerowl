@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """What a typeset resume's pages show and no text check sees (the style pack's "pages" object, docs/WRITING.md), measured
-on the page pictures and the PDF's word boxes, as the typesetting checks read them:
+on the page pictures and the PDF's word boxes:
 
   fill_last      an application's last page leaves at most this share (percent) empty at its foot: the room is filled
                  with facts, never by cutting the margins (a general edition is left out)
@@ -234,7 +234,7 @@ def band_issues(pdf: str, parts: dict, limit: float) -> list:
                         while z < h - 1 and ink(z + 1):  # down to its foot
                             z += 1
                         over, off = max(b0 - a, z - b1, 0) / pt, ((a + z) - (b0 + b1)) / 2 / pt  # out of the band, and off its middle, in points
-                        if over > 0.5 or abs(off) > 1.0:  # the limits for a logo
+                        if over > 0.5 or abs(off) > 1.0:  # how far a logo may stick out or sit off the band's middle
                             out.append(issue("band_logo", page=pi + 1, name=label, over=round(over, 1), off=round(off, 1)))
                 for which, part, grp in (("name", t("part_name"), name), ("place", t("part_place"), place), ("period", t("part_period"), period)):
                     if not grp:  # a band without a place has two parts

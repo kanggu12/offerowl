@@ -239,9 +239,9 @@ language (`{"ko": [...], "en": [...]}`); every pattern is a Python regular expre
 
 ```json
 "claims": {
- "retired": {"ko": [["배포를 혼자 맡아", "배포 경로를 팀과 정리", "the platform was the team's", "팀 공용 배포 경로"]]},
+ "retired": {"ko": [["결제 표준을 홀로 세워", "결제 표준을 팀과 정리", "the standard was the team's", "팀 공용 결제 표준"]]},
  "shared": [["주문 이벤트", "Kafka 이벤트로 내보내", "one wording of the order events in every general edition"]],
- "proposal": [["체크포인트 복구", "제안|설계안|propos", "the recovery was designed and proposed only"]]
+ "proposal": [["주문 재처리", "제안|설계안|propos", "the reprocessing was designed and proposed only"]]
 }
 ```
 
@@ -275,7 +275,7 @@ shape the person keeps (`src/check_ledger.py`).
 "structure": {
  "sections": {"ko": ["개요", "경력요약", "학력사항", "핵심역량", "보유기술", "상세경력사항", "기타사항", "자기소개", ["지원 동기", "커리어 목표"]]},
  "figures": ["timeline", "stack"], "about_max": 3, "title_lead": "latin", "title_ranks": true,
- "not_skills": ["AI Helpers", "Statistics", "Experiment(?:ation|s)?\\b", "A/B Test"]
+ "not_skills": ["Soft Skills", "Statistics", "Experiment(?:ation|s)?\\b", "A/B Test"]
 }
 ```
 
@@ -290,7 +290,7 @@ shape the person keeps (`src/check_ledger.py`).
 | `structure.sections` | a section title is missing, or the printed ones are in another order (an entry that is a list names alternatives) |
 | `structure.figures` | a figure the form places (`timeline`, `stack`) is not placed |
 | `structure.about_max` | about me has more parts (stage bands and boxed statements) than this |
-| `structure.title_lead` | `latin`: a company band's job title has Hangul before its first comma; `same`: the titles lead in two scripts |
+| `structure.title_lead` | `latin`: the job title printed under a company band (after its department and ` / `) has Hangul before its first comma; `same`: those titles lead in two scripts |
 | `structure.title_ranks` | a job title says its rank twice (`Lead` with `리드`, or `Lead` twice) |
 | `structure.not_skills` | a category or a skill of the skills table matches one of these patterns: experience, not a stack |
 
