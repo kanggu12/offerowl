@@ -96,7 +96,7 @@ class RuleChecks(unittest.TestCase):
     """What the review finds with no agent at all."""
 
     def test_circumstances_are_found_in_both_languages(self):  # the only developer, alone, a team's size, a join date
-        for text in ("첫 개발자로 앱 개발", "플랫폼을 혼자 이관", "5명 팀을 맡아 운영", "첫 달에 배포 절차 구축",
+        for text in ("팀의 유일한 엔지니어로 서버 운영", "1인 개발로 앱 출시", "플랫폼을 혼자 이관", "5명 팀을 맡아 운영", "입사 직후 배포 체계 구축",
                      "As the sole developer, built the app", "Built it single-handedly", "Led a team of four engineers", "Worked mostly alone on the app"):
             self.assertTrue(F.circumstances(text), text)
         for text in ("홀로그램 화면 개발", "단독 서버를 이관", "a standalone service", "Kubernetes로 이관", "so the team could roll back the approval path alone"):  # words that only look like one

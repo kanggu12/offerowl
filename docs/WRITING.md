@@ -141,7 +141,7 @@ What the checks stopped when the AI backend drafted for the fictional example:
 ## The depth review
 
 The checks above hold every sentence to its evidence. A sentence can be true and still say nothing a hiring engineer can
-weigh ("ran the research network"). The depth review (`src/depth_review.py`, its prompt `src/prompts/depth_review.md`)
+weigh ("ran the payment platform"). The depth review (`src/depth_review.py`, its prompt `src/prompts/depth_review.md`)
 reads each project item the edition prints and each page of its last deck, in one language, and says what each leaves out.
 
 | Code | What is missing |

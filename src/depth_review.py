@@ -3,7 +3,7 @@
 """The depth review: does each printed project item (resume) and each page of the deck show the engineering? (docs/WRITING.md)
 
 The fact checks hold every sentence to its evidence: nothing is claimed that the evidence does not say. They cannot see a
-sentence that is true and thin: "operated the research network" passes every check and says nothing a hiring engineer can
+sentence that is true and thin: "operated the payment platform" passes every check and says nothing a hiring engineer can
 weigh. This step reads each unit as such a reader would and says what it leaves out:
 
   depth_scope         what the person was responsible for, and the situation
@@ -69,7 +69,8 @@ MSG = {  # what this step says, in both languages with the same keys
     "en": {
         "head": "depth review ({lang}): {units} units ({items} items, {slides} deck pages), {findings} findings: {rewrites} rewrites, {questions} questions; {calls} model calls",
         "no_agent": "  no AI backend: only the checks that need none ran (circumstances, what the copy that went out printed)",
-        "unreviewed": "  {n} units were not read by the agent: the call limit ({calls}) was reached",
+        "unreviewed": "  {n} units were not read by the agent",
+        "unreviewed_limit": "  {n} units were not read by the agent: the call limit ({calls}) was reached",
         "stopped": "  the AI backend stopped part way: {why}",
         "no_deck": "  the deck was not read: no deck PDF was given",
         "no_baseline": "  no copy went out yet: nothing to compare with",
@@ -93,7 +94,8 @@ MSG = {  # what this step says, in both languages with the same keys
     "ko": {
         "head": "깊이 검토({lang}): 단위 {units}개(이력서 항목 {items}, 덱 쪽 {slides}), 찾은 것 {findings}개: 고쳐 쓴 문장 {rewrites}, 질문 {questions}; 모델 호출 {calls}번",
         "no_agent": "  AI 백엔드 없음: 모델이 필요 없는 검사만 돌았다(상황 서술, 나간 사본과의 대조)",
-        "unreviewed": "  {n}개 단위는 에이전트가 읽지 못했다: 호출 한도({calls})에 닿았다",
+        "unreviewed": "  {n}개 단위는 에이전트가 읽지 못했다",
+        "unreviewed_limit": "  {n}개 단위는 에이전트가 읽지 못했다: 호출 한도({calls})에 닿았다",
         "stopped": "  AI 백엔드가 중간에 멈췄다: {why}",
         "no_deck": "  덱은 읽지 않았다: 덱 PDF가 없다",
         "no_baseline": "  아직 나간 사본이 없다: 견줄 것이 없다",
@@ -627,8 +629,9 @@ def print_review(rec: dict, out=None) -> None:
         key = n.split(":")[0]  # unreviewed:N carries its count
         if key == "no_agent":
             print(t("no_agent"), file=out)
-        elif key == "unreviewed":
-            print(t("unreviewed", n=n.split(":")[1], calls=rec.get("max_calls")), file=out)
+        elif key == "unreviewed":  # the limit is named only when it was the reason
+            limit = rec.get("calls", 0) >= (rec.get("max_calls") or MAX_CALLS) and not rec.get("stopped")
+            print(t("unreviewed_limit" if limit else "unreviewed", n=n.split(":")[1], calls=rec.get("max_calls")), file=out)
         elif key == "stopped":
             print(t("stopped", why=rec.get("stopped", "")[:160]), file=out)
         elif key == "no_deck":

@@ -69,7 +69,8 @@ function depthNotes(rec) {                                                      
   if (rec.stale) out.push(h("div", { class: "band", role: "status" }, h("p", { text: t("Some items were written again since this review.") }),
     h("button", { class: "btn small" + (agentOn() ? " agent" : ""), type: "button", disabled: depthBusy() || null, onclick: () => depthRun(), text: t("Review again") })));
   const unread = notes.find((n) => n.startsWith("unreviewed:"));                    // units the agent never read
-  if (unread) out.push(h("p", { class: "hint", text: tn(Number(unread.split(":")[1]), "{n} part was not read by the agent: the review reached its call limit.", "{n} parts were not read by the agent: the review reached its call limit.") }));
+  if (unread) out.push(h("p", { class: "hint", text: notes.includes("stopped") ? tn(Number(unread.split(":")[1]), "{n} part was not read by the agent.", "{n} parts were not read by the agent.")   // the stop says why below
+    : tn(Number(unread.split(":")[1]), "{n} part was not read by the agent: the review reached its call limit.", "{n} parts were not read by the agent: the review reached its call limit.") }));
   if (notes.includes("stopped")) out.push(band("agent_stopped", { retry: () => depthRun() }));
   if (notes.includes("no_deck")) out.push(h("p", { class: "hint", text: t("The deck was not read: make the PDFs and review again to have its pages read too.") }));
   return out;

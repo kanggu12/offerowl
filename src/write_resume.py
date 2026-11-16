@@ -1494,7 +1494,9 @@ def cmd_write(a) -> int:
         except Stopped as e:  # the replay ran out, or the model stopped: the draft stands
             seen = {"counts": {}, "calls": 0, "notes": ["stopped"], "stopped": str(e)[:200]}
         rec["depth"] = {k: seen.get(k) for k in ("lang", "counts", "calls", "notes", "units")}  # kept with the record: findings and their ways on
-        DR.print_review({**seen, "units": []})  # its head line and what it could not do; `depth_review.py show` prints the findings
+        import io  # its lines are printed after the draft's own summary
+        said = io.StringIO()  # the review's head line and what it could not do; `depth_review.py show` prints the findings
+        DR.print_review({**seen, "units": []}, said)
     recp = pathlib.Path(a.record) if a.record else ROOT / "output" / "_draft" / f"{src.stem}.write.json"  # the record's default place
     write_json(recp, rec)  # every text, every drop, the check, the depth review
     if a.raw and not raw:  # no answer came back: an empty file says so
@@ -1505,6 +1507,8 @@ def cmd_write(a) -> int:
         print(t("drop", at=d["at"], lang=d["lang"], why="; ".join(issue_text(i) for i in d["issues"])[:160]))  # the reasons in plain words
     if rec["stopped"]:  # the model stopped part way
         print(t("stopped_mid", why=rec["stopped"][:160]))  # say so
+    if rec.get("depth"):  # the run's last stage
+        print(said.getvalue(), end="")  # what each item still leaves out, in counts
     print_check(rec["check"])  # the independent check; its last line is the verdict
     return 2 if rec["stopped"] else (0 if rec["check"]["ok"] else 1)
 

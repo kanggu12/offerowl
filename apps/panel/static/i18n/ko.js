@@ -2,6 +2,7 @@
 // short noun phrases for states, a verb for each button. "{name|이/가}" picks the particle.
 CATALOGS.ko = {
   // 0.11.0: the depth review's sheet (depth.js), its findings and the rules kept from corrections
+  "{n} part was not read by the agent.": "{n}곳은 에이전트가 읽지 못했습니다.", "{n} parts were not read by the agent.": "{n}곳은 에이전트가 읽지 못했습니다.",
   "A circumstance stands where the work should be.": "한 일 자리에 상황을 썼습니다.", "After the item's last sentence.": "항목의 마지막 문장 뒤에 붙입니다.", "Deck page {n}": "덱 {n}쪽",
   "Depth of each project": "프로젝트마다 깊이", "General words stand where your evidence names the systems.": "근거에는 시스템 이름이 있는데 뭉뚱그린 말로 썼습니다.", "In place of: {words}": "바꿀 문장: {words}",
   "It says less than the copy that went out.": "나간 사본보다 덜 말합니다.", "Keep the answer as a fact": "답을 사실로 남기기", "Kept a rule of your writing": "글쓰기 규칙을 남김",
