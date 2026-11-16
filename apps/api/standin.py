@@ -17,6 +17,8 @@ The answers:
 - the resume draft (src/write_resume.py): each text is an evidence unit's own words, and the English says only that the
   work was done as recorded, so it claims nothing the evidence must back.
 - the deck's figures (src/figure_draft.py): a pipeline per project for the main slot and the side, its steps the evidence's own words.
+- the depth review (src/depth_review.py): a sentence added to each item from an evidence block it does not say yet, and a
+  question for every unit.
 - the profile's translation (src/draft.py task_translate): each Korean word becomes "word".
 - the probe of llm.py: {"ok": true}.
 """
@@ -131,6 +133,24 @@ def write_parts(prompt: str) -> dict:
     return {"parts": []}  # a repair: what failed stays failed, and the draft drops it
 
 
+def depth(prompt: str) -> dict:
+    """The depth review (src/depth_review.py): for each item, a sentence added from its first evidence block that its printed
+    words do not hold (the block's own words, so the rewrite passes the checks by construction), and for every unit a question
+    on why it worked, which only the person can answer."""
+    out = []  # one answer per unit
+    for head, body in re.findall(r"^### (\S+) \|[^\n]*\n(.*?)(?=^### |\Z)", prompt.partition("\nUnits:\n")[2].partition("\nReturn JSON only")[0], re.M | re.S):  # each unit
+        printed, _, ev = body.partition("Evidence (id, then text):")  # its words, and its evidence
+        rows = re.findall(r"^\[([^\]\n]+)\] (.+)$", ev, re.M)  # [id] text
+        fresh = [(i, t) for i, t in rows if len(t) >= 12 and said(t) and said(t) not in printed and " : " not in t and not i.startswith("role:")]  # what the words do not say yet
+        found = []  # its findings
+        if fresh and head.startswith("item:"):  # an item whose evidence says more
+            i, t = fresh[0]  # the first such block
+            found.append({"code": "hard", "missing": "What made the work hard is not said.", "way": "rewrite", "replaces": "", "text": said(t), "ev": [i], "names": {}})
+        found.append({"code": "mechanism", "missing": "Why it worked is not said.", "way": "ask", "question": "Why did it work?"})  # the person's to answer
+        out.append({"id": head, "findings": found})
+    return {"units": out}
+
+
 def translate(prompt: str) -> dict:
     """The profile's translation (src/draft.py task_translate): each Korean word becomes "word", so numbers, Latin names and
     the shape of a table survive, and nothing new is claimed."""
@@ -226,6 +246,8 @@ def answer(prompt: str) -> str:
         return json.dumps({"projects": []})  # no chart: the stand-in claims no number of its own
     if "Propose figure data for portfolio slides" in prompt:  # src/figure_draft.py
         return json.dumps(figures(prompt), ensure_ascii=False)  # one figure per project
+    if "of one person's job application in" in prompt and '{"units": [' in prompt:  # src/depth_review.py (its units list evidence too, so it is asked first)
+        return json.dumps(depth(prompt), ensure_ascii=False)  # a rewrite from the evidence's own words, and a question
     if "Evidence (id, then text):" in prompt:  # src/write_resume.py
         return json.dumps(write_parts(prompt), ensure_ascii=False)  # every part from the evidence's own words
     if "Whose documents are these?" in prompt:  # apps/api/autopilot.py, the contact step

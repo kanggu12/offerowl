@@ -126,6 +126,11 @@ def run(tasks, job: str, lang: str, ask=None, key: str | None = None) -> dict:
     return rec
 
 
+def summary(rec: dict) -> dict:
+    """What a task's result says of a review: its counts, whether an agent read it, its calls and what it could not do."""
+    return {"counts": rec.get("counts") or {}, "agent": rec.get("agent"), "calls": rec.get("calls"), "notes": rec.get("notes") or [], "lang": rec.get("lang")}
+
+
 def view(tasks, job: str, lang: str) -> dict:
     """The kept review as the page reads it: {none: true} before the first one, else the review with each unit marked
     `changed` when its words are not the ones reviewed (written again since, or gone), and `stale` when any is."""
@@ -262,7 +267,8 @@ def apply(tasks, job: str, lang: str, fid: str) -> dict:
     sid, n, before = sentence_id(R, R.prof, unit["pid"], str(rw.get("replaces") or ""))  # the sentence it stands for
     if sid in R.locks:  # a locked sentence keeps its words
         raise ValueError("locked")
-    new = rw["text"] if rw.get("replaces") else f"{before.rstrip()} {rw['text']}"  # in its place, or after the last sentence
+    stop = "" if re.search(r"[.!?]$", before.replace("==", "").strip()) else "."  # a Korean bullet's last sentence ends with no stop: the canvas cuts at ". "
+    new = rw["text"] if rw.get("replaces") else f"{before.rstrip()}{stop} {rw['text']}"  # in its place, or after the last sentence, as its own sentence
     label = {"code": "undo_depth_apply", "title": str(unit.get("title") or "")[:60]}  # the undo key's words
     if sid in R.link_of:  # a sentence the draft wrote: its words and its link live in the draft
         d, owner = D.load(tasks, doc_job(job))  # the stored draft

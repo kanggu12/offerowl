@@ -22,9 +22,10 @@ from apps.panel import server as panel_server  # noqa: E402  the real panel it t
 
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
 READS = ["status", "list_jobs", "get_job", "job_fit", "read_document", "document_file", "deck", "interview_board",
-         "interview_search", "form_answers", "tracker", "insights", "library", "task"]  # the reading tools, in the table's order
-WRITES = ["add_job", "make_documents", "build_pdfs", "export_documents", "make_interview_kit", "write_interview_scripts",
-          "move_job", "log_round", "add_fact", "reminder"]  # the writing tools
+         "interview_search", "form_answers", "checks", "editions", "procedure", "depth_findings", "tracker", "insights", "library", "task"]  # the reading tools, in the table's order
+WRITES = ["add_job", "start_edition", "write_resume", "make_documents", "build_pdfs", "export_documents", "lock_submitted", "make_interview_kit", "write_interview_scripts",
+          "move_job", "log_round", "depth_review", "answer_depth", "apply_depth_rewrite", "leave_depth_finding", "remember_rule",
+          "add_fact", "reminder"]  # the writing tools
 
 
 def free_port() -> int:
@@ -293,6 +294,40 @@ class TestWrites(McpCase):
         self.assertEqual("follow up", r["text"])  # kept
         bad = self.call("reminder", job=self.job, at="tomorrow", text="x")  # not a date
         self.assertTrue(bad["isError"])  # the API's refusal
+
+
+class TestHarness(McpCase):
+    """The writing harness through the tools: the procedure, the depth review and its findings, an answer kept as evidence,
+    a finding left, and a correction kept as a rule (0.11.0). The agent is off: the review's checks that need none run."""
+
+    def test_1_the_procedure_names_every_step_s_tool(self):
+        text = self.call_ok("procedure")  # the shipped procedure, as text
+        for name in ("start_edition", "write_resume", "depth_review", "depth_findings", "answer_depth", "apply_depth_rewrite", "remember_rule", "export_documents"):  # the steps' tools
+            self.assertIn(name, text)
+
+    def test_2_review_answer_leave_and_remember(self):
+        self.assertFalse(self.call_ok("depth_findings", job="-general")["reviewed"])  # nothing reviewed yet
+        self.assertEqual({"ko": {"made": False}}, self.call_ok("checks", job="-general", lang="ko"))  # no PDFs made yet: said, not empty
+        doc = self.call_ok("read_document", kind="resume")  # the general resume, sentence by sentence
+        sid = next(s["sid"] for s in doc["sentences"] if s["text"].startswith("주문 장애 유형별"))  # one item's sentence
+        self.mcp.panel.post("/api/v1/sentences/edit", {"sid": sid, "text": "주문 장애 유형별 대응 절차를 혼자 문서로 만들고 당번 교육에 썼다.", "lang": "ko"})  # a circumstance, as a person might write
+        out = self.call_ok("depth_review", job="-general")  # the review
+        self.assertEqual("depth:-general", out["task"])
+        self.assertEqual("done", self.call_ok("task", key=out["task"], wait=120)["state"])
+        got = self.call_ok("depth_findings", job="-general")
+        self.assertTrue(got["reviewed"])
+        self.assertFalse(got["agent"])  # no backend: the rule-based checks only, said
+        self.assertIn("no_agent", got["notes"])
+        unit = next(u for u in got["units"] if any(f["code"] == "depth_circumstance" for f in u["findings"]))
+        f = next(f for f in unit["findings"] if f["code"] == "depth_circumstance")
+        self.assertEqual(("ask", "혼자"), (f["way"], f["quote"]))
+        self.assertTrue(self.call_ok("answer_depth", job="-general", finding=f["id"], text="장애 유형을 결제, 재고, 배송으로 나눠 대응 순서를 정했다")["cid"])
+        bad = self.call("apply_depth_rewrite", job="-general", finding=f["id"])  # a question has no words to use
+        self.assertTrue(bad["isError"])
+        self.assertIn("depth_no_rewrite", bad["content"][0]["text"])
+        self.assertEqual(f["id"], self.call_ok("leave_depth_finding", job="-general", finding=f["id"])["finding"])
+        rule = self.call_ok("remember_rule", list="retired", row=["혼자 문서로", "문서로", "the procedures were the team's"], lang="ko")  # the correction, kept
+        self.assertEqual(("rules", 1), (rule["style"], rule["rows"]))
 
 
 if __name__ == "__main__":

@@ -1487,8 +1487,16 @@ def cmd_write(a) -> int:
         return 2
     out = pathlib.Path(a.out) if a.out else src.with_name(f"{src.stem}.draft.json")  # beside the input, never over it
     write_json(out, new)  # the new profile
+    if not a.no_depth and not rec["stopped"]:  # the drafting run's last stage: what each item still leaves out (src/depth_review.py)
+        import depth_review as DR  # the review
+        try:
+            seen = DR.review(new, langs[0], style=style, ask=ask, backend=a.backend, raw=raw)  # the first language written: the source of the other
+        except Stopped as e:  # the replay ran out, or the model stopped: the draft stands
+            seen = {"counts": {}, "calls": 0, "notes": ["stopped"], "stopped": str(e)[:200]}
+        rec["depth"] = {k: seen.get(k) for k in ("lang", "counts", "calls", "notes", "units")}  # kept with the record: findings and their ways on
+        DR.print_review({**seen, "units": []})  # its head line and what it could not do; `depth_review.py show` prints the findings
     recp = pathlib.Path(a.record) if a.record else ROOT / "output" / "_draft" / f"{src.stem}.write.json"  # the record's default place
-    write_json(recp, rec)  # every text, every drop, the check
+    write_json(recp, rec)  # every text, every drop, the check, the depth review
     if a.raw and not raw:  # no answer came back: an empty file says so
         write_json(a.raw, {"schema": SCHEMA_RECORD, "answers": []})  # the file exists either way
     kept = sum(1 for e in rec["texts"] if not e.get("gone"))  # texts that survived
@@ -1527,6 +1535,7 @@ def main(argv=None) -> int:
     w.add_argument("--record", help="the draft record (default output/_draft/<profile>.write.json)")  # where the record goes
     w.add_argument("--raw", help="keep the model's answers here, for audit and replay")  # the answers, for replay
     w.add_argument("--replay", help="use stored answers instead of the model")  # a replay instead of the model
+    w.add_argument("--no-depth", action="store_true", help="skip the depth review at the end of the run")  # the review costs calls of its own
     c = sub.add_parser("check", help="check a drafted profile against its evidence")  # checking a drafted profile
     c.add_argument("profile")  # the drafted profile
     c.add_argument("--style")  # the style pack
