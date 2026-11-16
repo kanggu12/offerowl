@@ -588,7 +588,9 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
         for f in fs:  # a finding left before, on the same words, stays left
             if keep.get(f["id"]) == h:
                 f["state"] = "left"
-        out_units.append({**{k: u[k] for k in ("id", "kind", "title", "where", "text") if k in u}, **({"pid": u["pid"], "role": u["role"]} if u["kind"] == "item" else {"page": u["page"]}),
+        paired = pools.pair(u) if u["kind"] == "slide" else None  # the project a deck page speaks of: an answer about the page belongs to it
+        out_units.append({**{k: u[k] for k in ("id", "kind", "title", "where", "text") if k in u},
+                          **({"pid": u["pid"], "role": u["role"]} if u["kind"] == "item" else {"page": u["page"], **({"pid": paired} if paired else {})}),
                           "sentences": u.get("sentences") or [], "hash": h, "reviewed": u["id"] in read or not agent_on,  # read by the agent, or only the rules were asked
                           "evidence": [i for i, _ in pool], "findings": fs})
     notes = []  # what the review could not do, said

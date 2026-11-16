@@ -90,6 +90,8 @@ class Units(unittest.TestCase):
         P = D.Pools(edition(), "ko")
         self.assertEqual("nara-1", P.pair(units[0]))  # its title names the project's ledger title
         self.assertIn("nara-1#2", [i for i, _ in P.pool(units[0])])
+        rec = D.review(edition(), "ko", pages=pages, backend="none")  # the record keeps the pairing: an answer about the page goes to its project
+        self.assertEqual("nara-1", next(u for u in rec["units"] if u["id"] == "slide:2")["pid"])
 
 
 class RuleChecks(unittest.TestCase):
