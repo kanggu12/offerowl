@@ -25,5 +25,5 @@ Rules for a rewrite's words:
 Units:
 {{units}}
 
-Return JSON only, in this shape, with every unit listed above:
+Return JSON only, in this shape, with every unit listed above, each "id" exactly as its ### line writes it:
 {"units": [{"id": "...", "findings": [{"code": "hard", "missing": "...", "way": "rewrite", "replaces": "...", "text": "...", "ev": ["id"], "names": {}}, {"code": "mechanism", "missing": "...", "way": "ask", "question": "..."}]}]}
