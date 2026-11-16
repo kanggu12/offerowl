@@ -28,7 +28,8 @@ Read the state before you change anything: the AI backend in use, the applicatio
 | `status`, `list_jobs`, `get_job` | `GET /api/v1/state`, `GET /api/v1/jobs`, `GET /api/v1/jobs/<job>` | `offerowl api get /api/v1/state` |
 
 Gate: you know the edition you work on: an application's id, a named edition's (it starts with a dash) or `-general`, and
-its language (`ko` or `en`).
+its language (`ko` or `en`). On the command line a named edition's id goes without its dash, and the general edition is
+`general`: a shell reads a leading dash as an option.
 
 ## 2. Gather the evidence
 

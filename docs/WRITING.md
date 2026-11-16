@@ -181,7 +181,7 @@ demand from Documents (**Review each project's depth**, whose sheet opens at the
 
 ```bash
 ./offerowl depth review gamma                     # the edition of the job gamma, Korean (--lang en for English)
-./offerowl depth show -general                     # the general edition's last review, each finding with its id
+./offerowl depth show general                      # the general edition's last review (`general`: a shell reads -general as an option)
 ./offerowl depth answer gamma f3a9c1d2e4 "..."     # the person's answer, kept as a fact of that project
 ./offerowl depth apply gamma f0b1c2d3e4            # a rewrite in place of the sentence it replaces
 ./offerowl depth leave gamma f0b1c2d3e4            # left as it is
