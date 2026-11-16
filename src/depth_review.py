@@ -37,6 +37,7 @@ import argparse  # the command line
 import datetime  # when a review was made
 import hashlib  # stable ids of units and findings
 import json  # every file is JSON
+import math  # how rare a word of a title is
 import os  # the language of messages
 import pathlib  # paths
 import re  # the patterns and the sentence cut
@@ -231,6 +232,7 @@ class Pools:
         self.roles = {}  # project id -> role key
         self.named = {}  # project id -> the entries it names as its evidence
         self.titles = {}  # project id -> its title, to pair a deck page with its project
+        self.elsewhere = set()  # the other language's own items: never a unit's evidence
         for ri, r in enumerate(C.as_list(self.base.get("roles")), 1):  # every project of every role
             rk = W.role_key(r, ri)  # the role's key
             for pi, p in enumerate(C.as_list(r.get("projects")) if isinstance(r, dict) else [], 1):  # its projects
@@ -242,6 +244,8 @@ class Pools:
                 self.titles[pid] = C.clean_text(W.pick(p.get("title"), lang))  # its title in this language
                 if p.get("resume") is not False and (not p.get("lang") or p.get("lang") == lang):  # printed in this language
                     self.printed.add(pid)  # its blocks are its own words, never another item's evidence
+                elif p.get("resume") is not False and p.get("lang"):  # the other language's own item: the same words translated, no ledger
+                    self.elsewhere.add(pid)
 
     def text(self, uid: str) -> str:
         """One unit's text."""
@@ -287,19 +291,39 @@ class Pools:
             ctx = [u["id"] for u in self.U["units"] if u["kind"] == "context" and u["id"].startswith(rk + "#c")]  # the role's context blocks
             out += self.take(self.ranked(query, ctx)[:3], POOL_CHARS // 4, seen)  # the three that speak to the unit
         if len(own) + len(named) < 2:  # no ledger of its own: the role's ledger (or the whole profile's, for a page that names no project)
-            others = [b for p, r in self.roles.items() if (r == rk or not rk) and p != pid and p not in self.printed for b in self.U["proj"].get(p, [])]  # the projects not printed
+            others = [b for p, r in self.roles.items() if (r == rk or not rk) and p != pid and p not in self.printed and p not in self.elsewhere for b in self.U["proj"].get(p, [])]  # the ledger: projects not printed
             out += self.take(self.ranked(query, others), POOL_CHARS - sum(len(s) for _, s in out), seen)  # the blocks that share most with the unit
         return out
 
     def pair(self, unit: dict) -> str | None:
-        """The project a deck page speaks of: the one whose title stands in the page's first words (printed items first, then
-        the longest title), else None."""
+        """The project a deck page speaks of: the one whose title's words its first words hold most, its rare words weighing
+        more (a slide often words its title otherwise than the resume's item does): a printed item with a third of its title held,
+        else a ledger project with half, two words at least either way. None when no title is held so."""
         if unit.get("kind") != "slide":  # only a page is paired
             return None
-        head = C.flat(unit.get("text", "")[:240])  # the page's first words, where its title stands
-        hits = [p for p, ttl in self.titles.items() if len(C.flat(ttl)) >= 6 and C.flat(ttl) in head]  # titles the page prints
-        hits.sort(key=lambda p: (p not in self.printed, -len(self.titles[p])))  # the resume's own item first, then the most specific title
-        return hits[0] if hits else None
+        words = lambda text: set(re.findall(r"[0-9A-Za-z가-힣]{2,}", str(text or "").lower()))  # noqa: E731  the words of a text, two letters at least
+        head = words(unit.get("text", "")[:320])  # the page's first words, where its title and its subtitle stand
+        df = {}  # in how many titles each word stands: "development" names no project, a product's name does
+        for ttl in self.titles.values():
+            for w in words(ttl):
+                df[w] = df.get(w, 0) + 1
+        weight = lambda w: math.log(1 + len(self.titles) / df.get(w, 1))  # noqa: E731  a rarer word weighs more
+        for printed, floor in ((True, 0.34), (False, 0.5)):  # the resume's own items first: a deck shows what the resume prints; then the ledger, held to more
+            best, key = None, None  # the project, and how well its title is held
+            for p, ttl in self.titles.items():  # every project's title
+                if (p in self.printed) != printed:  # this tier's projects only
+                    continue
+                tw = words(ttl)  # its words
+                shared = tw & head  # those the page holds
+                share = sum(weight(w) for w in shared) / (sum(weight(w) for w in tw) or 1)  # how much of the title, its rare words counting most
+                if len(tw) < 2 or len(shared) < 2 or share < floor:  # a title the page does not name
+                    continue
+                k = (share, len(shared))  # the share first, then how many words
+                if key is None or k > key:  # better held
+                    best, key = p, k
+            if best:  # found in this tier
+                return best
+        return None
 
 
 # ---------------------------------------------------------------- the checks that need no agent

@@ -1,6 +1,29 @@
 // The panel's Korean: each English text of the panel's scripts as written there, and its Korean (i18n.js). The style:
 // short noun phrases for states, a verb for each button. "{name|이/가}" picks the particle.
 CATALOGS.ko = {
+  // 0.11.0: the depth review's sheet (depth.js), its findings and the rules kept from corrections
+  "A circumstance stands where the work should be.": "한 일 자리에 상황을 썼습니다.", "After the item's last sentence.": "항목의 마지막 문장 뒤에 붙입니다.", "Deck page {n}": "덱 {n}쪽",
+  "Depth of each project": "프로젝트마다 깊이", "General words stand where your evidence names the systems.": "근거에는 시스템 이름이 있는데 뭉뚱그린 말로 썼습니다.", "In place of: {words}": "바꿀 문장: {words}",
+  "It says less than the copy that went out.": "나간 사본보다 덜 말합니다.", "Keep the answer as a fact": "답을 사실로 남기기", "Kept a rule of your writing": "글쓰기 규칙을 남김",
+  "Kept an answer as a fact": "답을 사실로 남김", "Kept as a fact": "사실로 남김", "Kept as a fact of this project: the next draft can use it.": "이 프로젝트의 사실로 남겼습니다. 다음 초안이 근거로 씁니다.",
+  "Leave it": "그대로 두기", "Left a finding as it is": "찾은 것을 그대로 둠", "Left as it is": "그대로 둠",
+  "Left as it is. A later review keeps it so while the words stay the same.": "그대로 둡니다. 글이 그대로인 동안 다음 검토도 그대로 둡니다.", "Locked what was sent": "낸 사본을 잠금", "Read the checks": "검사 결과 읽음",
+  "Read the depth review": "깊이 검토 읽음", "Read the editions": "판 목록 읽음", "Read the procedure": "절차 읽음",
+  "Reading the review…": "검토를 읽는 중…", "Review again": "다시 검토", "Review each project's depth": "프로젝트마다 깊이 검토",
+  "Reviewed each project's depth": "프로젝트마다 깊이 검토함", "Reviewed {at}": "{at} 검토", "Reviewing each project's depth": "프로젝트마다 깊이 검토하는 중",
+  "Reviewing sends each project's words and evidence to the agent.": "검토하면 프로젝트마다 글과 근거를 에이전트에 보냅니다.", "Routine work is written as an achievement.": "당연한 업무를 성과처럼 썼습니다.", "Some items were written again since this review.": "이 검토 뒤에 다시 쓴 항목이 있습니다.",
+  "The agent is off, so only the checks that need none ran: circumstances written as work, and what the copy that went out said.": "에이전트가 꺼져 있어 에이전트가 필요 없는 검사만 했습니다. 한 일 자리에 쓴 상황과 나간 사본의 대조입니다.", "The deck was not read: make the PDFs and review again to have its pages read too.": "덱은 읽지 않았습니다. PDF를 만들고 다시 검토하면 덱의 쪽도 읽습니다.", "The item was written again since this review.": "이 검토 뒤에 항목을 다시 썼습니다.",
+  "The sentence is in place.": "문장을 바꿨습니다.", "This edition has no review yet.": "이 판은 아직 검토하지 않았습니다.", "Use this sentence": "이 문장 쓰기",
+  "Used": "씀", "Used a rewrite": "고친 문장을 씀", "What made the work hard is not said.": "무엇이 어려웠는지 쓰지 않았습니다.",
+  "What went out named: {names}": "나간 사본에 있던 이름: {names}", "What you decided, and what you set aside, is not said.": "무엇을 정했고 무엇을 택하지 않았는지 쓰지 않았습니다.", "What you were responsible for, and the situation, is not said.": "맡은 범위와 상황을 쓰지 않았습니다.",
+  "Why the result came about is not said.": "왜 그 결과가 났는지 쓰지 않았습니다.", "With no agent on, only the checks that need none run.": "에이전트가 꺼져 있으면 에이전트가 필요 없는 검사만 합니다.", "Words for this page of your deck: change it where the deck is made.": "덱의 이 쪽에 쓸 말입니다. 덱을 만드는 곳에서 고칩니다.",
+  "Write your answer first.": "답을 먼저 씁니다.", "Your answer": "답", "Your answer is kept with your facts on this PC.": "답은 이 PC에 사실과 함께 남습니다.",
+  "Your answer, in your own words": "직접 쓰는 답", "by the agent": "에이전트가 읽음", "by the checks alone": "검사만 함",
+  "written again since": "검토 뒤에 다시 씀", "{n} finding to act on": "처리할 것 {n}개", "{n} findings to act on": "처리할 것 {n}개",
+  "{n} more part shows its depth: {names}": "깊이가 드러난 곳 {n}개 더: {names}", "{n} more parts show their depth: {names}": "깊이가 드러난 곳 {n}개 더: {names}", "{n} part was not read by the agent: the review reached its call limit.": "{n}곳은 에이전트가 읽지 못했습니다. 검토가 호출 한도에 닿았습니다.",
+  "{n} parts were not read by the agent: the review reached its call limit.": "{n}곳은 에이전트가 읽지 못했습니다. 검토가 호출 한도에 닿았습니다.", "That finding has no words to use, or they were used already.": "쓸 문장이 없거나 이미 썼습니다.", "The item was written again since the review. Review it again.": "검토 뒤에 항목을 다시 썼습니다. 다시 검토합니다.",
+  "The item's evidence does not hold those words, so they were not used. Answer its question instead.": "항목의 근거에 없는 말이라 쓰지 않았습니다. 대신 질문에 답합니다.", "That finding is not in the review any more. Open the review again.": "검토에 더는 없는 항목입니다. 검토를 다시 엽니다.", "That rule is not in the shape your writing rules keep.": "글쓰기 규칙이 담는 꼴이 아닙니다.",
+  "Something is missing.": "빠진 것이 있습니다.",
   // Make's front door
   "Where things stand": "지금 상황", "Applications written from your evidence": "근거로 쓰는 지원 서류", "in progress": "진행 중", "at the interview": "면접 단계",
   "in all": "전체", "Next": "다음", "Applications in progress": "진행 중인 지원", "See the board": "보드로 보기", "Fit {n}": "적합도 {n}",

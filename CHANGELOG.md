@@ -6,6 +6,36 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+The writing harness: the drafting step, a review of each item's depth, and the procedure an agent works in, held together so
+a correction made once stays made.
+
+### Added
+
+- **The depth review.** Each project item an edition prints and each page of its last deck is read for what it leaves out:
+  the scope, what made the work hard, the decision and the alternative set aside, why the result came about, the names the
+  evidence holds, routine work dressed up, circumstances written as achievements, and what the copy that went out said that
+  the edition lost. Each finding offers a sentence that cites the item's evidence and passes the draft's own checks, or a
+  question for the person, whose answer is kept as a fact of that project for the next draft
+  ([WRITING.md](docs/WRITING.md#the-depth-review)). It runs as a drafting run's last stage, from Documents (**Review each
+  project's depth**, a sheet at the window's right edge), through the API, `offerowl depth` and the MCP tools. With no agent,
+  circumstances and lost names are still found. No finding stops an export.
+- **The procedure.** A step-by-step way to make or strengthen an application, each step with its gate and its MCP tool, API
+  route and command: the MCP tool `procedure` and a Claude Code skill folder (`apps/mcp/skills/offerowl-application/`)
+  ([MCP.md](docs/MCP.md#the-procedure)).
+- **Corrections kept as rules.** `POST /api/v1/style/rule` (MCP `remember_rule`) adds one row to the claims of the writing
+  rules in use, `GET /api/v1/style` reads them; a draft now holds them too: a retired phrase is rewritten or dropped and a
+  proposal written as done work goes back like a claim.
+- MCP tools for the steps that had none: `checks`, `editions`, `start_edition`, `write_resume` and `lock_submitted`.
+- A project item may name the ledger entries it rests on (`evidence: [ids]`), which the canvas counts as its evidence.
+
+### Changed
+
+- The drafting prompts ask the scope for what made the work hard, the decision for the alternative and the result for its
+  mechanism, each only as the evidence states it, and keep circumstances out and the person's own forms (a title with two
+  positions or a gloss) whole. On the fictional example the first round sent 14 texts to repair where it sent 20.
+- An export and a lock keep the edition's profile beside its baseline pages, so a later review can say what an item lost.
+- A typed fact may name a project (`project`): it becomes one more line of that project's evidence.
+
 ## [0.9.2] - 2026-11-13
 
 Fixes to the first run, the Documents area, the rest of the panel, the server and the docs' pictures, and checks on the
