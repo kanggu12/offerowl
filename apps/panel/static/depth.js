@@ -21,7 +21,7 @@ function depthFor() { const ed = edition(); return ed ? `${ed.id}|${docLang()}` 
 function depthDoc() {                                                               // the edition's review, fetched again when its task or the workspace moves on
   const ed = edition(); if (!ed) return null;
   const key = `depth|${ed.id}|${docLang()}|${rev()}`;                               // rev() holds the tasks' states and the undo steps
-  if (!UI.docs[key]) { for (const k of Object.keys(UI.docs)) if (k.startsWith(`depth|${ed.id}|${docLang()}|`) && k !== key && UI.docs[k]) UI.depthLast = UI.docs[k];   // the last one stands while a new one loads
+  if (!UI.docs[key]) { for (const k of Object.keys(UI.docs)) if (k.startsWith("depth|") && k !== key) { if (UI.docs[k] && k.startsWith(`depth|${ed.id}|${docLang()}|`)) UI.depthLast = UI.docs[k]; delete UI.docs[k]; }   // the last one stands while a new one loads; older copies go
     getDoc(key, `/api/v1/jobs/${enc(ed.id)}/depth?lang=${docLang()}`); }
   return UI.docs[key] || (UI.depthLast && UI.depthLast.job === ed.id && UI.depthLast.lang === docLang() ? UI.depthLast : null);
 }
