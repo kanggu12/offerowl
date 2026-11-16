@@ -343,7 +343,7 @@ class Pools:
 def names_of(text: str) -> set:
     """The names a text prints: Latin words (tools, products, programs) and Korean organisation names, as the fact check
     reads them (src/factcheck.py)."""
-    plain_text = str(text or "").replace("==", "")  # marks are no words
+    plain_text = re.sub(r"[\u2010-\u2013\u2212]", "-", str(text or "").replace("==", ""))  # marks are no words; a typeset hyphen (Fat‑tree) is the plain one
     latin = {w for w in F.latin_tokens(plain_text) if len(re.sub(r"[^a-z]", "", w)) >= 3}  # three letters at least: AI or PM alone is no name a copy can lose
     return latin | F.korean_orgs(plain_text)  # with the organisations a Korean text names
 

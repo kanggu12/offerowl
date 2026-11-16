@@ -125,6 +125,7 @@ class RuleChecks(unittest.TestCase):
         self.assertEqual(["kubernetes", "prometheus"], f["lost"])  # in the order the old words name them
         self.assertIn("Prometheus", f["went_out"])  # the words that went out, for the person to compare
         self.assertNotIn("no_baseline", rec["notes"])
+        self.assertEqual([], D.lost_names("Fat-tree 패브릭", "Fat\u2011tree 패브릭"))  # a non-breaking hyphen writes the same name
         same = D.review(old, "ko", backend="none", old=old)  # the same words as went out: nothing lost
         self.assertFalse([f for u in same["units"] for f in u["findings"] if f["code"] == "depth_thinner"])
 
