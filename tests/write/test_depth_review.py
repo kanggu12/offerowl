@@ -244,6 +244,100 @@ class AgentPart(unittest.TestCase):
         self.assertNotIn("메모", p)  # a note to the ledger's owner never reaches a prompt
 
 
+STRONG_KO = ("분석 쿼리가 한 서버에 몰려 야간 배치가 아침까지 밀렸다. 서버를 늘리는 대신 배치를 노드마다 나눠 돌리도록 Kubernetes로 옮겼다. "
+             "배치가 노드마다 따로 돌자 ==쿼리 지연이 절반으로 줄었다==.")  # a fictional item that states all three parts: what was hard, the choice over another way, why it worked
+
+
+class Verdicts(unittest.TestCase):
+    """Strong, adequate or thin: the rule, the quotes it rests on, the findings it keeps, and the order it lists units in."""
+
+    def test_the_rule_counts_the_parts_the_words_state(self):  # all three strong, one missing adequate, two or three thin
+        self.assertEqual("strong", D.verdict_of({"hard": "a", "decision": "b", "mechanism": "c"}))
+        self.assertEqual("adequate", D.verdict_of({"hard": "a", "decision": "", "mechanism": "c"}))
+        self.assertEqual("thin", D.verdict_of({"hard": "a", "decision": "", "mechanism": ""}))
+        self.assertEqual("thin", D.verdict_of({"hard": "", "decision": "", "mechanism": ""}))
+        self.assertEqual("thin", D.verdict_of({}))  # nothing stated is nothing said
+
+    def test_a_quote_counts_only_when_the_words_hold_it(self):  # copied with its marks dropped, its spaces moved, a skip: found; a paraphrase: not
+        words = "서버를 늘리는 대신 배치를 노드마다 나눠 돌리도록 Kubernetes로 옮겼다. ==쿼리 지연이 절반으로 줄었다==. Fat‑tree 패브릭"
+        self.assertTrue(D.said_in("서버를 늘리는 대신 배치를 노드마다 나눠", words))
+        self.assertTrue(D.said_in("쿼리 지연이 절반으로 줄었다.", words))  # the highlight marks and the end mark are no words
+        self.assertTrue(D.said_in("“서버를 늘리는 대신”", words))  # curly quotation marks around it
+        self.assertTrue(D.said_in("Fat-tree 패브릭", words))  # a plain hyphen for a typeset one
+        self.assertTrue(D.said_in("배치를노드마다 나눠돌리도록", words))  # Korean spacing moved as it was copied
+        self.assertTrue(D.said_in("서버를 늘리는 대신 ... Kubernetes로 옮겼다", words))  # a skip between two pieces the words hold
+        self.assertFalse(D.said_in("서버를 늘리는 대신 ... 캐시를 붙였다", words))  # one piece they do not hold
+        self.assertFalse(D.said_in("노드를 늘려 지연을 줄였다", words))  # a paraphrase states nothing
+        self.assertFalse(D.said_in("대신", words))  # a word or two points at nothing
+        self.assertFalse(D.said_in("", words))
+
+    def test_a_strong_unit_keeps_only_names_and_routine(self):  # the agent gave a finding of every kind; a strong unit keeps the ones that matter
+        p = edition()
+        p["roles"][0]["projects"][0]["summary"]["ko"] = STRONG_KO
+        rec = D.review(p, "ko", ask=stand_in({"item:nara-1": {
+            "stated": {"hard": "분석 쿼리가 한 서버에 몰려 야간 배치가 아침까지 밀렸다", "decision": "서버를 늘리는 대신 배치를 노드마다 나눠 돌리도록",
+                       "mechanism": "배치가 노드마다 따로 돌자 쿼리 지연이 절반으로 줄었다"},
+            "findings": [{"code": "hard", "missing": "a", "way": "ask"}, {"code": "scope", "missing": "b", "way": "ask"},
+                         {"code": "names", "missing": "가상은행이라는 고객 이름이 없다", "way": "ask", "question": "어느 고객의 플랫폼이었나요?"}]}}))
+        nara = next(u for u in rec["units"] if u["id"] == "item:nara-1")
+        self.assertEqual(("strong", [], False), (nara["verdict"], nara["missing"], nara["gate"]))
+        self.assertEqual(["depth_names"], [f["code"] for f in nara["findings"]])  # the agent's hard and scope go: the words say what was hard
+        self.assertEqual(("strong", False), (nara["findings"][0]["verdict"], nara["findings"][0]["gate"]))  # a strong unit's note is a suggestion
+        self.assertEqual("서버를 늘리는 대신 배치를 노드마다 나눠 돌리도록", nara["stated"]["decision"])  # the words each part rests on
+
+    def test_a_thin_unit_has_a_finding_for_each_missing_part_and_is_the_gate(self):  # one part found, one quote the words do not hold, one part missing
+        rec = D.review(edition(), "ko", ask=stand_in({"item:nara-1": {
+            "stated": {"hard": "", "decision": "플랫폼을 혼자 Kubernetes로 이관", "mechanism": "캐시로 쿼리 지연을 줄였다"},  # the last is not in its words
+            "findings": [{"code": "hard", "missing": "무엇이 어려웠는지 없다", "way": "ask", "question": "무엇이 어려웠나요?"},
+                         {"code": "decision", "missing": "x", "way": "ask"}]}}))  # a finding on a part the words state
+        nara = next(u for u in rec["units"] if u["id"] == "item:nara-1")
+        self.assertEqual(("thin", ["hard", "mechanism"], True), (nara["verdict"], nara["missing"], nara["gate"]))
+        self.assertEqual({"mechanism": "캐시로 쿼리 지연을 줄였다"}, nara["refused"])  # why a part the agent called stated counts as missing
+        by = {f["code"]: f for f in nara["findings"]}
+        self.assertEqual(["depth_hard", "depth_mechanism", "depth_circumstance"], [f["code"] for f in nara["findings"]])  # no decision: its words state it
+        self.assertEqual("무엇이 어려웠나요?", by["depth_hard"]["question"])  # the agent's own question
+        self.assertEqual(("ask", D.t("q_mechanism", "ko")), (by["depth_mechanism"]["way"], by["depth_mechanism"]["question"]))  # the agent gave none: the part's own
+        self.assertEqual((True, True, False), (by["depth_hard"]["gate"], by["depth_mechanism"]["gate"], by["depth_circumstance"]["gate"]))  # the missing parts are the gate; the rest suggestions
+        self.assertTrue(all(f["verdict"] == "thin" for f in nara["findings"]))
+        self.assertEqual((1, 1), (rec["counts"]["thin"], rec["counts"]["gates"]))
+        self.assertTrue(D.gate_open(nara))
+        for f in nara["findings"]:  # each missing part answered or left: the gate is passed
+            f["state"] = "answered" if f["code"] == "depth_hard" else "left"
+        self.assertFalse(D.gate_open(nara))
+
+    def test_thin_units_come_first_then_adequate_then_no_verdict_then_strong(self):  # the list is what to fill first, not the print order
+        p = edition()
+        p["roles"][0]["projects"][0]["summary"]["ko"] = STRONG_KO  # nara-1 strong, printed first
+        p["roles"][1]["projects"].append({"id": "dasom-ko2", "lang": "ko", "title": "배포 승인 경로 분리", "summary": "승인 요청이 몰리면 배포가 멈췄다. 승인 경로만 따로 배포했다."})
+        p["roles"][1]["projects"].append({"id": "dasom-ko3", "lang": "ko", "title": "장애 대응 문서", "summary": "장애 유형별 대응 절차를 문서로 만들었다."})
+        rec = D.review(p, "ko", ask=stand_in({
+            "item:nara-1": {"stated": {"hard": "분석 쿼리가 한 서버에 몰려", "decision": "서버를 늘리는 대신", "mechanism": "배치가 노드마다 따로 돌자"}, "findings": []},
+            "item:dasom-ko1": {"stated": {"hard": "", "decision": "", "mechanism": ""}, "findings": []},  # thin, all three missing
+            "item:dasom-ko2": {"stated": {"hard": "승인 요청이 몰리면 배포가 멈췄다", "decision": "승인 경로만 따로 배포했다", "mechanism": ""}, "findings": []},  # adequate
+            "item:dasom-ko3": {"findings": [{"code": "routine", "missing": "문서 작성은 일상 업무다", "way": "ask"}]}}))  # an answer with no rating
+        self.assertEqual(["item:dasom-ko1", "item:dasom-ko2", "item:dasom-ko3", "item:nara-1"], [u["id"] for u in rec["units"]])
+        self.assertEqual(["thin", "adequate", None, "strong"], [u["verdict"] for u in rec["units"]])
+        self.assertEqual([1, 2, 3, 0], [u["n"] for u in rec["units"]])  # the print order, kept
+        self.assertEqual(3, len(rec["units"][0]["findings"]))  # every missing part has a way on, though the agent gave none
+        self.assertEqual(["depth_routine"], [f["code"] for f in rec["units"][2]["findings"]])  # no rating: the agent's findings as they came
+        self.assertEqual((None, False), (rec["units"][2]["findings"][0]["verdict"], rec["units"][2]["findings"][0]["gate"]))
+        c = rec["counts"]
+        self.assertEqual((1, 1, 1, 1, 1), (c["thin"], c["adequate"], c["strong"], c["unrated"], c["gates"]))
+
+    def test_with_no_agent_no_unit_has_a_verdict(self):  # the rules alone judge no depth: no verdict, the print order
+        rec = D.review(edition(), "ko", backend="none")
+        self.assertEqual([None, None], [u["verdict"] for u in rec["units"]])
+        self.assertEqual(["item:nara-1", "item:dasom-ko1"], [u["id"] for u in rec["units"]])
+        self.assertEqual((0, 0, 0, 2, 0), tuple(rec["counts"][k] for k in ("thin", "adequate", "strong", "unrated", "gates")))
+
+    def test_the_prompt_asks_for_the_words_of_each_part(self):  # the model quotes; the code decides
+        _, calls = AgentPart.review(AgentPart(), {})
+        p = calls[0]
+        self.assertIn('Under "stated", copy for each part the printed words that state it, exactly as printed', p)
+        self.assertIn("All three stated: the unit is strong. Give it no findings, except \"names\" or \"routine\" when they matter.", p)
+        self.assertIn('"stated": {"hard":', p)  # the shape of the answer
+
+
 class CommandLine(unittest.TestCase):
     """python3 src/depth_review.py review, with stored answers and with the count."""
 
@@ -252,14 +346,17 @@ class CommandLine(unittest.TestCase):
         prof = tmp / "profile.json"
         prof.write_text(json.dumps(edition(), ensure_ascii=False), encoding="utf-8")
         raw = tmp / "answers.json"  # one stored answer, as --raw keeps them
-        raw.write_text(json.dumps({"answers": [{"task": "depth-review", "answer": {"units": [{"id": "item:nara-1", "findings": [
+        raw.write_text(json.dumps({"answers": [{"task": "depth-review", "answer": {"units": [{"id": "item:nara-1", "stated": {"hard": "", "decision": "", "mechanism": ""}, "findings": [
             {"code": "mechanism", "missing": "왜 빨라졌는지 없다", "way": "ask", "question": "무엇이 지연을 줄였나요?"}]}]}}]}, ensure_ascii=False), encoding="utf-8")
         env = {"OFFEROWL_LLM": "none", "OFFEROWL_LANG": "en", "PATH": "/usr/bin:/bin"}  # no model, English messages
         r = subprocess.run([sys.executable, str(ROOT / "src" / "depth_review.py"), "review", str(prof), "--replay", str(raw), "-o", str(tmp / "rec.json")],
                            capture_output=True, text=True, env=env, timeout=120)
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("depth review (ko): 2 units", r.stdout)
-        self.assertIn("depth_mechanism (ask)", r.stdout)
+        self.assertIn("verdicts: 1 thin (fill these first), 0 adequate, 0 strong, 1 with no verdict", r.stdout)  # how many of each
+        self.assertIn("- [thin] 가상은행 분석 플랫폼 이관 [", r.stdout)  # the thin item, marked
+        self.assertIn(": not said: what made it hard, the decision and its alternative, why it worked", r.stdout)  # the parts its words do not state
+        self.assertIn("depth_mechanism (ask, fill first)", r.stdout)  # a missing part of a thin item: the gate
         self.assertIn("question: 무엇이 지연을 줄였나요?", r.stdout)
         rec = json.loads((tmp / "rec.json").read_text(encoding="utf-8"))
         self.assertEqual(1, rec["calls"])

@@ -21,6 +21,14 @@ passes the draft's own checks, src/write_resume.py text_issues, or it is not off
 evidence does not hold it: "What made this hard? What failed first? Why did it work?"). An answer becomes evidence through
 the fact flow (apps/api/depth.py). Findings are notes: an agent's judgment never stops an export by itself.
 
+Each unit the agent reads gets a verdict on the three core parts: what made the work hard, the decision with the alternative
+it beat, and why the result came about. The agent copies the printed words that state each part; a part counts as stated
+only when those words are found in the unit (said_in), so the verdict follows a rule the code applies, not a word the model
+picks (verdict_of): all three stated is strong, one missing is adequate, two or three missing is thin. A strong unit keeps
+no finding of the agent's but names and routine; a stated part takes no finding; a missing part always has one (the agent's,
+else its own question). Thin units are listed first, and their missing parts are the procedure's gate: each is fixed from
+the evidence or answered by the person (apps/mcp/skills/offerowl-application/SKILL.md); the rest are suggestions.
+
 Two checks need no agent and run always: circumstance claims (patterns in both languages) and the names, tools and
 organisations the copy that went out printed and the unit lost. The rest is asked of the AI backend, in batches.
 
@@ -54,6 +62,11 @@ SCHEMA = "offerowl-depth/0.1"  # the review's own file
 LANGS = ("ko", "en")  # the languages a review is made in
 CODES = ("depth_scope", "depth_hard", "depth_decision", "depth_mechanism", "depth_names", "depth_routine", "depth_circumstance", "depth_thinner")  # every finding's code, in the order a reader weighs them
 SHORT = {c[len("depth_"):]: c for c in CODES}  # the model answers with the short word ("hard"); the record keeps the code
+CORE = ("hard", "decision", "mechanism")  # the three parts a verdict weighs: what made it hard, the choice and what it beat, why it worked
+CORE_CODES = {"depth_" + p for p in CORE}  # their findings' codes: on a thin unit, the gate
+VERDICTS = ("thin", "adequate", "strong")  # a unit's verdict, the weakest first
+RANK = {"thin": 0, "adequate": 1, None: 2, "strong": 3}  # the order units are listed in: the gate, the suggestions, the units with no verdict, then the strong
+STRONG_KEEPS = {"depth_names", "depth_routine"}  # the agent's only notes on a strong unit: a general word where the evidence names the system, routine work dressed up
 WAYS = ("rewrite", "ask")  # the two ways on from a finding
 STATES = ("open", "applied", "answered", "left")  # what became of a finding: still to do, rewrite used, answered, left as it is
 BATCH_CHARS = 36_000  # the units of one call, in characters: big enough for a career's items, small enough to stay sharp
@@ -74,11 +87,25 @@ MSG = {  # what this step says, in both languages with the same keys
         "stopped": "  the AI backend stopped part way: {why}",
         "no_deck": "  the deck was not read: no deck PDF was given",
         "no_baseline": "  no copy went out yet: nothing to compare with",
-        "unit": "- {title} [{where}]",
-        "finding": "    {code} ({way}): {missing}",
+        "verdicts": "  verdicts: {thin} thin (fill these first), {adequate} adequate, {strong} strong{unrated}",
+        "unrated_n": ", {n} with no verdict",
+        "unit": "- {mark}{title} [{where}]{parts}",
+        "mark_thin": "[thin] ",
+        "mark_adequate": "[adequate] ",
+        "mark_strong": "[strong] ",
+        "parts": ": not said: {parts}",
+        "p_hard": "what made it hard",
+        "p_decision": "the decision and its alternative",
+        "p_mechanism": "why it worked",
+        "finding": "    {code} ({way}{gate}): {missing}",
+        "gate_mark": ", fill first",
         "rewrite": "      rewrite: {text}  <- {ev}",
         "question": "      question: {question}",
         "clean": "    (nothing missing)",
+        # what a missing core part says when the agent rated it missing and gave no finding of its own
+        "m_hard": "The words do not say what made the work hard.",
+        "m_decision": "The words do not say what was decided, and what was set aside.",
+        "m_mechanism": "The words do not say why the result came about.",
         # the questions a rule-based finding asks, and the ones a finding falls back to when its rewrite failed a check
         "q_scope": "What were you responsible for there, and what was the situation?",
         "q_hard": "What made this hard: a constraint, the scale, a failure, or something that did not work first?",
@@ -100,11 +127,24 @@ MSG = {  # what this step says, in both languages with the same keys
         "stopped": "  AI 백엔드가 중간에 멈췄다: {why}",
         "no_deck": "  덱은 읽지 않았다: 덱 PDF가 없다",
         "no_baseline": "  아직 나간 사본이 없다: 견줄 것이 없다",
-        "unit": "- {title} [{where}]",
-        "finding": "    {code} ({way}): {missing}",
+        "verdicts": "  판정: 빈약 {thin}(먼저 채울 것), 무난 {adequate}, 충실 {strong}{unrated}",
+        "unrated_n": ", 판정 없음 {n}",
+        "unit": "- {mark}{title} [{where}]{parts}",
+        "mark_thin": "[빈약] ",
+        "mark_adequate": "[무난] ",
+        "mark_strong": "[충실] ",
+        "parts": ": 빠진 것 {parts}",
+        "p_hard": "어려웠던 점",
+        "p_decision": "결정과 대안",
+        "p_mechanism": "효과가 난 까닭",
+        "finding": "    {code} ({way}{gate}): {missing}",
+        "gate_mark": ", 먼저 채울 것",
         "rewrite": "      고쳐 쓴 문장: {text}  <- {ev}",
         "question": "      질문: {question}",
         "clean": "    (빠진 것 없음)",
+        "m_hard": "무엇이 어려웠는지 쓰여 있지 않다.",
+        "m_decision": "무엇을 정했고 무엇을 택하지 않았는지 쓰여 있지 않다.",
+        "m_mechanism": "왜 그 결과가 났는지 쓰여 있지 않다.",
         "q_scope": "그 일에서 맡은 범위와 상황은 무엇이었나요?",
         "q_hard": "무엇이 어려웠나요? 제약, 규모, 실패, 처음에 안 된 방법 가운데 무엇이었나요?",
         "q_decision": "그때 무엇을 정했고, 무엇을 택하지 않았나요?",
@@ -529,6 +569,89 @@ def merge(rule: list, agent: list) -> list:
     return sorted(by.values(), key=lambda f: CODES.index(f["code"]))  # in the order a reader weighs them
 
 
+# ---------------------------------------------------------------- the verdict: strong, adequate or thin
+
+def quote_words(text) -> str:
+    """Words for finding a quote in a unit: no marks or quotation marks, a typeset hyphen or dash as the plain one, one space,
+    lower case. A model that copies the words drops a mark or a curly quote; the words themselves stay."""
+    s = str(text or "").replace("==", "").replace("**", "")  # the highlight and bold marks are no words
+    s = re.sub(r"[‐-―−]", "-", s)  # Fat‑tree, 2023–2024: one hyphen however it was typeset
+    s = re.sub(r"[\"'‘’“”「」『』]", "", s)  # quotation marks of both languages
+    return re.sub(r"\s+", " ", s).strip().lower()  # one space, one case
+
+
+def said_in(quote, text) -> bool:
+    """Whether a quote the agent gave stands in the unit's words: each of its pieces (a quote may skip words with "...") is
+    found in them, as written or with the spaces left out (Korean spacing varies as words are copied). A quote of fewer
+    than six letters points at nothing."""
+    pieces = [p.strip(" .,;:") for p in re.split(r"\.\.\.|…", quote_words(quote))]  # the pieces either side of a skip, without the end marks a copy adds
+    pieces = [p for p in pieces if p]  # a skip at either end leaves an empty piece
+    if sum(len(p) for p in pieces) < 6:  # "AI", "설계": nothing a reader could weigh
+        return False
+    words = quote_words(text)  # the unit's words, the same way
+    tight = words.replace(" ", "")  # and without the spaces
+    return all(p in words or p.replace(" ", "") in tight for p in pieces)  # every piece is there
+
+
+def stated_parts(unit: dict, answer: dict) -> dict | None:
+    """The core parts the unit's words state, by the agent's quotes: {part: the quote the words hold, or ""}. None when the
+    answer rates nothing (an answer in the shape before verdicts, or a garbled one): the unit has no verdict."""
+    st = answer.get("stated") if isinstance(answer, dict) else None  # {"hard": "...", "decision": "", "mechanism": "..."}
+    if not isinstance(st, dict):  # nothing rated
+        return None
+    printed = f"{unit.get('title', '')}\n{unit.get('text', '')}"  # what the unit prints: its title and its words
+    out = {}  # per part
+    for p in CORE:  # the three parts
+        quotes = [q for q in C.as_list(st.get(p)) if isinstance(q, str) and q.strip()]  # one quote, or several
+        out[p] = next((" ".join(q.split()) for q in quotes if said_in(q, printed)), "")  # the first the words hold; a quote they do not hold states nothing
+    return out
+
+
+def refused_quotes(unit: dict, answer: dict, parts: dict) -> dict:
+    """The quotes the agent gave for a part that the unit's words do not hold: kept on the unit, so a reader sees why a part
+    it called stated counts as missing."""
+    st = answer.get("stated") if isinstance(answer, dict) else None  # the agent's quotes
+    if not isinstance(st, dict):  # nothing rated
+        return {}
+    return {p: " ".join(str(q).split())[:300] for p in CORE if not parts.get(p)  # a missing part
+            for q in C.as_list(st.get(p))[:1] if isinstance(q, str) and q.strip()}  # whose quote was not found
+
+
+def verdict_of(parts: dict) -> str:
+    """The verdict of a unit by the rule: all three core parts stated is strong, one missing adequate, two or three thin."""
+    missing = sum(1 for p in CORE if not parts.get(p))  # the parts its words do not state
+    return "thin" if missing >= 2 else "strong" if missing == 0 else "adequate"
+
+
+def by_verdict(unit: dict, agent: list, parts: dict, verdict: str, lang: str) -> list:
+    """The agent's findings held to the unit's verdict: a strong unit keeps only names and routine; a part the words state
+    takes no finding (the agent quoted where it is said); a part they do not state always has one, the agent's or, when it
+    gave none, the part's own question."""
+    keep = []  # the findings that stand
+    for f in agent:  # each finding the agent gave, checked already
+        if verdict == "strong" and f["code"] not in STRONG_KEEPS:  # a strong unit: names and routine only, when the agent saw them matter
+            continue
+        if f["code"] in CORE_CODES and parts.get(f["code"][len("depth_"):]):  # a part the words state: nothing is missing there
+            continue
+        keep.append(f)
+    have = {f["code"] for f in keep}  # the codes that have a finding
+    for p in CORE:  # every missing part has a way on
+        if not parts.get(p) and "depth_" + p not in have:  # rated missing, and no finding of the agent's says so
+            keep.append(finding(unit, "depth_" + p, t("m_" + p, lang), "ask", question=t("q_" + p, lang)))  # the part's own question
+    return sorted(keep, key=lambda f: CODES.index(f["code"]))  # in the order a reader weighs them
+
+
+def gate_open(unit: dict) -> bool:
+    """A thin unit whose missing parts are not all done: a finding of a core part still open (not used, answered or left)."""
+    return unit.get("verdict") == "thin" and any(f.get("gate") and f.get("state") == "open" for f in unit.get("findings") or [])
+
+
+def order_key(unit: dict) -> tuple:
+    """Where a unit stands in the list: thin first (the most parts missing first), then adequate, then the units with no
+    verdict, then strong; in print order within each."""
+    return RANK.get(unit.get("verdict"), RANK[None]), -len(unit.get("missing") or []), unit.get("n", 0)
+
+
 # ---------------------------------------------------------------- the review
 
 def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages: list | None = None, old: dict | None = None,
@@ -546,6 +669,7 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
     found = {u["id"]: rule_findings(u, lang, o) for u, _, o in rows}  # the checks that need no agent
     agent_on = ask is not None or (llm.chosen(backend)[0] != "none")  # an agent can be asked
     calls, stopped, read, skipped = 0, "", set(), set()  # model calls, why it stopped, units the agent read, pages it set aside
+    rated = {}  # unit id -> (verdict, the parts its words state, the quotes they did not hold)
     if agent_on and rows:  # the agent's part
         ask = ask or model_ask(backend, raw)  # the model, a replay or a test's stand-in
         for batch in batches(rows):  # one call per batch
@@ -573,7 +697,14 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
                     if a.get("skip") is True and u["kind"] == "slide":  # a page that is no piece of work
                         skipped.add(u["id"])  # set aside: no findings
                     else:
-                        found[u["id"]] = merge(found[u["id"]], agent_findings(u, a, {i for i, _ in pool}, ctx, lang))  # checked, merged with the rule's
+                        mine = agent_findings(u, a, {i for i, _ in pool}, ctx, lang)  # the agent's findings, checked
+                        parts = stated_parts(u, a)  # the core parts its words state, by quotes found in them
+                        rate = (verdict_of(parts), parts, refused_quotes(u, a, parts)) if parts is not None else None  # rated: the verdict follows the rule
+                        if rate:  # and the findings follow the verdict
+                            mine = by_verdict(u, mine, parts, rate[0], lang)
+                        found[u["id"]] = merge(found[u["id"]], mine)  # merged with the rule's
+                        if rate:  # kept once the unit's findings stand, so a unit with a verdict is always a unit read
+                            rated[u["id"]] = rate
                     read.add(u["id"])  # the agent read it
                 except Exception:  # noqa: BLE001  an answer in a shape no check foresaw: the unit stays unread and is counted
                     continue
@@ -583,19 +714,25 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
             if f.get("state") == "left":  # the person decided to leave it
                 keep[f["id"]] = eu.get("hash")  # stays left while the words stay the same
     out_units = []  # the record's units
-    for u, pool, o in rows:  # in print order
+    for n, (u, pool, o) in enumerate(rows):  # in print order, numbered so the order can be had again
         if u["id"] in skipped:  # a page the agent set aside
             continue
         h = short_hash(u.get("text"))  # the words as reviewed
         fs = found[u["id"]]  # its findings
+        verdict, parts, refused = rated.get(u["id"], (None, None, {}))  # its verdict, when the agent rated it
         for f in fs:  # a finding left before, on the same words, stays left
             if keep.get(f["id"]) == h:
                 f["state"] = "left"
+            f["verdict"] = verdict  # each finding says its unit's verdict
+            f["gate"] = verdict == "thin" and f["code"] in CORE_CODES  # a thin unit's missing part: fixed from evidence or answered before the edition goes out
         paired = pools.pair(u) if u["kind"] == "slide" else None  # the project a deck page speaks of: an answer about the page belongs to it
         out_units.append({**{k: u[k] for k in ("id", "kind", "title", "where", "text") if k in u},
                           **({"pid": u["pid"], "role": u["role"]} if u["kind"] == "item" else {"page": u["page"], **({"pid": paired} if paired else {})}),
                           "sentences": u.get("sentences") or [], "hash": h, "reviewed": u["id"] in read or not agent_on,  # read by the agent, or only the rules were asked
+                          "n": n, "verdict": verdict, "stated": parts, "missing": [p for p in CORE if not parts[p]] if parts else [],  # the verdict, the quotes of what is said, the parts not said
+                          **({"refused": refused} if refused else {}), "gate": verdict == "thin",  # a quote the words did not hold; a thin unit is the procedure's gate
                           "evidence": [i for i, _ in pool], "findings": fs})
+    out_units.sort(key=order_key)  # thin first: what to fill comes before what to polish
     notes = []  # what the review could not do, said
     if not agent_on:  # no agent: only the rules ran
         notes.append("no_agent")
@@ -611,7 +748,9 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
     every = [f for x in out_units for f in x["findings"]]  # every finding
     counts = {"units": len(out_units), "items": sum(1 for x in out_units if x["kind"] == "item"), "slides": sum(1 for x in out_units if x["kind"] == "slide"),
               "findings": len(every), "rewrites": sum(1 for f in every if f["way"] == "rewrite"), "questions": sum(1 for f in every if f["way"] == "ask"),
-              "open": sum(1 for f in every if f["state"] == "open"), "unreviewed": unread}  # what the panel and the command line say
+              "open": sum(1 for f in every if f["state"] == "open"), "unreviewed": unread,  # what the panel and the command line say
+              **{v: sum(1 for x in out_units if x["verdict"] == v) for v in VERDICTS}, "unrated": sum(1 for x in out_units if not x["verdict"]),  # the verdicts
+              "gates": sum(1 for x in out_units if gate_open(x))}  # thin units with a missing part still open
     return {"schema": SCHEMA, "lang": lang, "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "agent": agent_on,  # when, and whether an agent read it
             "backend": (llm.chosen(backend)[0] if ask is None else "stand-in") if agent_on else "none", "calls": calls, "stopped": stopped,
             "max_calls": max_calls, "notes": notes, "counts": counts, "units": out_units}
@@ -633,12 +772,17 @@ def print_review(rec: dict, out=None) -> None:
     c = rec.get("counts") or {}  # the counts
     print(t("head", lang=rec.get("lang"), units=c.get("units", 0), items=c.get("items", 0), slides=c.get("slides", 0), findings=c.get("findings", 0),
             rewrites=c.get("rewrites", 0), questions=c.get("questions", 0), calls=rec.get("calls", 0)), file=out)  # the head
-    for u in rec.get("units") or []:  # in print order
-        print(t("unit", title=u.get("title", ""), where=u.get("where", "")), file=out)  # the unit
+    if any(c.get(v) for v in VERDICTS):  # the agent rated units: how many of each, thin first
+        print(t("verdicts", thin=c.get("thin", 0), adequate=c.get("adequate", 0), strong=c.get("strong", 0),
+                unrated=t("unrated_n", n=c["unrated"]) if c.get("unrated") else ""), file=out)
+    for u in sorted(rec.get("units") or [], key=order_key):  # thin first, as the record keeps them
+        v = u.get("verdict")  # its verdict, or none
+        parts = ", ".join(t("p_" + p) for p in u.get("missing") or [])  # the core parts its words do not state
+        print(t("unit", mark=t("mark_" + v) if v else "", title=u.get("title", ""), where=u.get("where", ""), parts=t("parts", parts=parts) if parts else ""), file=out)  # the unit
         if not u.get("findings"):  # nothing missing
             print(t("clean"), file=out)
         for f in u.get("findings") or []:  # each finding
-            print(t("finding", code=f["code"], way=f["way"], missing=f.get("missing", "")), file=out)  # what is missing
+            print(t("finding", code=f["code"], way=f["way"], gate=t("gate_mark") if f.get("gate") else "", missing=f.get("missing", "")), file=out)  # what is missing, and whether it is the gate
             if f.get("rewrite"):  # the words to use
                 print(t("rewrite", text=f["rewrite"]["text"], ev=", ".join(f["rewrite"]["ev"])), file=out)
             if f.get("question"):  # the question to answer
