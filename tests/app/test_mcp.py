@@ -17,7 +17,7 @@ import unittest  # the runner
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ and core/ are found from here
-from apps.mcp.server import Panel, Server, search, slide_text  # noqa: E402  the server under test and its shaping parts
+from apps.mcp.server import Panel, Server, compact_depth, search, slide_text  # noqa: E402  the server under test and its shaping parts
 from apps.panel import server as panel_server  # noqa: E402  the real panel it talks to
 
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
@@ -328,6 +328,23 @@ class TestHarness(McpCase):
         self.assertEqual(f["id"], self.call_ok("leave_depth_finding", job="-general", finding=f["id"])["finding"])
         rule = self.call_ok("remember_rule", list="retired", row=["혼자 문서로", "문서로", "the procedures were the team's"], lang="ko")  # the correction, kept
         self.assertEqual(("rules", 1), (rule["style"], rule["rows"]))
+
+
+class TestDepthSummary(unittest.TestCase):
+    """What depth_findings hands an agent: thin units first with their verdict and gate, the strong by title (no panel)."""
+
+    def test_thin_first_with_its_gate_and_the_strong_by_title(self):
+        rec = {"at": "2026-11-17 09:00", "lang": "ko", "agent": True, "calls": 1, "counts": {"thin": 1, "strong": 1}, "now": {"open": 2, "gates": 1}, "units": [
+            {"id": "item:nara-1", "kind": "item", "title": "가상은행 분석 플랫폼 이관", "where": "나라클라우드", "verdict": "thin", "missing": ["hard", "mechanism"], "findings": [
+                {"id": "f1", "code": "depth_hard", "way": "ask", "state": "open", "gate": True, "verdict": "thin", "question": "무엇이 어려웠나요?"},
+                {"id": "f2", "code": "depth_names", "way": "ask", "state": "open", "gate": False, "verdict": "thin", "question": "어느 고객이었나요?"}]},
+            {"id": "item:dasom-1", "kind": "item", "title": "사내 배포 파이프라인", "where": "다솜", "verdict": "strong", "missing": [], "findings": []}]}
+        got = compact_depth(rec)
+        u = got["units"][0]
+        self.assertEqual(("item:nara-1", "thin", ["hard", "mechanism"], True), (u["unit"], u["verdict"], u["missing"], u["gate"]))
+        self.assertEqual([True, None], [f.get("gate") for f in u["findings"]])  # the gate is marked; a suggestion carries no mark
+        self.assertEqual([{"title": "사내 배포 파이프라인", "verdict": "strong"}], got["clean"])
+        self.assertEqual({"open": 2, "gates": 1}, got["now"])  # what is still open, counted as the person acts
 
 
 if __name__ == "__main__":

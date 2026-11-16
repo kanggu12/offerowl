@@ -29,9 +29,10 @@ from apps.api.workspace import read_json, write_json  # noqa: E402  files
 GENERAL = "-general"  # the edition with no job
 
 
-def stand_in(prompt_log: list | None = None):
+def stand_in(prompt_log: list | None = None, rated: dict | None = None):
     """A model for the review: alpha-1 gets a rewrite from its own evidence (block 2, which its words do not hold yet) and a
-    question; every other item a question. Its signature is the draft's ask."""
+    question; every other item a question. `rated` gives some units the words that state each core part, so they get a
+    verdict; the others answer with findings alone, as before verdicts. Its signature is the draft's ask."""
     def ask(task, prompt, required):
         if prompt_log is not None:  # the test reads what was sent
             prompt_log.append(prompt)
@@ -42,7 +43,7 @@ def stand_in(prompt_log: list | None = None):
             if i == "item:alpha-1":  # its ledger holds the retry policy the words leave general
                 found.insert(0, {"code": "decision", "missing": "정한 정책이 무엇인지 없다", "way": "rewrite", "replaces": "멱등 키와 재시도 정책을 정했다.",
                                  "text": "요청마다 멱등 키를 두고, 재시도는 지수 간격으로 늘리되 상한을 두었다.", "ev": ["alpha-1#3"]})
-            units.append({"id": i, "findings": found})
+            units.append({"id": i, "findings": found, **({"stated": rated[i]} if rated and i in rated else {})})  # rated, when the test says so
         return {"units": units}
     return ask
 
@@ -253,6 +254,50 @@ class RuleTests(Base):
         self.assertEqual((400, "rule"), (status, body["what"]))
         c.post("/api/v1/undo", {})  # the last rule taken back
         self.assertNotIn("proposal", c.get("/api/v1/style")["pack"]["claims"])
+
+
+class VerdictTests(Base):
+    """Strong, adequate or thin through the routes and the command line: thin first, its missing parts the gate, counted again
+    as the person acts on them."""
+
+    RATED = {"item:alpha-1": {"hard": "단일 애플리케이션에서 승인 기능을 분리해", "decision": "멱등 키와 재시도 정책을 정했다", "mechanism": "승인 경로를 독립 배포 단위로"},  # all three: strong
+             "item:beta-1": {"hard": "주문 상태 변경을 Kafka 이벤트로", "decision": "정산과 알림이 같은 흐름을 읽게 했다", "mechanism": ""},  # one missing: adequate
+             "item:beta-2": {"hard": "", "decision": "자주 읽는 주문 조회에 Redis 캐시를 두고", "mechanism": ""}}  # two missing: thin
+
+    def test_thin_first_and_the_gate_closes_as_the_person_acts(self):
+        c = self.world()
+        rec = self.review(c, stand_in(rated=self.RATED))
+        self.assertEqual(["item:beta-2", "item:beta-1", "item:alpha-2", "item:beta-3", "item:alpha-1"], [u["id"] for u in rec["units"]])  # thin, adequate, no verdict, strong
+        self.assertEqual(["thin", "adequate", None, None, "strong"], [u["verdict"] for u in rec["units"]])
+        thin = rec["units"][0]
+        self.assertEqual((["hard", "mechanism"], True), (thin["missing"], thin["gate"]))
+        gate = [f for f in thin["findings"] if f["gate"]]
+        self.assertEqual(["depth_hard", "depth_mechanism"], [f["code"] for f in gate])  # the model asked why it worked; what was hard got its own question
+        self.assertEqual([], rec["units"][-1]["findings"])  # strong: the model's rewrite and question on it are dropped
+        self.assertEqual({"open": 5, "gates": 1}, rec["now"])
+        self.assertEqual((1, 1, 1, 2), tuple(rec["counts"][k] for k in ("thin", "adequate", "strong", "unrated")))
+        c.post("/api/v1/jobs/depth/answer", {"job": GENERAL, "lang": "ko", "finding": gate[0]["id"], "text": "주문 조회가 몰리는 시간에 DB 읽기가 한도에 닿았다"})  # what was hard, in the person's words
+        c.post("/api/v1/jobs/depth/leave", {"job": GENERAL, "lang": "ko", "finding": gate[1]["id"]})  # the person leaves the other
+        now = c.get(f"/api/v1/jobs/{GENERAL}/depth", lang="ko")
+        self.assertEqual({"open": 3, "gates": 0}, now["now"])  # the gate is passed: each missing part answered or left
+        self.assertEqual("thin", now["units"][0]["verdict"])  # the verdict stays the review's until the next review
+
+    def test_the_command_line_lists_thin_first_and_says_what_is_left(self):
+        c = self.world()
+        self.review(c, stand_in(rated=self.RATED))
+        c.settle(60)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = DEP.main(["show", "general", "--data", str(self.tmp / "data")])
+        text = out.getvalue()
+        self.assertEqual(0, code, err.getvalue())
+        self.assertIn("verdicts: 1 thin (fill these first), 1 adequate, 1 strong, 2 with no verdict", text)
+        self.assertIn("1 thin item(s) still miss a part", text)
+        self.assertIn("- [thin] 주문 조회 캐시 도입 [", text)
+        self.assertLess(text.index("[thin] 주문 조회 캐시 도입"), text.index("[adequate] 주문 이벤트 파이프라인 개발"))  # thin first
+        self.assertIn(": not said: what made it hard, why it worked", text)
+        self.assertIn("depth_hard (ask, open, fill first)", text)  # a thin item's missing part is the gate
+        self.assertIn("depth_mechanism (ask, open): ", text)  # an adequate item's is a suggestion
 
 
 class CommandLineTests(Base):

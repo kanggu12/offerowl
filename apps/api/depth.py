@@ -2,11 +2,13 @@
 
 A review reads each project item the edition prints and each page of its last deck, and says what each leaves out: what
 made the work hard, the alternative set aside, why the result came about, the names the evidence holds, and what the copy
-that last went out said. Each finding offers a rewrite that cites the item's evidence (it passed the draft's own checks) or a
-question for the person. Nothing here changes a document by itself, and no finding stops an export.
+that last went out said. Each unit the agent read has a verdict (strong, adequate or thin, by the core parts its words
+state), and thin units come first: their missing parts are the procedure's gate. Each finding offers a rewrite that cites
+the item's evidence (it passed the draft's own checks) or a question for the person. Nothing here changes a document by
+itself, and no finding stops an export.
 
     workspace/jobs/<job>/depth.<lang>.json    the edition's last review in that language
-    GET  /api/v1/jobs/<job>/depth?lang=ko      the review, each unit marked when its words changed since
+    GET  /api/v1/jobs/<job>/depth?lang=ko      the review, thin units first, each marked when its words changed since
     POST /api/v1/jobs/depth                    {job, lang}: review the edition again (task depth:<job>)
     POST /api/v1/jobs/depth/answer             {job, lang, finding, text}: the person's answer, kept as a fact of that project
     POST /api/v1/jobs/depth/apply              {job, lang, finding}: the rewrite in place of the sentence it replaces
@@ -132,8 +134,9 @@ def summary(rec: dict) -> dict:
 
 
 def view(tasks, job: str, lang: str) -> dict:
-    """The kept review as the page reads it: {none: true} before the first one, else the review with each unit marked
-    `changed` when its words are not the ones reviewed (written again since, or gone), and `stale` when any is."""
+    """The kept review as the page reads it: {none: true} before the first one, else the review with its units thin first,
+    each marked `changed` when its words are not the ones reviewed (written again since, or gone), `stale` when any is, and
+    `now`: the findings still open and the thin units whose gate is still open, counted as the person acts on them."""
     import depth_review as DR  # the units and their words
     rec = read_json(path(tasks, job, lang), None)  # the kept review
     if not isinstance(rec, dict):  # never reviewed
@@ -146,6 +149,9 @@ def view(tasks, job: str, lang: str) -> dict:
         if u.get("kind") == "item":  # a deck page is read again with the next build
             u["changed"] = now.get(u["id"]) != u.get("hash")  # its words moved on since the review
     rec["stale"] = any(u.get("changed") for u in rec.get("units") or [])  # the page offers to review again
+    rec["units"] = sorted(rec.get("units") or [], key=DR.order_key)  # thin first, whatever order the file kept
+    rec["now"] = {"open": sum(1 for u in rec["units"] for f in u.get("findings") or [] if f.get("state") == "open"),  # what is left to act on
+                  "gates": sum(1 for u in rec["units"] if DR.gate_open(u))}  # thin units with a missing part still open
     return rec
 
 
@@ -329,9 +335,10 @@ MSG = {  # what `offerowl depth` says, in both languages with the same keys
         "answered": "kept as a fact ({cid}): the next draft can cite it",
         "applied": "used in place of the sentence ({sid})",
         "left": "left as it is",
-        "line": "  [{id}] {code} ({way}, {state}): {missing}",
-        "unit": "- {title} [{where}]{changed}",
+        "line": "  [{id}] {code} ({way}, {state}{gate}): {missing}",
+        "unit": "- {mark}{title} [{where}]{parts}{changed}",
         "changed": "  (written again since the review)",
+        "gates_now": "  {n} thin item(s) still miss a part: use its rewrite (apply) or answer its question (answer) first",
         "rewrite": "      rewrite: {text}",
         "question": "      question: {question}",
     },
@@ -353,9 +360,10 @@ MSG = {  # what `offerowl depth` says, in both languages with the same keys
         "answered": "사실로 남겼다({cid}): 다음 초안이 근거로 쓸 수 있다",
         "applied": "문장 자리에 썼다({sid})",
         "left": "그대로 둔다",
-        "line": "  [{id}] {code} ({way}, {state}): {missing}",
-        "unit": "- {title} [{where}]{changed}",
+        "line": "  [{id}] {code} ({way}, {state}{gate}): {missing}",
+        "unit": "- {mark}{title} [{where}]{parts}{changed}",
         "changed": "  (검토 뒤에 다시 썼다)",
+        "gates_now": "  빈약한 단위 {n}개에 아직 빠진 것이 있다: 고쳐 쓴 문장을 쓰거나(apply) 질문에 답하는(answer) 일을 먼저 한다",
         "rewrite": "      고쳐 쓴 문장: {text}",
         "question": "      질문: {question}",
     },
@@ -381,15 +389,20 @@ def resolve(api, job: str) -> str:
 
 
 def print_view(rec: dict) -> None:
-    """A review as lines: each unit with its findings, their ids first (what answer, apply and leave take)."""
+    """A review as lines, thin units first: each unit with its verdict and its findings, their ids first (what answer, apply
+    and leave take)."""
     import depth_review as DR  # the head line
     DR.print_review({**rec, "units": []})  # the counts and what the review could not do
+    if (rec.get("now") or {}).get("gates"):  # thin units with a missing part still open: what to do first
+        print(t("gates_now", n=rec["now"]["gates"]))
     for u in rec.get("units") or []:  # each unit
         if not u.get("findings"):  # nothing missing: said by the counts
             continue
-        print(t("unit", title=u.get("title", ""), where=u.get("where", ""), changed=t("changed") if u.get("changed") else ""))
+        v, parts = u.get("verdict"), ", ".join(DR.t("p_" + p) for p in u.get("missing") or [])  # its verdict, and the core parts its words do not state
+        print(t("unit", mark=DR.t("mark_" + v) if v else "", title=u.get("title", ""), where=u.get("where", ""), parts=DR.t("parts", parts=parts) if parts else "",
+                changed=t("changed") if u.get("changed") else ""))
         for f in u["findings"]:  # each finding with its id
-            print(t("line", id=f["id"], code=f["code"], way=f["way"], state=f.get("state", "open"), missing=f.get("missing", "")))
+            print(t("line", id=f["id"], code=f["code"], way=f["way"], state=f.get("state", "open"), gate=DR.t("gate_mark") if f.get("gate") else "", missing=f.get("missing", "")))  # a thin unit's missing part says so
             if f.get("rewrite"):
                 print(t("rewrite", text=f["rewrite"].get("text", "")))
             if f.get("question"):

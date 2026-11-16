@@ -182,24 +182,27 @@ def slide_text(page: str) -> list[str]:
 
 
 def compact_depth(rec: dict) -> dict:
-    """An edition's depth review cut to what an agent acts on: each unit that has findings, every finding with its id, code,
-    way, state, what is missing and its rewrite or question; the units with nothing missing by title only."""
+    """An edition's depth review cut to what an agent acts on, thin units first: each unit that has findings with its verdict
+    (strong, adequate or thin), the core parts its words do not state, and whether it is the gate (thin); every finding with
+    its id, code, way, state, whether it is part of the gate, what is missing and its rewrite or question; the units with
+    nothing missing by title and verdict only."""
     if rec.get("none"):  # never reviewed
         return {"reviewed": False, "hint": "run depth_review for this edition first"}
-    units, clean = [], []  # the units with findings, and the titles of those without
-    for u in rec.get("units") or []:  # in print order
+    units, clean = [], []  # the units with findings, and those without
+    for u in rec.get("units") or []:  # thin first, as the API lists them
         fs = []  # its findings, cut
         for f in u.get("findings") or []:
-            g = {k: f[k] for k in ("id", "code", "way", "state", "missing", "question", "quote", "lost") if f.get(k)}  # what it says
+            g = {k: f[k] for k in ("id", "code", "way", "state", "gate", "missing", "question", "quote", "lost") if f.get(k)}  # what it says; gate only when it is one
             if isinstance(f.get("rewrite"), dict):  # the words to use, and what they rest on
                 g["rewrite"] = {k: f["rewrite"].get(k) for k in ("replaces", "text", "ev")}
             fs.append(g)
         if fs:  # something is missing
-            units.append({"unit": u.get("id"), "kind": u.get("kind"), "title": u.get("title"), "where": u.get("where"), "changed": bool(u.get("changed")), "findings": fs})
+            units.append({"unit": u.get("id"), "kind": u.get("kind"), "title": u.get("title"), "where": u.get("where"), "verdict": u.get("verdict"),
+                          "missing": u.get("missing") or [], "gate": u.get("verdict") == "thin", "changed": bool(u.get("changed")), "findings": fs})
         else:  # nothing missing
-            clean.append(u.get("title"))
+            clean.append({"title": u.get("title"), "verdict": u.get("verdict")})
     return {"reviewed": True, "at": rec.get("at"), "lang": rec.get("lang"), "agent": rec.get("agent"), "calls": rec.get("calls"), "counts": rec.get("counts"),
-            "notes": rec.get("notes"), "stale": bool(rec.get("stale")), "went_out": rec.get("went_out"), "units": units, "clean": clean}
+            "now": rec.get("now"), "notes": rec.get("notes"), "stale": bool(rec.get("stale")), "went_out": rec.get("went_out"), "units": units, "clean": clean}
 
 
 PROCEDURE = Path(__file__).resolve().parent / "skills" / "offerowl-application" / "SKILL.md"  # the procedure an agent works in (the harness)
@@ -405,10 +408,12 @@ class Server:
         def procedure(a):
             return PROCEDURE.read_text(encoding="utf-8") if PROCEDURE.is_file() else "the procedure is not in this copy of Offerowl"  # the shipped text
 
-        @tool("depth_findings", "An edition's last depth review: for each project item and deck page, what it leaves out (what made "
-                                "the work hard, the alternative, the mechanism, the names, a circumstance, what the copy that went out "
-                                "said), each finding with its id, a rewrite that cites the evidence or a question for the person, and "
-                                "its state. `changed` marks an item written again since the review.",
+        @tool("depth_findings", "An edition's last depth review, thin units first: each project item and deck page with its verdict "
+                                "(strong, adequate or thin, by which of what made the work hard, the decision and its alternative, and why "
+                                "it worked its words state) and what it leaves out, each finding with its id, a rewrite that cites the "
+                                "evidence or a question for the person, and its state. A thin unit's findings marked `gate` are fixed "
+                                "from evidence or answered by the person before the edition goes out; the rest are suggestions. "
+                                "`changed` marks an item written again since the review; `now` counts what is still open.",
               S({"job": JOB, "lang": LANG}, ("job",)))
         def depth_findings(a):
             return compact_depth(p.get(f"/api/v1/jobs/{jpath(need(a, 'job'))}/depth", lang=a.get("lang") or "ko"))  # the review as the page reads it

@@ -17,8 +17,10 @@ The answers:
 - the resume draft (src/write_resume.py): each text is an evidence unit's own words, and the English says only that the
   work was done as recorded, so it claims nothing the evidence must back.
 - the deck's figures (src/figure_draft.py): a pipeline per project for the main slot and the side, its steps the evidence's own words.
-- the depth review (src/depth_review.py): a sentence added to each item from an evidence block it does not say yet, and a
-  question for every unit.
+- the depth review (src/depth_review.py): each unit's core parts quoted from its own sentences in order (what was hard,
+  the decision, why it worked), as many as it prints, so three sentences rate strong, two adequate, one thin; an item that
+  misses a part and whose evidence says more gets that block as a sentence for its first missing part, and every other
+  missing part is asked.
 - the profile's translation (src/draft.py task_translate): each Korean word becomes "word".
 - the probe of llm.py: {"ok": true}.
 """
@@ -133,21 +135,30 @@ def write_parts(prompt: str) -> dict:
     return {"parts": []}  # a repair: what failed stays failed, and the draft drops it
 
 
+DEPTH_ASK = {"hard": "What made this hard?", "decision": "What did you decide, and what did you set aside?", "mechanism": "Why did it work?"}  # the stand-in's questions
+
+
 def depth(prompt: str) -> dict:
-    """The depth review (src/depth_review.py): for each item, a sentence added from its first evidence block that its printed
-    words do not hold (the block's own words, so the rewrite passes the checks by construction), and for every unit a question
-    on why it worked, which only the person can answer."""
+    """The depth review (src/depth_review.py): for each unit, its printed sentences quoted in order as the three core parts
+    (one sentence states what was hard, two add the decision, three why it worked), so the verdict follows the unit's length:
+    three sentences strong (no findings), two adequate, one thin. An item that misses a part and whose evidence holds a block
+    its words do not say gets that block's own words as a sentence for its first missing part (the rewrite passes the checks
+    by construction); every other missing part is asked, which only the person can answer."""
     out = []  # one answer per unit
     for head, body in re.findall(r"^### (\S+) \|[^\n]*\n(.*?)(?=^### |\Z)", prompt.partition("\nUnits:\n")[2].partition("\nReturn JSON only")[0], re.M | re.S):  # each unit
         printed, _, ev = body.partition("Evidence (id, then text):")  # its words, and its evidence
         rows = re.findall(r"^\[([^\]\n]+)\] (.+)$", ev, re.M)  # [id] text
         fresh = [(i, t) for i, t in rows if len(t) >= 12 and said(t) and said(t) not in printed and " : " not in t and not i.startswith("role:")]  # what the words do not say yet
-        found = []  # its findings
-        if fresh and head.startswith("item:"):  # an item whose evidence says more
+        lines = re.findall(r"^- (.+)$", printed, re.M) if "Printed sentences:" in printed else re.split(r"(?<=[.!?])\s", printed.partition("Words on the page:")[2].strip())  # an item's sentences, a page's
+        lines = [x.replace("==", "").strip() for x in lines if len(x.replace("==", "").strip()) >= 6]  # each long enough to quote
+        stated = {p: (lines[k] if k < len(lines) else "") for k, p in enumerate(DEPTH_ASK)}  # in order: as many parts as sentences
+        missing = [p for p in DEPTH_ASK if not stated[p]]  # the parts its words do not state
+        found = []  # its findings: none for a strong unit
+        if missing and fresh and head.startswith("item:"):  # its evidence says more: the first missing part from that block
             i, t = fresh[0]  # the first such block
-            found.append({"code": "hard", "missing": "What made the work hard is not said.", "way": "rewrite", "replaces": "", "text": said(t), "ev": [i], "names": {}})
-        found.append({"code": "mechanism", "missing": "Why it worked is not said.", "way": "ask", "question": "Why did it work?"})  # the person's to answer
-        out.append({"id": head, "findings": found})
+            found.append({"code": missing.pop(0), "missing": "The evidence says more than the words.", "way": "rewrite", "replaces": "", "text": said(t), "ev": [i], "names": {}})
+        found += [{"code": p, "missing": "It is not said.", "way": "ask", "question": DEPTH_ASK[p]} for p in missing]  # the person's to answer
+        out.append({"id": head, "stated": stated, "findings": found})
     return {"units": out}
 
 
