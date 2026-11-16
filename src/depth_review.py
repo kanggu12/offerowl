@@ -1,0 +1,674 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""The depth review: does each printed project item (resume) and each page of the deck show the engineering? (docs/WRITING.md)
+
+The fact checks hold every sentence to its evidence: nothing is claimed that the evidence does not say. They cannot see a
+sentence that is true and thin: "operated the research network" passes every check and says nothing a hiring engineer can
+weigh. This step reads each unit as such a reader would and says what it leaves out:
+
+  depth_scope         what the person was responsible for, and the situation
+  depth_hard          what made the work hard: a constraint, the scale, a failure and its cost, requirements that pulled
+                      against each other, what did not work first
+  depth_decision      what the person decided, and the alternative set aside
+  depth_mechanism     why the result came about, in technical terms
+  depth_names         general words where the evidence names the systems, tools, clients and places
+  depth_routine       routine work written as an achievement
+  depth_circumstance  a circumstance written as an achievement (the only or first developer, alone, a team's size, a join date)
+  depth_thinner       the unit lost a difficulty, a mechanism or names that the copy that went out printed
+
+Every finding offers one way on: a rewrite that cites the unit's evidence (the evidence holds more than the words say; it
+passes the draft's own checks, src/write_resume.py text_issues, or it is not offered), or a question for the person (the
+evidence does not hold it: "What made this hard? What failed first? Why did it work?"). An answer becomes evidence through
+the fact flow (apps/api/depth.py). Findings are notes: an agent's judgment never stops an export by itself.
+
+Two checks need no agent and run always: circumstance claims (patterns in both languages) and the names, tools and
+organisations the copy that went out printed and the unit lost. The rest is asked of the AI backend, in batches.
+
+  python3 src/depth_review.py review <profile.json> [--lang ko|en] [--style pack] [--deck deck.pdf] [--against old.json]
+        [--backend name] [--max-calls N] [-o out.json] [--raw answers.json] [--replay answers.json]
+  python3 src/depth_review.py show <review.json>
+
+The input profile is never changed. The panel, the API, the command line `offerowl depth` and the MCP server run the same
+review (apps/api/depth.py).
+"""
+from __future__ import annotations  # `str | None` hints on older Python versions
+
+import argparse  # the command line
+import datetime  # when a review was made
+import hashlib  # stable ids of units and findings
+import json  # every file is JSON
+import os  # the language of messages
+import pathlib  # paths
+import re  # the patterns and the sentence cut
+import sys  # exit codes and the import path
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # the engine's flat modules, however this file was started
+import cover as C  # evidence units, word matching, the plain-text helpers
+import factcheck as F  # Latin words and organisation names, for what a unit lost
+import llm  # the one door to a model
+import write_resume as W  # the ledger view, the ids, the draft's own checks and its shared rules
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
+SCHEMA = "offerowl-depth/0.1"  # the review's own file
+LANGS = ("ko", "en")  # the languages a review is made in
+CODES = ("depth_scope", "depth_hard", "depth_decision", "depth_mechanism", "depth_names", "depth_routine", "depth_circumstance", "depth_thinner")  # every finding's code, in the order a reader weighs them
+SHORT = {c[len("depth_"):]: c for c in CODES}  # the model answers with the short word ("hard"); the record keeps the code
+WAYS = ("rewrite", "ask")  # the two ways on from a finding
+STATES = ("open", "applied", "answered", "left")  # what became of a finding: still to do, rewrite used, answered, left as it is
+BATCH_CHARS = 36_000  # the units of one call, in characters: big enough for a career's items, small enough to stay sharp
+POOL_CHARS = 2_800  # the evidence one unit shows the model: its best blocks, not its whole ledger
+PAGE_CHARS = 1_600  # the words of one deck page the model reads: a dense slide holds about this many
+MIN_PAGE = 160  # a page with fewer letters of words is a cover, a divider or an end page: nothing to review
+MAX_CALLS = 8  # calls one review may take unless the caller says otherwise
+SYSTEM = ("You review resume items and portfolio pages for the depth a senior engineer's documents need. Judge only from the "  # what every call is
+          "printed words and the evidence given. A rewrite uses only facts its cited evidence states, and never makes the person's "
+          "part larger than the evidence does. Never invent a difficulty, a reason, an alternative or a mechanism. Return only JSON.")
+
+MSG = {  # what this step says, in both languages with the same keys
+    "en": {
+        "head": "depth review ({lang}): {units} units ({items} items, {slides} deck pages), {findings} findings: {rewrites} rewrites, {questions} questions; {calls} model calls",
+        "no_agent": "  no AI backend: only the checks that need none ran (circumstances, what the copy that went out printed)",
+        "unreviewed": "  {n} units were not read by the agent: the call limit ({calls}) was reached",
+        "stopped": "  the AI backend stopped part way: {why}",
+        "no_deck": "  the deck was not read: no deck PDF was given",
+        "no_baseline": "  no copy went out yet: nothing to compare with",
+        "unit": "- {title} [{where}]",
+        "finding": "    {code} ({way}): {missing}",
+        "rewrite": "      rewrite: {text}  <- {ev}",
+        "question": "      question: {question}",
+        "clean": "    (nothing missing)",
+        # the questions a rule-based finding asks, and the ones a finding falls back to when its rewrite failed a check
+        "q_scope": "What were you responsible for there, and what was the situation?",
+        "q_hard": "What made this hard: a constraint, the scale, a failure, or something that did not work first?",
+        "q_decision": "What did you decide there, and what did you set aside?",
+        "q_mechanism": "Why did it work? What in the design made the result happen?",
+        "q_names": "Which systems, tools or clients was this about?",
+        "q_routine": "What came of this work beyond keeping it running?",
+        "q_circumstance": "What did you build or decide there? Write the work instead of the circumstance ('{quote}').",
+        "q_thinner": "The copy that went out named {lost}. Do they still hold? Bring them back if they do.",
+        "m_circumstance": "It states a circumstance ('{quote}') where the work should be.",
+        "m_thinner": "The copy that went out named {lost}, which these words no longer say.",
+    },
+    "ko": {
+        "head": "깊이 검토({lang}): 단위 {units}개(이력서 항목 {items}, 덱 쪽 {slides}), 찾은 것 {findings}개: 고쳐 쓴 문장 {rewrites}, 질문 {questions}; 모델 호출 {calls}번",
+        "no_agent": "  AI 백엔드 없음: 모델이 필요 없는 검사만 돌았다(상황 서술, 나간 사본과의 대조)",
+        "unreviewed": "  {n}개 단위는 에이전트가 읽지 못했다: 호출 한도({calls})에 닿았다",
+        "stopped": "  AI 백엔드가 중간에 멈췄다: {why}",
+        "no_deck": "  덱은 읽지 않았다: 덱 PDF가 없다",
+        "no_baseline": "  아직 나간 사본이 없다: 견줄 것이 없다",
+        "unit": "- {title} [{where}]",
+        "finding": "    {code} ({way}): {missing}",
+        "rewrite": "      고쳐 쓴 문장: {text}  <- {ev}",
+        "question": "      질문: {question}",
+        "clean": "    (빠진 것 없음)",
+        "q_scope": "그 일에서 맡은 범위와 상황은 무엇이었나요?",
+        "q_hard": "무엇이 어려웠나요? 제약, 규모, 실패, 처음에 안 된 방법 가운데 무엇이었나요?",
+        "q_decision": "그때 무엇을 정했고, 무엇을 택하지 않았나요?",
+        "q_mechanism": "왜 효과가 났나요? 설계의 어떤 점이 그 결과를 만들었나요?",
+        "q_names": "어떤 시스템, 도구, 고객사에 대한 일이었나요?",
+        "q_routine": "유지하는 일 말고 그 일로 무엇이 달라졌나요?",
+        "q_circumstance": "거기서 무엇을 만들거나 정했나요? 상황('{quote}') 대신 한 일을 씁니다.",
+        "q_thinner": "나간 사본에는 {lost}가 있었습니다. 아직 맞다면 되살립니다.",
+        "m_circumstance": "한 일 자리에 상황('{quote}')을 썼다.",
+        "m_thinner": "나간 사본에 있던 {lost}가 이 글에는 없다.",
+    },
+}
+
+
+def ui_lang() -> str:
+    """Language of the messages: OFFEROWL_LANG, else the locale, else English."""
+    v = (os.environ.get("OFFEROWL_LANG") or os.environ.get("LANG") or "en").lower()  # the panel sets OFFEROWL_LANG
+    return "ko" if v.startswith("ko") else "en"  # only two languages exist
+
+
+def t(key: str, in_lang: str | None = None, **kw) -> str:
+    """One message in a language (the person's unless given), English when a Korean entry is missing."""
+    table = MSG[in_lang or ui_lang()]  # a finding's own words follow the document, the lines on screen the person
+    return (table.get(key) or MSG["en"][key]).format(**kw)  # fall back to English, then fill the placeholders
+
+
+# ---------------------------------------------------------------- sentences, as the canvas cuts them
+
+def sentences(text: str) -> list[str]:
+    """A paragraph cut into sentences exactly as the canvas cuts it (apps/api/evidence.py sentences): after a full stop, a
+    question or an exclamation mark followed by a space, never inside a ==highlight==, never inside "3.5". A rewrite names the
+    sentence it replaces by its words, and the canvas finds it again by the same cut."""
+    text = str(text or "").strip()  # plain text
+    out, buf, inside, i = [], "", False, 0  # the sentences, the one being read, inside ==...==, the position
+    while i < len(text):  # one character at a time (a mark is two)
+        if text.startswith("==", i):  # a highlight mark opens or closes
+            inside = not inside  # the state flips
+            buf += "=="  # the mark stays in the sentence
+            i += 2  # past the mark
+            continue  # the next character
+        ch = text[i]  # this character
+        buf += ch  # kept
+        if ch in ".!?" and not inside and (i + 1 == len(text) or text[i + 1] == " ") and not re.match(r"\s?\d", text[i + 1:i + 3]):  # a sentence end, not "3.5"
+            out.append(buf.strip())  # one sentence
+            buf = ""  # the next one starts
+        i += 1  # on
+    if buf.strip():  # the rest
+        out.append(buf.strip())  # the last sentence
+    return [s for s in out if s]  # no empty ones
+
+
+def plain(text) -> str:
+    """A sentence's words for comparing: no marks, one space, no end mark (the canvas compares sentences so: drafts.plain)."""
+    return re.sub(r"\s+", " ", str(text or "").replace("==", "")).strip().rstrip(".").strip()  # the same text however it was joined
+
+
+def short_hash(*parts) -> str:
+    """A short stable id from some texts: the same unit and code keep their id from one review to the next."""
+    return hashlib.sha1("\x1f".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:10]  # ten hex digits never collide in one profile
+
+
+# ---------------------------------------------------------------- the units: printed items and deck pages
+
+def role_head(r: dict, lang: str) -> str:
+    """A role's short name in a language, for the line that says where a unit belongs."""
+    return W.role_name(r, lang)  # the draft's own rule: the short name, else the name, else the key
+
+
+def items_of(profile: dict, lang: str) -> list:
+    """The project items the resume prints in this language, in print order: those on the resume (not `resume: false`),
+    written for this language or for both (`lang`), with words of their own. A project with a title alone prints no
+    sentences and has nothing to weigh."""
+    out = []  # one unit per item
+    for ri, r in enumerate(C.as_list(profile.get("roles")), 1):  # numbered from 1, as the draft numbers them
+        if not isinstance(r, dict):  # a broken entry is skipped by every reader
+            continue  # nothing printed
+        rk = W.role_key(r, ri)  # the role's key: its context blocks start with it
+        for pi, p in enumerate(C.as_list(r.get("projects")), 1):  # each project of the role
+            if not isinstance(p, dict) or p.get("resume") is False:  # off the resume
+                continue  # not printed
+            if p.get("lang") and p.get("lang") != lang:  # an item written for the other language prints only there
+                continue  # not in this edition
+            text = W.pick(p.get("summary"), lang)  # the words the item prints
+            if not isinstance(text, str) or not text.strip():  # a title alone
+                continue  # nothing to weigh
+            pid = W.project_id(p, rk, pi)  # the id the evidence uses
+            period = C.clean_text(W.pick(p.get("period"), lang))  # when, for the line that says where it belongs
+            out.append({"id": f"item:{pid}", "kind": "item", "pid": pid, "role": rk, "title": C.clean_text(W.pick(p.get("title"), lang)),  # the unit
+                        "where": " | ".join(x for x in (role_head(r, lang), period) if x), "text": C.clean_text(text) if "==" not in text else " ".join(text.split()),  # its words as printed, marks kept
+                        "sentences": sentences(" ".join(text.split()))})  # cut as the canvas cuts them
+    return out
+
+
+def pages_of(pdf: str | pathlib.Path) -> list[str]:
+    """The words of each page of a deck PDF, one string per page (src/pdftools.py: poppler or PDFium)."""
+    import pdftools as P  # the PDF's text, read only when a deck is given
+    n = P.info(str(pdf)).get("pages") or 0  # how many pages
+    return [" ".join(P.text(str(pdf), first=k, last=k).split()) for k in range(1, int(n) + 1)]  # each page's words on one line
+
+
+def slides_of(pages: list, lang: str) -> list:
+    """The deck's pages as units: each page whose words are long enough to describe work (a cover, a divider or an end page
+    holds a few words and is left out)."""
+    out = []  # one unit per page worth reading
+    for n, words in enumerate(pages or [], 1):  # numbered from 1, as a reader numbers pages
+        words = " ".join(str(words or "").split())  # one line
+        if len(re.sub(r"\s", "", words)) < MIN_PAGE:  # a cover, a divider, an end page
+            continue  # nothing to weigh
+        out.append({"id": f"slide:{n}", "kind": "slide", "page": n, "title": words[:80], "where": f"p.{n}", "text": words[:PAGE_CHARS],  # its words, bounded
+                    "sentences": []})  # a page's words are not cut into sentences: a rewrite of a page is a suggestion to use
+    return out
+
+
+# ---------------------------------------------------------------- the evidence each unit is read with
+
+class Pools:
+    """The evidence a unit is read with: its project's own ledger blocks, the entries it names in `evidence: [ids]`, its
+    role's context, and, for an item that has no ledger of its own (a resume written by hand beside a ledger of the same
+    company), the role's projects that the resume does not print, ranked by the words they share with it."""
+
+    def __init__(self, profile: dict, lang: str):
+        self.profile = profile  # the edition's profile
+        self.base = W.ledger_view(profile)  # ids are read against the ledger as it was before any draft
+        self.U = C.units_of(self.base, lang)  # the units in the review's language
+        self.lex = C.Lex(self.U)  # word matching, to rank blocks for a unit
+        self.lang = lang  # the review's language
+        self.printed = set()  # the projects the resume prints in this language
+        self.roles = {}  # project id -> role key
+        self.named = {}  # project id -> the entries it names as its evidence
+        self.titles = {}  # project id -> its title, to pair a deck page with its project
+        for ri, r in enumerate(C.as_list(self.base.get("roles")), 1):  # every project of every role
+            rk = W.role_key(r, ri)  # the role's key
+            for pi, p in enumerate(C.as_list(r.get("projects")) if isinstance(r, dict) else [], 1):  # its projects
+                if not isinstance(p, dict):  # a broken entry
+                    continue  # skipped
+                pid = W.project_id(p, rk, pi)  # the id the units use
+                self.roles[pid] = rk  # its role
+                self.named[pid] = [str(x) for x in C.as_list(p.get("evidence")) if isinstance(x, str)]  # the entries it says it rests on
+                self.titles[pid] = C.clean_text(W.pick(p.get("title"), lang))  # its title in this language
+                if p.get("resume") is not False and (not p.get("lang") or p.get("lang") == lang):  # printed in this language
+                    self.printed.add(pid)  # its blocks are its own words, never another item's evidence
+
+    def text(self, uid: str) -> str:
+        """One unit's text."""
+        return self.U["index"][uid]["text"] if uid in self.U["index"] else ""  # empty for an unknown id
+
+    def blocks(self, ref: str) -> list:
+        """The block ids of a project id, or the id itself when it is one block."""
+        if ref in self.U["proj"]:  # a whole project
+            return list(self.U["proj"][ref])  # its blocks
+        return [ref] if ref in self.U["index"] else []  # one block, or nothing for an id the profile no longer has
+
+    def ranked(self, text: str, ids: list) -> list:
+        """Some block ids, the ones sharing the most words with a text first (ties keep their order)."""
+        q = self.lex.query(text)  # the text's terms with their twins in the other language
+        scored = [(self.lex.score(q, i), k, i) for k, i in enumerate(ids) if i in self.lex.tf]  # each block's score
+        return [i for s, _, i in sorted(scored, key=lambda x: (-x[0], x[1])) if s > 0]  # sharing nothing: left out
+
+    def take(self, ids: list, budget: int, seen: set) -> list:
+        """Blocks in order until the budget of characters is spent, each once."""
+        out = []  # (id, text)
+        for i in ids:  # in the order given
+            if i in seen:  # already listed for this unit
+                continue  # once
+            s = self.text(i)[:900]  # its words; a long block keeps its start
+            if not s or (budget < len(s) and out):  # empty, or past the budget once something is listed
+                continue  # the next may be shorter
+            seen.add(i)  # listed
+            out.append((i, s))  # with its id
+            budget -= len(s)  # spent
+        return out
+
+    def pool(self, unit: dict) -> list:
+        """(id, text) of the evidence a unit is read with, its own first, within POOL_CHARS."""
+        printed = plain(unit.get("text"))  # the unit's own words: never listed as their own evidence
+        pid = unit.get("pid") or self.pair(unit)  # an item's project, or the project a deck page speaks of
+        seen = {b for b in (self.blocks(pid) if pid else []) if len(plain(self.text(b))) >= 12 and plain(self.text(b)) in printed}  # its block that is the printed words themselves (a resume written by hand)
+        query = " ".join([unit.get("title") or "", unit.get("text") or ""])  # what the unit says
+        own = [b for b in (self.blocks(pid) if pid else []) if b not in seen]  # the project's own ledger blocks
+        named = [b for ref in (self.named.get(pid) or []) for b in self.blocks(ref)]  # the entries it names as its evidence
+        out = self.take(own + named, POOL_CHARS, seen)  # its own words first, in the ledger's order
+        rk = self.roles.get(pid) if pid else None  # its role
+        if rk:  # the role's context: what the company did, for whom
+            ctx = [u["id"] for u in self.U["units"] if u["kind"] == "context" and u["id"].startswith(rk + "#c")]  # the role's context blocks
+            out += self.take(self.ranked(query, ctx)[:3], POOL_CHARS // 4, seen)  # the three that speak to the unit
+        if len(own) + len(named) < 2:  # no ledger of its own: the role's ledger (or the whole profile's, for a page that names no project)
+            others = [b for p, r in self.roles.items() if (r == rk or not rk) and p != pid and p not in self.printed for b in self.U["proj"].get(p, [])]  # the projects not printed
+            out += self.take(self.ranked(query, others), POOL_CHARS - sum(len(s) for _, s in out), seen)  # the blocks that share most with the unit
+        return out
+
+    def pair(self, unit: dict) -> str | None:
+        """The project a deck page speaks of: the one whose title stands in the page's first words (printed items first, then
+        the longest title), else None."""
+        if unit.get("kind") != "slide":  # only a page is paired
+            return None
+        head = C.flat(unit.get("text", "")[:240])  # the page's first words, where its title stands
+        hits = [p for p, ttl in self.titles.items() if len(C.flat(ttl)) >= 6 and C.flat(ttl) in head]  # titles the page prints
+        hits.sort(key=lambda p: (p not in self.printed, -len(self.titles[p])))  # the resume's own item first, then the most specific title
+        return hits[0] if hits else None
+
+
+# ---------------------------------------------------------------- the checks that need no agent
+
+CIRCUMSTANCE = {  # circumstances written as achievements, per language: the work belongs where they stand
+    "ko": [r"유일한\s*(?:개발\s*인력|개발자|엔지니어|인력|담당자?|구성원|멤버)", r"(?:초기|창업|창립)\s*(?:멤버|구성원|인력|개발\s*인력|개발자)",
+           r"(?<![가-힣])혼자(?:서)?(?![가-힣])", r"(?<![가-힣])홀로(?!그램)", r"(?:단독으로|1인으로|한\s*명이)\s*(?:개발|구축|설계|운영|맡|담당|진행|수행|만들)",
+           r"1인\s*(?:개발|운영|체제)", r"첫\s*(?:번째\s*)?(?:개발자|엔지니어|직원|채용)",
+           r"\d+\s*명(?:의|으로|인|짜리)?\s*(?:팀|조직|개발팀|인원)", r"입사(?:\s*직후|하자마자|\s*\d+\s*(?:개월|주|일)\s*만에|\s*첫\s*(?:해|달|주))", r"합류(?:\s*직후|하자마자)"],
+    "en": [r"\b(?:the\s+)?(?:only|sole|lone|first|single|founding)\s+(?:\w+\s+)?(?:developer|engineer|programmer|hire|employee|member)\b",
+           r"\bsingle-?handedly\b", r"\b(?:by myself|on my own)\b", r"(?<![\w-])alone\b",
+           r"\bteam of (?:\d+|two|three|four|five|six|seven|eight|nine|ten)\b", r"\b\d+-(?:person|member|engineer)\b",
+           r"\b(?:right |soon )?after joining\b", r"\bwithin \w+ (?:days|weeks|months) of joining\b"],
+}
+
+
+def circumstances(text: str, lang: str) -> list:
+    """The circumstance phrases a text prints, as written (the first of each pattern)."""
+    out = []  # phrases in reading order
+    for pat in CIRCUMSTANCE["ko"] + CIRCUMSTANCE["en"]:  # every pattern on every text: a Korean edition may print English words too
+        m = re.search(pat, text or "", re.I)  # the first place it stands
+        if m and m.group(0) not in out:  # once each
+            out.append(m.group(0))  # as printed
+    return out
+
+
+def names_of(text: str) -> set:
+    """The names a text prints: Latin words (tools, products, programs) and Korean organisation names, as the fact check
+    reads them (src/factcheck.py)."""
+    plain_text = str(text or "").replace("==", "")  # marks are no words
+    latin = {w for w in F.latin_tokens(plain_text) if len(w) >= 2 and not w.isdigit()}  # two letters at least: a lone capital is no name
+    return latin | F.korean_orgs(plain_text)  # with the organisations a Korean text names
+
+
+def lost_names(old: str, new: str) -> list:
+    """The names an older version printed and the new words do not, in the older version's order."""
+    now = names_of(new)  # what the new words name
+    gone, seen = [], set()  # in order, once each
+    for w in sorted(names_of(old), key=lambda x: str(old).lower().find(x.lower())):  # in the order the old words name them
+        if w not in now and not F.plural_ok(w, now) and w not in seen:  # gone from the new words
+            seen.add(w)  # once
+            gone.append(w)  # lost
+    return gone
+
+
+def match_old(unit: dict, old_units: list) -> dict | None:
+    """The same unit in an older version: by project id, else by its title, else the title sharing most words (at least half)."""
+    if unit.get("kind") != "item":  # a page has no stable identity across versions
+        return None
+    for o in old_units:  # the same project
+        if o.get("pid") == unit.get("pid"):  # one id, one project
+            return o
+    for o in old_units:  # the same title
+        if C.flat(o.get("title")) and C.flat(o.get("title")) == C.flat(unit.get("title")):  # renamed id, same title
+            return o
+    mine = set(re.findall(r"[\w가-힣]{2,}", (unit.get("title") or "").lower()))  # the title's words
+    best, score = None, 0.0  # the closest title
+    for o in old_units:  # each older item
+        theirs = set(re.findall(r"[\w가-힣]{2,}", (o.get("title") or "").lower()))  # its title's words
+        s = len(mine & theirs) / max(1, len(mine | theirs))  # the share of words both titles hold
+        if s > score:  # closer
+            best, score = o, s  # remembered
+    return best if score >= 0.5 else None  # half the words at least, or no match
+
+
+def rule_findings(unit: dict, lang: str, old: dict | None) -> list:
+    """The findings that need no agent: circumstance phrases, and the names the copy that went out printed and this unit lost."""
+    out = []  # findings
+    said = circumstances(unit.get("text", ""), lang)  # circumstance phrases
+    if said:  # one at least
+        q = said[0]  # the first is quoted
+        out.append(finding(unit, "depth_circumstance", t("m_circumstance", lang, quote=q), "ask", question=t("q_circumstance", lang, quote=q), by="rule", quote=q))
+    if old:  # the copy that went out had this unit
+        gone = lost_names(old.get("text", ""), unit.get("text", ""))  # what it named and this one does not
+        if gone:  # the unit is thinner than what went out
+            names = ", ".join(gone[:6])  # the first few, for the words
+            out.append(finding(unit, "depth_thinner", t("m_thinner", lang, lost=names), "ask", question=t("q_thinner", lang, lost=names), by="rule", lost=gone[:12], went_out=old.get("text", "")[:600]))
+    return out
+
+
+def finding(unit: dict, code: str, missing: str, way: str, *, rewrite: dict | None = None, question: str = "", by: str = "agent", **more) -> dict:
+    """One finding: its stable id, its code, what is missing, its way on, and its state."""
+    out = {"id": "f" + short_hash(unit["id"], code), "unit": unit["id"], "code": code, "missing": " ".join(str(missing or "").split())[:400],  # the id stays across reviews of the same unit
+           "way": way, "by": by, "state": "open"}  # the way on, who found it, and that it is still to do
+    if rewrite:  # the evidence holds what is missing
+        out["rewrite"] = rewrite  # {replaces, text, ev, names}
+    if question:  # the evidence does not: the person is asked
+        out["question"] = " ".join(str(question).split())[:400]  # one question
+    out.update({k: v for k, v in more.items() if v})  # the quote, the names lost, the words that went out
+    return out
+
+
+# ---------------------------------------------------------------- the agent's part
+
+def unit_block(unit: dict, pool: list, old: dict | None) -> str:
+    """One unit as the prompt shows it: its id, title and place, its printed words, the version that went out, its evidence."""
+    lines = [f"### {unit['id']} | {unit.get('title', '')} | {unit.get('where', '')}"]  # the head the answer names
+    if unit["kind"] == "item":  # an item's sentences, each a line the rewrite may name
+        lines.append("Printed sentences:")
+        lines += [f"- {s}" for s in unit["sentences"]]  # as printed, marks kept
+    else:  # a page's words
+        lines.append(f"Words on the page: {unit['text']}")
+    if old and plain(old.get("text")) != plain(unit.get("text")):  # the copy that went out said it otherwise
+        lines.append(f"Version that went out: {old['text'][:800]}")
+    lines.append("Evidence (id, then text):")  # what a rewrite may cite
+    lines += [f"[{i}] {s}" for i, s in pool] or ["(none: only the person can add what is missing)"]  # nothing to cite: every finding is a question
+    return "\n".join(lines)
+
+
+def prompt_for(batch: list, lang: str, style: dict) -> str:
+    """The review prompt for a batch of (unit, pool, old) triples."""
+    kinds = {u["kind"] for u, _, _ in batch}  # items, pages, or both
+    what = " and ".join(x for x in (("project items" if "item" in kinds else ""), ("portfolio pages" if "slide" in kinds else "")) if x)  # what is read
+    page_rule = ('- A page that is not about one piece of work (a cover, contents, a chapter divider, an end page) gets "skip": true and no findings.'
+                 if "slide" in kinds else "")  # only a deck has such pages
+    return W.prompt_text("depth_review", what=what, language={"ko": "Korean", "en": "English"}[lang], rules=W.rules_text(style),  # the template with the shared sentence rules
+                         page_rule=page_rule, style_line=("Korean rewrites: " + W.ko_style(style)) if lang == "ko" else 'English rewrites: past tense, no "I", start with a verb.',  # the sentence style a rewrite keeps
+                         units="\n\n".join(unit_block(u, p, o) for u, p, o in batch))  # every unit of the batch
+
+
+def batches(rows: list) -> list:
+    """(unit, pool, old) rows grouped so that each call's units stay within BATCH_CHARS."""
+    out, cur, size = [], [], 0  # the groups, the open one and its size
+    for row in rows:  # in print order
+        n = len(unit_block(*row))  # its size in the prompt
+        if cur and size + n > BATCH_CHARS:  # the open group is full
+            out.append(cur)  # closed
+            cur, size = [], 0  # the next one starts
+        cur.append(row)  # this unit joins the open group
+        size += n  # its size counts
+    return out + ([cur] if cur else [])  # the last group too
+
+
+def model_ask(backend: str | None, raw: list | None):
+    """The real model through llm.run(); every answer is kept in `raw` for audit and replay. A wrong shape is not asked
+    again (retries=0): a review's calls are counted before it starts, and a batch the model garbled is said, not repeated."""
+    def ask(task: str, prompt: str, required: tuple):  # the signature of write_resume's ask, so a test's stand-in fits both
+        try:
+            out = llm.run(task, prompt, system=SYSTEM, want_json=True, required=required, backend=backend, timeout=900, retries=0)  # one call per batch
+        except llm.LLMUnavailable as e:  # no backend, or it stopped
+            raise W.Stopped(str(e))  # the caller keeps what was found before
+        except ValueError:  # it answered, but not in the shape asked for
+            out = None  # an unusable answer counts as none
+        if raw is not None:  # kept as the model wrote it, before any check
+            raw.append({"task": task, "answer": out})
+        return out
+    return ask
+
+
+def checked_rewrite(f: dict, unit: dict, pool_ids: set, ctx, lang: str) -> tuple[dict | None, list]:
+    """A rewrite the model offered, held to the draft's own checks: it replaces a sentence the unit prints (or adds one), it
+    cites only the unit's evidence, and its words pass the fact, name, claim and style checks against what it cites.
+    Returns (the rewrite, []) or (None, the reasons)."""
+    text = " ".join(str(f.get("text") or "").split())  # the new words
+    if not text:  # nothing written
+        return None, ["empty"]
+    ev = [str(i) for i in C.as_list(f.get("ev")) if str(i) in pool_ids]  # only ids the unit was shown
+    if not ev:  # it cites nothing it was shown
+        return None, ["no_ev"]
+    replaces = " ".join(str(f.get("replaces") or "").split())  # the sentence it stands for, "" to add one
+    if unit["kind"] == "item" and replaces and plain(replaces) not in {plain(s) for s in unit["sentences"]}:  # a sentence the item does not print
+        return None, ["replaces"]
+    if unit["kind"] == "item" and replaces:  # the item's own words for it, so the canvas finds it by the same cut
+        replaces = next(s for s in unit["sentences"] if plain(s) == plain(replaces))
+    names = {str(k): str(v) for k, v in (f.get("names") or {}).items()} if isinstance(f.get("names"), dict) else {}  # spellings the evidence holds otherwise
+    R = ctx.style["resume"]  # the pack's lengths: one sentence may take most of an item's room, not more
+    limit = int(W.per_lang(R["item_words"] if lang == "en" else R["item_chars"], lang, 75 if lang == "en" else 300) * 0.6)  # a rewrite that runs on would push the pages
+    issues = W.text_issues(text, lang, ev, names, ctx, kind="item" if unit["kind"] == "item" else "deck", marks=(0, 1), limit=limit)  # the draft's own checks
+    bad = [i for i in issues if i["code"] in W.FACT_CODES | W.STYLE_CODES | W.CLAIM_CODES]  # facts, style and claims refuse it; polish does not
+    if bad:  # it says what the evidence does not, or how the rules do not allow
+        return None, list(dict.fromkeys(i["code"] for i in bad))  # each reason once
+    return {"replaces": replaces, "text": text, "ev": ev, "names": names}, []
+
+
+def agent_findings(unit: dict, answer: dict, pool_ids: set, ctx, lang: str) -> list:
+    """The model's findings for one unit, each checked: a known code, a way on, and a rewrite that passes the checks (a
+    rewrite that fails becomes the question, so nothing the evidence does not hold is ever offered as words to print)."""
+    out, seen = [], set()  # findings, codes already found for this unit
+    for f in C.as_list(answer.get("findings")) if isinstance(answer, dict) else []:  # each one the model gave
+        if not isinstance(f, dict):  # a stray value
+            continue
+        code = SHORT.get(str(f.get("code") or "").strip().lower().removeprefix("depth_"))  # "hard" or "depth_hard" alike
+        if not code or code in seen:  # an unknown code, or a second finding of one code
+            continue
+        seen.add(code)  # one per code
+        missing = str(f.get("missing") or "").strip() or t("q_" + code[6:], lang)  # what is missing; the question's words when it said none
+        rw, why = (checked_rewrite(f, unit, pool_ids, ctx, lang) if str(f.get("way")) == "rewrite" else (None, []))  # the rewrite, checked
+        question = str(f.get("question") or "").strip() or t("q_" + code[6:], lang)  # its own question, else the code's
+        if rw:  # the evidence holds it, and the words pass
+            out.append(finding(unit, code, missing, "rewrite", rewrite=rw, question=question if f.get("question") else ""))
+        else:  # the person is asked
+            out.append(finding(unit, code, missing, "ask", question=question, rejected=why))  # a rewrite that failed says why
+    return out
+
+
+def merge(rule: list, agent: list) -> list:
+    """The agent's findings with the rule-based ones: one finding per code, the agent's wording and rewrite first, the rule's
+    quote and lost names kept on it."""
+    by = {f["code"]: f for f in agent}  # the agent's, by code
+    for f in rule:  # the rule-based ones
+        if f["code"] in by:  # the agent found it too
+            by[f["code"]].update({k: f[k] for k in ("quote", "lost", "went_out") if k in f})  # what the rule saw stays on it
+        else:  # only the rule found it
+            by[f["code"]] = f
+    return sorted(by.values(), key=lambda f: CODES.index(f["code"]))  # in the order a reader weighs them
+
+
+# ---------------------------------------------------------------- the review
+
+def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages: list | None = None, old: dict | None = None,
+           ask=None, backend: str | None = None, max_calls: int = MAX_CALLS, raw: list | None = None, earlier: dict | None = None) -> dict:
+    """Review an edition in one language. profile: the profile it prints (a draft merged in). pages: the words of its deck's
+    pages, or None. old: the profile of the copy that last went out, or None. ask: a stand-in for the model (tests, a
+    replay); without it the backend is asked, and with the `none` backend only the rule-based checks run. earlier: the last
+    review, whose left findings stay left while their unit's words stay the same. Returns the review (SCHEMA)."""
+    style = style or W.load_style(None)  # the default pack when none is given
+    units = items_of(profile, lang) + slides_of(pages or [], lang)  # what is read, in print order
+    old_units = items_of(old, lang) if old else []  # the same edition as it went out
+    pools = Pools(profile, lang)  # the evidence each unit is read with
+    ctx = W.Ctx(profile, style, (profile.get("_draft") or {}).get("posting"))  # what a rewrite is checked against, as a draft's sentence is
+    rows = [(u, pools.pool(u), match_old(u, old_units)) for u in units]  # each unit with its evidence and its older self
+    found = {u["id"]: rule_findings(u, lang, o) for u, _, o in rows}  # the checks that need no agent
+    agent_on = ask is not None or (llm.chosen(backend)[0] != "none")  # an agent can be asked
+    calls, stopped, read, skipped = 0, "", set(), set()  # model calls, why it stopped, units the agent read, pages it set aside
+    if agent_on and rows:  # the agent's part
+        ask = ask or model_ask(backend, raw)  # the model, a replay or a test's stand-in
+        for batch in batches(rows):  # one call per batch
+            if calls >= max_calls:  # the limit the caller set
+                break  # the rest stays unread, and the review says how many
+            calls += 1  # counted before it is made
+            try:
+                got = ask("depth-review", prompt_for(batch, lang, style), ("units",))  # {"units": [{"id", "findings": [...]}]}
+            except W.Stopped as e:  # the backend stopped
+                stopped = str(e)[:300]  # said in the review
+                break  # what was found so far stays
+            answers = {str(a.get("id")): a for a in C.as_list((got or {}).get("units")) if isinstance(a, dict)}  # by unit id
+            for u, pool, _ in batch:  # each unit of the batch
+                a = answers.get(u["id"])  # its answer
+                if a is None:  # the model left it out
+                    continue  # unread: counted below
+                read.add(u["id"])  # the agent read it
+                if a.get("skip") is True and u["kind"] == "slide":  # a page that is no piece of work
+                    skipped.add(u["id"])  # set aside: no findings
+                    continue
+                found[u["id"]] = merge(found[u["id"]], agent_findings(u, a, {i for i, _ in pool}, ctx, lang))  # checked, merged with the rule's
+    keep = {}  # findings the person left, by id, with the words they were left on
+    for eu in (earlier or {}).get("units") or []:  # the last review
+        for f in eu.get("findings") or []:  # each of its findings
+            if f.get("state") == "left":  # the person decided to leave it
+                keep[f["id"]] = eu.get("hash")  # stays left while the words stay the same
+    out_units = []  # the record's units
+    for u, pool, o in rows:  # in print order
+        if u["id"] in skipped:  # a page the agent set aside
+            continue
+        h = short_hash(u.get("text"))  # the words as reviewed
+        fs = found[u["id"]]  # its findings
+        for f in fs:  # a finding left before, on the same words, stays left
+            if keep.get(f["id"]) == h:
+                f["state"] = "left"
+        out_units.append({**{k: u[k] for k in ("id", "kind", "title", "where", "text") if k in u}, **({"pid": u["pid"], "role": u["role"]} if u["kind"] == "item" else {"page": u["page"]}),
+                          "sentences": u.get("sentences") or [], "hash": h, "reviewed": u["id"] in read or not agent_on,  # read by the agent, or only the rules were asked
+                          "evidence": [i for i, _ in pool], "findings": fs})
+    notes = []  # what the review could not do, said
+    if not agent_on:  # no agent: only the rules ran
+        notes.append("no_agent")
+    if pages is None:  # no deck was read
+        notes.append("no_deck")
+    if old is None:  # nothing went out yet
+        notes.append("no_baseline")
+    unread = sum(1 for x in out_units if not x["reviewed"])  # units the agent never read
+    if unread:  # the limit was reached, or it stopped
+        notes.append(f"unreviewed:{unread}")
+    if stopped:  # the backend stopped
+        notes.append("stopped")
+    every = [f for x in out_units for f in x["findings"]]  # every finding
+    counts = {"units": len(out_units), "items": sum(1 for x in out_units if x["kind"] == "item"), "slides": sum(1 for x in out_units if x["kind"] == "slide"),
+              "findings": len(every), "rewrites": sum(1 for f in every if f["way"] == "rewrite"), "questions": sum(1 for f in every if f["way"] == "ask"),
+              "open": sum(1 for f in every if f["state"] == "open"), "unreviewed": unread}  # what the panel and the command line say
+    return {"schema": SCHEMA, "lang": lang, "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "agent": agent_on,  # when, and whether an agent read it
+            "backend": (llm.chosen(backend)[0] if ask is None else "stand-in") if agent_on else "none", "calls": calls, "stopped": stopped,
+            "max_calls": max_calls, "notes": notes, "counts": counts, "units": out_units}
+
+
+def calls_needed(profile: dict, lang: str = "ko", pages: list | None = None, old: dict | None = None) -> int:
+    """How many model calls a review of this edition makes: count them before a real run."""
+    units = items_of(profile, lang) + slides_of(pages or [], lang)  # what would be read
+    pools = Pools(profile, lang)  # with its evidence
+    old_units = items_of(old, lang) if old else []  # and its older self
+    return len(batches([(u, pools.pool(u), match_old(u, old_units)) for u in units]))  # one call per batch
+
+
+# ---------------------------------------------------------------- the command line
+
+def print_review(rec: dict, out=None) -> None:
+    """The review as text: a head line, then each unit with its findings, then what the review could not do."""
+    out = out or sys.stdout  # the terminal unless the caller gives a stream
+    c = rec.get("counts") or {}  # the counts
+    print(t("head", lang=rec.get("lang"), units=c.get("units", 0), items=c.get("items", 0), slides=c.get("slides", 0), findings=c.get("findings", 0),
+            rewrites=c.get("rewrites", 0), questions=c.get("questions", 0), calls=rec.get("calls", 0)), file=out)  # the head
+    for u in rec.get("units") or []:  # in print order
+        print(t("unit", title=u.get("title", ""), where=u.get("where", "")), file=out)  # the unit
+        if not u.get("findings"):  # nothing missing
+            print(t("clean"), file=out)
+        for f in u.get("findings") or []:  # each finding
+            print(t("finding", code=f["code"], way=f["way"], missing=f.get("missing", "")), file=out)  # what is missing
+            if f.get("rewrite"):  # the words to use
+                print(t("rewrite", text=f["rewrite"]["text"], ev=", ".join(f["rewrite"]["ev"])), file=out)
+            if f.get("question"):  # the question to answer
+                print(t("question", question=f["question"]), file=out)
+    for n in rec.get("notes") or []:  # what it could not do
+        key = n.split(":")[0]  # unreviewed:N carries its count
+        if key == "no_agent":
+            print(t("no_agent"), file=out)
+        elif key == "unreviewed":
+            print(t("unreviewed", n=n.split(":")[1], calls=rec.get("max_calls")), file=out)
+        elif key == "stopped":
+            print(t("stopped", why=rec.get("stopped", "")[:160]), file=out)
+        elif key == "no_deck":
+            print(t("no_deck"), file=out)
+        elif key == "no_baseline":
+            print(t("no_baseline"), file=out)
+
+
+def cmd_review(a) -> int:
+    """review: reads a profile (and its deck and the copy that went out), writes the review."""
+    src = pathlib.Path(a.profile)  # the edition's profile
+    prof = W.read_json(src)  # never changed
+    style = W.load_style(a.style, W.hints_for(src))  # a workspace pack is found above the profile
+    pages = pages_of(a.deck) if a.deck else None  # the deck's words, when given
+    old = W.read_json(a.against) if a.against else None  # the copy that went out, when given
+    raw = W.SavedList(a.raw) if a.raw else None  # the model's answers, saved after each one when asked to keep them
+    ask = W.replay_ask(W.read_json(a.replay).get("answers", [])) if a.replay else None  # stored answers instead of the model
+    if a.count:  # only how many calls it would make
+        print(calls_needed(prof, a.lang, pages, old))
+        return 0
+    rec = review(prof, a.lang, style=style, pages=pages, old=old, ask=ask, backend=a.backend, max_calls=a.max_calls, raw=raw)  # the review
+    if a.out:  # kept for the panel or a script
+        W.write_json(a.out, rec)
+    print_review(rec)  # what it found
+    return 0
+
+
+def cmd_show(a) -> int:
+    """show: a review kept before, as text."""
+    print_review(W.read_json(a.review))  # the same lines as the review printed
+    return 0
+
+
+def main(argv=None) -> int:
+    """Entry point: builds the parser, runs the command, returns its exit code."""
+    ap = argparse.ArgumentParser(prog="depth_review.py", description="Review the depth of each printed project item and deck page.")  # prog is fixed, so help shows no path
+    sub = ap.add_subparsers(dest="cmd", required=True)  # a bare call prints usage
+    r = sub.add_parser("review", help="review an edition's profile (and its deck)")  # the review
+    r.add_argument("profile")  # the edition's profile
+    r.add_argument("--lang", default="ko", choices=LANGS)  # the edition's language
+    r.add_argument("--style", help="style pack name or path")  # the person's rules
+    r.add_argument("--deck", help="the edition's deck PDF")  # its pages are read too
+    r.add_argument("--against", help="the profile of the copy that last went out")  # what it is held against
+    r.add_argument("--backend", help="model backend (default: OFFEROWL_LLM or the default order)")  # the backend
+    r.add_argument("--max-calls", type=int, default=MAX_CALLS)  # the call limit
+    r.add_argument("--count", action="store_true", help="print how many model calls the review would make, and stop")  # count before a real run
+    r.add_argument("-o", "--out", help="keep the review here as JSON")  # for a script
+    r.add_argument("--raw", help="keep the model's answers here, for audit and replay")  # the answers
+    r.add_argument("--replay", help="use stored answers instead of the model")  # no call
+    s = sub.add_parser("show", help="print a review kept before")  # a kept review
+    s.add_argument("review")  # its file
+    a = ap.parse_args(argv)  # None reads sys.argv; tests pass a list
+    return cmd_review(a) if a.cmd == "review" else cmd_show(a)
+
+
+if __name__ == "__main__":  # run as a script, not on import
+    sys.exit(main())  # the exit code reaches the shell

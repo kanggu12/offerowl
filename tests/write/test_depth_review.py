@@ -1,0 +1,241 @@
+# -*- coding: utf-8 -*-
+"""The depth review (src/depth_review.py) with a stand-in model, on the fictional ledger of fixtures/ledger_ko.json.
+
+One item is written as a draft writes it (its ledger kept under "ledger"), one by hand beside a ledger of the same company
+(a resume kept by hand, with its company's projects off the resume), and a deck of three fictional pages. The stand-in is a
+plain function with the model's signature; no real model and no container."""
+import copy  # profiles are copied before a test changes them
+import json  # every file is JSON
+import pathlib  # paths
+import subprocess  # the command line
+import sys  # the import path
+import tempfile  # scratch folders
+import unittest  # the test runner
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]  # repository root
+HERE = pathlib.Path(__file__).resolve().parent  # tests/write
+sys.path.insert(0, str(ROOT / "src"))  # the modules under test
+sys.path.insert(0, str(ROOT))  # apps/, for the canvas's own sentence cut
+import depth_review as D  # noqa: E402
+import write_resume as W  # noqa: E402
+
+LEDGER = json.loads((HERE / "fixtures" / "ledger_ko.json").read_text(encoding="utf-8"))  # the fictional ledger
+
+
+def edition() -> dict:
+    """The fictional ledger as an edition prints it: nara-1 drafted, a hand-written item for dasom beside its ledger."""
+    p = copy.deepcopy(LEDGER)  # never the fixture itself
+    n1 = p["roles"][0]["projects"][0]  # nara-1, drafted as src/write_resume.py writes an item
+    n1["ledger"] = {"title": n1["title"], "summary": None}  # what the draft replaced: the ids keep their meaning
+    n1["title"] = {"ko": "가상은행 분석 플랫폼 이관", "en": "Gasang Bank analytics platform migration"}  # the drafted title
+    n1["summary"] = {"ko": "가상은행 분석 플랫폼 이관 과제. 플랫폼을 혼자 Kubernetes로 이관. ==쿼리 지연 개선==",  # thin on purpose: no difficulty, no mechanism, a circumstance
+                     "en": "Took on the Gasang Bank analytics platform. Moved the platform to Kubernetes alone. ==Improved query latency=="}
+    for q in p["roles"][0]["projects"][1:]:  # the other nara projects stay in the ledger, off the resume
+        q["resume"] = False
+    d = p["roles"][1]  # dasom: a resume written by hand beside its ledger
+    for q in d["projects"]:  # the ledger projects
+        q["resume"] = False  # off the resume: the evidence of the hand-written item
+    d["projects"].append({"id": "dasom-ko1", "lang": "ko", "title": "사내 배포 파이프라인", "period": "2020.01 ~ 2022.02",  # the item a person wrote
+                          "summary": "사내 배포 파이프라인 운영"})  # routine, and thin
+    d["projects"].append({"id": "dasom-en1", "lang": "en", "title": "In-house deployment pipeline", "summary": "Ran the in-house deployment pipeline"})  # the English edition's own
+    return p
+
+
+def stand_in(answers: dict, calls: list | None = None):
+    """A model that answers each batch with the findings given per unit id."""
+    def ask(task, prompt, required):  # the signature of src/write_resume.py's ask
+        if calls is not None:  # the test counts and reads them
+            calls.append(prompt)
+        ids = [line.split(" | ")[0][4:] for line in prompt.splitlines() if line.startswith("### ")]  # the units of this batch
+        return {"units": [{"id": i, **answers[i]} for i in ids if i in answers]}  # only the units it was asked about
+    return ask
+
+
+class Units(unittest.TestCase):
+    """What is read, and with which evidence."""
+
+    def test_the_items_the_resume_prints_in_its_language(self):  # off the resume, the other language and titles alone are not read
+        ko = [u["id"] for u in D.items_of(edition(), "ko")]
+        self.assertEqual(["item:nara-1", "item:dasom-ko1"], ko)  # print order: the roles' order, then the projects'
+        en = [u["id"] for u in D.items_of(edition(), "en")]
+        self.assertEqual(["item:nara-1", "item:dasom-en1"], en)  # the English edition's own item, not the Korean one
+
+    def test_sentences_are_cut_as_the_canvas_cuts_them(self):  # a rewrite names its sentence by its words: both cuts must agree
+        from apps.api import evidence  # the canvas's cut
+        for text in ("가상은행 분석 플랫폼 이관 과제. 플랫폼을 이관. ==쿼리 지연 개선==", "Moved it. Cut ==latency. by half==. Version 3.5 shipped. Done!",
+                     "한 문장", "", "A? B! C."):  # Korean bullets, a stop inside a highlight, a number, one sentence, nothing, every end mark
+            self.assertEqual(evidence.sentences(text), D.sentences(text), text)
+
+    def test_a_drafted_item_is_read_with_its_own_ledger_and_its_company(self):  # its ledger blocks and its role's context, nothing of another project
+        P = D.Pools(edition(), "ko")
+        item = D.items_of(edition(), "ko")[0]  # nara-1
+        ids = [i for i, _ in P.pool(item)]  # its evidence
+        self.assertEqual(["nara-1#1", "nara-1#2", "nara-1#3", "nara-1#4", "nara-1#5"], [i for i in ids if i.startswith("nara-1#")])  # every ledger block, in order
+        self.assertTrue(any(i.startswith("nara#c") for i in ids))  # the company's context
+        self.assertFalse(any(i.startswith(("nara-2", "nara-3", "dasom")) for i in ids))  # one item, one project
+
+    def test_an_item_written_by_hand_is_read_with_its_company_s_ledger(self):  # no ledger of its own: the company's projects off the resume, best first
+        P = D.Pools(edition(), "ko")
+        item = D.items_of(edition(), "ko")[1]  # dasom-ko1
+        ids = [i for i, _ in P.pool(item)]
+        self.assertNotIn("dasom-ko1#1", ids)  # its own printed words are never its own evidence
+        self.assertEqual("dasom-1#1", ids[0])  # the ledger block that shares most with it: the pipeline
+        self.assertFalse(any(i.startswith("nara") for i in ids))  # another company's ledger is not its evidence
+
+    def test_deck_pages_are_paired_with_their_project(self):  # a page that names a project by its title is read with that project's evidence
+        pages = ["Nara Cloud", "결제 데이터 플랫폼 이관 " + "한 서버에 몰린 분석 플랫폼을 옮긴 일의 설명이 이어진다. " * 10, "감사합니다"]  # a cover, a project page, an end page
+        units = D.slides_of(pages, "ko")
+        self.assertEqual(["slide:2"], [u["id"] for u in units])  # the short pages are no work to weigh
+        P = D.Pools(edition(), "ko")
+        self.assertEqual("nara-1", P.pair(units[0]))  # its title names the project's ledger title
+        self.assertIn("nara-1#2", [i for i, _ in P.pool(units[0])])
+
+
+class RuleChecks(unittest.TestCase):
+    """What the review finds with no agent at all."""
+
+    def test_circumstances_are_found_in_both_languages(self):  # the only developer, alone, a team's size, a join date
+        for text in ("첫 개발자로 앱 개발", "플랫폼을 혼자 이관", "5명 팀을 맡아 운영", "첫 달에 배포 절차 구축",
+                     "As the sole developer, built the app", "Built it single-handedly", "Led a team of four engineers", "Moved it alone"):
+            self.assertTrue(D.circumstances(text, "ko"), text)
+        for text in ("홀로그램 화면 개발", "단독 서버를 이관", "a standalone service", "Kubernetes로 이관"):  # words that only look like one
+            self.assertEqual([], D.circumstances(text, "ko"), text)
+
+    def test_without_an_agent_only_the_rules_run_and_say_so(self):  # the none backend: no call, the rule findings, the notes
+        rec = D.review(edition(), "ko", backend="none")
+        self.assertFalse(rec["agent"])
+        self.assertEqual(0, rec["calls"])
+        self.assertEqual(["no_agent", "no_deck", "no_baseline"], rec["notes"])
+        nara = rec["units"][0]
+        self.assertEqual(["depth_circumstance"], [f["code"] for f in nara["findings"]])  # "혼자": the work belongs there
+        f = nara["findings"][0]
+        self.assertEqual(("ask", "rule", "혼자"), (f["way"], f["by"], f["quote"]))
+        self.assertIn("혼자", f["question"])  # the question quotes it, in the edition's language
+
+    def test_an_item_thinner_than_the_copy_that_went_out(self):  # names the copy that went out printed and the item lost
+        old = edition()  # the copy that went out named its tools
+        old["roles"][0]["projects"][0]["summary"]["ko"] = "가상은행 분석 플랫폼을 Kubernetes로 이관. Prometheus 지표로 ==쿼리 지연 확인=="
+        now = edition()
+        now["roles"][0]["projects"][0]["summary"]["ko"] = "가상은행 분석 플랫폼 이관. ==쿼리 지연 개선=="  # both names gone
+        rec = D.review(now, "ko", backend="none", old=old)
+        f = next(f for f in rec["units"][0]["findings"] if f["code"] == "depth_thinner")
+        self.assertEqual(["kubernetes", "prometheus"], f["lost"])  # in the order the old words name them
+        self.assertIn("Prometheus", f["went_out"])  # the words that went out, for the person to compare
+        self.assertNotIn("no_baseline", rec["notes"])
+        same = D.review(old, "ko", backend="none", old=old)  # the same words as went out: nothing lost
+        self.assertFalse([f for u in same["units"] for f in u["findings"] if f["code"] == "depth_thinner"])
+
+
+class AgentPart(unittest.TestCase):
+    """What the agent finds, and how its rewrites are held to the draft's checks."""
+
+    def review(self, answers, **kw):
+        """A review with the stand-in, and the prompts it was sent."""
+        calls = []  # the prompts
+        return D.review(edition(), "ko", ask=stand_in(answers, calls), **kw), calls
+
+    def test_a_rewrite_that_rests_on_its_evidence_is_offered(self):  # the evidence holds what is missing, and the words pass
+        rec, calls = self.review({"item:nara-1": {"findings": [
+            {"code": "hard", "missing": "무엇이 어려웠는지 없다", "way": "rewrite", "replaces": "가상은행 분석 플랫폼 이관 과제.",
+             "text": "한 서버에 몰려 있던 가상은행 분석 플랫폼의 이관 과제", "ev": ["nara-1#1"]},
+            {"code": "mechanism", "missing": "왜 빨라졌는지 없다", "way": "ask", "question": "무엇이 지연을 줄였나요?"}]}})
+        self.assertEqual(1, rec["calls"])
+        f = rec["units"][0]["findings"]
+        self.assertEqual(["depth_hard", "depth_mechanism", "depth_circumstance"], [x["code"] for x in f])  # the agent's, then the rule's, in the reader's order
+        hard = f[0]
+        self.assertEqual("rewrite", hard["way"])
+        self.assertEqual({"replaces": "가상은행 분석 플랫폼 이관 과제.", "text": "한 서버에 몰려 있던 가상은행 분석 플랫폼의 이관 과제", "ev": ["nara-1#1"], "names": {}},
+                         hard["rewrite"])  # the printed sentence as the canvas has it, the new words and what they rest on
+        self.assertEqual(("ask", "무엇이 지연을 줄였나요?"), (f[1]["way"], f[1]["question"]))
+        self.assertEqual(1, rec["counts"]["rewrites"])
+
+    def test_a_rewrite_the_evidence_does_not_hold_becomes_a_question(self):  # a name, a stronger claim, a block it was not shown, a sentence not printed
+        rec, _ = self.review({"item:nara-1": {"findings": [
+            {"code": "names", "missing": "x", "way": "rewrite", "replaces": "", "text": "AWS EKS로 이관", "ev": ["nara-1#2"]},  # a name the block lacks
+            {"code": "decision", "missing": "x", "way": "rewrite", "replaces": "", "text": "Kubernetes 이관 설계를 주도", "ev": ["nara-1#2"]},  # 'led' where it says 'proposed'
+            {"code": "scope", "missing": "x", "way": "rewrite", "replaces": "", "text": "온콜 로테이션 정립", "ev": ["nara-2#1"]},  # another project's block
+            {"code": "routine", "missing": "x", "way": "rewrite", "replaces": "없는 문장", "text": "쿼리 지연을 Prometheus 지표로 확인", "ev": ["nara-1#4"]}]}})  # a sentence it does not print
+        by = {f["code"]: f for f in rec["units"][0]["findings"]}
+        self.assertEqual(["name"], by["depth_names"]["rejected"])
+        self.assertEqual(["claim"], by["depth_decision"]["rejected"])
+        self.assertEqual(["no_ev"], by["depth_scope"]["rejected"])
+        self.assertEqual(["replaces"], by["depth_routine"]["rejected"])
+        for f in by.values():  # each became the person's question, never words to print
+            self.assertEqual("ask", f["way"])
+            self.assertNotIn("rewrite", f)
+            self.assertTrue(f["question"])
+
+    def test_codes_ways_and_pages(self):  # an unknown code, a second finding of one code, a page set aside, a unit left out
+        pages = ["결제 데이터 플랫폼 이관 " + "분석 플랫폼 이관의 설명. " * 20, "목차 " + "차례 " * 90]  # a project page and a contents page
+        rec = D.review(edition(), "ko", pages=pages, ask=stand_in({
+            "item:nara-1": {"findings": [{"code": "nonsense", "way": "ask"}, {"code": "depth_hard", "missing": "a", "way": "ask"}, {"code": "hard", "missing": "b", "way": "ask"}]},
+            "slide:1": {"findings": [{"code": "mechanism", "missing": "왜 됐는지", "way": "ask", "question": "왜?"}]},
+            "slide:2": {"skip": True, "findings": [{"code": "hard", "way": "ask"}]}}))
+        nara = rec["units"][0]
+        self.assertEqual(["depth_hard", "depth_circumstance"], [f["code"] for f in nara["findings"]])  # one per code, the first kept
+        self.assertEqual("a", nara["findings"][0]["missing"])
+        ids = [u["id"] for u in rec["units"]]
+        self.assertIn("slide:1", ids)
+        self.assertNotIn("slide:2", ids)  # the contents page is no piece of work
+        self.assertEqual(1, rec["counts"]["unreviewed"])  # dasom-ko1 was never answered
+        self.assertIn("unreviewed:1", rec["notes"])
+        self.assertFalse(next(u for u in rec["units"] if u["id"] == "item:dasom-ko1")["reviewed"])
+
+    def test_the_call_limit_and_the_count_before(self):  # a review makes as many calls as counted, and never more than allowed
+        pages = [f"결제 데이터 플랫폼 이관 {n} " + "분석 플랫폼을 옮긴 일의 설명이 이어진다. " * 40 for n in range(40)]  # forty long pages
+        need = D.calls_needed(edition(), "ko", pages)
+        self.assertGreater(need, 1)  # more than one batch
+        rec, calls = self.review({}, pages=pages)
+        self.assertEqual(need, rec["calls"])
+        self.assertEqual(need, len(calls))
+        rec, calls = self.review({}, pages=pages, max_calls=1)
+        self.assertEqual((1, 1), (rec["calls"], len(calls)))  # the limit holds
+        self.assertGreater(rec["counts"]["unreviewed"], 0)  # and the review says what it did not read
+
+    def test_a_left_finding_stays_left_on_the_same_words(self):  # the person's decision is kept until the words change
+        first, _ = self.review({"item:nara-1": {"findings": [{"code": "hard", "missing": "a", "way": "ask"}]}})
+        f = first["units"][0]["findings"][0]
+        f["state"] = "left"  # the person left it
+        again, _ = self.review({"item:nara-1": {"findings": [{"code": "hard", "missing": "a", "way": "ask"}]}}, earlier=first)
+        self.assertEqual("left", again["units"][0]["findings"][0]["state"])
+        changed = edition()
+        changed["roles"][0]["projects"][0]["summary"]["ko"] = "가상은행 분석 플랫폼 이관 과제. ==쿼리 지연 개선=="  # new words
+        rec = D.review(changed, "ko", ask=stand_in({"item:nara-1": {"findings": [{"code": "hard", "missing": "a", "way": "ask"}]}}), earlier=first)
+        self.assertEqual("open", rec["units"][0]["findings"][0]["state"])  # asked again
+
+    def test_the_prompt_says_what_to_judge_and_lists_the_evidence(self):  # what the model is told
+        _, calls = self.review({})
+        p = calls[0]
+        self.assertIn("what made the work hard", p)
+        self.assertIn("Never invent a difficulty, a reason, an alternative or a mechanism", p)
+        self.assertIn("- 가상은행 분석 플랫폼 이관 과제.", p)  # the printed sentences, one a line
+        self.assertIn("[nara-1#1] 가상은행의 분석 플랫폼이 한 서버에 몰려 있었다.", p)  # the evidence with its id
+        self.assertIn("Never turn it into led, designed, built or owned", p)  # the draft's shared rules for a rewrite's words
+        self.assertNotIn("메모", p)  # a note to the ledger's owner never reaches a prompt
+
+
+class CommandLine(unittest.TestCase):
+    """python3 src/depth_review.py review, with stored answers and with the count."""
+
+    def test_review_with_stored_answers_and_the_count(self):
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-depth-"))  # a scratch folder
+        prof = tmp / "profile.json"
+        prof.write_text(json.dumps(edition(), ensure_ascii=False), encoding="utf-8")
+        raw = tmp / "answers.json"  # one stored answer, as --raw keeps them
+        raw.write_text(json.dumps({"answers": [{"task": "depth-review", "answer": {"units": [{"id": "item:nara-1", "findings": [
+            {"code": "mechanism", "missing": "왜 빨라졌는지 없다", "way": "ask", "question": "무엇이 지연을 줄였나요?"}]}]}}]}, ensure_ascii=False), encoding="utf-8")
+        env = {"OFFEROWL_LLM": "none", "OFFEROWL_LANG": "en", "PATH": "/usr/bin:/bin"}  # no model, English messages
+        r = subprocess.run([sys.executable, str(ROOT / "src" / "depth_review.py"), "review", str(prof), "--replay", str(raw), "-o", str(tmp / "rec.json")],
+                           capture_output=True, text=True, env=env, timeout=120)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("depth review (ko): 2 units", r.stdout)
+        self.assertIn("depth_mechanism (ask)", r.stdout)
+        self.assertIn("question: 무엇이 지연을 줄였나요?", r.stdout)
+        rec = json.loads((tmp / "rec.json").read_text(encoding="utf-8"))
+        self.assertEqual(1, rec["calls"])
+        r = subprocess.run([sys.executable, str(ROOT / "src" / "depth_review.py"), "review", str(prof), "--count"], capture_output=True, text=True, env=env, timeout=120)
+        self.assertEqual("1", r.stdout.strip())  # two small items: one call
+
+
+if __name__ == "__main__":
+    unittest.main()
