@@ -227,6 +227,8 @@ class EditionTests(Base):
         self.assertEqual(got["counts"]["units"], rec["result"]["depth"]["counts"]["units"])
         self.assertGreater(got["counts"]["rewrites"], 0)  # the stand-in's rewrites from the evidence passed the checks
         self.assertGreater(got["counts"]["questions"], 0)
+        asks = [f for u in got["units"] for f in u["findings"] if f["way"] == "ask"]  # a Korean edition is asked in Korean
+        self.assertTrue(asks and all(any("가" <= ch <= "힣" for ch in f["question"] + f["missing"]) for f in asks), asks[:2])
         f = next(f for u in got["units"] for f in u["findings"] if f["way"] == "rewrite")
         out = c.post("/api/v1/jobs/depth/apply", {"job": GENERAL, "lang": "ko", "finding": f["id"]})  # a drafted sentence: the draft's link takes the rewrite's ids
         s = documents.resume(c.api.tasks, "ko", "navy", None)["sentences"][out["sentence"]]

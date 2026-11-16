@@ -135,7 +135,12 @@ def write_parts(prompt: str) -> dict:
     return {"parts": []}  # a repair: what failed stays failed, and the draft drops it
 
 
-DEPTH_ASK = {"hard": "What made this hard?", "decision": "What did you decide, and what did you set aside?", "mechanism": "Why did it work?"}  # the stand-in's questions
+# the stand-in's words for a depth review, in the language the prompt asks for (a Korean edition is reviewed in Korean: its
+# sheet and the guide's pictures showed these English questions under Korean headings)
+DEPTH_ASK = {"en": {"hard": "What made this hard?", "decision": "What did you decide, and what did you set aside?", "mechanism": "Why did it work?"},
+             "ko": {"hard": "무엇이 이 일을 어렵게 했나요?", "decision": "무엇을 정했고, 무엇을 택하지 않았나요?", "mechanism": "왜 그 결과가 났나요?"}}
+DEPTH_SAID = {"en": {"more": "The evidence says more than the words.", "none": "It is not said."},
+              "ko": {"more": "근거에 글보다 많은 내용이 있습니다.", "none": "글에 쓰여 있지 않습니다."}}
 
 
 def depth(prompt: str) -> dict:
@@ -146,6 +151,8 @@ def depth(prompt: str) -> dict:
     first missing part (the rewrite passes the checks by construction); every other missing part is asked, which only the
     person can answer."""
     from depth_review import shows_difficulty  # src/ is on the path (above): the same reading of what was hard
+    lang = "ko" if re.search(r"\bin Korean\b", prompt[:600]) else "en"  # the language the review is written in (the prompt names it)
+    ask, said_ = DEPTH_ASK[lang], DEPTH_SAID[lang]  # its questions and its words
     out = []  # one answer per unit
     for head, body in re.findall(r"^### (\S+) \|[^\n]*\n(.*?)(?=^### |\Z)", prompt.partition("\nUnits:\n")[2].partition("\nReturn JSON only")[0], re.M | re.S):  # each unit
         printed, _, ev = body.partition("Evidence (id, then text):")  # its words, and its evidence
@@ -156,12 +163,12 @@ def depth(prompt: str) -> dict:
         hard = next((x for x in lines if shows_difficulty(x)), "")  # the first sentence that says how it was hard, if any
         rest = [x for x in lines if x != hard]  # the others, in order
         stated = {"hard": hard, "decision": rest[0] if rest else "", "mechanism": rest[1] if len(rest) > 1 else ""}  # as the words hold them
-        missing = [p for p in DEPTH_ASK if not stated[p]]  # the parts its words do not state
+        missing = [p for p in ask if not stated[p]]  # the parts its words do not state
         found = []  # its findings: none for a strong unit
         if missing and fresh and head.startswith("item:"):  # its evidence says more: the first missing part from that block
             i, t = fresh[0]  # the first such block
-            found.append({"code": missing.pop(0), "missing": "The evidence says more than the words.", "way": "rewrite", "replaces": "", "text": said(t), "ev": [i], "names": {}})
-        found += [{"code": p, "missing": "It is not said.", "way": "ask", "question": DEPTH_ASK[p]} for p in missing]  # the person's to answer
+            found.append({"code": missing.pop(0), "missing": said_["more"], "way": "rewrite", "replaces": "", "text": said(t), "ev": [i], "names": {}})
+        found += [{"code": p, "missing": said_["none"], "way": "ask", "question": ask[p]} for p in missing]  # the person's to answer
         out.append({"id": head, "stated": stated, "findings": found})
     return {"units": out}
 
