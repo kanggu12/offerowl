@@ -8,7 +8,8 @@ fixes come first in a release.
 
 ## [0.13.0] - 2026-11-19
 
-The resume and its deck name one thing with one word, and the drafts say the whole scope of the work.
+The resume and its deck name one thing with one word, the drafts say the whole scope of the work, and the portfolio on
+the Desktop can be kept under a size.
 
 ### Added
 
@@ -17,6 +18,14 @@ The resume and its deck name one thing with one word, and the drafts say the who
   names the resume's word, the deck's and the one to use ([DOCUMENTS.md](docs/DOCUMENTS.md#the-resume-and-its-deck)). The
   words are read from both PDFs, a line end inside a term reading as a space, and a portfolio you made as a PDF is read for
   them too. The panel refuses a pack whose `terms` are not groups of two or more patterns that compile.
+- **A portfolio under a size.** The setting `deck_max_mb` keeps the portfolio on the Desktop under a size, for a site that
+  takes 2 MB at most (`1.99`, a megabyte of 1,000,000 bytes). A deck over it goes as a smaller copy: first with no change a
+  reader can see (its shapes' coordinates rounded, images of few colours as palettes of exactly those colours, its objects
+  packed), then its text positions, then its images at fewer colours, 256 down to 128 at the fewest, never JPEG, each step
+  only while the copy is still over the size ([APP.md](docs/APP.md#documents-the-live-canvas)). The next build replaces
+  that copy as before, and the export names it. `offerowl shrink <in.pdf> <out.pdf> --max-mb 1.99` makes one PDF smaller
+  the same way. It needs pikepdf, which the app image carries and the desktop app does not: there the deck goes at its
+  own size.
 
 ### Changed
 
