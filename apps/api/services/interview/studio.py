@@ -17,9 +17,9 @@ from collections import Counter  # questions by how the scripts cover them
 
 from pathlib import Path  # paths
 
-from .core.workspace import read_json  # files
+from ...core.workspace import read_json  # files
 
-KIT = Path(__file__).resolve().parents[2] / "src" / "interview"  # the interview kit's code
+KIT = Path(__file__).resolve().parents[4] / "src" / "interview"  # the interview kit's code
 
 KINDS = ("asked", "behavioral", "company", "scenario", "technical", "posting", "resume", "portfolio", "term", "opening")  # the map's categories, the likeliest first: what an earlier round asked before all
 TURN = re.compile(r"^\*\*(면접관|나|Interviewer|Me|해석|Translation)\*\*\s*(.*)$")  # one line of a script, by its bold label

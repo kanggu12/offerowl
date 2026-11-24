@@ -34,7 +34,7 @@ from .core.workspace import Workspace, read_json, retried, today, write_json  # 
 from .core.stamps import HASH_CACHE_MAX, RACY_NS, _cached, _content_hash, _file_hash, _hash_cache, _hash_lock, content_hash, file_hash, file_stamp  # noqa: E402,F401  the stamps and hashes (apps/api/core/stamps.py), named here as before
 from .delivery import WSL_DESKTOP, desktop_dir, in_wsl, open_in_files, windows_desktop  # noqa: E402,F401  the Desktop and the file manager (apps/api/delivery.py)
 from .task_own import OwnEdition, OWN_FORM_KEYS  # noqa: E402,F401  Tasks' part in apps/api/task_own.py
-from .task_kit import Kits, KIT_KEEP, KIT_GRACE, SCRIPTS_AT_ONCE, SCRIPT_WORKERS  # noqa: E402,F401  Tasks' part in apps/api/task_kit.py
+from .services.interview import Kits  # noqa: E402  Tasks' part in apps/api/services/interview/task_kit.py
 from .task_export import Exports  # noqa: E402,F401  Tasks' part in apps/api/task_export.py
 from .task_answers import AnswerTasks  # noqa: E402,F401  Tasks' part in apps/api/task_answers.py
 from .task_compare import Comparisons  # noqa: E402,F401  Tasks' part in apps/api/task_compare.py: twin, other language, deck, baseline

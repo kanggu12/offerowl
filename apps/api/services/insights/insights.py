@@ -241,7 +241,7 @@ def parse_day(s) -> date | None:
 
 def summary(api, today: date | None = None) -> dict:
     """Every number the Insights view draws, from the jobs, their fits, the facts and the interview kits."""
-    from ... import studio                                                          # how far each interview kit answers its questions: the kit's own count
+    from .. import interview                                                        # how far each interview kit answers its questions: the kit's own count
     today = today or date.today()                                                   # what "this week" and "until now" mean
     jobs = api.jobs_view()                                                          # every application with its fit's summary (cached fits)
     rows = [{**r, **(r.get("edit") or {})} for r in api.facts.view()["rows"]]      # every fact with its state, as the person edited it
@@ -333,7 +333,7 @@ def summary(api, today: date | None = None) -> dict:
         qs = j.get("questions") or []                                               # the application's own questions
         cov, scripts = None, 0                                                      # the kit's answers to the likely questions
         if j.get("kit"):                                                            # a kit was made
-            cov, scripts = studio.kit_coverage(api, j["id"])                         # the kit's own count (apps/api/studio.py)
+            cov, scripts = interview.kit_coverage(api, j["id"])                      # the kit's own count (the interview service's)
         ready.append({"job": j["id"], "company": j.get("company") or j["id"], "role": j.get("role") or "", "stage": j.get("stage"),
                       "fit": (j.get("fit") or {}).get("score") if (j.get("posting_chars") or 0) else None, "kit": bool(j.get("kit")),
                       "coverage": cov, "scripts": scripts, "answered": sum(1 for q in qs if str(q.get("answer") or "").strip()),

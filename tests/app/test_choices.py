@@ -544,7 +544,7 @@ class DraftedScenesTests(Base):
     """A question a draft answers says so on the board, and the drafts are counted as scenes, not files."""
 
     def test_the_board_marks_what_a_draft_answers(self):
-        from apps.api import studio  # the board
+        from apps.api.services.interview import studio  # the board
         from interview.job import Job  # the kit's folders
         a = self.make()  # the PC
         a.add_example("ko")  # the fictional person
@@ -563,7 +563,7 @@ class DraftedScenesTests(Base):
         self.assertEqual(before["uncovered"] - 2, b["counts"]["uncovered"])  # and no longer counted as without a script
 
     def test_a_job_without_a_kit_never_asks_the_kits_port(self):
-        from apps.api import studio  # the board
+        from apps.api.services.interview import studio  # the board
         a = self.make()  # the PC
         a.add_example("ko")  # the fictional person
         jid = a.add_job({"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})  # a job, no kit made

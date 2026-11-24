@@ -16,7 +16,8 @@ import urllib.parse
 from collections import Counter
 from pathlib import Path
 
-from ... import postings, sources, studio  # the owners' files: a job's posting, a source, a kit's files
+from .. import interview  # a kit's files
+from ... import postings, sources  # the owners' files: a job's posting, a source
 from ...materials import KINDS, ODD, RESERVED, TEXT, decodes  # a file's type and the names every system takes
 from ...task_export import sent_file  # a copy that went out with an application
 
@@ -114,7 +115,7 @@ def listing(api) -> dict:
                                      "date": lk.get("at") or stamp(f), "owner": owner, "note": {"sha256": str(digest)[:12]},
                                      "open": f"/api/v1/jobs/{q(jid)}/sent/{name}",
                                      "export": {"path": "/api/v1/library/export", "body": {"id": f"sent:{jid}:{name}"}}})   # this copy, as it went
-            for kind, f in studio.library_files(ws, jid):                               # the interview kit's files, as the kit names them
+            for kind, f in interview.library_files(ws, jid):                               # the interview kit's files, as the kit names them
                 if kind == "note":                                                      # the person's scripts and notes
                     rows.append({"group": "kit", "id": f"kit:{jid}:{f.name}", "name": f.name, "kind": ext(f.name), "size": f.stat().st_size,
                                  "date": stamp(f), "owner": owner, "note": {}, "open": f"/api/v1/jobs/{q(jid)}/kit/{q(f.name)}",
@@ -154,7 +155,7 @@ def file_of(api, row_id: str) -> tuple[Path, str] | None:
     if kind in ("sent", "kit", "kitout"):                                           # a copy that went out, a kit's note, what the kit's maker wrote
         jid, _, name = rest.rpartition(":")
         api.need_job({"job": jid})
-        f = sent_file(ws, jid, name) if kind == "sent" else studio.kit_file(ws, jid, name, out=(kind == "kitout"))
+        f = sent_file(ws, jid, name) if kind == "sent" else interview.kit_file(ws, jid, name, out=(kind == "kitout"))
         return (f, f"{jid}-{name}") if f else None
     return None
 

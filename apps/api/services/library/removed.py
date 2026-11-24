@@ -27,8 +27,8 @@ import shutil  # folders deleted whole
 import time  # the name of a folder on its way out
 from pathlib import Path  # paths
 
-from .. import agent  # the finished runs
-from ... import materials as M, photo, sources, studio  # the owners: a job's materials, the photo, the sources, a kit's outputs
+from .. import agent, interview  # the finished runs, a kit's outputs
+from ... import materials as M, photo, sources  # the owners: a job's materials, the photo, the sources
 from ...core.workspace import retried  # moves waited for on Windows
 
 ASIDE_FILES = 100_000  # files counted for an aside's size: a folder larger than any workspace stops the count there
@@ -246,7 +246,7 @@ def _job(api, jid: str, plan: list, after: list) -> dict:
 
     def later() -> None:  # outside the locks: the folder's files, the kit's outputs, the engine's working copies, the memory
         shutil.rmtree(dest, ignore_errors=True)  # a file held open stays for Workspace.sweep
-        studio.drop_outputs(ws, jid)  # the interview kit's map and deck
+        interview.drop_outputs(ws, jid)  # the interview kit's map and deck
         api.forget_fits(jid)  # its fits
         t.forget_live(jid)  # its live pages and pictures
         t.forget_tasks_of(jid)  # what its tasks said

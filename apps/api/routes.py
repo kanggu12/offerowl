@@ -13,7 +13,8 @@ import logging  # bugs go to the log
 import re  # paths
 import urllib.parse  # job ids in paths
 
-from . import documents, materials, studio, tracker  # the canvas, a job's own materials, the interview board, the tracker
+from . import documents, materials, tracker  # the canvas, a job's own materials, the tracker
+from .services import interview  # the interview board and the kit's files
 from .app import Api  # the API object
 from .tasks import LANGS, THEMES, desktop_dir, open_in_files  # options and the file manager
 
@@ -195,7 +196,7 @@ class Router:
                 f, name = sent_file(a.ws, jid, part[5:]), part[5:]
             else:  # kit/<name> or kit/out/<name>
                 rest = urllib.parse.unquote(part[4:])  # after "kit/": a Hangul name comes percent-encoded
-                f = studio.kit_file(a.ws, jid, rest[4:], out=True) if rest.startswith("out/") else studio.kit_file(a.ws, jid, rest)
+                f = interview.kit_file(a.ws, jid, rest[4:], out=True) if rest.startswith("out/") else interview.kit_file(a.ws, jid, rest)
                 name = rest.rsplit("/", 1)[-1]
             if not f or not f.is_file():  # not there, or not one of its files
                 raise NotFound(path)  # 404
@@ -216,7 +217,7 @@ class Router:
             if m.group(2) == "fit":  # the fit, line by line
                 return 200, a.fit(jid), JSON  # cached until something changes
             if m.group(2) == "interview":  # the studio's board
-                return 200, studio.board(a.tasks, jid, lang_of(q.get("lang"))), JSON  # questions and scripts
+                return 200, interview.board(a.tasks, jid, lang_of(q.get("lang"))), JSON  # questions and scripts
             if m.group(2) == "interview/view":  # every script with its words, for the panel's own contents, search and cards
                 view = a.tasks.kit_view(jid, lang_of(q.get("lang")))  # in the panel's language
                 if view is None:  # no kit yet, or it would not start

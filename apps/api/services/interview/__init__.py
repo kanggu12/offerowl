@@ -1,0 +1,17 @@
+"""The interview service: each application's interview kit (its question map, the scripts the agent drafts and the person
+keeps, the kit's own pages served at the panel's /kit/<job>/) and the presentation interview's talk (its brief, deck and
+script). The kit's engine is src/interview; this service keeps a job's kit and runs it in this process.
+
+Owns: jobs/<job>/interview/ (the kit's settings and the person's scripts and notes, the talk's brief) and
+out/interview/<job>/ (what the kit's maker writes: the map, the drafted scripts, the deck, the talk).
+
+    studio.py     the board the Interview tab draws, how far a kit answers its likely questions, and the kit's files as the
+                  Library opens them
+    task_kit.py   Tasks' part: the kit servers, the kit made and refreshed, the scripts written, the talk made and delivered
+
+Offers: board, kit_coverage, kit_file, library_files and drop_outputs; Kits, the part of the tasks that adds
+interview_available, kit_url, kit_view, kit_deck, let_kit_go, ensure_kit, english_names, the talk's (talk_folder,
+talk_brief, save_talk_brief, talk_state, talk_script, talk_slide, make_talk, deliver_talk) and write_scripts to the runner.
+"""
+from .studio import board, drop_outputs, kit_coverage, kit_file, library_files  # noqa: F401  the board and the kit's files
+from .task_kit import Kits  # noqa: F401  the interview's part of the tasks

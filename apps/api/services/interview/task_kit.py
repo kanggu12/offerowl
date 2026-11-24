@@ -1,4 +1,4 @@
-"""Tasks' part for the interview kits (apps/api/tasks.py inherits it)."""
+"""Tasks' part for the interview kits (apps/api/tasks.py inherits it): the interview service's long tasks and its kit servers."""
 from __future__ import annotations
 
 from pathlib import Path  # paths
@@ -9,9 +9,9 @@ import threading  # threads and locks
 import time  # the day the talk was made, for its file names
 import urllib.parse  # a job's name in an address
 
-from .core.workspace import read_json, write_json  # noqa: E402
+from ...core.workspace import read_json, write_json  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
+ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 log = logging.getLogger("offerowl.panel")  # the panel's log
 KIT_KEEP = 4  # kit servers kept for the panel's /kit/<job>/ (one per job, the most recently used)
 KIT_GRACE = 30  # seconds a kit server let go keeps answering what was already on its way
@@ -131,7 +131,7 @@ class Kits:
         resume's text, then the question map (src/interview/plan.py, no model) in the kit's output folder. Returns the map."""
         from interview import plan as ivplan  # the question map
         from interview.job import Job  # the kit's job folder
-        from . import documents  # the resume's text
+        from ... import documents  # the resume's text
         jd = self.ws.job_dir(job_id)  # the job's folder
         iv = jd / "interview"  # the kit's own folder
         iv.mkdir(parents=True, exist_ok=True)  # made on first use
@@ -174,7 +174,7 @@ class Kits:
     def english_names(self, job_id: str) -> dict:
         """{Korean name: English name} the person's English documents use: what the resume draft declared, the English names of a
         ledger's roles, and the English profile's company names."""
-        from . import drafts as D  # the draft in force
+        from ... import drafts as D  # the draft in force
         out = {}  # Korean -> English, the first spelling found wins
         d, _ = D.load(self, job_id)  # the job's own draft, else the general edition's
         for x in (d or {}).get("evidence") or []:  # every drafted sentence
@@ -305,7 +305,7 @@ class Kits:
 
     def deliver_talk(self, job_id: str) -> list:
         """The talk's two PDFs on the Desktop, read back against their bytes; the names written."""
-        from . import delivery  # noqa: E402  the Desktop
+        from ... import delivery  # noqa: E402  the Desktop
         folder, out = self.talk_folder(job_id), []
         made = read_json(folder / "talk.json", {}) or {}
         lang = (made.get("brief") or {}).get("lang")  # the talk's language names its files
