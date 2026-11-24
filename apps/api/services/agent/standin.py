@@ -292,7 +292,7 @@ def answer(prompt: str) -> str:
         return json.dumps(got, ensure_ascii=False)
     if "Evidence (id, then text):" in prompt:  # src/write_resume.py
         return json.dumps(write_parts(prompt), ensure_ascii=False)  # every part from the evidence's own words
-    if "Whose documents are these?" in prompt:  # apps/api/autopilot.py, the contact step
+    if "Whose documents are these?" in prompt:  # autopilot.py, the contact step
         m = re.search(r"^\s*(?:이름\s*[:：]\s*)?([가-힣]{2,4})\s*$", prompt.partition("<<<")[2], re.M)  # a line that is a Korean name alone
         return json.dumps({"name": m.group(1) if m else "", "name_en": ""}, ensure_ascii=False)  # "" when the text writes none
     if "List every career fact in this text" in prompt:  # src/ingest.py
@@ -301,7 +301,7 @@ def answer(prompt: str) -> str:
         out = posting(prompt)  # the analysis
         out.pop("_comps", None)  # only the keys the task asks for
         return json.dumps(out, ensure_ascii=False)
-    if "You write one answer to a job application's question" in prompt:  # apps/api/answers.py
+    if "You write one answer to a job application's question" in prompt:  # apps/api/services/applications/answers.py
         m = re.search(r"^Limit: (\d+) (\w+)", prompt, re.M)  # the question's limit and how the form counts it
         limit, by_words = (int(m.group(1)), m.group(2) == "words") if m else (300, False)
         size = (lambda x: len(x.split())) if by_words else len  # noqa: E731  words or characters
@@ -313,7 +313,7 @@ def answer(prompt: str) -> str:
                 break
             words, cites = (words + " " + body).strip(), cites + [fid]
         return json.dumps({"answer": words, "cites": cites}, ensure_ascii=False)  # grounded by construction
-    if "Rewrite this resume sentence" in prompt:  # the canvas's regenerate (apps/api/tasks.py _regen)
+    if "Rewrite this resume sentence" in prompt:  # the canvas's regenerate (apps/api/services/documents/task_write.py _regen)
         ev = re.search(r"Evidence:\n<<<\n(.*?)\n>>>", prompt, re.S)  # the evidence block
         first = re.split(r"(?<=[.!?다])\s+", (ev.group(1) if ev else "").strip().splitlines()[0] if ev and ev.group(1).strip() else "")[0]  # its first sentence
         return json.dumps({"text": first.replace("==", "")}, ensure_ascii=False)  # grounded by construction
@@ -358,7 +358,7 @@ def serve(port: int = 0) -> http.server.ThreadingHTTPServer:
 
 
 def as_claude(argv: list) -> int:
-    """The `claude` CLI as src/llm.py and apps/api/agent.py call it."""
+    """The `claude` CLI as src/llm.py and agent.py call it."""
     if argv[:2] == ["auth", "status"]:  # the agent card
         print(json.dumps(ACCOUNT))  # the agent card reads this
         return 0

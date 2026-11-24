@@ -316,7 +316,7 @@ class Resume:
 
     def facts_at(self, place: str) -> list:
         """The facts behind an item. The English edition looks first at the item's English place, where a list the person
-        wrote apart in English keeps its own facts (apps/api/facts.py own_english)."""
+        wrote apart in English keeps its own facts (facts.py own_english)."""
         if self.lang == "en" and self.evmap.get(place + ".en"):  # the English row's own facts
             return self.evmap[place + ".en"]
         return self.evmap.get(place) or []  # the item's facts, shared by both editions

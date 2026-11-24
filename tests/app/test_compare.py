@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What an edition is held against (0.10.0, apps/api/task_compare.py): the pages of the copy that last went out (its
+"""What an edition is held against (0.10.0, apps/api/services/documents/task_compare.py): the pages of the copy that last went out (its
 baseline, src/baseline.py), the edition in the other language and its own deck (src/check_parity.py), and a blind edition's
 ordinary twin (src/check_blind.py). Fictional people and companies only: the example profiles, and seeded differences.
 No typesetting runs: the PDFs and the page pictures are small ones written here, and the checks run on this PC

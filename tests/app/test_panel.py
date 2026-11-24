@@ -2,7 +2,7 @@
 evidence, an edit the evidence does not cover (marked, export refused, undone), locks and the history; a job with its
 fit, tailoring all three documents and the interview board; the tracker with reminders; the agent's steps through the
 stand-in (reading notes, the posting analysis, regenerating a sentence); the safety rules; the schemas; the
-in-process client; and the Korean table. No model is called: the agent is off, or the stand-in of apps/api/standin.py.
+in-process client; and the Korean table. No model is called: the agent is off, or the stand-in of apps/api/services/agent/standin.py.
 
     python3 -m unittest tests/app/test_panel.py -v
 """
@@ -961,7 +961,7 @@ class TestDaysOfABatch(PanelCase):
 
 
 class TestStandinAsAProgram(unittest.TestCase):
-    """The stand-in started as a program, as the closed-network test starts it in the app image (`python3 apps/api/standin.py
+    """The stand-in started as a program, as the closed-network test starts it in the app image (`python3 apps/api/services/agent/standin.py
     serve <port>`): from another folder, with no PYTHONPATH, it still binds through src/ownport.py and answers. An earlier
     build died there at once (no module named ownport), so the agent read signed out and nothing was written."""
 

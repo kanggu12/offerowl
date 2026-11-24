@@ -2,11 +2,12 @@
 fits, the facts and the interview kits as they are now. Read only: nothing here writes.
 
 Owns: no file. It reads through the services that keep the data: applications (the jobs, their fits and the days of
-their stages), profile (the facts and the details) and interview (how far each kit answers its likely questions).
+their stages), interview (how far each kit answers its likely questions) and the profile's facts and details (the
+composition root's Facts).
 
-routes.py holds its endpoint, which the gateway gathers.
+    routes.py    its endpoint (the gateway gathers it)
+    insights.py  every number the view draws
 
-Offers: summary(api), every number the view draws.
+Offers: its endpoint only; no other part calls it in this process.
 """
-from .insights import summary  # noqa: F401  the view's numbers
 from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

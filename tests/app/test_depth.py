@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The depth review in the panel's API (apps/api/depth.py): an edition reviewed, each finding answered (the answer becomes
+"""The depth review in the panel's API (apps/api/services/documents/depth.py): an edition reviewed, each finding answered (the answer becomes
 evidence of its project), used (the rewrite through the canvas's own sentence path) or left (kept left on the same words),
 the copy that went out compared, the review as the last stage of a draft, a review with no agent, the person's corrections
 kept as rules of their pack, and the command-line twin `offerowl depth`. Everything is the fictional example person
-(examples/sample_ko.json); the agent is the stand-in of apps/api/standin.py or a function, never a model.
+(examples/sample_ko.json); the agent is the stand-in of apps/api/services/agent/standin.py or a function, never a model.
 
 Run: python3 -m unittest tests/app/test_depth.py -v
 """

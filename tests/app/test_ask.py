@@ -1,4 +1,4 @@
-"""The command bar (apps/api/ask.py): the route keeps every ask with its answer; with no agent that can act through
+"""The command bar (apps/api/services/agent/ask.py): the route keeps every ask with its answer; with no agent that can act through
 tools it says so plainly; empty words are refused; Claude Code's stream is read for its answer and the tools it ran.
 No real model is called.
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime  # due times
 import re  # reminder ids and dates
 
-from ...core.workspace import STAGES  # the board's columns, in order
+from ...core.workspace import STAGES, today  # the board's columns, in order, and the day a card moved
 
 MAX_REMINDERS = 20  # per job: a card is not a calendar
 
@@ -22,6 +22,14 @@ def is_day(text: str) -> bool:
         return len(text) == 10 and datetime.date.fromisoformat(text).isoformat() == text  # 2026-02-30 and abcd-efghi are not days
     except ValueError:
         return False
+
+
+def mark_sent(st: dict, always: bool = True) -> None:
+    """A card whose documents went out moves to submitted with today's date, as the documents' lock and a sent copy kept
+    ask the board. A copy kept later (always False) moves only a card still being prepared: a later stage stays."""
+    if always or st.get("stage") == "preparing":  # sent: on the board it moves on
+        st["stage"] = "submitted"  # on the board
+        st.setdefault("dates", {})["submitted"] = today()  # the day it was submitted
 
 
 def stage_days(job: dict) -> dict:

@@ -9,6 +9,7 @@ import shutil  # copies and tool lookup
 import tempfile  # temporary folders
 import time  # the folder of a language's sent copies
 
+from .. import applications  # noqa: E402  the board's card, moved when the documents go out
 from .delivery import desktop_dir  # noqa: E402
 from ..profile import clean_name  # noqa: E402  the person's name as a file carries it (the profile's)
 from ...core.stamps import file_hash  # noqa: E402
@@ -16,7 +17,7 @@ from ...core.workspace import read_json, sha256, today, write_json  # noqa: E402
 from .editions import OWN_KINDS  # noqa: E402  what a file of an edition may stand for, and its types
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
-SENT_FILE = re.compile(r"^(resume|deck|cover)\.(pdf|docx|pptx)$")  # the copies a lock keeps (app.sent_file, Workspace.freeze)
+SENT_FILE = re.compile(r"^(resume|deck|cover)\.(pdf|docx|pptx)$")  # the copies a lock keeps (keep_sent_file, Workspace.freeze)
 
 
 def sent_file(ws, jid: str, name: str) -> Path | None:
@@ -51,9 +52,7 @@ def keep_sent_file(api, jid: str, lang: str, kind: str, name: str, data: bytes) 
         with api.ws.change({"code": "undo_lock"}, api.ws.job_files(jid)):  # undo unlocks; the copies stay
             st = api.ws.job(jid)  # read again inside the step
             st["locked"] = {"at": (rec or {}).get("at") or today(), "folder": folder, "files": files, "lang": lang, "brought": True, "name": name[:120]}
-            if st.get("stage") == "preparing":  # sent: on the board it moves on (a later stage stays)
-                st["stage"] = "submitted"
-                st.setdefault("dates", {})["submitted"] = today()
+            applications.mark_sent(st, always=False)  # sent: on the board it moves on (a later stage stays), by the board's rule
             api.ws.save_job(st)  # the board moves with it
     return {"kind": kind, "lang": lang, "file": target.name, "folder": folder}
 
@@ -64,7 +63,7 @@ class Exports:
 
     def export(self, job_id: str, lang: str, refused: list | None = None) -> list[str]:
         """Copy the edition's PDFs to the Desktop under readable names (and its Word and text files, or its deck as a
-        PowerPoint file, when the settings ask for them: apps/api/delivery.py makes and checks those). Only what passed its
+        PowerPoint file, when the settings ask for them: delivery.py makes and checks those). Only what passed its
         checks goes, byte for byte as checked, and each PDF copy is read back: its pages, its title and its author. Raises
         ValueError with the reason when nothing may go. Returns the names on the Desktop; a Word or PowerPoint file that
         failed its own check stays home and is added to `refused` ({file, why}). The general edition's deck that the
@@ -256,8 +255,7 @@ class Exports:
         with self.ws.change({"code": "undo_lock"}, self.ws.job_files(job_id)):  # undo unlocks; the frozen copies stay
             st = self.ws.job(job_id)  # the job
             st["locked"] = rec  # submitted: the panel stops rebuilding it
-            st["stage"] = "submitted"  # on the board
-            st.setdefault("dates", {})["submitted"] = today()  # the day it was submitted
+            applications.mark_sent(st)  # on the board, with the day it was submitted (the board's rule)
             self.ws.save_job(st)  # the board moves with it
         try:  # these pages are what went out (task_compare.py)
             self.keep_baseline(job_id, lang, "submitted")

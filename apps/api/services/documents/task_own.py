@@ -11,7 +11,7 @@ from ...core.stamps import _cached, file_hash  # noqa: E402  a small file read a
 from ...core.workspace import Workspace, read_json, sha256, write_json  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
-# The layout choices an application's own edition may carry (app.own_edition, resume_form.js reads them under these names);
+# The layout choices an application's own edition may carry (editions.own_edition, resume_form.js reads them under these names);
 # blind: the edition is made as a blind edition (Tasks.blind_choice), so one brought in blind stays blind;
 # competencyWeak, competencyDrop: the competencies it sends to the back or leaves out, which a job drafted from the profile takes from
 # its posting analysis (tasks.edition_cfg reads no plan.json for an own edition, so without them it printed the profile's order only)
@@ -28,7 +28,7 @@ class OwnEdition:
         self._own_facts: dict[str, Facts] = {}  # each job's own edition, read once (own_dir)
 
     def own_dir(self, job_id: str | None) -> Path | None:
-        """The folder of a job's own edition (a resume the person already wrote for it, brought in whole: app.own_edition),
+        """The folder of a job's own edition (a resume the person already wrote for it, brought in whole: editions.own_edition),
         or None when the job is drafted from the profile."""
         if not job_id or job_id == "-general":  # no job, or the general edition (the profile itself)
             return None
@@ -36,7 +36,7 @@ class OwnEdition:
         return d if (d / "profile" / "profile.json").is_file() else None
 
     def own_meta(self, job_id: str | None) -> dict:
-        """What a job's own edition says of itself (own/own.json, written by app.own_edition and editions.copy): its languages,
+        """What a job's own edition says of itself (own/own.json, written by editions.own_edition and editions.copy): its languages,
         the name it came in as, the day, and the edition it was started from. {} when the job has none. The state asks this
         for every job at every poll: the file is read again only when it changed."""
         d = self.own_dir(job_id)  # the edition, if any
@@ -50,7 +50,7 @@ class OwnEdition:
         return list(self.own_meta(job_id).get("langs") or [])  # [] when the job has no own edition
 
     def own_files(self, job_id: str | None) -> list:
-        """The documents the person brought in as files for this edition (app.own_file), as "<kind>_<lang>" (resume_ko,
+        """The documents the person brought in as files for this edition (editions.keep_own_file), as "<kind>_<lang>" (resume_ko,
         cover_en): each stands for what Offerowl would typeset in that language."""
         if not job_id or job_id == "-general":  # the general edition keeps its files in the profile
             return []
@@ -73,7 +73,7 @@ class OwnEdition:
                 "edited": count("edits.json"), "locked": count("locks.json"), "files": files}  # the facts rewritten, the sentences locked
 
     def own_form(self, job_id: str | None, lang: str) -> dict:
-        """The layout choices a job's own edition was made with, in this language (own/form.json, app.own_edition)."""
+        """The layout choices a job's own edition was made with, in this language (own/form.json, editions.own_edition)."""
         d = self.own_dir(job_id)  # the edition, if any
         form = (read_json(d / "form.json", {}) or {}).get(lang) if d else None  # its choices for this language
         return {k: v for k, v in (form or {}).items() if k in OWN_FORM_KEYS}  # only what the form reads
@@ -87,7 +87,7 @@ class OwnEdition:
         return own / "profile" / "profile.json" if lang in self.own_langs(job_id) else "own_lang"
 
     def own_file(self, job_id: str | None, kind: str, lang: str) -> Path | None:
-        """The document the person made for this edition (app.own_file): resume, cover or deck, in this language, or None."""
+        """The document the person made for this edition (editions.keep_own_file): resume, cover or deck, in this language, or None."""
         if not job_id:  # the general edition keeps its files in the profile (deck.pdf)
             return None
         d = self.ws.job_dir(job_id) / "own" / "files"  # where they are kept

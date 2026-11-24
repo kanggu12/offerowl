@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""An application's own edition started from another edition's words (apps/api/editions.py): the list of editions to start
+"""An application's own edition started from another edition's words (apps/api/services/documents/editions.py): the list of editions to start
 from, the copy as one undo step that a build prints at once, each refusal, and the command-line twin `offerowl edition`.
 Also the two undo rules the rewriting depends on: an edit of an own edition's words is a step of the workspace's one history
 (the panel's undo took back the change before it), and bringing an edition in is one step that keeps the files brought in.

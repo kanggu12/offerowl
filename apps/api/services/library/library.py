@@ -20,7 +20,6 @@ from .. import applications, documents, interview, profile  # a job's posting, a
 from ..applications import FILE_TYPES, ODD_CHARS, RESERVED_NAMES, TEXT_KINDS, decodes  # a file's type and the names every system takes
 
 GROUPS = ("source", "input", "made", "sent", "kit")                                 # brought in for the profile, brought in for an application, made, sent, the interview kit
-BUILT = ("resume.pdf", "deck.pdf", "cover.pdf")                                     # an edition's printed files
 
 
 def q(jid: str) -> str:
@@ -73,9 +72,9 @@ def listing(api) -> dict:
 
     def built(owner: dict, oid: str, builds: dict) -> None:                          # an edition's printed files, per language
         for lang, b in sorted((builds or {}).items()):
-            for name in BUILT:
-                f = t.build_dir(oid, lang) / name                                   # jobs/<id>/resume/<lang>/<name>
-                if not f.is_file():                                                 # this edition has no such file
+            for name in documents.PRINTED:                                          # the documents' printed files
+                f = documents.printed_file(t, oid, lang, name)                      # jobs/<id>/resume/<lang>/<name>, as the documents keep it
+                if f is None:                                                       # this edition has no such file
                     continue
                 count = b.get("pages") if name == "resume.pdf" else b.get("slides") if name == "deck.pdf" else None   # how long it is
                 rows.append({"group": "made", "id": f"made:{oid}:{lang}:{name}", "name": name, "kind": "pdf", "lang": lang, "size": f.stat().st_size,
@@ -145,11 +144,11 @@ def file_of(api, row_id: str) -> tuple[Path, str] | None:
         return profile.source_file(ws, rest)
     if kind == "made":                                                              # an edition's printed file
         oid, lang, name = rest.rsplit(":", 2) if rest.count(":") >= 2 else ("", "", "")
-        if name not in BUILT or lang not in ("ko", "en"):
+        if name not in documents.PRINTED or lang not in ("ko", "en"):
             return None
         api.need_job({"job": oid})                                                  # it exists
-        f = t.build_dir(oid, lang) / name
-        return (f, f"{oid}-{lang}-{name}") if f.is_file() else None
+        f = documents.printed_file(t, oid, lang, name)                              # as the documents keep it
+        return (f, f"{oid}-{lang}-{name}") if f else None
     if kind in ("sent", "kit", "kitout"):                                           # a copy that went out, a kit's note, what the kit's maker wrote
         jid, _, name = rest.rpartition(":")
         api.need_job({"job": jid})

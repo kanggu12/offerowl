@@ -161,7 +161,8 @@ class Kits:
             kit["names"] = "interview/names.txt"  # named in the kit
         else:  # no English names known
             kit.pop("names", None)  # a name of an older run must not stay
-        pages = self._deck_text(self.build_dir(job_id, lang) / "deck.pdf")  # the deck's pages, once its PDF is made
+        deck = documents.printed_file(self, job_id, lang, "deck.pdf")  # the edition's deck, once its PDF is made (the documents')
+        pages = self._deck_text(deck) if deck else ""  # its pages; none before the deck is made
         if pages:  # the map asks about each page, as the interviewer would
             (iv / "portfolio.txt").write_text(pages, encoding="utf-8")  # pages split by form feeds, as the map reads them
             kit["portfolio"] = "interview/portfolio.txt"  # named in the kit

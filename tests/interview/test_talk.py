@@ -1,5 +1,5 @@
 """The talk (src/interview/talk.py): the brief's kinds and minutes, the plan's slides and times, the pace check, and the whole run
-on the fictional example, with no agent and with the stand-in agent (apps/api/standin.py). The runs draw and print the deck with
+on the fictional example, with no agent and with the stand-in agent (apps/api/services/agent/standin.py). The runs draw and print the deck with
 the PC's browser, so they are skipped where Node.js or a browser is missing."""
 import json  # the talk's record
 import os  # the renderer and the stand-in's address

@@ -795,7 +795,7 @@ def smoke() -> int:  # the --smoke role, started by check() with the server's en
 
 
 def mcp_check(port: int) -> tuple[list[str], int]:  # run by check() against its own server
-    """The agent's tools, started the way the command bar starts them (apps/api/ask.py mcp_server: this program as the
+    """The agent's tools, started the way the command bar starts them (apps/api/services/agent/ask.py mcp_server: this program as the
     interpreter of apps/mcp/__main__.py, with the requests on its stdin) and the way an agent of the person's own starts
     them (`<this program> mcp`, docs/MCP.md): each must answer initialize and list its tools.
     (the problems found, [] when there are none; the number of tools it listed)."""

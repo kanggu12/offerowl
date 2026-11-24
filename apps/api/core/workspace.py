@@ -4,9 +4,9 @@ The layout is described in docs/ARCHITECTURE.md ("Your workspace"):
 
     profile/      profile.json (built from the confirmed facts), base.json (an imported profile), details.json
     sources/      the material added, materials.json, candidates.json, review.json, edits.json
-    jobs/<job>/   posting.md, plan.json, status.json, resume/, cover/, interview/, submitted/, materials/ (materials.py)
+    jobs/<job>/   posting.md, plan.json, status.json, resume/, cover/, interview/, submitted/, materials/ (services/applications/materials.py)
     .history/     undo snapshots, newest last
-    .gone/        a job's folder on its way out after "Delete for good" (removed.py); swept, never in a backup
+    .gone/        a job's folder on its way out after "Delete for good" (services/library/removed.py); swept, never in a backup
 
 Every change goes through Workspace.change(), which keeps the files it touches as they were, so one undo puts them
 back. Nothing here talks to the agent or renders anything.
@@ -442,7 +442,7 @@ class Workspace:
 
     def snapshots(self, rel: str):
         """Each undo step's copy of one file, newest first, as data (JSON files only): what a thing taken off before it was
-        kept aside can still be brought back from (removed.py)."""
+        kept aside can still be brought back from (services/library/removed.py)."""
         for f in reversed(self._history()):  # newest first
             text = (read_json(f, {}).get("files") or {}).get(rel)  # the file as it was before that step
             if text:  # the step holds it

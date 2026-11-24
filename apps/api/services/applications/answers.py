@@ -161,7 +161,7 @@ def problems(q: dict, answer: str, cites: list[str], facts: dict, style: dict, p
         out.append(f"too_short:{n}/{q['limit']}")
     evidence = "\n".join(facts[c] for c in cites if c in facts) or "\n".join(facts.values())  # what it may say
     # a number, name or tool the facts do not hold; in an English answer every word is Latin, so its words are not each held
-    # against the facts (as for a translated sentence, apps/api/evidence.py): its numbers and organisations still are
+    # against the facts (as for a translated sentence, apps/api/services/profile/evidence.py): its numbers and organisations still are
     names = "\n".join(x for x in (q.get("text"), posting) if x)  # the question's and the posting's names: about the company, not the person
     out += [f"unsupported:{x}" for x in F.unsupported(answer, evidence, check_latin=lang_of(q["text"]) == "ko", names=names)]
     out += [f"style:{x}" for x in draft.style_issues(answer, style)]  # banned characters and patterns
@@ -298,7 +298,7 @@ def clean_questions(rows, old: list[dict]) -> list[dict]:
 
 def questions_of(api, jid: str) -> list[dict]:
     """A job's application questions as the page shows them: each with its answer's length as the form counts it, and
-    the facts the answer rests on (apps/api/answers.py)."""
+    the facts the answer rests on (answers.py)."""
     qs = read_json(api.ws.job_dir(jid) / "questions.json", {}).get("questions") or []  # as kept
     heads = {c["cid"]: " · ".join(x for x in (c.get("org"), c.get("title")) if x) for c in api.facts.candidates()} if any(q.get("cites") for q in qs) else {}  # each fact's name
     return [{**q, "issues": with_placeholders(q), "count": count(q.get("answer", ""), q.get("unit", "chars")),  # a slot left to fill is said even under an answer checked before

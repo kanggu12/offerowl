@@ -35,7 +35,7 @@ import urllib.parse  # job ids in paths
 import urllib.request  # the API
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
-sys.path.insert(0, str(ROOT))  # apps.api.standin is imported from here
+sys.path.insert(0, str(ROOT))  # apps.api.services.agent.standin is imported from here
 RESULTS: list = []  # (name, ok, detail) of every check
 
 

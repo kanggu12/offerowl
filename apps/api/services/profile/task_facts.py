@@ -174,7 +174,7 @@ class FactTasks:
         return self.ws.path("blind.json")  # beside the profile and the jobs, never in the repository
 
     def blind_file(self) -> Path | None:
-        """The person's own mask table (the workspace's blind.json, app.set_blind), or None: then src/blind.json, which covers
+        """The person's own mask table (the workspace's blind.json, masks.set_blind), or None: then src/blind.json, which covers
         nothing."""
         f = self.blind_path()  # beside the profile and the jobs, never in the repository
         return f if f.is_file() else None

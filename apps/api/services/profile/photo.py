@@ -28,7 +28,7 @@ from ...core.workspace import gone, retried  # a file deleted or refused, and mo
 JPEG_KEEP = {0xE0, 0xE2, 0xEE}  # APP0 (JFIF), APP2 (the colour profile), APP14 (Adobe's colour transform): what the picture needs
 JPEG_DROP = set(range(0xE1, 0xF0)) - JPEG_KEEP | {0xFE}  # every other APPn (EXIF, XMP, IPTC, makers' blocks) and comments
 PNG_DROP = {b"tEXt", b"iTXt", b"zTXt", b"tIME"}  # text (author, software, places) and the time it was saved
-PHOTO = re.compile(r"removed-photo-(\d{8}-\d{6}(?:-\d{1,3})?)\.(jpg|png)")  # a removed photo's file, as app.remove_photo names it
+PHOTO = re.compile(r"removed-photo-(\d{8}-\d{6}(?:-\d{1,3})?)\.(jpg|png)")  # a removed photo's file, as remove_photo names it
 
 
 def orientation(tiff: bytes) -> int:
@@ -209,7 +209,7 @@ def set_photo(api, data: bytes) -> str | None:
 
 def remove_photo(api, keep: bool = False) -> str | None:
     """The resume's photo taken away. With keep (the person removed it) it waits in the Trash under a name of its own,
-    profile/removed-photo-<day>-<time>.<kind>, until it is put back or deleted for good (removed.py): a second photo
+    profile/removed-photo-<day>-<time>.<kind>, until it is put back or deleted for good (the Library's removed.py): a second photo
     removed later never takes its place. A new photo that replaces it keeps nothing. Returns the Trash's id of the photo
     kept aside ("photo:<day>-<time>"), or None. A new photo that replaces it keeps it too (set_photo)."""
     with api.ws.lock:  # one writer: a put-back or a deletion never meets this half way
@@ -238,7 +238,7 @@ def photo_state(api) -> dict | None:
 
 
 def kept_photos(ws) -> list[tuple[str, Path]]:
-    """The photos the person removed, kept aside by app.remove_photo, newest first: (id in the Trash, file)."""
+    """The photos the person removed, kept aside by remove_photo, newest first: (id in the Trash, file)."""
     found = []  # (stamp, file)
     folder = ws.path("profile")  # where they wait
     for f in folder.iterdir() if folder.is_dir() else []:

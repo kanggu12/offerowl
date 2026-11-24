@@ -10,7 +10,7 @@ edition in the other language, its own deck, and the pages of the copy that last
     and the fonts, and the words the style pack's parity.terms hold to one for one thing.
   - The pages of the copy that last went out (export, lock) are kept small (src/baseline.py), with the profile they were
     typeset from, and every later build says which pages changed since, with a picture of the changed bands; POST
-    /api/v1/jobs/baseline keeps a build as the new one. The depth review reads the kept profile (apps/api/depth.py).
+    /api/v1/jobs/baseline keeps a build as the new one. The depth review reads the kept profile (depth.py).
 """
 from __future__ import annotations
 
@@ -291,7 +291,7 @@ class Comparisons:
             import json  # the record as an argument
             got = self._baseline_run("keep", previews, kept, ["--record", json.dumps(record, ensure_ascii=False), "--only", ",".join(sorted(only))])
         if got is not None and (out_dir / "profile.json").is_file():  # the words these pages were typeset from, kept with them: the depth review holds
-            shutil.copyfile(out_dir / "profile.json", kept / "profile.json")  # a later edition to what went out (apps/api/depth.py went_out)
+            shutil.copyfile(out_dir / "profile.json", kept / "profile.json")  # a later edition to what went out (depth.py went_out)
         if got is not None:  # the edition shows no changes until a build differs from it
             (previews / CHANGES).unlink(missing_ok=True)
             with _record_lock:

@@ -114,7 +114,7 @@ class Api:
         turned_on = req.get("desk_portfolio") is True and s.get("desk_portfolio") is not True  # the portfolio kept on the Desktop, just asked for
         if isinstance(req.get("desk_portfolio"), bool):  # the general edition's portfolio kept on the Desktop after every build that passes
             s["desk_portfolio"] = req["desk_portfolio"]
-        size = s.get("deck_max_mb")  # the size that portfolio was held to (apps/api/delivery.py), to see a change
+        size = s.get("deck_max_mb")  # the size that portfolio was held to (apps/api/services/documents/delivery.py), to see a change
         if "deck_max_mb" in req and req["deck_max_mb"] is None:  # cleared: the deck goes as it was made
             s.pop("deck_max_mb", None)
         elif isinstance(req.get("deck_max_mb"), (int, float)) and not isinstance(req["deck_max_mb"], bool) and 0 < req["deck_max_mb"] <= 1000:  # a size in MB a file can be held to
@@ -154,7 +154,7 @@ class Api:
 
     def need_job(self, req: dict) -> str:
         """The job a request names, checked. A job or an edition in the Trash is refused like one that is not there: nothing
-        is made, changed or started for it until it is put back (removed.py), so no task writes into a folder on its way out."""
+        is made, changed or started for it until it is put back (the Library's Trash), so no task writes into a folder on its way out."""
         jid = str(req.get("job") or "")  # which job
         if jid == GENERAL:  # the edition with no job: a folder with no card on the board
             return jid

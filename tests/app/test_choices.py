@@ -147,7 +147,7 @@ class StateOrderTests(Base):
             if (a.tasks.state().get("ingest") or {}).get("state") not in (None, "running"):
                 break
             time.sleep(0.05)
-        profile.keep_all(a, )  # its facts kept
+        profile.keep_all(a)  # its facts kept
         jid = applications.add_job(a, {"company": "감마", "posting": (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")})
         key = f"analyze:{jid}"  # the analysis' task
         self.assertTrue(a.tasks.analyze(jid, agent=False))  # first by words, as adding a job does
@@ -581,7 +581,7 @@ class OwnEditionTests(Base):
 
     def test_a_job_prints_the_resume_brought_in_for_it(self):
         import json  # the edition, as a file would give it
-        from apps.api.services.documents import documents  # the canvas's model
+        from apps.api.services.documents import documents as canvas  # the canvas's model
         from apps.api.routes import Router  # the table the page and the tools call
         a = self.make()  # the PC
         profile.add_example(a, "ko")  # the fictional person, as the profile
@@ -592,15 +592,15 @@ class OwnEditionTests(Base):
         status, body, _ = Router(a).handle("POST", "/api/v1/jobs/own", None, {"job": jid, "profile": own, "langs": ["ko"], "name": "감마판"})
         self.assertEqual(200, status, body)  # brought in
         words = lambda m: " ".join(s["text"] for s in m["sentences"].values())  # every sentence of a model
-        mine, general = documents.resume(a.tasks, "ko", "navy", jid), documents.resume(a.tasks, "ko", "navy", None)
+        mine, general = canvas.resume(a.tasks, "ko", "navy", jid), canvas.resume(a.tasks, "ko", "navy", None)
         self.assertIn("감마의 배포 플랫폼에 맞춘 머리 문장", words(mine))  # the job's own headline
         self.assertIn("감마 지원판에만 있는 문장이다", words(mine))  # and its own item
         self.assertNotIn("감마 지원판에만 있는 문장이다", words(general))  # the general edition is the profile's
         self.assertNotIn("감마의 배포 플랫폼에 맞춘 머리 문장", words(general))
         self.assertIn("결제 백엔드와 사내 배포 플랫폼을 설계하고 운영", words(general))  # the profile's own headline: the general edition is not empty
         self.assertEqual(0, mine["counts"].get("unsupported", 0))  # the person's own words are their own evidence: nothing blocks the export
-        self.assertEqual(["ko"], next(j for j in applications.jobs_view(a, ) if j["id"] == jid)["own"])  # the page knows
-        self.assertEqual(["needs_translation"], documents.resume(a.tasks, "en", "navy", jid)["missing"])  # no English brought in
+        self.assertEqual(["ko"], next(j for j in applications.jobs_view(a) if j["id"] == jid)["own"])  # the page knows
+        self.assertEqual(["needs_translation"], canvas.resume(a.tasks, "en", "navy", jid)["missing"])  # no English brought in
         self.assertEqual(a.facts.details().get("email"), a.tasks.facts_for(jid).details().get("email"))  # the person is the same
         self.assertEqual(a.facts.details()["_src"]["email"], a.tasks.facts_for(jid).details()["_src"]["email"])  # and where it came from
 
@@ -696,7 +696,7 @@ class NamedEditionTests(Base):
         self.assertEqual(200, status, body)  # made
         eid = body["job"]  # its id
         self.assertTrue(eid.startswith("-"))  # apart from any company's folder
-        self.assertEqual([], applications.jobs_view(a, ))  # not on the board
+        self.assertEqual([], applications.jobs_view(a))  # not on the board
         st = a.state()  # what the page draws
         self.assertEqual(["헤드헌터용 플랫폼 엔지니어"], [e["name"] for e in st["editions"]])  # in its own list
         self.assertEqual(200, r.handle("POST", "/api/v1/jobs/select", None, {"job": eid})[0])  # picked in Documents
@@ -806,7 +806,7 @@ class SameProfileTests(Base):
         profile.add_example(a, "ko")  # the fictional person
         src = a.ws.path("profile", "profile.json")  # the profile
         if not src.is_file():  # written when the facts are kept
-            profile.keep_all(a, )
+            profile.keep_all(a)
         self.settle()  # the example's own writes are over before the test writes the file (a late one made the content differ)
         data = json.loads(src.read_text(encoding="utf-8"))  # its content
         a.tasks.profile_lang = lambda: "ko"  # a Korean profile, whatever the example's share of Hangul

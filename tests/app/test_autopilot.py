@@ -1,4 +1,4 @@
-"""One run from files or folders to finished documents (apps/api/autopilot.py), with the stand-in as the agent and the
+"""One run from files or folders to finished documents (apps/api/services/agent/autopilot.py), with the stand-in as the agent and the
 typesetting replaced by a quick stand-in, so the order of the steps and what each one leaves are what is tested."""
 import base64  # the test's small pictures
 import json  # the stand-in's PDFs
@@ -732,14 +732,14 @@ class Deliver(unittest.TestCase):
                  + segment(0xE1, b"http://ns.adobe.com/xap/1.0/\x00<x:xmpmeta>GPSLatitude 37.5665</x:xmpmeta>")  # where
                  + segment(0xED, b"Photoshop 3.0\x00 by-line") + segment(0xFE, b"taken at home"))  # an editor's block, a comment
         profile.set_photo(self.c.api, head + phone + rest)
-        kept = profile.photo_file(self.c.api, ).read_bytes()
+        kept = profile.photo_file(self.c.api).read_bytes()
         for word in (b"PhoneCo", b"GPSLatitude", b"Photoshop", b"taken at home"):
             self.assertNotIn(word, kept)
         self.assertTrue(kept.startswith(head) and kept.endswith(rest))  # the picture itself, byte for byte
         self.assertEqual(6, photo.orientation(kept[kept.index(b"Exif\x00\x00") + 6:]))  # still turned, so it prints upright
         upright = PNG[:33] + png_chunk(b"tEXt", b"Author\x00Gildong") + png_chunk(b"tIME", b"\x07\xea\x0b\x06\x0c\x00\x00") + png_chunk(b"eXIf", camera_tiff(1)) + PNG[33:]
         profile.set_photo(self.c.api, upright)
-        self.assertEqual(PNG, profile.photo_file(self.c.api, ).read_bytes())  # the PNG as drawn, with nothing of the rest
+        self.assertEqual(PNG, profile.photo_file(self.c.api).read_bytes())  # the PNG as drawn, with nothing of the rest
 
 
 class Questions(unittest.TestCase):
@@ -1027,7 +1027,7 @@ class WindowsOcr(unittest.TestCase):
 
 
 class WslDesktop(unittest.TestCase):
-    """Under WSL the PDFs go to the Windows Desktop the person sees, and "Open" asks Windows' Explorer (apps/api/delivery.py)."""
+    """Under WSL the PDFs go to the Windows Desktop the person sees, and "Open" asks Windows' Explorer (apps/api/services/documents/delivery.py)."""
 
     def setUp(self):
         from apps.api.services.documents import delivery  # the functions under test, where they live

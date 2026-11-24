@@ -21,7 +21,7 @@ import time  # the clock of each step
 from collections import Counter  # the address a person's files write most
 from pathlib import Path  # paths
 
-from .. import applications, profile  # a job added, the facts kept and the details filled in, as the panel's keys do
+from .. import applications, documents, profile  # a job added, a build's record, the facts kept and the details filled in, as the panel's keys do
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 GENERAL_EDITION = "-general"  # the edition with no job (the documents' drafts.GENERAL has the same name)
@@ -159,15 +159,6 @@ def estimate(n_files: int, with_job: bool, agent: bool = True) -> dict:
     return {"calls": calls, "minutes": max(5, round(calls * 0.45))}  # about half a minute a call, seen on real runs
 
 
-def read_json_file(path: Path) -> dict:
-    """A JSON object from a file, or {} when it is missing or not an object (the result's sentence is never worth a failed run)."""
-    try:
-        got = json.loads(Path(path).read_text(encoding="utf-8"))  # as written
-    except (OSError, ValueError):  # missing, or cut short
-        return {}
-    return got if isinstance(got, dict) else {}
-
-
 RUNS_KEPT = 12  # finished runs the page lists, newest first
 
 
@@ -233,7 +224,6 @@ def start(api, req: dict) -> dict:
     """Start one run from the person's files to finished documents (POST /api/v1/autopilot, task "autopilot"): the files
     the page uploaded and those under the paths pasted, a posting, or one edition made again. A run asked for while one runs
     waits for it, merged with anything already waiting (merge_requests)."""
-    from ..documents import THEMES  # the colours a canvas offers (the documents')
     mids = [str(x) for x in req.get("ids") or [] if any(m["id"] == str(x) for m in api.ws.materials())]  # files the page uploaded
     paths = [str(x) for x in req.get("paths") or [] if str(x).strip()][:50]  # paths the person pasted
     posting, url = str(req.get("posting") or "")[:20000], str(req.get("url") or "")[:2000]  # the posting, if any
@@ -242,7 +232,7 @@ def start(api, req: dict) -> dict:
     job = api.need_job({"job": req["job"]}) if req.get("job") else ""  # a job already added: its documents from the facts kept
     if job and not api.facts.profile().get("roles"):  # nothing to tailor yet
         raise ValueError("no_files")
-    theme = req.get("theme") if req.get("theme") in THEMES else "navy"  # the colour the person picked on the canvas
+    theme = req.get("theme") if req.get("theme") in documents.THEMES else "navy"  # the colour the person picked on the canvas
     pages = max(1, min(7, int(req.get("max_pages") or 3))) if str(req.get("max_pages") or "3").isdigit() else 3  # the page limit, 1 to 7 as /jobs/build takes it (routes.pages_of) and the panel offers
     if not again and not job and not mids and not paths and not (with_job and api.facts.profile().get("roles")):  # nothing to read, and no career kept to tailor
         raise ValueError("no_files")
@@ -491,7 +481,7 @@ class Run:
                 self.problems.append({"step": "typeset", "why": type(exc).__name__, "lang": lang})
         if with_cover:  # a posting's run writes its letter with the build: one that did not come out is said on the result, not left for the person to find missing
             for lang in made:  # each edition made
-                letter = (read_json_file(self.t.build_dir(jid, lang) / "build.json").get("cover")) or None  # the build's record of its letter (None: no letter step on this PC)
+                letter = documents.build_record(self.t, jid, lang).get("cover") or None  # the build's record of its letter (None: no letter step on this PC)
                 if letter and letter.get("state") not in ("done", "drafted"):  # written and typeset, or written with no typesetting here: anything else was not written
                     self.problems.append({"step": "cover", "why": letter.get("error") or letter.get("state") or "failed", "lang": lang})
         self.step("typeset", "done" if made else "failed", ", ".join(made) if made else next((p["why"] for p in self.problems if p["step"] == "typeset"), ""))

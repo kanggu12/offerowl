@@ -163,7 +163,7 @@ class RealRenderTests(unittest.TestCase):
                 if a.tasks.state().get("ingest", {}).get("state") != "running":
                     break
                 time.sleep(0.05)
-            profile.keep_all(a, )
+            profile.keep_all(a)
             profile.set_blind(a, {"table": {"mask": ["알파페이", "베타커머스", r"gildong@example\.com", "010-0000-0000", r"github\.com/example-gildong"],
                                    "mask_whole": [r"gildong@example\.com", "010-0000-0000", r"github\.com/example-gildong"]}})
             a.tasks._build("-general", "ko", "navy", 3, False, False, True)  # a blind edition

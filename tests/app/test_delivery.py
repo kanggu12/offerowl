@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What the export writes besides the checked PDFs (apps/api/delivery.py): the resume's and the cover letter's Word files made
+"""What the export writes besides the checked PDFs (apps/api/services/documents/delivery.py): the resume's and the cover letter's Word files made
 ready for Word, the deck as a PowerPoint file beside its PDF, each kept home with its reason when Word or PowerPoint lays
 it out otherwise; a submitted edition's frozen files as they were; and the general edition's portfolio kept on the
 Desktop, which replaces only the copy it wrote itself. The fictional example person, small files made here, Word and

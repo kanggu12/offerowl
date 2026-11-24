@@ -64,7 +64,7 @@ class Person(Base):
             if a.tasks.state().get("ingest", {}).get("state") != "running":
                 break
             time.sleep(0.05)
-        profile.keep_all(a, )  # every fact kept: a resume can be made
+        profile.keep_all(a)  # every fact kept: a resume can be made
         desk = self.tmp / "Desktop"  # where the export writes
         p = mock.patch.dict(os.environ, {"OFFEROWL_DESKTOP": str(desk)})
         p.start()
@@ -103,7 +103,7 @@ class TableTests(Person):
         self.assertEqual(400, r.handle("POST", "/api/v1/blind", None, {})[0])  # a request that names no table changes nothing
         self.assertEqual(200, r.handle("POST", "/api/v1/blind", None, {"table": None})[0])  # taken away
         self.assertFalse(a.ws.path("blind.json").exists())  # the shipped table applies again
-        self.assertEqual({"own": False, "counts": {"mask": 0, "mask_whole": 0, "leak": 0}, "stamp": ""}, profile.blind_view(a, ))
+        self.assertEqual({"own": False, "counts": {"mask": 0, "mask_whole": 0, "leak": 0}, "stamp": ""}, profile.blind_view(a))
         a.ws.undo()  # undo brings it back
         self.assertEqual(TABLE, read_json(a.ws.path("blind.json"), {}))
 

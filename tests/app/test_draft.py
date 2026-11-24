@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The resume drafted in the panel: written from the evidence, shown with what each sentence cites, edited, locked, written
-again, used for one job or for all, and typeset. The agent is the stand-in of apps/api/standin.py."""
+again, used for one job or for all, and typeset. The agent is the stand-in of apps/api/services/agent/standin.py."""
 import hashlib  # the stamp of a translated profile
 import json  # the stored files
 import os  # the stand-in's switch
@@ -116,7 +116,7 @@ class EditionItems(unittest.TestCase):
 
 
 class SlideParts(unittest.TestCase):
-    """A drafted project's slide (apps/api/drafts.py slide_parts) has words in every language its summary has."""
+    """A drafted project's slide (apps/api/services/documents/drafts.py slide_parts) has words in every language its summary has."""
 
     def test_a_language_that_does_not_split_keeps_its_summary_as_the_lede(self):
         from apps.api.services.documents.drafts import slide_parts  # the function under test

@@ -1,5 +1,5 @@
 """A file's version without reading it, and the short hashes of files that the panel's every poll asks for: worked out
-once while the file is unchanged (apps/api/tasks.py and the modules beside it name them)."""
+once while the file is unchanged (the services' modules and task parts name them)."""
 from __future__ import annotations
 
 import hashlib  # hashes

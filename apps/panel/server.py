@@ -119,7 +119,7 @@ def serve(port: int = PORT, host: str = "127.0.0.1", data: Path | None = None, w
         srv.server_close()
         raise
     real = srv.server_address[1]  # the port it got
-    api.port = real  # the command bar's agent reaches this panel through it (apps/api/ask.py)
+    api.port = real  # the command bar's agent reaches this panel through it (apps/api/services/agent/ask.py)
     Handler.bind(Router(api), real)  # the API's table, this PC's names and the page's origins
     Handler.panel = api  # every request thread shares this one API object
     srv.daemon_threads = True  # a stuck request never holds the exit

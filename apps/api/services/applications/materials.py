@@ -11,7 +11,7 @@ Kept in jobs/<job>/materials/:
                     leaves only {"id", "gone": true}, so its id is never given again
     removed.json    the ids taken off the list, and removed_at.json the day each went (for the Removed list): the two files
                     a removal changes, so undo puts an id back, and the file stays in the folder until it is deleted for
-                    good (removed.py)
+                    good (the Library's removed.py)
     .preview/<id>/  the page pictures of a PDF, a deck or a Word file, and the PDF LibreOffice made of the last two
 
 The kinds kept: PDF, PowerPoint (.pptx), Word (.docx), Markdown, HTML, text, Python, PNG and JPEG, up to 50 MB each.
@@ -230,7 +230,7 @@ def put_back(ws, jid: str, mid: str) -> dict:
 
 def purge(ws, jid: str, mid: str) -> dict:
     """Delete a material that was taken off, for good: its file, its page pictures, its record (only its id stays, so the id
-    is never given again) and its place in removed.json. The caller (removed.py) holds LOCK, so no page picture of it is
+    is never given again) and its place in removed.json. The caller (the Library's removed.py) holds LOCK, so no page picture of it is
     being drawn, and rewrites the undo steps. Returns the record it had."""
     with ws.lock:  # no other write meets this one
         rec = next((r for r in removed_records(ws, jid) if r["id"] == mid), None)  # taken off, not deleted already

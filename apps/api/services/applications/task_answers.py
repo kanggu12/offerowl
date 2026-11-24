@@ -86,7 +86,7 @@ class AnswerTasks:
         word = "지원서 문항" if ko else "Application answers"  # the file's name word
         unit = lambda q: (" 자" if ko else " characters") if q["unit"] == "chars" else " words"  # noqa: E731  how the form counts
         body = "\n\n".join(f"{i}. {q['text']}\n({A.count(q['answer'], q['unit'])} / {q['limit']}{unit(q)})\n\n{q['answer']}" for i, q in enumerate(done, 1))  # numbered, each with its length
-        # named as every file handed out is (apps/api/delivery.py): the words joined by underscores with no space, the day the
+        # named as every file handed out is (apps/api/services/documents/delivery.py): the words joined by underscores with no space, the day the
         # answers were last written at the end (홍길동_감마_지원서_문항_20261120.txt), a name a file has already gets _2, _3
         day = documents.made_day({"at": max(str(q.get("at") or "") for q in done)})  # the latest answer's day, else today
         base = documents.safe_name(who, str(st.get("company") or st.get("role") or ""), word, day)  # no character Windows refuses

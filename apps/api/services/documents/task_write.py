@@ -42,7 +42,7 @@ class Drafting:
             self._set(key, state="error", error={"code": "agent_unavailable" if got["state"] == "needs_agent" else "agent_stopped"})  # the band says which
 
     def depth(self, job_id: str, lang: str = "ko") -> bool:
-        """The depth review of an edition (task "depth:<job>", apps/api/depth.py): what each project item and deck page leaves out."""
+        """The depth review of an edition (task "depth:<job>", depth.py): what each project item and deck page leaves out."""
         return self.start(f"depth:{job_id}", self._depth_task, job_id, lang)  # one per edition at a time
 
     def _depth_task(self, job_id: str, lang: str) -> None:
@@ -128,7 +128,7 @@ class Drafting:
         return {"state": "done", **record["figures"]}  # the task's result
 
     def _write(self, job_id: str, lang: str, every: bool = False) -> dict:
-        """Write the resume from the evidence through src/write_resume.py, and keep it with the job (apps/api/drafts.py).
+        """Write the resume from the evidence through src/write_resume.py, and keep it with the job (drafts.py).
         Locked sentences keep their words. A job writes for its posting, the general edition for no job in particular.
         Returns {state, ...}: done with the counts, needs_agent, or failed."""
         from . import documents as DOC  # the sentences as they are drawn now

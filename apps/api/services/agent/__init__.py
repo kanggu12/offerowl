@@ -12,13 +12,13 @@ the CLIs' own answers: no CLI's files are ever opened).
     standin.py    the stand-in agent: an OpenAI-compatible server, or the `claude` CLI, answering with fixed rules
     task_agent.py Tasks' part: the backend a model task talks to, and the run's stop and queue
 
-Offers: AgentCard, BACKENDS and calls_summary (the card); ask_history, start_ask, clear_asks and mcp_server (the command
-bar); start_run, finished_runs and forget_runs (the autopilot); serve_standin (the stand-in); AgentTasks, the part of
+Offers: AgentCard, BACKENDS and calls_summary (the card, built by the composition root, and the day's calls);
+mcp_server (the MCP server the command bar and the desktop app hand an agent); finished_runs and forget_runs (the
+autopilot's finished runs, as the state lists them and as a job deleted for good leaves them); AgentTasks, the part of
 the tasks that adds backend() to the runner. The card counts the day's calls itself (AgentCard.calls).
 """
 from .agent import BACKENDS, AgentCard, calls_summary  # noqa: F401  the card
-from .ask import clear as clear_asks, history as ask_history, mcp_server, start as start_ask  # noqa: F401  the command bar
-from .autopilot import forget_job as forget_runs, runs as finished_runs, start as start_run  # noqa: F401  the autopilot
-from .standin import serve as serve_standin  # noqa: F401  the stand-in agent
+from .ask import mcp_server  # noqa: F401  the MCP server an agent is handed
+from .autopilot import forget_job as forget_runs, runs as finished_runs  # noqa: F401  the autopilot's finished runs
 from .task_agent import AgentTasks  # noqa: F401  the agent's part of the tasks
 from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

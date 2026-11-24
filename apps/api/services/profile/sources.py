@@ -1,7 +1,7 @@
 """The person's sources: the files brought in for the profile, as the Library opens them and as the Trash lists them, puts
-them back and deletes them for good (apps/api/removed.py asks here, never reading these files itself).
+them back and deletes them for good (apps/api/services/library/removed.py asks here, never reading these files itself).
 
-A source taken off (app.remove_material) waits with what it took along in sources/removed/<id>.json: its facts, the
+A source taken off (remove_material) waits with what it took along in sources/removed/<id>.json: its facts, the
 imported profile it was, the example's details. Putting it back brings those back in one undo step; deleting it for good
 leaves nothing of it in the profile's files nor in the undo steps' copies of them.
 """
@@ -18,7 +18,7 @@ SOURCE_ID = re.compile(r"m\d{1,9}")  # a source's id, as Workspace.add_material 
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person the first run can try
 EXAMPLE_EN = ROOT / "examples" / "sample_full_en.json"  # the same person, written in English, for someone using the panel in English
-REBUILT = ("profile/profile.json", "profile/evidence.json")  # made again from the fact files after every undo (routes.py): no step needs its copy
+REBUILT = ("profile/profile.json", "profile/evidence.json")  # made again from the fact files after every undo (apps/api/routes.py): no step needs its copy
 
 
 def materials_now(api) -> list[dict]:
@@ -54,7 +54,7 @@ def drop_example(api) -> int:
 
 def remove_material(api, mid: str) -> None:
     """Take a source and every fact read from it out of the profile. One undo brings it all back. Its file stays in
-    sources/ until it is deleted for good from the Removed list (removed.py), and what it takes along waits in
+    sources/ until it is deleted for good from the Removed list (the Library's removed.py), and what it takes along waits in
     sources/removed/<id>.json (its facts, the imported profile it was, the example's details), so the list can put it
     back after later changes too."""
     rec = next((m for m in api.ws.materials() if m.get("id") == mid), None)  # listed and not taken off already
@@ -97,7 +97,7 @@ def source_file(ws, mid: str) -> tuple[Path, str] | None:
 
 
 def stash_file(ws, mid: str) -> Path:
-    """What a source took along when it was taken off (app.remove_material): its facts, the imported profile it was, the
+    """What a source took along when it was taken off (remove_material): its facts, the imported profile it was, the
     example's details."""
     return ws.path("sources", "removed", f"{mid}.json")
 

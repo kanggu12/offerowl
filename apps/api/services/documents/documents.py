@@ -7,6 +7,7 @@ workspace's one history), so one undo takes it back.
 """
 from __future__ import annotations
 
+import json  # a build's record, read without a failure
 import logging  # the panel's log
 import os  # a preview folder's names, read once
 import re  # sentence ids
@@ -292,6 +293,25 @@ def cover(tasks, job: str, lang: str = "ko") -> dict:
     return {"kind": "cover", "state": "drafted", "lang": lang, "job": doc.get("job") or {}, "signature": text_of(doc.get("signature")),  # the letter
             "paragraphs": paras, "counts": {"unsupported": unsupported, "sentences": sum(len(p["sentences"]) for p in paras)},  # its counts
             "pdf": (tasks.build_dir(job, lang) / "cover.pdf").is_file()}  # typeset too
+
+
+PRINTED = ("resume.pdf", "deck.pdf", "cover.pdf")  # an edition's printed files, as the Library lists them and the kit reads the deck
+
+
+def printed_file(tasks, job: str, lang: str, name: str) -> Path | None:
+    """One of an edition's printed files (PRINTED) as its last build left it, or None when the edition has no such file."""
+    f = tasks.build_dir(job, lang) / name  # jobs/<job>/resume/<lang>/<name>
+    return f if name in PRINTED and f.is_file() else None  # only the printed ones, and only once made
+
+
+def build_record(tasks, job: str, lang: str) -> dict:
+    """An edition's record as its last build kept it (build.json), or {} when it is missing or not an object: a reader that
+    only reports on a build (the autopilot's result) never fails for it."""
+    try:
+        got = json.loads((tasks.build_dir(job, lang) / "build.json").read_text(encoding="utf-8"))  # as written
+    except (OSError, ValueError):  # missing, or cut short
+        return {}
+    return got if isinstance(got, dict) else {}
 
 
 def editions(tasks, job: str) -> dict:
