@@ -8,6 +8,7 @@ photo and the photos removed, the English profile), sources/ (the files brought 
 dropped and edited, the locks, what a removed source took along), style/ (the person's own style packs) and blind.json
 (the person's own mask table).
 
+    routes.py      its endpoints: each path or pattern with its handler (the gateway gathers them)
     facts.py       the candidates, what the person decided about them, and the profile and evidence map built from them
     evidence.py    the resume as the canvas draws it, with the evidence of every sentence, and the sentence rules
     photo.py       the photo without what the camera wrote into it, its small copy, the photos in the Trash
@@ -28,3 +29,4 @@ from .facts import FACT_FILES, Facts, OwnFacts, clean_name, details_from, ledger
 from .photo import THUMB_MAX, clean as clean_photo, kept_photos, photo_back, purge_photo, thumbnail  # noqa: F401  the photo
 from .sources import SOURCE_ID, purge_source, removed_sources, source_back, source_file, stale_translation  # noqa: F401  the sources
 from .task_facts import FactTasks  # noqa: F401  the profile's part of the tasks
+from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

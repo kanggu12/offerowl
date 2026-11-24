@@ -7,6 +7,7 @@ came (a job's materials).
 Owns: jobs/<job>/status.json (the card, through the core's job records, with the Trash's marks on it), posting.md,
 plan.json, questions.json and materials/.
 
+    routes.py         its endpoints: each path or pattern with its handler (the gateway gathers them)
     tracker.py        the board: the days of the stages, the timeline, the reminders due, the rounds, the calendar file
     postings.py       a posting from a link, fetched once and checked, and where a job's posting is kept
     fit.py            how the profile fits a posting, line by line, by words
@@ -30,3 +31,4 @@ from .postings import posting_file  # noqa: F401  where a job's posting is kept
 from .task_analyze import Analyses, plan_of  # noqa: F401  the posting analysis
 from .task_answers import AnswerTasks  # noqa: F401  the answers task
 from .tracker import due, stage_days  # noqa: F401  the board's days and the reminders due
+from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

@@ -5,6 +5,7 @@ documents (the autopilot), and the stand-in agent the tests and the desktop app'
 Owns: ask/ (the command bar's asks and answers), out/runs.json (the finished runs) and the agent card (in memory, from
 the CLIs' own answers: no CLI's files are ever opened).
 
+    routes.py     its endpoints: each path or pattern with its handler (the gateway gathers them)
     agent.py      the agent card, and the day's calls counted from src/llm.py's call log
     ask.py        the command bar: one ask to Claude Code or Codex with Offerowl's MCP server as its tools
     autopilot.py  the run from files to documents, made of the other services' own steps
@@ -20,3 +21,4 @@ from .ask import clear as clear_asks, history as ask_history, mcp_server, start 
 from .autopilot import forget_job as forget_runs, runs as finished_runs, start as start_run  # noqa: F401  the autopilot
 from .standin import serve as serve_standin  # noqa: F401  the stand-in agent
 from .task_agent import AgentTasks  # noqa: F401  the agent's part of the tasks
+from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

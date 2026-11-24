@@ -9,6 +9,7 @@ and its baseline), cover files, own/ (an own edition), submitted/ (the copies th
 acts, live/ (the live canvas's working folder); and in the workspace deck/ (the person's own deck source) and
 out/desk_portfolio.json (the portfolio kept on the Desktop).
 
+    routes.py        its endpoints: each path or pattern with its handler (the gateway gathers them)
     documents.py     the canvas's resume and letter models, a sentence's edit and lock, the resume's text for the kit
     drafts.py        a job's drafted resume: where it is, how it lays over the facts' profile, its locks and figures
     editions.py      an own edition started from another edition's words (and `offerowl edition`)
@@ -34,3 +35,4 @@ from .task_compare import Comparisons  # noqa: F401  what an edition is held aga
 from .task_export import Exports, sent_file  # noqa: F401  the export, the lock, a copy that went out
 from .task_own import OWN_FORM_KEYS, OwnEdition  # noqa: F401  an own edition
 from .task_write import Drafting  # noqa: F401  the drafted words
+from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers
