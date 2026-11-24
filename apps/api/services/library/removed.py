@@ -27,7 +27,8 @@ import shutil  # folders deleted whole
 import time  # the name of a folder on its way out
 from pathlib import Path  # paths
 
-from ... import autopilot, materials as M, photo, sources, studio  # the owners: the finished runs, a job's materials, the photo, the sources, a kit's outputs
+from .. import agent  # the finished runs
+from ... import materials as M, photo, sources, studio  # the owners: a job's materials, the photo, the sources, a kit's outputs
 from ...core.workspace import retried  # moves waited for on Windows
 
 ASIDE_FILES = 100_000  # files counted for an aside's size: a folder larger than any workspace stops the count there
@@ -230,7 +231,7 @@ def _job(api, jid: str, plan: list, after: list) -> dict:
     ws.gone.add(jid)  # from here a late request or thread is refused, and the id is never given again in this run
     if ws.prefs().get("job") == jid:  # the job in view
         ws.set_prefs(job=None)  # the newest job is in view instead
-    autopilot.forget_job(ws, jid)  # the autopilot's finished runs that name it
+    agent.forget_runs(ws, jid)  # the autopilot's finished runs that name it
 
     def edit(step: dict) -> bool:  # one undo step without it
         mine = [rel for rel in step["files"] if rel.startswith(f"jobs/{jid}/")]  # its files

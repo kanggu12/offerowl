@@ -18,8 +18,7 @@ import time  # caches
 from pathlib import Path  # paths
 
 from . import materials  # a job's own materials, listed with the job
-from .agent import BACKENDS, AgentCard  # the agent card
-from .autopilot import runs as autopilot_runs  # the finished runs the page lists
+from .services.agent import BACKENDS, AgentCard, finished_runs  # the agent card, and the finished runs the page lists
 from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
 from .tasks import DECK_STYLES, FORMS, THEMES, Tasks, file_hash  # long tasks
 from .core.workspace import STAGES, Workspace, now_minute, read_json, retried, today, write_json, write_text  # files, undo, and moves waited for on Windows
@@ -48,16 +47,6 @@ def data_dir() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "offerowl"  # Linux: the XDG rule
 
 
-
-def merge_requests(old: tuple | None, new: tuple) -> tuple:
-    """Two requests that wait for the same run: the files of both, in order, and the newer posting and choices (the older
-    posting when the newer has none). Fields: mids, paths, posting, url, again, theme, pages, job."""
-    if not old:  # nothing waited
-        return new
-    mids = list(old[0]) + [m for m in new[0] if m not in old[0]]  # the files the page sent, both times
-    paths = list(old[1]) + [p for p in new[1] if p not in old[1]]  # the files under the paths, both times
-    posting, url = (new[2], new[3]) if (new[2].strip() or new[3].strip()) else (old[2], old[3])  # the newer posting, else the older
-    return (mids, paths, posting, url, new[4] or old[4], new[5], new[6], new[7] or old[7])  # the newer choices
 
 def is_day(text: str) -> bool:
     """A calendar day written YYYY-MM-DD, as the board's date field sends it."""
@@ -735,9 +724,9 @@ class Api:
         current = pick if pick == GENERAL or any(j["id"] == pick for j in jobs + editions) else (jobs[-1]["id"] if jobs else None)
         undo_id, undo_label = self.ws.newest()  # what the undo key takes back, and its name: a toast's Undo sends the name, so it never takes back a later change
         return {  # one answer redraws the whole page
-            "app": "offerowl", "api": API_VERSION, "version": app_version(), "settings": self.settings(), "styles": self.style_names(), "blind": self.blind_view(), "desk": self.desk_view(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.agent_calls(), "materials": self.materials_now(),
+            "app": "offerowl", "api": API_VERSION, "version": app_version(), "settings": self.settings(), "styles": self.style_names(), "blind": self.blind_view(), "desk": self.desk_view(), "photo": self.photo_state(), "agent": self.card.card(), "agent_calls": self.card.calls(), "materials": self.materials_now(),
             "facts": self.facts_summary(), "details": self.facts.details(), "draft": self.draft_view(prof), "problems": problems(prof),
-            "jobs": jobs, "job": current, "general": self.general_view(), "editions": editions, "tasks": tasks, "runs": autopilot_runs(self.ws), "onboarding": self.onboarding(),
+            "jobs": jobs, "job": current, "general": self.general_view(), "editions": editions, "tasks": tasks, "runs": finished_runs(self.ws), "onboarding": self.onboarding(),
             "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),
             "engine_needs": list(self.tasks.engine_needs),  # what the browser renderer lacks, when "engine" says so
             "renderer": self.tasks.renderer_in_use(),  # "html" (this PC's browser) or "container", for the guide's words
@@ -1043,50 +1032,6 @@ class Api:
                               "stage": "preparing", "dates": {"preparing": today()}, "next": "", "result": "",
                               **({"url": url[:2000]} if url else {})})  # where it was read from
         return jid
-
-    def agent_calls(self) -> dict:
-        """The agent card's figures (apps/api/agent.py calls_summary), read at most every few seconds."""
-        from .agent import calls_summary  # the call log's summary
-        now = time.time()  # the clock
-        if now - getattr(self, "_calls_at", 0) > 4:  # the page polls each second while a run goes
-            self._calls, self._calls_at = calls_summary(backend=(self.card.card() or {}).get("backend") or None), now  # read again: the card's agent only
-        return self._calls  # the figures
-
-    def autopilot(self, req: dict) -> dict:
-        """Start one run from the person's files to finished documents (apps/api/autopilot.py, task "autopilot")."""
-        from . import autopilot as AP  # the run
-        mids = [str(x) for x in req.get("ids") or [] if any(m["id"] == str(x) for m in self.ws.materials())]  # files the page uploaded
-        paths = [str(x) for x in req.get("paths") or [] if str(x).strip()][:50]  # paths the person pasted
-        posting, url = str(req.get("posting") or "")[:20000], str(req.get("url") or "")[:2000]  # the posting, if any
-        with_job = bool(posting.strip() or url.strip())  # a posting turns on the job's steps
-        again = self.need_job({"job": req["again"]}) if req.get("again") else ""  # one edition's PDFs once more
-        job = self.need_job({"job": req["job"]}) if req.get("job") else ""  # a job already added: its documents from the facts kept
-        if job and not self.facts.profile().get("roles"):  # nothing to tailor yet
-            raise ValueError("no_files")
-        theme = req.get("theme") if req.get("theme") in THEMES else "navy"  # the colour the person picked on the canvas
-        pages = max(1, min(7, int(req.get("max_pages") or 3))) if str(req.get("max_pages") or "3").isdigit() else 3  # the page limit, 1 to 7 as /jobs/build takes it (routes.pages_of) and the panel offers
-        if not again and not job and not mids and not paths and not (with_job and self.facts.profile().get("roles")):  # nothing to read, and no career kept to tailor
-            raise ValueError("no_files")
-        files, skipped = AP.collect(paths)  # what the paths hold (walked once: the run reads this list)
-        if paths and not files and not mids and not again and not job and not (with_job and self.facts.profile().get("roles")):
-            raise ValueError("no_files_at_paths")  # nothing readable where the person pointed: said now, not by a run that stops at once
-        if (self.card.chosen() or "none") == "none":  # no agent: only Offerowl's own profile files can be read
-            names = [Path(str(f)).name for f in files] + [m.get("name") or "" for m in self.ws.materials() if m["id"] in mids]
-            if any(not n.lower().endswith(".json") for n in names):
-                raise ValueError("needs_agent_files")  # the run would stop at reading them: said now, with the one fix
-        paths = [str(f) for f in files] or paths  # the files themselves, so the run does not walk the folders again (none found: the run says why)
-        est = AP.estimate(len(mids) + len(files), with_job, agent=(self.card.chosen() or "none") != "none")  # calls and minutes; with no agent, the typesetting's few
-        said = {"task": "autopilot", "files": len(mids) + len(files), "skipped": skipped[:20], "estimate": est}  # the answer's facts
-        req_now = (mids, paths, posting, url, again, theme, pages, job)  # this request
-        for _ in range(3):  # a run that ends between the look and the start: look again
-            with self.tasks.state_lock:  # read together with the chain's ending (autopilot.chain)
-                if (self.tasks.tasks.get("autopilot") or {}).get("state") == "running":  # a run in progress: this one follows it
-                    self.tasks.autopilot_next = merge_requests(self.tasks.autopilot_next, req_now)  # with anything already waiting
-                    return {"started": False, "queued": True, **said}
-            self.tasks.autopilot_stop.clear()  # a new run
-            if self.tasks.start("autopilot", AP.chain, self, *req_now):  # in the background
-                return {"started": True, "queued": False, **said}
-        return {"started": False, "queued": False, **said}  # never seen: the page says it did not start
 
     def job_in(self, req: dict) -> str | None:
         """The job a request names, or None when it names none (the general edition)."""

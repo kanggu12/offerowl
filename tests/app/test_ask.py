@@ -13,7 +13,7 @@ import unittest  # the runner
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests" / "app"))
-from apps.api import ask as A  # noqa: E402
+from apps.api.services.agent import ask as A  # noqa: E402
 from test_panel import PanelCase  # noqa: E402
 
 

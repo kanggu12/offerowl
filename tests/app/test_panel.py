@@ -28,7 +28,7 @@ from unittest import mock  # an environment for one check
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ and core/ are found from here
 from apps.panel import server  # noqa: E402  the panel (the page and the API)
-from apps.api.standin import facts as standin_facts  # noqa: E402  the stand-in's rules
+from apps.api.services.agent.standin import facts as standin_facts  # noqa: E402  the stand-in's rules
 from core.schema import validate  # noqa: E402  the data model
 
 if not os.environ.get("OFFEROWL_LLM_LOG"):  # the stand-in agent's calls go to a log of this run, not the engine's own output/_llm (pytest: tests/conftest.py)
@@ -970,7 +970,7 @@ class TestStandinAsAProgram(unittest.TestCase):
         import urllib.request  # one request to it
         tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-standin-"))  # a working folder far from the repository
         self.addCleanup(shutil.rmtree, tmp, True)
-        child = subprocess.Popen([sys.executable, "-I", str(ROOT / "apps" / "api" / "standin.py"), "serve", "0"], cwd=tmp,  # -I: no PYTHONPATH, no script folder
+        child = subprocess.Popen([sys.executable, "-I", str(ROOT / "apps" / "api" / "services" / "agent" / "standin.py"), "serve", "0"], cwd=tmp,  # -I: no PYTHONPATH, no script folder
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
         self.addCleanup(child.stderr.close)  # cleanups run last first: its pipes close after it is stopped and reaped
         self.addCleanup(child.stdout.close)

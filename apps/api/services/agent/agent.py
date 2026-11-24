@@ -148,6 +148,7 @@ class AgentCard:
         self.at = 0.0  # when the sign-in state was read
         self.asked = 0  # how many times the settings changed what the card must look at (look_again): a count, since two clock readings may be equal
         self.login_proc: subprocess.Popen | None = None  # a sign-in started from the panel
+        self._calls, self._calls_at = None, 0.0  # the day's calls as last counted (calls), and when
 
     def chosen(self, st: dict | None = None) -> str:
         """The backend in use: the setting, with "auto" resolved to Claude Code, else Codex, else none."""
@@ -213,6 +214,14 @@ class AgentCard:
                 "found": [k for k, v in (("claude-code", self.cache.get("claude")), ("codex", self.cache.get("codex")))  # the CLIs found, for the menu's choices
                           if (v or {}).get("installed")],  # what this PC has, for the menu
                 "install": INSTALL_URL.get(name, ""), "signing_in": self.signing_in()}  # where to get it, and a sign-in in progress
+
+    def calls(self) -> dict:
+        """The card's figures (calls_summary), counted again at most every few seconds: the page polls each second while a run
+        goes. Only the card's own agent's calls count."""
+        now = time.time()  # the clock
+        if now - self._calls_at > 4:  # counted long enough ago
+            self._calls, self._calls_at = calls_summary(backend=(self.card() or {}).get("backend") or None), now  # read again: the card's agent only
+        return self._calls  # the figures
 
     def signing_in(self) -> bool:
         """A sign-in started from the panel is still running."""

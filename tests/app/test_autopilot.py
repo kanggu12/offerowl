@@ -14,7 +14,7 @@ from unittest import mock  # the typesetting stand-in
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
-from apps.api import autopilot as AP  # noqa: E402  the run
+from apps.api.services.agent import autopilot as AP  # noqa: E402  the run
 from apps.api.client import Client  # noqa: E402  the API in this process
 sys.path.insert(0, str(ROOT / "src"))  # the engine's modules
 sys.path.insert(0, str(ROOT / "tests" / "render"))  # the small PDF writer

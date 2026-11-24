@@ -96,7 +96,7 @@ def fake_home(tmp: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
     bin_.mkdir()  # the fake CLI goes here
     script = bin_ / "claude"  # the stand-in CLI
     # a shell script that hands every call to standin.py
-    script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{ROOT / "apps" / "api" / "standin.py"}" claude "$@"\n', encoding="utf-8")
+    script.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{ROOT / "apps" / "api" / "services" / "agent" / "standin.py"}" claude "$@"\n', encoding="utf-8")
     script.chmod(0o755)  # PATH lookups need it executable
     return home, bin_  # for the panel's environment
 

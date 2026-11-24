@@ -16,7 +16,7 @@ from unittest import mock  # stand-ins for the CLIs and the steps of the letter
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
 sys.path.insert(0, str(ROOT / "src"))  # so is cover.py
-from apps.api import agent as agentmod  # noqa: E402  the sign-in states
+from apps.api.services.agent import agent as agentmod  # noqa: E402  the sign-in states
 from apps.api import app as appmod  # noqa: E402  the settings
 from apps.api import postings  # noqa: E402  the link fetch
 from apps.api.core.workspace import read_json, write_json  # noqa: E402  the files of a job
@@ -779,7 +779,7 @@ class AgentCallsTests(unittest.TestCase):
     def test_only_the_cards_agent_counts(self):
         import json  # the log's lines
         import llm  # src/llm.py: the log's place
-        from apps.api.agent import calls_summary  # the card's figures
+        from apps.api.services.agent import calls_summary  # the card's figures
         old = llm.LOG  # put back at the end
         tmp = pathlib.Path(tempfile.mkdtemp())  # a log of its own
         try:

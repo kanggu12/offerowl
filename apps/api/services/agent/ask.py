@@ -16,11 +16,11 @@ import tempfile  # the MCP configuration and Codex's answer file
 import time  # when an ask was made
 from pathlib import Path  # paths
 
-from .core.workspace import read_json, write_json  # the history file, written whole through a rename the way every workspace file is
+from ...core.workspace import read_json, write_json  # the history file, written whole through a rename the way every workspace file is
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 
-ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle): apps/mcp is started from here
+ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle): apps/mcp is started from here
 HISTORY_MAX = 30  # asks kept: enough to scroll back through a day
 TIMEOUT = 900  # seconds an ask may take: making documents runs through several tools
 SYSTEM = ("You are the assistant inside Offerowl, a local tool for resumes, portfolios, cover letters, interview kits and "

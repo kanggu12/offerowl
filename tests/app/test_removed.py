@@ -456,7 +456,7 @@ class TestRemoved(PanelCase):
         mine.unlink()
 
     def test_the_command_bar_history_can_be_emptied(self):
-        from apps.api import ask  # its file
+        from apps.api.services.agent import ask  # its file
         ask.keep(self.api, {"at": "2026-01-01 10:00", "text": "a fictional ask", "answer": "done", "ok": True})
         self.assertEqual(1, len(self.get("/api/v1/ask")["history"]))
         out = self.post("/api/v1/ask/clear", {})

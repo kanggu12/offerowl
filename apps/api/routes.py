@@ -255,8 +255,8 @@ class Router:
                 return 200, f.read_bytes(), {".png": "image/png", ".txt": "text/plain; charset=utf-8"}.get(f.suffix, "application/pdf")  # a page picture, the plain text or a PDF
             raise NotFound(path)  # not made
         if path == "/api/v1/ask":  # the command bar: what was asked and answered, and whether an ask runs now
-            from . import ask  # read on demand
-            return 200, {"history": ask.history(a), "running": a.tasks.busy("ask")}, JSON
+            from .services import agent  # read on demand
+            return 200, {"history": agent.ask_history(a), "running": a.tasks.busy("ask")}, JSON
         if path == "/api/v1/insights":  # the Insights view's numbers: progress, evidence, fit by area, readiness
             from .services import insights  # counted on demand (the Insights service)
             return 200, insights.summary(a), JSON
@@ -296,7 +296,8 @@ class Router:
         a = self.api  # the API object
         t = a.tasks  # long tasks
         if path == "/api/v1/autopilot":  # files or folders in, finished documents out
-            return a.autopilot(req)  # the run's key, the files it found and its estimate
+            from .services import agent  # the run
+            return agent.start_run(a, req)  # the run's key, the files it found and its estimate
         if path == "/api/v1/autopilot/stop":  # the person stops a run; the step in progress finishes first
             with t.state_lock:  # together with the chain's look at what waits
                 t.autopilot_next = None  # a stop is for everything asked so far: what waited goes too
@@ -479,11 +480,11 @@ class Router:
             materials.remove(a.ws, a.need_job(req), str(req.get("id") or ""))  # one undo step
             return None  # the new state is the whole answer
         if path == "/api/v1/ask":  # the command bar: the person's words to the agent, which acts through Offerowl's own tools
-            from . import ask  # the agent's run
-            return {"started": ask.start(a, str(req.get("text") or ""))}  # False while an ask still runs
+            from .services import agent  # the agent's run
+            return {"started": agent.start_ask(a, str(req.get("text") or ""))}  # False while an ask still runs
         if path == "/api/v1/ask/clear":  # the command bar's history emptied
-            from . import ask  # its file
-            return {"cleared": ask.clear(a)}  # how many asks went
+            from .services import agent  # its file
+            return {"cleared": agent.clear_asks(a)}  # how many asks went
         if path == "/api/v1/library/export":  # one Library row's file on the Desktop, exactly that file
             from .services import library  # the Library's file rules
             return {"exported": [library.export(a, str(req.get("id") or ""))]}  # the name written

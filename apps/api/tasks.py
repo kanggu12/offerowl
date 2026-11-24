@@ -296,8 +296,8 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Comparisons):
         s = self.card.settings_fn()  # the settings
         if name == "standin":  # tests and the app's check: the stand-in as an OpenAI-compatible server
             if self.standin is None:  # started once, reused after
-                from .standin import serve  # only now
-                self.standin = serve(0)  # a free port
+                from .services.agent import serve_standin  # only now
+                self.standin = serve_standin(0)  # a free port
             os.environ["OFFEROWL_LLM_URL"] = f"http://127.0.0.1:{self.standin.server_address[1]}"  # llm.py reads it per call
             os.environ["OFFEROWL_LLM_MODEL"] = "standin"  # the model name the stand-in ignores
             name = "openai-compat"  # llm.py reaches the stand-in this way

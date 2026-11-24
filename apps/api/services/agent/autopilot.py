@@ -13,6 +13,7 @@ A step that fails does not stop the ones that do not need it: the figures may fa
 Without an agent only a profile file can be read, and the run says so before it starts.
 """
 import json  # the list of runs
+import logging  # the panel's log
 import os  # the home folder
 import re  # paths written the Windows way
 import sys  # the platform
@@ -20,8 +21,8 @@ import time  # the clock of each step
 from collections import Counter  # the address a person's files write most
 from pathlib import Path  # paths
 
-from .drafts import GENERAL as GENERAL_EDITION  # the edition with no job
-from .tasks import log  # the panel's log
+log = logging.getLogger("offerowl.panel")  # the panel's log
+GENERAL_EDITION = "-general"  # the edition with no job (the documents' drafts.GENERAL has the same name)
 
 # Files the readers turn into text: documents, slides, notes, a profile, and pictures of documents (through OCR)
 READABLE = {".pdf", ".docx", ".pptx", ".txt", ".md", ".json", ".csv", ".yaml", ".yml", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".zip"}  # a zip is opened into its files
@@ -181,13 +182,13 @@ def keep_run(ws, end: dict) -> None:
     rec = {"at": round(time.time()), "state": end.get("state"), **(end.get("result") or {}), "error": (end.get("error") or {}).get("code")}  # one line of the list
     f = ws.path("out", "runs.json")  # beside the interview kit's outputs
     f.parent.mkdir(parents=True, exist_ok=True)  # a new workspace has no out/ yet
-    from .core.workspace import write_json  # atomic: a run killed half way never leaves a list cut short
+    from ...core.workspace import write_json  # atomic: a run killed half way never leaves a list cut short
     write_json(f, [rec] + runs(ws)[: RUNS_KEPT - 1])  # newest first
 
 
 def forget_job(ws, jid: str) -> None:
     """A job deleted for good (the Trash): the finished runs that made its documents leave the list, so none names it."""
-    from .core.workspace import read_json, write_json  # the list as kept, and written whole again
+    from ...core.workspace import read_json, write_json  # the list as kept, and written whole again
     f = ws.path("out", "runs.json")  # the autopilot's finished runs
     kept = [r for r in read_json(f, []) if isinstance(r, dict) and r.get("job") != jid] if f.is_file() else None
     if kept is not None:  # a list to write again
@@ -212,6 +213,56 @@ def chain(api, mids: list[str], paths: list[str], posting: str, url: str, again:
             t.autopilot_stop.clear()  # asked after the stop, so it runs
             rec.update(state="running", step="queued", result=None, error=None, problems=[], steps=[], job=None, t=time.time())  # the next run on the same card, its job not known yet
         args = nxt  # and on
+
+
+def merge_requests(old: tuple | None, new: tuple) -> tuple:
+    """Two requests that wait for the same run: the files of both, in order, and the newer posting and choices (the older
+    posting when the newer has none). Fields: mids, paths, posting, url, again, theme, pages, job."""
+    if not old:  # nothing waited
+        return new
+    mids = list(old[0]) + [m for m in new[0] if m not in old[0]]  # the files the page sent, both times
+    paths = list(old[1]) + [p for p in new[1] if p not in old[1]]  # the files under the paths, both times
+    posting, url = (new[2], new[3]) if (new[2].strip() or new[3].strip()) else (old[2], old[3])  # the newer posting, else the older
+    return (mids, paths, posting, url, new[4] or old[4], new[5], new[6], new[7] or old[7])  # the newer choices
+
+
+def start(api, req: dict) -> dict:
+    """Start one run from the person's files to finished documents (POST /api/v1/autopilot, task "autopilot"): the files
+    the page uploaded and those under the paths pasted, a posting, or one edition made again. A run asked for while one runs
+    waits for it, merged with anything already waiting (merge_requests)."""
+    from ...tasks import THEMES  # the colours a canvas offers
+    mids = [str(x) for x in req.get("ids") or [] if any(m["id"] == str(x) for m in api.ws.materials())]  # files the page uploaded
+    paths = [str(x) for x in req.get("paths") or [] if str(x).strip()][:50]  # paths the person pasted
+    posting, url = str(req.get("posting") or "")[:20000], str(req.get("url") or "")[:2000]  # the posting, if any
+    with_job = bool(posting.strip() or url.strip())  # a posting turns on the job's steps
+    again = api.need_job({"job": req["again"]}) if req.get("again") else ""  # one edition's PDFs once more
+    job = api.need_job({"job": req["job"]}) if req.get("job") else ""  # a job already added: its documents from the facts kept
+    if job and not api.facts.profile().get("roles"):  # nothing to tailor yet
+        raise ValueError("no_files")
+    theme = req.get("theme") if req.get("theme") in THEMES else "navy"  # the colour the person picked on the canvas
+    pages = max(1, min(7, int(req.get("max_pages") or 3))) if str(req.get("max_pages") or "3").isdigit() else 3  # the page limit, 1 to 7 as /jobs/build takes it (routes.pages_of) and the panel offers
+    if not again and not job and not mids and not paths and not (with_job and api.facts.profile().get("roles")):  # nothing to read, and no career kept to tailor
+        raise ValueError("no_files")
+    files, skipped = collect(paths)  # what the paths hold (walked once: the run reads this list)
+    if paths and not files and not mids and not again and not job and not (with_job and api.facts.profile().get("roles")):
+        raise ValueError("no_files_at_paths")  # nothing readable where the person pointed: said now, not by a run that stops at once
+    if (api.card.chosen() or "none") == "none":  # no agent: only Offerowl's own profile files can be read
+        names = [Path(str(f)).name for f in files] + [m.get("name") or "" for m in api.ws.materials() if m["id"] in mids]
+        if any(not n.lower().endswith(".json") for n in names):
+            raise ValueError("needs_agent_files")  # the run would stop at reading them: said now, with the one fix
+    paths = [str(f) for f in files] or paths  # the files themselves, so the run does not walk the folders again (none found: the run says why)
+    est = estimate(len(mids) + len(files), with_job, agent=(api.card.chosen() or "none") != "none")  # calls and minutes; with no agent, the typesetting's few
+    said = {"task": "autopilot", "files": len(mids) + len(files), "skipped": skipped[:20], "estimate": est}  # the answer's facts
+    req_now = (mids, paths, posting, url, again, theme, pages, job)  # this request
+    for _ in range(3):  # a run that ends between the look and the start: look again
+        with api.tasks.state_lock:  # read together with the chain's ending (autopilot.chain)
+            if (api.tasks.tasks.get("autopilot") or {}).get("state") == "running":  # a run in progress: this one follows it
+                api.tasks.autopilot_next = merge_requests(api.tasks.autopilot_next, req_now)  # with anything already waiting
+                return {"started": False, "queued": True, **said}
+        api.tasks.autopilot_stop.clear()  # a new run
+        if api.tasks.start("autopilot", chain, api, *req_now):  # in the background
+            return {"started": True, "queued": False, **said}
+    return {"started": False, "queued": False, **said}  # never seen: the page says it did not start
 
 
 class Run:
