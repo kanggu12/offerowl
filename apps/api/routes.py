@@ -255,7 +255,7 @@ class Router:
             from . import ask  # read on demand
             return 200, {"history": ask.history(a), "running": a.tasks.busy("ask")}, JSON
         if path == "/api/v1/insights":  # the Insights view's numbers: progress, evidence, fit by area, readiness
-            from . import insights  # counted on demand
+            from .services import insights  # counted on demand (the Insights service)
             return 200, insights.summary(a), JSON
         if path == "/api/v1/library":  # every file brought in or made, with what can be done to each
             from . import library  # listed on demand

@@ -12,6 +12,7 @@ import json  # the kit's health answer
 import re  # dialogue lines
 import urllib.parse  # a job's id in the kit's address
 import urllib.request  # the kit's health
+from collections import Counter  # questions by how the scripts cover them
 
 from pathlib import Path  # paths
 
@@ -118,3 +119,30 @@ def board(tasks, job_id: str, lang: str = "ko") -> dict:
     drafted = sum(1 for s in scripts if s["draft"])  # the scripts that are the agent's drafts (the page says how many of the scripts)
     counts = {"questions": len(rows), "scripts": len(scripts), "uncovered": sum(1 for r in rows if r.get("coverage") == "none") - was_none, "drafted": drafted}  # the board's totals
     return {"ready": True, "categories": cats, "scripts": scripts, "counts": counts, **base}  # the board
+
+
+KIT_CACHE: dict[tuple, tuple] = {}  # (job, kit files' times) -> coverage: the board takes seconds to read (the Insights view asks for every open job)
+
+
+def kit_coverage(api, jid: str) -> tuple[dict | None, int]:
+    """({strong, draft, weak, none} of the kit's likely questions, scripts) for one job's interview kit, or (None, 0). A question
+    an agent's draft answers is counted as such: left out, a kit of drafts read as a map with nothing answered."""
+    try:
+        kd = api.ws.job_dir(jid) / "interview"                                      # the kit's notes
+    except ValueError:                                                              # deleted for good while the numbers were counted
+        return None, 0
+    key = (jid, tuple(sorted((f.name, f.stat().st_mtime) for f in kd.iterdir() if f.is_file())) if kd.is_dir() else (), api.kit_stamp(jid))
+    if key in KIT_CACHE:                                                            # nothing in the kit changed since
+        return KIT_CACHE[key]
+    try:
+        b = board(api.tasks, jid, "ko")                                             # the questions with how the scripts cover them
+    except Exception:                                                               # a kit half made: no numbers rather than no view
+        return None, 0
+    if not b.get("ready"):                                                          # no kit folder yet
+        return None, 0
+    c = Counter(q.get("coverage") or "none" for cat in b.get("categories") or [] for q in cat.get("questions") or [])
+    out = ({k: c.get(k, 0) for k in ("strong", "draft", "weak", "none")}, len(b.get("scripts") or []))   # the drafts apart, as the map draws them
+    for k in [k for k in KIT_CACHE if k[0] == jid]:                                 # the job's older numbers go
+        del KIT_CACHE[k]
+    KIT_CACHE[key] = out
+    return out

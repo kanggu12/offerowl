@@ -87,7 +87,7 @@ def result_kind(stage: str, words: str) -> str:
 
 def days_of(job: dict) -> dict:
     """The days that count for a job (tracker.stage_days): kept on the panel's jobs as `days`, worked out otherwise."""
-    from .tracker import stage_days                                                 # none left from a move taken back
+    from ...tracker import stage_days                                               # none left from a move taken back
     return job.get("days") if isinstance(job.get("days"), dict) else stage_days(job)
 
 
@@ -226,9 +226,6 @@ class Areas:
         return h[0][0] if h else "Other"
 
 
-KIT_CACHE: dict[tuple, tuple] = {}                                                  # (job, kit files' times) -> coverage: the board takes seconds to read
-
-
 def week_start(d: date) -> date:
     """The Monday of a date's week."""
     return d - timedelta(days=d.weekday())
@@ -244,6 +241,7 @@ def parse_day(s) -> date | None:
 
 def summary(api, today: date | None = None) -> dict:
     """Every number the Insights view draws, from the jobs, their fits, the facts and the interview kits."""
+    from ... import studio                                                          # how far each interview kit answers its questions: the kit's own count
     today = today or date.today()                                                   # what "this week" and "until now" mean
     jobs = api.jobs_view()                                                          # every application with its fit's summary (cached fits)
     rows = [{**r, **(r.get("edit") or {})} for r in api.facts.view()["rows"]]      # every fact with its state, as the person edited it
@@ -335,7 +333,7 @@ def summary(api, today: date | None = None) -> dict:
         qs = j.get("questions") or []                                               # the application's own questions
         cov, scripts = None, 0                                                      # the kit's answers to the likely questions
         if j.get("kit"):                                                            # a kit was made
-            cov, scripts = kit_coverage(api, j["id"])
+            cov, scripts = studio.kit_coverage(api, j["id"])                         # the kit's own count (apps/api/studio.py)
         ready.append({"job": j["id"], "company": j.get("company") or j["id"], "role": j.get("role") or "", "stage": j.get("stage"),
                       "fit": (j.get("fit") or {}).get("score") if (j.get("posting_chars") or 0) else None, "kit": bool(j.get("kit")),
                       "coverage": cov, "scripts": scripts, "answered": sum(1 for q in qs if str(q.get("answer") or "").strip()),
@@ -373,28 +371,3 @@ def summary(api, today: date | None = None) -> dict:
         "ready": ready,
         "persona": {"name": d.get("name", ""), "tagline": d.get("tagline", ""), "headline": d.get("headline", ""), "cards": cards[:4], "competencies": comps[:8]},
     }
-
-
-def kit_coverage(api, jid: str) -> tuple[dict | None, int]:
-    """({strong, draft, weak, none} of the kit's likely questions, scripts) for one job's interview kit, or (None, 0). A question
-    an agent's draft answers is counted as such: left out, a kit of drafts read as a map with nothing answered."""
-    from . import studio                                                            # the interview board
-    try:
-        kd = api.ws.job_dir(jid) / "interview"                                      # the kit's notes
-    except ValueError:                                                              # deleted for good while the numbers were counted
-        return None, 0
-    key = (jid, tuple(sorted((f.name, f.stat().st_mtime) for f in kd.iterdir() if f.is_file())) if kd.is_dir() else (), api.kit_stamp(jid))
-    if key in KIT_CACHE:                                                            # nothing in the kit changed since
-        return KIT_CACHE[key]
-    try:
-        b = studio.board(api.tasks, jid, "ko")                                      # the questions with how the scripts cover them
-    except Exception:                                                               # a kit half made: no numbers rather than no view
-        return None, 0
-    if not b.get("ready"):                                                          # no kit folder yet
-        return None, 0
-    c = Counter(q.get("coverage") or "none" for cat in b.get("categories") or [] for q in cat.get("questions") or [])
-    out = ({k: c.get(k, 0) for k in ("strong", "draft", "weak", "none")}, len(b.get("scripts") or []))   # the drafts apart, as the map draws them
-    for k in [k for k in KIT_CACHE if k[0] == jid]:                                 # the job's older numbers go
-        del KIT_CACHE[k]
-    KIT_CACHE[key] = out
-    return out
