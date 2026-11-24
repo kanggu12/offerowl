@@ -17,7 +17,9 @@ import time  # the kept folder's name
 import zipfile  # the file
 from pathlib import Path, PurePosixPath  # paths on disk, and names in a zip
 
-from .core.workspace import Workspace, retried  # the layout, and moves waited for on Windows
+from ...core.workspace import Workspace, retried  # the layout, and moves waited for on Windows
+from ...materials import PREVIEWS  # where a job's materials keep their page pictures, as the materials name it
+from ...tasks import LIVE  # a job's working folder of the live canvas, as the documents name it
 
 MARK = "offerowl-backup.json"  # the entry that says what this file is
 MAX_UNPACKED = 4_000_000_000  # bytes a backup may unpack to: a real workspace is tens of megabytes, a planted zip may be far more
@@ -29,11 +31,12 @@ PASSING = re.compile(r"\.\d+\.\d+\.tmp$")  # a write in progress (workspace.tmp_
 def _kept(rel: Path) -> bool:
     """Is this file of the workspace part of a backup? Not the undo steps, which hold whole files under names they choose, not a
     job's working folder, not the page pictures of its materials (made again when they are looked at), not what a deletion
-    for good has yet to sweep (.gone), and not a write in progress."""
+    for good has yet to sweep (.gone), and not a write in progress. The folders of a job it leaves out are named by the
+    services that make them."""
     parts = rel.parts  # its folders and name
-    if parts[0] in (".history", ".gone") or (parts[0] == "jobs" and len(parts) > 2 and parts[2] == "live"):  # undo steps, deleted jobs, jobs/<job>/live
+    if parts[0] in (".history", ".gone") or (parts[0] == "jobs" and len(parts) > 2 and parts[2] == LIVE):  # undo steps, deleted jobs, jobs/<job>/live
         return False  # nothing to keep
-    if parts[0] == "jobs" and len(parts) > 4 and parts[2:4] == ("materials", ".preview"):  # jobs/<job>/materials/.preview: the files themselves are kept
+    if parts[0] == "jobs" and len(parts) > 4 and parts[2:4] == PREVIEWS:  # jobs/<job>/materials/.preview: the files themselves are kept
         return False  # pictures of what the backup holds anyway
     return not PASSING.search(rel.name)  # a person's own notes.tmp stays
 

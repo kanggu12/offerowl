@@ -13,6 +13,18 @@ from .core.stamps import file_hash  # noqa: E402
 from .core.workspace import read_json, sha256, today  # noqa: E402
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
+SENT_FILE = re.compile(r"^(resume|deck|cover)\.(pdf|docx|pptx)$")  # the copies a lock keeps (app.sent_file, Workspace.freeze)
+
+
+def sent_file(ws, jid: str, name: str) -> Path | None:
+    """A copy that went out with an application, by its name, or None: only the files the lock recorded (the Library lists
+    and opens them through this)."""
+    lk = (ws.job(jid) or {}).get("locked")  # what was submitted
+    if not SENT_FILE.match(name) or not isinstance(lk, dict) or name not in (lk.get("files") or {}):
+        return None
+    base = (ws.job_dir(jid) / "submitted").resolve()  # where every lock keeps its copies
+    f = (base / Path(str(lk.get("folder") or "")).name / name).resolve()  # the folder's own name only: never a path from the record
+    return f if f.is_file() and base in f.parents else None
 
 
 class Exports:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json  # the kit's health answer
 import re  # dialogue lines
+import shutil  # a job's kit outputs, deleted with the job
 import urllib.parse  # a job's id in the kit's address
 import urllib.request  # the kit's health
 from collections import Counter  # questions by how the scripts cover them
@@ -23,6 +24,10 @@ KIT = Path(__file__).resolve().parents[2] / "src" / "interview"  # the interview
 KINDS = ("asked", "behavioral", "company", "scenario", "technical", "posting", "resume", "portfolio", "term", "opening")  # the map's categories, the likeliest first: what an earlier round asked before all
 TURN = re.compile(r"^\*\*(면접관|나|Interviewer|Me|해석|Translation)\*\*\s*(.*)$")  # one line of a script, by its bold label
 WHO = {"면접관": "interviewer", "Interviewer": "interviewer", "나": "me", "Me": "me"}  # the speakers
+KIT_FILE = re.compile(r"^[\w가-힣 .()-]{1,80}\.(md|json|txt)$")  # a kit's own files: notes and tables, Hangul names too, never a path
+KIT_OUT = ("deck.pdf", "deck.html", "plan.md")  # what the kit's maker writes and a person opens
+KIT_MADE = ("kit.json", "names.txt", "portfolio.txt", "resume.txt")  # what the panel writes into a kit from the documents (task_kit.ensure_kit): its workings, made again each time, not a person's file
+DRAFT_FILE = re.compile(r"^drafts-\d{1,4}\.md$")  # the agent's scripts, as the kit's writer names them (out/interview/<job>/drafts); never the .rejected ones
 
 
 def turns(md: str) -> list[dict]:
@@ -146,3 +151,34 @@ def kit_coverage(api, jid: str) -> tuple[dict | None, int]:
         del KIT_CACHE[k]
     KIT_CACHE[key] = out
     return out
+
+
+# ---------------------------------------------------------------- the kit's files, as the Library opens them
+
+
+def kit_file(ws, jid: str, name: str, out: bool = False) -> Path | None:
+    """One file of a job's interview kit: its notes (jobs/<job>/interview) or what its maker wrote (out/interview/<job>)."""
+    if out:  # the made deck and plan, and the agent's drafted scripts
+        f = ws.path("out", "interview", jid, name) if name in KIT_OUT else ws.path("out", "interview", jid, "drafts", name) if DRAFT_FILE.match(name) else None
+    else:  # the kit's own notes
+        f = ws.job_dir(jid) / "interview" / name if KIT_FILE.match(name) and Path(name).name == name else None
+    return f if f is not None and f.is_file() else None
+
+
+def library_files(ws, jid: str) -> list[tuple[str, Path]]:
+    """The files of a job's kit the Library lists, in its order, each with what it is: "note" for the person's scripts and
+    notes (the kit's own workings stay out), "draft" for a file of scripts the agent drafted, "made" for the deck and the
+    plan the kit's maker wrote. None before the kit's folder is made."""
+    kd = ws.job_dir(jid) / "interview"  # the interview kit's notes
+    if not kd.is_dir():
+        return []
+    out = [("note", f) for f in sorted(kd.iterdir()) if f.is_file() and KIT_FILE.match(f.name) and f.name not in KIT_MADE]  # the person's scripts and notes
+    dd = ws.path("out", "interview", jid, "drafts")  # the scripts the agent drafted for this job
+    out += [("draft", f) for f in (sorted(dd.glob("drafts-*.md")) if dd.is_dir() else []) if f.is_file() and DRAFT_FILE.match(f.name)]  # in the order they were written, never the rejected scenes beside them
+    out += [("made", f) for f in (kit_file(ws, jid, name, out=True) for name in KIT_OUT) if f]  # the deck and plan the kit's maker wrote
+    return out
+
+
+def drop_outputs(ws, jid: str) -> None:
+    """A job deleted for good: what its kit's maker wrote goes too (out/interview/<job>: the map, the drafts, the deck)."""
+    shutil.rmtree(ws.path("out", "interview", jid), ignore_errors=True)  # a file held open stays: nothing else depends on it

@@ -46,6 +46,7 @@ DECK_STYLES = ("classic", "clean")  # the deck's looks (src/portfolio/style_clea
 LANGS = ("ko", "en")  # the editions
 FIGURE_CALLS = 6  # model calls one round of figures may take; projects share a call when there are many
 MEASURED_CALLS = 0  # calls of figure_draft's measured step: off until its charts are judged worth their place on a real profile
+LIVE = "live"  # a job's working folder of the live canvas (jobs/<job>/live): made and emptied by each live page, so a backup leaves it out
 
 
 def in_image() -> bool:
@@ -238,6 +239,12 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Comparisons):
         except (Exception, SystemExit) as exc:  # a bug, or a tool that stopped with a message: shown as an error with a retry, logged in full
             log.exception("task %s failed", key)  # the trace goes to the log, not the page
             self._set(key, state="error", error={"code": "unexpected", "detail": type(exc).__name__})  # the page gets a code and a retry
+
+    def forget_tasks_of(self, job_id: str) -> None:
+        """A job deleted for good (the Trash): what its tasks said goes from the records, so no record names it."""
+        with self.state_lock:  # the records change under their lock
+            for k in [k for k in self.tasks if k.endswith(":" + job_id)]:  # analyze:<job>, build:<job> and the rest
+                self.tasks.pop(k, None)
 
     def run_here(self, key: str, fn, *args, wait_s: float = 900) -> bool:
         """Run fn(*args) in this thread as task `key`, the way start() runs it in a thread of its own: the page sees it
@@ -1205,12 +1212,22 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Comparisons):
                 self.live_decks[where] = {"stamp": stamp, "page": page}  # for the next request
             return page
 
+    def forget_live(self, job_id: str | None = None) -> None:
+        """The live pages and pictures kept in memory, of one job (deleted for good) or of every job (a backup restored in
+        the workspace's place)."""
+        for memo in (self.live_decks, self.live_figures):  # the canvas's deck pages and the resume's pictures
+            if job_id is None:  # every job's
+                memo.clear()
+            else:  # one job's, in every language and colour
+                for k in [k for k in list(memo) if k[0] == job_id]:
+                    memo.pop(k, None)
+
     def _make_live_deck(self, job_id: str, lang: str, src: Path, cfg: dict) -> dict:
         """One live page, from a working folder that is gone again when this returns."""
         import resume  # src/resume.py: the pipeline
         short = self.short(job_id)  # the name part an edition's outputs share
         name = f"owl_{short}_{lang}_live"  # the printing edition's files keep their own names
-        folder = self.ws.job_dir(job_id) / "live" / lang  # the working folder
+        folder = self.ws.job_dir(job_id) / LIVE / lang  # the working folder
         folder.mkdir(parents=True, exist_ok=True)  # made on first use
         write_json(folder / "job.json", {**cfg, "out": name})  # the settings under the live name
         self._edition_profile(job_id, src, lang, folder)  # the draft's sentences in the facts' profile, as the PDFs have them
@@ -1235,7 +1252,7 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Comparisons):
                     f.unlink(missing_ok=True)  # gone
                 except OSError as exc:  # a file held open elsewhere: the next page tries again
                     log.info("working copy stays: %s", exc)  # for the log only
-            shutil.rmtree(self.ws.job_dir(job_id) / "live", ignore_errors=True)  # and the working folder
+            shutil.rmtree(self.ws.job_dir(job_id) / LIVE, ignore_errors=True)  # and the working folder
             d = self.deck_dir()  # and the live page's copy of the deck source
             if d is not None:
                 shutil.rmtree(engine / "_inputs" / (hashlib.sha1(str(d.resolve()).encode()).hexdigest()[:8] + "_deck_live"), ignore_errors=True)
@@ -1276,7 +1293,7 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Comparisons):
         working copies in the engine's folder that are all gone again when this returns."""
         import resume  # src/resume.py: the staging rule
         name = f"owl_{self.short(job_id)}_{lang}_livefig"  # its own name: the live deck and the PDFs keep theirs
-        work = self.ws.job_dir(job_id) / "live" / f"{lang}-figures"  # the profile and settings it is drawn from, and the pictures
+        work = self.ws.job_dir(job_id) / LIVE / f"{lang}-figures"  # the profile and settings it is drawn from, and the pictures
         work.mkdir(parents=True, exist_ok=True)
         write_json(work / "job.json", {**cfg, "out": name})  # the settings under the drawing's name
         self._edition_profile(job_id, src, lang, work)  # the profile as the PDFs have it (draft, pictures, lists)

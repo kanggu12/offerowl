@@ -185,15 +185,17 @@ class Router:
             return 200, a.tasks.deck_live(a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2), theme_of(q.get("theme"))), JSON  # a page, or why there is none yet
         m = JOBFILE.match(path)  # the Library's files of one job
         if m:  # the posting, a sent copy, a kit's file
-            from . import library  # the Library's file rules
+            from . import postings  # where a job's posting is kept
+            from .services import library  # the Library's file rules
+            from .task_export import sent_file  # a copy that went out
             jid, part = a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2)  # it exists
             if part == "posting":  # the posting as it was read
-                f, name = a.ws.job_dir(jid) / "posting.md", "posting.md"
+                f, name = postings.posting_file(a.ws, jid), "posting.md"
             elif part.startswith("sent/"):  # only a copy the lock recorded
-                f, name = library.sent_file(a.ws, jid, part[5:]), part[5:]
+                f, name = sent_file(a.ws, jid, part[5:]), part[5:]
             else:  # kit/<name> or kit/out/<name>
                 rest = urllib.parse.unquote(part[4:])  # after "kit/": a Hangul name comes percent-encoded
-                f = library.kit_file(a.ws, jid, rest[4:], out=True) if rest.startswith("out/") else library.kit_file(a.ws, jid, rest)
+                f = studio.kit_file(a.ws, jid, rest[4:], out=True) if rest.startswith("out/") else studio.kit_file(a.ws, jid, rest)
                 name = rest.rsplit("/", 1)[-1]
             if not f or not f.is_file():  # not there, or not one of its files
                 raise NotFound(path)  # 404
@@ -201,8 +203,9 @@ class Router:
             return 200, FileAnswer(data, headers), ctype
         m = SOURCE.match(path)  # a file brought in for the profile
         if m:
-            from . import library  # the Library's file rules
-            found = library.source_file(a.ws, m.group(1))  # listed, not taken off
+            from . import sources  # the profile's sources
+            from .services import library  # the Library's file rules
+            found = sources.source_file(a.ws, m.group(1))  # listed, not taken off
             if not found:
                 raise NotFound(path)  # 404
             data, ctype, headers = library.answer(*found)  # byte for byte, under the name it came with
@@ -258,11 +261,11 @@ class Router:
             from .services import insights  # counted on demand (the Insights service)
             return 200, insights.summary(a), JSON
         if path == "/api/v1/library":  # every file brought in or made, with what can be done to each
-            from . import library  # listed on demand
+            from .services import library  # listed on demand
             return 200, library.listing(a), JSON
         if path == "/api/v1/removed":  # what was taken off, to put back or delete for good, and the folders restores kept aside
-            from . import removed  # listed on demand
-            return 200, removed.listing(a), JSON
+            from .services import library  # the Trash, listed on demand
+            return 200, library.removed_listing(a), JSON
         if path == "/api/v1/tracker":  # the board, the timeline and what is due
             jobs = a.jobs_view()  # every job
             return 200, {"stages": ["preparing", "submitted", "interview", "result"], "jobs": jobs,  # the columns and cards
@@ -270,8 +273,8 @@ class Router:
         if path == "/api/v1/reminders/due":  # the desktop app and the panel ask this
             return 200, {"due": tracker.due(a.jobs_view())}, JSON  # due and not done
         if path == "/api/v1/workspace/backup":  # the whole workspace as one file
-            from . import backup  # only when asked
-            return 200, FileStream(backup.write_file(a.ws)), "application/zip"  # a file to save, sent in pieces (hundreds of MB)
+            from .services import library  # the backup, only when asked
+            return 200, FileStream(library.write_backup(a.ws)), "application/zip"  # a file to save, sent in pieces (hundreds of MB)
         if path == "/api/v1/reminders.ics":  # every open reminder for the person's calendar
             return 200, tracker.ics(a.jobs_view()).encode("utf-8"), "text/calendar; charset=utf-8"  # a file to open
         if path == "/api/v1/history":  # the undo steps
@@ -433,11 +436,11 @@ class Router:
             a.board({"job": a.need_job(req), "removed": True})  # through the board: one undo step
             return None  # the new state is the whole answer
         if path == "/api/v1/removed/restore":  # one thing taken off, put back
-            from . import removed  # the Removed list
-            return removed.restore(a, str(req.get("id") or ""))  # what came back, and whether a source is to be read again
+            from .services import library  # the Trash
+            return library.put_back(a, str(req.get("id") or ""))  # what came back, and whether a source is to be read again
         if path == "/api/v1/removed/delete":  # deleted for good: one thing taken off, or every one ({"all": true})
-            from . import removed  # the Removed list
-            return removed.delete(a, str(req.get("id") or ""), every=req.get("all") is True)  # the ids that went
+            from .services import library  # the Trash
+            return library.delete_for_good(a, str(req.get("id") or ""), every=req.get("all") is True)  # the ids that went
         if path == "/api/v1/tracker/edit":  # a card moved or edited
             a.board(req)  # one undo step
             return None  # the new state is the whole answer
@@ -482,7 +485,7 @@ class Router:
             from . import ask  # its file
             return {"cleared": ask.clear(a)}  # how many asks went
         if path == "/api/v1/library/export":  # one Library row's file on the Desktop, exactly that file
-            from . import library  # the Library's file rules
+            from .services import library  # the Library's file rules
             return {"exported": [library.export(a, str(req.get("id") or ""))]}  # the name written
         if path == "/api/v1/jobs/materials/export":  # a copy of a job's material on the Desktop, byte for byte
             return {"exported": materials.export(a.ws, a.need_job(req), str(req.get("id") or ""))}  # the name written, for the page's message

@@ -22,6 +22,7 @@ import codecs  # a text file's start decoded without a broken last character
 import contextlib  # a lock that is only needed some of the time
 import hashlib  # the SHA-256 of what came in
 import html  # entities in a markdown line
+import json  # the undo steps' copies of the lists
 import logging  # why a preview could not be made, for the log only
 import os  # atomic replace, and the process group of a converter
 import re  # names, markdown and HTML
@@ -35,7 +36,7 @@ import unicodedata  # one spelling of a name that a Mac sends decomposed
 import urllib.parse  # a file's own name in a header, as RFC 6266 writes it
 from pathlib import Path  # paths
 
-from .core.workspace import now_minute, read_json, retried, sha256, today, tmp_name, write_json  # files and their hashes
+from .core.workspace import dump_json, now_minute, read_json, retried, sha256, today, tmp_name, write_json  # files, their one spelling, and their hashes
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -63,6 +64,7 @@ LOCK = threading.Lock()  # one preview made at a time: LibreOffice and the pictu
 ODD = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*]')  # never in a file name here: Windows refuses them, and so does a backup's restore (backup.ODD_NAME)
 RESERVED = re.compile(r"(?i)(?:con|prn|aux|nul|com\d|lpt\d)")  # names Windows keeps for its devices, with any extension
 MAT_ID = re.compile(r"m\d{1,6}")  # a material's id, as add() makes them
+PREVIEWS = ("materials", ".preview")  # under a job's folder, the page pictures of its materials (preview_dir): made again when looked at, so a backup leaves them out
 
 
 # ---------------------------------------------------------------- where they are kept
@@ -246,6 +248,28 @@ def purge(ws, jid: str, mid: str) -> dict:
         write_json(d / "removed.json", sorted(removed(ws, jid) - {mid}))  # nothing to list as taken off
         write_json(d / "removed_at.json", {k: v for k, v in removed_days(ws, jid).items() if k != mid})  # nor its day
     return rec
+
+
+def undo_edit(jid: str, mid: str):
+    """What every undo step needs once a material was deleted for good (purge): its id out of the step's copies of the job's
+    removed.json and removed_at.json. Returns edit(step), which says whether it changed the step (the Trash takes the
+    material's title out of the steps' labels itself)."""
+    rels = (f"jobs/{jid}/materials/removed.json", f"jobs/{jid}/materials/removed_at.json")  # the two lists remove() wrote
+
+    def edit(step: dict) -> bool:  # one undo step's files without it
+        hit = False
+        for rel in rels:
+            text = step["files"].get(rel)
+            try:
+                data = json.loads(text) if text else None
+            except ValueError:
+                continue
+            new = [x for x in data if x != mid] if isinstance(data, list) else {k: v for k, v in data.items() if k != mid} if isinstance(data, dict) else data
+            if new != data:
+                step["files"][rel] = dump_json(new)
+                hit = True
+        return hit
+    return edit
 
 
 def export(ws, jid: str, mid: str) -> list[str]:

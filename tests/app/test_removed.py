@@ -317,7 +317,7 @@ class TestRemoved(PanelCase):
         self.assertEqual("delete_failed", r["what"])  # said in the panel's words, never as a bug
         self.assertIsNotNone(self.row("source:" + m["id"]))  # still in the Trash, whole
         self.assertTrue(any(f.name.startswith(m["id"] + "_") for f in self.api.ws.path("sources").iterdir()))  # its file still there
-        with mock.patch("apps.api.removed.retried", side_effect=refuse):  # the application's folder cannot move
+        with mock.patch("apps.api.services.library.removed.retried", side_effect=refuse):  # the application's folder cannot move
             r = self.post("/api/v1/removed/delete", {"id": "job:" + jid}, expect=400)
         self.assertEqual("delete_failed", r["what"])
         self.assertTrue((self.api.ws.root / "jobs" / jid / "status.json").is_file())  # still there

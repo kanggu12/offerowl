@@ -92,6 +92,15 @@ def retried(op, *args):
     return op(*args)  # the last try: its error goes to the caller
 
 
+def gone(f: Path) -> None:
+    """Delete one file, or refuse with delete_failed when the system will not (another program holds it open on Windows), so
+    a deletion for good stops before it has changed anything else (the Trash, and each service deleting its own files)."""
+    try:
+        retried(lambda: f.unlink(missing_ok=True))  # Windows lets go of a file a scanner holds in a moment
+    except OSError as exc:  # its words hold the path: the page gets the code only
+        raise ValueError("delete_failed") from exc
+
+
 def dump_json(data) -> str:
     """Data as the text every JSON file of the workspace holds. One spelling, so a file's text in an undo step that was
     rewritten (Workspace.scrub) still compares equal to the file on disk when they hold the same."""

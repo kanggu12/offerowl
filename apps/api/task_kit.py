@@ -118,6 +118,14 @@ class Kits:
         timer.daemon = True  # never holds the exit
         timer.start()
 
+    def let_kit_go(self, job_id: str) -> None:
+        """Stop the kit server a job has, so the next open reads its folder and its kit.json again (a rename, a carried kit), or
+        so nothing serves a job deleted for good."""
+        with self.kit_lock:  # never while another request starts or takes one
+            got = self.kit_srvs.pop(job_id, None)  # (server, agent), if it runs
+        if got:  # it ran: stopped once what was on its way is answered
+            self._stop_kit_later(got[0])
+
     def ensure_kit(self, job_id: str, lang: str = "ko") -> list[dict]:
         """Make or refresh the job's interview kit folder: kit.json (company, language, the resume it reads) and the
         resume's text, then the question map (src/interview/plan.py, no model) in the kit's output folder. Returns the map."""

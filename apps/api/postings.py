@@ -5,6 +5,8 @@ cannot reach the panel itself or a router): the name is asked once and the conne
 checked, every redirect is checked the same way, and the whole fetch has one time limit and a size cap. The page's text is taken from its HTML
 with the standard library's parser: scripts, styles and navigation are left out, and list items stay list items, so
 the posting's lines read as they do on screen.
+
+A job's posting is kept as pasted in jobs/<job>/posting.md (posting_file); the workspace reads its text (Workspace.posting).
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ import ssl  # TLS to that address, checked against the link's name
 import time  # the fetch's deadline
 import urllib.parse  # the link's parts
 import urllib.request  # the fetch through a proxy
+from pathlib import Path  # paths
 
 MAX_BYTES = 2_000_000  # a posting page is never larger than this
 TIMEOUT = 12  # seconds for the whole fetch
@@ -69,6 +72,11 @@ class Text(html.parser.HTMLParser):
                 out.append(ln)  # kept
                 blank = False  # reset
         return "\n".join(out).strip()  # the posting as text
+
+
+def posting_file(ws, jid: str) -> Path:
+    """Where a job's posting is kept, as pasted: the Library lists it and opens it (job_dir checks the id first)."""
+    return ws.job_dir(jid) / "posting.md"
 
 
 def page_text(body: str) -> str:

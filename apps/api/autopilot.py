@@ -185,6 +185,15 @@ def keep_run(ws, end: dict) -> None:
     write_json(f, [rec] + runs(ws)[: RUNS_KEPT - 1])  # newest first
 
 
+def forget_job(ws, jid: str) -> None:
+    """A job deleted for good (the Trash): the finished runs that made its documents leave the list, so none names it."""
+    from .core.workspace import read_json, write_json  # the list as kept, and written whole again
+    f = ws.path("out", "runs.json")  # the autopilot's finished runs
+    kept = [r for r in read_json(f, []) if isinstance(r, dict) and r.get("job") != jid] if f.is_file() else None
+    if kept is not None:  # a list to write again
+        write_json(f, kept)
+
+
 def chain(api, mids: list[str], paths: list[str], posting: str, url: str, again: str = "", theme: str = "navy", max_pages: int = 3, job: str = "") -> None:
     """The task: one run, then the one asked for while it ran (a posting pasted during the reading, say). The ending and
     the start of the next run are written in one step under the tasks' lock, so a request that arrives meanwhile is

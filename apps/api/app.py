@@ -418,22 +418,21 @@ class Api:
 
     def restore(self, data) -> dict:
         """A backup in the workspace's place, when no task is writing to it. Returns the name of the folder that keeps the old one."""
-        from . import backup  # only when asked
+        from .services import library  # the backup, only when asked
         if not self._restoring.acquire(blocking=False):  # two at once would share a working folder
             raise ValueError("busy")  # the page says to wait
         try:
             if any(t.get("state") == "running" for t in self.tasks.state().values()):  # a task would write into a folder that has moved
                 raise ValueError("busy")  # the page says to wait
-            kept = backup.restore(self.ws, data)  # swapped, or refused with the old files as they were
-            self._fit_cache.clear()  # fits of the old files
-            self.tasks.live_decks.clear()  # and their pages
-            self.tasks.live_figures.clear()  # and their pictures
+            kept = library.restore_backup(self.ws, data)  # swapped, or refused with the old files as they were
+            self.forget_fits()  # fits of the old files
+            self.tasks.forget_live()  # and their pages and pictures
             self.ws.gone.clear()  # a job deleted for good before may be one the backup holds: its folder is the backup's now
             try:
                 self.state()  # what the page draws next: the names were fine, but what is in the files?
             except Exception as exc:  # a file of the backup the panel cannot read, which would stop it at every start
                 log.warning("backup refused after unpacking: %s", exc)  # for the log only
-                backup.take_back(self.ws, kept)  # the person's files as they were
+                library.take_back(self.ws, kept)  # the person's files as they were
                 raise ValueError("not_a_backup") from exc  # the page says so
             return {"kept": kept}  # for the page to say
         finally:
@@ -581,6 +580,14 @@ class Api:
             except Exception:  # noqa: BLE001  one job's fit failing never stops the others; fit() says it when asked
                 log.exception("fit for %s", job_id)
 
+    def forget_fits(self, jid: str | None = None) -> None:
+        """The fits made for one job (deleted for good), or for every job (a backup restored in the workspace's place)."""
+        with self._fit_lock:  # never while a fit is read or made
+            if jid is None:  # every job's
+                self._fit_cache.clear()
+            else:  # one job's, for every posting and profile
+                self._fit_cache = {k: v for k, v in self._fit_cache.items() if k[0] != jid}
+
     def _fit_make(self, key: tuple, posting: str, F) -> dict:
         """A fit made now, for a cache key."""
         prof = self.facts.profile()  # the profile now
@@ -716,7 +723,8 @@ class Api:
 
     def _state(self) -> dict:
         """state, inside one read."""
-        from . import removed, tracker  # what was taken off, due reminders
+        from . import tracker  # due reminders
+        from .services import library  # what was taken off, counted by the Trash
         tasks = self.tasks.state()  # first, as the docstring says
         prof = self.facts.profile()  # the profile
         prefs = self.ws.prefs()  # the job in view, the guide
@@ -735,7 +743,7 @@ class Api:
             "renderer": self.tasks.renderer_in_use(),  # "html" (this PC's browser) or "container", for the guide's words
             "features": {"cover": self.tasks.cover_available(), "interview": self.tasks.interview_available()},
             "undo": undo_label, "undo_id": undo_id, "history": self.ws.history_count(),  # the steps counted by their files' names, not read
-            "removed": removed.counts(self),  # what the Trash holds, by kind: put back or deleted for good there
+            "removed": library.removed_counts(self),  # what the Trash holds, by kind: put back or deleted for good there
             "themes": list(THEMES), "stages": list(STAGES),
             "today": today(), "due": tracker.due(jobs), "open": prefs.get("open")}  # the step an entry point asked to open first (src/ui opens the facts)
 
@@ -1096,20 +1104,13 @@ class Api:
             raise ValueError("job")  # answered as bad_request
         return jid  # it exists
 
-    def _let_kit_go(self, jid: str) -> None:
-        """Stop the kit server a job has, so the next open reads its folder and its kit.json again (a rename, a carried kit)."""
-        with self.tasks.kit_lock:
-            got = self.tasks.kit_srvs.pop(jid, None)
-        if got:
-            self.tasks._stop_kit_later(got[0])
-
     def rename_job(self, req: dict) -> str:
         """A job's id changed (POST /api/v1/jobs/rename {job, id}): ASCII, unused; the folder, its kit's output, the job in view
         and the undo steps follow, and the old id stays an alias. Returns the new id."""
         jid = self.need_job(req)
         if jid == GENERAL:  # the general edition's folder has a fixed name
             raise ValueError("job")
-        self._let_kit_go(jid)  # its kit server named the old folder
+        self.tasks.let_kit_go(jid)  # its kit server named the old folder
         return self.ws.rename_job(jid, str(req.get("id") or "").strip())
 
     def carry_kit(self, req: dict) -> dict:
@@ -1138,7 +1139,7 @@ class Api:
         st = self.ws.job(jid)  # its name, for the undo key
         with self.ws.lock, self.ws.change({"code": "undo_carry", "company": st.get("company") or st.get("role")}, [str(p.relative_to(self.ws.root)) for p in cands]):   # one undo takes the carry back
             report = C.carry(src_iv, iv, korean=korean, names=names, job_from=src)
-        self._let_kit_go(jid)  # its server reads the new files
+        self.tasks.let_kit_go(jid)  # its server reads the new files
         report["questions"] = len(self.tasks.ensure_kit(jid, "ko" if korean else "en"))  # the map sees them
         report["korean"] = korean
         return report

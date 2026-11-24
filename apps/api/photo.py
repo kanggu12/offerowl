@@ -8,17 +8,26 @@ phone stored on its side would print on its side without it, so it stays, alone,
 
 The panel shows the photo small; thumbnail() makes that small copy with Pillow when it is installed. Only the panel's
 own display asks for it: every document is made from the kept file.
+
+A photo the person removed waits in the profile's folder under a name of its own (removed-photo-<day>-<time>.*); the Trash
+lists it, puts it back and deletes it for good through the functions at the end (kept_photos, photo_back, purge_photo).
 """
 from __future__ import annotations
 
 import io  # the small copy's bytes (thumbnail)
+import os  # a removed photo moved back into its place
+import re  # the names removed photos wait under
 import struct  # the fields of the blocks
 import threading  # the small copies, asked for by request threads at once
 import zlib  # a PNG chunk's checksum
+from pathlib import Path  # paths
+
+from .core.workspace import gone, retried  # a file deleted or refused, and moves waited for on Windows
 
 JPEG_KEEP = {0xE0, 0xE2, 0xEE}  # APP0 (JFIF), APP2 (the colour profile), APP14 (Adobe's colour transform): what the picture needs
 JPEG_DROP = set(range(0xE1, 0xF0)) - JPEG_KEEP | {0xFE}  # every other APPn (EXIF, XMP, IPTC, makers' blocks) and comments
 PNG_DROP = {b"tEXt", b"iTXt", b"zTXt", b"tIME"}  # text (author, software, places) and the time it was saved
+PHOTO = re.compile(r"removed-photo-(\d{8}-\d{6}(?:-\d{1,3})?)\.(jpg|png)")  # a removed photo's file, as app.remove_photo names it
 
 
 def orientation(tiff: bytes) -> int:
@@ -169,3 +178,51 @@ def _make_thumbnail(data: bytes, width: int):
         return out.getvalue(), "image/jpeg"
     except Exception:  # noqa: BLE001  a file Pillow cannot read: the original goes as it is, and the browser shows what it can
         return None
+
+
+# ---------------------------------------------------------------- the photos in the Trash (apps/api/removed.py asks here)
+
+
+def kept_photos(ws) -> list[tuple[str, Path]]:
+    """The photos the person removed, kept aside by app.remove_photo, newest first: (id in the Trash, file)."""
+    found = []  # (stamp, file)
+    folder = ws.path("profile")  # where they wait
+    for f in folder.iterdir() if folder.is_dir() else []:
+        m = PHOTO.fullmatch(f.name)  # only the names remove_photo gives
+        if m and f.is_file() and not f.is_symlink():
+            found.append((m.group(1), f))
+    return [("photo:" + stamp, f) for stamp, f in sorted(found, reverse=True)]  # the stamps sort as the moments they name
+
+
+def kept_photo(ws, pid: str) -> Path | None:
+    """One removed photo by its id in the Trash, or None."""
+    return next((f for i, f in kept_photos(ws) if i == pid), None)
+
+
+def photo_back(api, pid: str) -> dict:
+    """A removed photo, back on the resume's details. A photo added since is not lost: it goes to the Trash under a name of
+    its own. Each move leaves every file under a name the Trash lists, so a move that fails hides nothing."""
+    ws = api.ws
+    with ws.lock:  # one writer
+        kept = kept_photo(ws, pid)
+        if not kept:  # back already, deleted, or never there
+            raise ValueError("removed")
+        api.remove_photo(keep=True)  # the photo there now, if any, goes to the Trash first
+        dest = ws.path("profile", "photo" + kept.suffix)  # photo.jpg or photo.png
+        retried(os.replace, kept, dest)  # then this one takes its place
+        os.utime(dest)  # a new date: the page draws it afresh
+    return {"photo": pid}
+
+
+def purge_photo(ws, pid: str):
+    """Delete a removed photo for good (the caller, the Trash, holds the locks). Returns what is done outside the locks: the
+    panel's small copy of it in memory goes."""
+    kept = kept_photo(ws, pid)
+    if not kept:
+        raise ValueError("removed")
+    gone(kept)  # held open elsewhere: said, and kept
+
+    def later() -> None:
+        with _thumbs_lock:
+            _thumbs.clear()  # the next look makes one of the photo there is
+    return later
