@@ -418,6 +418,27 @@ class TestTracker(PanelCase):
         st = self.get("/api/v1/state")  # the card now
         self.assertEqual("preparing", next(j for j in st["jobs"] if j["id"] == jid)["stage"])  # in the first column again
 
+    def test_the_calendar_file_of_one_application_holds_its_rounds(self):
+        jid = self.post("/api/v1/jobs", {"company": "감마클라우드", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # the application in view
+        other = self.post("/api/v1/jobs", {"company": "델타랩스", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # and another
+        self.post("/api/v1/tracker/round", {"job": jid, "kind": "first", "at": "2099-01-02T14:00"})  # an interview to come
+        self.post("/api/v1/tracker/round", {"job": jid, "kind": "call", "at": "2001-01-01"})  # a call long over
+        self.post("/api/v1/reminders", {"job": jid, "at": "2099-01-01", "text": "감마 서류 확인"})
+        self.post("/api/v1/reminders", {"job": other, "at": "2099-02-01", "text": "델타 서류 마감"})
+        one = self.raw_get(f"/api/v1/reminders.ics?job={jid}&lang=ko")[1].decode("utf-8")  # the Progress tab's file: this application only
+        self.assertIn("DTSTART:20990102T140000\r\nSUMMARY:감마클라우드: 1차 면접", one)  # the round to come, on its hour, named as the panel names it
+        self.assertIn("TRIGGER:-PT30M", one)  # it rings half an hour ahead
+        self.assertIn("SUMMARY:감마클라우드: 감마 서류 확인", one)  # its reminders as before
+        self.assertNotIn("채용 담당 통화", one)  # a round that is over stays out
+        self.assertNotIn("델타", one)  # and another application's reminders too
+        self.assertIn("SUMMARY:감마클라우드: First interview", self.raw_get(f"/api/v1/reminders.ics?job={jid}&lang=en")[1].decode("utf-8"))  # in English
+        every = self.raw_get("/api/v1/reminders.ics")[1].decode("utf-8")  # no job: every application's
+        self.assertIn("SUMMARY:델타랩스: 델타 서류 마감", every)
+        self.assertIn("감마 서류 확인", every)
+        with self.assertRaises(urllib.error.HTTPError) as no:  # an application that is not there
+            self.raw_get("/api/v1/reminders.ics?job=no-such-job")
+        self.assertEqual(400, no.exception.code)  # refused with words, as every route refuses an unknown job
+
 
 class TestStandin(PanelCase):
     """The agent's steps through the stand-in, on the real code path of src/ingest.py, src/draft.py and src/llm.py."""

@@ -364,8 +364,7 @@ function stagePill(j) {                                                         
 }
 function jobForm() {                                                                // paste a posting or a link
   const form = h("form", { class: "paper viewsheet", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
-    h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false),
-      h("span", { class: "hint", text: t("The fit is worked out on this PC. Tailoring with the agent sends the posting.") })),
+    h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false)),   // what goes where is the line's own chip and its hover (B-17)
     // a place to paste, not a page to type in: two rows, and a pasted link adds the job at once
     h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), h("textarea", { name: "posting", "data-key": "j-posting", rows: 2, class: "short", placeholder: t("Paste the posting's text or its link"),
       onpaste: (e) => { const v = (e.clipboardData || window.clipboardData).getData("text").trim(); if (/^https?:\/\/\S+$/i.test(v)) { e.preventDefault(); e.target.value = v; form.requestSubmit(); } } })),
@@ -520,8 +519,7 @@ function fitPart(j, f) {                                                        
     lines.length ? null : h("p", { class: "hint", text: t("No line of this kind.") }),
     f.gaps.length && want !== "strong" ? h("div", { class: "band gaps" }, h("b", {}, h("span", { class: "lit bad", "aria-hidden": "true" }), t("Gaps")),
       f.gaps.some((g) => /\s/.test(g)) ? h("ul", {}, f.gaps.filter((g) => /\s/.test(g)).map((g) => h("li", { text: g }))) : null,   // a requirement in words, one a line
-      f.gaps.some((g) => !/\s/.test(g)) ? h("div", { class: "gap-words" }, f.gaps.filter((g) => !/\s/.test(g)).map((g) => h("span", { class: "chip", text: g }))) : null,   // a single term (UNIX, gcc): side by side
-      h("span", { class: "hint", text: t("Add a fact to your profile if you have done this; the documents never claim what the evidence does not hold.") })) : null);
+      f.gaps.some((g) => !/\s/.test(g)) ? h("div", { class: "gap-words" }, f.gaps.filter((g) => !/\s/.test(g)).map((g) => h("span", { class: "chip", text: g }))) : null) : null);   // a single term (UNIX, gcc): side by side; no advice under them (B-17)
 }
 function fitLine(j, ln, i) {                                                        // one line of the posting: its rating and words; its evidence when opened
   const key = `${j.id}|${i}`, open = UI.lineOpen === key;                          // which line is open
@@ -683,10 +681,12 @@ function interviewPart(j) {                                                     
     h("div", { class: "qboard" }, b.categories.map((c) => h("section", { class: "qcol glass", "aria-label": t(CATEGORY[c.kind] || c.kind) },
       h("div", { class: "card-h" }, h("h3", { text: t(CATEGORY[c.kind] || c.kind) }), h("span", { class: "chip count", text: String(c.questions.length) })),
       segBar([["strong", "var(--green)"], ["draft", "var(--orange)"], ["weak", "var(--amber)"], ["none", "var(--rule-2)"]].map(([k, color]) =>   // how many of its questions a script answers
-        ({ n: c.questions.filter((q) => (q.coverage || "none") === k).length, words: t(COVERAGE[k]), color })), { label: t(CATEGORY[c.kind] || c.kind), id: "cov-" + c.kind, compact: true }),
-      h("ol", {}, c.questions.slice(0, 5).map((q) => h("li", {}, h("span", { class: "lit " + (COVERAGE_CLS[q.coverage] || "off"), title: t(COVERAGE[q.coverage] || COVERAGE.none) }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
+        ({ n: c.questions.filter((q) => (q.coverage || "none") === k).length, words: t(COVERAGE[k]), color })).filter((x) => x.n), { label: t(CATEGORY[c.kind] || c.kind), id: "cov-" + c.kind, compact: true }),   // the kinds this column has: a legend of "0"s said nothing and wrapped one entry alone
+      h("ol", {}, c.questions.slice(0, (UI.mapAll || {})[j.id + "|" + c.kind] ? c.questions.length : 5).map((q) => h("li", {}, h("span", { class: "lit " + (COVERAGE_CLS[q.coverage] || "off"), title: t(COVERAGE[q.coverage] || COVERAGE.none) }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
         h("span", { text: (docLang() === "en" ? q.ask_en : q.ask_ko) || q.text })))),
-      c.questions.length > 5 ? moreRow(t("and {n} more in the search view", { n: c.questions.length - 5 }), { on: true, run: () => { UI.ivPart = "search"; render(); } }) : null))),   // the rest, in the search view
+      // the rest of the column's questions, here: the key opened the search with an empty box, which lists no questions
+      c.questions.length > 5 ? moreRow((UI.mapAll || {})[j.id + "|" + c.kind] ? t("Show fewer") : t("{n} more", { n: c.questions.length - 5 }),
+        { run: () => { UI.mapAll = { ...(UI.mapAll || {}), [j.id + "|" + c.kind]: !(UI.mapAll || {})[j.id + "|" + c.kind] }; render(); } }) : null))),
     b.scripts.length ? scriptsPart(b.scripts) :
       h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Write scripts to let the agent answer the likeliest questions first.") : t("Scripts are written by the agent. Turn it on to draft them.") }),
         S.agent.state === "ready" ? null : h("div", { class: "part-keys" }, h("button", { class: "btn", type: "button", onclick: () => openAgentMenu() }, icon("agent"), t("Turn on the agent")))),   // the one fix, beside its words
@@ -1131,8 +1131,7 @@ function roundAsked(r, j) {                                                     
   const cat = b && b.ready ? (b.categories || []).find((c) => c.kind === "asked") : null;
   const qs = cat ? cat.questions.filter((q) => (q.rounds || []).includes(r.id)) : [];   // this round's questions as the map read them, a question asked again among them
   if (!qs.length) return h("div", { class: "round-asked" }, head, h("ul", {}, lines.map((q) => h("li", { text: q }))),   // no kit yet (or still read): the words as written
-    b && b.ready === false ? h("div", { class: "round-kit" }, h("span", { class: "hint", text: t("A question map shows which of them a script answers.") }),
-      h("button", { class: "btn small", type: "button", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }) }, icon("map"), t("Make the question map"))) : null);
+    b && b.ready === false ? h("div", { class: "round-kit" }, h("button", { class: "btn small", type: "button", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }) }, icon("map"), t("Make the question map"))) : null);
   const tk = task("scripts:" + j.id), writing = tk.state === "running";            // the agent writing this job's scripts now
   const missing = qs.filter((q) => ["none", "weak"].includes(q.coverage || "none")).map((q) => q.id).slice(0, 30);   // no script answers them, or one only in part (30 a press, as the route takes)
   const open = (id) => { UI.jobTab = "interview"; ivOpenScript(id); };              // the script in the scripts' search, on the interview tab
@@ -1148,7 +1147,7 @@ function roundAsked(r, j) {                                                     
           onclick: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang(), ids: missing }) }, icon("agent"),
           writing ? t("Writing… {done} of {total}", { done: tk.done || 0, total: tk.total || 0 }) : tn(missing.length, "Write a new script", "Write {n} new scripts"))
         : null,
-      h("span", { class: "hint", text: S.agent.state === "ready" ? t("For the questions no script answers, or answers only in part.") : t("Scripts are written by the agent. Turn it on to draft them.") })) : null);
+      S.agent.state === "ready" ? null : h("span", { class: "hint", text: t("Scripts are written by the agent. Turn it on to draft them.") })) : null);   // the key's words say what it writes; with no agent, why there is no key
 }
 function roundForm(j, r) {                                                          // a round written or changed: its kind, day, time, the questions, notes
   const last = (j.rounds || []).slice(-1)[0];
@@ -1197,7 +1196,8 @@ function reminders(jobs, one) {                                                 
     h("div", { class: "part-keys" },
       perm === "default" ? h("button", { class: "btn small", onclick: () => Notification.requestPermission().then(() => render()), text: t("Show reminders as notifications on this PC") }) : null,
       perm === "granted" ? h("span", { class: "pill ok", text: t("Notifications are on") }) : null,
-      h("a", { class: "btn small", href: "/api/v1/reminders.ics", download: "offerowl-reminders.ics", text: t("Add them to your calendar") })),
+      h("a", { class: "btn small", href: `/api/v1/reminders.ics?${one ? "job=" + enc(one.id) + "&" : ""}lang=${LANG}`,   // this application's reminders and rounds, its rounds in the page's words
+        download: `offerowl_${one ? one.id + "_" : ""}calendar_${String(S.today || "").replace(/-/g, "")}.ics`, text: t("Add them to your calendar") })),   // underscores and the day it was made, as every file Offerowl hands over
     jobs.some((j) => (j.reminders || []).length) ? h("div", { class: "rows" }, jobs.flatMap((j) => (j.reminders || []).map((r) => h("div", { class: "remrow" },
       h("span", {}, one ? null : h("b", { text: jobName(j) + " " }), linked(r.text), " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
       h("span", { class: "part-keys" }, h("button", { class: "btn small", "data-key": "rem-done-" + r.id, "aria-pressed": r.done ? "true" : "false", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, done: !r.done }), text: r.done ? t("Done") : t("Mark done") }),
