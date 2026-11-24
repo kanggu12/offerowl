@@ -27,7 +27,7 @@ from test_choices import Base  # noqa: E402  one data folder per test, nothing r
 from test_pdftools import write_pdf  # noqa: E402  a small PDF with a text layer
 from apps.api import app as appmod  # noqa: E402  the settings' writer, slowed down below
 from apps.api.services.library import backup, library  # noqa: E402  the names under test
-from apps.api.facts import FACT_FILES, OwnFacts  # noqa: E402  the files of a fact change, an own edition's facts
+from apps.api.services.profile import FACT_FILES, OwnFacts  # noqa: E402  the files of a fact change, an own edition's facts
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
 from apps.api.core.stamps import file_hash  # noqa: E402  what a build records
 from apps.api.core.workspace import Workspace, read_json, stored_name, write_json  # noqa: E402  the files and their names

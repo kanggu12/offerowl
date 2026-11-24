@@ -1196,7 +1196,7 @@ class TestUndoKeepsLaterFiles(unittest.TestCase):
         self.ws = Workspace(self.root)  # made
 
     def test_a_file_added_after_a_step_stays_listed(self):
-        from apps.api.facts import FACT_FILES  # the files a fact step snapshots, the list of files among them
+        from apps.api.services.profile import FACT_FILES  # the files a fact step snapshots, the list of files among them
         with self.ws.change({"code": "undo_keep"}, FACT_FILES):  # a fact kept
             (self.root / "sources" / "review.json").write_text('{"kept": ["c1"]}', encoding="utf-8")  # its own change
         self.ws.add_material("old_resume.txt", b"a fictional resume")  # a file added after it, outside any step
@@ -1205,7 +1205,7 @@ class TestUndoKeepsLaterFiles(unittest.TestCase):
         self.assertEqual("m2", self.ws.add_material("notes.txt", b"more")["id"])  # and its id is not handed out again
 
     def test_the_step_s_own_records_go_back(self):
-        from apps.api.facts import FACT_FILES  # as above
+        from apps.api.services.profile import FACT_FILES  # as above
         first = self.ws.add_material("a.txt", b"one")  # listed before the step
         with self.ws.change({"code": "undo_add_material"}, FACT_FILES):  # a step that changes a record and lists a new one
             self.ws.update_material(first["id"], state="done", facts=3)  # read

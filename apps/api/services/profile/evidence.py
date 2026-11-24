@@ -27,7 +27,7 @@ import sys  # the engine on the import path
 from datetime import date  # tenure up to today
 from pathlib import Path  # paths
 
-ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
+ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
 import factcheck  # noqa: E402  the rules that stop unsupported numbers, tools and names
@@ -286,7 +286,7 @@ class Resume:
         self.blocks: list[dict] = []  # the blocks in print order
         self.base_name = next((text_of((c.get("source") or {}).get("name")) for c in cands if c.get("origin") == "profile"), "")  # the imported file's name
         self.draft, self.live = draft, live  # the draft in force; the facts' profile as it is now, when the draft is older than the facts
-        from .services.documents import draft_links  # a draft is the documents' (imported here: they read this model)
+        from ..documents import draft_links  # a draft is the documents' (imported here: they read this model)
         self.links = draft_links(draft, lang)  # the draft's sentences by their words
         self.link_of: dict[str, dict] = {}  # sentence id -> its link in the draft
         self._units = self._live_units = self._ctx = self._files = None  # worked out when first needed
@@ -474,7 +474,7 @@ class Resume:
     def add(self, sid: str, text: str) -> str:
         """Register one sentence with its evidence and state. Returns its id."""
         text = str(text or "").strip()  # as printed
-        from .services.documents import draft_link  # a draft is the documents'
+        from ..documents import draft_link  # a draft is the documents'
         link = draft_link(self.links, text)  # a sentence the draft wrote
         if link is not None:  # its evidence is what it cited
             return self.add_drafted(sid, text, link)  # registered

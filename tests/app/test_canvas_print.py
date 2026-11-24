@@ -53,7 +53,7 @@ class ModelPrintsWhatThePdfPrints(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        from apps.api import evidence as E  # the canvas's model
+        from apps.api.services.profile import evidence as E  # the canvas's model
         prof = json.loads(FULL.read_text(encoding="utf-8"))  # the fictional person as written
         cls.m = E.Resume(prof, "ko", "navy", evmap={}, cands=[], base=None, edits={}, locks={}, details={}).build()  # the model the canvas draws
         cls.p = loaded(FULL)  # what the PDF is printed from

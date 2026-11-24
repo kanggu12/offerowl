@@ -18,7 +18,7 @@ from pathlib import Path  # paths
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
-from ...facts import text_of  # noqa: E402  plain text
+from ..profile import text_of  # noqa: E402  plain text (the profile's)
 
 WEIGHT = {"strong": 1.0, "weak": 0.5, "none": 0.0}  # what each rating adds to the score
 PLAN_LOCK = threading.Lock()  # src/cover.py's plan is not written for threads: one at a time (each takes milliseconds)

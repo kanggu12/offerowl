@@ -38,7 +38,7 @@ if __package__ in (None, ""):  # started as a file: make the relative imports wo
     __package__ = "apps.api.services.documents"  # noqa: A001  the package this file belongs to
     __import__("apps.api.services.documents")  # the package itself
 
-from ...facts import FACT_FILES, text_of  # noqa: E402  the fact files of one undo step, plain text
+from ..profile import FACT_FILES, text_of  # noqa: E402  the fact files of one undo step, plain text (the profile's)
 from ...core.workspace import read_json, write_json  # noqa: E402  files
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -341,7 +341,7 @@ def apply(tasks, job: str, lang: str, fid: str) -> dict:
     import write_resume as W  # the ledger view
     from . import documents  # the canvas model
     from . import drafts as D  # a drafted sentence's place
-    from ... import evidence as E  # sentences and their replacement (the profile's evidence rules)
+    from ..profile import field_for, replaced  # where a sentence's words live and their replacement (the profile's evidence rules)
     if job != GENERAL and (tasks.ws.job(job) or {}).get("locked"):  # a submitted application's sentences stay as they went
         raise ValueError("locked")
     rec = load(tasks, job, lang)  # the kept review
@@ -359,7 +359,7 @@ def apply(tasks, job: str, lang: str, fid: str) -> dict:
     if sid in R.link_of:  # a sentence the draft wrote: its words and its link live in the draft
         d, owner = D.load(tasks, doc_job(job))  # the stored draft
         with tasks.ws.change(label, D.files(owner) + [acts_rel(job, lang)]):  # one undo step: the draft and the act, never the review
-            if not D.put_sentence(d, R.prof, sid, lang, new, E.replaced):  # found by its id
+            if not D.put_sentence(d, R.prof, sid, lang, new, replaced):  # found by its id
                 raise ValueError("depth_changed")
             mine = DR.plain(rw["text"])  # the new sentence's words
             for x in d.get("evidence") or []:  # its link now rests on what the rewrite cites
@@ -370,7 +370,7 @@ def apply(tasks, job: str, lang: str, fid: str) -> dict:
         return {"sentence": sid, "finding": fid}
     if lang == "en" and tasks.profile_lang() == "ko":  # an English sentence of a Korean profile: its words are a translation (documents.edit_sentence)
         raise ValueError("edit_in_korean")  # the page says to edit the Korean sentence and translate again
-    place, field, k = E.field_for(sid)  # where a fact's words live
+    place, field, k = field_for(sid)  # where a fact's words live
     cids = [c for c in R.facts_at(place) if not c.startswith("details:")]  # the facts behind the item
     if not cids or field != "statement":  # nothing to write into
         raise ValueError("no_fact")
@@ -387,7 +387,7 @@ def apply(tasks, job: str, lang: str, fid: str) -> dict:
         raise ValueError("depth_unsupported")
     old = text_of(current.get("statement")) or text_of(item.get("summary") if isinstance(item, dict) else "")  # the paragraph as it is
     with tasks.ws.change(label, fact_rels(tasks, job) + [acts_rel(job, lang)]):  # one undo step: the fact and the act, never the review
-        facts.set_edit(cid, {"statement": E.replaced(old, k, new) if old else new, "evidence": named})  # the paragraph with the sentence replaced, and what it rests on
+        facts.set_edit(cid, {"statement": replaced(old, k, new) if old else new, "evidence": named})  # the paragraph with the sentence replaced, and what it rests on
         facts.set_status(cid, "accepted")  # an edited fact is kept
         facts.rebuild()  # the profile follows
         put_act(tasks, job, lang, fid, {"state": "applied", "rid": rec.get("rid"), "hash": words_hash(tasks, job, lang, unit["id"]), "unit": unit["id"]})  # used, on the words it made

@@ -34,7 +34,7 @@ if __package__ in (None, ""):  # started as a file (python3 apps/panel/server.py
     __import__("apps.panel")  # the package itself, so its modules can be found
 
 from apps.api.app import Api, data_dir  # noqa: E402  the API object and the data folder rule
-from apps.api.facts import FACT_FILES  # noqa: E402,F401  src/ui/server.py reads it from here
+from apps.api.services.profile import FACT_FILES  # noqa: E402,F401  src/ui/server.py reads it from here
 from apps.api.routes import Router  # noqa: E402  the API's table
 from apps.api.web import ApiHandler  # noqa: E402  the table behind HTTP
 

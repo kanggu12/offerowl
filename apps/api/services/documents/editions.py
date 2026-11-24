@@ -25,7 +25,7 @@ if __package__ in (None, ""):  # started as a file: make the relative imports wo
     __package__ = "apps.api.services.documents"  # noqa: A001  the package this file belongs to
     __import__("apps.api.services.documents")  # the package itself
 
-from ...facts import FACT_FILES, OwnFacts  # noqa: E402  the fact files, and an edition's own facts
+from ..profile import FACT_FILES, OwnFacts  # noqa: E402  the fact files, and an edition's own facts (the profile's)
 from ...core.workspace import Workspace, dump_json, today, write_text  # noqa: E402  files, JSON as the workspace writes it, the day, safe writes
 
 GENERAL = "-general"  # the edition with no job: the profile itself (app.py has the same name)

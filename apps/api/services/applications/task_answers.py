@@ -7,55 +7,12 @@ from ...core.workspace import read_json, write_json  # noqa: E402
 
 
 class AnswerTasks:
-    """An application's form answers: the facts they are written from, the agent's writing of them, and their file on the
-    Desktop."""
+    """An application's form answers: the agent's writing of them from the kept facts (the profile's answer_facts), and
+    their file on the Desktop."""
 
     def posting_of(self, job_id: str | None) -> str:
         """A job's posting as pasted ("" for none): the answers' checks take its names as the company's own."""
         return self.ws.posting(job_id)[:20000] if job_id else ""  # the workspace's one reader of posting.md
-
-    def answer_facts(self, notes: bool = False) -> list[dict]:
-        """The kept facts as the answers are written and checked from them: id, then its company, title, period and words. A
-        project brought in with a profile file gives its whole text (its summary and the ledger's evidence under it): its
-        card shows the first part only, and a detail further down (a tool, a system) is as much a fact as the start. With
-        notes, also the profile file's own notes that are no fact card (a role's context tables, the confirmed notes): an
-        answer the person wrote is checked against all of it, while the writing draws on the cards alone."""
-        from ...facts import _get, ledger_text, text_of  # an imported item, and its words
-        st = self.facts.status()  # which were kept
-        base = self.facts.base() or {}  # the imported profile, whole
-        out = []  # one per kept fact
-        for c in self.facts.candidates():  # every fact
-            if st.get(c["cid"]) != "accepted":  # only what the person kept
-                continue
-            head = " · ".join(x for x in (c.get("org"), c.get("title"), c.get("period")) if x)  # whose and when
-            body = str(c.get("statement") or c.get("quote") or "").strip()  # its words
-            if c.get("origin") == "profile" and c.get("kind") == "role" and isinstance(c.get("ref"), list):  # an imported role: its description and department line too
-                try:
-                    item = _get(base, c["ref"])  # the role as the file has it
-                except (KeyError, IndexError, TypeError):  # the file changed since
-                    item = None
-                if isinstance(item, dict):  # the lines under the company's name
-                    body = " ".join(x for x in (body, text_of(item.get("sub")), text_of(item.get("desc"))) if x)
-            if c.get("origin") == "profile" and c.get("kind") == "project" and isinstance(c.get("ref"), list):  # an imported project
-                try:
-                    item = _get(base, c["ref"])  # the project as the file has it
-                except (KeyError, IndexError, TypeError):  # the file changed since: the card's words stand
-                    item = None
-                if isinstance(item, dict):  # its summary, then the ledger's evidence text
-                    whole = " ".join(x for x in (text_of(item.get("summary")), ledger_text(item.get("body_md"))) if x).replace("==", "").strip()
-                    body = whole if len(whole) > len(body) else body  # never less than the card
-            out.append({"id": c["cid"], "text": (f"{head}: {body}" if body else head)[:4000]})  # bounded: one long project never fills an answer's room
-        if notes:  # the profile file's notes that no card carries
-            for ri, r in enumerate(base.get("roles") or []):  # each role's context tables (who ordered the work, the periods)
-                for ci, cx in enumerate(r.get("context") or []):
-                    words = ledger_text(cx.get("body_md")) if isinstance(cx, dict) else ""
-                    if words:
-                        out.append({"id": f"context:{ri}.{ci}", "text": f"{text_of(r.get('org')) or r.get('key') or ''}: {words}"[:4000]})
-            for ni, n in enumerate(base.get("confirmed") or []):  # the notes the person confirmed
-                words = ledger_text(n.get("body_md")) if isinstance(n, dict) else ""
-                if words:
-                    out.append({"id": f"confirmed:{ni}", "text": f"{text_of(n.get('title'))}: {words}"[:4000]})
-        return out
 
     def answers(self, job_id: str, ids: list | None = None) -> bool:
         """The answers to a job's questions, written by the agent (task "answers:<job>"); only the ones named, else all."""

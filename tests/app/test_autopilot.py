@@ -725,7 +725,7 @@ class Deliver(unittest.TestCase):
         self.assertIsNone(self.c.get("/api/v1/state")["photo"])  # gone
 
     def test_a_photo_keeps_its_picture_and_its_turn_but_not_what_the_phone_wrote(self):
-        from apps.api import photo  # the reader of the turn
+        from apps.api.services.profile import photo  # the reader of the turn
         head, rest = JPEG[:20], JPEG[20:]  # the start and JFIF, then the tables, the frame and the scan
         phone = (segment(0xE1, b"Exif\x00\x00" + camera_tiff(6))  # the maker, and stored on its side
                  + segment(0xE1, b"http://ns.adobe.com/xap/1.0/\x00<x:xmpmeta>GPSLatitude 37.5665</x:xmpmeta>")  # where

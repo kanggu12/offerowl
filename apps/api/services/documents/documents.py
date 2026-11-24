@@ -14,9 +14,8 @@ from pathlib import Path  # paths
 from urllib.parse import quote  # a job's id in a picture's address
 
 from . import drafts as D  # a job's drafted resume
-from ... import evidence as E  # the resume model and the sentence rules (the profile's evidence)
 from .. import applications  # a job's posting analysis
-from ...facts import text_of  # plain text (a fact change names its own files: Facts.change)
+from ..profile import SECTION_LABELS, SECTION_NAMES, Resume, field_for, pick_lang, replaced, text_of  # the resume model, its section names and the sentence rules, plain text (the profile's)
 from ...core.workspace import read_json, write_json  # files
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -71,14 +70,14 @@ def for_form(blocks: list, form: str) -> list:
 def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None) -> dict:
     """The resume model for the canvas (resume.schema.json), or {"kind": "resume", "missing": [...]} when it cannot be
     drawn yet: no facts kept, or the English profile missing."""
-    from ...facts import problems  # what stops a resume
+    from ..profile import problems  # what stops a resume
     facts = tasks.facts_for(job)  # the fact files: the job's own edition's when it has one
     prof, translated = profile_for(tasks, lang, job)  # the profile to draw
     if prof is None:  # the English edition without its translation
         return {"kind": "resume", "lang": lang, "theme": theme, "missing": ["needs_translation"], "blocks": [], "sentences": {}}  # the page offers the fix
     plan = applications.plan_of(tasks.ws, job) if job else {}  # the job's analysis, when a job is in view (the applications' plan)
     w = drawn(tasks, prof, lang, job)  # the facts, or a draft of them
-    R = E.Resume(w["prof"], lang, theme, evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the model's inputs
+    R = Resume(w["prof"], lang, theme, evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the model's inputs
                  edits=facts.edits(), locks=w["locks"], details=facts.details(), plan=plan, job=job, translated=translated, draft=w["draft"], live=w["live"])
     out = R.build()  # blocks, sentences, counts
     out["form"] = tasks.look()["form"]  # the form chosen in the panel
@@ -129,20 +128,20 @@ def pictures(tasks, out: dict, job: str | None, lang: str, theme: str) -> None:
         # no such section yet (an overview of the timeline alone, a hierarchy without bullets): the heading and the figure go
         # where the printed resume has them, before the first of the sections that follow it
         at = next((i for i, b in enumerate(blocks) if b.get("type") == "section" and b.get("key") in before), len(blocks))
-        blocks[at:at] = [{"type": "section", "key": section, "title": E.WORDS[lang][section], "en": E.EN_LABEL[section]}, fig]
+        blocks[at:at] = [{"type": "section", "key": section, "title": SECTION_NAMES[lang][section], "en": SECTION_LABELS[section]}, fig]
     put("timeline", "overview", ("career", "edu", "comp", "skills", "detail", "about", "motivation"))
     if tasks.edition_cfg(job, lang, theme).get("competencyFigure") is not False:  # an edition made without the hierarchy figure keeps going without it
         put("stack", "comp", ("skills", "detail", "about", "motivation"))
 
 
-def model(tasks, lang: str = "ko", job: str | None = None) -> E.Resume:
+def model(tasks, lang: str = "ko", job: str | None = None) -> Resume:
     """The resume model object itself (for edits and regeneration, which need its evidence lookups)."""
     facts = tasks.facts_for(job)  # the fact files: the job's own edition's when it has one
     prof, translated = profile_for(tasks, lang, job)  # the profile in that language
     if prof is None:  # nothing to edit in that language yet
         raise ValueError("needs_translation")  # the page offers to translate
     w = drawn(tasks, prof, lang, job)  # the facts, or a draft of them
-    R = E.Resume(w["prof"], lang, "navy", evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the same inputs as resume()
+    R = Resume(w["prof"], lang, "navy", evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the same inputs as resume()
                  edits=facts.edits(), locks=w["locks"], details=facts.details(), translated=translated, draft=w["draft"], live=w["live"])
     R.build()  # registers every sentence
     return R  # with .sent and the evidence lookups
@@ -166,19 +165,19 @@ def edit_sentence(tasks, sid: str, text: str, lang: str = "ko", job: str | None 
     if sid in R.link_of:  # a sentence of the draft: its words live there, in this language
         d, owner = D.load(tasks, job)  # the stored draft
         with ws.change({"code": "undo_sentence", "title": R.sent[sid]["text"][:60]}, D.files(owner)):  # one undo step
-            if not D.put_sentence(d, R.prof, sid, lang, text.strip()[:1000], E.replaced):  # found by its id
+            if not D.put_sentence(d, R.prof, sid, lang, text.strip()[:1000], replaced):  # found by its id
                 raise ValueError("sentence")  # a stale page
             write_json(ws.job_dir(owner) / "draft.json", d)  # saved with the job
         return model(tasks, lang, job).sent.get(sid) or {}  # its new record: the same checks looked at it again
     if lang == "en" and tasks.profile_lang() == "ko":  # an English sentence of a Korean profile
         raise ValueError("edit_in_korean")  # the page says to edit the Korean sentence and translate again
-    place, field, n = E.field_for(sid)  # where its words live
+    place, field, n = field_for(sid)  # where its words live
     text = text.strip()[:1000]  # bounded
     label = {"code": "undo_sentence", "title": R.sent[sid]["text"][:60]}  # the undo button's words
     with facts.change(label):  # one undo step, in the workspace's history even for an own edition's words
         if field in ("headline", "intro"):  # the person's own words
-            old = text_of(facts.details().get(field)) or text_of(E.pick_lang(R.prof.get("summary", {}).get(field), lang))  # the paragraph as it is
-            facts.set_details({field: E.replaced(old, n, text)})  # saved as typed
+            old = text_of(facts.details().get(field)) or text_of(pick_lang(R.prof.get("summary", {}).get(field), lang))  # the paragraph as it is
+            facts.set_details({field: replaced(old, n, text)})  # saved as typed
         else:  # a fact's field
             cids = [c for c in R.facts_at(place) if not c.startswith("details:")]  # the facts behind it (an English list written apart has its own)
             if not cids:  # nothing to write into: an item the imported file carried without a card
@@ -198,7 +197,7 @@ def edit_sentence(tasks, sid: str, text: str, lang: str = "ko", job: str | None 
                 old = text_of(current.get(field)) if field != "statement" or current.get("statement") else text_of(current.get("title"))  # the field as it is
                 if fact.get("kind") in ("project",) and field == "statement" and not text_of(current.get("statement")):  # a project without a summary yet
                     old = ""  # the sentence is new text
-                facts.set_edit(cid, {field: E.replaced(old, n, text) if old else text})  # the paragraph with the sentence replaced
+                facts.set_edit(cid, {field: replaced(old, n, text) if old else text})  # the paragraph with the sentence replaced
             facts.set_status(cid, "accepted")  # an edited fact is kept
         facts.rebuild()  # the profile follows
     R2 = model(tasks, lang, job)  # the sentences now

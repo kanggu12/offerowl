@@ -21,7 +21,7 @@ from unittest import mock  # counting the calls a cache saves
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
 sys.path.insert(0, str(ROOT / "tests" / "app"))  # the shared test case
-from apps.api import photo as P  # noqa: E402  the small copy
+from apps.api.services.profile import photo as P  # noqa: E402  the small copy
 from apps.api import tasks as T  # noqa: E402  the runner, whose deck stamp is counted
 from apps.api.core import stamps as H  # noqa: E402  the hashes and their memory
 from apps.api.core.workspace import write_json  # noqa: E402  a file written as the workspace writes it

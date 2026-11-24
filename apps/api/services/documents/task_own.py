@@ -6,7 +6,7 @@ import hashlib  # hashes
 import re  # names and patterns
 import shutil  # copies and tool lookup
 
-from ...facts import Facts  # noqa: E402  the profile's facts, and an own edition's
+from ..profile import Facts  # noqa: E402  the profile's facts, and an own edition's
 from ...core.stamps import _cached, file_hash  # noqa: E402  a small file read again only when it changed; a file's short hash
 from ...core.workspace import Workspace, read_json, sha256, write_json  # noqa: E402
 
@@ -141,7 +141,7 @@ class OwnEdition:
             return self.facts
         key = str(d)  # one reader per edition
         if key not in self._own_facts:  # read once
-            from ...facts import OwnFacts  # the job's own facts
+            from ..profile import OwnFacts  # the job's own facts
             self._own_facts[key] = OwnFacts(Workspace(d), self.facts)
         return self._own_facts[key]
 

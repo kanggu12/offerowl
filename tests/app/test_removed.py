@@ -328,7 +328,7 @@ class TestRemoved(PanelCase):
         self.post("/api/v1/removed/restore", {"id": "source:" + m["id"]})
 
     def test_what_an_older_offerowl_removed_is_listed_and_comes_back(self):
-        from apps.api.facts import FACT_FILES  # the files a fact change touches
+        from apps.api.services.profile import FACT_FILES  # the files a fact change touches
         ws, facts = self.api.ws, self.api.facts  # the running panel's own
         rec = ws.add_material("old-notes.txt", b"fictional notes")  # a file an agent read, as an earlier version kept it
         cand = {"kind": "skill", "org": "", "period": "", "title": "Old fact", "statement": "Read by an agent", "quote": "Read by an agent",

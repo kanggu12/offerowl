@@ -22,7 +22,7 @@ import threading  # the small copies, asked for by request threads at once
 import zlib  # a PNG chunk's checksum
 from pathlib import Path  # paths
 
-from .core.workspace import gone, retried  # a file deleted or refused, and moves waited for on Windows
+from ...core.workspace import gone, retried  # a file deleted or refused, and moves waited for on Windows
 
 JPEG_KEEP = {0xE0, 0xE2, 0xEE}  # APP0 (JFIF), APP2 (the colour profile), APP14 (Adobe's colour transform): what the picture needs
 JPEG_DROP = set(range(0xE1, 0xF0)) - JPEG_KEEP | {0xFE}  # every other APPn (EXIF, XMP, IPTC, makers' blocks) and comments

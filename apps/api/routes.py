@@ -127,9 +127,9 @@ class Router:
             if not f:  # none kept
                 raise NotFound(path)  # 404
             if q.get("w"):  # ?w=240: the panel's small copy, a fraction of the bytes the page would decode to draw it 120 px wide
-                from . import photo  # the copy is made there
+                from .services import profile  # the copy is made there
                 w = int(q["w"]) if str(q["w"]).isdigit() else 0  # a width in pixels
-                small = photo.thumbnail(f, max(16, min(w, photo.THUMB_MAX))) if w else None  # None: no Pillow, or small already
+                small = profile.thumbnail(f, max(16, min(w, profile.THUMB_MAX))) if w else None  # None: no Pillow, or small already
                 if small:
                     return 200, small[0], small[1]  # JPEG, or PNG for one with see-through parts
             return 200, f.read_bytes(), "image/jpeg" if f.suffix == ".jpg" else "image/png"  # as it was sent
@@ -140,7 +140,7 @@ class Router:
         if path == "/api/v1/profile":  # the profile, its readiness and its schema check
             from core.schema import validate  # the data model
             prof = a.facts.profile()  # as built from the kept facts
-            from .facts import problems  # readiness
+            from .services.profile import problems  # readiness
             return 200, {"profile": prof, "problems": problems(prof), "schema": validate.check("profile", prof)}, JSON  # shape problems too
         if path == "/api/v1/facts":  # the facts with their states
             return 200, a.facts.view(), JSON  # rows and counts
@@ -205,9 +205,9 @@ class Router:
             return 200, FileAnswer(data, headers), ctype
         m = SOURCE.match(path)  # a file brought in for the profile
         if m:
-            from . import sources  # the profile's sources
+            from .services import profile  # the profile's sources
             from .services import library  # the Library's file rules
-            found = sources.source_file(a.ws, m.group(1))  # listed, not taken off
+            found = profile.source_file(a.ws, m.group(1))  # listed, not taken off
             if not found:
                 raise NotFound(path)  # 404
             data, ctype, headers = library.answer(*found)  # byte for byte, under the name it came with

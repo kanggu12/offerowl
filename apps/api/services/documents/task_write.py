@@ -133,7 +133,7 @@ class Drafting:
         Returns {state, ...}: done with the counts, needs_agent, or failed."""
         from . import documents as DOC  # the sentences as they are drawn now
         from . import drafts as D  # where a draft is kept
-        from ...evidence import replaced  # one sentence of a paragraph (the profile's evidence rules)
+        from ..profile import replaced  # one sentence of a paragraph (the profile's evidence rules)
         import write_resume as W  # src/write_resume.py
         job_path = self.ws.job_dir(job_id)  # the job's folder
         posting = applications.posting_file(self.ws, job_id)  # where the applications keep it; the general edition has none
@@ -284,7 +284,7 @@ class Drafting:
         new = str((out or {}).get("text") or "").strip()  # the proposal
         why = draft.check_text(new, ev, style=draft.style_pack(self.style_spec()), max_len=limit + 20, highlight=(0, 1), lang=lang)  # numbers, names, style, length
         if why:  # it said something the evidence does not
-            from ...evidence import issue_codes  # the page's codes (the profile's evidence rules)
+            from ..profile import issue_codes  # the page's codes (the profile's evidence rules)
             self._set(key, state="error", error={"code": "regen_rejected", "issues": issue_codes([w for w in why if ":" in w])})  # what stopped it
             return  # the sentence stays as it was
         documents.edit_sentence(self, sid, new, lang, job)  # saved as an edit: one undo step, and the evidence check runs again

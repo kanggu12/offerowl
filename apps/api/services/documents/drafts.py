@@ -161,7 +161,7 @@ def merged(base: dict, draft: dict) -> dict:
 def slide_parts(draft: dict, pid: str, project: dict) -> dict:
     """A drafted project's slide, from the sentences that passed the checks: the scope as its lede, and what was done and what came of it
     as its cards. No model is asked, so a slide says only what the resume says."""
-    from ...evidence import sentences  # the same cut the canvas makes
+    from ..profile import sentences  # the same cut the canvas makes
     lede, cards = {}, {}  # per language
     summary = project.get("summary")  # one paragraph per language
     for lang, text in (summary.items() if isinstance(summary, dict) else []):  # each language written
@@ -290,13 +290,13 @@ def put_sentence(draft: dict, merged_profile: dict, sid: str, lang: str, new: st
     old = _read(box, key, lang)  # the paragraph as it is
     parts = None  # the sentence being replaced
     if n is not None:  # one sentence of a paragraph
-        from ...evidence import sentences  # the same cut the canvas makes
+        from ..profile import sentences  # the same cut the canvas makes
         parts = sentences(old)  # its sentences
     before = parts[n] if parts and n < len(parts) else old  # the words being replaced
     if parts and n < len(parts) - 1 and not re.search(r"[.!?]$", new.replace("==", "").strip()):  # a sentence with others after it
         new = new.strip() + "."  # with no end mark it would run into the next one, and the sentence numbers would shift
     _write(box, key, lang, replaced(old, n, new))  # the paragraph with the new sentence
-    from ...evidence import sentences as cut  # the same cut the canvas makes
+    from ..profile import sentences as cut  # the same cut the canvas makes
     link = own_link(draft, lang, before, sid, merged_profile)  # its link
     if link is not None:  # a drafted sentence keeps its evidence ids
         pieces = [x.replace("==", "") for x in cut(new)] if n is not None else [new.replace("==", "")]  # new words may be more than one sentence

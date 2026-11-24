@@ -16,9 +16,8 @@ import urllib.parse
 from collections import Counter
 from pathlib import Path
 
-from .. import applications, documents, interview  # a job's posting, a copy that went out, a kit's files
+from .. import applications, documents, interview, profile  # a job's posting, a copy that went out, a kit's files, a source
 from ..applications import FILE_TYPES, ODD_CHARS, RESERVED_NAMES, TEXT_KINDS, decodes  # a file's type and the names every system takes
-from ... import sources  # the owners' files: a source
 
 GROUPS = ("source", "input", "made", "sent", "kit")                                 # brought in for the profile, brought in for an application, made, sent, the interview kit
 BUILT = ("resume.pdf", "deck.pdf", "cover.pdf")                                     # an edition's printed files
@@ -143,7 +142,7 @@ def file_of(api, row_id: str) -> tuple[Path, str] | None:
     ws, t = api.ws, api.tasks
     kind, _, rest = str(row_id).partition(":")                                      # "made:<job>:<lang>:<name>" and the like
     if kind == "source":                                                            # a file brought in for the profile
-        return sources.source_file(ws, rest)
+        return profile.source_file(ws, rest)
     if kind == "made":                                                              # an edition's printed file
         oid, lang, name = rest.rsplit(":", 2) if rest.count(":") >= 2 else ("", "", "")
         if name not in BUILT or lang not in ("ko", "en"):

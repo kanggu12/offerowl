@@ -11,7 +11,7 @@ import json  # the undo steps' copies of files
 import re  # ids
 from pathlib import Path  # paths
 
-from .core.workspace import dump_json, gone, read_json, write_json  # files, their one spelling, a file deleted or refused
+from ...core.workspace import dump_json, gone, read_json, write_json  # files, their one spelling, a file deleted or refused
 from .facts import FACT_FILES  # the files a fact change touches
 
 SOURCE_ID = re.compile(r"m\d{1,9}")  # a source's id, as Workspace.add_material makes them

@@ -8,7 +8,7 @@ import shutil  # copies and tool lookup
 import tempfile  # temporary folders
 
 from .delivery import desktop_dir  # noqa: E402
-from ...facts import clean_name  # noqa: E402
+from ..profile import clean_name  # noqa: E402  the person's name as a file carries it (the profile's)
 from ...core.stamps import file_hash  # noqa: E402
 from ...core.workspace import read_json, sha256, today  # noqa: E402
 

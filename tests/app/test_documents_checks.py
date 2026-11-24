@@ -21,7 +21,7 @@ for p in (ROOT, ROOT / "src", ROOT / "tests" / "app", ROOT / "tests" / "render")
 from test_blind import Builds, Person  # noqa: E402  a fictional person, and builds with the typesetting stood in for
 from apps.api.services.applications import answers as A  # noqa: E402  the application answers' checks
 from apps.api.services.documents import documents  # noqa: E402  the canvas's resume model
-from apps.api.evidence import as_written  # noqa: E402  a finding's words as written
+from apps.api.services.profile.evidence import as_written  # noqa: E402  a finding's words as written
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
 from apps.api.services.documents.task_build import build_error  # noqa: E402  a failed typesetting's error
 from apps.api.core.workspace import read_json  # noqa: E402  an edition's files

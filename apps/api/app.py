@@ -19,7 +19,7 @@ from pathlib import Path  # paths
 
 from .services.applications import materials  # a job's own materials, listed with the job
 from .services.agent import BACKENDS, AgentCard, finished_runs  # the agent card, and the finished runs the page lists
-from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
+from .services.profile import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
 from .core.stamps import file_hash  # a file's short hash
 from .services.documents import DECK_STYLES, FORMS, THEMES  # the choices a document offers
 from .tasks import Tasks  # long tasks
@@ -109,7 +109,7 @@ class Api:
         """A JPEG or a PNG as the resume's photo, by what the file is, not by its name, kept without what the camera
         wrote into it (apps/api/photo.py). It replaces the one before, which waits in the Trash (put back from there or by the
         change's Undo), and goes on the resume (the setting can take it off again). Returns the old photo's Trash id, or None."""
-        from . import photo  # the metadata blocks out, the picture as it was
+        from .services.profile import photo  # the metadata blocks out, the picture as it was
         kind = next((k for magic, k in self.PHOTO_KINDS.items() if data.startswith(magic)), None)  # what the bytes are
         if not kind:  # anything else is refused
             raise ValueError("photo")  # the page says to use a JPEG or a PNG
@@ -796,7 +796,7 @@ class Api:
             raise ValueError("profile")
         import shutil  # the staging folder
         from .services.documents.editions import OWN_FILES, name_of, put_files  # every file an own edition is made of; the job's name for the undo key; the replacing
-        from .facts import OwnFacts  # the job's own facts
+        from .services.profile import OwnFacts  # the job's own facts
         root = self.ws.job_dir(jid) / "own"  # beside the job's other files
         new = root.with_name(f"own.new-{os.getpid()}")  # the one coming in, made whole beside the one before
         with self.ws.lock:  # one writer
@@ -959,7 +959,7 @@ class Api:
         with self.ws.change({"code": "undo_remove_material", "title": str(rec.get("name") or "")[:60]}, FACT_FILES + [f"sources/removed/{mid}.json"]):
             self.ws.update_material(mid, removed=True, removed_at=now_minute())  # hidden, with the day and hour the list shows
             if rec.get("example"):  # its name, email and phone leave with it, unless the person changed them since
-                from .facts import details_from  # the fields a profile file fills in
+                from .services.profile import details_from  # the fields a profile file fills in
                 det = self.facts.details()  # what "Your details" holds
                 for doc in (EXAMPLE, EXAMPLE_EN):  # either language of the example
                     for k, v in details_from(json.loads(doc.read_text(encoding="utf-8"))).items():  # each field it fills

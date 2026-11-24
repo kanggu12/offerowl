@@ -27,8 +27,7 @@ import shutil  # folders deleted whole
 import time  # the name of a folder on its way out
 from pathlib import Path  # paths
 
-from .. import agent, applications, interview  # the finished runs, a job's materials, a kit's outputs
-from ... import photo, sources  # the owners: the photo, the sources
+from .. import agent, applications, interview, profile  # the finished runs, a job's materials, a kit's outputs, the sources and the photo
 from ...core.workspace import retried  # moves waited for on Windows
 
 ASIDE_FILES = 100_000  # files counted for an aside's size: a folder larger than any workspace stops the count there
@@ -87,11 +86,11 @@ def rows(api) -> list[dict]:
     """Everything taken off, the most recently removed first."""
     ws = api.ws
     out: list[dict] = []  # what the Removed list shows
-    for m, facts in sources.removed_sources(ws):  # brought in for the profile, each with the facts a put-back brings
+    for m, facts in profile.removed_sources(ws):  # brought in for the profile, each with the facts a put-back brings
         name = str(m.get("name") or m.get("file") or "")
         out.append(_row("source:" + m["id"], "source", name, str(m.get("removed_at") or ""), int(m.get("size") or 0),
                          {"facts": facts, "ext": Path(name).suffix.lower().lstrip("."), "example": bool(m.get("example"))}))
-    for pid, ph in photo.kept_photos(ws):  # each photo removed, under its own name
+    for pid, ph in profile.kept_photos(ws):  # each photo removed, under its own name
         stamp = pid[6:]  # YYYYmmdd-HHMMSS: the moment it went
         out.append(_row(pid, "photo", "photo" + ph.suffix, f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}", ph.stat().st_size, {"ext": ph.suffix.lstrip(".")}))
     for kind in ("job", "edition"):  # off the board, and the named editions taken off
@@ -117,7 +116,7 @@ def counts(api) -> dict:
     read these without fetching the list. The asides are not counted: they were never taken off."""
     ws = api.ws
     out = {"sources": sum(1 for m in ws.all_materials() if isinstance(m, dict) and m.get("removed")),  # files brought in for the profile
-           "photo": len(photo.kept_photos(ws)), "jobs": 0, "editions": 0, "materials": 0}  # the photos; the rest below
+           "photo": len(profile.kept_photos(ws)), "jobs": 0, "editions": 0, "materials": 0}  # the photos; the rest below
     for kind, key in (("job", "jobs"), ("edition", "editions")):  # jobs and named editions
         for st in ws.jobs(removed=True, kind=kind):
             if st.get("removed"):
@@ -136,9 +135,9 @@ def restore(api, rid: str) -> dict:
     """Put one thing back where it was. Returns what came back; "read_again" when a source comes back to be read again."""
     kind, _, rest = str(rid or "").partition(":")
     if kind == "photo":
-        return photo.photo_back(api, str(rid))
-    if kind == "source" and sources.SOURCE_ID.fullmatch(rest):
-        return sources.source_back(api, rest)
+        return profile.photo_back(api, str(rid))
+    if kind == "source" and profile.SOURCE_ID.fullmatch(rest):
+        return profile.source_back(api, rest)
     if kind == "job":
         return _job_back(api, rest)
     if kind == "material":
@@ -191,7 +190,7 @@ def _busy(api) -> None:
 def _source(api, mid: str, plan: list) -> dict:
     """Delete a source for good (the caller holds the locks), through the profile, which owns its files. Adds to plan the edit
     the undo steps need: the profile's for its files, then its words out of the steps' labels. Returns what went."""
-    words, files = sources.purge_source(api, mid)  # its file, its record, its facts' states and edits, where it filled a detail
+    words, files = profile.purge_source(api, mid)  # its file, its record, its facts' states and edits, where it filled a detail
 
     def edit(step: dict) -> bool:  # one undo step without it
         hit = files(step)  # its files first, as the profile gives them
@@ -272,7 +271,7 @@ def _material(api, jid: str, mid: str, plan: list) -> dict:
 
 def _photo(api, pid: str, after: list) -> dict:
     """Delete a removed photo for good, through the profile, and later the panel's small copy of it in memory."""
-    after.append(photo.purge_photo(api.ws, pid))  # the file goes now (held open: said, and kept); its small copy outside the locks
+    after.append(profile.purge_photo(api.ws, pid))  # the file goes now (held open: said, and kept); its small copy outside the locks
     return {"photo": pid}
 
 
@@ -333,7 +332,7 @@ def delete(api, rid: str | None = None, every: bool = False) -> dict:
                     try:
                         if kind == "photo":
                             _photo(api, i, after)
-                        elif kind == "source" and sources.SOURCE_ID.fullmatch(rest):
+                        elif kind == "source" and profile.SOURCE_ID.fullmatch(rest):
                             _source(api, rest, plan)
                         elif kind == "job":
                             _job(api, rest, plan, after)
@@ -353,7 +352,7 @@ def delete(api, rid: str | None = None, every: bool = False) -> dict:
                     steps = ws.scrub(lambda step: any([edit(step) for edit in plan]))  # every edit on every step: a list, so none is skipped
                 if any(i.startswith("source:") for i in done):  # facts went: the profile follows
                     api.facts.rebuild()
-                    sources.stale_translation(api)  # and an English profile made from the one before goes
+                    profile.stale_translation(api)  # and an English profile made from the one before goes
     finally:  # outside the locks: a build waiting for the workspace never meets a deletion waiting for the build
         for job in after:
             job()

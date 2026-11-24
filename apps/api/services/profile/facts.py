@@ -23,12 +23,12 @@ import re  # the marks of a ledger's text
 import sys  # the engine's folder on the import path
 from pathlib import Path  # paths
 
-ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
+ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 import review  # noqa: E402  the merge rules of the review step
 
-from .core.stamps import file_hash  # noqa: E402  the profile's short hash
-from .core.workspace import Workspace, read_json, write_json  # noqa: E402  files and undo
+from ...core.stamps import file_hash  # noqa: E402  the profile's short hash
+from ...core.workspace import Workspace, read_json, write_json  # noqa: E402  files and undo
 
 # The files a fact change touches (relative to the workspace), for Workspace.change().
 FACT_FILES = ["sources/candidates.json", "sources/review.json", "sources/edits.json", "profile/details.json",  # every file a fact change can write, so one undo restores them all

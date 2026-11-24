@@ -26,7 +26,7 @@ from pathlib import Path  # paths
 from .. import applications, interview  # a job's posting and plan; whether it has an interview kit
 from ...core.stamps import content_hash, file_hash  # noqa: E402  an edition's record of what it was made from
 from ...core.workspace import read_json, retried, write_json  # noqa: E402  files
-from ...facts import problems  # noqa: E402  what stops a resume
+from ..profile import problems  # noqa: E402  what stops a resume (the profile's)
 
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
