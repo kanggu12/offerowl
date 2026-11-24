@@ -36,9 +36,9 @@ import unicodedata  # one spelling of a name that a Mac sends decomposed
 import urllib.parse  # a file's own name in a header, as RFC 6266 writes it
 from pathlib import Path  # paths
 
-from .core.workspace import dump_json, now_minute, read_json, retried, sha256, today, tmp_name, write_json  # files, their one spelling, and their hashes
+from ...core.workspace import dump_json, now_minute, read_json, retried, sha256, today, tmp_name, write_json  # files, their one spelling, and their hashes
 
-ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
+ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 log = logging.getLogger("offerowl.panel")  # the panel's log
 KINDS = {  # the kinds a job keeps, by their extension, and the type a file of each is answered with
     "pdf": "application/pdf",  # documents and decks printed to PDF
@@ -275,7 +275,7 @@ def undo_edit(jid: str, mid: str):
 def export(ws, jid: str, mid: str) -> list[str]:
     """A copy of a material on the Desktop under the name it came with, never over another file, read back against the hash
     it came in with. Returns the name written. Raises ValueError: material, material_changed, copy_unreadable."""
-    from .tasks import desktop_dir  # the person's Desktop (OFFEROWL_DESKTOP in tests and in the container)
+    from ...delivery import desktop_dir  # the person's Desktop (OFFEROWL_DESKTOP in tests and in the container)
     rec = find(ws, jid, mid)  # still on the list
     if not rec:  # gone, or never there
         raise ValueError("material")

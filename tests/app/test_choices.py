@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))  # apps/ is found from here
 sys.path.insert(0, str(ROOT / "src"))  # so is cover.py
 from apps.api.services.agent import agent as agentmod  # noqa: E402  the sign-in states
 from apps.api import app as appmod  # noqa: E402  the settings
-from apps.api import postings  # noqa: E402  the link fetch
+from apps.api.services.applications import postings  # noqa: E402  the link fetch
 from apps.api.core.workspace import read_json, write_json  # noqa: E402  the files of a job
 import cover as covermod  # noqa: E402  the letter's steps
 
@@ -848,7 +848,7 @@ class EnglishAnswerTests(unittest.TestCase):
     """An English answer is not held word by word against Korean facts: only its numbers and organisations are."""
 
     def test_plain_english_words_pass_and_numbers_still_count(self):
-        from apps.api import answers as A  # the checks
+        from apps.api.services.applications import answers as A  # the checks
         q = {"text": "Why do you want to join us?", "limit": 200, "unit": "words"}  # an English question
         facts = {"f1": "감마 · 플랫폼 개발: 결제 백엔드를 설계하고 운영했다"}  # a Korean fact
         ok = A.problems(q, "I designed and ran a payment backend, and I would like to build the same care into your platform.", [], facts, {})
@@ -857,7 +857,7 @@ class EnglishAnswerTests(unittest.TestCase):
         self.assertTrue([x for x in bad if x.startswith("unsupported")])  # a number the facts do not hold still stops it
 
     def test_the_postings_names_are_the_companys(self):
-        from apps.api import answers as A  # the checks
+        from apps.api.services.applications import answers as A  # the checks
         q = {"text": "왜 지원했나요?", "limit": 300, "unit": "chars"}  # a Korean question
         facts = {"f1": "감마 · 플랫폼 개발: 결제 백엔드를 설계하고 운영했다"}  # a Korean fact
         answer = "결제 백엔드를 운영한 경험으로 델타의 Nimbus 플랫폼을 함께 만들고 싶습니다."  # the company's product, named
@@ -868,7 +868,7 @@ class EnglishAnswerTests(unittest.TestCase):
         self.assertTrue([x for x in A.problems(q, said, [], facts, {}, posting) if x.startswith("unsupported")])  # numbers are the person's facts only
 
     def test_markdown_marks_are_said(self):
-        from apps.api import answers as A  # the checks
+        from apps.api.services.applications import answers as A  # the checks
         q = {"text": "Tell us about a project.", "limit": 60, "unit": "words"}
         facts = {"f1": "감마 · 플랫폼 개발: 결제 백엔드를 설계하고 운영했다"}
         self.assertIn("markup", A.problems(q, "**Payment backend**\n\nI designed and ran a payment backend for the team.", [], facts, {}))   # bold marks a form shows as they are

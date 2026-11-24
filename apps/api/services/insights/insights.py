@@ -87,7 +87,7 @@ def result_kind(stage: str, words: str) -> str:
 
 def days_of(job: dict) -> dict:
     """The days that count for a job (tracker.stage_days): kept on the panel's jobs as `days`, worked out otherwise."""
-    from ...tracker import stage_days                                               # none left from a move taken back
+    from ..applications import stage_days                                           # none left from a move taken back
     return job.get("days") if isinstance(job.get("days"), dict) else stage_days(job)
 
 

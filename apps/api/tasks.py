@@ -36,7 +36,7 @@ from .delivery import WSL_DESKTOP, desktop_dir, in_wsl, open_in_files, windows_d
 from .task_own import OwnEdition, OWN_FORM_KEYS  # noqa: E402,F401  Tasks' part in apps/api/task_own.py
 from .services.interview import Kits  # noqa: E402  Tasks' part in apps/api/services/interview/task_kit.py
 from .task_export import Exports  # noqa: E402,F401  Tasks' part in apps/api/task_export.py
-from .task_answers import AnswerTasks  # noqa: E402,F401  Tasks' part in apps/api/task_answers.py
+from .services.applications import Analyses, AnswerTasks  # noqa: E402  Tasks' parts in apps/api/services/applications: the posting analysis, the answers
 from .task_compare import Comparisons  # noqa: E402,F401  Tasks' part in apps/api/task_compare.py: twin, other language, deck, baseline
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -168,7 +168,7 @@ def ledger_for_resume(prof: dict, style: dict, compact: int = 0, drop: int = 0) 
     return {**prof, "sections": out} if prof.get("sections") else prof
 
 
-class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Comparisons):
+class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Analyses, Comparisons):
     """Every long task of one panel. state() is what the panel shows."""
 
     def __init__(self, ws: Workspace, facts: Facts, card):
@@ -543,53 +543,6 @@ class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Comparisons):
             write_json(job_path / "draft.record.json", record)  # what the page shows
         DOC.resume(self, lang, "navy", job_id)  # a draft the canvas cannot read must fail here, inside the task
         return {"state": "done", **record["counts"]}  # the task's result
-
-    def analyze(self, job_id: str, agent: bool = True, step: bool = True) -> bool:
-        """Match the posting to the profile (task "analyze:<job>"). agent=False keeps it on this PC, by words. step=False
-        makes no undo step of its own: the analysis that follows adding a job or pasting its posting belongs to that change,
-        whose step holds plan.json (a step of its own would come after it and turn the toast's Undo into "moved")."""
-        return self.start(f"analyze:{job_id}", self._analyze, job_id, agent, step)  # one analysis per job at a time
-
-    def _analyze(self, job_id: str, agent: bool = True, step: bool = True) -> None:
-        import draft  # src/draft.py
-        from . import fit  # the fit by words
-        key = f"analyze:{job_id}"  # this task
-        rel = f"jobs/{job_id}/plan.json"  # where the plan is kept
-        for _ in range(3):  # a posting pasted again, or taken back by an undo, while this ran: the plan follows the newer text
-            path = self.ws.job_dir(job_id) / "posting.md"  # the posting
-            if not path.is_file():  # the job was taken back meanwhile (the toast's Undo): no plan for a job no longer there
-                self._set(key, state="done", step="", result={})
-                return
-            posting = path.read_text(encoding="utf-8")  # the posting as it is now
-            plan = self._plan_of(key, posting, agent, draft, fit)  # the analysis itself
-            with (self.ws.change({"code": "undo_analysis"}, [rel]) if step else self.ws.lock):  # its own undo step, or part of the change that started it
-                if path.is_file() and path.read_text(encoding="utf-8") == posting:  # still the posting it was made from
-                    write_json(self.ws.path(rel), plan)  # saved with the job
-                    break
-        else:  # the posting kept changing: the last paste's own analysis, or the next one, writes the plan
-            self._set(key, state="done", step="", result={})
-            return
-        self._set(key, state="done", step="", result={k: plan.get(k) for k in ("skillsFocus", "projectOrder", "by")})  # the page shows these
-
-    def _plan_of(self, key: str, posting: str, agent: bool, draft, fit) -> dict:
-        """The plan of one posting against the profile as it is now: the agent's when it answers, else the fit by words."""
-        prof = self.facts.profile()  # the profile as it is now
-        self._set(key, step="asking_agent")  # the step the page shows
-        cfg, by = None, "words"  # the agent's plan when it answers, else the words
-        with self.turn(key, self.model_lock):  # one model task at a time, said on the page while it waits
-            if agent and self.backend() != "none":  # an agent is on and may be asked: it picks what the job needs
-                try:
-                    cfg, steps = draft.task_jd(prof, posting)  # skill groups first, strengths back, project order
-                    by = "agent"  # made by the agent
-                except draft.Stopped as exc:  # the agent stopped or was never there: the words still give an order
-                    log.info("analysis stopped, words instead: %s", exc)  # the reason for the log
-                    cfg = None  # fall back below
-        if cfg is None:  # no agent, or it stopped: the fit by words orders the resume
-            self._set(key, step="matching_words")  # the step the page shows
-            cfg = fit.plan_by_words(prof, fit.compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates()))  # no model
-        plan = {k: cfg.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder") if cfg.get(k)}  # what the build uses
-        plan.update(at=today(), profile=file_hash(self.ws.path("profile", "profile.json")), by=by)  # when, from which profile, by whom
-        return plan
 
     # ------------------------------------------------------------------ the English profile
 

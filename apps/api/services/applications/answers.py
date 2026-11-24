@@ -12,10 +12,12 @@ Kept in jobs/<job>/questions.json:
     {"questions": [{"id", "text", "limit", "unit": "chars"|"words", "answer", "cites": [fact ids], "state", "issues", "at"}]}
 """
 import collections  # word counts
+import json  # the questions file, read as the autopilot reads it
 import math  # the rarity weight
 import re  # words and sentences
 import threading  # one writer of a job's questions at a time
 import time  # when an answer was written
+from pathlib import Path  # paths
 
 UNITS = ("chars", "words")  # a limit in characters (Korean forms count them with spaces) or in words
 MAX_QUESTIONS = 12  # questions one job keeps: a form rarely has more
@@ -26,6 +28,17 @@ SHORT = 0.6  # an answer under this share of its limit is said to be short: a fo
 # brackets, a template's double braces, a row of circles (○○ 회사), or a bracketed slot name. A form would send them as they are
 PLACEHOLDER = re.compile(r"<[^<>\s][^<>\n]{0,38}>|\b(?:TODO|TBD|FIXME)\b|\[(?:…|\.{3})\]|\{\{[^{}\n]{0,40}\}\}|[○◯]{2,}"
                          r"|\[(?:링크|주소|회사명?|이름|날짜|숫자|link|url|name|company|date|number|insert[^\]\n]{0,20})\]", re.I)
+
+
+def questions_file(ws, jid: str) -> Path:
+    """Where a job's questions and answers are kept (job_dir checks the id first)."""
+    return ws.job_dir(jid) / "questions.json"
+
+
+def kept_questions(ws, jid: str) -> list[dict]:
+    """A job's application questions as kept, none when it has none (the autopilot asks here before it answers them)."""
+    f = questions_file(ws, jid)  # jobs/<job>/questions.json
+    return (json.loads(f.read_text(encoding="utf-8")).get("questions") or []) if f.is_file() else []
 
 
 def placeholders(answer: str) -> list[str]:

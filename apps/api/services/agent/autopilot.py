@@ -143,8 +143,9 @@ def pick_contact(texts: list[str], rx: re.Pattern, key: str) -> str:
 
 
 def read_questions(api, jid: str) -> list[dict]:
-    """A job's application questions as kept (apps/api/answers.py), none when it has none."""
-    return (json.loads((api.ws.job_dir(jid) / "questions.json").read_text(encoding="utf-8")).get("questions") or []) if (api.ws.job_dir(jid) / "questions.json").is_file() else []
+    """A job's application questions as kept, none when it has none: the applications service's own reading."""
+    from ..applications import kept_questions  # the owner of questions.json
+    return kept_questions(api.ws, jid)
 
 
 def estimate(n_files: int, with_job: bool, agent: bool = True) -> dict:

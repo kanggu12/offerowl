@@ -17,7 +17,7 @@ import threading  # the agent card's first look
 import time  # caches
 from pathlib import Path  # paths
 
-from . import materials  # a job's own materials, listed with the job
+from .services.applications import materials  # a job's own materials, listed with the job
 from .services.agent import BACKENDS, AgentCard, finished_runs  # the agent card, and the finished runs the page lists
 from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
 from .tasks import DECK_STYLES, FORMS, THEMES, Tasks, file_hash  # long tasks
@@ -179,7 +179,7 @@ class Api:
     def questions_of(self, jid: str) -> list[dict]:
         """A job's application questions as the page shows them: each with its answer's length as the form counts it, and
         the facts the answer rests on (apps/api/answers.py)."""
-        from . import answers as A  # the counting
+        from .services.applications import answers as A  # the counting
         qs = read_json(self.ws.job_dir(jid) / "questions.json", {}).get("questions") or []  # as kept
         heads = {c["cid"]: " · ".join(x for x in (c.get("org"), c.get("title")) if x) for c in self.facts.candidates()} if any(q.get("cites") for q in qs) else {}  # each fact's name
         return [{**q, "issues": A.with_placeholders(q), "count": A.count(q.get("answer", ""), q.get("unit", "chars")),  # a slot left to fill is said even under an answer checked before
@@ -188,7 +188,7 @@ class Api:
     def set_questions(self, req: dict) -> None:
         """A job's questions as the page sends them, in order; a question that did not change keeps its answer."""
         import draft  # src/draft.py: the style pack
-        from . import answers as A  # the checks
+        from .services.applications import answers as A  # the checks
         jid = self.need_job(req)  # which job
         f = self.ws.job_dir(jid) / "questions.json"  # where they are kept
         st = self.ws.job(jid)  # its name, for the undo key
@@ -208,7 +208,7 @@ class Api:
     def paste_questions(self, req: dict) -> int:
         """The questions of a form pasted as the form shows them, read with their limits and added after the ones kept.
         Returns how many were added."""
-        from . import answers as A  # the reading and the checks
+        from .services.applications import answers as A  # the reading and the checks
         jid = self.need_job(req)  # which job
         found = A.parse_questions(str(req.get("text") or "")[:20000])  # each question with its limit
         if not found:  # nothing that reads as a question
@@ -234,7 +234,7 @@ class Api:
             f = Path(tmp) / f"form{suffix}"
             f.write_bytes(data)
             if suffix in (".html", ".htm"):  # a saved page: its text without the markup
-                from . import postings  # the page reader the links use
+                from .services.applications import postings  # the page reader the links use
                 text = postings.page_text(data.decode("utf-8", "replace"))
             else:
                 text = ingest.ocr(f, block=True) if suffix in ingest.IMAGES else ingest.to_text(f)  # a screenshot read line by line; a PDF's text layer
@@ -243,7 +243,7 @@ class Api:
     def edit_answer(self, req: dict) -> None:
         """The person's own words for one answer, checked as a drafted answer is (length, facts, style)."""
         import draft  # src/draft.py: the style pack
-        from . import answers as A  # the checks
+        from .services.applications import answers as A  # the checks
         jid = self.need_job(req)  # which job
         f = self.ws.job_dir(jid) / "questions.json"  # where they are kept
         qs = read_json(f, {}).get("questions") or []  # as kept
@@ -521,7 +521,7 @@ class Api:
     def fit(self, job_id: str, posting: str | None = None) -> dict:
         """The fit of the profile to a job's posting (fit.compute), cached until the posting or the profile changes. A caller
         that read the posting already passes it (the state reads each job's once per poll)."""
-        from . import fit as F  # the fit by words
+        from .services.applications import fit as F  # the fit by words
         posting = self.ws.posting(job_id) if posting is None else posting  # the posting, read now unless given
         key = (job_id, hashlib.sha1(posting.encode("utf-8")).hexdigest(), self.profile_hash())  # what the fit depends on
         with self._fit_lock:  # one computation per key, and the cache never changes while it is read
@@ -531,7 +531,7 @@ class Api:
         """The fit the lists show (the cards, the board, the list): the one for the profile now when it is made, else the last
         one made for this posting while a thread makes the new one, so a change of one fact answers at once instead of after
         every application's fit is made again (seconds with a few dozen applications). The fit tab asks fit() itself, made now."""
-        from . import fit as F  # the fit by words
+        from .services.applications import fit as F  # the fit by words
         key = (job_id, hashlib.sha1(posting.encode("utf-8")).hexdigest(), self.profile_hash())  # what the fit depends on
         with self._fit_lock:
             if key in self._fit_cache:  # made for this profile
@@ -550,7 +550,7 @@ class Api:
     def _fit_run(self) -> None:
         """Make the pending fits again, one at a time, then stop. Each is made outside the lock, so a poll that reads the
         lists meanwhile is never kept waiting."""
-        from . import fit as F
+        from .services.applications import fit as F
         time.sleep(0.8)  # after the answer that changed the profile has gone: a thread busy with fits slows every read of a file (the GIL)
         while True:
             with self._fit_lock:
@@ -618,7 +618,8 @@ class Api:
 
     def job_view(self, st: dict) -> dict:
         """One job as the page draws it: its analysis, its fit's summary and its last editions."""
-        from . import documents, tracker  # editions, and the days that count
+        from . import documents  # editions
+        from .services.applications import tracker  # the days that count
         jd = self.ws.job_dir(st["id"])  # its folder
         plan = read_json(jd / "plan.json", {})  # the posting analysis
         builds = documents.editions(self.tasks, st["id"])  # per language
@@ -712,7 +713,7 @@ class Api:
 
     def _state(self) -> dict:
         """state, inside one read."""
-        from . import tracker  # due reminders
+        from .services.applications import tracker  # due reminders
         from .services import library  # what was taken off, counted by the Trash
         tasks = self.tasks.state()  # first, as the docstring says
         prof = self.facts.profile()  # the profile
@@ -995,14 +996,14 @@ class Api:
         posting = str(req.get("posting") or "").strip()  # the posting
         url = str(req.get("url") or "").strip()  # or the link it lives at
         if not posting and url:  # a link alone: fetch the page's text once
-            from . import postings  # the fetch
+            from .services.applications import postings  # the fetch
             got = postings.fetch(url, allow_local=os.environ.get("OFFEROWL_ALLOW_LOCAL_LINKS") == "1")  # raises ValueError with a code
             posting = got["text"]  # the posting's text
         company, role = str(req.get("company") or "").strip()[:80], str(req.get("role") or "").strip()[:80]  # both optional, bounded
         if len(posting) < 20:  # too short to be a posting
             raise ValueError("posting")  # nothing to analyze
         if not company and not role:  # nothing typed: the posting's own words name it
-            from . import fit as F  # the posting parser
+            from .services.applications import fit as F  # the posting parser
             f = F.compute({"schema": "resume-profile/0.1", "roles": [{"org": "-", "projects": [{"id": "x", "title": "-", "summary": "-"}]}]}, posting)  # parse only
             company = (f.get("company") or "")[:80]  # the company the posting names
             role = f.get("role") or posting.splitlines()[0]  # its title, else its first line
@@ -1024,7 +1025,7 @@ class Api:
         # undo takes the job away, the questions a posting brought along with it
         with self.ws.change({"code": "undo_add_job", "company": company or role}, self.ws.job_files(jid) + [f"jobs/{jid}/questions.json"]):
             write_text(self.ws.job_dir(jid) / "posting.md", posting + "\n")  # the posting as pasted
-            from . import answers as A  # a posting that lists the form's questions brings them along
+            from .services.applications import answers as A  # a posting that lists the form's questions brings them along
             asked = A.parse_questions(posting, strict=True)  # only questions with a limit, or under a questions heading
             if asked:  # nobody types them again
                 write_json(self.ws.job_dir(jid) / "questions.json", {"questions": A.clean_questions(asked, [])})
@@ -1124,7 +1125,7 @@ class Api:
     def clear_batch_day(self, day: str) -> list[str]:
         """The stage days that equal the day a batch of applications was added (tracker.batch_day), cleared on those cards in
         one undo step: the day of the adding was stamped on them, not the day they were sent or answered. The ids changed."""
-        from . import tracker  # the batch
+        from .services.applications import tracker  # the batch
         with self.ws.lock:  # read and written in one step
             jobs = self.ws.jobs()  # every card on the board, as kept
             batch = tracker.batch_day(jobs)  # found again here, never taken from the page
@@ -1150,7 +1151,7 @@ class Api:
 
     def round(self, req: dict) -> dict | None:
         """Add, change or remove an interview round on a job (tracker.set_round). One undo step."""
-        from . import tracker  # the rounds' rules
+        from .services.applications import tracker  # the rounds' rules
         with self.ws.lock:  # looked up and changed in one step: a job deleted for good meanwhile is refused
             jid = self.need_job(req)  # which job
             st = self.ws.job(jid)  # its status
@@ -1161,7 +1162,7 @@ class Api:
 
     def reminder(self, req: dict) -> dict | None:
         """Add a reminder to a job, or mark one done or remove it. One undo step."""
-        from . import tracker  # the reminder rules
+        from .services.applications import tracker  # the reminder rules
         with self.ws.lock:  # looked up and changed in one step: a job deleted for good meanwhile is refused
             jid = self.need_job(req)  # which job
             st = self.ws.job(jid)  # its status

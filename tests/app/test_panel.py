@@ -236,7 +236,7 @@ class TestJobs(PanelCase):
         self.assertIn("백엔드 개발 경력 3년 이상", f["gaps"])  # the line no evidence covers is a gap
         strong = [x for x in f["lines"] if x["rating"] == "strong"]  # covered lines
         self.assertTrue(strong and all(x["evidence"] for x in strong))  # each with its evidence
-        from apps.api import fit as F  # the fit itself, worked out with and without the profile's shared units
+        from apps.api.services.applications import fit as F  # the fit itself, worked out with and without the profile's shared units
         api = type(self).srv.RequestHandlerClass.panel  # the panel's API
         prof, posting = api.facts.profile(), POSTING.read_text(encoding="utf-8")
         alone = F.compute(prof, posting, evmap=api.facts.evidence(), cands=api.facts.candidates())  # units made for this call
@@ -930,7 +930,7 @@ class TestDaysOfABatch(PanelCase):
 
     def test_a_day_after_a_later_steps_never_counts(self):
         sys.path.insert(0, str(ROOT))
-        from apps.api import tracker  # the rule itself
+        from apps.api.services.applications import tracker  # the rule itself
         job = {"stage": "result", "dates": {"preparing": "2026-11-07", "submitted": "2026-11-07", "result": "2026-10-28"}}
         self.assertEqual({"result": "2026-10-28"}, tracker.stage_days(job))  # prepared and sent after the answer: neither counts
         job = {"stage": "interview", "dates": {"preparing": "2026-10-01", "submitted": "2026-10-05", "interview": "2026-10-20"}}

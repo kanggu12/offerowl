@@ -24,7 +24,7 @@ import urllib.parse  # paths and queries
 import urllib.request  # the kit, reached in this process
 from pathlib import Path  # the folder an upload is written to
 
-from . import materials  # a job's own materials, sent as files
+from .services.applications import materials  # a job's own materials, received as files (its cap read at each upload)
 from .routes import JSON, Router, dumps  # the API's table
 
 MAX_JSON = 2_000_000  # bytes of a JSON request

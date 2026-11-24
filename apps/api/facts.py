@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundl
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 import review  # noqa: E402  the merge rules of the review step
 
+from .core.stamps import file_hash  # noqa: E402  the profile's short hash
 from .core.workspace import Workspace, read_json, write_json  # noqa: E402  files and undo
 
 # The files a fact change touches (relative to the workspace), for Workspace.change().
@@ -473,6 +474,11 @@ class Facts:
         with self.ws.lock:  # a page's read and a task may both find it missing: one builds it
             p = read_json(self.ws.path("profile", "profile.json"), None)  # built meanwhile by the other one?
             return p if isinstance(p, dict) else self.rebuild()  # built once when it was never written
+
+    def profile_hash(self) -> str:
+        """The short hash of the profile file as it is now ("" before the first one): what a plan, a fit and an edition
+        record, so they can say later whether they were made from this profile."""
+        return file_hash(self.ws.path("profile", "profile.json"))  # remembered while the file is unchanged (core/stamps.py)
 
     def change(self, label: dict, rels=None):
         """One undo step for a change of these facts: the fact files (FACT_FILES, or the files named) as they are now are

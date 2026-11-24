@@ -19,7 +19,7 @@ for p in (ROOT, ROOT / "src", ROOT / "tests" / "app", ROOT / "tests" / "render")
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 from test_blind import Builds, Person  # noqa: E402  a fictional person, and builds with the typesetting stood in for
-from apps.api import answers as A  # noqa: E402  the application answers' checks
+from apps.api.services.applications import answers as A  # noqa: E402  the application answers' checks
 from apps.api import documents  # noqa: E402  the canvas's resume model
 from apps.api.evidence import as_written  # noqa: E402  a finding's words as written
 from apps.api.routes import Router  # noqa: E402  the table the panel calls

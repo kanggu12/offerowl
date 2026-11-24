@@ -16,9 +16,9 @@ import urllib.parse
 from collections import Counter
 from pathlib import Path
 
-from .. import interview  # a kit's files
-from ... import postings, sources  # the owners' files: a job's posting, a source
-from ...materials import KINDS, ODD, RESERVED, TEXT, decodes  # a file's type and the names every system takes
+from .. import applications, interview  # a job's posting, a kit's files
+from ..applications import FILE_TYPES, ODD_CHARS, RESERVED_NAMES, TEXT_KINDS, decodes  # a file's type and the names every system takes
+from ... import sources  # the owners' files: a source
 from ...task_export import sent_file  # a copy that went out with an application
 
 GROUPS = ("source", "input", "made", "sent", "kit")                                 # brought in for the profile, brought in for an application, made, sent, the interview kit
@@ -45,8 +45,8 @@ def answer(f: Path, name: str | None = None) -> tuple[bytes, str, dict]:
     web page sandboxed so it runs nothing at the panel's address (materials.answer does the same for a job's files)."""
     data = f.read_bytes()                                                           # byte for byte
     kind = ext(f.name)                                                              # by its name
-    ctype = {**KINDS, "json": "application/json", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}.get(kind, "application/octet-stream")
-    if kind in TEXT or kind == "json":                                              # text: the browser must know how to read it
+    ctype = {**FILE_TYPES, "json": "application/json", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}.get(kind, "application/octet-stream")
+    if kind in TEXT_KINDS or kind == "json":                                              # text: the browser must know how to read it
         ctype += next((f"; charset={label}" for label, enc in (("utf-8", "utf-8"), ("euc-kr", "cp949")) if decodes(data, enc)), "")
     shown = name or f.name                                                          # the name it is saved under
     plain = re.sub(r'[^\x20-\x7e]|["\\]', "_", shown)                               # for an old browser: plain letters only
@@ -89,7 +89,7 @@ def listing(api) -> dict:
         with api.gone_meanwhile(j["id"]):                                             # deleted for good while this was read: left out
             jid = j["id"]                                                               # its id
             owner = {"job": jid, "company": j.get("company") or jid, "role": j.get("role") or "", "stage": j.get("stage")}
-            posting = postings.posting_file(ws, jid)                                    # the posting as it was read
+            posting = applications.posting_file(ws, jid)                                    # the posting as it was read
             if posting.is_file() and posting.stat().st_size:
                 rows.append({"group": "input", "id": "posting:" + jid, "name": "posting.md", "kind": "posting", "size": posting.stat().st_size,
                              "date": stamp(posting), "owner": owner, "note": {"chars": j.get("posting_chars") or 0, "head": j.get("posting_head") or ""},
@@ -164,12 +164,12 @@ def desk_name(name: str) -> str:
     """A Library file's name as it lands on the Desktop, one every system takes: no character Windows refuses, no name it
     keeps for a device (CON.md), no dot or space at the end, at most 180 bytes with the extension kept whole (a disk takes
     255; a twin's number needs room)."""
-    name = ODD.sub("_", name)  # refused characters out
+    name = ODD_CHARS.sub("_", name)  # refused characters out
     stem, dot, ext = name.rpartition(".")  # the last extension
     if not dot or not stem or not re.fullmatch(r"\w{1,16}", ext):  # no extension, a dot file, or a dot followed by no extension ("notes. ")
         stem, ext = name, ""  # all of it is the name
     stem = stem.strip(" .") or "file"  # Windows takes no name that ends in a dot or a space
-    if RESERVED.fullmatch(stem.split(".")[0]):  # a device name of Windows, whatever follows it
+    if RESERVED_NAMES.fullmatch(stem.split(".")[0]):  # a device name of Windows, whatever follows it
         stem = "_" + stem  # a mark before it, and it can be made
     suffix = f".{ext}" if ext else ""  # kept whole: the system opens the file by it
     while len((stem + suffix).encode("utf-8")) > 180 and len(stem) > 1:  # one character fewer, never half of one

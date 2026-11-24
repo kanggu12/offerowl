@@ -13,7 +13,8 @@ import logging  # bugs go to the log
 import re  # paths
 import urllib.parse  # job ids in paths
 
-from . import documents, materials, tracker  # the canvas, a job's own materials, the tracker
+from . import documents  # the canvas
+from .services.applications import materials, tracker  # a job's own materials, the tracker
 from .services import interview  # the interview board and the kit's files
 from .app import Api  # the API object
 from .tasks import LANGS, THEMES, desktop_dir, open_in_files  # options and the file manager
@@ -186,12 +187,12 @@ class Router:
             return 200, a.tasks.deck_live(a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2), theme_of(q.get("theme"))), JSON  # a page, or why there is none yet
         m = JOBFILE.match(path)  # the Library's files of one job
         if m:  # the posting, a sent copy, a kit's file
-            from . import postings  # where a job's posting is kept
+            from .services import applications  # where a job's posting is kept
             from .services import library  # the Library's file rules
             from .task_export import sent_file  # a copy that went out
             jid, part = a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2)  # it exists
             if part == "posting":  # the posting as it was read
-                f, name = postings.posting_file(a.ws, jid), "posting.md"
+                f, name = applications.posting_file(a.ws, jid), "posting.md"
             elif part.startswith("sent/"):  # only a copy the lock recorded
                 f, name = sent_file(a.ws, jid, part[5:]), part[5:]
             else:  # kit/<name> or kit/out/<name>

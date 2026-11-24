@@ -1,8 +1,8 @@
-"""Tasks' part for an application's form answers (apps/api/tasks.py inherits it)."""
+"""Tasks' part for an application's form answers (apps/api/tasks.py inherits it): the applications service's answers task."""
 from __future__ import annotations
 
-from .delivery import desktop_dir, free_name, made_day, safe_name  # noqa: E402  the Desktop and the names files take there
-from .core.workspace import read_json, write_json  # noqa: E402
+from ...delivery import desktop_dir, free_name, made_day, safe_name  # noqa: E402  the Desktop and the names files take there
+from ...core.workspace import read_json, write_json  # noqa: E402
 
 
 
@@ -20,7 +20,7 @@ class AnswerTasks:
         card shows the first part only, and a detail further down (a tool, a system) is as much a fact as the start. With
         notes, also the profile file's own notes that are no fact card (a role's context tables, the confirmed notes): an
         answer the person wrote is checked against all of it, while the writing draws on the cards alone."""
-        from .facts import _get, ledger_text, text_of  # an imported item, and its words
+        from ...facts import _get, ledger_text, text_of  # an imported item, and its words
         st = self.facts.status()  # which were kept
         base = self.facts.base() or {}  # the imported profile, whole
         out = []  # one per kept fact

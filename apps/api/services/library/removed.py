@@ -27,8 +27,8 @@ import shutil  # folders deleted whole
 import time  # the name of a folder on its way out
 from pathlib import Path  # paths
 
-from .. import agent, interview  # the finished runs, a kit's outputs
-from ... import materials as M, photo, sources  # the owners: a job's materials, the photo, the sources
+from .. import agent, applications, interview  # the finished runs, a job's materials, a kit's outputs
+from ... import photo, sources  # the owners: the photo, the sources
 from ...core.workspace import retried  # moves waited for on Windows
 
 ASIDE_FILES = 100_000  # files counted for an aside's size: a folder larger than any workspace stops the count there
@@ -102,8 +102,8 @@ def rows(api) -> list[dict]:
                                                                       "stage": st.get("stage") if kind == "job" else None}))
     for st in ws.jobs():  # a job's materials taken off (a job taken off keeps its own: they come back with it)
         with api.gone_meanwhile(st["id"]):  # deleted for good while this was read: left out
-            days = M.removed_days(ws, st["id"])  # the day each went
-            for r in M.removed_records(ws, st["id"]):
+            days = applications.material_removed_days(ws, st["id"])  # the day each went
+            for r in applications.removed_materials(ws, st["id"]):
                 copy = re.search(r" \((\d+)\)\.\w+$", str(r.get("file") or ""))  # a second file of one name is kept as "name (2).pdf"
                 out.append(_row(f"material:{st['id']}:{r['id']}", "material", str(r.get("name") or r.get("title") or ""), days.get(r["id"], ""),
                                  int(r.get("size") or 0), {"ext": r.get("kind"), **({"copy": int(copy.group(1))} if copy else {})},  # which copy, when one name came several times
@@ -124,7 +124,7 @@ def counts(api) -> dict:
                 out[key] += 1
             elif kind == "job":  # a job on the board: its materials taken off
                 with api.gone_meanwhile(st["id"]):  # deleted for good while this was read: nothing of it counts
-                    out["materials"] += len(M.removed_records(ws, st["id"]))
+                    out["materials"] += len(applications.removed_materials(ws, st["id"]))
     out["all"] = sum(out.values())  # the Library's key
     return out
 
@@ -144,7 +144,7 @@ def restore(api, rid: str) -> dict:
     if kind == "material":
         jid, _, mid = rest.rpartition(":")  # the job's id has no colon
         _listed_job(api, jid)  # a job on the board: a removed or deleted one's materials are not listed on their own
-        return {"material": M.put_back(api.ws, jid, mid)}
+        return {"material": applications.put_material_back(api.ws, jid, mid)}
     raise ValueError("removed")  # a made-up id
 
 
@@ -255,13 +255,13 @@ def _job(api, jid: str, plan: list, after: list) -> dict:
 
 
 def _material(api, jid: str, mid: str, plan: list) -> dict:
-    """Delete a job's material for good (the caller holds the locks): materials.purge, then the undo steps."""
+    """Delete a job's material for good (the caller holds the locks): through the applications service, then the undo steps."""
     ws = api.ws
-    rec = M.purge(ws, jid, mid)  # the file, its pictures, its record
+    rec = applications.purge_material(ws, jid, mid)  # the file, its pictures, its record
     titles = {rec.get("title")} - {None, ""}  # how undo labels name it
     for st in ws.jobs(removed=True):  # a title another material still has is not its own
-        titles -= {r.get("title") for r in M.records(ws, st["id"])}
-    files = M.undo_edit(jid, mid)  # its id out of the steps' copies of the job's lists, as the materials keep them
+        titles -= {r.get("title") for r in applications.material_records(ws, st["id"])}
+    files = applications.material_undo_edit(jid, mid)  # its id out of the steps' copies of the job's lists, as the materials keep them
 
     def edit(step: dict) -> bool:  # one undo step without it
         hit = files(step)  # its files first
@@ -324,7 +324,7 @@ def delete(api, rid: str | None = None, every: bool = False) -> dict:
     plan, after, done = [], [], []  # the steps' edits, what is done outside the locks, the ids that went
     steps = 0  # undo steps rewritten
     try:
-        with M.LOCK, ws.lock:  # no page picture is being drawn, and no other write meets these (in this order, as previews take them)
+        with applications.MATERIALS_LOCK, ws.lock:  # no page picture is being drawn, and no other write meets these (in this order, as previews take them)
             if risky:  # a task started while the servers were stopped: looked at again, now that nothing can start in between
                 _busy(api)
             try:

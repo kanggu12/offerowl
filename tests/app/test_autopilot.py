@@ -810,7 +810,7 @@ class Questions(unittest.TestCase):
     def test_ids_stay_with_their_questions_and_a_late_answer_lands_nowhere_else(self):
         self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "A?", "limit": 100}, {"text": "지원 동기를 쓰세요.", "limit": 160}]})
         self.assertEqual(["q1", "q2"], [q["id"] for q in self.questions()])
-        from apps.api import answers as A  # the writer, held up for the first question
+        from apps.api.services.applications import answers as A  # the writer, held up for the first question
         real = A.write
 
         def write(q, *a, **kw):  # the person removes the question while its answer is written, and adds another
@@ -851,7 +851,7 @@ class Questions(unittest.TestCase):
         self.assertEqual(1, len(self.c.api.tasks.export_answers(self.jid)))
 
     def test_a_forms_questions_are_read_with_their_limits(self):
-        from apps.api.answers import parse_questions
+        from apps.api.services.applications.answers import parse_questions
         form = ("자기소개서 문항\n1. 지원 동기와 입사 후 포부를 기술해 주세요. (공백 포함 700자 이내)\n"
                 "2. 가장 어려웠던 기술적 문제와 해결 과정을 서술하십시오.\n최대 1,000자\n"
                 "3) 협업 경험을 말씀해 주세요 (500자)\nQ4. Why do you want to join us? (300 words)\n5. 성장 과정(가족, 학교)을 기술하세요 [1500byte]")
@@ -884,7 +884,7 @@ class Questions(unittest.TestCase):
             self.c.api.questions_from_file(self.jid, "form.xlsx", b"PK")
 
     def test_a_limit_ocr_misread_is_mended_or_left_out(self):
-        from apps.api.answers import parse_questions
+        from apps.api.services.applications.answers import parse_questions
         got = parse_questions("1. 경험을 서술하십시오. (최대 ]000자)\n2. 강점을 설명해 주세요. (|,500자)\n3. 목표를 기술해 주세요. (000자)")
         self.assertEqual([1000, 1500, 500], [q["limit"] for q in got])  # a 1 read as ] or | is a 1; a number that lost its start is the usual limit
 

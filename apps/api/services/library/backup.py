@@ -18,7 +18,7 @@ import zipfile  # the file
 from pathlib import Path, PurePosixPath  # paths on disk, and names in a zip
 
 from ...core.workspace import Workspace, retried  # the layout, and moves waited for on Windows
-from ...materials import PREVIEWS  # where a job's materials keep their page pictures, as the materials name it
+from ..applications import MATERIAL_PREVIEWS  # where a job's materials keep their page pictures, as the applications name it
 from ...tasks import LIVE  # a job's working folder of the live canvas, as the documents name it
 
 MARK = "offerowl-backup.json"  # the entry that says what this file is
@@ -36,7 +36,7 @@ def _kept(rel: Path) -> bool:
     parts = rel.parts  # its folders and name
     if parts[0] in (".history", ".gone") or (parts[0] == "jobs" and len(parts) > 2 and parts[2] == LIVE):  # undo steps, deleted jobs, jobs/<job>/live
         return False  # nothing to keep
-    if parts[0] == "jobs" and len(parts) > 4 and parts[2:4] == PREVIEWS:  # jobs/<job>/materials/.preview: the files themselves are kept
+    if parts[0] == "jobs" and len(parts) > 4 and parts[2:4] == MATERIAL_PREVIEWS:  # jobs/<job>/materials/.preview: the files themselves are kept
         return False  # pictures of what the backup holds anyway
     return not PASSING.search(rel.name)  # a person's own notes.tmp stays
 
