@@ -19,7 +19,7 @@ from pathlib import Path, PurePosixPath  # paths on disk, and names in a zip
 
 from ...core.workspace import Workspace, retried  # the layout, and moves waited for on Windows
 from ..applications import MATERIAL_PREVIEWS  # where a job's materials keep their page pictures, as the applications name it
-from ...tasks import LIVE  # a job's working folder of the live canvas, as the documents name it
+from ..documents import LIVE  # a job's working folder of the live canvas, as the documents name it
 
 MARK = "offerowl-backup.json"  # the entry that says what this file is
 MAX_UNPACKED = 4_000_000_000  # bytes a backup may unpack to: a real workspace is tens of megabytes, a planted zip may be far more

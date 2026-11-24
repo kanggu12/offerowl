@@ -231,7 +231,7 @@ def start(api, req: dict) -> dict:
     """Start one run from the person's files to finished documents (POST /api/v1/autopilot, task "autopilot"): the files
     the page uploaded and those under the paths pasted, a posting, or one edition made again. A run asked for while one runs
     waits for it, merged with anything already waiting (merge_requests)."""
-    from ...tasks import THEMES  # the colours a canvas offers
+    from ..documents import THEMES  # the colours a canvas offers (the documents')
     mids = [str(x) for x in req.get("ids") or [] if any(m["id"] == str(x) for m in api.ws.materials())]  # files the page uploaded
     paths = [str(x) for x in req.get("paths") or [] if str(x).strip()][:50]  # paths the person pasted
     posting, url = str(req.get("posting") or "")[:20000], str(req.get("url") or "")[:2000]  # the posting, if any

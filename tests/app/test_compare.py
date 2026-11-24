@@ -446,7 +446,7 @@ class PanelCompareTests(Builds):
         write_json(out / "job.json", {"lang": lang, "theme": "navy", "out": "x"})
         write_pdf(out / "resume.pdf", [[(72, 72, 12, words)]])
         pdfmeta.stamp(out / "resume.pdf", "Gildong Hong Resume" if lang == "en" else "홍길동 이력서", "Gildong Hong")
-        from apps.api.tasks import file_hash  # the hashes a build records
+        from apps.api.core.stamps import file_hash  # the hashes a build records
         write_json(out / "build.json", {"lang": lang, "issues": [], "notes": [], "hashes": {"resume.pdf": file_hash(out / "resume.pdf")}, "at": "2026-11-13 09:00"})
         return out
 
@@ -516,7 +516,7 @@ class PanelCompareTests(Builds):
             if "_twin" in str(cfg):
                 raise SystemExit("no LibreOffice for the twin")
             return made(profile, cfg, env)
-        from apps.api.task_compare import Comparisons  # the real checks across documents, under the stand-in
+        from apps.api.services.documents.task_compare import Comparisons  # the real checks across documents, under the stand-in
         with mock.patch.object(a.tasks, "cross_checks", side_effect=lambda *x: Comparisons.cross_checks(a.tasks, *x)), \
              mock.patch.object(a.tasks, "_compare_tool", return_value=None), mock.patch.object(resume, "build", side_effect=build):
             a.tasks._build("-general", "ko", "navy", 3, False, False, True)  # a blind edition

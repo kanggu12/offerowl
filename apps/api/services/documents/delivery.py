@@ -33,12 +33,13 @@ import time  # the day a file name carries when its record has none
 from pathlib import Path  # paths
 
 from .drafts import GENERAL  # the edition with no job
-from .core.workspace import read_json, retried, sha256, tmp_name, write_json  # the record, the hash that recognises a copy, a temporary name of this writer's own
+from ...core.stamps import file_hash  # the short hash a build records
+from ...core.workspace import read_json, retried, sha256, tmp_name, write_json  # the record, the hash that recognises a copy, a temporary name of this writer's own
 import subprocess  # programs started
 import sys  # the interpreter and the import path
 
 
-# ---------------------------------------------------------------- the Desktop and the file manager (from apps/api/tasks.py)
+# ---------------------------------------------------------------- the Desktop and the file manager
 
 WSL_DESKTOP = []  # the Windows Desktop as WSL sees it, looked up once ([] until then, [None] when there is none)
 
@@ -269,7 +270,6 @@ def fitted(deck: Path, folder: Path, limit: int | None) -> tuple:
 
 def kept_names(tasks) -> list[str]:
     """The portfolio copies desk_portfolio keeps on the Desktop now (by the record, and still there), for the panel."""
-    from .tasks import desktop_dir  # the person's Desktop
     rec = _record(tasks)  # what it wrote
     dest = desktop_dir()
     return [Path(rec[k]["name"]).name for k in ("ko", "en") if isinstance(rec.get(k), dict) and isinstance(rec[k].get("name"), str)
@@ -279,7 +279,6 @@ def kept_names(tasks) -> list[str]:
 def kept_copy(tasks, lang: str, deck: Path) -> str | None:
     """The name of the portfolio desk_portfolio keeps on the Desktop for this language when it was made from this deck
     (byte for byte, or smaller under the person's size): the export then names it instead of writing a second copy beside it."""
-    from .tasks import desktop_dir  # the person's Desktop
     if tasks.card.settings_fn().get("desk_portfolio") is not True:  # turned off: the export makes its own copy again
         return None
     mine = _record(tasks).get(lang)  # its copy in this language
@@ -292,7 +291,6 @@ def keep_portfolio(tasks, lang: str) -> str | None:
     """With desk_portfolio on, the general edition's deck PDF in this language copied to the Desktop, when its build passed
     its checks (smaller, under the size deck_max_mb asks for): in place of the copy this setting wrote before (recognised by
     its recorded hash), else under the first free name. Returns the name on the Desktop, or None when nothing was copied."""
-    from .tasks import desktop_dir, file_hash  # the Desktop, and the short hash a build records
     import pdfmeta  # src/pdfmeta.py: the deck's title and author
     if tasks.card.settings_fn().get("desk_portfolio") is not True:  # off unless asked for
         return None

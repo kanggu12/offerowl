@@ -580,7 +580,7 @@ class OwnEditionTests(Base):
 
     def test_a_job_prints_the_resume_brought_in_for_it(self):
         import json  # the edition, as a file would give it
-        from apps.api import documents  # the canvas's model
+        from apps.api.services.documents import documents  # the canvas's model
         from apps.api.routes import Router  # the table the page and the tools call
         a = self.make()  # the PC
         a.add_example("ko")  # the fictional person, as the profile
@@ -800,7 +800,7 @@ class SameProfileTests(Base):
 
     def test_the_same_content_is_the_same_profile(self):
         import json  # the files
-        from apps.api.tasks import content_hash  # the content's hash
+        from apps.api.core.stamps import content_hash  # the content's hash
         a = self.make()  # the PC
         a.add_example("ko")  # the fictional person
         src = a.ws.path("profile", "profile.json")  # the profile
@@ -1063,7 +1063,7 @@ class DesktopDataFolderTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("offerowl_desktop_app_mac", ROOT / "apps" / "desktop" / "app.py")  # the app's module, not started
         app = importlib.util.module_from_spec(spec)  # its namespace
         spec.loader.exec_module(app)  # loaded
-        from apps.api import delivery as tasksmod  # the Desktop and the file manager of the server (apps/api/delivery.py)
+        from apps.api.services.documents import delivery as tasksmod  # the Desktop and the file manager of the server (apps/api/services/documents/delivery.py)
         env = {k: v for k, v in os.environ.items() if k not in ("OFFEROWL_DATA_DIR", "OFFEROWL_DESKTOP")}  # the usual places, not a test's
         mac = pathlib.Path.home() / "Library" / "Application Support" / "Offerowl"  # where Mac apps keep their data
         with mock.patch.object(sys, "platform", "darwin"), mock.patch.dict(os.environ, env, clear=True), \

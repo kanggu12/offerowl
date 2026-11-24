@@ -23,9 +23,9 @@ from test_blind import Person  # noqa: E402  the fictional person with a Desktop
 from test_office import DECK, WORDS, deck_pdf, make_docx, png  # noqa: E402  a fictional resume DOCX and deck PDF
 from test_pdf_shrink import fat_deck, pikepdf  # noqa: E402  a deck of the size a browser prints, and pikepdf where it is installed
 from test_pdftools import write_pdf  # noqa: E402  a small PDF with a text layer
-from apps.api import delivery  # noqa: E402  the module under test
+from apps.api.services.documents import delivery  # noqa: E402  the module under test
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
-from apps.api.tasks import file_hash  # noqa: E402  what a build records
+from apps.api.core.stamps import file_hash  # noqa: E402  what a build records
 from apps.api.core.workspace import read_json, sha256  # noqa: E402  the record and the hashes
 import deck_pptx  # noqa: E402  the PowerPoint copy's DPI
 import office_check  # noqa: E402  Word and PowerPoint, stood in for

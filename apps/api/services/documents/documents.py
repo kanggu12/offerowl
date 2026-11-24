@@ -14,9 +14,10 @@ from pathlib import Path  # paths
 from urllib.parse import quote  # a job's id in a picture's address
 
 from . import drafts as D  # a job's drafted resume
-from . import evidence as E  # the resume model and the sentence rules
-from .facts import text_of  # plain text (a fact change names its own files: Facts.change)
-from .core.workspace import read_json, write_json  # files
+from ... import evidence as E  # the resume model and the sentence rules (the profile's evidence)
+from .. import applications  # a job's posting analysis
+from ...facts import text_of  # plain text (a fact change names its own files: Facts.change)
+from ...core.workspace import read_json, write_json  # files
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 DOC_LANGS = ("ko", "en")  # the editions
@@ -70,12 +71,12 @@ def for_form(blocks: list, form: str) -> list:
 def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None) -> dict:
     """The resume model for the canvas (resume.schema.json), or {"kind": "resume", "missing": [...]} when it cannot be
     drawn yet: no facts kept, or the English profile missing."""
-    from .facts import problems  # what stops a resume
+    from ...facts import problems  # what stops a resume
     facts = tasks.facts_for(job)  # the fact files: the job's own edition's when it has one
     prof, translated = profile_for(tasks, lang, job)  # the profile to draw
     if prof is None:  # the English edition without its translation
         return {"kind": "resume", "lang": lang, "theme": theme, "missing": ["needs_translation"], "blocks": [], "sentences": {}}  # the page offers the fix
-    plan = read_json(tasks.ws.job_dir(job) / "plan.json", {}) if job else {}  # the job's analysis, when a job is in view
+    plan = applications.plan_of(tasks.ws, job) if job else {}  # the job's analysis, when a job is in view (the applications' plan)
     w = drawn(tasks, prof, lang, job)  # the facts, or a draft of them
     R = E.Resume(w["prof"], lang, theme, evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the model's inputs
                  edits=facts.edits(), locks=w["locks"], details=facts.details(), plan=plan, job=job, translated=translated, draft=w["draft"], live=w["live"])

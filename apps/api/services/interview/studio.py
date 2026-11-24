@@ -67,6 +67,12 @@ def health(url: str) -> dict | None:
         return None  # not up
 
 
+def has_kit(ws, jid: str) -> bool:
+    """A kit to show: the tailor step (or the kit's own route) wrote its settings. A talk's brief alone makes the folder,
+    not a kit."""
+    return (ws.job_dir(jid) / "interview" / "kit.json").is_file()
+
+
 def board(tasks, job_id: str, lang: str = "ko") -> dict:
     """The studio's board for one job. ready is False until the tailor step made the kit folder."""
     jd = tasks.ws.job_dir(job_id)  # the job's folder

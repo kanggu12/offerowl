@@ -16,10 +16,9 @@ import urllib.parse
 from collections import Counter
 from pathlib import Path
 
-from .. import applications, interview  # a job's posting, a kit's files
+from .. import applications, documents, interview  # a job's posting, a copy that went out, a kit's files
 from ..applications import FILE_TYPES, ODD_CHARS, RESERVED_NAMES, TEXT_KINDS, decodes  # a file's type and the names every system takes
 from ... import sources  # the owners' files: a source
-from ...task_export import sent_file  # a copy that went out with an application
 
 GROUPS = ("source", "input", "made", "sent", "kit")                                 # brought in for the profile, brought in for an application, made, sent, the interview kit
 BUILT = ("resume.pdf", "deck.pdf", "cover.pdf")                                     # an edition's printed files
@@ -109,7 +108,7 @@ def listing(api) -> dict:
             lk = j.get("locked")                                                        # what went out
             if isinstance(lk, dict) and lk.get("folder"):
                 for name, digest in sorted((lk.get("files") or {}).items()):
-                    f = sent_file(ws, jid, name)                                        # only a recorded copy
+                    f = documents.sent_file(ws, jid, name)                              # only a recorded copy
                     if f:
                         rows.append({"group": "sent", "id": f"sent:{jid}:{name}", "name": name, "kind": ext(name), "lang": lk.get("lang"), "size": f.stat().st_size,
                                      "date": lk.get("at") or stamp(f), "owner": owner, "note": {"sha256": str(digest)[:12]},
@@ -155,7 +154,7 @@ def file_of(api, row_id: str) -> tuple[Path, str] | None:
     if kind in ("sent", "kit", "kitout"):                                           # a copy that went out, a kit's note, what the kit's maker wrote
         jid, _, name = rest.rpartition(":")
         api.need_job({"job": jid})
-        f = sent_file(ws, jid, name) if kind == "sent" else interview.kit_file(ws, jid, name, out=(kind == "kitout"))
+        f = documents.sent_file(ws, jid, name) if kind == "sent" else interview.kit_file(ws, jid, name, out=(kind == "kitout"))
         return (f, f"{jid}-{name}") if f else None
     return None
 
@@ -181,13 +180,12 @@ def export(api, row_id: str) -> str:
     """Copy one Library row's file to the Desktop, byte for byte, under a name of its own (never over another file).
     Returns the name written; refuses a row with no file."""
     import shutil                                                                   # the copy
-    from ...delivery import desktop_dir                                             # where the person looks
     found = file_of(api, row_id)
     if not found:                                                                   # no such row, or no file behind it
         raise ValueError("no_file")
     f, name = found
     name = desk_name(name)                                                          # a name every system accepts
-    dest_dir = desktop_dir()
+    dest_dir = documents.desktop_dir()                                              # where the person looks
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / name
     n = 2

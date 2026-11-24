@@ -8,9 +8,9 @@ import shutil  # copies and tool lookup
 import tempfile  # temporary folders
 
 from .delivery import desktop_dir  # noqa: E402
-from .facts import clean_name  # noqa: E402
-from .core.stamps import file_hash  # noqa: E402
-from .core.workspace import read_json, sha256, today  # noqa: E402
+from ...facts import clean_name  # noqa: E402
+from ...core.stamps import file_hash  # noqa: E402
+from ...core.workspace import read_json, sha256, today  # noqa: E402
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 SENT_FILE = re.compile(r"^(resume|deck|cover)\.(pdf|docx|pptx)$")  # the copies a lock keeps (app.sent_file, Workspace.freeze)

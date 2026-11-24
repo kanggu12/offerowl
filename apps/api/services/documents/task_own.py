@@ -6,11 +6,11 @@ import hashlib  # hashes
 import re  # names and patterns
 import shutil  # copies and tool lookup
 
-from .facts import Facts  # noqa: E402
-from .core.stamps import _cached, file_hash  # noqa: E402  a small file read again only when it changed; a file's short hash
-from .core.workspace import Workspace, read_json, sha256, write_json  # noqa: E402
+from ...facts import Facts  # noqa: E402  the profile's facts, and an own edition's
+from ...core.stamps import _cached, file_hash  # noqa: E402  a small file read again only when it changed; a file's short hash
+from ...core.workspace import Workspace, read_json, sha256, write_json  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
+ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 # The layout choices an application's own edition may carry (app.own_edition, resume_form.js reads them under these names);
 # blind: the edition is made as a blind edition (Tasks.blind_choice), so one brought in blind stays blind;
 # competencyWeak, competencyDrop: the competencies it sends to the back or leaves out, which a job drafted from the profile takes from
@@ -22,6 +22,10 @@ OWN_FORM_KEYS = ("competencyFigure", "footerLabel", "skillsFocus", "skillsStrong
 class OwnEdition:
     """An application's own edition: a resume or deck the person brought in for one job, kept beside it, typeset from its own
     profile or handed back as it came, and the cover letter's pages as they were sent."""
+
+    def __init__(self):
+        super().__init__()  # the other parts' own
+        self._own_facts: dict[str, Facts] = {}  # each job's own edition, read once (own_dir)
 
     def own_dir(self, job_id: str | None) -> Path | None:
         """The folder of a job's own edition (a resume the person already wrote for it, brought in whole: app.own_edition),
@@ -137,7 +141,7 @@ class OwnEdition:
             return self.facts
         key = str(d)  # one reader per edition
         if key not in self._own_facts:  # read once
-            from .facts import OwnFacts  # the job's own facts
+            from ...facts import OwnFacts  # the job's own facts
             self._own_facts[key] = OwnFacts(Workspace(d), self.facts)
         return self._own_facts[key]
 

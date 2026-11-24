@@ -26,6 +26,11 @@ class Kits:
     """Each job's interview kit: its server for the panel's /kit/<job>/, its folder and question map, and the scripts the agent
     writes for it."""
 
+    def __init__(self):
+        super().__init__()  # the other parts' own
+        self.kit_srvs = {}  # job -> (its own kit server, the agent it was given) for the panel's /kit/<job>/, the most recent last (kit_url)
+        self.kit_lock = threading.Lock()  # one start at a time: two first requests never bind two servers for one job
+
     @staticmethod
     def interview_available() -> bool:
         """The interview kit (src/interview/) is there."""
@@ -131,7 +136,7 @@ class Kits:
         resume's text, then the question map (src/interview/plan.py, no model) in the kit's output folder. Returns the map."""
         from interview import plan as ivplan  # the question map
         from interview.job import Job  # the kit's job folder
-        from ... import documents  # the resume's text
+        from .. import documents  # the resume's text (the documents service's)
         jd = self.ws.job_dir(job_id)  # the job's folder
         iv = jd / "interview"  # the kit's own folder
         iv.mkdir(parents=True, exist_ok=True)  # made on first use
@@ -174,9 +179,9 @@ class Kits:
     def english_names(self, job_id: str) -> dict:
         """{Korean name: English name} the person's English documents use: what the resume draft declared, the English names of a
         ledger's roles, and the English profile's company names."""
-        from ... import drafts as D  # the draft in force
+        from .. import documents  # the draft in force (the documents service's)
         out = {}  # Korean -> English, the first spelling found wins
-        d, _ = D.load(self, job_id)  # the job's own draft, else the general edition's
+        d, _ = documents.load_draft(self, job_id)  # the job's own draft, else the general edition's
         for x in (d or {}).get("evidence") or []:  # every drafted sentence
             for en, ko in (x.get("names") or {}).items() if isinstance(x, dict) else []:  # the spellings it declared
                 if re.search(r"[가-힣]", str(ko)) and not re.search(r"[가-힣]", str(en)):  # a Korean name written in English
@@ -305,21 +310,21 @@ class Kits:
 
     def deliver_talk(self, job_id: str) -> list:
         """The talk's two PDFs on the Desktop, read back against their bytes; the names written."""
-        from ... import delivery  # noqa: E402  the Desktop
+        from .. import documents  # noqa: E402  the Desktop (the documents service's)
         folder, out = self.talk_folder(job_id), []
         made = read_json(folder / "talk.json", {}) or {}
         lang = (made.get("brief") or {}).get("lang")  # the talk's language names its files
         words = {"deck.pdf": "발표 자료" if lang != "en" else "Talk slides", "script.pdf": "발표 대본" if lang != "en" else "Talk script"}
         made_at = (folder / "talk.json").stat().st_mtime if (folder / "talk.json").is_file() else None  # the talk's record keeps no time: its file's
-        day = delivery.made_day({"at": time.strftime("%Y-%m-%d", time.localtime(made_at))} if made_at else None)  # the day it was made, as the names carry it
-        desk = delivery.desktop_dir()
+        day = documents.made_day({"at": time.strftime("%Y-%m-%d", time.localtime(made_at))} if made_at else None)  # the day it was made, as the names carry it
+        desk = documents.desktop_dir()
         desk.mkdir(parents=True, exist_ok=True)
         for name, word in words.items():
             src = folder / name
             if not src.is_file():
                 continue
-            base = delivery.safe_name(str(made.get("company") or "")[:60], word, day)  # a name any system takes, with the day it was made
-            dst = desk / delivery.free_name(desk, base, ".pdf")  # never over a file that is there
+            base = documents.safe_name(str(made.get("company") or "")[:60], word, day)  # a name any system takes, with the day it was made
+            dst = desk / documents.free_name(desk, base, ".pdf")  # never over a file that is there
             data = src.read_bytes()
             dst.write_bytes(data)
             if dst.read_bytes() != data:  # read back: a sync folder or a full disk would leave a wrong copy

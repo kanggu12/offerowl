@@ -15,7 +15,7 @@ An unsupported sentence is marked on the canvas and stops the export and the loc
 Editing a sentence writes the fact's field through the same edit files as the fact cards (one undo step), locking
 keeps its words through later drafts, and regenerating asks the agent for new words from the evidence alone.
 
-With a draft (apps/api/drafts.py), a sentence the draft wrote has its evidence from the ids the draft cited, and an edit to
+With a draft (the documents service's drafts.py), a sentence the draft wrote has its evidence from the ids the draft cited, and an edit to
 it goes back into the draft.
 """
 from __future__ import annotations
@@ -32,7 +32,6 @@ sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
 import factcheck  # noqa: E402  the rules that stop unsupported numbers, tools and names
 
-from . import drafts  # noqa: E402  a job's drafted resume
 from .facts import text_of  # noqa: E402  plain text
 
 THEMES = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # the resume's colour packs (layout.js reads the same file)
@@ -287,7 +286,8 @@ class Resume:
         self.blocks: list[dict] = []  # the blocks in print order
         self.base_name = next((text_of((c.get("source") or {}).get("name")) for c in cands if c.get("origin") == "profile"), "")  # the imported file's name
         self.draft, self.live = draft, live  # the draft in force; the facts' profile as it is now, when the draft is older than the facts
-        self.links = drafts.links_of(draft, lang)  # the draft's sentences by their words
+        from .services.documents import draft_links  # a draft is the documents' (imported here: they read this model)
+        self.links = draft_links(draft, lang)  # the draft's sentences by their words
         self.link_of: dict[str, dict] = {}  # sentence id -> its link in the draft
         self._units = self._live_units = self._ctx = self._files = None  # worked out when first needed
         self.logo_ids: dict[int, str] = {}  # a role's place in the profile -> the logo tile name overview_figures.py draws for it
@@ -474,7 +474,8 @@ class Resume:
     def add(self, sid: str, text: str) -> str:
         """Register one sentence with its evidence and state. Returns its id."""
         text = str(text or "").strip()  # as printed
-        link = drafts.link_for(self.links, text)  # a sentence the draft wrote
+        from .services.documents import draft_link  # a draft is the documents'
+        link = draft_link(self.links, text)  # a sentence the draft wrote
         if link is not None:  # its evidence is what it cited
             return self.add_drafted(sid, text, link)  # registered
         ev, kind = self.evidence_of(sid)  # its facts

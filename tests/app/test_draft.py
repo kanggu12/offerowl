@@ -118,7 +118,7 @@ class SlideParts(unittest.TestCase):
     """A drafted project's slide (apps/api/drafts.py slide_parts) has words in every language its summary has."""
 
     def test_a_language_that_does_not_split_keeps_its_summary_as_the_lede(self):
-        from apps.api.drafts import slide_parts  # the function under test
+        from apps.api.services.documents.drafts import slide_parts  # the function under test
         project = {"summary": {"ko": "결제 승인 경로를 나눴다. 승인만 따로 배포하게 했다. 배포가 9분으로 줄었다.",  # three parts in Korean
                                "en": "Split the authorization path out."}}  # one sentence left in English (the others failed a check)
         draft = {"evidence": [{"lang": "ko", "at": "project.p1.summary", "text": t, "part": k} for t, k in
@@ -202,8 +202,8 @@ class Draft(unittest.TestCase):
     def test_the_draft_a_job_draws_is_found_without_reading_it_again(self):
         # the state asks every job which draft it draws at every poll: decided from a check kept while the file is unchanged,
         # and a build still goes stale when the general draft is rewritten or the job gets its own
-        from apps.api import drafts as D  # the draft's owner
-        from apps.api.tasks import file_hash  # the stamp a build keeps
+        from apps.api.services.documents import drafts as D  # the draft's owner
+        from apps.api.core.stamps import file_hash  # the stamp a build keeps
         t = self.c.api.tasks
         jid = self.c.post("/api/v1/jobs", {"company": "감마클라우드", "role": "백엔드 플랫폼 엔지니어",
                                            "posting": "결제 승인 서비스와 Kubernetes 배포 플랫폼을 운영할 백엔드 엔지니어를 찾습니다."})["job"]
@@ -311,7 +311,7 @@ class Draft(unittest.TestCase):
         self.assertFalse(planted.exists())  # gone with the rest
 
     def test_words_that_look_like_a_path_stay_words_on_a_slide(self):
-        from apps.api.tasks import live_html  # the page for the frame
+        from apps.api.services.documents.task_build import live_html  # the page for the frame
         secret = self.tmp / "secret.png"  # a picture's name, outside where pictures come from
         secret.write_bytes(b"not for the page")  # its bytes
         spaced = self.tmp / "with space"  # a folder a person may have
@@ -374,7 +374,7 @@ class Draft(unittest.TestCase):
     def test_an_svg_picture_on_a_slide_is_in_the_page(self):
         # 2026-11-09: a person's own deck draws its timeline's logo tiles as SVG <image href="file://...">; the frame showed
         # them broken because only <img src> was put in the page
-        from apps.api.tasks import live_html  # the page for the frame
+        from apps.api.services.documents.task_build import live_html  # the page for the frame
         pics = self.tmp / "pics"  # where pictures come from
         pics.mkdir()
         (pics / "tile.png").write_bytes(b"tile bytes")  # one logo tile
@@ -617,7 +617,7 @@ class Draft(unittest.TestCase):
     def test_an_edition_printed_as_written_gives_the_kit_its_printed_lines(self):
         """An edition the person wrote has no sentences of ours: the kit asks about the lines its PDF printed, in the language
         it has, and never about the name, the headings or the contact lines."""
-        from apps.api import documents  # the resume's text for the kit
+        from apps.api.services.documents import documents  # the resume's text for the kit
         jid = self.c.post("/api/v1/jobs", {"company": "감마", "posting": POSTING})["job"]  # a job
         out = self.c.api.tasks.build_dir(jid, "en")  # its English edition, the only one made
         out.mkdir(parents=True, exist_ok=True)  # made

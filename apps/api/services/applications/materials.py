@@ -275,7 +275,7 @@ def undo_edit(jid: str, mid: str):
 def export(ws, jid: str, mid: str) -> list[str]:
     """A copy of a material on the Desktop under the name it came with, never over another file, read back against the hash
     it came in with. Returns the name written. Raises ValueError: material, material_changed, copy_unreadable."""
-    from ...delivery import desktop_dir  # the person's Desktop (OFFEROWL_DESKTOP in tests and in the container)
+    from ..documents import desktop_dir  # the person's Desktop (OFFEROWL_DESKTOP in tests and in the container)
     rec = find(ws, jid, mid)  # still on the list
     if not rec:  # gone, or never there
         raise ValueError("material")

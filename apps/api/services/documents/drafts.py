@@ -22,10 +22,10 @@ import re  # sentence ids
 import sys  # the engine on the import path
 from pathlib import Path  # paths
 
-ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
+ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
-from .core.workspace import read_json  # noqa: E402  the job's files
+from ...core.workspace import read_json  # noqa: E402  the job's files
 
 GENERAL = "-general"  # the folder of the edition with no job (app.py has the same name)
 FIGURE_KEYS = ("figure", "figures", "pages")  # what the figure step adds to a project
@@ -60,7 +60,7 @@ def owner(tasks, job: str | None) -> str | None:
     """The job whose draft this job draws, as load() decides it, without reading the drafts again: the state asks this for
     every job and language at every poll, and a draft is tens of kilobytes. Each file's answer is kept while its stamp holds
     (a file written this very moment is read again)."""
-    from .core.stamps import _cached  # the memory keyed by a file's stamp
+    from ...core.stamps import _cached  # the memory keyed by a file's stamp
     if job and getattr(tasks, "own_dir", None) and tasks.own_dir(job) is not None:  # the person's own edition: none
         return None
     for o in ([job] if job and job != GENERAL else []) + [GENERAL]:  # its own first, as load() looks
@@ -161,7 +161,7 @@ def merged(base: dict, draft: dict) -> dict:
 def slide_parts(draft: dict, pid: str, project: dict) -> dict:
     """A drafted project's slide, from the sentences that passed the checks: the scope as its lede, and what was done and what came of it
     as its cards. No model is asked, so a slide says only what the resume says."""
-    from .evidence import sentences  # the same cut the canvas makes
+    from ...evidence import sentences  # the same cut the canvas makes
     lede, cards = {}, {}  # per language
     summary = project.get("summary")  # one paragraph per language
     for lang, text in (summary.items() if isinstance(summary, dict) else []):  # each language written
@@ -290,13 +290,13 @@ def put_sentence(draft: dict, merged_profile: dict, sid: str, lang: str, new: st
     old = _read(box, key, lang)  # the paragraph as it is
     parts = None  # the sentence being replaced
     if n is not None:  # one sentence of a paragraph
-        from .evidence import sentences  # the same cut the canvas makes
+        from ...evidence import sentences  # the same cut the canvas makes
         parts = sentences(old)  # its sentences
     before = parts[n] if parts and n < len(parts) else old  # the words being replaced
     if parts and n < len(parts) - 1 and not re.search(r"[.!?]$", new.replace("==", "").strip()):  # a sentence with others after it
         new = new.strip() + "."  # with no end mark it would run into the next one, and the sentence numbers would shift
     _write(box, key, lang, replaced(old, n, new))  # the paragraph with the new sentence
-    from .evidence import sentences as cut  # the same cut the canvas makes
+    from ...evidence import sentences as cut  # the same cut the canvas makes
     link = own_link(draft, lang, before, sid, merged_profile)  # its link
     if link is not None:  # a drafted sentence keeps its evidence ids
         pieces = [x.replace("==", "") for x in cut(new)] if n is not None else [new.replace("==", "")]  # new words may be more than one sentence

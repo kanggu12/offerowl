@@ -13,11 +13,11 @@ import logging  # bugs go to the log
 import re  # paths
 import urllib.parse  # job ids in paths
 
-from . import documents  # the canvas
+from .services.documents import documents  # the canvas
 from .services.applications import materials, tracker  # a job's own materials, the tracker
 from .services import interview  # the interview board and the kit's files
 from .app import Api  # the API object
-from .tasks import LANGS, THEMES, desktop_dir, open_in_files  # options and the file manager
+from .services.documents import LANGS, THEMES, desktop_dir, open_in_files  # options and the file manager
 
 log = logging.getLogger("offerowl.api")  # the API's log
 JSON = "application/json; charset=utf-8"  # most answers
@@ -155,7 +155,7 @@ class Router:
         if path == "/api/v1/jobs":  # every job
             return 200, {"jobs": a.jobs_view()}, JSON  # with fits and editions
         if path == "/api/v1/editions":  # the editions with words of their own, to start a job's edition from (editions.py)
-            from . import editions  # listed on demand
+            from .services.documents import editions  # listed on demand
             job = a.need_job({"job": q["job"]}) if q.get("job") else None  # the job to leave out and describe, when one is named
             return 200, editions.listing(a, job), JSON  # the named editions first, then the applications
         m = MATERIAL.match(path)  # a job's own materials
@@ -189,7 +189,7 @@ class Router:
         if m:  # the posting, a sent copy, a kit's file
             from .services import applications  # where a job's posting is kept
             from .services import library  # the Library's file rules
-            from .task_export import sent_file  # a copy that went out
+            from .services.documents import sent_file  # a copy that went out
             jid, part = a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2)  # it exists
             if part == "posting":  # the posting as it was read
                 f, name = applications.posting_file(a.ws, jid), "posting.md"
@@ -237,7 +237,7 @@ class Router:
             if m.group(2) == "talk":  # the presentation interview: its brief, and the talk when it is made
                 return 200, a.tasks.talk_state(jid), JSON
             if m.group(2) == "depth":  # the edition's depth review (apps/api/depth.py), each unit marked when its words changed since
-                from . import depth  # read on demand
+                from .services.documents import depth  # read on demand
                 return 200, depth.view(a.tasks, jid, lang_of(q.get("lang"))), JSON
             job = next((j for j in a.jobs_view() if j["id"] == jid), None)  # its card with the summary
             if job is None:  # the general edition or a named one: an edition, not an application with a card
@@ -418,7 +418,7 @@ class Router:
             jid = a.need_job(req)  # which job, or -general and a named edition; a submitted one may be read too (its words inform the next)
             return {"started": t.depth(jid, lang_of(req.get("lang"))), "task": f"depth:{jid}"}  # the task's key
         if path in ("/api/v1/jobs/depth/answer", "/api/v1/jobs/depth/apply", "/api/v1/jobs/depth/leave"):  # what the person does with one finding
-            from . import depth  # the finding's actions
+            from .services.documents import depth  # the finding's actions
             jid, lang, fid = a.need_job(req), lang_of(req.get("lang")), str(req.get("finding") or "")  # which edition and which finding
             if path.endswith("/answer"):  # an answer to its question, kept as a fact of its project (a page that names none says which): one undo step
                 return depth.answer(a.tasks, jid, lang, fid, req.get("text"), str(req.get("project") or "") or None)
@@ -433,7 +433,7 @@ class Router:
         if path == "/api/v1/jobs/own":  # a resume the person already wrote for this job, brought in whole
             return a.own_edition(req)  # how many facts it gave
         if path == "/api/v1/jobs/own/copy":  # this job's own edition started from another edition's words (editions.py)
-            from . import editions  # the copy
+            from .services.documents import editions  # the copy
             return editions.copy(a, req)  # one undo step: the job, the source, the languages, whether it replaced words, the files that stay
         if path == "/api/v1/jobs/remove":  # off the board, or a named edition off the list (undo or the Removed list brings it back)
             a.board({"job": a.need_job(req), "removed": True})  # through the board: one undo step

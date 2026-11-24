@@ -23,10 +23,10 @@ import threading  # one write of a build record at a time
 import time  # when a baseline was kept
 from pathlib import Path  # paths
 
-from .core.workspace import read_json, write_json  # noqa: E402
+from ...core.workspace import read_json, write_json  # noqa: E402
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
-ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
+ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 LANGS = ("ko", "en")  # the editions
 BASELINE = "baseline"  # the folder in an edition's folder that keeps its baseline pages (a blind edition's: baseline_blind)
 CHANGES = "changes.png"  # the picture of the changed bands, beside the edition's page pictures

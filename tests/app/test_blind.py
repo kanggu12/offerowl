@@ -24,7 +24,7 @@ for p in (ROOT, ROOT / "src", ROOT / "tests" / "app", ROOT / "tests" / "render")
 from test_choices import Base  # noqa: E402  one data folder per test, nothing real called
 from test_pdftools import W, H, write_pdf  # noqa: E402  a small PDF with a text layer
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
-from apps.api.tasks import OWN_FORM_KEYS  # noqa: E402  the layout choices of an own edition
+from apps.api.services.documents import OWN_FORM_KEYS  # noqa: E402  the layout choices of an own edition
 from apps.api.core.workspace import read_json, write_json  # noqa: E402  the files of an edition
 import blind as B  # noqa: E402  src/blind.py
 import pdfmeta  # noqa: E402  the title and author a PDF reader shows
@@ -367,7 +367,7 @@ class ExportTests(Person):
         write_pdf(out / "deck.pdf", [[(72, 72, 12, "Payments platform")]])
         pdfmeta.stamp(out / "resume.pdf", title, "Gildong Hong")  # a title and an author of its own
         pdfmeta.stamp(out / "deck.pdf", "Gildong Hong Portfolio (Blind version)", "Gildong Hong")
-        from apps.api.tasks import file_hash  # the hashes the build records
+        from apps.api.core.stamps import file_hash  # the hashes the build records
         write_json(out / "build.json", {"at": "2026-11-19 10:00", "lang": "ko", "issues": [], "notes": [], "blind": True, "blind_table": a.tasks.blind_stamp(),
                                         "hashes": {f: file_hash(out / f) for f in ("resume.pdf", "deck.pdf")}})
         return out

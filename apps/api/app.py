@@ -20,7 +20,9 @@ from pathlib import Path  # paths
 from .services.applications import materials  # a job's own materials, listed with the job
 from .services.agent import BACKENDS, AgentCard, finished_runs  # the agent card, and the finished runs the page lists
 from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
-from .tasks import DECK_STYLES, FORMS, THEMES, Tasks, file_hash  # long tasks
+from .core.stamps import file_hash  # a file's short hash
+from .services.documents import DECK_STYLES, FORMS, THEMES  # the choices a document offers
+from .tasks import Tasks  # long tasks
 from .core.workspace import STAGES, Workspace, now_minute, read_json, retried, today, write_json, write_text  # files, undo, and moves waited for on Windows
 
 log = logging.getLogger("offerowl.api")  # the panel's log
@@ -487,10 +489,10 @@ class Api:
         with self._settings_lock:  # read, changed and written as one: a second change waits for the first
             turned_on = self._set_settings_locked(req)
         if turned_on:  # an edition that passed already goes there now, not at the next build
-            from . import delivery  # the portfolio kept on the Desktop
+            from .services import documents  # the portfolio kept on the Desktop
             for lang in ("ko", "en"):  # each language made
                 try:
-                    delivery.keep_portfolio(self.tasks, lang)  # nothing when that edition was never made or did not pass
+                    documents.keep_portfolio(self.tasks, lang)  # nothing when that edition was never made or did not pass
                 except OSError as exc:  # a Desktop that cannot be written: the next build tries again
                     log.warning("portfolio not kept on the Desktop: %s", exc)  # for the log only
         return self.settings()  # with the defaults filled in again
@@ -499,9 +501,9 @@ class Api:
         """The portfolio desk_portfolio keeps on the Desktop: the names there now ([] when the setting is off)."""
         if self.settings().get("desk_portfolio") is not True:  # off: the Desktop is not even looked at
             return {"kept": []}
-        from . import delivery  # its record
+        from .services import documents  # its record
         try:
-            return {"kept": delivery.kept_names(self.tasks)}  # by name only: a file path never reaches the page
+            return {"kept": documents.kept_names(self.tasks)}  # by name only: a file path never reaches the page
         except OSError:  # a Desktop that cannot be read
             return {"kept": []}
 
@@ -514,7 +516,7 @@ class Api:
     def same_profile(self, recorded: str | None) -> bool:
         """Was an edition made from the profile as it is now? It records the profile's content hash (tasks._build); an older
         edition recorded its bytes. The same content written again (a rebuild that changed nothing) is the same profile."""
-        from .tasks import content_hash  # the content, whatever its spacing
+        from .core.stamps import content_hash  # the content, whatever its spacing
         src = self.ws.path("profile", "profile.json")  # the profile
         return bool(recorded) and recorded in (content_hash(src), file_hash(src))
 
@@ -592,7 +594,7 @@ class Api:
 
     def general_view(self) -> dict:
         """The edition made with no job in view: PDFs of the profile as it is, for a person who has not picked a posting yet."""
-        from . import documents  # editions
+        from .services.documents import documents  # editions
         builds = documents.editions(self.tasks, GENERAL)  # per language
         for b in builds.values():  # each edition
             b["stale"] = not self.same_profile(b.get("profile")) or b.get("draft", "") != self.tasks.draft_stamp(GENERAL) or self.blind_stale(b) or self.deck_stale(b)  # facts, the draft, the mask table or the deck source changed since
@@ -618,7 +620,7 @@ class Api:
 
     def job_view(self, st: dict) -> dict:
         """One job as the page draws it: its analysis, its fit's summary and its last editions."""
-        from . import documents  # editions
+        from .services.documents import documents  # editions
         from .services.applications import tracker  # the days that count
         jd = self.ws.job_dir(st["id"])  # its folder
         plan = read_json(jd / "plan.json", {})  # the posting analysis
@@ -793,7 +795,7 @@ class Api:
         if not isinstance(doc, dict) or not doc.get("roles") or not langs:  # nothing a resume could print
             raise ValueError("profile")
         import shutil  # the staging folder
-        from .editions import OWN_FILES, name_of, put_files  # every file an own edition is made of; the job's name for the undo key; the replacing
+        from .services.documents.editions import OWN_FILES, name_of, put_files  # every file an own edition is made of; the job's name for the undo key; the replacing
         from .facts import OwnFacts  # the job's own facts
         root = self.ws.job_dir(jid) / "own"  # beside the job's other files
         new = root.with_name(f"own.new-{os.getpid()}")  # the one coming in, made whole beside the one before
@@ -805,7 +807,7 @@ class Api:
                 write_json(new / "sources" / "review.json", {c["cid"]: "accepted" for c in facts.candidates()})  # all kept: the person wrote them
                 facts.rebuild()  # its profile and evidence
                 write_json(new / "own.json", {"langs": langs, "name": str(req.get("name") or "")[:120], "at": today()})  # what it is
-                from .tasks import OWN_FORM_KEYS  # the layout choices the form reads
+                from .services.documents import OWN_FORM_KEYS  # the layout choices the form reads
                 form = req.get("form") if isinstance(req.get("form"), dict) else {}  # per language, as the edition was made
                 write_json(new / "form.json", {lang: {k: v for k, v in (form.get(lang) or {}).items() if k in OWN_FORM_KEYS}
                                                for lang in langs if isinstance(form.get(lang), dict)})  # kept beside it
@@ -852,7 +854,7 @@ class Api:
 
     def editions_view(self) -> list[dict]:
         """Every named general edition with its last PDFs (the Documents view's picker and canvas read these)."""
-        from . import documents  # editions
+        from .services.documents import documents  # editions
         out = []  # one per edition
         for st in self.ws.editions():  # oldest first
             with self.gone_meanwhile(st["id"]):  # deleted for good while this was read: left out

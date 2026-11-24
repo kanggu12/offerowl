@@ -21,8 +21,8 @@ from unittest import mock  # the environment of one test
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
 sys.path.insert(0, str(ROOT / "src"))  # and the engine's modules
-from apps.api import depth as DEP  # noqa: E402  the module under test
-from apps.api import documents  # noqa: E402  the canvas's model
+from apps.api.services.documents import depth as DEP  # noqa: E402  the module under test
+from apps.api.services.documents import documents  # noqa: E402  the canvas's model
 from apps.api.client import Client  # noqa: E402  the API in this process
 from apps.api.core.workspace import read_json, write_json  # noqa: E402  files
 

@@ -34,12 +34,12 @@ import sys  # the streams the command line prints to
 from pathlib import Path  # paths
 
 if __package__ in (None, ""):  # started as a file: make the relative imports work
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the repository root, which holds apps/
-    __package__ = "apps.api"  # noqa: A001  the package this file belongs to
-    __import__("apps.api")  # the package itself
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))  # the repository root, which holds apps/
+    __package__ = "apps.api.services.documents"  # noqa: A001  the package this file belongs to
+    __import__("apps.api.services.documents")  # the package itself
 
-from .facts import FACT_FILES, text_of  # noqa: E402  the fact files of one undo step, plain text
-from .core.workspace import read_json, write_json  # noqa: E402  files
+from ...facts import FACT_FILES, text_of  # noqa: E402  the fact files of one undo step, plain text
+from ...core.workspace import read_json, write_json  # noqa: E402  files
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 GENERAL = "-general"  # the edition with no job (app.py has the same name)
@@ -341,7 +341,7 @@ def apply(tasks, job: str, lang: str, fid: str) -> dict:
     import write_resume as W  # the ledger view
     from . import documents  # the canvas model
     from . import drafts as D  # a drafted sentence's place
-    from . import evidence as E  # sentences and their replacement
+    from ... import evidence as E  # sentences and their replacement (the profile's evidence rules)
     if job != GENERAL and (tasks.ws.job(job) or {}).get("locked"):  # a submitted application's sentences stay as they went
         raise ValueError("locked")
     rec = load(tasks, job, lang)  # the kept review
@@ -511,7 +511,7 @@ def main(argv: list | None = None) -> int:
             p.add_argument("text", help=t("help_text"))
             p.add_argument("--project", help=t("help_project"))  # an unpaired page's answer names its project
     a = ap.parse_args(argv)  # exits with 2 and a usage line on a wrong command line
-    from .client import Client  # the API in this process, as `offerowl api` calls it
+    from ...client import Client  # the API in this process, as `offerowl api` calls it
     c = Client(a.data)  # the same routes the panel calls
     job = resolve(c.api, a.job)  # the id the words mean
     try:

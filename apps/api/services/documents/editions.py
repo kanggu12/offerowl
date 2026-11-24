@@ -21,12 +21,12 @@ import sys  # the streams the command line prints to
 from pathlib import Path  # paths
 
 if __package__ in (None, ""):  # started as a file: make the relative imports work
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the repository root, which holds apps/
-    __package__ = "apps.api"  # noqa: A001  the package this file belongs to
-    __import__("apps.api")  # the package itself
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))  # the repository root, which holds apps/
+    __package__ = "apps.api.services.documents"  # noqa: A001  the package this file belongs to
+    __import__("apps.api.services.documents")  # the package itself
 
-from .facts import FACT_FILES, OwnFacts  # noqa: E402  the fact files, and an edition's own facts
-from .core.workspace import Workspace, dump_json, today, write_text  # noqa: E402  files, JSON as the workspace writes it, the day, safe writes
+from ...facts import FACT_FILES, OwnFacts  # noqa: E402  the fact files, and an edition's own facts
+from ...core.workspace import Workspace, dump_json, today, write_text  # noqa: E402  files, JSON as the workspace writes it, the day, safe writes
 
 GENERAL = "-general"  # the edition with no job: the profile itself (app.py has the same name)
 # Every file an own edition is made of, relative to its folder (jobs/<job>/own/): what it is and how it is laid out, then
@@ -278,7 +278,7 @@ def main(argv: list | None = None) -> int:
         p.add_argument("--data", type=Path, default=None, help=t("help_data"))  # tests and other setups
         p.add_argument("--json", action="store_true", help=t("help_json"))  # for scripts
     a = ap.parse_args(argv)  # exits with 2 and a usage line on a wrong command line
-    from .client import Client  # the API in this process, as `offerowl api` calls it
+    from ...client import Client  # the API in this process, as `offerowl api` calls it
     c = Client(a.data)  # the same routes the panel calls
     job = resolve(c.api, a.job) if a.job else ""  # the id the words mean
     if a.cmd == "list":  # the editions to start from

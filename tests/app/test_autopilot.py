@@ -188,7 +188,7 @@ class Run(unittest.TestCase):
             for f in ("resume.pdf", "deck.pdf") + (("cover.pdf",) if with_cover else ()):  # what the run would make
                 write_pdf(d / f, [[(72, 72, 12, "Gildong Hong")]])  # one page
                 pdfmeta.stamp(d / f, f"Gildong Hong {f}", "Gildong Hong")  # with its title and author, as the engine writes them
-            from apps.api.tasks import file_hash  # the bytes the checks passed, as the real build records them
+            from apps.api.core.stamps import file_hash  # the bytes the checks passed, as the real build records them
             (d / "build.json").write_text(json.dumps({"pages": 2, "hashes": {f.name: file_hash(f) for f in d.glob("*.pdf")}}), encoding="utf-8")
             self.c.api.tasks._set(f"build:{job_id}", state="done")  # as the real one ends
         self.patch = mock.patch.object(self.c.api.tasks, "_build", side_effect=build)  # no browser, no container
@@ -496,7 +496,7 @@ class Run(unittest.TestCase):
 
     def test_a_letter_that_failed_shows_no_tile(self):
         """The letter's picture from an earlier build stays in preview/, but its PDF is gone: no tile that leads nowhere."""
-        from apps.api import documents  # the editions in the state
+        from apps.api.services.documents import documents  # the editions in the state
         d = self.c.api.tasks.build_dir("-general", "ko")  # an edition
         (d / "preview").mkdir(parents=True)
         (d / "build.json").write_text("{}", encoding="utf-8")
@@ -578,7 +578,7 @@ class Deliver(unittest.TestCase):
             write_pdf(self.ed / f, [[(72, 72, 12, "Gildong Hong")]])
             pdfmeta.stamp(self.ed / f, f"홍길동 {f}", "홍길동")
         make_docx(self.ed / "resume.docx")  # a Word copy beside them, as the typesetting writes one
-        from apps.api.tasks import file_hash  # what the build records
+        from apps.api.core.stamps import file_hash  # what the build records
         self.record = {"at": "2026-11-19 10:00", "pages": 1, "issues": [], "hashes": {f: file_hash(self.ed / f) for f in ("resume.pdf", "deck.pdf")}}
         (self.ed / "build.json").write_text(json.dumps(self.record), encoding="utf-8")
 
@@ -598,7 +598,7 @@ class Deliver(unittest.TestCase):
         for f, word in (("resume.pdf", "Resume"), ("deck.pdf", "Portfolio")):  # titled as the engine titles them
             write_pdf(en / f, [[(72, 72, 12, "Gildong Hong")]])
             pdfmeta.stamp(en / f, f"Gildong Hong {word}", "Gildong Hong")
-        from apps.api.tasks import file_hash  # what the build records
+        from apps.api.core.stamps import file_hash  # what the build records
         (en / "build.json").write_text(json.dumps({"at": "2026-11-20 09:00", "pages": 1, "issues": [], "hashes": {f: file_hash(en / f) for f in ("resume.pdf", "deck.pdf")}}),
                                        encoding="utf-8")
         self.assertEqual(["Gildong_Hong_Resume_20261120.pdf", "Gildong_Hong_Portfolio_20261120.pdf"], self.c.api.tasks.export("-general", "en"))  # a foreign recruiter's view, on its build's day
@@ -650,7 +650,7 @@ class Deliver(unittest.TestCase):
     def test_a_pdf_still_named_by_the_build_is_made_again_before_anything_goes(self):
         write_pdf(self.ed / "deck.pdf", [[(72, 72, 12, "Gildong Hong")]])
         pdfmeta.stamp(self.ed / "deck.pdf", "owl_1a2b3c4d_ko_deck", "홍길동")  # the browser's file name as its title
-        rec = {**self.record, "hashes": {**self.record["hashes"], "deck.pdf": __import__("apps.api.tasks", fromlist=["file_hash"]).file_hash(self.ed / "deck.pdf")}}
+        rec = {**self.record, "hashes": {**self.record["hashes"], "deck.pdf": __import__("apps.api.core.stamps", fromlist=["file_hash"]).file_hash(self.ed / "deck.pdf")}}
         (self.ed / "build.json").write_text(json.dumps(rec), encoding="utf-8")
         with self.assertRaises(ValueError) as cm:
             self.c.api.tasks.export("-general", "ko")
@@ -923,7 +923,7 @@ class Ledger(unittest.TestCase):
         {"title": "직접 고른 것", "resume": True, "body_md": "- 링크 https://example.com/c"}]}
 
     def test_rules_take_out_rows_and_characters_and_a_list_of_links(self):
-        from apps.api.tasks import ledger_for_resume
+        from apps.api.services.documents.task_build import ledger_for_resume
         got = {s["title"]: s for s in ledger_for_resume(self.PROFILE, self.STYLE)["sections"]}
         self.assertNotIn("정보처리기능사", got["자격증"]["body_md"])  # the row, and the note that named it
         self.assertNotIn("<!--", got["자격증"]["body_md"])
@@ -933,8 +933,8 @@ class Ledger(unittest.TestCase):
         self.assertNotIn("resume", {k for k in got["직접 고른 것"] if got["직접 고른 것"]["resume"] is not True})  # the person's own mark stays
 
     def test_an_edition_over_its_limit_keeps_each_lists_first_part(self):
-        from apps.api.tasks import ledger_for_resume
-        from apps.api.tasks import ledger_parts
+        from apps.api.services.documents.task_build import ledger_for_resume
+        from apps.api.services.documents.task_build import ledger_parts
         self.assertEqual(2, ledger_parts(self.PROFILE))  # the papers have two parts
         got = {s["title"]: s for s in ledger_for_resume(self.PROFILE, self.STYLE, compact=1)["sections"]}
         self.assertIn("| A | 2021 |", got["논문"]["body_md"])
@@ -970,7 +970,7 @@ class OwnResumeText(unittest.TestCase):
         c.post("/api/v1/facts/keep-all", {})
         before = json.dumps(c.api.tasks.facts.profile().get("competencies"), ensure_ascii=False)
         got = c.api.tasks._write("-general", "ko")  # as a run calls it
-        from apps.api import drafts as D
+        from apps.api.services.documents import drafts as D
         draft, _ = D.load(c.api.tasks, "-general")
         self.assertEqual(before, json.dumps((draft or c.api.tasks.facts.profile()).get("competencies"), ensure_ascii=False))  # the person's words, not new ones
         self.assertIn(got["state"], ("done", "needs_agent"))
@@ -1029,7 +1029,7 @@ class WslDesktop(unittest.TestCase):
     """Under WSL the PDFs go to the Windows Desktop the person sees, and "Open" asks Windows' Explorer (apps/api/delivery.py)."""
 
     def setUp(self):
-        from apps.api import delivery  # the functions under test, where they live (tasks.py names them too)
+        from apps.api.services.documents import delivery  # the functions under test, where they live
         self.T = delivery
         self.T.WSL_DESKTOP.clear()  # no answer kept from another test
         self.addCleanup(self.T.WSL_DESKTOP.clear)
