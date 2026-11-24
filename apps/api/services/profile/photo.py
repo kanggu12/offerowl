@@ -19,6 +19,7 @@ import os  # a removed photo moved back into its place
 import re  # the names removed photos wait under
 import struct  # the fields of the blocks
 import threading  # the small copies, asked for by request threads at once
+import time  # the moment a photo was removed, in its name in the Trash
 import zlib  # a PNG chunk's checksum
 from pathlib import Path  # paths
 
@@ -180,7 +181,60 @@ def _make_thumbnail(data: bytes, width: int):
         return None
 
 
-# ---------------------------------------------------------------- the photos in the Trash (apps/api/removed.py asks here)
+# ---------------------------------------------------------------- the resume's photo, kept and taken away
+
+PHOTO_KINDS = {b"\xff\xd8\xff": "jpg", b"\x89PNG": "png"}  # the start of each file a resume photo may be
+
+
+def photo_file(api):
+    """The resume's photo in the workspace (profile/photo.jpg or .png), or None."""
+    return next((f for f in (api.ws.path("profile", "photo.jpg"), api.ws.path("profile", "photo.png")) if f.is_file()), None)
+
+
+def set_photo(api, data: bytes) -> str | None:
+    """A JPEG or a PNG as the resume's photo, by what the file is, not by its name, kept without what the camera
+    wrote into it (clean, above). It replaces the one before, which waits in the Trash (put back from there or by the
+    change's Undo), and goes on the resume (the setting can take it off again). Returns the old photo's Trash id, or None."""
+    kind = next((k for magic, k in PHOTO_KINDS.items() if data.startswith(magic)), None)  # what the bytes are
+    if not kind:  # anything else is refused
+        raise ValueError("photo")  # the page says to use a JPEG or a PNG
+    kept_clean = clean(data, kind)  # no place, phone or time; a broken file is refused here like any other
+    kept = remove_photo(api, keep=True)  # one photo at a time: the one before goes to the Trash, never lost
+    f = api.ws.path("profile", f"photo.{kind}")  # where it is kept
+    f.parent.mkdir(parents=True, exist_ok=True)  # a new workspace has no profile folder yet
+    f.write_bytes(kept_clean)  # the picture alone
+    api.set_settings({"photo": True})  # on the resume
+    return kept  # the old photo's id in the Trash, for the page's Undo
+
+
+def remove_photo(api, keep: bool = False) -> str | None:
+    """The resume's photo taken away. With keep (the person removed it) it waits in the Trash under a name of its own,
+    profile/removed-photo-<day>-<time>.<kind>, until it is put back or deleted for good (removed.py): a second photo
+    removed later never takes its place. A new photo that replaces it keeps nothing. Returns the Trash's id of the photo
+    kept aside ("photo:<day>-<time>"), or None. A new photo that replaces it keeps it too (set_photo)."""
+    with api.ws.lock:  # one writer: a put-back or a deletion never meets this half way
+        f, kept = photo_file(api), None  # the photo, if any; its id in the Trash
+        if f and keep:  # removed by the person: aside, whole
+            base = f"removed-photo-{time.strftime('%Y%m%d-%H%M%S')}"  # the moment it went
+            name, n = base, 2  # two removals in one second each keep their own
+            while any(api.ws.path("profile", name + ext).exists() for ext in (".jpg", ".png")):
+                name, n = f"{base}-{n}", n + 1
+            aside = api.ws.path("profile", name + f.suffix)  # removed-photo-20261110-153000.jpg
+            retried(os.replace, f, aside)  # moved, not copied: the picture as it was
+            os.utime(aside)  # its date says when it was removed
+            kept = "photo:" + name[len("removed-photo-"):]  # how the Trash names it
+        for f in (api.ws.path("profile", "photo.jpg"), api.ws.path("profile", "photo.png")):  # either kind
+            f.unlink(missing_ok=True)  # gone
+        return kept
+
+
+def photo_state(api) -> dict | None:
+    """What the page shows of the photo: when it changed (for a fresh picture) and whether it goes on the resume."""
+    f = photo_file(api)  # the file, if any
+    return {"at": int(f.stat().st_mtime), "on": api.settings().get("photo", True) is not False} if f else None
+
+
+# ---------------------------------------------------------------- the photos in the Trash (the Library's removed.py asks here)
 
 
 def kept_photos(ws) -> list[tuple[str, Path]]:
@@ -207,7 +261,7 @@ def photo_back(api, pid: str) -> dict:
         kept = kept_photo(ws, pid)
         if not kept:  # back already, deleted, or never there
             raise ValueError("removed")
-        api.remove_photo(keep=True)  # the photo there now, if any, goes to the Trash first
+        remove_photo(api, keep=True)  # the photo there now, if any, goes to the Trash first
         dest = ws.path("profile", "photo" + kept.suffix)  # photo.jpg or photo.png
         retried(os.replace, kept, dest)  # then this one takes its place
         os.utime(dest)  # a new date: the page draws it afresh

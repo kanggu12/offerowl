@@ -15,7 +15,7 @@ agent (the finished runs). A job's card and folder, and the Trash's marks on the
 Offers: listing, export and answer (the Library); removed_listing, removed_counts, put_back and delete_for_good (the
 Trash); write_backup, restore_backup and take_back (the backup).
 """
-from .backup import restore as restore_backup, take_back, write_file as write_backup  # noqa: F401  the backup
+from .backup import restore as restore_backup, restore_workspace, take_back, write_file as write_backup  # noqa: F401  the backup
 from .library import answer, export, listing  # noqa: F401  the Library
 from .removed import counts as removed_counts, delete as delete_for_good, listing as removed_listing, restore as put_back  # noqa: F401  the Trash
 from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

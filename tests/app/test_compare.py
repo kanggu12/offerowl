@@ -25,6 +25,7 @@ for p in (ROOT, ROOT / "src", ROOT / "tests" / "app", ROOT / "tests" / "render")
         sys.path.insert(0, str(p))
 from test_blind import Builds, Person  # noqa: E402  a fictional person, and builds with the typesetting stood in for
 from test_pdftools import H, W, write_pdf  # noqa: E402  a small PDF with a text layer
+from apps.api.services import profile  # noqa: E402  the services whose actions the tests call
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
 from apps.api.core.workspace import read_json, write_json  # noqa: E402  an edition's files
 import baseline as BL  # noqa: E402  src/baseline.py
@@ -538,7 +539,7 @@ class PanelCompareTests(Builds):
 
     def test_patterns_another_blind_edition_matched_are_not_dead(self):
         a = self.person()
-        a.set_blind({"table": {"mask": ["Alphapay", "Betacommerce", "Gammaworks"], "mask_keep": ["Gammaworks"]}})
+        profile.set_blind(a, {"table": {"mask": ["Alphapay", "Betacommerce", "Gammaworks"], "mask_keep": ["Gammaworks"]}})
         other = a.tasks.build_dir("-general", "en")  # an English blind edition made before with this table
         other.mkdir(parents=True)
         write_json(other / "build.json", {"blind": True, "blind_table": a.tasks.blind_stamp()})

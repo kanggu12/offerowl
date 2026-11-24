@@ -246,7 +246,7 @@ def _job(api, jid: str, plan: list, after: list) -> dict:
     def later() -> None:  # outside the locks: the folder's files, the kit's outputs, the engine's working copies, the memory
         shutil.rmtree(dest, ignore_errors=True)  # a file held open stays for Workspace.sweep
         interview.drop_outputs(ws, jid)  # the interview kit's map and deck
-        api.forget_fits(jid)  # its fits
+        api.fits.forget_fits(jid)  # its fits
         t.forget_live(jid)  # its live pages and pictures
         t.forget_tasks_of(jid)  # what its tasks said
     after.append(later)
@@ -280,12 +280,12 @@ def _aside(api, name: str) -> dict:
     found = next((p for p in asides(api.ws) if p.name == name), None)
     if not found:  # not one of them
         raise ValueError("removed")
-    if not api._restoring.acquire(blocking=False):  # a restore is moving folders beside the workspace now
+    if not api.restoring.acquire(blocking=False):  # a restore is moving folders beside the workspace now
         raise ValueError("busy")
     try:
         shutil.rmtree(found, ignore_errors=True)  # whole; a file held open stays
     finally:
-        api._restoring.release()
+        api.restoring.release()
     if found.exists():  # something stayed (a file in use on Windows): said, and listed again
         raise ValueError("delete_failed")
     return {"aside": name}

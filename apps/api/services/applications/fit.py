@@ -11,8 +11,11 @@ cite lead, and the projects that cover the most lines come first.
 """
 from __future__ import annotations
 
+import hashlib  # the cache's keys
+import logging  # a fit that failed, for the log
 import sys  # the engine on the import path
-import threading  # one plan at a time
+import threading  # one plan at a time, and the fits made again in the background
+import time  # the fits made again after the answer that changed the profile
 from pathlib import Path  # paths
 
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
@@ -114,3 +117,87 @@ def plan_by_words(prof: dict, fit: dict) -> dict:
                 order[uid] = order.get(uid, 0) + WEIGHT[ln["rating"]]  # strong lines weigh more
     ranked = [p for p, _ in sorted(order.items(), key=lambda x: -x[1])]  # most covering first (stable for ties)
     return {"skillsFocus": focus[:4], "competencyWeak": [], "projectOrder": ranked, "by": "words"}  # the plan's keys
+
+
+log = logging.getLogger("offerowl.panel")  # the panel's log
+
+
+class Fits:
+    """The fit of the profile to each job's posting (compute), one cache per panel: made once per posting and profile, and
+    after a change of the profile made again in the background while the lists show the last one."""
+
+    def __init__(self, ws, facts):
+        self.ws, self.facts = ws, facts  # the workspace (the postings), the profile's facts
+        self._fit_cache: dict = {}  # (job, posting hash, profile hash) -> fit
+        self._fit_lock = threading.Lock()  # the page's polls and a write may ask for the same fit at once
+        self._fit_pending: dict = {}  # job -> (key, posting): fits to make again in the background after the profile changed
+        self._fit_worker = None  # the one thread that makes them
+
+    def fit(self, job_id: str, posting: str | None = None) -> dict:
+        """The fit of the profile to a job's posting (fit.compute), cached until the posting or the profile changes. A caller
+        that read the posting already passes it (the state reads each job's once per poll)."""
+        posting = self.ws.posting(job_id) if posting is None else posting  # the posting, read now unless given
+        key = (job_id, hashlib.sha1(posting.encode("utf-8")).hexdigest(), self.facts.profile_hash())  # what the fit depends on
+        with self._fit_lock:  # one computation per key, and the cache never changes while it is read
+            return self._fit_for(key, job_id, posting)  # cached or made now
+
+    def fit_summary(self, job_id: str, posting: str, ended: bool = False) -> dict:
+        """The fit the lists show (the cards, the board, the list): the one for the profile now when it is made, else the last
+        one made for this posting while a thread makes the new one, so a change of one fact answers at once instead of after
+        every application's fit is made again (seconds with a few dozen applications). The fit tab asks fit() itself, made now."""
+        key = (job_id, hashlib.sha1(posting.encode("utf-8")).hexdigest(), self.facts.profile_hash())  # what the fit depends on
+        with self._fit_lock:
+            if key in self._fit_cache:  # made for this profile
+                return self._fit_cache[key]
+            older = next((v for k, v in self._fit_cache.items() if k[0] == job_id and k[1] == key[1]), None)  # the same posting, an older profile
+            if older is None:  # never made for this posting: made now
+                return self._fit_for(key, job_id, posting)
+            if ended:  # an application that ended keeps the fit it had in the lists; its fit tab makes the new one when opened
+                return older
+            self._fit_pending[job_id] = (key, posting)  # made again in the background
+            if self._fit_worker is None:
+                self._fit_worker = threading.Thread(target=self._fit_run, name="fit-again", daemon=True)
+                self._fit_worker.start()
+        return older  # the last fit, until the new one is there (the next poll)
+
+    def _fit_run(self) -> None:
+        """Make the pending fits again, one at a time, then stop. Each is made outside the lock, so a poll that reads the
+        lists meanwhile is never kept waiting."""
+        time.sleep(0.8)  # after the answer that changed the profile has gone: a thread busy with fits slows every read of a file (the GIL)
+        while True:
+            with self._fit_lock:
+                if not self._fit_pending:  # all made
+                    self._fit_worker = None
+                    return
+                job_id, (key, posting) = self._fit_pending.popitem()
+            try:
+                if key[2] != self.facts.profile_hash():  # the profile changed again: the next poll asks for the newer one
+                    continue
+                made = self._fit_make(key, posting)  # the slow part, unlocked
+                with self._fit_lock:
+                    if key not in self._fit_cache and key[2] == self.facts.profile_hash():
+                        self._fit_cache = {k: v for k, v in self._fit_cache.items() if k[0] != job_id}  # older fits of this job go
+                        self._fit_cache[key] = made
+            except Exception:  # noqa: BLE001  one job's fit failing never stops the others; fit() says it when asked
+                log.exception("fit for %s", job_id)
+
+    def forget_fits(self, jid: str | None = None) -> None:
+        """The fits made for one job (deleted for good), or for every job (a backup restored in the workspace's place)."""
+        with self._fit_lock:  # never while a fit is read or made
+            if jid is None:  # every job's
+                self._fit_cache.clear()
+            else:  # one job's, for every posting and profile
+                self._fit_cache = {k: v for k, v in self._fit_cache.items() if k[0] != jid}
+
+    def _fit_make(self, key: tuple, posting: str) -> dict:
+        """A fit made now, for a cache key."""
+        prof = self.facts.profile()  # the profile now
+        return compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates(), profile_key=key[2]) if posting.strip() and prof.get("roles") else \
+            {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [], "reason": "no_profile" if posting.strip() else "no_posting"}
+
+    def _fit_for(self, key: tuple, job_id: str, posting: str) -> dict:
+        """The fit for a cache key (the caller holds the lock)."""
+        if key not in self._fit_cache:  # not computed for this pair yet
+            self._fit_cache = {k: v for k, v in self._fit_cache.items() if k[0] != job_id}  # older fits of this job go
+            self._fit_cache[key] = self._fit_make(key, posting)
+        return self._fit_cache[key]  # the same answer while nothing changed

@@ -1091,14 +1091,16 @@ class TestBackup(PanelCase):
         os.utime(stale, (time.time() - 7200, time.time() - 7200))
         fresh.write_bytes(b"new")
         self.addCleanup(fresh.unlink, True)
+        from apps.api.services.library import backup  # the restore the upload's route calls
         seen = []
         api = type(self).srv.RequestHandlerClass.router.api
 
-        def restore(arg):  # what the server hands the restore
+        def restore(given, arg):  # what the server hands the restore
+            self.assertIs(api, given)  # the panel's own API
             seen.append((arg, isinstance(arg, pathlib.Path) and arg.is_file() and arg.read_bytes() == b"PK-not-a-real-zip"))
             raise ValueError("not_a_backup")
 
-        with mock.patch.object(api, "restore", side_effect=restore):
+        with mock.patch.object(backup, "restore_workspace", side_effect=restore):
             code, out = self.send_file(b"PK-not-a-real-zip")
         self.assertEqual((400, "not_a_backup"), (code, out.get("error")))
         self.assertEqual(1, len(seen))

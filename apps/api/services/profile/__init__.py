@@ -29,4 +29,9 @@ from .facts import FACT_FILES, Facts, OwnFacts, clean_name, details_from, ledger
 from .photo import THUMB_MAX, clean as clean_photo, kept_photos, photo_back, purge_photo, thumbnail  # noqa: F401  the photo
 from .sources import SOURCE_ID, purge_source, removed_sources, source_back, source_file, stale_translation  # noqa: F401  the sources
 from .task_facts import FactTasks  # noqa: F401  the profile's part of the tasks
+from .actions import add_fact, details, fact, facts_summary, draft_view, keep_all, onboarding, set_onboarding  # noqa: F401  the person's actions on the facts
+from .masks import blind_read, blind_view, set_blind  # noqa: F401  the mask table
+from .photo import photo_file, photo_state, remove_photo, set_photo  # noqa: F401  the photo kept and taken away
+from .sources import add_example, drop_example, materials_now, remove_material  # noqa: F401  the sources brought in and taken off
+from .style import add_rule, add_style, style_names, style_read  # noqa: F401  the style packs
 from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

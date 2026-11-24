@@ -59,13 +59,13 @@ def listing(api) -> dict:
     ws, t = api.ws, api.tasks                                                       # the files and the builder
     rows: list[dict] = []                                                           # in the order the view reads them
 
-    for m in api.materials_now():                                                   # brought in for the profile, each with the facts it holds now (the count kept when it was read falls behind)
+    for m in profile.materials_now(api):                                                   # brought in for the profile, each with the facts it holds now (the count kept when it was read falls behind)
         rows.append({"group": "source", "id": "source:" + m["id"], "name": m.get("name") or m.get("file"), "kind": ext(m.get("name") or ""),
                      "size": m.get("size") or 0, "date": m.get("added") or "", "owner": None,
                      "note": {"facts": m.get("facts") or 0, "state": m.get("state") or "", "error": m.get("error") or ""},
                      "open": "/api/v1/materials/" + m["id"], "export": {"path": "/api/v1/library/export", "body": {"id": "source:" + m["id"]}},
                      "remove": {"path": "/api/v1/materials/remove", "body": {"id": m["id"]}, "undo": True}})   # its facts go with it, and undo brings both back
-    ph = api.photo_file()                                                           # the resume's photo
+    ph = profile.photo_file(api)                                                           # the resume's photo
     if ph:
         rows.append({"group": "source", "id": "photo", "name": ph.name, "kind": ext(ph.name), "size": ph.stat().st_size, "date": stamp(ph), "owner": None,
                      "note": {"photo": True}, "open": "/api/v1/photo",
@@ -83,7 +83,7 @@ def listing(api) -> dict:
                              "open": f"/api/v1/jobs/{q(oid)}/files/{lang}/{name}",
                              "export": {"path": "/api/v1/library/export", "body": {"id": f"made:{oid}:{lang}:{name}"}}})   # this very PDF to the Desktop
 
-    for j in api.jobs_view():                                                       # every application
+    for j in applications.jobs_view(api):                                                       # every application
         with api.gone_meanwhile(j["id"]):                                             # deleted for good while this was read: left out
             jid = j["id"]                                                               # its id
             owner = {"job": jid, "company": j.get("company") or jid, "role": j.get("role") or "", "stage": j.get("stage")}
@@ -127,9 +127,9 @@ def listing(api) -> dict:
                                  "date": stamp(f), "owner": owner, "note": {"made": True}, "open": f"/api/v1/jobs/{q(jid)}/kit/out/{f.name}",
                                  "export": {"path": "/api/v1/library/export", "body": {"id": f"kitout:{jid}:{f.name}"}}})
 
-    g = api.general_view()                                                          # the edition with no posting
+    g = documents.general_view(api)                                                          # the edition with no posting
     built({"edition": g["id"], "name": ""}, g["id"], g.get("builds") or {})
-    for e in api.editions_view():                                                   # the named general editions
+    for e in documents.editions_view(api):                                                   # the named general editions
         built({"edition": e["id"], "name": e.get("name") or e["id"]}, e["id"], e.get("builds") or {})
 
     counts = Counter(r["group"] for r in rows)                                      # rows per group

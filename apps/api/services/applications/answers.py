@@ -19,6 +19,8 @@ import threading  # one writer of a job's questions at a time
 import time  # when an answer was written
 from pathlib import Path  # paths
 
+from ...core.workspace import read_json, write_json  # the questions file
+
 UNITS = ("chars", "words")  # a limit in characters (Korean forms count them with spaces) or in words
 MAX_QUESTIONS = 12  # questions one job keeps: a form rarely has more
 MAX_LIMIT = 5000  # the largest limit one question may set
@@ -289,3 +291,91 @@ def clean_questions(rows, old: list[dict]) -> list[dict]:
                     "cites": prev.get("cites", []), "state": prev.get("state", "empty"),
                     "issues": prev.get("issues", []) if same else (["recheck"] if prev.get("answer") else []), "at": prev.get("at", "")})  # a new limit asks for a new check
     return out
+
+
+# ---------------------------------------------------------------- a job's questions, as the panel's keys change them
+
+
+def questions_of(api, jid: str) -> list[dict]:
+    """A job's application questions as the page shows them: each with its answer's length as the form counts it, and
+    the facts the answer rests on (apps/api/answers.py)."""
+    qs = read_json(api.ws.job_dir(jid) / "questions.json", {}).get("questions") or []  # as kept
+    heads = {c["cid"]: " · ".join(x for x in (c.get("org"), c.get("title")) if x) for c in api.facts.candidates()} if any(q.get("cites") for q in qs) else {}  # each fact's name
+    return [{**q, "issues": with_placeholders(q), "count": count(q.get("answer", ""), q.get("unit", "chars")),  # a slot left to fill is said even under an answer checked before
+             "cited": [{"id": c, "title": heads.get(c, "")} for c in q.get("cites") or [] if c in heads]} for q in qs]
+
+
+def set_questions(api, req: dict) -> None:
+    """A job's questions as the page sends them, in order; a question that did not change keeps its answer."""
+    import draft  # src/draft.py: the style pack
+    jid = api.need_job(req)  # which job
+    f = api.ws.job_dir(jid) / "questions.json"  # where they are kept
+    st = api.ws.job(jid)  # its name, for the undo key
+    with LOCK, api.ws.change({"code": "undo_questions", "company": st.get("company") or st.get("role")}, [f"jobs/{jid}/questions.json"]):  # one undo step: a question removed comes back with its answer
+        now = read_json(f, {}).get("questions") or []  # as kept
+        seen = req.get("seen")  # the ids the page had when it sent this list
+        if isinstance(seen, list) and [str(x) for x in seen] != [q.get("id") for q in now]:  # another window changed them meanwhile: its question and answer would be lost
+            raise ValueError("questions_moved")
+        qs = clean_questions(req.get("questions"), now)  # checked, ids kept
+        if any(q.get("issues") == ["recheck"] for q in qs):  # an answer under a new limit or unit: checked again now, against every kept fact
+            by_id = {x["id"]: x["text"] for x in api.tasks.answer_facts(notes=True)}  # what the answers may say, the profile's notes too
+            style = draft.style_pack(api.tasks.style_spec())  # the person's rules
+            posting = api.tasks.posting_of(jid)  # the names the posting gives
+            qs = [{**q, "issues": problems(q, q["answer"], [], by_id, style, posting)} if q.get("issues") == ["recheck"] else q for q in qs]  # the length and the rest, as the export will check them
+        write_json(f, {"questions": qs})  # kept
+
+
+def paste_questions(api, req: dict) -> int:
+    """The questions of a form pasted as the form shows them, read with their limits and added after the ones kept.
+    Returns how many were added."""
+    jid = api.need_job(req)  # which job
+    found = parse_questions(str(req.get("text") or "")[:20000])  # each question with its limit
+    if not found:  # nothing that reads as a question
+        raise ValueError("no_questions")
+    f = api.ws.job_dir(jid) / "questions.json"  # where they are kept
+    st = api.ws.job(jid)  # its name, for the undo key
+    with LOCK, api.ws.change({"code": "undo_questions", "company": st.get("company") or st.get("role")}, [f"jobs/{jid}/questions.json"]):  # the answering task writes here too; one undo step
+        old = read_json(f, {}).get("questions") or []  # as kept
+        have = {q.get("text") for q in old}  # a question pasted twice is kept once
+        rows = [{"text": q["text"], "limit": q["limit"], "unit": q["unit"]} for q in old] + [q for q in found if q["text"] not in have]
+        write_json(f, {"questions": clean_questions(rows, old)})  # ids and answers kept
+    return len([q for q in found if q["text"] not in have])
+
+
+def questions_from_file(api, jid: str, name: str, data: bytes) -> int:
+    """A form's questions read from a file of it: a screenshot (OCR, Korean and English), a PDF, a saved page or a text file."""
+    import tempfile  # the file, for a moment
+    import ingest  # src/ingest.py: the same readers as the person's files
+    jid = api.need_job({"job": jid})  # which job
+    suffix = Path(name).suffix.lower()  # its kind, by its name
+    if suffix not in ingest.IMAGES + (".pdf", ".txt", ".md", ".html", ".htm", ".docx"):  # a kind with no reader
+        raise ValueError("no_questions")
+    with tempfile.TemporaryDirectory() as tmp:  # gone afterwards
+        f = Path(tmp) / f"form{suffix}"
+        f.write_bytes(data)
+        if suffix in (".html", ".htm"):  # a saved page: its text without the markup
+            from . import postings  # the page reader the links use
+            text = postings.page_text(data.decode("utf-8", "replace"))
+        else:
+            text = ingest.ocr(f, block=True) if suffix in ingest.IMAGES else ingest.to_text(f)  # a screenshot read line by line; a PDF's text layer
+    return paste_questions(api, {"job": jid, "text": text})
+
+
+def edit_answer(api, req: dict) -> None:
+    """The person's own words for one answer, checked as a drafted answer is (length, facts, style)."""
+    import draft  # src/draft.py: the style pack
+    jid = api.need_job(req)  # which job
+    f = api.ws.job_dir(jid) / "questions.json"  # where they are kept
+    qs = read_json(f, {}).get("questions") or []  # as kept
+    qid, text = str(req.get("id") or ""), req.get("answer")  # which and what
+    if not isinstance(text, str) or len(text) > MAX_LIMIT * 2 or not any(q.get("id") == qid for q in qs):  # a stale page or an odd value
+        raise ValueError("question")  # refused
+    style = draft.style_pack(api.tasks.style_spec())  # the person's rules
+    facts = api.tasks.answer_facts(notes=True)  # what the answers may say: the person's own words are checked against the profile's notes too
+    st = api.ws.job(jid)  # its name, for the undo key
+    with LOCK, api.ws.change({"code": "undo_answer", "company": st.get("company") or st.get("role")}, [f"jobs/{jid}/questions.json"], coalesce=f"answer:{jid}:{qid}"):  # the answering task writes here too: the file as it is now; one undo step per answer and pause
+        qs = read_json(f, {}).get("questions") or []  # read again under the lock
+        if not any(q.get("id") == qid for q in qs):  # removed meanwhile
+            raise ValueError("question")
+        posting = api.tasks.posting_of(jid)  # the names the posting gives
+        write_json(f, {"questions": [checked_edit(q, text, facts, style, posting) if q.get("id") == qid else q for q in qs]})  # checked and kept

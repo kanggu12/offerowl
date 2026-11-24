@@ -17,7 +17,7 @@ from collections import Counter  # questions by how the scripts cover them
 
 from pathlib import Path  # paths
 
-from ...core.workspace import read_json  # files
+from ...core.workspace import read_json, write_json  # files
 
 KIT = Path(__file__).resolve().parents[4] / "src" / "interview"  # the interview kit's code
 
@@ -142,7 +142,7 @@ def kit_coverage(api, jid: str) -> tuple[dict | None, int]:
         kd = api.ws.job_dir(jid) / "interview"                                      # the kit's notes
     except ValueError:                                                              # deleted for good while the numbers were counted
         return None, 0
-    key = (jid, tuple(sorted((f.name, f.stat().st_mtime) for f in kd.iterdir() if f.is_file())) if kd.is_dir() else (), api.kit_stamp(jid))
+    key = (jid, tuple(sorted((f.name, f.stat().st_mtime) for f in kd.iterdir() if f.is_file())) if kd.is_dir() else (), kit_stamp(api, jid))
     if key in KIT_CACHE:                                                            # nothing in the kit changed since
         return KIT_CACHE[key]
     try:
@@ -188,3 +188,81 @@ def library_files(ws, jid: str) -> list[tuple[str, Path]]:
 def drop_outputs(ws, jid: str) -> None:
     """A job deleted for good: what its kit's maker wrote goes too (out/interview/<job>: the map, the drafts, the deck)."""
     shutil.rmtree(ws.path("out", "interview", jid), ignore_errors=True)  # a file held open stays: nothing else depends on it
+
+
+# ---------------------------------------------------------------- scenes brought in, a kit carried, when its map was made
+
+
+GENERAL = "-general"  # the edition with no job (the documents' drafts.GENERAL has the same name)
+SCENE_ROLES = (("deep", "deep"), ("terms", "terms"), ("english", "reference"), ("notes", "reference"), ("research", "reference"))  # a kit file's role by the start of its name
+
+
+def add_scenes(api, jid: str, name: str, data: bytes) -> dict:
+    """Interview scenes written before (the kit's own markdown: "### Q1. question" headings with 핵심, 면접관 and 나 lines) into
+    the job's interview folder, beside the ones the agent writes. Refused when the file holds no scene. Returns how many."""
+    from interview import corpus  # src/interview/corpus.py: the scene reader the search view uses
+    jid = api.need_job({"job": jid})  # which job
+    try:
+        text = data.decode("utf-8-sig")  # the kit's files are UTF-8
+    except UnicodeDecodeError as exc:
+        raise ValueError("not_scenes") from exc
+    stem = re.sub(r"[^\w가-힣-]+", "_", Path(name).stem).strip("_")[:60] or "scenes"  # a safe name
+    role = next((r for start, r in SCENE_ROLES if stem.lower().startswith(start)), "scenes")  # deep dives, terms and notes keep their roles
+    items = corpus.parse_text(text, stem, stem[:1].upper(), role, f"{stem}.md")  # what the search view would read
+    if not items:  # no scene in it
+        raise ValueError("not_scenes")
+    iv = api.ws.job_dir(jid) / "interview"  # the job's kit folder
+    iv.mkdir(parents=True, exist_ok=True)
+    dest, n = iv / f"{stem}.md", 2  # never over a file already there
+    while dest.exists():
+        dest, n = iv / f"{stem}-{n}.md", n + 1
+    dest.write_text(text, encoding="utf-8")  # kept as written
+    kit = read_json(iv / "kit.json", {}) or {}  # the kit's settings
+    if kit.get("sources") is not None:  # a kit that names its files: this one joins with its role
+        kit["sources"] = list(kit["sources"]) + [{"file": dest.name, "role": role}]
+    elif role != "scenes":  # the default reads every file as scenes: name the roles once
+        kit["sources"] = [{"file": f.name, "role": next((r for start, r in SCENE_ROLES if f.stem.lower().startswith(start)), "scenes")} for f in sorted(iv.glob("*.md"))]
+        kit["sources"].append({"file": "@stories", "role": "reference"})  # the workspace's stories stay searchable
+    write_json(iv / "kit.json", kit)  # saved
+    api.tasks.ensure_kit(jid, "ko")  # the question map sees them
+    return {"scenes": len(items), "file": dest.name}
+
+
+def carry_kit(api, req: dict) -> dict:
+    """Another application's interview kit into this one's (POST /api/v1/interview/carry {job, from, korean, names}):
+    src/interview/carry.py. korean: true or false, or left out to follow this job's posting (a Korean posting is a Korean
+    interview). Returns the carry's report and the question map's size."""
+    from interview import carry as C  # src/interview/carry.py
+    jid, src = api.need_job(req), api.need_job({"job": req.get("from")})
+    if jid == src or jid == GENERAL:
+        raise ValueError("job")
+    src_iv = api.ws.job_dir(src) / "interview"
+    if not src_iv.is_dir():
+        raise ValueError("no_kit")
+    korean = req.get("korean")
+    if not isinstance(korean, bool):  # this job's posting decides: mostly Hangul is a Korean interview
+        text = api.ws.posting(jid)
+        letters = re.findall(r"[A-Za-z가-힣]", text)
+        korean = bool(letters) and sum(1 for c in letters if "가" <= c <= "힣") / len(letters) > 0.3
+    names = [str(n)[:80] for n in (req.get("names") or []) if isinstance(n, str) and n.strip()][:20]
+    iv = api.ws.job_dir(jid) / "interview"  # the files a carry may write, every one of them in its undo step
+    cands = [iv / "kit.json", iv / "alts.json", iv / "names.txt"]
+    for s in C.kit_sources(src_iv):
+        if not s["file"].startswith("@"):
+            stem = Path(s["file"]).stem
+            cands += [iv / s["file"], iv / f"{stem}-carried.md"] + [iv / f"{stem}-carried-{n}.md" for n in range(2, 10)]
+    st = api.ws.job(jid)  # its name, for the undo key
+    with api.ws.lock, api.ws.change({"code": "undo_carry", "company": st.get("company") or st.get("role")}, [str(p.relative_to(api.ws.root)) for p in cands]):   # one undo takes the carry back
+        report = C.carry(src_iv, iv, korean=korean, names=names, job_from=src)
+    api.tasks.let_kit_go(jid)  # its server reads the new files
+    report["questions"] = len(api.tasks.ensure_kit(jid, "ko" if korean else "en"))  # the map sees them
+    report["korean"] = korean
+    return report
+
+
+def kit_stamp(api, job_id: str) -> float:
+    """When the job's interview map was last written (0 when there is no kit): the page reads the board again on a change."""
+    if not (api.ws.job_dir(job_id) / "interview").is_dir():  # no kit folder
+        return 0.0  # never made
+    f = api.ws.path("out", "interview", job_id, "plan.json")  # where the tailor step writes the map (src/interview's out_dir)
+    return round(f.stat().st_mtime, 3) if f.is_file() else 0.0  # its time, or 0 before the first map

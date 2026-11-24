@@ -35,4 +35,8 @@ from .task_compare import Comparisons  # noqa: F401  what an edition is held aga
 from .task_export import Exports, sent_file  # noqa: F401  the export, the lock, a copy that went out
 from .task_own import OWN_FORM_KEYS, OwnEdition  # noqa: F401  an own edition
 from .task_write import Drafting  # noqa: F401  the drafted words
+from .delivery import desk_view  # noqa: F401  the portfolio kept on the Desktop, as the page shows it
+from .documents import editions_view, general_view, job_builds, stale  # noqa: F401  the editions as the page draws them
+from .editions import add_edition, keep_own_file, own_edition  # noqa: F401  own and named editions, a file made for one
+from .task_export import keep_sent_file  # noqa: F401  a file that went out, kept as its submitted copy
 from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundl
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 import review  # noqa: E402  the merge rules of the review step
 
-from ...core.stamps import file_hash  # noqa: E402  the profile's short hash
+from ...core.stamps import content_hash, file_hash  # noqa: E402  the profile's hashes
 from ...core.workspace import Workspace, read_json, write_json  # noqa: E402  files and undo
 
 # The files a fact change touches (relative to the workspace), for Workspace.change().
@@ -489,6 +489,12 @@ class Facts:
         """The short hash of the profile file as it is now ("" before the first one): what a plan, a fit and an edition
         record, so they can say later whether they were made from this profile."""
         return file_hash(self.profile_file())  # remembered while the file is unchanged (core/stamps.py)
+
+    def same_profile(self, recorded: str | None) -> bool:
+        """Was an edition made from the profile as it is now? It records the profile's content hash (Builds._build); an older
+        edition recorded its bytes. The same content written again (a rebuild that changed nothing) is the same profile."""
+        src = self.profile_file()  # the profile
+        return bool(recorded) and recorded in (content_hash(src), file_hash(src))
 
     def change(self, label: dict, rels=None):
         """One undo step for a change of these facts: the fact files (FACT_FILES, or the files named) as they are now are

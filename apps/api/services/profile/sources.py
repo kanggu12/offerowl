@@ -7,15 +7,84 @@ leaves nothing of it in the profile's files nor in the undo steps' copies of the
 """
 from __future__ import annotations
 
-import json  # the undo steps' copies of files
+import json  # the undo steps' copies of files, and the example's details
 import re  # ids
 from pathlib import Path  # paths
 
-from ...core.workspace import dump_json, gone, read_json, write_json  # files, their one spelling, a file deleted or refused
+from ...core.workspace import dump_json, gone, now_minute, read_json, write_json  # files, their one spelling, a file deleted or refused, the minute
 from .facts import FACT_FILES  # the files a fact change touches
 
 SOURCE_ID = re.compile(r"m\d{1,9}")  # a source's id, as Workspace.add_material makes them
+ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
+EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person the first run can try
+EXAMPLE_EN = ROOT / "examples" / "sample_full_en.json"  # the same person, written in English, for someone using the panel in English
 REBUILT = ("profile/profile.json", "profile/evidence.json")  # made again from the fact files after every undo (routes.py): no step needs its copy
+
+
+def materials_now(api) -> list[dict]:
+    """The person's files, each read one with the facts it holds now: the count kept when it was read falls behind once a
+    fact of it is merged or deleted, and the Make view showed one more than the profile."""
+    from collections import Counter  # facts per file
+    held = Counter((c.get("source") or {}).get("material") for c in api.facts.candidates())
+    return [{**m, "facts": held.get(m["id"], 0)} if m.get("state") == "done" else m for m in api.ws.materials()]
+
+
+def add_example(api, lang: str | None = None) -> dict:
+    """The fictional example person as material, read at once: the first run's "Try it with an example". In English when
+    the panel is, so the first resume a person sees is one they can read."""
+    example = EXAMPLE_EN if lang == "en" else EXAMPLE  # by the page's language
+    made_up = {m["id"] for m in api.ws.materials() if m.get("example")}  # the example's own files, if it was added before
+    st = api.facts.status()  # each fact's state
+    if any(st.get(c["cid"]) == "accepted" and (c.get("source") or {}).get("material") not in made_up for c in api.facts.candidates()):
+        raise ValueError("example_over_own")  # the person's own facts are kept: the made-up person would replace their profile
+    rec = api.ws.add_material(example.name, example.read_bytes())  # kept in sources/ like a picked file
+    api.ws.update_material(rec["id"], example=True)  # marked: a run on the person's own files takes it out first
+    api.tasks.ingest([rec["id"]])  # read as a profile file: no agent
+    return rec  # its record
+
+
+def drop_example(api) -> int:
+    """Take the fictional example out before a person's own files are read: its file, its facts and the details it
+    filled in (remove_material). Returns how many example files went."""
+    gone = [m["id"] for m in api.ws.materials() if m.get("example")]  # the example's files still listed
+    for mid in gone:  # each, with one undo step each
+        remove_material(api, mid)
+    return len(gone)
+
+
+def remove_material(api, mid: str) -> None:
+    """Take a source and every fact read from it out of the profile. One undo brings it all back. Its file stays in
+    sources/ until it is deleted for good from the Removed list (removed.py), and what it takes along waits in
+    sources/removed/<id>.json (its facts, the imported profile it was, the example's details), so the list can put it
+    back after later changes too."""
+    rec = next((m for m in api.ws.materials() if m.get("id") == mid), None)  # listed and not taken off already
+    if not rec:  # a stale page, or a made-up id
+        raise ValueError("material")
+    stash = {"candidates": []}  # what it takes along, for the Removed list's put-back
+    # one undo brings it all back, the stash included: undone, the stash goes
+    with api.ws.change({"code": "undo_remove_material", "title": str(rec.get("name") or "")[:60]}, FACT_FILES + [f"sources/removed/{mid}.json"]):
+        api.ws.update_material(mid, removed=True, removed_at=now_minute())  # hidden, with the day and hour the list shows
+        if rec.get("example"):  # its name, email and phone leave with it, unless the person changed them since
+            from .facts import details_from  # the fields a profile file fills in
+            det = api.facts.details()  # what "Your details" holds
+            for doc in (EXAMPLE, EXAMPLE_EN):  # either language of the example
+                for k, v in details_from(json.loads(doc.read_text(encoding="utf-8"))).items():  # each field it fills
+                    if v and det.get(k) == v:  # still the example's
+                        stash.setdefault("details", {})[k] = det.pop(k)  # empty again; a put-back fills it once more
+                        if isinstance(det.get("_src"), dict) and k in det["_src"]:
+                            stash.setdefault("src", {})[k] = det["_src"].pop(k)  # and where it came from
+            write_json(api.ws.path("profile", "details.json"), det)  # saved
+        cands = api.facts.candidates()  # every fact listed now
+        stash["candidates"] = [c for c in cands if (c.get("source") or {}).get("material") == mid]  # its own, as they were
+        if any(c.get("origin") == "profile" for c in stash["candidates"]):  # an imported profile file
+            base = api.ws.path("profile", "base.json")  # the profile its facts point into
+            stash["base"] = read_json(base, None)  # kept for a put-back
+            base.unlink(missing_ok=True)  # it goes with them
+        write_json(api.ws.path("sources", "candidates.json"),  # the list without its facts
+                   {"kept": [c for c in cands if (c.get("source") or {}).get("material") != mid],
+                    "dropped": read_json(api.ws.path("sources", "candidates.json"), {}).get("dropped", [])})  # the record stays
+        write_json(api.ws.path("sources", "removed", f"{mid}.json"), stash)  # what a put-back takes from
+        api.facts.rebuild()  # the profile follows
 
 
 def source_file(ws, mid: str) -> tuple[Path, str] | None:

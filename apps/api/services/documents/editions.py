@@ -16,7 +16,9 @@ copied: each one stands for one application's document. The target's own stay wi
 from __future__ import annotations
 
 import argparse  # the command line
+import hashlib  # a file's SHA-256, said with what was kept
 import json  # own.json and the answers printed
+import os  # the staging folder's name, unique to this process
 import sys  # the streams the command line prints to
 from pathlib import Path  # paths
 
@@ -26,7 +28,7 @@ if __package__ in (None, ""):  # started as a file: make the relative imports wo
     __import__("apps.api.services.documents")  # the package itself
 
 from ..profile import FACT_FILES, OwnFacts  # noqa: E402  the fact files, and an edition's own facts (the profile's)
-from ...core.workspace import Workspace, dump_json, today, write_text  # noqa: E402  files, JSON as the workspace writes it, the day, safe writes
+from ...core.workspace import Workspace, dump_json, today, write_json, write_text  # noqa: E402  files, JSON as the workspace writes it, the day, safe writes
 
 GENERAL = "-general"  # the edition with no job: the profile itself (app.py has the same name)
 # Every file an own edition is made of, relative to its folder (jobs/<job>/own/): what it is and how it is laid out, then
@@ -202,6 +204,81 @@ MSG = {
         "refused": "거절됨: {what}",
     },
 }
+
+
+# ---------------------------------------------------------------- an own edition brought in, a named edition, a file of one
+
+
+def own_edition(api, req: dict) -> dict:
+    """Bring in a resume the person already wrote for one job, whole: its items become that job's own facts, all kept,
+    in the job's folder apart from the profile, and the job's documents print it as written (tasks.facts_for). A second
+    one replaces the first. One undo step takes it back (the one before comes back, or the job its general resume), so
+    an undo never writes an older step's files over it unseen. The documents brought in as files for the job (own/files/)
+    stay: the words replace words only. Returns how many facts it gave."""
+    jid = api.need_job(req)  # which job, or a named general edition
+    if jid == GENERAL:  # the general edition is the profile itself
+        raise ValueError("job")
+    doc, langs = req.get("profile"), [x for x in (req.get("langs") if isinstance(req.get("langs"), list) else []) if x in ("ko", "en")]  # the edition and its languages (only a list of them)
+    if not isinstance(doc, dict) or not doc.get("roles") or not langs:  # nothing a resume could print
+        raise ValueError("profile")
+    import shutil  # the staging folder
+    root = api.ws.job_dir(jid) / "own"  # beside the job's other files
+    new = root.with_name(f"own.new-{os.getpid()}")  # the one coming in, made whole beside the one before
+    with api.ws.lock:  # one writer
+        shutil.rmtree(new, ignore_errors=True)  # what a stopped import left
+        try:  # made whole apart, so an import that fails replaces nothing
+            facts = OwnFacts(Workspace(new), api.facts)  # its own workspace
+            n = facts.import_profile(doc, "own", str(req.get("name") or "own edition")[:120])  # its items as facts
+            write_json(new / "sources" / "review.json", {c["cid"]: "accepted" for c in facts.candidates()})  # all kept: the person wrote them
+            facts.rebuild()  # its profile and evidence
+            write_json(new / "own.json", {"langs": langs, "name": str(req.get("name") or "")[:120], "at": today()})  # what it is
+            from .task_own import OWN_FORM_KEYS  # the layout choices the form reads
+            form = req.get("form") if isinstance(req.get("form"), dict) else {}  # per language, as the edition was made
+            write_json(new / "form.json", {lang: {k: v for k, v in (form.get(lang) or {}).items() if k in OWN_FORM_KEYS}
+                                           for lang in langs if isinstance(form.get(lang), dict)})  # kept beside it
+            texts = {rel: (new / rel).read_text(encoding="utf-8") for rel in OWN_FILES if (new / rel).is_file()}  # the edition as made
+        finally:  # the staging folder goes, made or not
+            shutil.rmtree(new, ignore_errors=True)
+        with api.ws.change({"code": "undo_own_edition", "company": name_of(api, jid)}, [f"jobs/{jid}/own/{rel}" for rel in OWN_FILES]):  # one undo step
+            put_files(root, texts)  # the new one in place of the one before, file by file, its printed profile last (own/files/ is never touched)
+            api.tasks.forget_own(jid)  # nothing read from the one before
+        api.tasks.forget_own(jid)  # read afresh
+    return {"facts": n}
+
+
+def add_edition(api, req: dict) -> str:
+    """A named general edition (one for headhunters, one per target role): no posting, never on the board. Returns its id."""
+    name = " ".join(str(req.get("name") or "").split())[:80]  # its name, on one line, bounded
+    if not name:  # a name is what tells it apart
+        raise ValueError("name")
+    with api.ws.lock:  # the folder name picked and the edition written in one go
+        jid = api.ws.new_edition_id(name)  # its folder name
+        n = len(api.ws.jobs(removed=True, kind="edition")) + 1  # a counter for the order of editions made the same day
+        with api.ws.change({"code": "undo_add_edition", "company": name}, api.ws.job_files(jid)):  # undo takes it away
+            api.ws.save_job({"id": jid, "kind": "edition", "name": name, "company": "", "role": name, "created": today(), "seq": n})  # its record
+    return jid
+
+
+OWN_KINDS = {"resume": (".pdf", ".docx"), "cover": (".pdf", ".docx"), "deck": (".pdf",)}  # what an own file may stand for, and its types
+
+
+def keep_own_file(api, jid: str, lang: str, kind: str, name: str, data: bytes) -> dict:
+    """A document the person made for this edition, kept as it is: a resume or a cover letter (PDF or Word) or a portfolio
+    (PDF) in one language. When the edition is made it stands for what Offerowl would typeset (tasks._build); a Word
+    file is turned into a PDF there. A second one of the same kind and language replaces the first."""
+    jid = api.need_job({"job": jid})  # which job or named edition
+    ext = Path(name).suffix.lower()  # its type, by its name
+    if lang not in ("ko", "en") or kind not in OWN_KINDS:  # an edition is Korean or English; three kinds of document
+        raise ValueError("bad_request")
+    if ext not in OWN_KINDS[kind] or not api.ws.sniff_ok(ext, data):  # a type this kind does not take, or bytes that are not it
+        raise ValueError("own_file_type")
+    d = api.ws.job_dir(jid) / "own" / "files"  # beside the job's own edition
+    d.mkdir(parents=True, exist_ok=True)
+    for old in d.glob(f"{kind}_{lang}.*"):  # the one before, whatever its type
+        old.unlink()
+    dest = d / f"{kind}_{lang}{ext}"  # one per kind and language
+    dest.write_bytes(data)  # kept as it came
+    return {"kind": kind, "lang": lang, "file": dest.name, "sha256": hashlib.sha256(data).hexdigest()}
 
 
 def t(key: str, **kw) -> str:

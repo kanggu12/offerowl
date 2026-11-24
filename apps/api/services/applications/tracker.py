@@ -15,6 +15,15 @@ from ...core.workspace import STAGES  # the board's columns, in order
 MAX_REMINDERS = 20  # per job: a card is not a calendar
 
 
+def is_day(text: str) -> bool:
+    """A calendar day written YYYY-MM-DD, as the board's date field sends it."""
+    import datetime  # only here
+    try:
+        return len(text) == 10 and datetime.date.fromisoformat(text).isoformat() == text  # 2026-02-30 and abcd-efghi are not days
+    except ValueError:
+        return False
+
+
 def stage_days(job: dict) -> dict:
     """The days a card reached its stages, as the board, the timeline and the counts read them. A day of a stage after the
     one it is in now is left from a move taken back and does not count (at the result every earlier step does), and a

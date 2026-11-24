@@ -53,7 +53,7 @@ def get_talk_slide(a, q, m):
 
 def post_carry(a, req, path):
     """POST /api/v1/interview/carry: another application's interview kit into this one's (src/interview/carry.py)."""
-    return a.carry_kit(req)  # what was carried, left behind and renumbered
+    return studio.carry_kit(a, req)  # what was carried, left behind and renumbered
 
 
 def post_kit(a, req, path):
@@ -101,7 +101,7 @@ def post_start(a, req, path):
 
 def upload_scenes(a, q, name, data):
     """POST /api/v1/interview/scenes?job=: a file of interview scenes (the kit's markdown) into a job's interview folder."""
-    return a.add_scenes(str(q.get("job") or ""), name, data)  # the job named in the query; the page draws the new scenes
+    return studio.add_scenes(a, str(q.get("job") or ""), name, data)  # the job named in the query; the page draws the new scenes
 
 
 GET = (  # the reads

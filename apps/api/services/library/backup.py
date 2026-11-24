@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io  # the file in memory
 import json  # the mark inside the file
+import logging  # what a refused backup held
 import os  # the process id in a working name
 import re  # names a backup may hold
 import shutil  # the working folder
@@ -21,6 +22,7 @@ from ...core.workspace import Workspace, retried  # the layout, and moves waited
 from ..applications import MATERIAL_PREVIEWS  # where a job's materials keep their page pictures, as the applications name it
 from ..documents import LIVE  # a job's working folder of the live canvas, as the documents name it
 
+log = logging.getLogger("offerowl.api")  # the API's log
 MARK = "offerowl-backup.json"  # the entry that says what this file is
 MAX_UNPACKED = 4_000_000_000  # bytes a backup may unpack to: a real workspace is tens of megabytes, a planted zip may be far more
 MAX_ENTRIES = 200_000  # entries a backup may hold, for the same reason
@@ -146,3 +148,25 @@ def take_back(ws: Workspace, kept: str) -> None:
     with ws.lock:  # no write lands in between
         shutil.rmtree(ws.root)  # the file the person still has
         retried(aside.rename, ws.root)  # back
+
+
+def restore_workspace(api, data) -> dict:
+    """A backup in the workspace's place, when no task is writing to it. Returns the name of the folder that keeps the old one."""
+    if not api.restoring.acquire(blocking=False):  # two at once would share a working folder
+        raise ValueError("busy")  # the page says to wait
+    try:
+        if any(t.get("state") == "running" for t in api.tasks.state().values()):  # a task would write into a folder that has moved
+            raise ValueError("busy")  # the page says to wait
+        kept = restore(api.ws, data)  # swapped, or refused with the old files as they were
+        api.fits.forget_fits()  # fits of the old files
+        api.tasks.forget_live()  # and their pages and pictures
+        api.ws.gone.clear()  # a job deleted for good before may be one the backup holds: its folder is the backup's now
+        try:
+            api.state()  # what the page draws next: the names were fine, but what is in the files?
+        except Exception as exc:  # a file of the backup the panel cannot read, which would stop it at every start
+            log.warning("backup refused after unpacking: %s", exc)  # for the log only
+            take_back(api.ws, kept)  # the person's files as they were
+            raise ValueError("not_a_backup") from exc  # the page says so
+        return {"kept": kept}  # for the page to say
+    finally:
+        api.restoring.release()  # the next one may start

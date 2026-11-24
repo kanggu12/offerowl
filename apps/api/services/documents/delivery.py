@@ -335,3 +335,13 @@ def keep_portfolio(tasks, lang: str) -> str | None:
         record[lang] = {"name": name, "sha256": wrote, "from": full, **({"max_bytes": limit} if limit else {}), **how}  # what to recognise next time, and what it was made from
         write_json(tasks.ws.path(*RECORD), record)
         return name
+
+
+def desk_view(api) -> dict:
+    """The portfolio desk_portfolio keeps on the Desktop: the names there now ([] when the setting is off)."""
+    if api.settings().get("desk_portfolio") is not True:  # off: the Desktop is not even looked at
+        return {"kept": []}
+    try:
+        return {"kept": kept_names(api.tasks)}  # by name only: a file path never reaches the page
+    except OSError:  # a Desktop that cannot be read
+        return {"kept": []}

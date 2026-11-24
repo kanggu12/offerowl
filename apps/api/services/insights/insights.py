@@ -241,9 +241,9 @@ def parse_day(s) -> date | None:
 
 def summary(api, today: date | None = None) -> dict:
     """Every number the Insights view draws, from the jobs, their fits, the facts and the interview kits."""
-    from .. import interview                                                        # how far each interview kit answers its questions: the kit's own count
+    from .. import applications, interview                                          # the jobs and their fits; how far each interview kit answers its questions
     today = today or date.today()                                                   # what "this week" and "until now" mean
-    jobs = api.jobs_view()                                                          # every application with its fit's summary (cached fits)
+    jobs = applications.jobs_view(api)                                                          # every application with its fit's summary (cached fits)
     rows = [{**r, **(r.get("edit") or {})} for r in api.facts.view()["rows"]]      # every fact with its state, as the person edited it
     kept = [r for r in rows if r.get("status") == "accepted"]                       # what the documents are made from
 
@@ -272,7 +272,7 @@ def summary(api, today: date | None = None) -> dict:
     fits = []                                                                       # one dot per posting with lines
     unsorted = Counter()                                                            # lines of no area, and lines about the hiring itself
     for j in jobs:                                                                  # every application
-        f = api.fit(j["id"])                                                        # cached since jobs_view
+        f = applications.fit_of(api, j["id"])                                                        # cached since jobs_view
         if not f.get("lines"):                                                      # no posting, or no profile: nothing was rated
             continue
         fits.append({"job": j["id"], "company": j.get("company") or j["id"], "role": j.get("role") or "", "stage": j.get("stage"),

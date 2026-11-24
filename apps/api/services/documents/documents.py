@@ -312,6 +312,59 @@ def editions(tasks, job: str) -> dict:
     return out  # {} before the first one
 
 
+# ---------------------------------------------------------------- the editions as the page draws them, and whether each is stale
+
+
+def deck_stale(api, b: dict) -> bool:
+    """An edition whose deck was written from another deck source than the one in the workspace now (one made before there
+    was a source, or from a PDF, records none and stays as it was)."""
+    return bool(b.get("deck_src")) and b.get("deck_src") != api.tasks.deck_stamp()
+
+
+def blind_stale(api, b: dict) -> bool:
+    """A blind edition made with another mask table than the one kept now: its bars are not the table's."""
+    return b.get("blind") is True and b.get("blind_table", "") != api.tasks.blind_stamp()
+
+
+def stale(api, jid: str, b: dict) -> bool:
+    """Was this edition made from what there is now? An edition made from the job's own edition or own files follows those
+    (an older build that did not record them counts as current); any other follows the profile and the draft. A blind
+    edition follows its mask table too."""
+    if blind_stale(api, b) or deck_stale(api, b):  # the table changed since its bars were drawn, or the deck source since it wrote the deck
+        return True
+    own = api.tasks.own_stamp(jid)  # the job's own things, if any
+    if own:  # printed from them, not from the profile
+        return b.get("own") is not None and b.get("own") != own
+    return not api.facts.same_profile(b.get("profile")) or b.get("draft", "") != api.tasks.draft_stamp(jid)  # facts or the draft changed since
+
+
+def job_builds(api, jid: str) -> dict:
+    """A job's or a named edition's last editions, per language, each marked when what it was made from changed since."""
+    builds = editions(api.tasks, jid)  # per language
+    for b in builds.values():  # each edition
+        b["stale"] = stale(api, jid, b)  # facts, the draft or the job's own edition changed since
+    return builds
+
+
+def general_view(api) -> dict:
+    """The edition made with no job in view: PDFs of the profile as it is, for a person who has not picked a posting yet."""
+    builds = editions(api.tasks, D.GENERAL)  # per language
+    for b in builds.values():  # each edition
+        b["stale"] = not api.facts.same_profile(b.get("profile")) or b.get("draft", "") != api.tasks.draft_stamp(D.GENERAL) or blind_stale(api, b) or deck_stale(api, b)  # facts, the draft, the mask table or the deck source changed since
+    return {"id": D.GENERAL, "builds": builds}  # the shape of a job, as far as the Documents view reads one
+
+
+def editions_view(api) -> list[dict]:
+    """Every named general edition with its last PDFs (the Documents view's picker and canvas read these)."""
+    out = []  # one per edition
+    for st in api.ws.editions():  # oldest first
+        with api.gone_meanwhile(st["id"]):  # deleted for good while this was read: left out
+            builds = job_builds(api, st["id"])  # per language, each marked when facts, the draft or the job's own edition changed since
+            out.append({**st, "builds": builds, "own": api.tasks.own_langs(st["id"]),  # with the languages of the resume brought in for it,
+                        "own_info": api.tasks.own_info(st["id"])})  # and where it was started from (the Documents head says so)
+    return out
+
+
 def safe_name(name: str) -> str:
     """A file name without folders or odd characters, for a document's download name."""
     return re.sub(r'[\\/:*?"<>|]+', "_", Path(str(name)).name)[:120] or "document"  # never a path

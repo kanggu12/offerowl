@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 from pathlib import Path  # paths
+import hashlib  # a sent file's SHA-256
 import logging  # the panel's log
 import re  # names and patterns
 import shutil  # copies and tool lookup
 import tempfile  # temporary folders
+import time  # the folder of a language's sent copies
 
 from .delivery import desktop_dir  # noqa: E402
 from ..profile import clean_name  # noqa: E402  the person's name as a file carries it (the profile's)
 from ...core.stamps import file_hash  # noqa: E402
-from ...core.workspace import read_json, sha256, today  # noqa: E402
+from ...core.workspace import read_json, sha256, today, write_json  # noqa: E402
+from .editions import OWN_KINDS  # noqa: E402  what a file of an edition may stand for, and its types
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 SENT_FILE = re.compile(r"^(resume|deck|cover)\.(pdf|docx|pptx)$")  # the copies a lock keeps (app.sent_file, Workspace.freeze)
@@ -25,6 +28,34 @@ def sent_file(ws, jid: str, name: str) -> Path | None:
     base = (ws.job_dir(jid) / "submitted").resolve()  # where every lock keeps its copies
     f = (base / Path(str(lk.get("folder") or "")).name / name).resolve()  # the folder's own name only: never a path from the record
     return f if f.is_file() and base in f.parents else None
+
+
+def keep_sent_file(api, jid: str, lang: str, kind: str, name: str, data: bytes) -> dict:
+    """A file that went out with this application (the resume, the portfolio, the cover letter as sent), kept as its
+    submitted copy: the lock's frozen folder for that language holds it byte for byte, and the job counts as submitted.
+    Each file comes on its own; the ones of one language gather in one folder."""
+    jid = api.need_job({"job": jid})  # which job
+    ext = Path(name).suffix.lower()  # its type, by its name
+    if lang not in ("ko", "en") or kind not in OWN_KINDS or ext not in (".pdf", ".docx", ".pptx") or not api.ws.sniff_ok(ext, data):
+        raise ValueError("own_file_type")  # three kinds; a PDF, a Word file or slides
+    with api.ws.lock:  # one writer
+        st = api.ws.job(jid)  # its record
+        rec = st.get("locked") if isinstance(st.get("locked"), dict) and st["locked"].get("brought") and st["locked"].get("lang") == lang else None
+        folder = rec["folder"] if rec else time.strftime("%Y%m%d-%H%M%S") + "-sent"  # the folder of this language's copies
+        dest = api.ws.job_dir(jid) / "submitted" / folder  # beside the locks made here
+        dest.mkdir(parents=True, exist_ok=True)
+        target = dest / (kind + ext)  # resume.pdf, deck.pdf, cover.pdf and the like
+        target.write_bytes(data)  # as it was sent
+        files = {**(rec or {}).get("files", {}), target.name: hashlib.sha256(data).hexdigest()}  # its hash with the others
+        write_json(dest / "hashes.json", files)  # beside the copies, as freeze() writes it
+        with api.ws.change({"code": "undo_lock"}, api.ws.job_files(jid)):  # undo unlocks; the copies stay
+            st = api.ws.job(jid)  # read again inside the step
+            st["locked"] = {"at": (rec or {}).get("at") or today(), "folder": folder, "files": files, "lang": lang, "brought": True, "name": name[:120]}
+            if st.get("stage") == "preparing":  # sent: on the board it moves on (a later stage stays)
+                st["stage"] = "submitted"
+                st.setdefault("dates", {})["submitted"] = today()
+            api.ws.save_job(st)  # the board moves with it
+    return {"kind": kind, "lang": lang, "file": target.name, "folder": folder}
 
 
 class Exports:

@@ -16,4 +16,5 @@ talk_brief, save_talk_brief, talk_state, talk_script, talk_slide, make_talk, del
 """
 from .studio import board, drop_outputs, has_kit, kit_coverage, kit_file, library_files  # noqa: F401  the board and the kit's files
 from .task_kit import Kits  # noqa: F401  the interview's part of the tasks
+from .studio import add_scenes, carry_kit, kit_stamp  # noqa: F401  scenes brought in, a kit carried, when its map was made
 from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

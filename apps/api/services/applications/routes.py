@@ -7,7 +7,7 @@ import re  # paths
 import urllib.parse  # job ids in paths
 
 from ...core.routing import JSON, FileAnswer, NotFound, Upload  # the answers' shapes, and an upload's route
-from . import materials, postings, tracker  # a job's own materials, where its posting is kept, the board
+from . import answers, jobs, materials, postings, tracker  # the form's answers, the jobs, a job's own materials, where its posting is kept, the board
 
 JOB = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)$")  # one job, with its posting
 FIT = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/fit$")  # its fit, line by line
@@ -19,7 +19,7 @@ MATERIAL = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/materials(?:/(m\d{
 
 def get_jobs(a, q, m):
     """GET /api/v1/jobs: every job, with fits and editions."""
-    return 200, {"jobs": a.jobs_view()}, JSON  # with fits and editions
+    return 200, {"jobs": jobs.jobs_view(a)}, JSON  # with fits and editions
 
 
 def get_material(a, q, m):
@@ -44,7 +44,7 @@ def get_material(a, q, m):
 def get_job(a, q, m):
     """GET /api/v1/jobs/<job>: one job's card with the summary, and its posting."""
     jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
-    job = next((j for j in a.jobs_view() if j["id"] == jid), None)  # its card with the summary
+    job = next((j for j in jobs.jobs_view(a) if j["id"] == jid), None)  # its card with the summary
     if job is None:  # the general edition or a named one: an edition, not an application with a card
         raise NotFound(m.group(0))
     return 200, {**job, "posting": postings.posting_file(a.ws, jid).read_text(encoding="utf-8")}, JSON  # and the posting
@@ -53,24 +53,24 @@ def get_job(a, q, m):
 def get_fit(a, q, m):
     """GET /api/v1/jobs/<job>/fit: the fit, line by line."""
     jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
-    return 200, a.fit(jid), JSON  # cached until something changes
+    return 200, jobs.fit_of(a, jid), JSON  # cached until something changes
 
 
 def get_tracker(a, q, m):
     """GET /api/v1/tracker: the board, the timeline and what is due."""
-    jobs = a.jobs_view()  # every job
-    return 200, {"stages": ["preparing", "submitted", "interview", "result"], "jobs": jobs,  # the columns and cards
-                 "timeline": tracker.timeline(jobs), "due": tracker.due(jobs)}, JSON  # the timeline and the due reminders
+    cards = jobs.jobs_view(a)  # every job
+    return 200, {"stages": ["preparing", "submitted", "interview", "result"], "jobs": cards,  # the columns and cards
+                 "timeline": tracker.timeline(cards), "due": tracker.due(cards)}, JSON  # the timeline and the due reminders
 
 
 def get_due(a, q, m):
     """GET /api/v1/reminders/due: the reminders due and not done (the desktop app and the panel ask this)."""
-    return 200, {"due": tracker.due(a.jobs_view())}, JSON  # due and not done
+    return 200, {"due": tracker.due(jobs.jobs_view(a))}, JSON  # due and not done
 
 
 def get_ics(a, q, m):
     """GET /api/v1/reminders.ics: every open reminder for the person's calendar."""
-    return 200, tracker.ics(a.jobs_view()).encode("utf-8"), "text/calendar; charset=utf-8"  # a file to open
+    return 200, tracker.ics(jobs.jobs_view(a)).encode("utf-8"), "text/calendar; charset=utf-8"  # a file to open
 
 
 # ------------------------------------------------------------------ writes
@@ -78,7 +78,7 @@ def get_ics(a, q, m):
 
 def post_job(a, req, path):
     """POST /api/v1/jobs: a pasted posting or a link."""
-    jid = a.add_job(req)  # its folder and card
+    jid = jobs.add_job(a, req)  # its folder and card
     a.tasks.analyze(jid, agent=False, step=False)  # the analysis starts at once, by words: adding a job sends nothing to the agent; the add's step holds its plan
     return {"job": jid}  # the new job's id
 
@@ -91,7 +91,7 @@ def post_select(a, req, path):
 
 def post_rename(a, req, path):
     """POST /api/v1/jobs/rename: a job's id (its folder and every address) changed: ASCII, unused; the old one stays an alias."""
-    return {"job": a.rename_job(req)}  # the new id
+    return {"job": jobs.rename_job(a, req)}  # the new id
 
 
 def post_analyze(a, req, path):
@@ -102,41 +102,41 @@ def post_analyze(a, req, path):
 def post_posting(a, req, path):
     """POST /api/v1/jobs/posting: a job's posting written again (the part with the duties pasted in), read again at once."""
     jid = a.need_job(req)  # which job
-    a.set_posting(jid, str(req.get("posting") or ""))  # one undo step
+    jobs.set_posting(a, jid, str(req.get("posting") or ""))  # one undo step
     return {"job": jid, "started": a.tasks.analyze(jid, agent=False, step=False)}  # by words: nothing goes to the agent; the paste's step holds the plan
 
 
 def post_remove(a, req, path):
     """POST /api/v1/jobs/remove: off the board, or a named edition off the list (undo or the Removed list brings it back)."""
-    a.board({"job": a.need_job(req), "removed": True})  # through the board: one undo step
+    jobs.board(a, {"job": a.need_job(req), "removed": True})  # through the board: one undo step
     return None  # the new state is the whole answer
 
 
 def post_edit(a, req, path):
     """POST /api/v1/tracker/edit: a card moved or edited."""
-    a.board(req)  # one undo step
+    jobs.board(a, req)  # one undo step
     return None  # the new state is the whole answer
 
 
 def post_clear_day(a, req, path):
     """POST /api/v1/tracker/clear_day: the day a batch of applications was added, off their stages."""
-    return {"cleared": a.clear_batch_day(str(req.get("day") or ""))}  # the cards changed; the new state is drawn
+    return {"cleared": jobs.clear_batch_day(a, str(req.get("day") or ""))}  # the cards changed; the new state is drawn
 
 
 def post_next(a, req, path):
     """POST /api/v1/tracker/next: a card's move-on button."""
-    a.next_stage(a.need_job(req))  # one column right
+    jobs.next_stage(a, a.need_job(req))  # one column right
     return None  # the new state is the whole answer
 
 
 def post_reminder(a, req, path):
     """POST /api/v1/reminders: add, finish or remove a reminder."""
-    return {"reminder": a.reminder(req)}  # the new one, if any
+    return {"reminder": jobs.reminder(a, req)}  # the new one, if any
 
 
 def post_round(a, req, path):
     """POST /api/v1/tracker/round: add, change or remove an interview round: its kind, day, the questions asked, notes."""
-    return {"round": a.round(req)}  # the round as kept, or null once removed
+    return {"round": jobs.set_round(a, req)}  # the round as kept, or null once removed
 
 
 def post_material_remove(a, req, path):
@@ -152,13 +152,13 @@ def post_material_export(a, req, path):
 
 def post_questions(a, req, path):
     """POST /api/v1/jobs/questions: a job's application questions, in order."""
-    a.set_questions(req)  # checked and kept
+    answers.set_questions(a, req)  # checked and kept
     return None  # the new state is the whole answer
 
 
 def post_paste(a, req, path):
     """POST /api/v1/jobs/questions/paste: a form's questions pasted as it shows them, read with their limits."""
-    return {"added": a.paste_questions(req)}  # how many came in
+    return {"added": answers.paste_questions(a, req)}  # how many came in
 
 
 def post_write(a, req, path):
@@ -168,7 +168,7 @@ def post_write(a, req, path):
 
 def post_answer(a, req, path):
     """POST /api/v1/jobs/questions/edit: the person's own words for one answer."""
-    a.edit_answer(req)  # checked and kept
+    answers.edit_answer(a, req)  # checked and kept
     return None  # the new state is the whole answer
 
 
@@ -182,7 +182,7 @@ def post_answers_export(a, req, path):
 
 def upload_questions(a, q, name, data):
     """POST /api/v1/jobs/questions/file?job=: a picture or a file of an application form, its questions read (OCR for a picture) and added."""
-    return {"added": a.questions_from_file(str(q.get("job") or ""), name, data)}  # read and added; the page draws them
+    return {"added": answers.questions_from_file(a, str(q.get("job") or ""), name, data)}  # read and added; the page draws them
 
 
 def upload_material(a, q, name, data):

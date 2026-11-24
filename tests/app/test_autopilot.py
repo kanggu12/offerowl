@@ -14,6 +14,7 @@ from unittest import mock  # the typesetting stand-in
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
+from apps.api.services import applications, interview, profile  # noqa: E402  the services whose actions the tests call
 from apps.api.services.agent import autopilot as AP  # noqa: E402  the run
 from apps.api.client import Client  # noqa: E402  the API in this process
 sys.path.insert(0, str(ROOT / "src"))  # the engine's modules
@@ -712,10 +713,10 @@ class Deliver(unittest.TestCase):
     def test_a_photo_is_a_jpeg_or_a_png_and_goes_on_the_resume(self):
         api = self.c.api
         with self.assertRaises(ValueError):
-            api.set_photo(b"GIF89a not a photo")  # refused by what it is
+            profile.set_photo(api, b"GIF89a not a photo")  # refused by what it is
         with self.assertRaises(ValueError):
-            api.set_photo(JPEG[:30])  # a JPEG cut short
-        api.set_photo(JPEG)  # a JPEG
+            profile.set_photo(api, JPEG[:30])  # a JPEG cut short
+        profile.set_photo(api, JPEG)  # a JPEG
         st = self.c.get("/api/v1/state")["photo"]
         self.assertTrue(st and st["on"])  # kept, and on the resume
         self.assertEqual("photo.jpg", api.tasks.photo_for_build().name)  # the build passes it on
@@ -730,15 +731,15 @@ class Deliver(unittest.TestCase):
         phone = (segment(0xE1, b"Exif\x00\x00" + camera_tiff(6))  # the maker, and stored on its side
                  + segment(0xE1, b"http://ns.adobe.com/xap/1.0/\x00<x:xmpmeta>GPSLatitude 37.5665</x:xmpmeta>")  # where
                  + segment(0xED, b"Photoshop 3.0\x00 by-line") + segment(0xFE, b"taken at home"))  # an editor's block, a comment
-        self.c.api.set_photo(head + phone + rest)
-        kept = self.c.api.photo_file().read_bytes()
+        profile.set_photo(self.c.api, head + phone + rest)
+        kept = profile.photo_file(self.c.api, ).read_bytes()
         for word in (b"PhoneCo", b"GPSLatitude", b"Photoshop", b"taken at home"):
             self.assertNotIn(word, kept)
         self.assertTrue(kept.startswith(head) and kept.endswith(rest))  # the picture itself, byte for byte
         self.assertEqual(6, photo.orientation(kept[kept.index(b"Exif\x00\x00") + 6:]))  # still turned, so it prints upright
         upright = PNG[:33] + png_chunk(b"tEXt", b"Author\x00Gildong") + png_chunk(b"tIME", b"\x07\xea\x0b\x06\x0c\x00\x00") + png_chunk(b"eXIf", camera_tiff(1)) + PNG[33:]
-        self.c.api.set_photo(upright)
-        self.assertEqual(PNG, self.c.api.photo_file().read_bytes())  # the PNG as drawn, with nothing of the rest
+        profile.set_photo(self.c.api, upright)
+        self.assertEqual(PNG, profile.photo_file(self.c.api, ).read_bytes())  # the PNG as drawn, with nothing of the rest
 
 
 class Questions(unittest.TestCase):
@@ -877,11 +878,11 @@ class Questions(unittest.TestCase):
 
     def test_a_saved_form_page_or_text_file_brings_its_questions(self):
         page = "<html><body><h2>자기소개서</h2><p>1. 지원 동기를 기술해 주세요. (700자 이내)</p><p>2. 본인의 강점을 설명해 주세요. (최대 1,000자)</p><script>var x=1</script></body></html>"
-        self.assertEqual(2, self.c.api.questions_from_file(self.jid, "form.html", page.encode("utf-8")))
-        self.assertEqual(1, self.c.api.questions_from_file(self.jid, "q.txt", "Q3. Why us? (250 words)".encode("utf-8")))
+        self.assertEqual(2, applications.questions_from_file(self.c.api, self.jid, "form.html", page.encode("utf-8")))
+        self.assertEqual(1, applications.questions_from_file(self.c.api, self.jid, "q.txt", "Q3. Why us? (250 words)".encode("utf-8")))
         self.assertEqual([700, 1000, 250], [q["limit"] for q in self.questions()])
         with self.assertRaises(ValueError):  # a kind with no reader
-            self.c.api.questions_from_file(self.jid, "form.xlsx", b"PK")
+            applications.questions_from_file(self.c.api, self.jid, "form.xlsx", b"PK")
 
     def test_a_limit_ocr_misread_is_mended_or_left_out(self):
         from apps.api.services.applications.answers import parse_questions
@@ -891,15 +892,15 @@ class Questions(unittest.TestCase):
     def test_scenes_written_before_join_the_kit(self):
         kit = ROOT / "examples" / "interview" / "jobs" / "gamma-platform" / "interview"  # the fictional kit's scene files
         with self.assertRaises(ValueError):  # a file with no scene is refused
-            self.c.api.add_scenes(self.jid, "notes.md", "그냥 메모입니다.".encode("utf-8"))
-        got = self.c.api.add_scenes(self.jid, "qa.md", (kit / "qa.md").read_bytes())  # question scripts
+            interview.add_scenes(self.c.api, self.jid, "notes.md", "그냥 메모입니다.".encode("utf-8"))
+        got = interview.add_scenes(self.c.api, self.jid, "qa.md", (kit / "qa.md").read_bytes())  # question scripts
         self.assertGreater(got["scenes"], 0)
-        deep = self.c.api.add_scenes(self.jid, "deep.md", (kit / "deep.md").read_bytes())  # resume deep dives keep their role
+        deep = interview.add_scenes(self.c.api, self.jid, "deep.md", (kit / "deep.md").read_bytes())  # resume deep dives keep their role
         iv = self.c.api.ws.job_dir(self.jid) / "interview"
         roles = {s["file"]: s["role"] for s in json.loads((iv / "kit.json").read_text(encoding="utf-8"))["sources"] if s["file"] != "@stories"}
         self.assertEqual("deep", roles[deep["file"]])
         self.assertEqual("scenes", roles[got["file"]])
-        again = self.c.api.add_scenes(self.jid, "qa.md", (kit / "qa.md").read_bytes())  # the same name twice: never over the first
+        again = interview.add_scenes(self.c.api, self.jid, "qa.md", (kit / "qa.md").read_bytes())  # the same name twice: never over the first
         self.assertNotEqual(got["file"], again["file"])
 
     def test_a_run_for_the_job_answers_its_questions(self):

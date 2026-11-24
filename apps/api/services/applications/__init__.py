@@ -31,4 +31,7 @@ from .postings import posting_file  # noqa: F401  where a job's posting is kept
 from .task_analyze import Analyses, plan_of  # noqa: F401  the posting analysis
 from .task_answers import AnswerTasks  # noqa: F401  the answers task
 from .tracker import due, stage_days  # noqa: F401  the board's days and the reminders due
+from .answers import edit_answer, paste_questions, questions_from_file, questions_of, set_questions  # noqa: F401  the form's questions and answers
+from .fit import Fits  # noqa: F401  the fits of one panel
+from .jobs import add_job, board, clear_batch_day, fit_of, job_in_view, job_view, jobs_view, next_stage, reminder, rename_job, set_posting, set_round  # noqa: F401  the jobs
 from .routes import GET as GET_ROUTES, POST as POST_ROUTES, UPLOADS as UPLOAD_ROUTES  # noqa: F401  its endpoints, which the gateway gathers

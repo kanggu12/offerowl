@@ -4,6 +4,7 @@ file it was sent (core/routing.py says how a table is read)."""
 from __future__ import annotations
 
 from ...core.routing import JSON, NotFound, Upload  # the answers' shapes, and an upload's route
+from . import actions, masks, photo, sources, style  # the person's actions on the facts, the mask table, the photo, the sources, the style packs
 
 
 # ------------------------------------------------------------------ reads
@@ -11,11 +12,10 @@ from ...core.routing import JSON, NotFound, Upload  # the answers' shapes, and a
 
 def get_photo(a, q, m):
     """GET /api/v1/photo: the resume's photo, for the details card; with ?w=240 the panel's small copy."""
-    f = a.photo_file()  # the file, if any
+    f = photo.photo_file(a)  # the file, if any
     if not f:  # none kept
         raise NotFound("/api/v1/photo")  # 404
     if q.get("w"):  # ?w=240: the panel's small copy, a fraction of the bytes the page would decode to draw it 120 px wide
-        from . import photo  # the copy is made there
         w = int(q["w"]) if str(q["w"]).isdigit() else 0  # a width in pixels
         small = photo.thumbnail(f, max(16, min(w, photo.THUMB_MAX))) if w else None  # None: no Pillow, or small already
         if small:
@@ -25,7 +25,7 @@ def get_photo(a, q, m):
 
 def get_blind(a, q, m):
     """GET /api/v1/blind: the blind edition's mask table, the person's own, else the shipped one."""
-    return 200, a.blind_read(), JSON  # {table, own, counts, stamp}
+    return 200, masks.blind_read(a), JSON  # {table, own, counts, stamp}
 
 
 def get_profile(a, q, m):
@@ -43,7 +43,7 @@ def get_facts(a, q, m):
 
 def get_style(a, q, m):
     """GET /api/v1/style: the writing rules in use, their name and the pack as written, claims included (the harness's memory)."""
-    return 200, a.style_read(), JSON
+    return 200, style.style_read(a), JSON
 
 
 # ------------------------------------------------------------------ writes
@@ -56,34 +56,34 @@ def post_read(a, req, path):
 
 def post_remove(a, req, path):
     """POST /api/v1/materials/remove: take a file and its facts out."""
-    a.remove_material(str(req.get("id") or ""))  # undoable
+    sources.remove_material(a, str(req.get("id") or ""))  # undoable
     return None  # the new state is the whole answer
 
 
 def post_example(a, req, path):
     """POST /api/v1/example: the fictional example person, for a first look."""
-    return {"material": a.add_example(req.get("lang"))}  # read at once, in the page's language
+    return {"material": sources.add_example(a, req.get("lang"))}  # read at once, in the page's language
 
 
 def post_decide(a, req, path):
     """POST /api/v1/facts/decide: keep, drop, edit or put back one fact."""
-    a.fact(req)  # one undo step
+    actions.fact(a, req)  # one undo step
     return None  # the new state is the whole answer
 
 
 def post_keep_all(a, req, path):
     """POST /api/v1/facts/keep-all: keep every fact still to confirm."""
-    return {"kept": a.keep_all(str(req.get("material") or "") or None)}  # how many (one material's, when named)
+    return {"kept": actions.keep_all(a, str(req.get("material") or "") or None)}  # how many (one material's, when named)
 
 
 def post_add_fact(a, req, path):
     """POST /api/v1/facts/add: a fact the person typed."""
-    return {"cid": a.add_fact(req)}  # its id
+    return {"cid": actions.add_fact(a, req)}  # its id
 
 
 def post_details(a, req, path):
     """POST /api/v1/details: "Your details", autosaved while typing."""
-    a.details(req)  # one undo step per field and pause
+    actions.details(a, req)  # one undo step per field and pause
     return None  # the new state is the whole answer
 
 
@@ -94,29 +94,29 @@ def post_translate(a, req, path):
 
 def post_photo_remove(a, req, path):
     """POST /api/v1/photo/remove: the resume's photo removed; it waits in the Trash, which puts it back or deletes it for good."""
-    return {"removed": a.remove_photo(keep=True)}  # its id in the Trash, for the note's Undo (/api/v1/removed/restore)
+    return {"removed": photo.remove_photo(a, keep=True)}  # its id in the Trash, for the note's Undo (/api/v1/removed/restore)
 
 
 def post_blind(a, req, path):
     """POST /api/v1/blind: the person's own mask table for the blind edition, replaced or taken away."""
-    return {"blind": a.set_blind(req)}  # the new summary
+    return {"blind": masks.set_blind(a, req)}  # the new summary
 
 
 def post_style(a, req, path):
     """POST /api/v1/style: a person's own writing rules, added and chosen."""
-    name = a.add_style(req)  # checked and kept
+    name = style.add_style(a, req)  # checked and kept
     a.set_settings({"style": name})  # in use from now on
     return {"style": name}  # the name it is kept under
 
 
 def post_style_rule(a, req, path):
     """POST /api/v1/style/rule: one correction of the person's kept as a rule of the pack in use, so it never comes back."""
-    return a.add_rule(req)  # {style, list, lang, rows}: checked like a whole pack, one undo step
+    return style.add_rule(a, req)  # {style, list, lang, rows}: checked like a whole pack, one undo step
 
 
 def post_onboarding(a, req, path):
     """POST /api/v1/onboarding: where the first run stands."""
-    a.set_onboarding(req)  # kept with the workspace
+    actions.set_onboarding(a, req)  # kept with the workspace
     return None  # the new state is the whole answer
 
 
@@ -133,7 +133,7 @@ def upload_source(a, q, name, data):
 
 def upload_photo(a, q, name, data):
     """POST /api/v1/photo: the resume's photo (JPEG or PNG), in the workspace's profile folder."""
-    return {"replaced": a.set_photo(data)}  # checked and kept; the one before went to the Trash, for the page's Undo
+    return {"replaced": photo.set_photo(a, data)}  # checked and kept; the one before went to the Trash, for the page's Undo
 
 
 GET = (  # the reads

@@ -14,6 +14,7 @@ from unittest import mock  # no PDF for the check's rule
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ is found from here
+from apps.api.services import profile  # noqa: E402  the services whose actions the tests call
 from apps.api.client import Client  # noqa: E402  the API in this process
 from core.schema import validate  # noqa: E402  the board's schema
 
@@ -333,7 +334,7 @@ class Draft(unittest.TestCase):
         from PIL import Image  # its pixels
         buf = io.BytesIO()
         Image.new("RGB", (30, 40), "#335577").save(buf, "PNG")  # a stand-in photo, no person in it
-        self.c.api.set_photo(buf.getvalue())  # on the resume
+        profile.set_photo(self.c.api, buf.getvalue())  # on the resume
         m = self.resume(GENERAL)  # the canvas
         self.assertTrue(m["person"]["photo"].startswith("/api/v1/photo?v="))  # in the name band
         figs = {b["key"]: b for b in m["blocks"] if b["type"] == "figure"}  # the figures, by name

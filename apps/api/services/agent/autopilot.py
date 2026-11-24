@@ -21,6 +21,8 @@ import time  # the clock of each step
 from collections import Counter  # the address a person's files write most
 from pathlib import Path  # paths
 
+from .. import applications, profile  # a job added, the facts kept and the details filled in, as the panel's keys do
+
 log = logging.getLogger("offerowl.panel")  # the panel's log
 GENERAL_EDITION = "-general"  # the edition with no job (the documents' drafts.GENERAL has the same name)
 
@@ -357,7 +359,7 @@ class Run:
                         break
                 else:  # written in another shape (a phone's spaces): found in these files, the place not kept
                     src[key] = {"file": names.get(mids[0]) or "", "material": mids[0], "quote": ""}
-            api.details({"fields": found, "src": src})
+            profile.details(api, {"fields": found, "src": src})
         return sorted(found)  # the fields filled
 
     def read_files(self, mids: list[str], paths: list[str]) -> dict | None:
@@ -366,7 +368,7 @@ class Run:
         api, t = self.api, self.t  # short names
         # 1. the files: the ones the page uploaded, and the ones under the paths
         self.step("collect", "running")
-        api.drop_example()  # the fictional example leaves first: its facts and details must not mix with the person's own
+        profile.drop_example(api)  # the fictional example leaves first: its facts and details must not mix with the person's own
         files, skipped = collect(paths)  # the files under the paths
         for f in files:  # each into the workspace's sources, as an upload would be
             try:
@@ -393,7 +395,7 @@ class Run:
             return None
         # 3. keeping: every fact whose quote checked out
         self.step("keep", "running")
-        kept = api.keep_all()  # the panel's own "keep all"
+        kept = profile.keep_all(api)  # the panel's own "keep all"
         if not api.facts.profile().get("roles"):  # no job held in what was read: a resume needs one
             self.step("keep", "failed", "no_roles")
             return {"state": "error", "error": {"code": "no_roles"}}
@@ -429,7 +431,7 @@ class Run:
         if with_job and not job and not self.stopped():  # 4. the posting: its card, then the agent's reading of it
             self.step("analyze", "running")
             try:
-                jid = api.add_job({"posting": posting, "url": url}, select=False)  # its folder and card; the job in view stays, so an edit in progress lands where it began
+                jid = applications.add_job(api, {"posting": posting, "url": url}, select=False)  # its folder and card; the job in view stays, so an edit in progress lands where it began
                 t._analyze(jid)  # what the posting asks for, by the agent
                 self.step("analyze", "done")
             except ValueError as exc:  # a link that did not open, or an empty posting

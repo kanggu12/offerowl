@@ -83,7 +83,7 @@ def post_export(a, req, path):
 def upload_backup(a, q, name, f):
     """POST /api/v1/workspace/restore: a backup in the workspace's place, from the file its body was written to. The
     workspace as it was stays beside it, and its folder is named in the answer."""
-    return a.restore(f)  # the workspace, from the file; the page reloads
+    return backup.restore_workspace(a, f)  # the workspace, from the file; the page reloads
 
 
 GET = (  # the reads

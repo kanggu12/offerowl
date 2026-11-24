@@ -7,7 +7,7 @@ import re  # paths
 import urllib.parse  # job ids in paths
 
 from ...core.routing import JSON, NotFound, Upload, lang_of  # the answers' shapes, an upload's route, the request's language
-from . import documents  # the canvas's models and its edits
+from . import documents, editions, task_export  # the canvas's models and its edits, own and named editions, the copies that went out
 from .delivery import desktop_dir, open_in_files  # the Desktop and the file manager
 from .task_build import THEMES  # the colour packs a build takes
 
@@ -54,7 +54,6 @@ def get_cover(a, q, m):
 
 def get_editions(a, q, m):
     """GET /api/v1/editions: the editions with words of their own, to start a job's edition from (editions.py)."""
-    from . import editions  # listed on demand
     job = a.need_job({"job": q["job"]}) if q.get("job") else None  # the job to leave out and describe, when one is named
     return 200, editions.listing(a, job), JSON  # the named editions first, then the applications
 
@@ -193,17 +192,16 @@ def post_baseline(a, req, path):
 
 def post_edition(a, req, path):
     """POST /api/v1/editions: a named general edition (no posting, off the board)."""
-    return {"job": a.add_edition(req)}  # its id: the other job routes take it
+    return {"job": editions.add_edition(a, req)}  # its id: the other job routes take it
 
 
 def post_own(a, req, path):
     """POST /api/v1/jobs/own: a resume the person already wrote for this job, brought in whole."""
-    return a.own_edition(req)  # how many facts it gave
+    return editions.own_edition(a, req)  # how many facts it gave
 
 
 def post_own_copy(a, req, path):
     """POST /api/v1/jobs/own/copy: this job's own edition started from another edition's words (editions.py)."""
-    from . import editions  # the copy
     return editions.copy(a, req)  # one undo step: the job, the source, the languages, whether it replaced words, the files that stay
 
 
@@ -225,12 +223,12 @@ def post_open(a, req, path):
 
 def upload_own_file(a, q, name, data):
     """POST /api/v1/jobs/own-file?job=&lang=&kind=: a document the person made for an edition, kept as it is."""
-    return a.own_file(str(q.get("job") or ""), str(q.get("lang") or ""), str(q.get("kind") or ""), name, data)  # what was kept
+    return editions.keep_own_file(a, str(q.get("job") or ""), str(q.get("lang") or ""), str(q.get("kind") or ""), name, data)  # what was kept
 
 
 def upload_sent_file(a, q, name, data):
     """POST /api/v1/jobs/sent-file?job=&lang=&kind=: a file that went out with an application, kept as its submitted copy."""
-    return a.sent_file(str(q.get("job") or ""), str(q.get("lang") or ""), str(q.get("kind") or ""), name, data)  # what was kept
+    return task_export.keep_sent_file(a, str(q.get("job") or ""), str(q.get("lang") or ""), str(q.get("kind") or ""), name, data)  # what was kept
 
 
 GET = (  # the reads
