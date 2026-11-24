@@ -35,7 +35,7 @@ import unicodedata  # one spelling of a name that a Mac sends decomposed
 import urllib.parse  # a file's own name in a header, as RFC 6266 writes it
 from pathlib import Path  # paths
 
-from .workspace import now_minute, read_json, retried, sha256, today, tmp_name, write_json  # files and their hashes
+from .core.workspace import now_minute, read_json, retried, sha256, today, tmp_name, write_json  # files and their hashes
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 log = logging.getLogger("offerowl.panel")  # the panel's log

@@ -26,7 +26,7 @@ from test_pdftools import write_pdf  # noqa: E402  a small PDF with a text layer
 from apps.api import delivery  # noqa: E402  the module under test
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
 from apps.api.tasks import file_hash  # noqa: E402  what a build records
-from apps.api.workspace import read_json, sha256  # noqa: E402  the record and the hashes
+from apps.api.core.workspace import read_json, sha256  # noqa: E402  the record and the hashes
 import deck_pptx  # noqa: E402  the PowerPoint copy's DPI
 import office_check  # noqa: E402  Word and PowerPoint, stood in for
 import pdf_shrink  # noqa: E402  the portfolio made smaller for a size

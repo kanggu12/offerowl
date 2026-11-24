@@ -400,7 +400,7 @@ class TestRemoved(PanelCase):
     def test_a_step_the_scrub_could_not_fix_goes_at_the_next_sweep(self):
         import tempfile  # a workspace of its own
         from unittest import mock  # the system refusing one step
-        from apps.api.workspace import Workspace, write_json  # the layout and its writes
+        from apps.api.core.workspace import Workspace, write_json  # the layout and its writes
         ws = Workspace(pathlib.Path(tempfile.mkdtemp(dir=self.tmp)) / "workspace")  # fresh
         for n in range(2):  # two changes, each an undo step holding a word
             with ws.change({"code": "undo_typed", "title": f"WORD{n}"}, ["sources/edits.json"]):
@@ -416,7 +416,7 @@ class TestRemoved(PanelCase):
                 raise PermissionError(13, "held")
             return real_write(path, data)
         edit = lambda step: (step["files"].update({"sources/edits.json": None}), True)[1]  # noqa: E731  every step changed
-        with mock.patch("pathlib.Path.unlink", unlink), mock.patch("apps.api.workspace.write_json", write):
+        with mock.patch("pathlib.Path.unlink", unlink), mock.patch("apps.api.core.workspace.write_json", write):
             with self.assertRaises(ValueError) as caught:  # said: something could not be deleted
                 ws.scrub(edit)
         self.assertEqual("delete_failed", str(caught.exception))
@@ -439,7 +439,7 @@ class TestRemoved(PanelCase):
 
     def test_writes_stopped_half_way_are_swept_at_the_start(self):
         import os  # file times
-        from apps.api.workspace import Workspace  # a second look at the same folder, as the next start opens it
+        from apps.api.core.workspace import Workspace  # a second look at the same folder, as the next start opens it
         ws = self.api.ws
         old = ws.path("sources", "candidates.json.4242.4242.tmp")  # a write the PC's power cut stopped
         old.write_text("{", encoding="utf-8")

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .delivery import desktop_dir, free_name, made_day, safe_name  # noqa: E402  the Desktop and the names files take there
-from .workspace import read_json, write_json  # noqa: E402
+from .core.workspace import read_json, write_json  # noqa: E402
 
 
 

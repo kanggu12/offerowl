@@ -22,7 +22,7 @@ from .agent import BACKENDS, AgentCard  # the agent card
 from .autopilot import runs as autopilot_runs  # the finished runs the page lists
 from .facts import FACT_FILES, Facts, pick, problems, text_of  # facts and the profile
 from .tasks import DECK_STYLES, FORMS, THEMES, Tasks, file_hash  # long tasks
-from .workspace import STAGES, Workspace, now_minute, read_json, retried, today, write_json, write_text  # files, undo, and moves waited for on Windows
+from .core.workspace import STAGES, Workspace, now_minute, read_json, retried, today, write_json, write_text  # files, undo, and moves waited for on Windows
 
 log = logging.getLogger("offerowl.api")  # the panel's log
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)

@@ -15,7 +15,7 @@ import urllib.request  # the kit's health
 
 from pathlib import Path  # paths
 
-from .workspace import read_json  # files
+from .core.workspace import read_json  # files
 
 KIT = Path(__file__).resolve().parents[2] / "src" / "interview"  # the interview kit's code
 

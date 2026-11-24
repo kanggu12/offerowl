@@ -26,7 +26,7 @@ for p in (ROOT, ROOT / "src", ROOT / "tests" / "app", ROOT / "tests" / "render")
 from test_blind import Builds, Person  # noqa: E402  a fictional person, and builds with the typesetting stood in for
 from test_pdftools import H, W, write_pdf  # noqa: E402  a small PDF with a text layer
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
-from apps.api.workspace import read_json, write_json  # noqa: E402  an edition's files
+from apps.api.core.workspace import read_json, write_json  # noqa: E402  an edition's files
 import baseline as BL  # noqa: E402  src/baseline.py
 import check_blind as CB  # noqa: E402  src/check_blind.py
 import check_parity as CP  # noqa: E402  src/check_parity.py

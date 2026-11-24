@@ -181,7 +181,7 @@ def keep_run(ws, end: dict) -> None:
     rec = {"at": round(time.time()), "state": end.get("state"), **(end.get("result") or {}), "error": (end.get("error") or {}).get("code")}  # one line of the list
     f = ws.path("out", "runs.json")  # beside the interview kit's outputs
     f.parent.mkdir(parents=True, exist_ok=True)  # a new workspace has no out/ yet
-    from .workspace import write_json  # atomic: a run killed half way never leaves a list cut short
+    from .core.workspace import write_json  # atomic: a run killed half way never leaves a list cut short
     write_json(f, [rec] + runs(ws)[: RUNS_KEPT - 1])  # newest first
 
 

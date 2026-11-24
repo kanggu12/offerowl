@@ -9,8 +9,8 @@ import tempfile  # temporary folders
 
 from .delivery import desktop_dir  # noqa: E402
 from .facts import clean_name  # noqa: E402
-from .stamps import file_hash  # noqa: E402
-from .workspace import read_json, sha256, today  # noqa: E402
+from .core.stamps import file_hash  # noqa: E402
+from .core.workspace import read_json, sha256, today  # noqa: E402
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 

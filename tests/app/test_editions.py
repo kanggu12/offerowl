@@ -26,7 +26,7 @@ from test_choices import Base  # noqa: E402  one data folder per test, nothing r
 from apps.api import documents  # noqa: E402  the canvas's model
 from apps.api import editions  # noqa: E402  the module under test
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
-from apps.api.workspace import read_json, today  # noqa: E402  the files of an edition, the day
+from apps.api.core.workspace import read_json, today  # noqa: E402  the files of an edition, the day
 
 POSTING = (ROOT / "examples" / "cover" / "posting_ko.md").read_text(encoding="utf-8")  # a fictional posting
 SAMPLE = json.loads((ROOT / "examples" / "sample_ko.json").read_text(encoding="utf-8"))  # the fictional person's resume

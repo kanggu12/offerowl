@@ -30,7 +30,7 @@ from apps.api import backup, library  # noqa: E402  the names under test
 from apps.api.facts import FACT_FILES, OwnFacts  # noqa: E402  the files of a fact change, an own edition's facts
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
 from apps.api.tasks import file_hash  # noqa: E402  what a build records
-from apps.api.workspace import Workspace, read_json, stored_name, write_json  # noqa: E402  the files and their names
+from apps.api.core.workspace import Workspace, read_json, stored_name, write_json  # noqa: E402  the files and their names
 import pdfmeta  # noqa: E402  the title and the author a build stamps
 
 POSTING = (ROOT / "tests" / "app" / "fixtures" / "posting_ko.md").read_text(encoding="utf-8")  # a fictional posting

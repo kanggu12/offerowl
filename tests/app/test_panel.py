@@ -1169,7 +1169,7 @@ class TestBackup(PanelCase):
         (ws / "jobs" / "live").rmdir()  # and this
 
     def test_undo_and_materials_stay_inside_the_workspace(self):
-        from apps.api.workspace import Workspace  # the class itself
+        from apps.api.core.workspace import Workspace  # the class itself
         root = self.tmp / "planted" / "workspace"  # a workspace with a sibling that shares its name's start
         ws = Workspace(root)  # made
         other = root.with_name("workspace-other")  # the sibling
@@ -1190,7 +1190,7 @@ class TestUndoKeepsLaterFiles(unittest.TestCase):
     step's own records back as they were."""
 
     def setUp(self):
-        from apps.api.workspace import Workspace  # the class itself
+        from apps.api.core.workspace import Workspace  # the class itself
         self.root = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-undo-"))  # a workspace of its own
         self.addCleanup(shutil.rmtree, self.root, True)  # gone afterwards
         self.ws = Workspace(self.root)  # made

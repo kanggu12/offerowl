@@ -9,7 +9,7 @@ import threading  # threads and locks
 import time  # the day the talk was made, for its file names
 import urllib.parse  # a job's name in an address
 
-from .workspace import read_json, write_json  # noqa: E402
+from .core.workspace import read_json, write_json  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 log = logging.getLogger("offerowl.panel")  # the panel's log

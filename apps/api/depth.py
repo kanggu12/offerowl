@@ -39,7 +39,7 @@ if __package__ in (None, ""):  # started as a file: make the relative imports wo
     __import__("apps.api")  # the package itself
 
 from .facts import FACT_FILES, text_of  # noqa: E402  the fact files of one undo step, plain text
-from .workspace import read_json, write_json  # noqa: E402  files
+from .core.workspace import read_json, write_json  # noqa: E402  files
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 GENERAL = "-general"  # the edition with no job (app.py has the same name)

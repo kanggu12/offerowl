@@ -16,7 +16,7 @@ import tempfile  # the MCP configuration and Codex's answer file
 import time  # when an ask was made
 from pathlib import Path  # paths
 
-from .workspace import read_json, write_json  # the history file, written whole through a rename the way every workspace file is
+from .core.workspace import read_json, write_json  # the history file, written whole through a rename the way every workspace file is
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 

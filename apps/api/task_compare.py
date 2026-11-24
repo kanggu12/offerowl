@@ -23,7 +23,7 @@ import threading  # one write of a build record at a time
 import time  # when a baseline was kept
 from pathlib import Path  # paths
 
-from .workspace import read_json, write_json  # noqa: E402
+from .core.workspace import read_json, write_json  # noqa: E402
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)

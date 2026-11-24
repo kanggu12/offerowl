@@ -25,7 +25,7 @@ from test_choices import Base  # noqa: E402  one data folder per test, nothing r
 from test_pdftools import W, H, write_pdf  # noqa: E402  a small PDF with a text layer
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
 from apps.api.tasks import OWN_FORM_KEYS  # noqa: E402  the layout choices of an own edition
-from apps.api.workspace import read_json, write_json  # noqa: E402  the files of an edition
+from apps.api.core.workspace import read_json, write_json  # noqa: E402  the files of an edition
 import blind as B  # noqa: E402  src/blind.py
 import pdfmeta  # noqa: E402  the title and author a PDF reader shows
 import pdftools  # noqa: E402  is there a PDF reader on this PC

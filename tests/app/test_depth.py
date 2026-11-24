@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "src"))  # and the engine's modules
 from apps.api import depth as DEP  # noqa: E402  the module under test
 from apps.api import documents  # noqa: E402  the canvas's model
 from apps.api.client import Client  # noqa: E402  the API in this process
-from apps.api.workspace import read_json, write_json  # noqa: E402  files
+from apps.api.core.workspace import read_json, write_json  # noqa: E402  files
 
 GENERAL = "-general"  # the edition with no job
 

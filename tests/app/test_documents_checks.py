@@ -24,7 +24,7 @@ from apps.api import documents  # noqa: E402  the canvas's resume model
 from apps.api.evidence import as_written  # noqa: E402  a finding's words as written
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
 from apps.api.tasks import build_error  # noqa: E402  a failed typesetting's error
-from apps.api.workspace import read_json  # noqa: E402  an edition's files
+from apps.api.core.workspace import read_json  # noqa: E402  an edition's files
 import check_documents as CD  # noqa: E402  src/check_documents.py
 import check_lines as CL  # noqa: E402  src/check_lines.py
 import resume  # noqa: E402  the typesetting steps

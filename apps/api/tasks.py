@@ -30,8 +30,8 @@ ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundl
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
 from .facts import FACT_FILES, Facts, problems  # noqa: E402  facts and the profile
-from .workspace import Workspace, read_json, retried, today, write_json  # noqa: E402  files
-from .stamps import HASH_CACHE_MAX, RACY_NS, _cached, _content_hash, _file_hash, _hash_cache, _hash_lock, content_hash, file_hash, file_stamp  # noqa: E402,F401  the stamps and hashes (apps/api/stamps.py), named here as before
+from .core.workspace import Workspace, read_json, retried, today, write_json  # noqa: E402  files
+from .core.stamps import HASH_CACHE_MAX, RACY_NS, _cached, _content_hash, _file_hash, _hash_cache, _hash_lock, content_hash, file_hash, file_stamp  # noqa: E402,F401  the stamps and hashes (apps/api/core/stamps.py), named here as before
 from .delivery import WSL_DESKTOP, desktop_dir, in_wsl, open_in_files, windows_desktop  # noqa: E402,F401  the Desktop and the file manager (apps/api/delivery.py)
 from .task_own import OwnEdition, OWN_FORM_KEYS  # noqa: E402,F401  Tasks' part in apps/api/task_own.py
 from .task_kit import Kits, KIT_KEEP, KIT_GRACE, SCRIPTS_AT_ONCE, SCRIPT_WORKERS  # noqa: E402,F401  Tasks' part in apps/api/task_kit.py

@@ -17,7 +17,7 @@ import time  # the kept folder's name
 import zipfile  # the file
 from pathlib import Path, PurePosixPath  # paths on disk, and names in a zip
 
-from .workspace import Workspace, retried  # the layout, and moves waited for on Windows
+from .core.workspace import Workspace, retried  # the layout, and moves waited for on Windows
 
 MARK = "offerowl-backup.json"  # the entry that says what this file is
 MAX_UNPACKED = 4_000_000_000  # bytes a backup may unpack to: a real workspace is tens of megabytes, a planted zip may be far more

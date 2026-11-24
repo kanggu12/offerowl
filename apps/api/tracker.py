@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime  # due times
 import re  # reminder ids and dates
 
-from .workspace import STAGES  # the board's columns, in order
+from .core.workspace import STAGES  # the board's columns, in order
 
 MAX_REMINDERS = 20  # per job: a card is not a calendar
 

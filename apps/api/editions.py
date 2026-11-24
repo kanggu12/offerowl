@@ -26,7 +26,7 @@ if __package__ in (None, ""):  # started as a file: make the relative imports wo
     __import__("apps.api")  # the package itself
 
 from .facts import FACT_FILES, OwnFacts  # noqa: E402  the fact files, and an edition's own facts
-from .workspace import Workspace, dump_json, today, write_text  # noqa: E402  files, JSON as the workspace writes it, the day, safe writes
+from .core.workspace import Workspace, dump_json, today, write_text  # noqa: E402  files, JSON as the workspace writes it, the day, safe writes
 
 GENERAL = "-general"  # the edition with no job: the profile itself (app.py has the same name)
 # Every file an own edition is made of, relative to its folder (jobs/<job>/own/): what it is and how it is laid out, then

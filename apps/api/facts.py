@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundl
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 import review  # noqa: E402  the merge rules of the review step
 
-from .workspace import Workspace, read_json, write_json  # noqa: E402  files and undo
+from .core.workspace import Workspace, read_json, write_json  # noqa: E402  files and undo
 
 # The files a fact change touches (relative to the workspace), for Workspace.change().
 FACT_FILES = ["sources/candidates.json", "sources/review.json", "sources/edits.json", "profile/details.json",  # every file a fact change can write, so one undo restores them all

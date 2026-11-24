@@ -16,7 +16,7 @@ from urllib.parse import quote  # a job's id in a picture's address
 from . import drafts as D  # a job's drafted resume
 from . import evidence as E  # the resume model and the sentence rules
 from .facts import text_of  # plain text (a fact change names its own files: Facts.change)
-from .workspace import read_json, write_json  # files
+from .core.workspace import read_json, write_json  # files
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 DOC_LANGS = ("ko", "en")  # the editions

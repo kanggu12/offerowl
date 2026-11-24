@@ -88,7 +88,7 @@ class Collect(unittest.TestCase):
         return b.getvalue()
 
     def test_a_linkedin_export_gives_the_career_files_and_never_other_peoples(self):
-        from apps.api.workspace import Workspace
+        from apps.api.core.workspace import Workspace
         ws = Workspace(self.tmp / "ws")
         data = self.zipped({"Profile.csv": "First Name,Headline\nGildong,Backend engineer\n", "Positions.csv": "Company Name,Title\nAlpha Pay,Engineer\n",
                             "Connections.csv": "First Name,Email Address\nMinsu,minsu@example.com\n", "messages.csv": "FROM,CONTENT\nx,hi\n"})
@@ -100,7 +100,7 @@ class Collect(unittest.TestCase):
         f.write_bytes(self.zipped({"old/notes.md": "# notes", "old/app.exe": "MZ", "__MACOSX/._notes.md": "x", "old/.hidden.md": "x"}))
         files, _ = AP.collect([str(f)])
         self.assertEqual([f], files)  # taken as one file
-        from apps.api.workspace import Workspace
+        from apps.api.core.workspace import Workspace
         self.assertEqual(["old - notes.md"], [m["name"] for m in Workspace(self.tmp / "ws2").add_materials(f.name, f.read_bytes())])
 
     def test_a_whole_drive_is_capped_and_said(self):

@@ -33,7 +33,7 @@ import time  # the day a file name carries when its record has none
 from pathlib import Path  # paths
 
 from .drafts import GENERAL  # the edition with no job
-from .workspace import read_json, retried, sha256, tmp_name, write_json  # the record, the hash that recognises a copy, a temporary name of this writer's own
+from .core.workspace import read_json, retried, sha256, tmp_name, write_json  # the record, the hash that recognises a copy, a temporary name of this writer's own
 import subprocess  # programs started
 import sys  # the interpreter and the import path
 

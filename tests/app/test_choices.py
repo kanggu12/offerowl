@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "src"))  # so is cover.py
 from apps.api import agent as agentmod  # noqa: E402  the sign-in states
 from apps.api import app as appmod  # noqa: E402  the settings
 from apps.api import postings  # noqa: E402  the link fetch
-from apps.api.workspace import read_json, write_json  # noqa: E402  the files of a job
+from apps.api.core.workspace import read_json, write_json  # noqa: E402  the files of a job
 import cover as covermod  # noqa: E402  the letter's steps
 
 LOCAL = {"backend": "openai-compat", "llm_url": "http://127.0.0.1:9", "llm_model": "small"}  # a local model named when starting
@@ -104,7 +104,7 @@ class MoveTests(unittest.TestCase):
     write waits for the reader instead of failing its task (a reading of the example stopped with "Access is denied")."""
 
     def test_on_windows_a_move_refused_for_a_moment_is_tried_again(self):
-        from apps.api import workspace as W  # where every state file is written
+        from apps.api.core import workspace as W  # where every state file is written
         with tempfile.TemporaryDirectory() as d:
             target, real, tries = pathlib.Path(d) / "state.json", os.replace, []
 
@@ -119,7 +119,7 @@ class MoveTests(unittest.TestCase):
             self.assertEqual(3, len(tries))  # after two refusals
 
     def test_elsewhere_a_refusal_stands_at_once(self):
-        from apps.api import workspace as W
+        from apps.api.core import workspace as W
         with tempfile.TemporaryDirectory() as d:
             tries = []
 

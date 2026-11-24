@@ -25,7 +25,7 @@ from pathlib import Path  # paths
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
-from .workspace import read_json  # noqa: E402  the job's files
+from .core.workspace import read_json  # noqa: E402  the job's files
 
 GENERAL = "-general"  # the folder of the edition with no job (app.py has the same name)
 FIGURE_KEYS = ("figure", "figures", "pages")  # what the figure step adds to a project
@@ -60,7 +60,7 @@ def owner(tasks, job: str | None) -> str | None:
     """The job whose draft this job draws, as load() decides it, without reading the drafts again: the state asks this for
     every job and language at every poll, and a draft is tens of kilobytes. Each file's answer is kept while its stamp holds
     (a file written this very moment is read again)."""
-    from .stamps import _cached  # the memory keyed by a file's stamp
+    from .core.stamps import _cached  # the memory keyed by a file's stamp
     if job and getattr(tasks, "own_dir", None) and tasks.own_dir(job) is not None:  # the person's own edition: none
         return None
     for o in ([job] if job and job != GENERAL else []) + [GENERAL]:  # its own first, as load() looks

@@ -26,7 +26,7 @@ from pathlib import Path  # paths
 
 from . import materials as M  # a job's own materials
 from .facts import FACT_FILES  # the files a fact change touches
-from .workspace import dump_json, read_json, retried, write_json  # files, their one spelling, moves waited for
+from .core.workspace import dump_json, read_json, retried, write_json  # files, their one spelling, moves waited for
 
 SOURCE_ID = re.compile(r"m\d{1,9}")  # a source's id, as Workspace.add_material makes them
 PHOTO = re.compile(r"removed-photo-(\d{8}-\d{6}(?:-\d{1,3})?)\.(jpg|png)")  # a removed photo's file, as app.remove_photo names it

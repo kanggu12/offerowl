@@ -7,8 +7,8 @@ import re  # names and patterns
 import shutil  # copies and tool lookup
 
 from .facts import Facts  # noqa: E402
-from .stamps import _cached, file_hash  # noqa: E402  a small file read again only when it changed; a file's short hash
-from .workspace import Workspace, read_json, sha256, write_json  # noqa: E402
+from .core.stamps import _cached, file_hash  # noqa: E402  a small file read again only when it changed; a file's short hash
+from .core.workspace import Workspace, read_json, sha256, write_json  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
 # The layout choices an application's own edition may carry (app.own_edition, resume_form.js reads them under these names);
