@@ -717,6 +717,17 @@ function trapTab(e, box) {                                                      
 function focusSheet(sel) {                                                          // a sheet just opened: the keyboard goes into it, not left on the key that opened it
   requestAnimationFrame(() => { const k = sheetKeys(document.querySelector(sel))[0]; if (k) k.focus({ preventScroll: true }); });
 }
+// A task's error band says what is still true: a build that ended on a missing name kept saying so after the example
+// filled it in. Where the state says the cause itself (the details' and the profile's problems, the typesetting tools, the
+// agent), the band shows only while it holds; any other code is the last try's own reason and stays until the next try
+function causeHolds(code) {
+  if (["name_missing", "email_missing"].includes(code)) return (S.problems || []).includes(code);   // the person's details, one for every edition, as they are now
+  if (code === "no_roles") { const ed = typeof edition === "function" ? edition() : null;   // the roles: the profile's, unless the edition in view has words of its own
+    return ed && (ed.own || []).length ? true : (S.problems || []).includes(code); }
+  if (["engine_not_ready", "renderer_missing", "browser_missing"].includes(code)) return !!S.engine;   // the typesetting tools as they are now
+  if (["agent_unavailable", "needs_agent"].includes(code)) return !agentOn();       // the agent as it is now
+  return true;                                                                      // the last try's own reason
+}
 function band(code, ctx) {                                                          // an error band with its one fix
   const e = errorInfo(code, ctx);                                                   // the words
   return h("div", { class: "band", role: "alert" }, h("p", { text: e.msg }), e.sent ? sendNote(e.sent) : null,
