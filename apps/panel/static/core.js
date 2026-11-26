@@ -159,6 +159,7 @@ function forget(prefix) {                                                       
 
 const NOT_SAVED = /^\/api\/v1\/(interview\/start|jobs\/select|open|ask|agent\/[a-z_-]+)$/;   // writes that keep none of the person's work: the kit started, a job in view, a folder opened, an ask begun, the agent checked
 async function api(path, body, tries = 2) {                                         // one request; writes return the new state
+  if (path === "/api/v1/jobs/select") UI.ownJob = null;                            // an application chosen in this window: the one the server keeps, as every window has
   let r;                                                                            // declared outside try so the checks below can read it
   try {                                                                             // only a network failure throws here, not an HTTP error
     r = await fetch(path, body === undefined ? { cache: "no-store" } :              // no body means a read, never served from the cache
@@ -174,7 +175,7 @@ async function api(path, body, tries = 2) {                                     
     await new Promise((done) => setTimeout(done, wait * 1000));                     // then the same request again, which is safe: nothing of it was done
     return api(path, body, tries - 1);
   }
-  if (j && j.state) { S = j.state; render(); }                                      // every write sends the state back
+  if (j && j.state) { S = ownJob(j.state); render(); }                              // every write sends the state back (a window on its own application keeps it)
   if (!r.ok) throw Object.assign(new Error(j.error || "unexpected"), { info: j, status: r.status });   // a refused request, with its status (a 503 is the server's load, not a refusal)
   if (body !== undefined && !NOT_SAVED.test(path)) flashSaved();                   // autosave: say it was kept (a request that keeps nothing says nothing)
   return j;                                                                         // callers read extra fields such as started or undone
@@ -201,17 +202,27 @@ async function act(path, body, okText, okKind = "done") {                       
   }
   catch (e) { toast(e.message === "offline" ? t("Offerowl is not answering, so this was not saved.") : errorText(e), null, "bad"); return null; }   // the reason in words; a server gone says so too, beside the bar's band
 }
+// A window opened on one application's scripts (/?job=<id>&show=scripts, app.js fromAddress) keeps that application: the
+// panel's other windows keep theirs, and the server's choice stays the plain panel's. It lasts until an application is
+// chosen in this window (api above) or that one is gone
+function ownJob(st) {                                                               // a state with this window's own application in view
+  if (!st || !UI.ownJob) return st;                                                 // a plain window: the server's choice
+  if (!(st.jobs || []).some((j) => j.id === UI.ownJob)) { UI.ownJob = null; return st; }   // removed meanwhile: the server's choice again (the note says it went)
+  if (st.job !== UI.ownJob && S && S.job === UI.ownJob) st.english = S.english;    // a write's state is the server's view: its translation flag as the last poll gave it for this one
+  st.job = UI.ownJob;                                                               // this window's application
+  return st;
+}
 let stateTag = { tag: "", of: null };                                               // the ETag of the state drawn, and that very state object
 async function refresh() {                                                          // the state again
   // the tag is sent only while S is still the state it came with: a write, or another read, that put a newer S in place
   // asks for the whole state again, or a 304 could keep that S beside a server that went back to the tagged one
   const tag = stateTag.of === S && S ? stateTag.tag : "";                           // "" asks for the whole state
   try {
-    const r = await fetch("/api/v1/state", { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {} });  // no-store: the tag is ours, not the browser cache's
+    const r = await fetch("/api/v1/state" + (UI.ownJob ? "?job=" + enc(UI.ownJob) : ""), { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {} });  // no-store: the tag is ours, not the browser cache's; a window on its own application asks for the state as it sees it
     setOffline(false);                                                              // any answer at all means the server is back
     if (r.ok) {                                                                     // a new state (a 304 is not ok: nothing changed, nothing to draw)
       const before = S;                                                             // the state drawn until now
-      S = await r.json();                                                           // unpacked by the browser when it came compressed
+      S = ownJob(await r.json());                                                   // unpacked by the browser when it came compressed
       stateTag = { tag: r.headers.get("ETag") || "", of: S };                       // for the next poll
       render();                                                                     // drawn
       noteEnded(before, S);                                                         // long work that ended out of sight says so
@@ -398,6 +409,7 @@ function errorText(e) {                                                         
     example_over_own: t("Your own facts are kept, so the example was not added: it would replace your profile."),
     fact_empty: t("Write a title or what it says first."),
     talk_minutes: t("A talk lasts 5 to 120 minutes."),
+    bad_brief: t("Write at least one topic the interviewers asked for."),
     already_carried: t("Its scripts were brought in already. Undo the earlier one first to bring them again."),
     questions_moved: t("The questions changed in another window, so nothing was saved here. Open the application again."),
     body_too_large: t("That is too long to send in one piece. Shorten it, or add it as a file."),

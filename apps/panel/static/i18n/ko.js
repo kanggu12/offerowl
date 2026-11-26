@@ -743,7 +743,7 @@ CATALOGS.ko = {
   "send": "보내기", "new line": "줄 바꿈",
   "Add your old resume, portfolio or notes first: there is nothing yet to make the documents from.": "먼저 예전 이력서, 포트폴리오, 메모 같은 자료를 넣으세요. 아직 서류를 만들 자료가 없습니다.",
   "This application holds as many as it can keep. Remove an old one first.": "이 지원에 더 넣을 수 없습니다. 오래된 것을 먼저 지우세요.",
-  "That application is not there any more. It may be in the Trash.": "그 지원이 없습니다. 휴지통에 있을 수 있습니다.",
+  "That application is not there any more. It may be in the Trash.": "찾는 지원이 없습니다. 휴지통에 있을 수 있습니다.",
   "That could not be done. Open the page again and try once more.": "처리하지 못했습니다. 화면을 다시 열고 한 번 더 해 보세요.",
   "{n} file could not be added: {names}": "파일 {n}개를 넣지 못했습니다: {names}", "{n} files could not be added: {names}": "파일 {n}개를 넣지 못했습니다: {names}",
   "Passed, write the result": "날짜 지남, 결과 적기",
@@ -983,4 +983,8 @@ CATALOGS.ko = {
   "Untitled posting": "이름 없는 공고",
   "Not an email address": "이메일 주소가 아닙니다",
   "In the trash: {what}": "휴지통: {what}", "{n} photo": "사진 {n}장", "{n} photos": "사진 {n}장",
+  // 0.16.1: the Interview tab
+  "Write at least one topic the interviewers asked for.": "면접관이 요청한 주제를 하나 이상 적어 주세요.",
+  "This page of the interview kit is not there.": "찾는 면접 자료가 없습니다.", "Open the Interview tab": "면접 탭 열기",
+  "{company} interview kit": "{company} 면접 자료",
 };
