@@ -2787,3 +2787,9 @@ svg[data-i] { overflow: visible; }                                              
 .matlist.sent-docs .nm { color: var(--ink); font-weight: 600; }                       /* what went out */
 .matlist.sent-docs .sd-lang, .matlist.sent-docs .sd-day { color: var(--ink-3); font-size: var(--fs-xs); white-space: nowrap; }   /* in which language and on which day */
 .sent-panel .sd-none { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); }    /* this tab's document did not go: one line under the ones that did */
+/* the Progress tab's stages under 1000 px: one row of four, each day under its word, as a phone has them; at 900 px English words ran 9 to 16 px past their keys, and from 641 to 859 px the four stood two by two */
+@media (max-width: 999px) {
+  .seg.stages, :root[data-theme] .seg.stages { display: flex; flex-wrap: nowrap; column-gap: 8px; }   /* the four in their order on one row */
+  .seg.stages button { flex-direction: column; gap: 0; padding-inline: 2px; line-height: 1.25; }      /* the day under the word, inside the key */
+  .seg.stages button, :root[data-theme] .seg.stages button { padding-top: 2px; } .seg.stages button > .when { margin-bottom: 0; }   /* the two lines on the key's middle, as the phone sets them */
+}
