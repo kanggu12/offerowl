@@ -542,9 +542,13 @@ words in a row, the one chosen in the ink with the line of the view in use under
 a badge is its dot and its words; a count is its number; Make's three steps are each one pane with its head inside and
 its parts divided by a hairline; an application's tabs hold no panes; a quote is a line beside its words; the command
 bar opens as a sheet beside the page, as the settings do. A note (the toast) is frosted
-glass in the top bar, in the room between the views and the keys (two lines at most there, else over the views, which
-step aside while it shows), with a mark of its kind before its words and its key as words in the link colour: done
-(green), held back (amber), failed (red) or word of something (blue). On a phone it is a band across the top of the screen, and the bar's row under it steps aside.
+glass in the top bar, in the room between the views and the keys when its words fit there in two lines, with a mark of
+its kind before its words and its key as words in the link colour: done (green), held back (amber), failed (red) or word
+of something (blue). A longer note, and every note on a phone, is a band along the bar's foot in the bar's own glass (the
+screen's top once a phone's bar has scrolled away); it never lies over the views, the agent's chip or the keys. A sheet
+at the window's edge keeps its edge (the band ends there, or on a phone hangs under the sheet's own head), and over the
+setup guide's or a question's card the band stands at the screen's foot. While the bar's band says the server is not
+answering, a write that fails adds no note saying it again.
 
 
 `apps/panel/static/tokens.css` holds the base tokens and `components.css` builds the parts from them: keys, lamps (a

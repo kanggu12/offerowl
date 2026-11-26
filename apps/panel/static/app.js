@@ -334,6 +334,8 @@ document.addEventListener("keydown", (e) => {                                   
       const k = document.querySelector('[data-key="jobs-add"]'); if (k) k.focus({ preventScroll: true }); return; }
     if (UI.editing) { UI.editing = false; render(); const s = UI.sel && document.querySelector(`[data-sid="${CSS.escape(UI.sel)}"]`); if (s) s.focus({ preventScroll: true }); return; }   // the sentence
     if (UI.drawer) { UI.drawer = false; render(); const k = document.querySelector(".insp-toggle"); if (k) k.focus({ preventScroll: true }); return; }   // the drawer's key
+    if (UI.view === "profile" && !field && UI.editDetails) { closeDetails(); return; }   // the details' fields, Esc pressed on the page rather than in them: closed as from inside, the words kept
+    if (UI.view === "profile" && !field && UI.factAdd) { closeFactForm(); return; }   // the add form the same way: its words wait in its boxes (a fact's edit closes from inside only: there Esc is Cancel)
     if (UI.sel) { UI.sel = null; render(); return; }                                // the selection
   }
   if (UI.setup != null) return;                                                     // the guide is modal: no undo or view change behind it, unseen

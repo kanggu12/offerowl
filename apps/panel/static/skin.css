@@ -2761,3 +2761,44 @@ svg[data-i] { overflow: visible; }                                              
 @media (min-width: 860px) and (max-width: 1399px) {
   .dochead .viewhead > .docacts { flex: 1 1 100%; }
 }
+/* ---- 0.16.2: Make, the profile, the Library, the settings ---- */
+/* a note too long for the bar's room, and every note on a phone: a band along the bar's foot in the bar's own
+   glass, square, its words in line with the bar's from the wordmark to the settings key (core.js toastBand); at the window's
+   foot when a guide's or a question's card reaches the bar. It never lies over the bar's views, chip or keys */
+#toast.barfoot, :root[data-theme] #toast.barfoot { top: var(--toast-top, 0px); bottom: auto; left: var(--toast-left, 0px); right: var(--toast-right, 0px); max-width: none; min-height: 0;
+  padding: 8px var(--toast-pr, 12px) 8px var(--toast-pl, 12px); padding-top: max(8px, calc(env(safe-area-inset-top, 0px) - var(--toast-top, 0px)));
+  border-radius: 0; border-width: 0 0 1px; border-color: var(--bar-rule); box-shadow: var(--bar-shadow);
+  background: var(--grain), var(--bar-glass); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); transform: translateY(-4px); }
+#toast.barfoot.show, :root[data-theme] #toast.barfoot.show { transform: none; }   /* shown: at rest (the themed rule above outranks a plain .show) */
+#toast.barfoot.winfoot, :root[data-theme] #toast.barfoot.winfoot { top: auto; bottom: 0; border-width: 1px 0 0; padding-top: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); transform: translateY(4px); }
+#toast.barfoot.winfoot.show, :root[data-theme] #toast.barfoot.winfoot.show { transform: none; }
+/* the details: a note under the email never moves the name beside it: each field stands at the top of its row */
+.details { align-items: start; }
+/* the Library's "no file matches" with the padding of the panel's other empty lines, under the table's head */
+.lib-table > .lib-none { padding: var(--pad-l) var(--pad-s); }
+/* the profile's file row ends where the drop zone above it ends: its Remove key has a rim now, so no margin past the card's padding */
+.ob-file > .btn:last-child { margin-right: 0; }
+/* a phone's Library groups: every one in sight, on a second row when the first is full, each row filling the width */
+@media (max-width: 720px) {
+  :root .seg.lib-groups, :root[data-theme] .seg.lib-groups { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  :root .seg.lib-groups > button { flex: 1 1 auto; justify-content: center; }
+}
+/* Insights: each column stacks its own tiles, so no tile's height leaves a hole beside it */
+.ins-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ins-col > .ins-tile { min-width: 0; }
+/* the interview readiness rows: the company and its stage on the first line, the role whole under it, never cut short */
+.rd-item .rd-name { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
+.rd-co { display: flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; }
+.rd-item .rd-name b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.rd-role { font-size: 12px; line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
+.rd-name:hover .rd-role { text-decoration: underline; text-underline-offset: 3px; }
+/* a table in an answer: a box of its own at the sheet's width that slides sideways, its edge fading on the side with more */
+.ask-tablebox { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: 2px; scrollbar-width: thin; }
+:root #askpanel .ask-tablebox > .ask-table { display: table; width: auto; min-width: 100%; max-width: none; overflow: visible; }
+.ask-tablebox > .ask-table tbody tr:last-child > td { border-bottom: 0; }
+.ask-tablebox.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.ask-tablebox.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px); mask-image: linear-gradient(to right, transparent, #000 32px); }
+.ask-tablebox.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+/* a fact's long title folds as its words do, with the word for more (views.js factRow), never cut by a clamp's "…" */
+.fact:not(.open) .fact-t { display: block; -webkit-line-clamp: none; overflow: visible; }
+.fact-t .ev-more { margin-left: 6px; font-size: 11.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; }

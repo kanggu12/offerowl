@@ -47,6 +47,11 @@ function viewProfile(host) {                                                    
       task("ingest").state === "error" ? band(task("ingest").error.code, { retry: () => act("/api/v1/materials/read", { ids: S.materials.map((m) => m.id) }) }) : null)),
     factsSheet(rows, c)));
 }
+const isMail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || "").trim());   // an address as the server reads one (profile/actions.py EMAIL): words, an @, a dot after it
+function closeDetails() {                                                           // Done, or Esc from the fields or from the page: every word was kept as it was typed
+  UI.editDetails = false; render();                                                 // read as they print again; an email that is no address waits for the next Edit, marked
+  const k = document.querySelector('[data-key="details-edit"]'); if (k) k.focus({ preventScroll: true });   // the keyboard back on Edit
+}
 // your details, read as they will print, so nothing waits to be typed; the fields open only on Edit. What is kept with marks
 // (==highlight==) is shown drawn, never as typed marks, and the editor shows how it reads
 function detailsSheet(d) {
@@ -82,14 +87,18 @@ function detailsSheet(d) {
           files.length ? h("div", { class: "dr-src", "aria-label": t("Where these came from") }, files.map((f, i) => h("span", {},   // the numbers' sources, one line
             many ? h("span", { class: "evn", text: String(i + 1) }) : null, f.typed ? [icon("edit", 12), t("Typed by you")] : [icon("file", 12), f.file]))) : null)));
   }
-  const badMail = (v) => !!String(v || "").trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v).trim());   // words that are no address: marked, never refused, since typing passes "name@" on its way
+  const badMail = (v) => !!String(v || "").trim() && !isMail(v);                    // words that are no address: marked, and never sent (typing passes "name@" on its way)
   const field = (key, label, opt = {}) => {                                         // a one-line field
-    const bad = key === "email" ? h("span", { class: "field-bad", id: "d-email-bad", hidden: !badMail(d.email) || null, text: t("Not an email address") }) : null;   // the email's state in words, under it
+    const value = key === "email" && UI.typed["d-email"] !== undefined ? UI.typed["d-email"] : d[key];   // an email that is no address waits in the page, the saved one stays saved
+    const bad = key === "email" ? h("span", { class: "field-bad", id: "d-email-bad", hidden: !badMail(value) || null, text: t("Not an email address") }) : null;   // the email's state in words, under it
     const mark = (box, on) => { if (on) box.setAttribute("aria-invalid", "true"); else box.removeAttribute("aria-invalid"); bad.hidden = !on; };   // the rim and the words together
     return h("label", { class: "field" }, h("span", { text: t(label) }),
-      h("input", { "data-key": "d-" + key, type: opt.type || "text", value: d[key] || "", autocomplete: opt.auto || "off", "aria-invalid": bad && badMail(d[key]) ? "true" : null, "aria-describedby": bad ? "d-email-bad" : null,
-        oninput: (e) => { saveDetails({ [key]: e.target.value }); if (bad && !badMail(e.target.value)) mark(e.target, false); },   // saved as typed; the mark goes as soon as it reads as an address
-        onchange: (e) => { if (bad) mark(e.target, badMail(e.target.value)); } }), bad);   // and comes when the person leaves the field with words that are none
+      h("input", { "data-key": "d-" + key, type: opt.type || "text", value: value || "", autocomplete: opt.auto || "off", "aria-invalid": bad && badMail(value) ? "true" : null, "aria-describedby": bad ? "d-email-bad" : null,
+        oninput: (e) => { const v = e.target.value;                                 // saved as typed, the email only once it reads as an address or is emptied
+          if (bad && badMail(v)) { UI.typed["d-email"] = v; delete pendingDetails.email; return; }   // kept here through a redraw, and an address typed a moment before is not sent in its place
+          if (bad) { delete UI.typed["d-email"]; mark(e.target, false); }           // an address again: the mark goes
+          saveDetails({ [key]: v }); },
+        onchange: (e) => { if (bad) mark(e.target, badMail(e.target.value)); } }), bad);   // the mark comes when the person leaves the field with words that are none
   };
   const rich = (key, label, rows) => {                                              // a field that carries highlights: the words, a key, and how they read
     const view = h("p", { class: "md-preview", "aria-live": "polite" }, marks(d[key] || "", "hl"));   // drawn as the documents draw it
@@ -105,8 +114,7 @@ function detailsSheet(d) {
       h("span", { class: "md-label", text: t("How it reads") }), view);
   };
   const closeOnEsc = (e) => { if (e.key !== "Escape" || !any) return;              // Esc is Done, as in a fact's edit form (with nothing to read yet the fields are the card)
-    e.stopPropagation(); UI.editDetails = false; render();                          // each word is saved as it is typed: nothing waits
-    const k = document.querySelector('[data-key="details-edit"]'); if (k) k.focus({ preventScroll: true }); };   // the keyboard back on Edit
+    e.stopPropagation(); closeDetails(); };                                         // each word is saved as it is typed: nothing waits
   return h("section", { class: "paper viewsheet", "aria-label": t("Your details"), onkeydown: closeOnEsc }, head,
     h("div", { class: "details-wrap" }, photoCell(),
       h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
@@ -173,10 +181,10 @@ function factForm() {                                                           
         UI.factQuery = ""; UI.factKind = ""; UI.factJump = r.cid; render(); } }); } },   // no search or kind hides it; factsSheet takes the list to its row
     h("div", { class: "details" },
       h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": "f-add-kind" }, kinds.map((k) => h("option", { value: k, selected: k === "other" || null, text: t(KIND[k]) })))),   // "Other" until picked: a note never files itself as a job
-      h("label", { class: "field" }, h("span", { text: t("Title") }), h("input", { name: "title", "data-key": "f-add-title" })),
+      h("label", { class: "field" }, h("span", { text: t("Title") }), h("input", { name: "title", "data-key": "f-add-title", maxlength: 200 })),
       h("label", { class: "field" }, h("span", { text: t("Company or place") }), h("input", { name: "org", "data-key": "f-add-org" })),
       h("label", { class: "field" }, h("span", { text: t("Period") }), h("input", { name: "period", "data-key": "f-add-period", placeholder: "2023.01 ~ 2023.09" })),
-      h("label", { class: "field wide" }, h("span", { text: t("What it says") }), h("textarea", { name: "statement", "data-key": "f-add-statement", rows: 3 }))),
+      h("label", { class: "field wide" }, h("span", { text: t("What it says") }), h("textarea", { name: "statement", "data-key": "f-add-statement", rows: 3, maxlength: 20000 }))),
     h("div", {}, h("button", { class: "btn" + (UI.factEdit ? "" : " primary"), type: "submit", text: t("Add the fact") })));   // a fact's own Save leads while it is edited
   return form;                                                                      // under the filters
 }
@@ -226,26 +234,31 @@ function factRow(r) {                                                           
     h("div", { class: "details" },
       r.origin !== "profile" ? h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { "data-key": "f-kind" },
         kinds.map((k) => h("option", { value: k, selected: (v.kind || "other") === k || null, text: t(KIND[k]) })))) : null,
-      h("label", { class: "field" }, h("span", { text: t("Title") }), h("input", { "data-key": "f-title", value: v.title || "" })),
+      h("label", { class: "field" }, h("span", { text: t("Title") }), h("input", { "data-key": "f-title", value: v.title || "", maxlength: 200 })),
       h("label", { class: "field" }, h("span", { text: t("Company or place") }), h("input", { "data-key": "f-org", value: v.org || "" })),
       h("label", { class: "field" }, h("span", { text: t("Period") }), h("input", { "data-key": "f-period", value: v.period || "", placeholder: "2023.01 ~ 2023.09" })),
-      h("label", { class: "field wide" }, h("span", { text: t("What it says") }), h("textarea", { "data-key": "f-statement", rows: 3 }, v.statement || ""))),
+      h("label", { class: "field wide" }, h("span", { text: t("What it says") }), h("textarea", { "data-key": "f-statement", rows: 3, maxlength: 20000 }, v.statement || ""))),
     h("div", { class: "acts" }, h("button", { class: "btn primary", onclick: () => saveFact(r.cid), text: t("Save") }),
       h("button", { class: "btn", onclick: () => { UI.factEdit = null; forget("f-"); render(); }, text: t("Cancel") })))
     : null;
   const open = !editing && UI.factOpen === r.cid;                                   // its words and source shown
   const plain = (x) => unmarked(x).replace(/…$/, "").trim();                         // a text without marks, for comparing and for showing
   const same = (a, b) => { const x = plain(a || ""), y = plain(b || ""); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };   // one holds the other: the same words twice
-  const said = r.quote && !same(r.quote, v.title || v.statement) ? plain(r.quote) : "";  // the source's words, unless the title already says them
+  const under = open && !!v.statement && plain(v.statement) !== plain(v.title);     // the row open shows its own words under it
+  const said = r.quote && !same(r.quote, v.title || v.statement) && !(under && plain(r.quote) === plain(v.statement)) ? plain(r.quote) : "";   // the source's words, unless the title or the words under it say them already (a typed fact's quote is its words: they showed twice)
   // closed, the source's words in sight as a retrieval interface shows them, but never cut mid-way with an ellipsis: whole
   // when short, else their first sentence whole and a word that says there is more (a sentence too long to stop early stays
-  // whole); the row opens all of them
-  const lead = (x) => { if (x.length <= 140) return [x, false]; const first = (/^.*?[.!?。](?=\s)/.exec(x) || [x])[0]; return first.length < x.length && first.length <= 160 ? [first, true] : [x, false]; };   // up to the first stop, no lookbehind (Safari before 16.4 could not read the file)
+  // whole up to a long paragraph's length, past every quote a file has given; a typed text past that stops at a word near its
+  // start, as a long title does: 5000 characters ran the whole list); the row opens all of them
+  const cut = (x, n) => { const s = x.slice(0, n), sp = s.search(/\s\S*$/); return (sp > n * 0.6 ? s.slice(0, sp) : s).trimEnd(); };   // up to n characters, at the last space in them when it comes late enough
+  const lead = (x) => { if (x.length <= 140) return [x, false]; const first = (/^.*?[.!?。](?=\s)/.exec(x) || [x])[0];   // up to the first stop, no lookbehind (Safari before 16.4 could not read the file)
+    return first.length < x.length && first.length <= 160 ? [first, true] : x.length <= 1200 ? [x, false] : [cut(x, 160), true]; };
+  const heading = plain(v.title || v.statement), [titleShown, titleMore] = open || heading.length <= 140 ? [heading, false] : [cut(heading, 120), true];   // a title of two or three lines whole; a longer one its start and the word for more, as the words under it
   return h("article", { class: "fact" + (dropped ? " dropped" : "") + (open || editing ? " open" : ""), "aria-label": `${t(KIND[v.kind] || "Other")}: ${v.title || ""}` },
     h("button", { class: "fact-row", type: "button", "aria-expanded": open ? "true" : "false", disabled: editing || null,   // the row opens its words
       onclick: () => { UI.factOpen = open ? null : r.cid; render(); } },
       h("span", { class: "kind", "data-kind": v.kind || "other", text: t(KIND[v.kind] || "Other") }),   // its kind as the person set it
-      h("span", { class: "fact-main" }, h("b", { class: "fact-t", text: plain(v.title || v.statement) }),
+      h("span", { class: "fact-main" }, h("b", { class: "fact-t", title: titleMore ? heading : null }, titleShown, titleMore ? h("span", { class: "ev-more", text: t("Read all") }) : null),   // the whole title on hover too
         (v.org || v.period) ? h("span", { class: "meta", text: [v.org, v.period].filter(Boolean).join(", ") }) : null,
         // its evidence in sight, as a retrieval interface shows a claim with its source: the source's own words and the file,
         // under every fact; before, they waited behind a click
@@ -260,7 +273,7 @@ function factRow(r) {                                                           
       h("button", { class: "btn small" + (dropped ? "" : " danger"), "data-key": "fact-drop-" + r.cid, "aria-pressed": dropped ? "true" : "false", title: dropped ? t("Back to confirm") : null,
         onclick: () => act("/api/v1/facts/decide", { cid: r.cid, action: dropped ? "reset" : "drop" }, dropped ? t("Back to confirm: {what}", { what: shortTitle }) : t("Dropped: {what}", { what: shortTitle })), text: dropped ? t("Dropped") : t("Drop") })),
     editing ? h("div", { class: "fact-body" }, body)                                 // the edit form under its row
-      : open && v.statement && plain(v.statement) !== plain(v.title) ? h("div", { class: "fact-body" }, h("p", {}, marks(v.statement, "hl")))   // its own words when they say more than its title (the source is on its row)
+      : under ? h("div", { class: "fact-body" }, h("p", {}, marks(v.statement, "hl")))   // its own words when they say more than its title (the source is on its row)
       : null);
 }
 function saveFact(cid) {                                                            // the edit form's fields to the server

@@ -932,7 +932,7 @@ function fileWordsOf(name) {                                                    
 async function startFrom(ed) {                                                      // the editions to start from on the panel's own sheet, then the copy
   let got;                                                                          // the list as it is now, and what this edition has
   try { got = await api(`/api/v1/editions?job=${enc(ed.id)}`); }
-  catch (e) { toast(e.message === "offline" ? t("Offerowl is not answering, so this was not saved.") : errorText(e), null, "bad"); return; }   // said, never silent
+  catch (e) { actFailed(`/api/v1/editions`, e); return; }                         // said, never silent: a server gone once, by the bar's band when it is in sight
   const list = got.editions || [], target = got.target || {}, own = target.own || {};   // the editions; this one's own things
   if (!list.length) { toast(t("No other edition has words of its own yet."), null, "info"); return; }   // gone meanwhile
   const name = target.name || ed.name || [ed.company, ed.role].filter(Boolean).join(", ") || ed.id;   // as the head names it
