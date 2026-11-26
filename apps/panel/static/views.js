@@ -965,8 +965,8 @@ function progressPart(j) {                                                      
       j.stage === "result" ? h("div", { class: "field" }, h("span", { text: t("Result") }), h("div", { class: "seg results", role: "group", "aria-label": t("Result") },
         Object.keys(RESULT).map((k) => { const on = resultOn(j, k); return h("button", { type: "button", "aria-pressed": on ? "true" : "false",   // a second press takes it back
           onclick: () => { if (on && j.result !== k) return; act("/api/v1/tracker/edit", { job: j.id, result: on ? "" : k }); } }, h("span", { class: "lit " + (on ? RESULT_CLS[k] : "off"), "aria-hidden": "true" }), t(RESULT[k])); }))) : null,   // lit when chosen: an unchosen offer is no green
-      h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `p-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"),
-        oninput: debounce((e) => act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }), 700) }))),
+      h("label", { class: "field" }, h("span", { text: t("Next step") }), h("input", { "data-key": `p-${j.id}-next`, "data-job-next": j.id, "data-was": j.next || "", value: j.next || "", placeholder: t("Add a next step"),   // data-was: the words it started from
+        oninput: debounce((e) => saveNext(e.target, j.id), 700) }))),
     h("div", { class: "prow names" },                                               // its company and role, as the posting gave them or as the person writes them (POST /api/v1/tracker/edit)
       h("label", { class: "field" }, h("span", { text: t("Company") }), h("input", { "data-key": `p-${j.id}-company`, value: j.company || "", placeholder: t("Company"),
         onchange: (e) => act("/api/v1/tracker/edit", { job: j.id, company: e.target.value.trim() }, t("Saved. Undo takes it back.")) })),   // saved when the box is left: one undo step
@@ -1005,8 +1005,8 @@ function trackBoard(jobs) {                                                     
         h("div", { class: "tc-top" }, mono(j.company || j.role || j.id, "sm", j.stage), h("button", { class: "co tco", type: "button", onclick: () => openApplication(j.id), text: j.company || j.role || j.id }),   // its mark; the name opens the application
           st === "result" && j.result ? stagePill(j) : null),   // how it ended, on the name's line: a long role never pushes it down
         j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
-        UI.nextEdit === j.id ? h("input", { class: "tnext", "data-key": `b-${j.id}-next`, value: j.next || "", placeholder: t("Add a next step"), "aria-label": t("Next step"), draggable: "false",   // a box only while it is typed in
-          oninput: debounce((e) => { j.next = e.target.value; act("/api/v1/tracker/edit", { job: j.id, next: e.target.value }); }, 700),
+        UI.nextEdit === j.id ? h("input", { class: "tnext", "data-key": `b-${j.id}-next`, "data-job-next": j.id, "data-was": j.next || "", value: j.next || "", placeholder: t("Add a next step"), "aria-label": t("Next step"), draggable: "false",   // a box only while it is typed in; data-was: the words it started from
+          oninput: debounce((e) => { j.next = e.target.value; saveNext(e.target, j.id); }, 700),
           onblur: () => setTimeout(() => {                                         // a redraw (its own save coming back, a poll) takes the box away and draws it again with the keyboard in it (drawPane): the typing goes on
             const again = document.querySelector(`[data-key="b-${CSS.escape(j.id)}-next"]`);
             if (again && document.activeElement === again) return;

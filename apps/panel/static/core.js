@@ -200,7 +200,26 @@ async function act(path, body, okText, okKind = "done") {                       
     if (okText) toast(okText, okKind === "done" && j && j.step ? { words: t("Undo"), run: () => undoOnly(j.step) } : null, okKind);   // a change made: its Undo on the note (a phone's band covers the bar's)
     schedule(); return j;                                                           // polled while a task runs
   }
-  catch (e) { toast(e.message === "offline" ? (/^\/api\/v1\/undo/.test(path) ? t("Offerowl is not answering, so nothing was undone.") : t("Offerowl is not answering, so this was not saved.")) : errorText(e), null, "bad"); return null; }   // an undo is not a save   // the reason in words; a server gone says so too, beside the bar's band
+  catch (e) { actFailed(path, e); return null; }                                   // the reason in words; a server gone says so too, beside the bar's band
+}
+function actFailed(path, e) {                                                       // a refused or lost write said in a toast
+  toast(e.message === "offline" ? (/^\/api\/v1\/undo/.test(path) ? t("Offerowl is not answering, so nothing was undone.") : t("Offerowl is not answering, so this was not saved.")) : errorText(e), null, "bad");   // an undo is not a save
+}
+// A "next step" box saves the words it started from along with the new ones: a window whose box started from words
+// another window has since changed is refused, and shows the other window's words with a note, never overwriting them
+async function saveNext(el, jid) {
+  const sent = el.value;                                                            // what was typed
+  try {
+    await api("/api/v1/tracker/edit", { job: jid, next: sent, next_was: el.dataset.was || "" });   // the words it started from
+    el.dataset.was = sent;                                                          // saved: the next save starts from these
+    schedule();                                                                     // polled while a task runs
+  } catch (e) {
+    if (!(e.info && e.info.what === "next_changed")) return actFailed("/api/v1/tracker/edit", e);   // anything else is said as any failed write is
+    toast(t("The next step was changed in another window, so your words were not saved. Its words are shown."), null, "bad");   // said, never silent
+    await refresh();                                                                // the other window's words
+    const now = ((S.jobs || []).find((j) => j.id === jid) || {}).next || "";        // what the server holds
+    document.querySelectorAll(`[data-job-next="${CSS.escape(jid)}"]`).forEach((b) => { b.value = now; b.dataset.was = now; });   // every box of this card shows them
+  }
 }
 // A window opened on one application's scripts (/?job=<id>&show=scripts, app.js fromAddress) keeps that application: the
 // panel's other windows keep theirs, and the server's choice stays the plain panel's. It lasts until an application is
@@ -390,6 +409,7 @@ function errorText(e) {                                                         
     checks_failed: t("These documents did not pass their checks, so they stay here. The list above the document says what failed."),
     changed: t("The PDFs changed after they were checked. Make the PDFs again."), copy_unreadable: t("The copy on the Desktop did not read back, so it was taken away. Try again."),
     material_changed: t("This file changed after you added it, so no copy was made."), material: t("That file is no longer in the list. Open the job again."),
+    next_changed: t("The next step was changed in another window, so your words were not saved. Its words are shown."),
     removed: t("That was put back or deleted already. The list shows how things are now."), busy: t("Wait until the work in progress ends, then try again."),
     delete_failed: t("Some of its files could not be deleted: another program may have them open. Close it and try again."),
     blind_table: t("That file is not a mask table."), blind_unread: t("The blind edition's text could not be read, so nothing was exported. Make the PDFs again."),

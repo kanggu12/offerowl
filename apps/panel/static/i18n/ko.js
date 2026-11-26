@@ -990,5 +990,6 @@ CATALOGS.ko = {
   "{company} interview kit": "{company} 면접 자료",
   // 0.16.1: sturdiness
   "Kept the writing rules {what}": "작성 규칙 {what} 저장", "Kept writing rules": "작성 규칙 저장", "Kept a rule: {what}": "규칙 저장: {what}", "Kept a rule": "규칙 저장",
+  "The next step was changed in another window, so your words were not saved. Its words are shown.": "다른 창에서 다음 할 일이 바뀌어 입력한 내용은 저장하지 않았습니다. 바뀐 내용을 보여 드립니다.",
   "Replace the rules {name}?": "{name} 규칙을 바꿀까요?", "The rules kept under that name are replaced by this file. Undo brings them back.": "그 이름으로 저장된 규칙이 이 파일로 바뀝니다. 되돌리기로 돌아옵니다.", "Replace": "바꾸기",
 };

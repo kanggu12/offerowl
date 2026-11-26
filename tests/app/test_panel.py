@@ -391,6 +391,18 @@ class TestTracker(PanelCase):
         rec = self.post("/api/v1/reminders", {"job": jid, "at": "2099-01-01T09:30", "text": "접속 " + link})["reminder"]
         self.assertIn(link, rec["text"])
 
+    def test_a_next_step_saved_from_a_stale_start_is_refused(self):
+        jid = self.post("/api/v1/jobs", {"company": "델타", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # a card
+        self.post("/api/v1/tracker/edit", {"job": jid, "next": "first words", "next_was": ""})  # window A starts from nothing
+        out = self.post("/api/v1/tracker/edit", {"job": jid, "next": "other words", "next_was": ""}, expect=400)  # window B started from nothing too
+        self.assertEqual("next_changed", out["what"])  # refused, with the word the page says in its own
+        st = self.post("/api/v1/tracker/edit", {"job": jid, "next": "second words", "next_was": "first words"})["state"]  # one that started from them
+        self.assertEqual("second words", next(j for j in st["jobs"] if j["id"] == jid)["next"])
+        st = self.post("/api/v1/tracker/edit", {"job": jid, "next": "second words", "next_was": "stale"})["state"]  # already the words it sends: nothing to overwrite
+        st = self.post("/api/v1/tracker/edit", {"job": jid, "next": "plain"})["state"]  # a caller that sends no start (the CLI, an agent) saves as before
+        self.assertEqual("plain", next(j for j in st["jobs"] if j["id"] == jid)["next"])
+        self.post("/api/v1/jobs/remove", {"job": jid})  # off the board, so the timeline test beside it sees its own card only
+
     def test_board_timeline_reminders(self):
         jid = self.post("/api/v1/jobs", {"company": "감마클라우드", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # a card
         st = self.post("/api/v1/tracker/next", {"job": jid})["state"]  # preparing -> submitted
