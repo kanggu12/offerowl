@@ -417,6 +417,21 @@ class PanelKeys(unittest.TestCase):
             p.evaluate("([jid, rid]) => act('/api/v1/tracker/round', { job: jid, id: rid, remove: true })", [jid, rid])
             p.evaluate("UI.roundEdit = null; forget('i-'); go('jobs')")
 
+    def test_7k_one_day_s_applications_are_listed_the_newest_first(self):
+        # the applications added on one day stood oldest first in the list (the day alone was compared), so a job just added
+        # landed under the ones before it; test 6's and test 7f's were added on this run's day
+        p = self.page
+        p.evaluate("UI.jobsMode = 'list'; go('jobs')")
+        p.wait_for_selector(".joblist .jobrow", timeout=10000)
+        got = p.evaluate("""() => { const open = S.jobs.filter((j) => j.stage !== 'result');
+            const day = (j) => [j.stage, j.created].join();
+            const same = open.filter((j) => open.some((k) => k !== j && day(k) === day(j)));   // the ones sharing a stage and a day with another
+            const rows = [...document.querySelectorAll('.joblist .jobrow')].map((r) => r.textContent);
+            const at = (j) => rows.findIndex((w) => w.includes(j.company || j.role));
+            return { n: same.length, listed: [...same].sort((a, b) => at(a) - at(b)).map((j) => j.seq), newest: [...same].sort((a, b) => b.seq - a.seq).map((j) => j.seq) }; }""")
+        self.assertGreaterEqual(got["n"], 2)  # two of one day to order
+        self.assertEqual(got["newest"], got["listed"])  # listed by when they were added, the newest first
+
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)
 

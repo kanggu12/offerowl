@@ -331,7 +331,8 @@ function nextPast(text) {                                                       
   return new Date(y, +m[2] - 1, +m[3]) < new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 function activeStrip() {                                                            // the applications still going, as cards: stage, company, role, next step
-  const list = (S.jobs || []).filter((j) => j.stage !== "result").sort((a, b) => (STAGE_ORDER[a.stage] ?? 3) - (STAGE_ORDER[b.stage] ?? 3) || String(b.created || "").localeCompare(String(a.created || ""))).slice(0, 12);   // every one still going (a dozen at most), as dense cards
+  const newest = newestFirst(S.jobs || []);                                         // the newest first, a day's own too
+  const list = (S.jobs || []).filter((j) => j.stage !== "result").sort((a, b) => (STAGE_ORDER[a.stage] ?? 3) - (STAGE_ORDER[b.stage] ?? 3) || newest(a, b)).slice(0, 12);   // every one still going (a dozen at most), as dense cards
   if (!list.length) return null;                                                    // nothing going: no strip
   const goJob = (j, tab) => { S.job = j.id; UI.jobTab = tab; act("/api/v1/jobs/select", { job: j.id }); go("jobs"); };
   return h("section", { class: "active", "aria-label": t("Applications in progress") },

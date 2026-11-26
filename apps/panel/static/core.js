@@ -326,6 +326,10 @@ const KIND = { role: "Employment", project: "Project", education: "Education", s
   award: "Award", certificate: "Certificate", other: "Other", card: "Overview", highlight: "Key project", layer: "Stack",
   competency: "Strength", about: "About me", motivation: "Motivation", typed: "Typed by you", profile: "Profile" };
 const STAGE = { preparing: "Preparing", submitted: "Submitted", interview: "Interview", result: "Result" };  // the tracker's columns
+function newestFirst(list) {                                                        // applications the newest first: by the day each was added, then by when on that day (one day's stood oldest first)
+  const at = new Map(list.map((j, i) => [j.id, i]));                                // the server's own order: by day, then by its count
+  return (a, b) => String(b.created || "").localeCompare(String(a.created || "")) || (b.seq || 0) - (a.seq || 0) || (at.get(b.id) ?? 0) - (at.get(a.id) ?? 0);
+}
 const RATING = { strong: "Met", weak: "In part", none: "Not met" };                 // how well a posting line is covered: the words Insights uses
 const RATING_CLS = { strong: "rate strong", weak: "rate weak", none: "rate none", draft: "ai" };   // its lamp: met, in part, not met, as the figures colour them
 const CATEGORY = { asked: "Asked before", posting: "Posting lines", resume: "Resume lines", portfolio: "Portfolio pages", term: "Terms", behavioral: "Behavioral",  // the question map's kinds
