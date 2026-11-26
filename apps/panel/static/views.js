@@ -594,9 +594,37 @@ function docsPart(j, tk) {                                                      
 }
 const STEP_WORDS = { queued: "Starting", waiting_turn: "Waiting for the task before it to finish", writing_resume: "Writing the resume from your evidence", reviewing_depth: "Reviewing each project's depth", drawing_figures: "Drawing the figures from your evidence", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
   typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", typesetting_cover: "Typesetting the cover letter", interview_kit: "Making the interview questions" };
+// A long kit action (the map made again, scenes added, a kit carried, scripts asked of the agent) takes seconds: its key says
+// it is working from the click until the answer and takes no second click, and the application's other kit keys wait with it
+// (three clicks sent three requests and made three undo steps). Kept in UI, not on the key: a poll draws the
+// tab again meanwhile, and the key drawn anew is still busy.
+const kitBusy = (jid) => (UI.kitBusy || {})[jid] || "";                            // what of the application's kit runs now ("" for nothing)
+const kitBusyWords = (what) => ({ map: t("Making the question map…"), scenes: t("Adding the scenes…"), carry: t("Bringing its scripts…"), scripts: t("Writing…") })[what] || "";   // a busy key's words
+async function kitWork(jid, what, run) {                                            // one long kit action of an application at a time; null when one runs already
+  UI.kitBusy = UI.kitBusy || {};
+  if (UI.kitBusy[jid]) return null;                                                 // a second click while the first runs: nothing more is sent
+  UI.kitBusy[jid] = what; render();                                                 // the key in its busy words at once
+  try { return await run(); } finally { delete UI.kitBusy[jid]; render(); }        // free again, whatever the answer
+}
+function kitKey(jid, what, attrs, mark, words) {                                    // a kit action's key: its busy words while it runs, held while another of the application's runs
+  const busy = kitBusy(jid);
+  return h("button", { ...attrs, disabled: busy || attrs.disabled || null, "aria-busy": busy === what ? "true" : null }, icon(mark), busy === what ? kitBusyWords(what) : words);
+}
+async function carryKit(jid) {                                                     // another application's kit brought in whole (src/interview/carry.py): one request a click, its Undo on the note
+  const from = (UI.carryFrom || {})[jid];                                           // the application picked
+  if (!from) return;
+  const r = await kitWork(jid, "carry", () => act("/api/v1/interview/carry", { job: jid, from }));
+  if (!r) return;                                                                   // refused (the note says why: carried from there already, no kit), or a carry on its way already
+  delete UI.carryFrom[jid];                                                         // brought: the picker starts empty again
+  const n = (r.files || []).reduce((a, f) => a + (f.scenes || 0), 0), left = (r.left || []).length, same = r.same || 0;
+  toast([tn(n, "Brought in {n} scene.", "Brought in {n} scenes."), left ? t("{n} about that company stayed there.", { n: left }) : "",   // what came, what stayed, what was here: a count of none is not said
+    same ? tn(same, "{n} was here already.", "{n} were here already.") : ""].filter(Boolean).join(" "), r.step ? { words: t("Undo"), run: () => undoOnly(r.step) } : null, "done");   // with its Undo
+  if (typeof boardReload === "function") boardReload(jid);                          // the board reads them
+  render();
+}
 async function makeMap(jid, go) {                                                   // the question map made (again) from the documents: an undo step of its own, and what was made said
-  const r = await act("/api/v1/interview/kit", { job: jid, lang: docLang() });
-  if (!r) return;                                                                   // refused: the note says why
+  const r = await kitWork(jid, "map", () => act("/api/v1/interview/kit", { job: jid, lang: docLang() }));
+  if (!r) return;                                                                   // refused (the note says why), or a map on its way already
   if (go) { UI.jobTab = "interview"; UI.ivPart = "map"; }                           // the map itself, where it was made for
   toast(tn(r.questions, "Made the question map: {n} question.", "Made the question map: {n} questions."), r.step ? { words: t("Undo"), run: () => undoOnly(r.step) } : null, "done");
   if (typeof boardReload === "function") boardReload(jid);                          // the board reads it
@@ -648,31 +676,26 @@ function interviewPart(j) {                                                     
   const wideKeys = PHONE.matches ? null : [                                            // a phone shows one application alone already
     h("button", { class: "btn", type: "button", "data-key": "iv-wide", "aria-pressed": ivWide() ? "true" : "false", onclick: () => { UI.ivWide = !ivWide(); localStore("offerowl-ivwide", UI.ivWide ? "1" : ""); render(); } }, icon("wide"), t("Wide view")),
     h("button", { class: "btn", type: "button", onclick: () => window.open(`/?job=${enc(j.id)}&show=scripts`, "_blank", "noopener") }, icon("open"), t("Open in a window"))];   // the panel itself, on the scripts
-  const keysFor = (part) => h("div", { class: "part-keys" },
-    b && b.ready && part === "search" ? wideKeys : null,                              // the scripts over the whole width, and in a window of their own: both stay in the panel
-    b && b.ready && part === "deck" && b.deck && b.deck.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "deck?lang=" + LANG) }, icon("slides"), t("Interview deck to print")) : null,   // the deck's printable pages in the panel's language
-    b && b.ready && part === "map" && b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue") }, icon("copy"), t("Cue cards to print")) : null,
-    b && b.ready && part === "map" ? h("button", { class: "btn", type: "button", "data-key": "iv-remake", onclick: () => makeMap(j.id, false) }, icon("map"), t("Make the question map again")) : null,   // a map made before a fix keeps its old questions: made again from the documents
-    b && b.ready && part === "map" ? addScenes() : null,                             // scripts written before, in the kit's markdown, beside the map they join (practice is a tab of its own: no second key for it)
-    b && b.ready && part === "map" ? carryKeys() : null);                            // or everything another application's kit holds
-  const addScenes = () => h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote"));   // scripts written before
+  const keysFor = (part) => {                                                       // the part's keys; none at all when it has none (an empty row kept its gap)
+    const ks = [b && b.ready && part === "search" ? wideKeys : null,                 // the scripts over the whole width, and in a window of their own: both stay in the panel
+      b && b.ready && part === "deck" && b.deck && b.deck.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "deck?lang=" + LANG) }, icon("slides"), t("Interview deck to print")) : null,   // the deck's printable pages in the panel's language
+      b && b.ready && part === "map" && b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue") }, icon("copy"), t("Cue cards to print")) : null,
+      b && b.ready && part === "map" ? kitKey(j.id, "map", { class: "btn", type: "button", "data-key": "iv-remake", onclick: () => makeMap(j.id, false) }, "map", t("Make the question map again")) : null,   // a map made before a fix keeps its old questions: made again from the documents
+      b && b.ready && part === "map" ? addScenes() : null,                           // scripts written before, in the kit's markdown, beside the map they join (practice is a tab of its own: no second key for it)
+      b && b.ready && part === "map" ? carryKeys() : null].flat().filter(Boolean);   // or everything another application's kit holds
+    return ks.length ? h("div", { class: "part-keys" }, ks) : null;
+  };
+  const addScenes = () => kitKey(j.id, "scenes", { class: "btn", type: "button", "data-key": "iv-scenes", onclick: () => { if (kitBusy(j.id)) return; UI.scenesFor = j.id; $("scenepick").click(); } }, "upload", t("Add scenes you wrote"));   // scripts written before
   const carryKeys = () => {                                                         // another application's kit brought in whole: its scripts, deep dives and terms (src/interview/carry.py)
     const others = (S.jobs || []).filter((x) => x.id !== j.id && x.kit && !x.removed);   // the applications that have a kit
     if (!others.length) return null;
-    const go = h("button", { class: "btn", type: "button", disabled: true, onclick: async () => {   // nothing is carried before an application is picked
-      if (!pick.value || go.classList.contains("busy")) return;                   // one carry at a time: a second click doubled everything
-      go.disabled = true; go.classList.add("busy");
-      const r = await act("/api/v1/interview/carry", { job: j.id, from: pick.value });
-      go.classList.remove("busy"); go.disabled = !pick.value;
-      if (!r) return;                                                              // refused: the note says why (carried from there already, no kit)
-      const n = (r.files || []).reduce((a, f) => a + (f.scenes || 0), 0);
-      toast(t("Brought in {n} scenes; {left} about that company stayed there, {same} were here already.", { n, left: (r.left || []).length, same: r.same || 0 }),
-        r.step ? { words: t("Undo"), run: () => undoOnly(r.step) } : null, "done");   // what came, what stayed, with its Undo
-      if (typeof boardReload === "function") boardReload(j.id); } },
-      icon("copy"), t("Bring its scripts"));                                         // a Korean posting turns its English scripts round, Korean on top
-    const pick = h("select", { class: "input", "data-key": "iv-carry-from", "aria-label": t("Scripts of another application"), onchange: (e) => { go.disabled = !e.target.value; } },
+    UI.carryFrom = UI.carryFrom || {};                                              // the application picked, per application: a poll's redraw keeps it
+    const from = others.some((x) => x.id === UI.carryFrom[j.id]) ? UI.carryFrom[j.id] : "";   // still one that has a kit
+    const go = kitKey(j.id, "carry", { class: "btn", type: "button", "data-key": "iv-carry", disabled: !from || null, onclick: () => carryKit(j.id) }, "copy", t("Bring its scripts"));   // nothing is carried before an application is picked; a Korean posting turns its English scripts round, Korean on top
+    const pick = h("select", { class: "input", "data-key": "iv-carry-from", "aria-label": t("Scripts of another application"), disabled: kitBusy(j.id) || null,
+      onchange: (e) => { UI.carryFrom[j.id] = e.target.value; go.disabled = !e.target.value || !!kitBusy(j.id); } },
       h("option", { value: "", text: t("Pick an application") }),                    // no default: a click never merges a kit by accident
-      others.map((x) => h("option", { value: x.id, text: [x.company, x.role].filter(Boolean).join(" / ") || x.id })));
+      others.map((x) => h("option", { value: x.id, selected: x.id === from || null, text: [x.company, x.role].filter(Boolean).join(" / ") || x.id })));
     return h("span", { class: "carry" }, pick, go);
   };
   const keys = null;                                                                 // before the kit: no keys over it (the empty state holds its own)
@@ -680,7 +703,7 @@ function interviewPart(j) {                                                     
   if (!b.ready && UI.ivPart === "talk") return h("div", { class: "ivpart" }, keys, talkPart(j), materialsPart(j));   // a talk needs no question map
   if (!b.ready) return h("div", { class: "ivpart" }, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
-    h("div", { class: "part-keys" }, h("button", { class: "btn primary", onclick: () => makeMap(j.id, true) }, icon("map"), t("Make the question map")),   // an icon as its neighbours have   // the main key first: it works on this PC alone
+    h("div", { class: "part-keys" }, kitKey(j.id, "map", { class: "btn primary", type: "button", onclick: () => makeMap(j.id, true) }, "map", t("Make the question map")),   // the main key first: it works on this PC alone, with an icon as its neighbours have
       addScenes(),                                                                   // or the scripts written before, which make the map too
       carryKeys(),                                                                   // or another application's kit, carried whole
       h("button", { class: "btn", onclick: () => { UI.ivPart = "talk"; render(); } }, icon("slides"), t("Prepare a presentation")))), materialsPart(j));   // a talk the interviewers asked for, without the map
@@ -697,10 +720,12 @@ function interviewPart(j) {                                                     
     part === "deck" ? ivDeck(j) : part === "practice" ? ivPractice(j) : ivKit(j),   // each drawn by the panel itself: the deck and practice (interview.js), the contents, the search and the scripts (kit.js)
     materialsPart(j));                                                              // and the person's own files for this job under them, as on every part
   return h("div", { class: "ivpart" }, h("div", { class: "ivtop" }, switcher, keysFor(part)),
-    h("p", { class: "hint", text: t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts }) +
+    h("p", { class: "hint", text: (b.counts.own ? t("{q} likely questions, {u} without a script yet, {s} scripts, {own} scenes you added.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts, own: b.counts.own })   // the scenes the person added, counted where the note that took them said so
+      : t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts })) +
       (b.counts.drafted ? " " + t("{n} of them are drafts by the agent.", { n: b.counts.drafted }) : "") }),
     S.agent.state === "ready" && b.counts.uncovered > 0 ? h("div", { class: "band info" },   // a submitted application still gets ready for its interview
-      h("button", { class: "btn" + (practice ? " agent" : " primary"), disabled: writing || null, onclick: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() }) }, icon("agent"), writing ? t("Writing…") : t("Write 10 more scripts")),
+      writing ? h("button", { class: "btn" + (practice ? " agent" : " primary"), type: "button", disabled: true }, icon("agent"), t("Writing…"))   // the agent writes: the task's own state holds the key
+        : kitKey(j.id, "scripts", { class: "btn" + (practice ? " agent" : " primary"), type: "button", onclick: () => kitWork(j.id, "scripts", () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() })) }, "agent", t("Write 10 more scripts")),   // busy from the click until the task runs
       writing ? h("span", { class: "hint", role: "status", text: t("{done} of {total} written. The search view shows each one as it is finished.", { done: tk.done || 0, total: tk.total || 0 }) })
         : h("span", { class: "hint", text: t("The likeliest questions come first. It takes the agent about ten minutes.") })) : null,
     S.agent.state !== "ready" && b.counts.uncovered > 0 && b.scripts.length ? h("div", { class: "band offer" },   // scripts there, more to write: the agent writes them
@@ -1164,7 +1189,7 @@ function roundAsked(r, j) {                                                     
   const cat = b && b.ready ? (b.categories || []).find((c) => c.kind === "asked") : null;
   const qs = cat ? cat.questions.filter((q) => (q.rounds || []).includes(r.id)) : [];   // this round's questions as the map read them, a question asked again among them
   if (!qs.length) return h("div", { class: "round-asked" }, head, h("ul", {}, lines.map((q) => h("li", { text: q }))),   // no kit yet (or still read): the words as written
-    b && b.ready === false ? h("div", { class: "round-kit" }, h("button", { class: "btn small", type: "button", onclick: () => makeMap(j.id, false) }, icon("map"), t("Make the question map"))) : null);
+    b && b.ready === false ? h("div", { class: "round-kit" }, kitKey(j.id, "map", { class: "btn small", type: "button", onclick: () => makeMap(j.id, false) }, "map", t("Make the question map"))) : null);   // busy from the click until the map is made, as on the Interview tab
   const tk = task("scripts:" + j.id), writing = tk.state === "running";            // the agent writing this job's scripts now
   const missing = qs.filter((q) => ["none", "weak"].includes(q.coverage || "none")).map((q) => q.id).slice(0, 30);   // no script answers them, or one only in part (30 a press, as the route takes)
   const open = (id) => { UI.jobTab = "interview"; ivOpenScript(id); };              // the script in the scripts' search, on the interview tab
@@ -1176,9 +1201,9 @@ function roundAsked(r, j) {                                                     
         by ? h("button", { class: "btn small quiet asked-by", type: "button", title: titleOf(by) || t(COVERAGE[c] || ""), onclick: () => open(by) }, t(c === "draft" ? "Draft {id}" : "Script {id}", { id: by }))   // the script's own title on the hover: a match can be checked
           : h("span", { class: "asked-none", text: t("No script yet") })); })),
     missing.length ? h("div", { class: "round-kit" },
-      S.agent.state === "ready" ? h("button", { class: "btn small agent", type: "button", disabled: writing || null,
-          onclick: () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang(), ids: missing }) }, icon("agent"),
-          writing ? t("Writing… {done} of {total}", { done: tk.done || 0, total: tk.total || 0 }) : tn(missing.length, "Write a new script", "Write {n} new scripts"))
+      S.agent.state === "ready" ? (writing ? h("button", { class: "btn small agent", type: "button", disabled: true }, icon("agent"), t("Writing… {done} of {total}", { done: tk.done || 0, total: tk.total || 0 }))   // the agent writes: the task's own state holds the key
+        : kitKey(j.id, "scripts", { class: "btn small agent", type: "button", onclick: () => kitWork(j.id, "scripts", () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang(), ids: missing })) },
+          "agent", tn(missing.length, "Write a new script", "Write {n} new scripts")))   // busy from the click until the task runs
         : null,
       S.agent.state === "ready" ? null : h("span", { class: "hint", text: t("Scripts are written by the agent. Turn it on to draft them.") })) : null);   // the key's words say what it writes; with no agent, why there is no key
 }

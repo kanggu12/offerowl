@@ -308,6 +308,71 @@ class PanelKeys(unittest.TestCase):
         p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
         p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
 
+    def test_7g_a_long_kit_action_is_one_request_and_one_step(self):
+        # the map made again, a kit carried and a pick of scene files take seconds. Their key says it is
+        # working from the click (disabled, its words), stays so through a poll's redraw, and more clicks send nothing: three
+        # clicks on the map's key sent three requests and made three undo steps. The files of one pick are one undo step, with
+        # Undo on the note whatever their number.
+        p, sent = self.page, []
+        watch = lambda r: r.method == "POST" and "/api/v1/interview/" in r.url and sent.append(r.url.split("/api/v1/interview/")[1].split("?")[0])  # noqa: E731
+        steps = lambda: p.evaluate("async () => (await (await fetch('/api/v1/history')).json()).steps.map((s) => s.id)")  # noqa: E731  the undo steps, newest first
+        key = "(sel) => { const k = document.querySelector(sel); return k ? [k.disabled, k.getAttribute('aria-busy'), k.textContent.trim()] : null; }"
+        first = p.evaluate("S.job")  # the application whose kit tests 7b and 7c made
+        other = p.evaluate("S.jobs.find((j) => j.company === 'Delta Payments').id")  # test 7f's, with no kit
+        p.on("request", watch)
+        try:
+            p.evaluate("UI.jobsMode = 'list'; go('jobs'); openApplication(S.job, 'interview'); UI.ivPart = 'map'; render()")
+            p.wait_for_selector("[data-key=iv-remake]", timeout=30000)
+            before = steps()
+            p.click("[data-key=iv-remake]")
+            self.assertEqual([True, "true", "Making the question map…"], p.evaluate(key, "[data-key=iv-remake]"))  # at once
+            p.evaluate("render()")  # a poll draws the tab again meanwhile
+            self.assertEqual([True, "true", "Making the question map…"], p.evaluate(key, "[data-key=iv-remake]"))
+            self.assertTrue(p.evaluate(key, "[data-key=iv-scenes]")[0])  # the application's other kit keys wait with it
+            for _ in range(2):  # more clicks while it works
+                p.click("[data-key=iv-remake]", force=True)
+            p.wait_for_function("!kitBusy(S.job)", timeout=60000)
+            self.assertEqual(["kit"], sent)  # one request
+            made = [s for s in steps() if s not in before]
+            self.assertLessEqual(len(made), 1)  # and at most one step (none when the map came out the same)
+            for s in made:
+                p.evaluate("(id) => api('/api/v1/undo', { only: id })", s)
+            sent.clear()
+            p.evaluate("(jid) => { openApplication(jid, 'interview'); UI.ivPart = 'map'; render(); }", other)  # a carry into the application with no kit
+            p.wait_for_selector("[data-key=iv-carry-from]", state="attached", timeout=30000)
+            p.evaluate("(jid) => { const s = document.querySelector('[data-key=iv-carry-from]'); s.value = jid; s.dispatchEvent(new Event('change')); }", first)
+            before = steps()
+            p.click("[data-key=iv-carry]")
+            self.assertEqual([True, "true", "Bringing its scripts…"], p.evaluate(key, "[data-key=iv-carry]"))
+            p.evaluate("render()")
+            self.assertEqual([True, "true", "Bringing its scripts…"], p.evaluate(key, "[data-key=iv-carry]"))
+            p.click("[data-key=iv-carry]", force=True)
+            p.wait_for_function("!kitBusy(S.job)", timeout=120000)
+            self.assertEqual(["carry"], sent)
+            made = [s for s in steps() if s not in before]
+            self.assertEqual(1, len(made))
+            p.evaluate("(id) => api('/api/v1/undo', { only: id })", made[0])
+            sent.clear()
+            folder = self.tmp / "picked"  # two scene files picked at once
+            folder.mkdir(exist_ok=True)
+            (folder / "one.md").write_text("### X1. 첫 장면 / First\n\n**면접관** Hi?\n**해석** 안녕하세요?\n**나** Hello.\n**해석** 안녕하세요.\n", encoding="utf-8")
+            (folder / "two.txt").write_text("### X2. 둘째 장면 / Second\n\n**면접관** Why?\n**해석** 왜요?\n**나** Because.\n**해석** 그래서요.\n", encoding="utf-8")
+            p.evaluate("(jid) => { openApplication(jid, 'interview'); UI.ivPart = 'map'; UI.scenesFor = jid; render(); }", first)
+            before = steps()
+            p.set_input_files("#scenepick", [str(folder / "one.md"), str(folder / "two.txt")])
+            p.wait_for_function("!kitBusy(S.job) && document.getElementById('toast').textContent.includes('scenes added')", timeout=120000)
+            self.assertEqual(["scenes", "scenes"], sent)  # a request a file
+            made = [s for s in steps() if s not in before]
+            self.assertEqual(1, len(made))  # one step for the pick
+            self.assertEqual(1, p.locator("#toast .toast-key").count())  # its Undo on the note
+            p.click("#toast .toast-key")
+            p.wait_for_function("(id) => !document.getElementById('toast').textContent.includes('scenes added')", arg=made[0], timeout=30000)
+            self.assertEqual(before, steps())  # both files taken back
+        finally:
+            p.remove_listener("request", watch)
+        p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
+        p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
+
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)
 

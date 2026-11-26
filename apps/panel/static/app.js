@@ -240,7 +240,8 @@ function paneKey(name) {                                                        
     // dragged 40 px wider no longer count: each drew the canvas again, and the frame's page with it, emptying its search box
     framed ? kitFrameDocs() : UI.docsVer, S.materials, S.photo, S.engine, S.engine_needs, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches,
     framed ? 0 : Math.round(($("canvas").clientWidth || 0) / 40), taskMarks(), S.runs, S.agent, S.agent_calls,
-    UI.sending, UI.changesOpen, UI.depthOpen]);                                     // a run's clock moves in place (make.js data-since), not by a redraw; the picture of changed pages opened or closed; the depth sheet's key says it is open
+    UI.sending, UI.changesOpen, UI.depthOpen,                                       // a run's clock moves in place (make.js data-since), not by a redraw; the picture of changed pages opened or closed; the depth sheet's key says it is open
+    UI.kitBusy]);                                                                   // a long kit action began or ended: its key says so at once (views.js kitWork)
 }
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed
   const key = paneKey(name);                                                        // what it would show
@@ -348,20 +349,27 @@ document.addEventListener("click", (e) => {                                     
 $("scrim").addEventListener("click", () => { UI.drawer = false; if (UI.askOpen) askToggle(false); UI.depthOpen = null; render(); });   // a tap beside the drawer, the open command bar or the depth sheet closes it
 $("filepick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // picked files start a run
 $("scenepick").addEventListener("change", async (e) => {                         // interview scenes written before, into the job in view
-  const files = [...e.target.files]; e.target.value = ""; if (!files.length || !UI.scenesFor) return;
-  let scenes = 0, refused = 0, twice = 0, step = null;                              // what came in, what held no scenes, what was in the kit already
-  for (const f of files) {                                                          // one request each
-    try {
-      const r = await postFile(`/api/v1/interview/scenes?job=${enc(UI.scenesFor)}`, f);
-      const j = await r.json().catch(() => ({}));                                   // its answer
-      if (r.ok) { scenes += j.scenes || 0; step = j.step || step; }                 // counted; the last step is the one the toast's Undo takes back
-      else if (j.error === "already_there") twice++; else refused++;                // the reason, as the server gives it
-    } catch (_) { refused++; }
-  }
-  const said = [scenes || !(refused || twice) ? tn(scenes, "{n} scene added.", "{n} scenes added.") : "", twice ? tn(twice, "{n} file was in the kit already.", "{n} files were in the kit already.") : "",
+  const files = [...e.target.files]; e.target.value = ""; const jid = UI.scenesFor; if (!files.length || !jid) return;
+  let scenes = 0, refused = 0, twice = 0, kind = 0, step = null; const renamed = [];   // what came in, what held no scenes, what was in the kit already, what was no .md or .txt
+  const ran = await kitWork(jid, "scenes", async () => {                            // the key busy from the pick until the last answer: a second pick waits
+    for (const f of files) {                                                        // one request each, every later one joining the first's step: one Undo takes the pick back
+      try {
+        const r = await postFile(`/api/v1/interview/scenes?job=${enc(jid)}` + (step ? `&join=${enc(step)}` : ""), f);
+        const j = await r.json().catch(() => ({}));                                 // its answer
+        if (r.ok) { scenes += j.scenes || 0; step = j.step || step; renamed.push(...(j.renamed || [])); }   // counted; the step the toast's Undo takes back, and a number the kit had already
+        else if (j.error === "already_there") twice++; else if (j.error === "scenes_kind") kind++; else refused++;   // the reason, as the server gives it
+      } catch (_) { refused++; }
+    }
+    return true;                                                                    // the pick was sent
+  });
+  if (!ran) return;                                                                 // another kit action of this application ran: nothing was sent
+  const said = [scenes || !(refused || twice || kind) ? tn(scenes, "{n} scene added.", "{n} scenes added.") : "",
+    renamed.length ? t("Numbers changed so that none is used twice: {list}.", { list: renamed.map(([a, b]) => `${a} → ${b}`).join(", ") }) : "",   // each number that changed, and what it is now
+    twice ? tn(twice, "{n} file was in the kit already.", "{n} files were in the kit already.") : "",
+    kind ? tn(kind, "{n} file is not .md or .txt.", "{n} files are not .md or .txt.") : "",
     refused ? tn(refused, "{n} file held no scenes.", "{n} files held no scenes.") : ""].filter(Boolean).join(" ");   // each reason on its own
-  toast(said, step && files.length === 1 ? { words: t("Undo"), run: () => undoOnly(step) } : null, refused || twice ? "warn" : "done");   // one file: its own Undo on the note
-  if (typeof boardReload === "function") boardReload(UI.scenesFor);                 // the board reads them again
+  toast(said, step ? { words: t("Undo"), run: () => undoOnly(step) } : null, refused || twice || kind ? "warn" : "done");   // every file of the pick in one step: its Undo on the note
+  if (typeof boardReload === "function") boardReload(jid);                          // the board reads them again
   refresh();
 });
 $("formpick").addEventListener("change", (e) => {                                 // a screenshot or a file of a form: its questions

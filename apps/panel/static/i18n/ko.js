@@ -553,7 +553,6 @@ CATALOGS.ko = {
   "Added a reminder": "알림 넣음",
   "Removed a reminder of {what}": "{what} 알림 지움",
   "Removed a reminder": "알림 지움",
-  "Brought in {n} scenes; {left} about that company stayed there, {same} were here already.": "장면 {n}개를 가져왔습니다. 그 회사 이야기 {left}개는 두고 왔고, {same}개는 이미 있었습니다.",
   "Its scripts were brought in already. Undo the earlier one first to bring them again.": "그 대본은 이미 가져왔습니다. 다시 가져오려면 앞의 것을 먼저 되돌리세요.",
   "That application has no interview kit yet.": "그 지원에는 아직 면접 키트가 없습니다.",
   "Brought scripts into {what}": "{what}에 대본 가져옴",
@@ -1003,4 +1002,10 @@ CATALOGS.ko = {
   // 0.16.2: the Interview tab and the kit's pages
   "No presentation made yet.": "아직 만든 발표가 없습니다.", "No script to print yet.": "아직 인쇄할 대본이 없습니다.",
   "That file is not .md or .txt.": ".md나 .txt 파일이 아닙니다.",
+  "Making the question map…": "예상 질문을 만드는 중…", "Adding the scenes…": "대본을 넣는 중…", "Bringing its scripts…": "대본을 가져오는 중…",
+  "Brought in {n} scene.": "장면 {n}개를 가져왔습니다.", "Brought in {n} scenes.": "장면 {n}개를 가져왔습니다.", "{n} about that company stayed there.": "그 회사 이야기 {n}개는 두고 왔습니다.",
+  "{n} was here already.": "{n}개는 이미 있었습니다.", "{n} were here already.": "{n}개는 이미 있었습니다.",
+  "{q} likely questions, {u} without a script yet, {s} scripts, {own} scenes you added.": "예상 질문 {q}개, 대본 없는 질문 {u}개, 대본 {s}개, 내가 넣은 대본 {own}개입니다.",
+  "Numbers changed so that none is used twice: {list}.": "번호가 겹쳐 바꿨습니다: {list}.",
+  "{n} file is not .md or .txt.": "파일 {n}개는 .md나 .txt 파일이 아닙니다.", "{n} files are not .md or .txt.": "파일 {n}개는 .md나 .txt 파일이 아닙니다.",
 };

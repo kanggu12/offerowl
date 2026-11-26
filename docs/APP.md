@@ -362,8 +362,9 @@ every dated step.
 - "Add scenes you wrote" takes scene files in the kit's markdown (`.md` or `.txt`) into the job's kit folder (`POST
   /api/v1/interview/scenes`): a file of another kind, one with no scene, or one whose words the kit holds already, is refused
   (each with its own word in the note), a name already there gets a number, and files named `deep…`, `terms…` or `notes…`
-  keep those roles in kit.json. The files of one pick are one undo step, with Undo on the note; a scene whose number the kit
-  has already comes in under the next free one, and the note names it. The map's line counts the scenes you added. Each
+  keep those roles in kit.json. The files of one pick are one undo step, with Undo on the note; when two scenes share a
+  number, one takes the next free one (`Z9-2`), and the note names each number that changed. The map's line counts the
+  scenes you added. Each
   write that changes the kit's scripts or its map (scenes added, a kit carried, **Make the question map**, **Make the
   question map again**) is an undo step of its own that takes the question map back with it, and the kit's folders when the
   write made them. Its key says it is working from the click until the answer, and takes no second click.

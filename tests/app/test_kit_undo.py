@@ -149,8 +149,25 @@ class TestKitUndo(PanelCase):
         self.assertEqual(200, code)
         self.assertEqual([["Z9", "Z9-2"]], b["renamed"])  # named in the answer, as it is in the kit
         self.assertEqual(2, board()["own"])
-        self.post("/api/v1/undo", {"only": b["step"]})  # one step for both files
+        code, c = self.scenes(self.job, "aa.md", "### Z9. 장면 셋 / Third\n\n**면접관** Hey?\n**나** Hi.\n", join=a["step"])   # read first by its name: the kit's own scenes move on
+        self.assertEqual(200, code)
+        self.assertEqual([["Z9", "Z9-2"], ["Z9-2", "Z9-3"]], c["renamed"])  # every number that changed, though the new file kept its own
+        self.assertEqual(3, board()["own"])
+        self.post("/api/v1/undo", {"only": c["step"]})  # one step for the three files
         self.assertEqual(0, board().get("own", 0))
+
+    def test_f_scenes_keep_the_map_s_language(self):
+        """Scenes added to a kit whose map was made in English make it again in English: the map was made again in Korean,
+        and an English kit's 496 questions became 323."""
+        self.later(self.post("/api/v1/interview/kit", {"job": self.job, "lang": "en"}))
+        plan, iv = self.plan()
+        self.assertEqual("en", json.loads((iv / "kit.json").read_text(encoding="utf-8"))["ui"])
+        code, got = self.scenes(self.job, "mine.md", "### Z9. 새 장면 / New scene\n\n**면접관** Hi?\n**해석** 안녕하세요?\n**나** Hello.\n**해석** 안녕하세요.\n")
+        self.assertEqual(200, code)
+        self.later(got)
+        self.assertEqual("en", json.loads((iv / "kit.json").read_text(encoding="utf-8"))["ui"])  # still the map's language
+        after, _ = self.plan()
+        self.assertEqual(len(json.loads(plan)["questions"]), len(json.loads(after)["questions"]))  # the same questions, now with a scene beside them
 
     def test_a_map_is_a_step_of_its_own(self):
         """Making the map puts its files in a step; the bar's Undo takes back the map and nothing older."""
