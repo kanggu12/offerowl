@@ -738,11 +738,29 @@ class Workspace:
         return jid
 
     def new_job_id(self, company: str, role: str) -> str:
-        """A new folder name for a job: the company (else the role), made unique with -2, -3 ..."""
+        """A new folder name for a job: the company (else the role), made unique with -2, -3 ... An empty folder under a
+        name holds no job: a request of the page that came in just after the job's add was undone wrote the folder back,
+        and the next job of that name got "-2". Such a name is free again and its folder is taken away.
+        Called under the workspace's lock (add_job), so no other add is making a folder meanwhile."""
         base = slug(company or role or "job")  # readable name
-        taken = ({d.name for d in self.path("jobs").iterdir()} if self.path("jobs").is_dir() else set()) | self.gone  # existing folders, and the names of those deleted for good
+        jobs = self.path("jobs")  # where the jobs' folders are
+
+        def used(name: str) -> bool:  # a name a job holds, or held
+            if name in self.gone:  # deleted for good: never given again (its undo steps and aliases name it)
+                return True
+            d = jobs / name  # the folder of that name
+            if not d.exists():  # nothing there
+                return False
+            if d.is_dir() and not any(d.iterdir()):  # an empty folder: a leftover, no job
+                try:
+                    d.rmdir()  # taken away (only an empty folder can be), so the new job starts in a clean one
+                    return False
+                except OSError:  # something wrote into it meanwhile: it is somebody's
+                    return True
+            return True  # a job's folder, or a file of that name
+
         jid, n = base, 2  # first try the plain name
-        while jid in taken:  # already used
+        while used(jid):  # already used
             jid, n = f"{base}-{n}"[:40], n + 1  # add a counter
         return jid
 

@@ -958,6 +958,19 @@ class Questions(unittest.TestCase):
         self.assertEqual(("감마랩스", ""), added("감마랩스\n\n주요 업무\n- 결제 서비스를 설계하고 운영합니다.\n- 장애를 줄입니다."))  # no role line: no role, never the company's name again
         self.assertNotEqual("회사", added("회사\n\n감마랩스는 결제를 만듭니다.\n\n주요 업무\n- 결제 서비스를 설계합니다.")[0])  # a heading word alone is no company
 
+    def test_an_empty_folder_left_under_a_name_frees_the_name(self):
+        # a job added and undone within a second left its folder empty (a page's request wrote it back after the undo), and
+        # the next job of that name became "-2"
+        from apps.api.core.workspace import slug  # the folder name a company gets
+        posting = "감마랩스 플랫폼 엔지니어\n\n주요 업무\n- Kubernetes 클러스터 운영과 장애 대응"
+        jobs, gamma, delta = self.c.api.ws.path("jobs"), slug("감마랩스"), slug("델타랩스")  # the jobs' folders, the two names
+        (jobs / gamma).mkdir(parents=True, exist_ok=True)  # the leftover: an empty folder under the name
+        self.assertEqual(gamma, self.c.post("/api/v1/jobs", {"posting": posting})["job"])  # the name is free
+        (jobs / delta).mkdir()  # a folder that holds something is somebody's
+        (jobs / delta / "notes.md").write_text("kept", encoding="utf-8")
+        self.assertEqual(delta + "-2", self.c.post("/api/v1/jobs", {"posting": posting.replace("감마", "델타")})["job"])
+        self.assertEqual("kept", (jobs / delta / "notes.md").read_text(encoding="utf-8"))  # left as it was
+
     def test_a_posting_brings_its_questions_but_never_its_duty_lines(self):
         posting = POSTING + "\n\n주요 업무\n- 결제 승인 서비스를 설계하고 운영하실 분\n\n지원서 문항\n① 본인의 강점을 설명해 주세요 (800자 이내)\n② 이 직무에 지원한 이유는 무엇인가요?\n"
         jid = self.c.post("/api/v1/jobs", {"posting": posting})["job"]
