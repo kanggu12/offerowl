@@ -124,6 +124,17 @@ class DeckTest(unittest.TestCase):
         self.assertEqual(own, ids[:len(own)])  # the named file's scripts first, as written
         self.assertEqual(len(ids), len(set(ids)))  # none twice
 
+    def test_a_leftover_part_of_one_or_two_scripts_is_no_part_of_its_own(self):
+        """After the named file's scripts, the map's other scripts keep a part of their own only when it holds three or more:
+        one or two join the part before them (a tab and a cell of the cover for a page or two read as leftovers)."""
+        scenes = deck.scenes_of(self.job)  # every script
+        name = pathlib.Path(str(next(iter(scenes.values()))[0]["path"])).name  # the first file's name
+        self.job.kit["deck"] = {"order": "file", "files": [name]}  # that file leads
+        counts = {p["part"]: p["n"] for p in deck.data(self.job, lang="ko")["counts"]["parts"]}  # the parts and their sizes
+        own = {re.sub(r"^[A-Z]{1,2}\.\s*", "", it.get("cat") or "") for it, _, _ in scenes.values() if it.get("role") == "scenes" and pathlib.Path(str(it["path"])).name == name}
+        small = [p for p, n in counts.items() if n <= 2 and p not in own]  # a leftover part of one or two
+        self.assertEqual([], small)
+
     def test_a_korean_scene_heads_its_english_note_english(self):
         """A scene spoken in Korean prints its English under the dialogue under the heading 영어, in the page and in the
         panel's data; an English scene's note stays 해석."""
