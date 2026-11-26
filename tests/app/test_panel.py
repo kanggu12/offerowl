@@ -1062,6 +1062,8 @@ class TestForms(PanelCase):
         self.assertEqual(["edu", "career"], sections()[:2])  # as the standard form asks
         self.post("/api/v1/settings", {"form": "nothing we print", "deck_style": "clean"})  # a stale page's value, and a look
         self.assertEqual("table", self.get("/api/v1/state")["settings"]["form"])  # the odd value is ignored
+        for bad in ({"theme": 3}, {"photo": "yes"}, {"deck_max_mb": "2"}, {"lang": ["ko"]}):  # a value of the wrong type
+            self.post("/api/v1/settings", bad, expect=400)  # refused, never answered ok with nothing kept
         self.post("/api/v1/settings", {"form": "compact"})  # back to one column
         api = self.srv.RequestHandlerClass.panel  # the running API
         out = api.tasks.edition_inputs("-general", "ko")  # what the typesetting reads
