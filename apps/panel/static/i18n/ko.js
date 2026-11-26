@@ -1019,4 +1019,7 @@ CATALOGS.ko = {
   "Numbers changed so that none is used twice: {list}.": "번호가 겹쳐 바꿨습니다: {list}.",
   "{n} file is not .md or .txt.": "파일 {n}개는 .md나 .txt 파일이 아닙니다.", "{n} files are not .md or .txt.": "파일 {n}개는 .md나 .txt 파일이 아닙니다.",
   "{n} more script": "대본 {n}개 더 보기", "{n} more scripts": "대본 {n}개 더 보기",
+  // 0.16.2: sturdiness and the server
+  "The request stopped coming part way, so nothing was done. Try again.": "요청이 중간에 끊겨 아무것도 하지 않았습니다. 다시 해 보세요.",
+  "There is not enough free space on this PC's disk. Free some space and try again.": "이 PC의 디스크에 남은 공간이 모자랍니다. 공간을 비운 뒤 다시 해 보세요.",
 };

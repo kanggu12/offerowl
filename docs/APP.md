@@ -42,7 +42,9 @@ The panel serves each job's interview kit at its own address, `/kit/<job>/` (the
 
 `OFFEROWL_DATA_DIR` names another one. It holds:
 
-- `settings.json`: the language, the theme and the agent.
+- `settings.json`: the language, the theme and the agent. A file there that does not read as settings (cut short, or a list
+  in place of an object) leaves the panel on its defaults, and the next change of a setting keeps it beside as
+  `settings.json.bad` before it writes a new one.
 - `workspace/`: the person's files, with the layout of [Your workspace](ARCHITECTURE.md#your-workspace):
   - `profile/profile.json` is built from the confirmed facts, and `profile/evidence.json` says which facts each part
     of it rests on. `profile/details.json` holds the person's own fields. `profile/base.json` holds an imported

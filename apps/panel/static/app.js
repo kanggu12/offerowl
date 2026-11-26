@@ -121,9 +121,16 @@ function drawMenu() {                                                           
         onchange: (e) => act("/api/v1/settings", { llm_model: e.target.value }) }))] : null,
     h("hr"),
     h("button", { class: "item", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with."), null, "warn"); } }, icon("folder"), t("Open the workspace folder")),
-    h("a", { class: "item", href: "/api/v1/workspace/backup", download: "" }, icon("download"), t("Back up my files")),  // the browser saves it, in every way Offerowl runs
+    h("a", { class: "item", href: "/api/v1/workspace/backup", download: "", onclick: saveBackup }, icon("download"), t("Back up my files")),  // the browser saves it, in every way Offerowl runs
     h("label", { class: "item" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); } })),   // emptied: the same file can be picked again
     S.version && S.version !== "0" ? [h("hr"), h("p", { class: "menu-ver", text: t("Offerowl version {v}", { v: S.version }) })] : null);   // the version, also here: the bar's narrowest width has no room for it  // a label is the input's key
+}
+async function saveBackup(e) {                                                      // a backup key: the disk's room asked first, so a full disk is said in words, never a download that fails with no word
+  e.preventDefault();                                                               // not before the answer
+  try { await api("/api/v1/workspace/backup?check=1"); }                            // room for the zip beside the workspace?
+  catch (err) { actFailed("/api/v1/workspace/backup", err); return; }               // no: why, in words; nothing was made
+  const a = h("a", { href: "/api/v1/workspace/backup", download: "", hidden: true });   // yes: the download, from a link of its own (a redraw meanwhile may have replaced the key)
+  document.body.append(a); a.click(); a.remove();                                   // the browser saves it under the name the answer gives
 }
 async function restoreBackup(file) {                                               // a backup in the workspace's place, once the person agrees
   if (!file) return;                                                                // nothing picked
@@ -139,7 +146,8 @@ async function restoreBackup(file) {                                            
     await askFirst({ title: t("Restored"), cancel: false, text: t("The files you had are in the folder {name}, beside your workspace. The Library's trash lists it, and can delete it once you no longer need it.", { name: j.kept }) });
     location.reload(); return;
   }
-  toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup." }[j.error] || "The backup could not be restored."), null, "bad");  // why, in words
+  toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup.",
+    disk_full: "There is not enough free space on this PC's disk. Free some space and try again." }[j.error] || "The backup could not be restored."), null, "bad");  // why, in words
 }
 function openAgentMenu() { UI.agentPop = true; UI.menu = false; render(); window.scrollTo({ top: 0 }); focusSheet(".barpop .pop"); }  // the agent's panel opens from the bar, the keyboard in it
 function trashUndoNow() {                                                           // the last removal to the Trash (a photo has no undo step), while no undo step came after it

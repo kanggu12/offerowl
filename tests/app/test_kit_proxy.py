@@ -230,6 +230,34 @@ class TestKitProxy(PanelCase):
                 status = s.recv(200).split(b"\r\n", 1)[0]
             self.assertIn(b" 400 ", status, length)  # refused at once, nothing passed to the kit
 
+    def test_a_practice_body_that_stops_coming_is_answered_408(self):
+        jid = self.jobs[0][0]
+        handler = type(self).srv.RequestHandlerClass  # the panel's own
+        with unittest.mock.patch.object(handler, "BODY_WAIT", 1):  # a second instead of ten, for the test
+            with socket.create_connection(("127.0.0.1", self.port), timeout=30) as s:
+                s.sendall((f"POST /kit/{q(jid)}/api/practice/start HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\n"
+                           f"Origin: http://127.0.0.1:{self.port}\r\nContent-Type: application/json\r\nContent-Length: 100\r\n"
+                           "Connection: close\r\n\r\n{\"a\":1}").encode())  # 7 of the 100 bytes it said
+                got = b""
+                while True:  # the whole answer, until the server closes
+                    piece = s.recv(4096)
+                    if not piece:
+                        break
+                    got += piece
+        self.assertIn(b" 408 ", got.split(b"\r\n", 1)[0], got[:200])  # told, never held for 120 s with no answer
+        self.assertEqual({"error": "timeout"}, json.loads(got.split(b"\r\n\r\n", 1)[1]))
+        with socket.create_connection(("127.0.0.1", self.port), timeout=20) as s:  # a length that is no number: named as the length
+            s.sendall((f"POST /kit/{q(jid)}/api/practice/start HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\n"
+                       f"Origin: http://127.0.0.1:{self.port}\r\nContent-Type: application/json\r\nContent-Length: many\r\n"
+                       "Connection: close\r\n\r\n").encode())
+            got = b""
+            while True:
+                piece = s.recv(4096)
+                if not piece:
+                    break
+                got += piece
+        self.assertEqual({"error": "bad_request", "what": "length"}, json.loads(got.split(b"\r\n\r\n", 1)[1]))
+
 
 if __name__ == "__main__":
     unittest.main()

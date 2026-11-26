@@ -8,6 +8,7 @@ import os  # the links a test may fetch from this PC
 import re  # a role's words read from the posting
 
 from .. import documents, interview  # a job's editions, and when its interview kit's map was made
+from ...core.routing import text_field  # a request's text, or refused
 from ...core.workspace import STAGES, today, write_json, write_text  # the board's columns, the day, files
 from . import materials, tracker  # a job's own materials, the board's rules
 from .answers import questions_of  # its questions as the page shows them
@@ -94,13 +95,13 @@ def _role_line(posting: str) -> str:
 def add_job(api, req: dict, select: bool = True) -> str:
     """A job from a pasted posting or a link: its folder, the posting, its card on the board. Returns its id. With
     select False (a run adds it) the job in view stays as it is."""
-    posting = str(req.get("posting") or "").strip()  # the posting
-    url = str(req.get("url") or "").strip()  # or the link it lives at
+    posting = text_field(req, "posting").strip()  # the posting: text (a posting of 10**30 became an application)
+    url = text_field(req, "url").strip()  # or the link it lives at
     if not posting and url:  # a link alone: fetch the page's text once
         from . import postings  # the fetch
         got = postings.fetch(url, allow_local=os.environ.get("OFFEROWL_ALLOW_LOCAL_LINKS") == "1")  # raises ValueError with a code
         posting = got["text"]  # the posting's text
-    company, role = str(req.get("company") or "").strip()[:80], str(req.get("role") or "").strip()[:80]  # both optional, bounded
+    company, role = text_field(req, "company").strip()[:80], text_field(req, "role").strip()[:80]  # both optional, bounded
     if len(posting) < 20:  # too short to be a posting
         raise ValueError("posting")  # nothing to analyze
     if not company and not role:  # nothing typed: the posting's own words name it
@@ -150,12 +151,35 @@ def rename_job(api, req: dict) -> str:
     if jid == GENERAL:  # the general edition's folder has a fixed name
         raise ValueError("job")
     api.tasks.let_kit_go(jid)  # its kit server named the old folder
-    return api.ws.rename_job(jid, str(req.get("id") or "").strip())
+    return api.ws.rename_job(jid, text_field(req, "id").strip())  # the new id, as text
+
+
+BOARD_FIELDS = ("stage", "date", "dates", "next", "result", "company", "role", "removed")  # what a card's edit may change
+CARD_TEXT = ("next", "result", "company", "role", "next_was")  # the card's words: text, or refused
+
+
+def board_checked(req: dict) -> None:
+    """The card's edit as sent, checked before anything is looked up: it names at least one field it may change, a
+    stage is one of the board's, a day is a day, and each word field is text. Each of these was answered ok with nothing
+    changed ({"stage": "zzz"}, {"next": ["a"]}); now each is refused with the field's name."""
+    if not any(k in req for k in BOARD_FIELDS):  # nothing to change at all
+        raise ValueError("fields")
+    if "stage" in req and req["stage"] not in STAGES:  # "zzz", ["preparing"], null
+        raise ValueError("stage")
+    if "date" in req and not isinstance(req["date"], str):  # a day is written YYYY-MM-DD, or empty to clear
+        raise ValueError("date")
+    if "dates" in req and (not isinstance(req["dates"], dict) or any(k not in STAGES or not isinstance(v, str) for k, v in req["dates"].items())):  # {stage: day}
+        raise ValueError("dates")
+    for k in CARD_TEXT:  # the words of the card
+        text_field(req, k)  # refused when present and not text
+    if "removed" in req and not isinstance(req["removed"], bool):  # only true takes it off
+        raise ValueError("removed")
 
 
 def board(api, req: dict) -> None:
     """Move a job on the board or change its date, next step or result. Taking it off ({"removed": true}) records the
     day, for the Removed list; undo or that list puts it back."""
+    board_checked(req)  # a request that would change nothing, or a field of the wrong kind, is refused in words
     with api.ws.lock:  # looked up and changed in one step: a job deleted for good meanwhile is refused, never half written
         jid = api.need_job(req)  # which job
         st = api.ws.job(jid)  # its status
@@ -232,16 +256,18 @@ def set_round(api, req: dict) -> dict | None:
 
 def reminder(api, req: dict) -> dict | None:
     """Add a reminder to a job, or mark one done or remove it. One undo step."""
+    if req.get("id") and not isinstance(req.get("done"), bool) and req.get("remove") is not True:  # one named, with nothing to do to it
+        raise ValueError("fields")  # refused in words, never answered ok with nothing done
     with api.ws.lock:  # looked up and changed in one step: a job deleted for good meanwhile is refused
         jid = api.need_job(req)  # which job
         st = api.ws.job(jid)  # its status
         how = "remove" if req.get("id") and req.get("remove") is True else "change" if req.get("id") else "add"  # what the undo key says
         with api.ws.change({"code": "undo_reminder", "company": st.get("company") or st.get("role"), "how": how}, api.ws.job_files(jid)):  # one undo step
             if req.get("id"):  # an existing reminder
-                tracker.set_reminder(st, str(req["id"]), done=req.get("done") if isinstance(req.get("done"), bool) else None,
+                tracker.set_reminder(st, text_field(req, "id"), done=req.get("done") if isinstance(req.get("done"), bool) else None,
                                      remove=req.get("remove") is True)  # done, not done, or removed
                 rec = None  # nothing new
             else:  # a new one
-                rec = tracker.add_reminder(st, str(req.get("at") or ""), str(req.get("text") or ""))  # checked
+                rec = tracker.add_reminder(st, text_field(req, "at"), text_field(req, "text"))  # checked: a text ["r"] was kept as "['r']"
             api.ws.save_job(st)  # saved
     return rec  # the new reminder, for the answer
