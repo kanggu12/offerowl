@@ -235,7 +235,8 @@ def parse_questions(text: str, strict: bool = False) -> list[dict]:
             bare = bare[:-1].rstrip()
         numbered = bool(NUMBERED_RE.match(bare))  # a numbered line
         body = NUMBERED_RE.sub("", bare).strip()  # the question's words
-        if len(body) < 8 and not (len(body) >= 4 and "?" in body):  # a line that only carried a limit (a short question still counts): it belongs to the question before it
+        own = (numbered or bool(lim)) and len(body) >= 2 and bool(re.search(r"[가-힣A-Za-z]", body))  # "1. 지원 동기 (500자)": a numbered line, or one with its own limit, is a question however short
+        if len(body) < 8 and not (len(body) >= 4 and "?" in body) and not own:  # a line that only carried a limit (a short question still counts): it belongs to the question before it
             if lim and last is not None and not last.get("_lim"):
                 last.update(limit=lim[0], unit=lim[1], _lim=True)
             elif SECTION_RE.search(line):  # a heading

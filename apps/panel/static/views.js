@@ -423,6 +423,7 @@ function issueWords(code) {                                                     
 async function saveQuestions(j, list, done) {                                       // the job's questions, in order (done: the words of the note, with its Undo)
   return act("/api/v1/jobs/questions", { job: j.id, seen: (j.questions || []).map((q) => q.id), questions: list.map((q) => ({ text: q.text, limit: q.limit, unit: q.unit })) }, done);   // seen: the list this page had, so another window's question is never written over
 }
+const holdsBack = (i) => !String(i).startsWith("too_short") && String(i) !== "markup";   // a problem the export refuses for (task_answers.export): a short answer or a mark goes as it is
 function answerRow(j, q) {                                                          // one question: its answer, its length, its problems, its facts
   const key = `qa-${j.id}-${q.id}`;                                                 // the answer box
   const n = UI.typed[key] !== undefined ? qCount(UI.typed[key], q.unit) : q.count;  // its length as typed
@@ -438,7 +439,7 @@ function answerRow(j, q) {                                                      
     h("div", { class: "qa-head" }, h("b", { text: q.text }), counter, limitPick,
       h("button", { class: "btn sm quiet", type: "button", onclick: () => saveQuestions(j, (j.questions || []).filter((x) => x.id !== q.id), t("Question removed.")) }, icon("close", 15), t("Remove the question"))),   // said in words; one undo step: its note's Undo brings it back with its answer
     box,
-    (q.issues || []).length ? h("ul", { class: "problist" }, q.issues.map((i) => h("li", { class: "lit bad", text: issueWords(i) }))) : null,
+    (q.issues || []).length ? h("ul", { class: "problist" }, q.issues.map((i) => h("li", { class: "lit " + (holdsBack(i) ? "bad" : "warn"), text: issueWords(i) }))) : null,   // what keeps it home in red; a short answer or a mark, a note
     (q.cited || []).length ? h("p", { class: "hint", text: t("From your facts: {names}", { names: q.cited.map((c) => c.title).filter(Boolean).join(", ") }) }) : null,
     h("div", { class: "qa-keys" },
       h("button", { class: "btn sm", disabled: !agentOn() || task("answers:" + j.id).state === "running" || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id, ids: [q.id] }) }, icon("refresh"), t("Write this one again")),
@@ -464,7 +465,7 @@ function questionsCard(j) {                                                     
     qs.length ? h("div", { class: "nextkeys" },
       h("button", { class: "btn primary", disabled: busy || !agentOn() || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id }) }, icon("edit"), qs.some((q) => q.answer) ? t("Write every answer again") : t("Write the answers")),
       qs.some((q) => q.answer) ? h("button", { class: "btn", onclick: () => navigator.clipboard.writeText(qs.filter((q) => q.answer).map((q, i) => `${i + 1}. ${q.text}\n\n${q.answer}`).join("\n\n")).then(() => toast(t("Copied."))) }, icon("copy"), t("Copy all")) : null,
-      qs.some((q) => q.answer) ? h("button", { class: "btn", disabled: qs.some((q) => (q.issues || []).length) || null, title: qs.some((q) => (q.issues || []).length) ? t("An answer still needs your fix. Its problems are under it.") : null, onclick: async () => { const r = await act("/api/v1/jobs/questions/export", { job: j.id }); if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] }), null, "done"); } }, icon("download"), t("Save to the Desktop")) : null) : null,   // refused while an answer has a problem: the key says so by waiting
+      qs.some((q) => q.answer) ? h("button", { class: "btn", disabled: qs.some((q) => (q.issues || []).some(holdsBack)) || null, title: qs.some((q) => (q.issues || []).some(holdsBack)) ? t("An answer still needs your fix. Its problems are under it.") : null, onclick: async () => { const r = await act("/api/v1/jobs/questions/export", { job: j.id }); if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] }), null, "done"); } }, icon("download"), t("Save to the Desktop")) : null) : null,   // refused while an answer has a problem: the key says so by waiting
     tk.state === "error" ? band(tk.error.code, { retry: () => act("/api/v1/jobs/questions/write", { job: j.id }) }) : null);
 }
 function jobDetail(j, phone) {                                                      // one application: its head, its tabs and the part open (on a phone, the way back to the list)
@@ -509,14 +510,13 @@ function jobDetail(j, phone) {                                                  
 }
 function fitPart(j, f) {                                                            // the posting line by line: a row each, its evidence when opened
   if (!f || f.error) return h("p", { class: "hint", text: t("Working out the fit…") });   // loading, or refused for now (asked again with the next revision)
-  if (!f.lines.length) return h("form", { class: "posting-again", onsubmit: async (e) => { e.preventDefault();   // no line found: the part with the duties pasted here, read again at once
+  if (!f.lines.length) return h("form", { class: "posting-again", novalidate: true, onsubmit: async (e) => { e.preventDefault();   // no line found: the part with the duties pasted here, read again at once
       const box = e.target.elements.posting, v = box.value.trim();
-      if (v.length < 20) { box.setCustomValidity(t("Paste the part of the posting with its duties and requirements.")); box.reportValidity(); return; }
+      if (v.length < 20) { fieldNote(box, t("Paste the part of the posting with its duties and requirements.")); return; }   // said under the box, in the panel's words
       if (await act("/api/v1/jobs/posting", { job: j.id, posting: v }, t("The posting is read again."))) forget(`fit-posting-${j.id}`); } },
     h("p", { class: "hint", text: t("Offerowl found no duty or requirement lines in this posting. Paste the part with the duties and requirements.") }),
     h("label", { class: "field" }, h("span", { text: t("The posting's duties and requirements") }),
-      h("textarea", { name: "posting", "data-key": `fit-posting-${j.id}`, rows: 5, class: "short", placeholder: t("Paste the part of the posting with its duties and requirements."),
-        oninput: (e) => e.target.setCustomValidity("") })),
+      h("textarea", { name: "posting", "data-key": `fit-posting-${j.id}`, rows: 5, class: "short", placeholder: t("Paste the part of the posting with its duties and requirements.") })),
     h("div", { class: "part-keys" }, h("button", { class: "btn primary", type: "submit", text: t("Read the posting again") }), sentLine(false)));
   const want = ["strong", "weak", "none"].includes(UI.fitFilter) ? UI.fitFilter : "all";   // the rating shown
   const lines = f.lines.map((ln, i) => ({ ln, i })).filter(({ ln }) => want === "all" || ln.rating === want);   // the lines of that rating, with their place
@@ -1012,7 +1012,7 @@ function trackBoard(jobs) {                                                     
         UI.nextEdit === j.id ? null : linkKeys(j.next),                             // its links beside the words, to open at once
         h("div", { class: "tfoot" }, (j.days || {})[st] ? h("span", { class: "when", text: t("Since {date}", { date: j.days[st] }) }) : h("span", { class: "when" }),   // the stage's day as counted; none known, no day (the day it was added is not when it got here)
           !j.next && st !== "result" && UI.nextEdit !== j.id ? h("button", { class: "btn small ghost icon add-next", type: "button", title: t("Add a next step"), "aria-label": t("Add a next step"), onclick: () => editNext(j.id) }, icon("plus")) : null,
-          st !== "result" ? h("button", { class: "btn small move", "data-to": S.stages[S.stages.indexOf(st) + 1], onclick: () => { const to = S.stages[S.stages.indexOf(st) + 1]; UI.boardFollow = { id: j.id, to }; act("/api/v1/tracker/next", { job: j.id }, t("Moved to {stage}", { stage: t(STAGE[to]) })); }, text: t("Move to {stage}", { stage: t(STAGE[S.stages[S.stages.indexOf(st) + 1]]) }) }) : null))),
+          st !== "result" ? h("button", { class: "btn small move", "data-to": S.stages[S.stages.indexOf(st) + 1], onclick: () => { const to = S.stages[S.stages.indexOf(st) + 1]; UI.boardFollow = { id: j.id, to }; act("/api/v1/tracker/next", { job: j.id }, t("Moved to {stage}", { stage: t(STAGE[to]) })).then((r) => { if (r && to === "result" && !j.result) askResult(j.id); }); }, text: t("Move to {stage}", { stage: t(STAGE[S.stages[S.stages.indexOf(st) + 1]]) }) }) : null))),   // the key ends it as a drop does: how, asked at once
       jobs.some((j) => j.stage === st) ? null : h("p", { class: "hint col-empty", text: t("Nothing here yet.") }));   // an empty stage says so
     const card = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("text/plain") && ![...e.dataTransfer.types].includes("Files");   // a card, not files
     col.addEventListener("dragover", (e) => { if (!card(e)) return; e.preventDefault(); col.classList.add("over"); });      // a card held over it
@@ -1171,10 +1171,10 @@ function roundForm(j, r) {                                                      
   const [d, tm] = String(r ? r.at : "").split("T");
   const key = `i-${j.id}-${r ? r.id : "new"}-`;                                     // kept across redraws until saved or closed (core.js DRAFT_KEYS)
   const close = () => { UI.roundEdit = null; forget(key); render(); };
-  return h("form", { class: "round-form", onsubmit: async (e) => { e.preventDefault(); const f = e.target;
+  return h("form", { class: "round-form", novalidate: true, onsubmit: async (e) => { e.preventDefault(); const f = e.target;
       const day = isoDay(f.elements.day.value), time = isoTime(f.elements.time.value);   // read the way the fields read them
-      if (!day) { f.elements.day.setCustomValidity(t("Write the day as 2026-11-09.")); f.elements.day.reportValidity(); return; }
-      if (time === null) { f.elements.time.setCustomValidity(t("Write the time as 19:00.")); f.elements.time.reportValidity(); return; }
+      if (!day) { fieldNote(f.elements.day, t("Write the day as 2026-11-09.")); return; }   // said under the field, in the panel's words
+      if (time === null) { fieldNote(f.elements.time, t("Write the time as 19:00.")); return; }
       const body = { job: j.id, kind: f.elements.kind.value, at: day + (time ? "T" + time : ""), asked: f.elements.asked.value, notes: f.elements.notes.value };
       if (r) body.id = r.id;
       if (await act("/api/v1/tracker/round", body, t("Round kept."))) close(); } },
@@ -1193,14 +1193,15 @@ function roundForm(j, r) {                                                      
 }
 function reminders(jobs, one) {                                                     // add a reminder; let the PC show them (one: the application they belong to)
   const rk = `r-${one ? one.id : "all"}-`;                                          // its fields' keys: words half typed for one application never follow to the next
-  const form = one && one.stage === "result" ? null : h("form", { onsubmit: (e) => { e.preventDefault(); const f = e.target;   // an ended application asks nothing more (tracker.due): no new reminder offered there
-    if (!f.elements.text.value.trim()) { f.elements.text.setCustomValidity(t("Write what to be reminded of.")); f.elements.text.reportValidity(); return; }   // said here, never a request refused
+  const what = h("input", { name: "text", "data-key": rk + "text", placeholder: t("Reply to the invitation") });   // what to be reminded of
+  const form = one && one.stage === "result" ? null : h("form", { novalidate: true, onsubmit: (e) => { e.preventDefault(); const f = e.target;   // an ended application asks nothing more (tracker.due): no new reminder offered there
+    if (!f.elements.text.value.trim()) { fieldNote(f.elements.text, t("Write what to be reminded of.")); return; }   // said under the field, never a request refused (the browser's bubble stayed on it and kept the form from being sent again)
     const day = isoDay(f.elements.day.value), time = isoTime(f.elements.time.value);   // read the way the fields read them
-    if (!day) { f.elements.day.setCustomValidity(t("Write the day as 2026-11-09.")); f.elements.day.reportValidity(); return; }   // a reminder needs its day
-    if (time === null) { f.elements.time.setCustomValidity(t("Write the time as 19:00.")); f.elements.time.reportValidity(); return; }
+    if (!day) { fieldNote(f.elements.day, t("Write the day as 2026-11-09.")); return; }   // a reminder needs its day
+    if (time === null) { fieldNote(f.elements.time, t("Write the time as 19:00.")); return; }
     const at = day + (time ? "T" + time : "");
     act("/api/v1/reminders", { job: one ? one.id : f.elements.job.value, at, text: f.elements.text.value }, t("Reminder kept.")).then((r) => { if (r) { forget(rk); render(); } }); } },   // saved: the whole form empties (its day and time too)
-    h("label", { class: "field" }, h("span", { text: t("What") }), h("input", { name: "text", "data-key": rk + "text", placeholder: t("Reply to the invitation") })),
+    h("label", { class: "field" }, h("span", { text: t("What") }), what, noteOf(what)),   // and under it the note its kept words still have
     one ? null : h("label", { class: "field" }, h("span", { text: t("Job") }), h("select", { name: "job", "data-key": "r-job" }, jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: jobName(j) })))),
     h("label", { class: "field" }, h("span", { text: t("Day") }), dayField({ name: "day", "data-key": rk + "day" }, S.today)),
     h("label", { class: "field" }, h("span", { text: t("Time") }), timeField({ name: "time", "data-key": rk + "time" }, "")),

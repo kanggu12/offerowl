@@ -2709,3 +2709,11 @@ svg[data-i] { overflow: visible; }                                              
 .seg.fact-tabs.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
 .seg.fact-tabs.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 #toast .toast-w { min-width: 0; overflow-wrap: anywhere; }                          /* a name with no space (a link) wraps inside the note: it fell over the view tabs */
+/* ---- 0.16.1: applications, documents, materials ---- */
+/* a field's refused words said under it in the panel's own line (core.js fieldNote), as the agent card's error is: the browser's bubble stayed on the field and kept its form from going again */
+.fnote { display: block; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--red); overflow-wrap: anywhere; }
+:is(.field, .dt-cell) :is(input, textarea)[aria-invalid="true"], :root[data-theme] :is(.field, .dt-cell) :is(input, textarea)[aria-invalid="true"] { border-color: var(--red); }   /* the field it speaks of */
+/* a row of fields lined up at their feet (the reminder; a round's kind, day and time): the note is one line, and the fields beside the one it is under take the same room at their feet */
+:is(.remind form, .round-top) .fnote { white-space: nowrap; overflow-wrap: normal; }
+:is(.remind form, .round-top):has(.fnote) > :not(:has(> .fnote)) { margin-bottom: calc(16px + var(--gap-xs)); }   /* so the boxes and the key stay on one line */
+.r-band .when.quiet { font-weight: 400; color: #6b6b6b; }                          /* an edition printed without the time at each company: its dates alone, in the band's grey, as layout.js prints them */
