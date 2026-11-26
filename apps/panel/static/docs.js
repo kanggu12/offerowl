@@ -771,13 +771,20 @@ function buildBand(ed) {                                                        
   if (bt.state !== "error" || !bt.error) return null;                               // made, never asked, or making now
   return band(bt.error.code, { retry: () => makePdfs(), detail: bt.error.detail });   // a missing English text offers the translation; anything else, to try again
 }
-function sentPanel(j, sent) {                                                       // a submitted application: the copies that went out, as they went
-  const kindOf = (f) => /^resume/.test(f) ? "Resume" : /^deck/.test(f) ? "Portfolio deck" : /^cover/.test(f) ? "Cover letter" : null;   // a copy by its document, whatever its file is called
+const SENT_DOCS = [["resume", "Resume", "No resume went out with this application."], ["cover", "Cover letter", "No cover letter went out with this application."],
+  ["deck", "Portfolio deck", "No portfolio deck went out with this application."]];   // a submission's documents in the tabs' order, and the line a tab says when its own did not go
+function sentPanel(j, sent) {                                                       // a submitted application: each document that went out, as it went
+  const files = Object.keys(sent.files || {});                                     // the copies the lock recorded
+  const copyOf = (k) => files.find((f) => f === k + ".pdf") || files.find((f) => f.startsWith(k + ".") || f.startsWith(k + "_"));   // the copy itself: its PDF, else its first other file (a Word file brought)
+  const lang = sent.lang === "en" ? t("English") : sent.lang === "ko" ? t("Korean") : String(sent.lang || "");   // the language it went in
+  const tab = SENT_DOCS.find(([k]) => k === UI.doc);                                // this tab's document
   return h("div", { class: "empty glass sent-panel" },
     h("h3", {}, icon("lock"), t("Submitted and locked")),
-    h("p", { text: t("The copies that went out on {date}, kept as they went.", { date: sent.at || "" }) }),   // the head's export key gives them: no second one here (B-18)
-    h("ul", { class: "matlist" }, Object.keys(sent.files || {}).map((f) => h("li", {}, h("span", { class: "nm", text: kindOf(f) ? t(kindOf(f)) : f }),   // the document's name, never a hash
-      sent.brought && sent.name && f === "deck.pdf" ? h("span", { class: "hint", text: sent.name }) : null))),   // a file the person brought, under its own name beside it
+    h("p", { text: t("The copies that went out, kept as they went.") }),            // the head's export key gives them all to the Desktop (B-18); each opens here
+    h("ul", { class: "matlist sent-docs" }, SENT_DOCS.filter(([k]) => copyOf(k)).map(([k, w]) => h("li", {},   // one row a document: what, in which language, on which day, and the copy itself
+      h("span", { class: "nm", text: t(w) }), h("span", { class: "sd-lang", text: lang }), h("span", { class: "sd-day", text: sent.at || "" }),
+      h("a", { class: "btn small", href: `/api/v1/jobs/${enc(j.id)}/sent/${enc(copyOf(k))}`, target: "_blank", rel: "noopener", "aria-label": t("Open {name}", { name: t(w) }) }, icon("open"), h("span", { text: t("Open") }))))),
+    tab && !copyOf(tab[0]) ? h("p", { class: "sd-none", text: t(tab[2]) }) : null,   // this tab's document did not go: said once, under the ones that did
     h("div", { class: "part-keys" }, h("button", { class: "btn", type: "button", onclick: () => openApplication(j.id, "docs") }, icon("case"), t("Open the application"))));
 }
 function docBody(m, j) {                                                            // the page area under the toolbar

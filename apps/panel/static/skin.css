@@ -2781,3 +2781,9 @@ svg[data-i] { overflow: visible; }                                              
   html:lang(en) .tfoot::after { content: ""; order: 1; flex: 0 0 100%; }
   html:lang(en) .tfoot .btn.move { order: 2; margin-top: 6px; }
 }
+/* a submitted application's card: each document that went out on a row across the card, its language, day and open key in columns */
+.sent-panel .matlist { width: 100%; justify-self: stretch; }                          /* the card's width, not the 560 px of a list beside other content */
+.matlist.sent-docs li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: var(--gap-l); align-items: center; }   /* the document, then its facts and key at the right */
+.matlist.sent-docs .nm { color: var(--ink); font-weight: 600; }                       /* what went out */
+.matlist.sent-docs .sd-lang, .matlist.sent-docs .sd-day { color: var(--ink-3); font-size: var(--fs-xs); white-space: nowrap; }   /* in which language and on which day */
+.sent-panel .sd-none { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); }    /* this tab's document did not go: one line under the ones that did */
