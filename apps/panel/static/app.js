@@ -410,7 +410,7 @@ $("blindpick").addEventListener("change", async (e) => {                        
 });
 $("folderpick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // a picked folder, every file in it
 window.addEventListener("resize", debounce(redrawAll, 200));                       // the pages are laid out for the new width
-PHONE.addEventListener?.("change", () => { $("canvas")._key = null; render(); });  // the phone layout turned on or off
+PHONE.addEventListener?.("change", () => { UI.boardLeft = null; $("canvas")._key = null; render(); });  // the phone layout turned on or off: the board starts from its open column again, not at the desktop's scroll
 const underBar = () => $("top").classList.toggle("under", window.scrollY > 4);    // the bar takes its glass once the page slides under it
 window.addEventListener("scroll", underBar, { passive: true });                    // as the page scrolls,
 window.addEventListener("resize", underBar);                                       // and when a new window size moves the page without a scroll event (WebKit, measured)

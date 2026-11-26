@@ -984,7 +984,7 @@ function progressPart(j) {                                                      
 // ---------------------------------------------------------------- every application at once: by stage, or by date
 
 function trackBoard(jobs) {                                                         // four columns of cards
-  const board = h("div", { class: "board", onscroll: (e) => { UI.boardLeft = e.target.scrollLeft; } });   // on a phone the columns slide sideways (skin.css); where the person slid it is kept
+  const board = h("div", { class: "board", onscroll: (e) => { if (PHONE.matches) UI.boardLeft = e.target.scrollLeft; } });   // on a phone the columns slide sideways (skin.css); where the person slid it is kept
   requestAnimationFrame(() => {                                                     // laid out: where the person left it, or on the first look the open application's column
     if (!board.isConnected || board.scrollWidth <= board.clientWidth + 1) return;   // no sideways room
     const f = UI.boardFollow, moved = f && board.querySelector(`.col[data-stage="${f.to}"] .tcard[data-job="${CSS.escape(f.id)}"]`);   // a note just moved on by its key

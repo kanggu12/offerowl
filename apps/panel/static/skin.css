@@ -2731,3 +2731,16 @@ svg[data-i] { overflow: visible; }                                              
 /* the kit's page that is not there (web.py missing_page): the panel's own card on the panel's desk, in the middle of the window */
 .kitgone-in { min-height: 100vh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
 .kitgone-card { width: min(440px, 100%); box-sizing: border-box; }
+/* ---- 0.16.1: sturdiness ---- */
+/* the keys that fix several lines of a run's list at once stand under the list, with the list's own spacing */
+.problist-keys { display: flex; flex-wrap: wrap; gap: var(--gap-xs); margin-top: var(--gap-s); }
+/* the Documents head keeps one height on every tab: from 1400 px the title and the keys share one row, the subtitle giving way with an ellipsis (its words are on the key's title); from 860 px up to that the keys always take the row under the title */
+@media (min-width: 1400px) {
+  .dochead .viewhead { flex-wrap: nowrap; }
+  .dochead .viewhead > .sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dochead .viewhead > .docacts { flex: none; flex-wrap: nowrap; }
+  .dochead .viewhead > .grow { flex: 1 1 0; min-width: 0; }
+}
+@media (min-width: 860px) and (max-width: 1399px) {
+  .dochead .viewhead > .docacts { flex: 1 1 100%; }
+}

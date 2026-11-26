@@ -282,9 +282,11 @@ function schedule() {                                                           
   document.documentElement.dataset.hour = hr >= 20 || hr < 6 ? "night" : "day";     // after dark the desk's lamp is on (skin.css)
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });   // shown again: the state now, then the poll goes on
+const docFailed = (prefix) => Object.keys(UI.docTries || {}).some((k) => k.startsWith(prefix));   // a document of this family was asked for and did not come (the server is down, or busy)
 function setOffline(off) {                                                          // the band that says the server is gone
   if (UI.offline === off) return;                                                   // no redraw when nothing changed
   UI.offline = off;                                                                 // the views read this flag
+  if (!off) UI.docWait = {};                                                        // the server is back: a document that failed meanwhile is asked for at once, not after its wait
   if (S) render();                                                                  // nothing to draw before the first state arrives
 }
 async function getDoc(key, path, fam) {                                             // a fetched document, cached by key; fam: the same document under its other keys (interview.js)
