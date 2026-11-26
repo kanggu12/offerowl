@@ -727,6 +727,13 @@ class TestServingLimit(unittest.TestCase):
         self.assertIn(b"Retry-After: 2", head)
         self.assertIn(b"Content-Length: %d" % len(body), head)  # the length said is the length sent
         self.assertEqual({"error": "busy"}, json.loads(body))
+        head, body = ownport.busy_answer(2, page=True).split(b"\r\n\r\n", 1)  # for a browser opening a page
+        self.assertIn(b"text/html", head)
+        self.assertIn(b"Content-Length: %d" % len(body), head)
+        self.assertTrue(body.startswith(b"<!doctype html>") and b'http-equiv="refresh"' in body)  # a page that reloads itself, not raw JSON
+        for first, want in ((b"GET / HTTP/1.1\r\nAccept: text/html,*/*\r\n\r\n", True), (b"GET /api/v1/state HTTP/1.1\r\nAccept: text/html\r\n\r\n", False),
+                            (b"GET / HTTP/1.0\r\n\r\n", False), (b"POST /x HTTP/1.1\r\nAccept: text/html\r\n\r\n", False), (b"", False)):
+            self.assertEqual(want, ownport.wants_page(first), first)  # a page for a person, JSON for the API and for a script
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "measured on Linux, whose system queue the burst waits in")
     def test_a_burst_waits_in_the_system_s_queue_instead_of_being_dropped(self):
