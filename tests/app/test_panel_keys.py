@@ -308,6 +308,26 @@ class PanelKeys(unittest.TestCase):
         p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
         p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
 
+    def test_7g_a_board_card_s_day_is_never_cut(self):
+        # a card's foot holds its day, the "+" of a next step and the move key: from 900 to 1300 px the board's columns are
+        # 145 to 245 px inside, and the day gave way to the keys ("Since 11-…") while English keys left the card
+        p = self.page
+        foot = """() => [...document.querySelectorAll('.board .tcard .tfoot')].filter((f) => f.offsetParent).map((f) => {
+            const day = f.querySelector('.when'), card = f.closest('.tcard').getBoundingClientRect();
+            return { cut: !!day.textContent && day.scrollWidth > day.clientWidth + 0.5,
+                     out: [...f.querySelectorAll('button')].some((k) => k.getBoundingClientRect().right > card.right + 0.5) }; })"""
+        try:
+            p.evaluate("UI.jobsMode = 'board'; go('jobs')")
+            for w in (900, 1000, 1100, 1300, 1440):
+                p.set_viewport_size({"width": w, "height": 900})
+                p.wait_for_timeout(400)
+                feet = p.evaluate(foot)
+                self.assertTrue(feet, w)  # the cards are on the board
+                self.assertEqual([], [f for f in feet if f["cut"] or f["out"]], w)  # every day whole, every key inside its card
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+            p.evaluate("UI.jobsMode = 'list'; render()")
+
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)
 
