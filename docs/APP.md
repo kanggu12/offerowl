@@ -323,7 +323,9 @@ every dated step.
   each when the window is small; a key per section above it; a box for the question as the interviewer asks it. The answers
   come up on a board of columns, a long script across several, with the answers in reading order beside it, and a vertical
   wheel turns the board a screen at a time; on a phone or a narrow column they run down one column and the sections become
-  one row to swipe. Both, KO and EN choose the scripts' language (Alt+1 to Alt+3 while the keyboard is in the view, where
+  one row to swipe, which stops with a section's key whole at its start. A question no script is close to shows that it
+  is so on the best card (with the kit's own `weak_hint`), its best three cards, and one row that opens the rest. Both, KO
+  and EN choose the scripts' language (Alt+1 to Alt+3 while the keyboard is in the view, where
   they take the place of the panel's own Alt+1 and on); the settings key sets the type size and
   the column width. The ranking is the kit's own (the same lines of code as its page, `tests/packaging/test_kit_engine.py`):
   keywords with Korean stemming and synonym groups, and with `OFFEROWL_SEARCH_MODEL` set a similarity switch for bge-m3

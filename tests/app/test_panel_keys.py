@@ -373,6 +373,29 @@ class PanelKeys(unittest.TestCase):
         p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
         p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
 
+    def test_7h_a_question_nothing_is_close_to_shows_its_best_three_and_a_row(self):
+        # a question no script is close to (one word of three in any script) gets the warning on its best card, its best
+        # three cards and one row that opens the rest; the board drew 24 unrelated cards over 13 screens
+        p = self.page
+        p.evaluate("go('interview'); UI.ivPart = 'search'; render()")
+        p.wait_for_selector("#canvas .kit .kit-q", timeout=60000)
+        p.wait_for_function("UI.kit && UI.kit.stamp === (ivKitData(openJob()) || {}).stamp", timeout=60000)  # the view made from the scripts as they are now
+        p.wait_for_timeout(800)
+        p.fill("#canvas .kit .kit-q", "로그 없는단어 xyzqq")  # "로그" is in many of test 7c's scripts, the rest in none
+        p.press("#canvas .kit .kit-q", "Enter")
+        p.wait_for_function("document.querySelectorAll('#canvas .kit-cards .kit-card').length > 0", timeout=20000)
+        p.wait_for_timeout(1200)  # the board's later screens placed
+        got = p.evaluate("""() => ({ cards: document.querySelectorAll('#canvas .kit-cards .kit-card').length, weak: !!document.querySelector('#canvas .kit-card.best .kit-weak'),
+            more: ((document.querySelector('#canvas .kit-rank [data-more=weak]') || {}).textContent || '').trim() })""")
+        self.assertEqual(3, got["cards"], got)
+        self.assertTrue(got["weak"], got)  # said on the best card
+        self.assertRegex(got["more"], r"^\d+ more scripts?$")  # the one row that holds the rest
+        p.click("#canvas .kit-rank [data-more=weak]")
+        p.wait_for_timeout(700)
+        self.assertGreater(p.evaluate("document.querySelectorAll('#canvas .kit-cards .kit-card').length"), 3)  # the rest on the board, as for any question
+        self.assertEqual(0, p.locator("#canvas .kit-rank [data-more=weak]").count())
+        p.evaluate("document.querySelector('#canvas .kit .kit-home').click()")  # the contents again
+
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)
 
