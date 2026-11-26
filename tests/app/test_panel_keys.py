@@ -432,6 +432,33 @@ class PanelKeys(unittest.TestCase):
         self.assertGreaterEqual(got["n"], 2)  # two of one day to order
         self.assertEqual(got["newest"], got["listed"])  # listed by when they were added, the newest first
 
+    def test_7l_the_applications_list_is_one_tab_stop(self):
+        # every row of the list took Tab, so the keyboard crossed 29 of them before the open application's tabs; now
+        # the list is one stop, as the tabs are: the arrows move along it and Enter opens a row
+        p = self.page
+        opened = p.evaluate("S.job")
+        extra = None if p.evaluate("S.jobs.length") > 1 else p.evaluate("async (text) => (await act('/api/v1/jobs', { company: 'Delta Labs', role: 'SRE', posting: text })).job", POSTING.read_text(encoding="utf-8"))   # two rows at least
+        if extra:
+            p.evaluate("(jid) => openApplication(jid, 'fit')", opened)  # the first one in view again
+        p.evaluate("UI.jobsMode = 'list'; go('jobs')")
+        p.wait_for_function("() => document.querySelectorAll('.joblist .jobrow').length > 1", timeout=10000)
+        self.assertEqual(1, p.evaluate("[...document.querySelectorAll('.joblist .jobrow')].filter((r) => r.tabIndex === 0).length"))  # one row takes Tab
+        p.focus('.joblist .jobrow[tabindex="0"]')
+        start = p.evaluate("document.activeElement.dataset.key")
+        p.keyboard.press("Home")  # the first row
+        first = p.evaluate("document.activeElement.dataset.key")
+        p.keyboard.press("ArrowDown")  # the next one
+        nxt = p.evaluate("document.activeElement.dataset.key")
+        self.assertNotEqual(first, nxt)  # the keyboard moved along the list
+        self.assertTrue(first.startswith("jl-") and nxt.startswith("jl-"), (start, first, nxt))
+        self.assertEqual(opened, p.evaluate("S.job"))  # moving opens nothing
+        p.keyboard.press("Enter")  # this one opens
+        p.wait_for_function("(k) => S.job === k.slice(3)", arg=nxt, timeout=10000)
+        p.evaluate("(jid) => openApplication(jid, 'fit')", opened)  # as the tests before had it
+        p.wait_for_function("(jid) => S.job === jid", arg=opened, timeout=10000)
+        if extra:  # the row this test added goes
+            p.evaluate("(jid) => act('/api/v1/jobs/remove', { job: jid })", extra)
+
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)
 

@@ -304,10 +304,22 @@ function viewJobs(host) {                                                       
   const newest = newestFirst(jobs);                                                 // the newest first, a day's own too
   const rows = [...jobs].sort((a, b) => (a.stage === "result") - (b.stage === "result") || (order[a.stage] ?? 3) - (order[b.stage] ?? 3)
     || newest(a, b));                                                               // the open ones on top, the newest first; the ended ones under their line
-  const list = !jobs.length || mode !== "list" || alone ? null : h("nav", { class: "joblist paper", "aria-label": t("Applications"),   // the list beside the open one
+  // the list is one Tab stop, as the application's tabs are: the open application's row (else the first) takes Tab, the
+  // arrows, Home and End move along the rows, Enter opens one (29 Tab stops stood before the open application's tabs)
+  const stop = open && rows.some((j) => j.id === open.id) ? open.id : (rows[0] || {}).id;   // the row Tab lands on
+  const rove = (e) => {                                                             // the arrows move the keyboard along the rows, opening none
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const all = [...e.currentTarget.querySelectorAll(".jobrow")], i = all.indexOf(document.activeElement);
+    if (i < 0) return;                                                              // the keyboard is not on a row
+    e.preventDefault();                                                             // the list itself does not scroll by the key
+    const to = all[e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : Math.max(0, Math.min(all.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+    all.forEach((b) => { b.tabIndex = b === to ? 0 : -1; });                        // Tab comes back to the row last moved to
+    to.focus();
+  };
+  const list = !jobs.length || mode !== "list" || alone ? null : h("nav", { class: "joblist paper", "aria-label": t("Applications"), onkeydown: rove,   // the list beside the open one
     onscroll: () => { UI.jobListTop = list.scrollTop; } },                          // where it is scrolled, kept through a redraw
     rows.map((j, i) => [j.stage === "result" && (i === 0 || rows[i - 1].stage !== "result") ? h("div", { class: "jl-sep", role: "presentation" }, h("span", { text: t("Ended") }), h("span", { class: "chip count", text: String(jobs.filter((x) => x.stage === "result").length) })) : null,
-      h("button", { class: "jobrow", "data-stage": j.stage, "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },
+      h("button", { class: "jobrow", "data-stage": j.stage, "data-key": "jl-" + j.id, tabindex: j.id === stop ? "0" : "-1", "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },   // one Tab stop; its key brings the keyboard back to it after a redraw
       mono(j.company || j.role || j.id, "", j.stage), h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
       h("span", { class: "fitcount" }, stagePill(j), j.fit && j.fit.score ? h("span", { class: "fitnum", text: t("Fit {n}", { n: j.fit.score }) }) : null))]));
   fill(host,
