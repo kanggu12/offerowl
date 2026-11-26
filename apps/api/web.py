@@ -19,13 +19,13 @@ import logging  # errors to the log
 import os  # OFFEROWL_ALLOWED_HOSTS, and an upload's own file name
 import re  # a file name's control characters
 import threading  # an upload's own file name
-import time  # the date in a backup's name
+import time  # how long a refused body is read, how old an upload's piece is
 import urllib.error  # the kit's refusals
 import urllib.parse  # paths and queries
 import urllib.request  # the kit, reached in this process
 from pathlib import Path  # the folder an upload is written to
 
-from .core.routing import JSON, FileStream, dumps  # the answers' shapes
+from .core.routing import JSON, FileStream, HeadAnswer, dumps  # the answers' shapes
 from .routes import Router  # the API's table, the gateway's
 
 MAX_JSON = 2_000_000  # bytes of a JSON request
@@ -33,6 +33,12 @@ MAX_JSON = 2_000_000  # bytes of a JSON request
 
 class BodyTooLarge(Exception):
     """A JSON body over MAX_JSON: answered 413 body_too_large."""
+
+
+def no_constant(name: str):
+    """json.loads' parse_constant: NaN, Infinity and -Infinity are no JSON, which Python reads all the same; a setting of NaN
+    was answered ok and kept nothing. Refused as a body that is no JSON."""
+    raise ValueError("json")  # 400 bad_request, what "json"
 MAX_UPLOAD = 60_000_000  # bytes of one uploaded file
 MAX_BACKUP = 4_000_000_000  # bytes of a workspace's backup, which holds every file and document: a real one passed 500 MB, which was refused; as much as a backup may unpack to (backup.MAX_UNPACKED)
 MAX_PHOTO = 10_000_000  # bytes of a resume photo: a phone's full-size picture fits
@@ -165,10 +171,12 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):  # the browser went away first
             pass
 
-    def send(self, code: int, body, ctype: str = JSON, cache: bool = False, name: str | None = None, etag: str | None = None) -> None:
+    def send(self, code: int, body, ctype: str = JSON, cache: bool = False, etag: str | None = None) -> None:
         """Send one answer. An answer with an ETag (the state) is compressed for a client that takes gzip."""
         if isinstance(body, FileStream):  # a file sent in pieces
             return self.send_stream(code, body, ctype)
+        if isinstance(body, HeadAnswer):  # a HEAD's headers, its body never made
+            return self.send_head(code, body, ctype)
         data = dumps(body)  # bytes (send_state hands them over already made, and dumps keeps bytes as they are)
         zipped = bool(etag) and len(data) >= GZIP_MIN and self.takes_gzip()  # only the state is compressed (the page polls it)
         if zipped:
@@ -185,8 +193,6 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")  # the browser keeps the type, never guesses one
         self.send_header("Referrer-Policy", "no-referrer")  # links to elsewhere carry no address of this PC
         self.send_header("Content-Security-Policy", CSP)  # nothing loads from elsewhere
-        if name:  # a file to save (the calendar file)
-            self.send_header("Content-Disposition", f"attachment; filename=\"{name}\"")  # saved, not shown
         for k, v in (getattr(body, "headers", None) or {}).items():  # a file's own headers (routes.FileAnswer): its name, and a sandbox for a web page
             self.send_header(k, v)  # a second policy adds to the first: both apply
         try:
@@ -195,6 +201,22 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(data)  # the answer itself
         except (BrokenPipeError, ConnectionResetError):  # the client hung up first (a refused request it stopped waiting on): nothing to answer
             self.close_connection = True  # this socket is done; no traceback for a normal end
+
+    def send_head(self, code: int, body: HeadAnswer, ctype: str) -> None:
+        """A read's headers for a HEAD, made without its body (core/routing.cheap_head): no length, since none is known."""
+        self.send_response(code)  # the status the read would answer
+        self.send_header("Content-Type", ctype)  # the type it would send
+        self.send_header("Cache-Control", "no-store")  # as every answer here
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", CSP)
+        for k, v in body.headers.items():  # a file's name for Save as
+            self.send_header(k, v)
+        self.close_connection = True  # no length said: the connection ends with the headers
+        try:
+            self.end_headers()  # and nothing follows
+        except (BrokenPipeError, ConnectionResetError):  # the client went first
+            pass
 
     def send_stream(self, code: int, body, ctype: str) -> None:
         """A file sent in pieces of a megabyte, then deleted when it was made for this answer (a backup)."""
@@ -298,6 +320,27 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return not opened or path.startswith(("/api/", "/kit/"))  # the page may be opened that way, nothing that does work
         return False
 
+    BODY_WAIT = 10  # seconds a request's body may pause before the request is answered 408 timeout
+
+    def body_length(self) -> int:
+        """The body's size as the client says it (Content-Length), 0 when it says none. A length that is no number ("abc"),
+        a negative one or a fraction is refused as ValueError("length"): 400 bad_request, what "length" (an upload's
+        "abc" was answered as a body that is no JSON)."""
+        raw = (self.headers.get("Content-Length") or "").strip()  # as written
+        if not raw:  # no length said: no body
+            return 0
+        if not raw.isdigit():  # "abc", "-5", "1e3", "+5": no length a body has
+            raise ValueError("length")
+        return int(raw)  # the length
+
+    def timed_out(self) -> None:
+        """A body that stopped coming part way (the client said a length, sent less and waited): 408 timeout, and the
+        connection closes, since what is left of the stream can never be read as a next request. It was a 500 with a
+        traceback in the log."""
+        self.body_read = True  # nothing more is read for this request
+        self.close_connection = True  # the rest of the stream is never read as a request
+        self.send(408, {"error": "timeout"})  # the page says the request stopped coming
+
     def read_json(self) -> dict:
         """A write's body: same origin, JSON, within the size limit."""
         origin = self.headers.get("Origin")  # browsers send it on writes
@@ -305,15 +348,13 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             raise PermissionError("origin")  # another site's page
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):  # cross-site JSON needs a CORS preflight
             raise PermissionError("type")  # a form post from elsewhere cannot set this type
-        n = int(self.headers.get("Content-Length") or 0)  # the body's size, as the client says
-        if n < 0:  # a length no body has
-            raise ValueError("length")  # answered as bad_request
+        n = self.body_length()  # the body's size, as the client says: a length that is no number is refused as "length"
         if n > MAX_JSON:  # more words than any request holds: said as such (it was a reset connection and advice to retry)
             raise BodyTooLarge()
-        self.connection.settimeout(min(10, self.timeout or 10))  # a body that stops coming frees its thread after 10 s (it held one of the 64 for 120 s)
-        raw = self.rfile.read(n)  # the request
+        self.connection.settimeout(min(self.BODY_WAIT, self.timeout or self.BODY_WAIT))  # a body that stops coming frees its thread after 10 s (it held one of the 64 for 120 s)
+        raw = self.rfile.read(n)  # the request; a body that stops coming raises TimeoutError, answered 408 (_post)
         self.body_read = True  # nothing left to read for a refusal
-        req = json.loads(raw or b"{}")  # as JSON
+        req = json.loads(raw or b"{}", parse_constant=no_constant)  # as JSON, without NaN or Infinity
         if not isinstance(req, dict):  # a list or a number is not a request
             raise ValueError("shape")  # answered as bad_request
         return req  # checked
@@ -361,12 +402,10 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return self.send(500, {"error": "unexpected"})  # a general error
         if not path.startswith("/api/") and path != "/health":  # not the API's
             return self.send(404, {"error": "not_found"})  # nothing here
-        code, body, ctype = self.router.handle("GET", path, self.query())  # the API answers
-        if path == "/api/v1/state" or path.endswith(("/interview/view", "/interview/deck")):  # the state, polled every few seconds, and a kit's scripts (megabytes): a 304 when unchanged, compressed when not
+        code, body, ctype = self.router.handle("HEAD" if self.command == "HEAD" else "GET", path, self.query())  # the API answers (a HEAD with a read's own cheap head)
+        if not isinstance(body, HeadAnswer) and (path == "/api/v1/state" or path.endswith(("/interview/view", "/interview/deck"))):  # the state, polled every few seconds, and a kit's scripts (megabytes): a 304 when unchanged, compressed when not
             return self.send_state(code, body)
-        name = "offerowl-reminders.ics" if ctype.startswith("text/calendar") else None  # the calendar is a file to save
-        name = f"offerowl-backup-{time.strftime('%Y-%m-%d')}.zip" if ctype == "application/zip" else name  # and so is a backup
-        return self.send(code, body, ctype, name=name)  # sent
+        return self.send(code, body, ctype)  # sent: a file to save names itself (the calendar file, a backup: their routes' own headers)
 
     # ------------------------------------------------------------------ POST
 
@@ -400,6 +439,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return self.refuse(403, {"error": str(exc)})  # names the check that refused
         except BodyTooLarge:  # over MAX_JSON: read and dropped up to a limit, so the answer arrives before the socket closes
             return self.refuse(413, {"error": "body_too_large"}, drain=MAX_JSON * 4)
+        except TimeoutError:  # a body, or a file, that stopped coming part way: told, never a 500
+            return self.timed_out()
         except (ValueError, RecursionError) as exc:  # not JSON, not an object, a bad length header, or JSON nested a hundred thousand deep
             what = str(exc) if str(exc) in ("length", "shape") else "json"  # which check refused it: a bad length, a body that is no object, or one that is no JSON
             return self.refuse(400, {"error": "bad_request", "what": what})  # nothing was done, and the page can say why
@@ -459,14 +500,16 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         body = None
         if method == "POST":  # the practice's writes: JSON or a recording
             try:
-                n = int(self.headers.get("Content-Length") or 0)  # as the client says
+                n = self.body_length()  # as the client says: never negative (rfile.read(-1) would wait for the end of the stream)
             except ValueError:  # not a number
-                return self.refuse(400, {"error": "bad_length"})
-            if n < 0:  # rfile.read(-1) would wait for the end of the stream
-                return self.refuse(400, {"error": "bad_length"})
+                return self.refuse(400, {"error": "bad_request", "what": "length"})
             if n > KIT_BODY_MAX:  # over the kit's own cap on a recording
                 return self.refuse(413, {"error": "too_large"})
-            body = self.rfile.read(n) if n else b""
+            self.connection.settimeout(min(self.BODY_WAIT, self.timeout or self.BODY_WAIT))  # a recording that stops coming frees its thread after 10 s, not 120
+            try:
+                body = self.rfile.read(n) if n else b""  # the practice's body
+            except TimeoutError:  # it stopped coming part way: told, as every other write is
+                return self.timed_out()
             self.body_read = True
         url = base + sub + (f"?{parts.query}" if parts.query else "")
         headers = {"Origin": base.rstrip("/")}  # the kit's own origin: its writes check it
@@ -506,8 +549,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         n = self.file_length(cap)  # every check, before a byte is read
         if n is None:  # refused, and answered
             return None
-        self.connection.settimeout(min(10, self.timeout or 10))  # a file that stops coming frees its thread after 10 s without a byte
-        data = self.rfile.read(n)  # the file
+        self.connection.settimeout(min(self.BODY_WAIT, self.timeout or self.BODY_WAIT))  # a file that stops coming frees its thread after 10 s without a byte
+        data = self.rfile.read(n)  # the file; one that stops coming raises TimeoutError, answered 408 (_post)
         self.body_read = True  # nothing left to read for a refusal
         return data
 
@@ -525,13 +568,19 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
                     old.unlink()
         f = folder / f".upload-{os.getpid()}-{threading.get_ident()}.part"  # this request's own
         left = n  # bytes still to come
-        with f.open("wb") as out:  # written as it arrives
-            while left:
-                piece = self.rfile.read(min(left, 1 << 20))  # a megabyte at a time
-                if not piece:  # the client stopped sending: what came is what is read
-                    break
-                out.write(piece)
-                left -= len(piece)
+        self.connection.settimeout(min(self.BODY_WAIT, self.timeout or self.BODY_WAIT))  # a backup that stops coming for 10 s is answered 408, its piece gone
+        try:
+            with f.open("wb") as out:  # written as it arrives
+                while left:
+                    piece = self.rfile.read(min(left, 1 << 20))  # a megabyte at a time
+                    if not piece:  # the client stopped sending: what came is what is read
+                        break
+                    out.write(piece)
+                    left -= len(piece)
+        except BaseException:  # it stopped coming (TimeoutError, answered 408), or the disk refused: no piece is left behind
+            with contextlib.suppress(OSError):
+                f.unlink(missing_ok=True)
+            raise
         self.body_read = True  # nothing left to read for a refusal
         return f
 
@@ -546,7 +595,11 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if (self.headers.get("Content-Type") or "") != "application/octet-stream" or not self.headers.get("X-File-Name"):
             self.refuse(403, {"error": "type"})  # a plain form post stops here
             return None  # the caller stops
-        n = int(self.headers.get("Content-Length") or 0)  # the file's size, as the client says
+        try:
+            n = self.body_length()  # the file's size, as the client says
+        except ValueError:  # "abc": no length a file has (it was answered as a body that is no JSON)
+            self.refuse(400, {"error": "bad_request", "what": "length"})
+            return None  # the caller stops
         if n <= 0:  # an empty file has nothing to read
             self.send(400, {"error": "empty"})  # the page says the file is empty
             return None  # the caller stops

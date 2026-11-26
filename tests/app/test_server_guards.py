@@ -312,5 +312,105 @@ class Slow(unittest.TestCase):
         self.assertIn(b" 413 ", got.split(b"\r\n")[0], got[:100])  # told, not cut off
 
 
+class Bodies(unittest.TestCase):
+    """A body that stops coming, a length that is no number and JSON's own non-numbers, each answered with its code and never
+    a 500."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-bodies-"))  # the data folder
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        p = mock.patch.dict(os.environ, {"OFFEROWL_PANEL_BACKEND": "none", "OFFEROWL_DESKTOP": str(self.tmp / "Desktop")})  # nothing real
+        p.start()
+        self.addCleanup(p.stop)
+        from apps.panel import server  # the panel's server
+        self.srv = server.serve(0, data=self.tmp / "data")  # a free port
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        self.port = self.srv.server_address[1]
+
+    def send(self, head: str, body: bytes = b"", wait: float = 20) -> tuple[bytes, bytes, float]:
+        """A request written by hand: (status line, the answer's body, the seconds it took)."""
+        t0 = time.monotonic()
+        with socket.create_connection(("127.0.0.1", self.port), timeout=wait) as s:
+            s.sendall(head.replace("\n", "\r\n").encode() + b"\r\n" + body)  # the head, its blank line, and what of the body is sent
+            got = b""
+            while True:  # the whole answer, until the server closes
+                piece = s.recv(65536)
+                if not piece:
+                    break
+                got += piece
+        head_part, _, rest = got.partition(b"\r\n\r\n")
+        return head_part.split(b"\r\n")[0], rest, time.monotonic() - t0
+
+    def write_head(self, path: str, length: str, ctype: str = "application/json", extra: str = "") -> str:
+        return (f"POST {path} HTTP/1.1\nHost: 127.0.0.1:{self.port}\nContent-Type: {ctype}\n{extra}"
+                f"Content-Length: {length}\nConnection: close\n")
+
+    def test_a_body_that_stops_coming_is_answered_408(self):
+        with mock.patch.object(self.srv.RequestHandlerClass, "BODY_WAIT", 1):  # a second instead of ten, for the test
+            status, body, took = self.send(self.write_head("/api/v1/settings", "100"), b'{"a":1}')  # 7 of the 100 bytes it said
+        self.assertIn(b" 408 ", status, body)  # it was a 500 after ten seconds, with a traceback in the log
+        self.assertEqual({"error": "timeout"}, json.loads(body))
+        self.assertLess(took, 8)  # after the body's own wait
+
+    def test_a_file_that_stops_coming_is_answered_408_and_leaves_no_piece(self):
+        with mock.patch.object(self.srv.RequestHandlerClass, "BODY_WAIT", 1):
+            status, body, _ = self.send(self.write_head("/api/v1/workspace/restore", "5000000", "application/octet-stream", "X-File-Name: backup.zip\n"), b"PK" + b"\0" * 1000)
+        self.assertIn(b" 408 ", status, body)  # a backup that stopped part way
+        self.assertEqual({"error": "timeout"}, json.loads(body))
+        self.assertEqual([], [p.name for p in (self.tmp / "data").iterdir() if p.name.endswith(".part")])  # its piece went with it
+
+    def test_a_length_that_is_no_number_is_refused_as_the_length(self):
+        for path, ctype, extra in (("/api/v1/settings", "application/json", ""),
+                                   ("/api/v1/materials", "application/octet-stream", "X-File-Name: notes.md\n")):  # a write, and an upload (it said "json")
+            status, body, _ = self.send(self.write_head(path, "abc", ctype, extra))
+            self.assertIn(b" 400 ", status, path)
+            self.assertEqual({"error": "bad_request", "what": "length"}, json.loads(body), path)
+
+    def test_json_s_non_numbers_are_refused(self):
+        for raw in (b'{"deck_max_mb": NaN}', b'{"deck_max_mb": Infinity}', b'{"deck_max_mb": -Infinity}'):  # Python reads them; JSON has none
+            status, body, _ = self.send(self.write_head("/api/v1/settings", str(len(raw))), raw)
+            self.assertIn(b" 400 ", status, raw)
+            self.assertEqual({"error": "bad_request", "what": "json"}, json.loads(body), raw)
+        self.assertNotIn("deck_max_mb", read_json(self.tmp / "data" / "settings.json", {}))  # nothing was kept
+
+
+class DamagedSettings(Base):
+    """A settings.json that does not read as settings: the panel starts on it, and the first change of a setting keeps it
+    beside as settings.json.bad before the write replaces it."""
+
+    def started_on(self, raw: bytes):
+        """An API started on a data folder whose settings.json holds these bytes."""
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-settings-"))  # the data folder
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "settings.json").write_bytes(raw)  # as a crash or a hand edit left it
+        for p in (mock.patch.object(appmod, "START", {}), mock.patch.dict(os.environ, {"OFFEROWL_PANEL_BACKEND": "none"})):  # nothing real
+            p.start()
+            self.addCleanup(p.stop)
+        api = appmod.Api(tmp)  # [1, 2] stopped it here with a TypeError, at every start
+        self.addCleanup(self.settle)  # its first look ends before the folder goes
+        return api
+
+    def test_a_damaged_settings_file_is_kept_beside_before_a_change_replaces_it(self):
+        for raw in (b'{"lang": "ko", "form": ', b"[1, 2]", b'"text"', b"null", b"\xff\xfe broken"):
+            with self.subTest(raw=raw):
+                api = self.started_on(raw)
+                self.assertEqual("auto", api.settings()["lang"])  # no choices read: the defaults
+                self.assertIsInstance(api.state(), dict)  # the panel draws
+                api.set_settings({"lang": "en"})  # the first change
+                self.assertEqual(raw, api.settings_file.with_name("settings.json.bad").read_bytes())  # the damaged file kept (it was replaced)
+                self.assertEqual("en", api.settings()["lang"])  # the change kept
+                api.set_settings({"theme": "dark"})  # a later change has nothing damaged to keep
+                self.assertEqual(raw, api.settings_file.with_name("settings.json.bad").read_bytes())
+                self.assertFalse(api.settings_file.with_name("settings.json.bad-2").exists())
+
+    def test_settings_that_read_are_never_copied(self):
+        api = self.started_on(json.dumps({"lang": "ko"}).encode())
+        api.set_settings({"theme": "dark"})
+        self.assertEqual(("ko", "dark"), (api.settings()["lang"], api.settings()["theme"]))  # both kept
+        self.assertEqual(["settings.json"], sorted(p.name for p in api.data.iterdir() if p.name.startswith("settings")))  # no copy beside it
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -240,6 +240,13 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 - A refusal answers status 400. A read or a JSON write says `{"error": "bad_request", "what": "<check>"}`, and `what`
   names the rule: `posting`, `job`, `sentence`, `locked`, `unsupported:<n>`, `not_built`, `bad_link` and the rest below.
   A file upload says `{"error": "<check>"}` in the same words (for example `empty`, `photo`, `not_scenes`, `material_kind`).
+- A field of text that is sent as anything but a string (a number, a list, an object) is refused with the field's name in
+  `what`, never made into words and kept. A write that names nothing its route changes is refused with `fields` (`settings`
+  for the settings), a stage the board has not with `stage`, and NaN or Infinity, which are no JSON, with `json`.
+- A body that stops coming part way answers 408 `{"error": "timeout"}` once it has paused for 10 seconds, and a
+  `Content-Length` that is not a number 400 with `what` `length`.
+- A HEAD answers a read's headers. A read that makes a file or takes long (the backup, the calendar file, the Library and the
+  Trash, Insights, a job's interview parts) answers them without making anything, and with no length.
 - A request the safety rules turn away answers 403 `{"error": "<rule>"}` (`host`, `cross_site`, `origin`, `type`,
   `length`), and a file over its cap 413 `{"error": "too_large"}` ([Safety](#safety)).
 - An unknown path answers 404 `{"error": "not_found"}`. An unknown job is told apart by where it is asked: a JSON route
@@ -254,16 +261,19 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 - The server listens on 127.0.0.1 only, and holds its port alone (`src/ownport.py`): on Windows, Python's HTTP server would
   let a second server bind a port one is already listening on, and the two would share its requests.
 - Each server (the panel, the API alone, each kit's view) serves at most 64 requests at once (`OFFEROWL_MAX_REQUESTS`, 4 to
-  1024); a connection that finds none free for a second is answered 503 `busy` with `Retry-After: 2` at once, without a
-  thread of its own (`src/ownport.py`). The page sends that request again after the seconds asked, twice at most: it
-  never reached the API, so nothing of it was done.
-- A JSON body is at most 2 MB (else 403 `length`); a file upload is at most 60 MB, a photo 10 MB and a backup 500 MB (else
-  413 `too_large`), each refused before its body is read. A job's material has a cap of its own ([Writes](#writes-post)).
+  1024). A connection that finds none free waits for one up to a second, in a short thread of its own beside the accept
+  loop, and is then answered 503 `busy` with `Retry-After: 2`, each waiting connection in its own second; at most four times
+  the slots wait at once, and one past them is answered at once (`src/ownport.py`). The page sends that request again after
+  the seconds asked, twice at most: it never reached the API, so nothing of it was done. A person opening the panel then
+  gets a page of the panel's own look, in the browser's language, that loads again after those seconds.
+- A JSON body is at most 2 MB (else 413 `body_too_large`); a file upload is at most 60 MB, a photo 10 MB and a backup 4 GB
+  (else 413 `too_large`), each refused before its body is read. A job's material has a cap of its own ([Writes](#writes-post)).
 - It answers only when the `Host` header names this PC and its port, which stops DNS rebinding.
 - A read that another site's page sets off (an image, a fetch or a frame: the browser's `Sec-Fetch-Site` says `cross-site`
   or `same-site`, or the page's `Origin` is not the panel's) is refused for the API and the kits, whose answers do work
   even when that page cannot read them (a backup zipped, a kit server started). The panel itself may be opened from a link.
-- A socket read or write waits at most 120 seconds, so a client that names a length and stops sending lets its thread go.
+- A socket read or write waits at most 120 seconds, and a request's body at most 10 seconds between its pieces (else 408
+  `timeout`), so a client that names a length and stops sending lets its thread go.
 - A write needs a JSON body (`Content-Type: application/json`). From a browser it also needs an `Origin` of the page
   itself, so a form or another site's page cannot write.
 - A file upload needs `Content-Type: application/octet-stream` and an `X-File-Name` header. A browser must ask first
@@ -342,7 +352,7 @@ What keeps the panel whole when much is asked at once, when it is stopped, and w
 | `/api/v1/jobs/<job>/talk/slides/<n>.png` | The picture of the talk's n-th slide (1 for the first), by its place only; 404 when there is none |
 | `/api/v1/jobs/<job>/talk` | The presentation interview: the brief as kept (`jobs/<job>/interview/talk.json`), whether the talk is made, and when it is, its slides, its scripted seconds against the brief's minutes, and the checks' counts (layout defects, slides whose words do not fit their time, texts the checks dropped) |
 | `/api/v1/jobs/<job>/depth?lang=ko` | The edition's last depth review (`apps/api/services/documents/depth.py`, [The depth review](WRITING.md#the-depth-review)), or `{none: true}` before the first: `{rid, at, lang, agent, backend, calls, notes, counts, now, went_out, deck_at, stale, projects, units}` (`notes` says why units went unread: `limit`, `stopped`, `unanswered:N`; `projects` lists the items an unpaired page's answer may name), the units thin first, each (`item:<project>` or `slide:<page>`) with its title, place, words, `changed` (its words moved on since the review), `verdict` (`thin`, `adequate`, `strong`, or null when the agent did not rate it), `stated` (the words of each core part), `missing`, `gate` and `findings`: `{id, code, missing, way, rewrite: {replaces, text, ev, names} or question, state, by, quote, lost, verdict, gate}`. `counts` holds the verdicts (`thin`, `adequate`, `strong`, `unrated`, `gates`); `now` is `{open, gates}`, counted as findings are used, answered or left. What the person did lives apart in `jobs/<job>/depth.<lang>.acts.json` and is laid over the review here |
-| `/api/v1/workspace/backup` | The whole workspace as one zip file to save |
+| `/api/v1/workspace/backup` | The whole workspace as one zip file to save, named `offerowl_backup_YYYYMMDD.zip` |
 | `/api/v1/jobs/<job>/deck/<lang>?theme=` | The deck as it will print, for the canvas's frame: `{html, slides}`, or `{missing}` when it cannot be drawn yet. The page holds its pictures and runs no script. Nothing stays in the engine's folder |
 | `/api/v1/jobs/<job>/figures/<lang>/<name>.png?theme=` | A picture the printed resume carries, drawn for the canvas from the edition's profile: `timeline`, `stack` (the hierarchy figure) or `logo_<id>`; the canvas's resume model names each address. 404 when this resume has none |
 | `/api/v1/jobs/<job>/files/<lang>/<name>` | A typeset edition's file: `resume.pdf`, `resume.txt` (its plain text), `deck.pdf`, `cover.pdf`, `preview/r-1.png` (resume), `preview/d-1.png` (deck), `preview/c-1.png` (cover letter), `preview/changes.png` (the bands the last build changed since the edition's baseline, before \| now: [The pages that went out](DOCUMENTS.md#the-pages-that-went-out)). The earlier `/doc/<job>/<lang>/<name>` still answers for the PDFs and the pictures |
@@ -356,7 +366,7 @@ What keeps the panel whole when much is asked at once, when it is stopped, and w
 | `/api/v1/materials/<id>` | A file brought in for the profile, byte for byte under its own name |
 | `/api/v1/jobs/<id>/posting`, `/sent/<name>`, `/kit/<name>`, `/kit/out/<name>` | A job's posting as read, a copy that went out (only one its lock recorded), a note of its interview kit, the deck and plan the kit's maker wrote |
 | `/api/v1/reminders/due` | The reminders that are due and not done (the desktop app can ask this to show them) |
-| `/api/v1/reminders.ics` | Every open reminder as an iCalendar file |
+| `/api/v1/reminders.ics?job=&lang=` | Every open reminder and every round from today on as an iCalendar file, its lines folded at 75 octets (RFC 5545): one application's with `job`, named `offerowl_<job>_calendar_YYYYMMDD.ics`, else every application's, `offerowl_calendar_YYYYMMDD.ics` |
 | `/api/v1/history` | `{steps: [{n, t, label, id}]}`: the undo steps, newest first; `id` names a step for `history/undo` |
 | `/api/v1/style` | `{style, own, pack}`: the writing rules in use (`default` is Offerowl's own), whether they are the person's, and the pack as written, its `claims` included |
 | `/api/v1/removed` | The Trash (apps/api/services/library/removed.py): `{rows, asides}`. `rows` is everything removed, newest first: `{id, kind, name, at, size, note, owner, restore, delete}`, with `kind` `source`, `photo`, `job`, `edition` or `material`, `at` the day it went (empty for one removed by an older Offerowl), and the routes that put it back and delete it for good. `asides` are the folders a restore kept beside the workspace, to delete only |
@@ -410,7 +420,7 @@ sizes, times, tokens and error codes, never text. `calls`, `median` (seconds, p5
 | `/api/v1/materials/read` | `{ids: [...]}` | Reads the files (task `ingest`). A profile file is read as it is; any other file goes to the agent |
 | `/api/v1/materials/remove` | `{id}` | Takes a file and its facts out, with the day (undoable; the Trash puts both back later, or deletes them for good). Refused with `material` when the file is not listed |
 | `/api/v1/example` | `{lang}` | Adds the fictional example person, in English when `lang` is `en`, else in Korean, and reads it: Make's "Try an example", which then keeps its facts. Answers `{material}` |
-| `/api/v1/facts/decide` | `{cid, action: keep\|drop\|edit\|reset, fields}` | One fact kept, dropped, edited or put back |
+| `/api/v1/facts/decide` | `{cid, action: keep\|drop\|edit\|reset, fields}` | One fact kept, dropped, edited or put back. An edit's `fields` is an object of its words (`kind`, `org`, `period`, `title`, `statement`, each a string); anything else is refused with `fields` |
 | `/api/v1/facts/keep-all` | `{}` or `{material}` | Keeps every fact still to confirm, or only those of one file with `material`. Answers `{kept}` |
 | `/api/v1/facts/add` | `{kind, org, period, title, statement, project}` | A fact typed by the person. With `project` (a project's id) a fact of kind `project` becomes one more line of that project's evidence instead of a project of its own |
 | `/api/v1/details` | `{fields: {name, email, ...}}` | The person's own fields (`name`, `name_en`, `email`, `phone`, `tagline`, `headline`, `intro`), each a string. Typing in one field is one undo step per pause. Another field, or a value that is not text, is refused with `fields` and nothing is kept |

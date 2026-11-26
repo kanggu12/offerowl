@@ -19,6 +19,7 @@ import threading  # one writer of a job's questions at a time
 import time  # when an answer was written
 from pathlib import Path  # paths
 
+from ...core.routing import text_field  # a request's text, or refused
 from ...core.workspace import read_json, write_json  # the questions file
 
 UNITS = ("chars", "words")  # a limit in characters (Korean forms count them with spaces) or in words
@@ -272,7 +273,9 @@ def clean_questions(rows, old: list[dict]) -> list[dict]:
     for r in rows[:MAX_QUESTIONS]:  # in the page's order, bounded
         if not isinstance(r, dict):  # a broken row
             continue
-        text = re.sub(r"\s+", " ", str(r.get("text") or "")).strip()[:600]  # the question as one line
+        if not isinstance(r.get("text") or "", str):  # a question of 5 or ["x"] was kept as the words "5"
+            raise ValueError("questions")
+        text = re.sub(r"\s+", " ", r.get("text") or "").strip()[:600]  # the question as one line
         if not text:  # an empty row
             continue
         unit = r.get("unit") if r.get("unit") in UNITS else "chars"  # characters unless words
@@ -331,7 +334,7 @@ def paste_questions(api, req: dict) -> tuple[int, int]:
     """The questions of a form pasted as the form shows them, read with their limits and added after the ones kept.
     Returns how many were added and how many of them had no limit written (given the usual one)."""
     jid = api.need_job(req)  # which job
-    found = parse_questions(str(req.get("text") or "")[:20000])  # each question with its limit
+    found = parse_questions(text_field(req, "text")[:20000])  # each question with its limit: a pasted list that is no text is refused
     if not found:  # nothing that reads as a question
         raise ValueError("no_questions")
     f = api.ws.job_dir(jid) / "questions.json"  # where they are kept
@@ -370,7 +373,7 @@ def edit_answer(api, req: dict) -> None:
     jid = api.need_job(req)  # which job
     f = api.ws.job_dir(jid) / "questions.json"  # where they are kept
     qs = read_json(f, {}).get("questions") or []  # as kept
-    qid, text = str(req.get("id") or ""), req.get("answer")  # which and what
+    qid, text = text_field(req, "id"), req.get("answer")  # which and what
     if not isinstance(text, str) or len(text) > MAX_LIMIT * 2 or not any(q.get("id") == qid for q in qs):  # a stale page or an odd value
         raise ValueError("question")  # refused
     style = draft.style_pack(api.tasks.style_spec())  # the person's rules

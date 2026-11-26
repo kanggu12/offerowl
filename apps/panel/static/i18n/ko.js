@@ -1000,4 +1000,6 @@ CATALOGS.ko = {
   "That request could not be read. Open the page again and try once more.": "요청을 읽지 못했습니다. 페이지를 다시 열어 한 번 더 해 보세요.", "The interview kit did not answer.": "면접 자료가 응답하지 않습니다.",
   "The slides use the resume's sentences.": "슬라이드에는 이력서 문장이 들어갑니다.",
   "Replace the rules {name}?": "{name} 규칙을 바꿀까요?", "The rules kept under that name are replaced by this file. Undo brings them back.": "그 이름으로 저장된 규칙이 이 파일로 바뀝니다. 되돌리기로 돌아옵니다.", "Replace": "바꾸기",
+  // 0.16.2: sturdiness and the server
+  "The request stopped coming part way, so nothing was done. Try again.": "요청이 중간에 끊겨 아무것도 하지 않았습니다. 다시 해 보세요.",
 };

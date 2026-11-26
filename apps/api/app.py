@@ -10,13 +10,15 @@ Every change goes through Workspace.change(), so one undo takes it back and the 
 from __future__ import annotations
 
 import contextlib  # a job read that a deletion may overtake
+import json  # settings.json read as it is, a damaged one included
 import logging  # the panel's log
 import os  # environment
 import sys  # paths
 import threading  # the agent card's first look
 from pathlib import Path  # paths
 
-from .core.workspace import STAGES, Workspace, read_json, today, write_json  # files, undo, the board's columns, the day
+from .core.routing import text_field  # a request's text, or refused
+from .core.workspace import STAGES, Workspace, today, write_json  # files, undo, the board's columns, the day
 from .services import applications, documents, library, profile  # the services the state is made of
 from .services.agent import BACKENDS, AgentCard, finished_runs  # the agent card, and the finished runs the page lists
 from .services.documents import DECK_STYLES, FORMS, THEMES  # the choices a document offers
@@ -31,6 +33,8 @@ GENERAL = "-general"  # the folder of the edition with no job; a company name ne
 # Tasks.backend later writes these names for src/llm.py. It keeps a local model from being replaced by an agent found on the PC.
 START = {"backend": os.environ.get("OFFEROWL_LLM", "").strip(), "llm_url": os.environ.get("OFFEROWL_LLM_URL", "").strip(),
          "llm_model": os.environ.get("OFFEROWL_LLM_MODEL", "").strip()}
+SETTING_KEYS = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "export_extras", "export_pptx",
+                "desk_portfolio", "photo", "corners", "deck_max_mb")  # what POST /api/v1/settings changes: a request names one at least
 
 
 def data_dir() -> Path:
@@ -79,16 +83,51 @@ class Api:
         threading.Thread(target=self.card.refresh, kwargs={"force": True}, daemon=True, name="agent").start()  # first look
         threading.Thread(target=self.tasks.letter_pages_all, daemon=True, name="letters").start()  # the pages of letters brought in before the build drew them
 
+    def saved_settings(self) -> dict:
+        """settings.json as an object: {} when it is missing, does not parse, or holds anything but an object. A list or a word
+        there stopped the panel at every start (TypeError in settings()); the file itself is left as it is until a change of
+        the settings, which keeps it beside as settings.json.bad first (keep_bad_settings)."""
+        try:
+            s = json.loads(self.settings_file.read_text(encoding="utf-8"))  # the saved choices
+        except (OSError, ValueError, RecursionError):  # missing, unreadable, not JSON, not UTF-8
+            return {}
+        return s if isinstance(s, dict) else {}  # [1, 2], "text", null: no choices
+
+    def keep_bad_settings(self) -> None:
+        """Before a write replaces settings.json: a file there that does not read as settings is copied beside it as
+        settings.json.bad (or .bad-2 and on, when an earlier damaged one holds that name), and the log says so. The write put
+        the defaults over every other choice the person had, and the damaged file was gone with them."""
+        f = self.settings_file  # the settings
+        try:
+            raw = f.read_bytes()  # as it is on disk
+        except OSError:  # not there, or not readable at all: nothing to keep
+            return
+        try:
+            if isinstance(json.loads(raw.decode("utf-8")), dict):  # settings, as written: nothing to keep aside
+                return
+        except (ValueError, RecursionError):  # not JSON, not UTF-8, nested past reading
+            pass
+        if not raw.strip():  # an empty file holds nothing to keep
+            return
+        bad, n = f.with_name(f.name + ".bad"), 2  # beside it
+        while bad.exists() and bad.read_bytes() != raw:  # an earlier damaged file of other bytes keeps its name
+            bad, n = f.with_name(f"{f.name}.bad-{n}"), n + 1
+        if not bad.exists():  # the same bytes kept already: once is enough
+            bad.write_bytes(raw)  # a copy: settings.json stays until the write replaces it whole
+        log.warning("settings.json did not read as settings; kept as %s", bad.name)  # where to look for the choices it held
+
     def settings(self) -> dict:
         """The app's settings: language, theme, backend and the local server's address."""
-        s = read_json(self.settings_file, {})  # saved choices
+        s = self.saved_settings()  # saved choices
         return {"lang": "auto", "theme": "auto", "backend": os.environ.get("OFFEROWL_PANEL_BACKEND", "auto"),  # tests preset the backend
                 "llm_url": "", "llm_model": "", **s, **self.start}  # defaults under the saved choices, what was named at the start over both
 
     def _set_settings_locked(self, req: dict) -> bool:
         """set_settings' reading, checking and writing of settings.json, under its lock. True when the portfolio kept on the
         Desktop was just turned on, or its size changed while it is on."""
-        s = read_json(self.settings_file, {})  # saved choices
+        if not any(k in req for k in SETTING_KEYS):  # a request that names no setting changed nothing and was answered ok
+            raise ValueError("settings")
+        s = self.saved_settings()  # saved choices
         # each setting's type: a value of the wrong type is refused with the setting's name; a string the page no longer
         # offers (a stale page's form) is left as before, ignored, so the rest of that request still applies
         text = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model")  # strings
@@ -151,6 +190,7 @@ class Api:
                 s[k] = req[k].strip()[:300]  # trimmed and bounded
                 self.start.pop(k, None)  # the menu wins from here on
                 self.card.look_again()  # whether the new address answers is said now, not at the next minute's look
+        self.keep_bad_settings()  # a damaged file is kept beside before the write replaces it
         write_json(self.settings_file, s)  # saved
         return turned_on
 
@@ -179,7 +219,7 @@ class Api:
     def need_job(self, req: dict) -> str:
         """The job a request names, checked. A job or an edition in the Trash is refused like one that is not there: nothing
         is made, changed or started for it until it is put back (the Library's Trash), so no task writes into a folder on its way out."""
-        jid = str(req.get("job") or "")  # which job
+        jid = text_field(req, "job")  # which job: an id, never a number or a list made into one
         if jid == GENERAL:  # the edition with no job: a folder with no card on the board
             return jid
         jid = self.ws.resolve_job(jid)  # an id from before a rename (an old address) finds the job

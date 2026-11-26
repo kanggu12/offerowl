@@ -7,25 +7,32 @@ import hashlib  # the rows' stamp
 import json  # the rows' text, for the stamp
 import time  # when the first run began
 
+from ...core.routing import text_field  # a request's text, or refused
 from ...core.workspace import write_json  # files
 from .facts import DETAIL_KEYS, FACT_FILES, pick, text_of  # the fields "Your details" holds, the files a fact change touches, a field in one language, plain text
+
+TEXT_FIELDS = ("kind", "org", "period", "title", "statement")  # a fact's words, as the form shows them: text only
 
 
 def fact(api, req: dict) -> None:
     """Keep, drop, edit or put back one fact."""
-    cid, act = str(req.get("cid") or ""), req.get("action")  # which and what
+    cid, act = text_field(req, "cid"), req.get("action")  # which and what
     known = {c["cid"]: c for c in api.facts.candidates()}  # every fact
     if cid not in known or act not in ("keep", "drop", "edit", "reset"):  # only a listed fact and a known action
         raise ValueError("fact")  # a stale page or a made-up request
     label = {"code": f"undo_{act}", "title": (known[cid].get("title") or known[cid].get("statement") or "")[:60]}  # the undo button's words
+    fields = req.get("fields")  # an edit's words, read once
     if act == "edit":  # the fact as it would read after the edit: a title or a statement must stay
-        fields = req.get("fields") or {}
-        after = {**known[cid], **(api.facts.edits().get(cid) or {}), **(fields if isinstance(fields, dict) else {})}
+        if not isinstance(fields, dict) or not fields:  # a number, true, a list, a string or nothing where the fields go (a 500 on .items())
+            raise ValueError("fields")  # refused with its reason, nothing changed
+        if any(k in TEXT_FIELDS and not isinstance(v, str) for k, v in fields.items()):  # a title of 5 was kept as the words "5"
+            raise ValueError("fields")
+        after = {**known[cid], **(api.facts.edits().get(cid) or {}), **fields}  # as it would read
         if not str(after.get("title") or "").strip() and not str(after.get("statement") or "").strip():
             raise ValueError("fact_empty")  # a blank fact is never saved
     with api.ws.change(label, FACT_FILES):  # one undo step
         if act == "edit":  # their own wording of the fact
-            api.facts.set_edit(cid, req.get("fields") or {})  # their version
+            api.facts.set_edit(cid, fields)  # their version, the fields checked above
             api.facts.set_status(cid, "accepted")  # an edited fact is kept
         else:  # keep, drop or put back
             api.facts.set_status(cid, {"keep": "accepted", "drop": "rejected", "reset": None}[act])  # None: to confirm again
@@ -48,9 +55,11 @@ def keep_all(api, material: str | None = None) -> int:
 
 def add_fact(api, req: dict) -> str:
     """A fact typed by the person."""
-    if not str(req.get("statement") or "").strip() and not str(req.get("title") or "").strip():  # a fact needs some words
+    for k in TEXT_FIELDS + ("project",):  # its words: text, or refused with the field's name (a title ["x"] was kept as "['x']")
+        text_field(req, k)
+    if not text_field(req, "statement").strip() and not text_field(req, "title").strip():  # a fact needs some words
         raise ValueError("fact_empty")  # nothing to keep (its own word: "empty" is a posting's page with no text)
-    with api.ws.change({"code": "undo_typed", "title": str(req.get("title") or "")[:60]}, FACT_FILES):  # one undo step
+    with api.ws.change({"code": "undo_typed", "title": text_field(req, "title")[:60]}, FACT_FILES):  # one undo step
         cid = api.facts.add_typed(req)  # listed and kept
         api.facts.rebuild()  # the profile follows
     return cid  # its id; the new state lists it
@@ -58,8 +67,8 @@ def add_fact(api, req: dict) -> str:
 
 def details(api, req: dict) -> None:
     """The person's own fields (autosaved while typing: one undo step per field and pause)."""
-    raw = req.get("fields") or {}
-    if not isinstance(raw, dict):  # a string, a number or a list where the fields go
+    raw = req.get("fields")  # the fields typed
+    if not isinstance(raw, dict) or not raw:  # a string, a number, a list or nothing where the fields go: {"name": ...} beside them was answered ok with nothing kept
         raise ValueError("fields")
     if any(k not in DETAIL_KEYS or not isinstance(v, str) for k, v in raw.items()):  # a field the card has not, or a value that is no text (an email of 123):
         raise ValueError("fields")  # refused with its reason, never answered ok with nothing kept
