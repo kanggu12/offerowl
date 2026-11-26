@@ -33,6 +33,15 @@ class DeckTest(unittest.TestCase):
         self.assertGreaterEqual(len(rows), 10)  # the example posting has more than ten lines
         self.assertIn("대본 없음", self.html)  # a line no script answers says so
 
+    def test_the_cue_page_names_a_script_in_the_pages_language_first(self):
+        """A Korean cue page puts the Korean title first and the English one under it; an English page the other way round."""
+        from interview import cue  # the cue cards
+        for lang in ("ko", "en"):
+            page = cue.page(self.job, lang=lang)  # the page
+            card = re.search(r'<h2><span class="id">[^<]*</span><span>([^<]*)<span class=ko>([^<]*)</span>', page)  # its first card's two titles
+            self.assertIsNotNone(card, lang)
+            self.assertEqual(bool(re.search("[가-힣]", card.group(1))), lang == "ko", lang)  # Hangul first on the Korean page only
+
     def test_each_script_once_in_the_interview_s_order(self):
         """A script prints once, in the order an interview runs, and lists the other questions it answers."""
         ids = [i for i, _ in self.scenes()]  # in deck order

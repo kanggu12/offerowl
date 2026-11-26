@@ -717,7 +717,7 @@ function interviewPart(j) {                                                     
       // the rest of the column's questions, here: the key opened the search with an empty box, which lists no questions
       c.questions.length > 6 ? moreRow((UI.mapAll || {})[j.id + "|" + c.kind] ? t("Show fewer") : t("{n} more", { n: c.questions.length - 5 }),
         { run: () => { UI.mapAll = { ...(UI.mapAll || {}), [j.id + "|" + c.kind]: !(UI.mapAll || {})[j.id + "|" + c.kind] }; render(); } }) : null))),
-    b.scripts.length ? scriptsPart(b.scripts) :
+    b.scripts.length ? scriptsPart(b.scripts, j) :
       h("div", { class: "empty glass" }, h("h3", { text: t("No scripts yet") }), h("p", { text: S.agent.state === "ready" ? t("Write scripts to let the agent answer the likeliest questions first.") : t("Scripts are written by the agent. Turn it on to draft them.") }),
         S.agent.state === "ready" ? null : h("div", { class: "part-keys" }, h("button", { class: "btn", type: "button", onclick: () => openAgentMenu() }, icon("agent"), t("Turn on the agent")))),   // the one fix, beside its words
     materialsPart(j));                                                              // the person's own files, under what the kit made
@@ -848,23 +848,22 @@ async function saveMaterial(jid, m) {                                           
 }
 const PLAIN_TITLE = /^(질문|문항|question|q)$/i;                                    // a Korean title that names no question ("### D1. 질문 / Tell me about yourself."), as kit.js reads it
 const koTitle = (x) => (PLAIN_TITLE.test(String(x || "").trim()) ? "" : x);         // said only when it says something
-function scriptsPart(list) {                                                        // the scripts: every title on the left, the one open read on the right
+function scriptsPart(list, j) {                                                     // the scripts: every title on the left, the one open read on the right, drawn as the search view's card
   const at = Math.min(Math.max(0, UI.scriptOpenJob === S.job ? UI.scriptOpen || 0 : 0), list.length - 1);   // the open one, within range: this application's own (another's place never carries over)
   const s = list[at];                                                               // its scenes
+  const ko = LANG === "ko";                                                         // a Korean panel names the Korean title first, as the search view does
+  const first = (x) => (ko ? x.title_ko || x.title_en : x.title_en || x.title_ko), second = (x) => (ko ? x.title_en : koTitle(x.title_ko) ? x.title_ko : "");   // the title, and the other language's under it
+  const k = j ? ivKitView(j) : null;                                                // the search view's own cards, once the scripts are read
+  const card = k ? k.view.card(s.id) : null;                                        // this script as the board draws it
   return h("section", { class: "scripts", "aria-label": t("Script cards") },
     h("h2", { class: "scripts-h", text: t("Script cards") }),
     h("nav", { class: "scriptlist paper", "aria-label": t("Script cards") }, list.map((x, i) => h("button", { class: "scriptrow", "aria-current": i === at ? "true" : "false",
       onclick: () => { UI.scriptOpen = i; UI.scriptOpenJob = S.job; render(); } },
-      h("b", { text: x.title_en || x.title_ko }), x.title_en && koTitle(x.title_ko) ? h("span", { class: "ro", text: x.title_ko }) : null,
+      h("span", { class: "sid", text: x.id }), h("b", { text: first(x) }), second(x) && second(x) !== first(x) ? h("span", { class: "ro", text: second(x) }) : null,   // its number, the title, the other language's
       x.draft ? h("span", { class: "chip ai", text: t("Draft by the agent") }) : null))),
-    h("article", { class: "script paper", "aria-label": s.title_en || s.title_ko },
-      h("div", {}, h("div", { class: "t-en", text: s.title_en || s.title_ko }), s.title_en && koTitle(s.title_ko) ? h("div", { class: "t-ko", text: s.title_ko }) : null,
-        s.draft ? h("span", { class: "chip ai", text: t("Draft by the agent") }) : null),
-      s.key ? h("p", { class: "key" }, h("b", { text: t("Key") + " " }), speech(s.key)) : null,
-      s.turns.map((tn) => h("div", { class: "turn " + tn.who }, h("span", { class: "who", text: tn.who === "me" ? t("You") : t("Interviewer") }),
-        h("span", { class: "en" }, speech(tn.en)))),
-      s.turns.some((tn) => tn.ko) ? h("div", { class: "notes", "aria-label": t("Translation") },   // the translation after the dialogue, as a note: the spoken lines come first
-        s.turns.filter((tn) => tn.ko).map((tn) => h("p", { class: tn.who }, h("b", { text: (tn.who === "me" ? t("You") : t("Interviewer")) + " " }), tn.ko.replace(/\*\*|==/g, "")))) : null));
+    card ? h("article", { class: "script paper", "aria-label": first(s) }, card) : h("article", { class: "script paper", "aria-label": first(s) },   // the cards are not read yet: the title and the key meanwhile
+      h("div", { class: "t-en", text: first(s) }), s.key ? h("p", { class: "key" }, h("b", { text: t("Key") + " " }), speech(s.key)) : null,
+      h("p", { class: "hint", role: "status", text: t("Reading the interview kit…") })));
 }
 // ---------------------------------------------------------------- the presentation interview (src/interview/talk.py): its brief, then its deck and script
 

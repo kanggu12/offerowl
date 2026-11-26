@@ -2745,3 +2745,6 @@ svg[data-i] { overflow: visible; }                                              
   .ivtop .part-keys .carry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }   /* which application, then its key: one row, even halves */
   .ivtop .part-keys .carry .combo, .ivtop .part-keys .carry .btn { width: 100%; }
 }
+.scriptrow .sid { font: 600 11px/1.4 var(--mono, monospace); color: var(--ink-3); }   /* the script's number over its title, as the search view's rows carry it */
+.script:has(> .kit-one) { padding: 0; gap: 0; }                                       /* the search view's own card is the whole script: no second box around it */
+.script > .kit-one .kit-card { border: 0; background: none; }
