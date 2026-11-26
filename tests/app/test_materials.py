@@ -555,6 +555,11 @@ class Markdown(unittest.TestCase):
         blocks = M.md_blocks("Title\n=====\n\nPart\n---\n\n```\nleft open\n")  # the other heading form, and a fence never closed
         self.assertEqual([{"t": "h", "n": 1, "text": "Title"}, {"t": "h", "n": 2, "text": "Part"}, {"t": "code", "text": "left open"}], blocks)
 
+    def test_a_list_item_s_wrapped_lines_stay_in_it(self):
+        # a list item's second line, indented under it as the note wrapped it, stood out of the list as a paragraph
+        blocks = M.md_blocks("- 감마랩스는 결제를 만든다. 정산은\n  매일 밤에 돈다.\n- 다음 항목\nlazy line\n\n문단")
+        self.assertEqual([("li", "감마랩스는 결제를 만든다. 정산은 매일 밤에 돈다."), ("li", "다음 항목 lazy line"), ("p", "문단")], [(b["t"], b["text"]) for b in blocks])
+
 
 if __name__ == "__main__":  # run as a script
     unittest.main(verbosity=2)  # each test's name as it runs

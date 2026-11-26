@@ -2795,3 +2795,6 @@ svg[data-i] { overflow: visible; }                                              
 }
 /* an HTML material's frame: as tall as its page (views.js matFrame), between a floor and the old 70vh ceiling, scrolling inside past it; the sheet stays white, the file's own look */
 .mat-frame { height: 160px; min-height: 80px; max-height: 70vh; }                    /* 160 px until its page is measured */
+/* a Markdown material's lists: its items one line apart as a paragraph's lines are (they were 30 px apart against 22), the list set off by the note's own gap before and after it; its marks in the text's ink, a bullet as full as a letter */
+.mat-doc .mli + .mli { margin-top: calc(-1 * var(--gap-s)); }                        /* the note's gap between blocks taken back between two items of one list */
+.mat-doc .mk { color: inherit; font-weight: 600; }                                    /* the text's own ink (it was the faint grey of a hint) */
