@@ -471,6 +471,8 @@ CATALOGS.ko = {
   "Your own portfolio, page for page as you made it. Make the PDFs to see it here.": "내가 만든 포트폴리오를 쪽마다 그대로 씁니다. PDF를 만들면 여기에 보입니다.", "Shorter": "더 짧게", "Plainer": "더 쉽게", "Result first": "성과를 앞에", "Read the questions": "문항 읽기", "Read from a screenshot or a file": "캡처나 파일에서 읽기", "Reading the questions...": "문항을 읽는 중...", "Paste the questions first.": "문항을 먼저 붙여 넣으세요.",
   "Too short for a posting: paste its whole text, or a link to it.": "공고로 읽기에 너무 짧습니다. 공고 전문이나 그 링크를 넣어 주세요.",
   "{n} question added.": "문항 {n}개를 넣었습니다.", "{n} questions added.": "문항 {n}개를 넣었습니다.",
+  "This question is there already.": "이미 있는 문항입니다.", "These questions are there already.": "이미 있는 문항입니다.",
+  "{n} was there already.": "{n}개는 이미 있습니다.", "{n} were there already.": "{n}개는 이미 있습니다.",
   "{n} had no limit: set to the usual one, change it beside the count.": "{n}개는 글자 수 한도가 없어 기본값으로 두었습니다. 글자 수 옆에서 바꿉니다.",
   "{n} had no limit: set to the usual one, change it beside each count.": "{n}개는 글자 수 한도가 없어 기본값으로 두었습니다. 글자 수 옆에서 바꿉니다.",
   "No question was found in it. Paste the form's questions as they appear.": "문항을 찾지 못했습니다. 지원서 화면의 문항을 그대로 붙여 넣으세요.",

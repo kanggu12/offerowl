@@ -451,12 +451,19 @@ function answerRow(j, q) {                                                      
       sent ? null : h("button", { class: "btn sm", disabled: !agentOn() || task("answers:" + j.id).state === "running" || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id, ids: [q.id] }) }, icon("refresh"), t("Write this one again")),
       q.answer ? h("button", { class: "btn sm", onclick: () => navigator.clipboard.writeText(q.answer).then(() => toast(t("Copied."), null, "done")) }, icon("copy"), t("Copy")) : null));
 }
+function questionsSaid(r) {                                                         // what a paste or a file of a form's questions brought, in its own tone (questions all there said "0 questions added." as a success)
+  if (!r.added) { toast(tn(r.there || 0, "This question is there already.", "These questions are there already."), null, "info"); return; }   // nothing new: a state, not a success
+  const words = [tn(r.added, "{n} question added.", "{n} questions added."),        // what came in
+    r.there ? tn(r.there, "{n} was there already.", "{n} were there already.") : "",   // and what the job held already
+    r.assumed ? tn(r.assumed, "{n} had no limit: set to the usual one, change it beside the count.", "{n} had no limit: set to the usual one, change it beside each count.") : ""];
+  toast(words.filter(Boolean).join(" "), r.step ? { words: t("Undo"), run: () => undoOnly(r.step) } : null, "done");   // one undo step, as every write's note offers it
+}
 function questionsCard(j) {                                                         // the questions a form asks, with their limits, answered from the facts
   const qs = j.questions || [], tk = task("answers:" + j.id), busy = tk.state === "running";   // the questions, their task
   const add = h("form", { class: "qa-add", onsubmit: async (e) => { e.preventDefault();       // the form's questions, pasted as it shows them
     const text = String(UI.typed["qa-new"] || "").trim(); if (!text) { toast(t("Paste the questions first.")); return; }
     const r = await act("/api/v1/jobs/questions/paste", { job: j.id, text });          // read with their limits by the server
-    if (r) { forget("qa-"); toast(tn(r.added, "{n} question added.", "{n} questions added.") + (r.assumed ? " " + tn(r.assumed, "{n} had no limit: set to the usual one, change it beside the count.", "{n} had no limit: set to the usual one, change it beside each count.") : ""), null, "done"); } } },   // a limit the form did not show is said
+    if (r) { forget("qa-"); questionsSaid(r); } } },                               // what came in, what was there already, a limit the form did not show
     h("label", { class: "field wide" }, h("span", { text: t("The form's questions, as it shows them") }),
       h("textarea", { "data-key": "qa-new", rows: 3, placeholder: t("1. Why this company? (700 characters)"), oninput: (e) => { UI.typed["qa-new"] = e.target.value; },
         ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); questionsFromFile(j.id, f); } } })),   // a screenshot dropped on the box, and only here: the page's own drop would start a run with it

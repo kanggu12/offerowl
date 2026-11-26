@@ -171,8 +171,8 @@ def post_questions(a, req, path):
 def post_paste(a, req, path):
     """POST /api/v1/jobs/questions/paste: a form's questions pasted as it shows them, read with their limits."""
     answers_open(a, req.get("job"))  # never once submitted
-    added, assumed = answers.paste_questions(a, req)  # how many came in, how many without a written limit
-    return {"added": added, "assumed": assumed}
+    added, assumed, there = answers.paste_questions(a, req)  # how many came in, how many without a written limit, how many were there already
+    return {"added": added, "assumed": assumed, "there": there}
 
 
 def post_write(a, req, path):
@@ -199,7 +199,9 @@ def post_answers_export(a, req, path):
 def upload_questions(a, q, name, data):
     """POST /api/v1/jobs/questions/file?job=: a picture or a file of an application form, its questions read (OCR for a picture) and added."""
     answers_open(a, q.get("job"))  # never once submitted
-    return {"added": answers.questions_from_file(a, str(q.get("job") or ""), name, data)}  # read and added; the page draws them
+    jid = a.need_job({"job": str(q.get("job") or "")})  # which job
+    added, assumed, there = answers.paste_questions(a, {"job": jid, "text": answers.form_text(a, jid, name, data)})  # read and added; the page draws them
+    return {"added": added, "assumed": assumed, "there": there}  # counted as a paste is
 
 
 def upload_material(a, q, name, data):

@@ -957,7 +957,14 @@ class Questions(unittest.TestCase):
         self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기를 쓰세요.", "limit": 160}]})
         got = self.c.post("/api/v1/jobs/questions/paste", {"job": self.jid, "text": "1. 지원 동기를 쓰세요. (160자)\n2. 입사 후 하고 싶은 일을 기술해 주세요. (600자 이내)"})
         self.assertEqual(1, got["added"])  # the one already kept is not added twice
+        self.assertEqual(1, got["there"])  # and said to be there, for the page's words
         self.assertEqual([("지원 동기를 쓰세요.", 160, "q1"), ("입사 후 하고 싶은 일을 기술해 주세요.", 600, "q2")], [(q["text"], q["limit"], q["id"]) for q in self.questions()])
+        again = self.c.post("/api/v1/jobs/questions/paste", {"job": self.jid, "text": "1. 지원 동기를 쓰세요. (160자)\n2. 입사 후 하고 싶은 일을 기술해 주세요. (600자 이내)\n3. 지원 동기를 쓰세요. (160자)"})
+        self.assertEqual((0, 2), (again["added"], again["there"]))  # all there already: nothing came in, two questions were held (one pasted twice counts once)
+        self.assertEqual(2, len(self.questions()))
+        twice = self.c.post("/api/v1/jobs/questions/paste", {"job": self.jid, "text": "1. 본인의 강점을 쓰세요. (300자)\n2. 본인의 강점을 쓰세요. (300자)"})
+        self.assertEqual((1, 0), (twice["added"], twice["there"]))  # a new question pasted twice comes in once
+        self.assertEqual(3, len(self.questions()))
         with self.assertRaises(Exception):  # nothing that reads as a question
             self.c.post("/api/v1/jobs/questions/paste", {"job": self.jid, "text": "안녕하세요"})
 
