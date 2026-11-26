@@ -382,6 +382,41 @@ class PanelKeys(unittest.TestCase):
             p.evaluate("([jid, role]) => act('/api/v1/tracker/edit', { job: jid, role })", [jid, role])
             p.evaluate("UI.doc = 'resume'; go('jobs')")
 
+    def test_7j_a_round_changed_in_another_window_is_never_written_over(self):
+        # two windows edit one round's notes: the first saves, the second (its form opened before that save, a poll since
+        # drawing the first one's notes under the words it then types) saved over them and said "Round kept.". Now the
+        # second is refused in words and its form is drawn again from the round as it is
+        p = self.page
+        jid = p.evaluate("S.job")
+        p.evaluate("(jid) => act('/api/v1/tracker/round', { job: jid, kind: 'first', at: '2026-11-20' })", jid)
+        rid = p.evaluate("(jid) => S.jobs.find((j) => j.id === jid).rounds.slice(-1)[0].id", jid)
+        notes = f'[data-key="i-{jid}-{rid}-notes"]'
+        second = p.context.new_page()
+        try:
+            second.goto(self.base.rstrip("/") + "/?lang=en")
+            second.wait_for_function("typeof S !== 'undefined' && S && S.jobs !== undefined", timeout=30000)
+            for w in (p, second):  # both windows open the round's form
+                w.evaluate("(jid) => { go('jobs'); openApplication(jid, 'progress'); }", jid)
+                w.wait_for_selector(".round .round-h button.btn", timeout=10000)
+                w.click(".round .round-h button.btn")
+                w.wait_for_selector(notes, timeout=5000)
+            p.fill(notes, "words of the first window")
+            p.click(".round-form button[type=submit]")
+            p.wait_for_function("(jid) => !UI.roundEdit", arg=jid, timeout=10000)  # kept, the form closed
+            second.evaluate("refresh()")  # the second window's poll: its form now shows the first window's notes
+            second.wait_for_timeout(600)
+            second.fill(notes, "words of the second window")
+            second.click(".round-form button[type=submit]")
+            second.wait_for_timeout(1200)
+            self.assertIn("This round was changed in another window", second.evaluate("document.getElementById('toast').textContent"))
+            self.assertEqual("words of the first window", second.evaluate(f"document.querySelector('{notes}').value"))  # drawn again from the round as it is
+            kept = p.evaluate("async ([jid, rid]) => (await (await fetch('/api/v1/state')).json()).jobs.find((j) => j.id === jid).rounds.find((r) => r.id === rid).notes", [jid, rid])
+            self.assertEqual("words of the first window", kept)  # nothing written over them
+        finally:
+            second.close()
+            p.evaluate("([jid, rid]) => act('/api/v1/tracker/round', { job: jid, id: rid, remove: true })", [jid, rid])
+            p.evaluate("UI.roundEdit = null; forget('i-'); go('jobs')")
+
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)
 

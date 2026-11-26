@@ -201,6 +201,7 @@ def set_round(api, req: dict) -> dict | None:
     with api.ws.lock:  # looked up and changed in one step: a job deleted for good meanwhile is refused
         jid = api.need_job(req)  # which job
         st = api.ws.job(jid)  # its status
+        tracker.check_round_start(st, req)  # a form that started from a round another window has changed since: refused before any step
         with api.ws.change({"code": "undo_round", "company": st.get("company") or st.get("role")}, api.ws.job_files(jid)):  # one undo step
             rec = tracker.set_round(st, req)  # checked (a round never moves the card: a recruiter's call is a round too)
             api.ws.save_job(st)  # saved

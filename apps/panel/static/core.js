@@ -412,6 +412,7 @@ function errorText(e) {                                                         
     changed: t("The PDFs changed after they were checked. Make the PDFs again."), copy_unreadable: t("The copy on the Desktop did not read back, so it was taken away. Try again."),
     material_changed: t("This file changed after you added it, so no copy was made."), material: t("That file is no longer in the list. Open the job again."),
     next_changed: t("The next step was changed in another window, so your words were not saved. Its words are shown."),
+    round_changed: t("This round was changed in another window, so your changes were not saved. It is shown as it is now."),   // the round's form drawn again from it
     removed: t("That was put back or deleted already. The list shows how things are now."), busy: t("Wait until the work in progress ends, then try again."),
     delete_failed: t("Some of its files could not be deleted: another program may have them open. Close it and try again."),
     blind_table: t("That file is not a mask table."), blind_unread: t("The blind edition's text could not be read, so nothing was exported. Make the PDFs again."),

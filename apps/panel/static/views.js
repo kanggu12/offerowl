@@ -1135,6 +1135,7 @@ function daysTable(jobs) {
 const ROUND_KIND = { call: "Recruiter call", first: "First interview", second: "Second interview", third: "Third interview", final: "Final interview",
   coding: "Coding test", assignment: "Assignment", culture: "Culture fit", other: "Other round" };
 const ROUND_NEXT = { call: "first", first: "second", second: "third", third: "final" };   // the round that usually follows
+const roundWas = (r) => ({ kind: r.kind || "", at: r.at || "", asked: r.asked || "", notes: r.notes || "" });   // a round as its form opens on it: sent back with the change, so another window's change since is never written over
 const weekdayOf = (day) => {                                                        // 2026-11-12 as 목 or Thu
   const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(day || "")); if (!m) return "";
   const d = new Date(+m[1], +m[2] - 1, +m[3]).getDay();
@@ -1153,7 +1154,7 @@ function roundsPart(j) {                                                        
 function roundRow(r, j) {                                                           // one round, read
   return h("li", { class: "round" },
     h("div", { class: "round-h" }, h("b", { text: t(ROUND_KIND[r.kind] || "Other round") }), h("span", { class: "when", text: whenWords(r.at) }), h("span", { class: "grow" }),
-      h("button", { class: "btn small quiet", type: "button", onclick: () => { UI.roundEdit = { job: j.id, id: r.id }; render(); } }, icon("edit"), t("Edit"))),
+      h("button", { class: "btn small quiet", type: "button", onclick: () => { UI.roundEdit = { job: j.id, id: r.id, was: roundWas(r) }; render(); } }, icon("edit"), t("Edit"))),   // the form, with the round as it opened on it
     roundAsked(r, j),
     r.notes ? h("p", { class: "round-notes" }, linked(r.notes)) : null);
 }
@@ -1194,8 +1195,17 @@ function roundForm(j, r) {                                                      
       if (!day) { fieldNote(f.elements.day, t("Write the day as 2026-11-09.")); return; }   // said under the field, in the panel's words
       if (time === null) { fieldNote(f.elements.time, t("Write the time as 19:00.")); return; }
       const body = { job: j.id, kind: f.elements.kind.value, at: day + (time ? "T" + time : ""), asked: f.elements.asked.value, notes: f.elements.notes.value };
-      if (r) body.id = r.id;
-      if (await act("/api/v1/tracker/round", body, t("Round kept."))) close(); } },
+      if (r) { body.id = r.id; body.was = (UI.roundEdit && UI.roundEdit.id === r.id && UI.roundEdit.was) || roundWas(r); }   // the round as this form opened on it, not as the last poll redrew it
+      try {
+        const out = await api("/api/v1/tracker/round", body);
+        toast(t("Round kept."), out && out.step ? { words: t("Undo"), run: () => undoOnly(out.step) } : null, "done"); schedule(); close();   // kept, as act() says it, with its Undo
+      } catch (err) {
+        if (!(err.info && err.info.what === "round_changed")) { actFailed("/api/v1/tracker/round", err); return; }   // anything else is said as any failed write is
+        toast(errorText(err), null, "bad");                                         // another window changed the round meanwhile: said, never silent
+        await refresh();                                                            // the round as it is now
+        const now = ((S.jobs.find((x) => x.id === j.id) || {}).rounds || []).find((x) => x.id === r.id);
+        forget(key); UI.roundEdit = now ? { job: j.id, id: r.id, was: roundWas(now) } : null; render();   // its form drawn again from it: the change can be made again over the other window's
+      } } },
     h("div", { class: "round-top" },
       h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": key + "kind" },
         Object.keys(ROUND_KIND).map((k) => h("option", { value: k, selected: k === kind || null, text: t(ROUND_KIND[k]) })))),

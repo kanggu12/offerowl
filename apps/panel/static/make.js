@@ -311,7 +311,7 @@ function todayBand(j, where) {                                                  
   const r = roundToday(j); if (!r) return null;
   const st = dayState(r), links = linksIn(r.notes).length ? r.notes : j.next;      // the call's address: in the round's notes, else in the next step
   const toScripts = () => { UI.jobTab = "interview"; UI.ivPart = "search"; render(); };   // the scripts' search, where a question heard is typed
-  const toWrite = () => { UI.jobTab = "progress"; UI.roundEdit = { job: j.id, id: r.id }; render(); };   // the round's form, its questions box
+  const toWrite = () => { UI.jobTab = "progress"; UI.roundEdit = { job: j.id, id: r.id, was: roundWas(r) }; render(); };   // the round's form, its questions box, with the round as it opened on it
   return h("div", { class: "today-band " + st.state, role: "status", "aria-label": t("Today's interview") },
     h("span", { class: "lit " + (st.state === "on" ? "ok" : st.state === "ahead" ? "warn" : "off"), "aria-hidden": "true" }),
     h("b", { text: t("Today {time}, {round}", { time: String(r.at).slice(11, 16), round: t(ROUND_KIND[r.kind] || "Other round") }) }),
