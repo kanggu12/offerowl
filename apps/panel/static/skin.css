@@ -2800,3 +2800,5 @@ svg[data-i] { overflow: visible; }                                              
 .mat-doc .mk { color: inherit; font-weight: 600; }                                    /* the text's own ink (it was the faint grey of a hint) */
 /* a round's notes: under the name the form gives them, in the type of the questions' name above them */
 .round-said { display: grid; gap: 2px; } .round-said .k { font-size: 12px; color: var(--ink-3); }   /* "How it went", then the notes */
+/* an ended card's head: its result goes under the name, at the same right edge, when the two do not fit one line; the name was broken mid-word beside it at 900 to 1100 px */
+.tcard .tc-top { flex-wrap: wrap; row-gap: 2px; }                                     /* the name whole on its line */
