@@ -431,7 +431,7 @@ class DamagedSettings(Base):
         for raw in (b'{"lang": "ko", "form": ', b"[1, 2]", b'"text"', b"null", b"\xff\xfe broken"):
             with self.subTest(raw=raw):
                 api = self.started_on(raw)
-                self.assertEqual("auto", api.settings()["lang"])  # no choices read: the defaults
+                self.assertNotIn("lang", api.settings())  # no choices read: none kept (each browser keeps its own language then)
                 self.assertIsInstance(api.state(), dict)  # the panel draws
                 api.set_settings({"lang": "en"})  # the first change
                 self.assertEqual(raw, api.settings_file.with_name("settings.json.bad").read_bytes())  # the damaged file kept (it was replaced)

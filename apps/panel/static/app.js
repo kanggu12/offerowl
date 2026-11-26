@@ -87,14 +87,27 @@ function viewCount(k) {                                                         
   if (k === "jobs" && due) return [due, t("{n} due", { n: due }), "pc"];
   return null;                                                                      // nothing to count
 }
-function pickTheme(c) {                                                             // the theme, as the menu and the setup guide pick it
-  try { if (c === "auto") localStorage.removeItem("offerowl-theme"); else localStorage.setItem("offerowl-theme", c); } catch (_) { /* blocked */ }
-  applyTheme(c); redrawAll();
+// The theme and the language are the person's settings, kept by the server (settings.theme, settings.lang) as every other
+// setting is: a pick in the menu, the setup guide or the inspector is sent there, and every browser and tab follows it.
+// This browser keeps a copy only to paint the next page in it before the state comes (theme.js, i18n.js). Until a choice is
+// made somewhere, the server holds none and each browser keeps its own
+function keepTheme(c) {                                                             // the theme on this page, and its copy for the next first paint
+  try { if (c === "auto") localStorage.removeItem("offerowl-theme"); else localStorage.setItem("offerowl-theme", c); } catch (_) { /* blocked: this page only */ }
+  applyTheme(c);
 }
-function pickLanguage(k) { setLang(k); act("/api/v1/settings", { lang: LANG }); redrawAll(); }   // the language, kept in this browser and told to the server
+function pickTheme(c) { keepTheme(c); act("/api/v1/settings", { theme: c }); redrawAll(); }   // the theme, as the menu, the setup guide and the inspector pick it
+function pickLanguage(k) { setLang(k); act("/api/v1/settings", { lang: k }); redrawAll(); }   // the language: the choice itself, so Auto stays Auto in the other browsers
+let lookHeld = null;                                                                // the theme and language the server held at the last state drawn ("" where none)
+function followLook() {                                                             // a choice made in another browser or tab is taken here
+  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}`;            // as the server holds them now
+  if (held === lookHeld) return;                                                    // nothing new there: an answer older than this page's own pick, still on its way, never undoes it
+  lookHeld = held;
+  if (["auto", "light", "dark"].includes(s.theme) && s.theme !== (document.documentElement.dataset.themeChoice || "auto")) keepTheme(s.theme);   // the panes redraw: their keys hold the look
+  if (["auto", "ko", "en"].includes(s.lang) && !LANG_ASKED && s.lang !== langPicked()) setLang(s.lang);   // an address's ?lang= wins for its page (i18n.js)
+}
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files
   const s = S.settings || {}, found = (S.agent && S.agent.found) || [];             // the settings and the CLIs this PC has
-  const options = [["auto", "Find it automatically"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "No agent"]];  // the backends
+  const options = AGENT_CHOICES;                                                    // the backends (core.js), as the guide lists them
   const themeNow = document.documentElement.dataset.themeChoice || "auto";          // the theme's choice
   const langNow = langPicked();                                                     // the language's choice
   const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
@@ -304,6 +317,7 @@ function render() {                                                             
 }
 function renderNow() {                                                              // one draw of the page
   if (!S) return;                                                                   // nothing yet
+  followLook();                                                                     // the theme and the language as the server holds them, before anything is drawn
   document.title = "Offerowl";                                                      // the tab's name
   if (S.open === 2 && !UI.opened) { UI.opened = true; UI.view = "profile"; }       // the fact review screen (src/ui) opens on the profile
   if (UI.view === "interview" || UI.view === "tracker") go(UI.view);                // a view remembered from before: now a part of the applications
@@ -329,6 +343,7 @@ function renderNow() {                                                          
 
 document.addEventListener("keydown", (e) => {                                       // keys that work everywhere
   if (UI.confirm != null) return;                                                   // the panel's question is answered first (core.js askFirst holds its keys)
+  if (e.key === "Tab" && UI.setup != null) { trapTab(e, document.querySelector("#setup .setup")); if (e.defaultPrevented) return; }   // the guide: Tab and Shift+Tab go round in it, never out to the page behind
   if (e.key === "Tab" && UI.menu) { trapTab(e, document.getElementById("menu")); if (e.defaultPrevented) return; }   // the settings: the page behind is dimmed
   if (e.key === "Tab" && UI.agentPop) { trapTab(e, document.querySelector(".barpop .pop")); if (e.defaultPrevented) return; }   // the agent's panel too
   const field = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;  // typing in a field

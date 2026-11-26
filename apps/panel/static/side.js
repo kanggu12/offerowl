@@ -209,7 +209,7 @@ function inspTheme() {                                                          
       h("i", { style: a ? `background:linear-gradient(90deg, ${c} 0 72%, ${a} 72% 100%)` : `background:${c}`, "aria-hidden": "true" }), t(w)))),   // an accent of its own hue shows at the chip's end
     null),   // the swatches show it
     h("div", { class: "ins-sec" }, h("h3", { text: t("This app") }), h("div", { class: "seg" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([k, w]) =>
-      h("button", { "aria-pressed": (document.documentElement.dataset.themeChoice || "auto") === k ? "true" : "false", onclick: () => { localStore("offerowl-theme", k); if (k === "auto") try { localStorage.removeItem("offerowl-theme"); } catch (_) { /* blocked */ } applyTheme(k); render(); }, text: t(w) }))))];
+      h("button", { "aria-pressed": (document.documentElement.dataset.themeChoice || "auto") === k ? "true" : "false", onclick: () => pickTheme(k), text: t(w) }))))];   // the person's setting, as the menu picks it (app.js)
 }
 function inspHistory() {                                                            // every change, newest first, with undo back to it
   const key = `hist|${rev()}`;                                                      // per revision

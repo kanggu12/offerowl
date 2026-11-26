@@ -118,9 +118,11 @@ class Api:
         log.warning("settings.json did not read as settings; kept as %s", bad.name)  # where to look for the choices it held
 
     def settings(self) -> dict:
-        """The app's settings: language, theme, backend and the local server's address."""
+        """The app's settings: language, theme, backend and the local server's address. The language and the theme are there
+        once the person picked one (in any browser): every browser of the panel follows them then, and keeps its own until
+        then (apps/panel/static/app.js followLook), so a default here would undo a browser's choice made before 0.16.2."""
         s = self.saved_settings()  # saved choices
-        return {"lang": "auto", "theme": "auto", "backend": os.environ.get("OFFEROWL_PANEL_BACKEND", "auto"),  # tests preset the backend
+        return {"backend": os.environ.get("OFFEROWL_PANEL_BACKEND", "auto"),  # tests preset the backend
                 "llm_url": "", "llm_model": "", **s, **self.start}  # defaults under the saved choices, what was named at the start over both
 
     def _set_settings_locked(self, req: dict) -> bool:

@@ -8,7 +8,7 @@
 const MAC = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");   // the key's name on this keyboard
 
 const ASK_WORDS = {                                                                // the answers that are the panel's own words, not the agent's
-  needs_tool_agent: "The command bar needs Claude Code or Codex: a local model cannot act through Offerowl's tools.",
+  needs_tool_agent: "A local model cannot act through Offerowl's tools, so it cannot answer here.",   // the agent chosen named, no other agent stood in for it
   ask_timeout: "The agent took more than 15 minutes and was stopped. Nothing it had not finished was kept.",
   ask_no_start: "The agent's command would not start on this PC. The agent's card says what it needs.",
   ask_failed: "The agent stopped without an answer. Try again, or look at the agent's card.",
@@ -53,13 +53,17 @@ function askDoc() {                                                             
   return UI.docs[key] || (UI.askKey && UI.docs[UI.askKey]) || { history: [] };     // the last one while a new one loads
 }
 
+function askNeed() {                                                                // why a request cannot go now, in the words of the agent in use: no agent's name stands for all of them
+  return S.agent.backend === "openai-compat" ? t("A local model cannot act through Offerowl's tools, so it cannot answer here.")   // the one chosen cannot: said of it
+    : t("Requests need an AI agent, switched on and signed in.");                    // off, not installed, signed out, or still being looked at
+}
 async function askSend(box) {                                                       // the words to the agent
   const text = box.value.trim();
   if (!text || task("ask").state === "running") return;                            // nothing to send, or one is still working
   if (!(["claude-code", "codex"].includes(S.agent.backend) && S.agent.state === "ready")) {   // no agent that can act: the words stay, the band above says why
     const k = document.querySelector("#askpanel .band .btn");                       // the band's own key: the keyboard goes to it, no note saying the band's words again
     if (k) k.focus({ preventScroll: true });
-    else toast(t("Requests need Claude Code or Codex, switched on and signed in."), { words: t("Open the AI agent"), run: () => { askToggle(false); UI.agentPop = true; UI.menu = false; render(); } }, "info");   // no band drawn (a page drawn before the agent went): said once
+    else toast(askNeed(), { words: t("Open the AI agent"), run: () => { askToggle(false); UI.agentPop = true; UI.menu = false; render(); } }, "info");   // no band drawn (a page drawn before the agent went): said once
     return;
   }
   UI.askDraft = ""; box.value = "";                                                 // the box is free at once: the redraw the request makes draws it empty
@@ -132,7 +136,7 @@ function drawAsk() {                                                            
         ASK_WORDS[it.answer] || !it.answer ? h("p", { text: t(ASK_WORDS[it.answer] || "No answer came back.") }) : answerView(it.answer),
         (it.tools || []).length ? h("div", { class: "ask-tools" }, [...new Set(it.tools)].map((x) => h("span", { class: "pill on", title: x, text: toolWords(x) }))) : null,   // a tool by what it did, its own name on the hover
         h("small", { text: [it.at, it.backend ? t(AGENT_NAME[it.backend] || it.backend) : "", it.seconds ? t("{n} s", { n: it.seconds }) : ""].filter(Boolean).join(" · ") }))))   // the agent by its name, not its setting's id
-      : h("p", { class: "ask-empty", text: t("Write it as you would to Claude Code or Codex: an interview's result to record, a posting to make a resume for, a question about your applications.") }),
+      : h("p", { class: "ask-empty", text: t("Write it as you would to your AI agent: an interview's result to record, a posting to make a resume for, a question about your applications.") }),   // no agent named for all of them
     working && hist.length <= (UI.askHistLen ?? hist.length) ? h("div", { class: "ask-item" }, h("p", { class: "ask-me", text: UI.askLast || "" }), h("div", { class: "ask-ans" }, pill("busy", t("Working with Offerowl's tools…")))) : null);   // until the history holds it: then it is there once
   const box = h("textarea", { id: "askbox", "data-key": "ask-text", rows: 2, placeholder: t("Write what the AI should do, or what to ask it"), value: UI.askDraft || "", "aria-label": t("Ask the AI"),
     oninput: (e) => { UI.askDraft = e.target.value; },
@@ -146,11 +150,11 @@ function drawAsk() {                                                            
         disabled: working || null, "aria-label": t("Clear this history"), onclick: askClear }, icon("trash"), h("span", { class: "w", text: t("Clear this history") })) : null,   // on a phone its sign alone (skin.css)   // the asks and answers kept in the workspace, emptied: said in words
       h("button", { class: "btn icon small", type: "button", "aria-label": t("Close"), onclick: () => askToggle(false) }, icon("close"))),
     able || working ? null : h("div", { class: "band info ask-need", role: "note" },   // said before anything is typed: a request needs an agent that can use the tools
-      h("p", { text: t("Requests need Claude Code or Codex, switched on and signed in.") }),
+      h("p", { text: askNeed() }),
       h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); askToggle(false); UI.agentPop = true; UI.menu = false; render(); } }, t("Open the AI agent"))),   // the agent's own panel, where it is turned on (the click goes no further: a click outside the agent's panel closes it)
     log,
     h("div", { class: "ask-input" }, box,
-      h("button", { class: "btn primary", type: "button", disabled: working || !able || null, "aria-label": t("Send"), title: able ? null : t("Requests need Claude Code or Codex, switched on and signed in."), onclick: () => { UI.askLast = box.value.trim(); askSend(box); } }, icon("send"))),   // no agent that can act: the key waits
+      h("button", { class: "btn primary", type: "button", disabled: working || !able || null, "aria-label": t("Send"), title: able ? null : askNeed(), onclick: () => { UI.askLast = box.value.trim(); askSend(box); } }, icon("send"))),   // no agent that can act: the key waits
     h("p", { class: "ask-hint" }, h("kbd", { text: "Enter" }), t("send"), h("kbd", { text: "Shift+Enter" }), t("new line")));   // the two keys, as a prompt shows them: no sentence
   if (document.getElementById("askpanel")) panel.classList.add("stay");            // drawn again while open: it slides in once, on opening, never at each answer
   fill(host, panel);                                                                // open: a sheet at the window's right edge, under the top bar (a phone: from the foot)

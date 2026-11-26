@@ -1,6 +1,7 @@
 // The panel's words in the person's language. The code is written in English; Korean is a table from the English to
-// its own words (i18n/ko.js adds itself to CATALOGS). The language is the one picked in the
-// menu (kept in this browser), else `?lang=` in the address, else the browser's: Korean when it lists Korean first.
+// its own words (i18n/ko.js adds itself to CATALOGS). The language is `?lang=` in the address, else the one picked in the
+// menu (the person's setting, kept by the server; this browser keeps a copy to paint the page in it before the state comes,
+// app.js followLook), else the browser's: Korean when it lists Korean first.
 //
 //   t("Keep")                        the word itself, or its translation
 //   t("{n} facts found", { n: 3 })   placeholders by name
@@ -15,10 +16,13 @@ function langPicked() {                                                         
   try { const v = localStorage.getItem("offerowl-lang"); return SUPPORTED.includes(v) ? v : "auto"; }
   catch (_) { return "auto"; }
 }
-let LANG = (() => {                                                                 // the language of this page
-  let asked = null;                                                                 // ?lang=en or ?lang=ko
+const LANG_ASKED = (() => {                                                          // ?lang=en or ?lang=ko in the address: that page's language, over every choice
+  let asked = null;
   try { asked = new URLSearchParams(location.search).get("lang"); } catch (_) { /* no query */ }
-  if (SUPPORTED.includes(asked)) return asked;
+  return SUPPORTED.includes(asked) ? asked : null;
+})();
+let LANG = (() => {                                                                 // the language of this page
+  if (LANG_ASKED) return LANG_ASKED;                                                // the address asks for one
   const picked = langPicked();                                                      // the menu's choice
   return picked === "auto" ? browserLang() : picked;
 })();
