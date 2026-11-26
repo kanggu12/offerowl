@@ -376,6 +376,41 @@ class Bodies(unittest.TestCase):
         self.assertNotIn("deck_max_mb", read_json(self.tmp / "data" / "settings.json", {}))  # nothing was kept
 
 
+class LibraryNames(Base):
+    """The Library's copy on the Desktop takes the name every file handed out takes: a made or a sent document as the
+    Documents view's export names it, other files their own name with no leading dash or dot, a twin numbered _2."""
+
+    def test_the_library_names_its_copies_as_the_export_does(self):
+        api = self.make()  # an empty workspace
+        desk = self.tmp / "Desktop"  # this test's own Desktop
+        p = mock.patch.dict(os.environ, {"OFFEROWL_DESKTOP": str(desk)})
+        p.start()
+        self.addCleanup(p.stop)
+        api.facts.set_details({"name": "홍길동"})  # the person, as their details name them
+        api.facts.rebuild()
+        jid = applications.add_job(api, {"company": "감마랩스", "posting": POSTING}, select=False)  # an application
+        for job, file in (("-general", "resume.pdf"), (jid, "deck.pdf")):  # an edition of each, as a build leaves it
+            out = api.tasks.build_dir(job, "ko")
+            out.mkdir(parents=True, exist_ok=True)
+            (out / file).write_bytes(b"%PDF-1.4 " + job.encode())
+            write_json(out / "build.json", {"at": "2026-11-19 15:46", "issues": []})  # the day it was made
+        sent = api.ws.job_dir(jid) / "submitted" / "ko-20261120"  # what went out, as a lock keeps it
+        sent.mkdir(parents=True)
+        (sent / "resume.pdf").write_bytes(b"%PDF-1.4 sent")
+        st = api.ws.job(jid)
+        st["locked"] = {"folder": "ko-20261120", "files": {"resume.pdf": "x"}, "lang": "ko", "at": "2026-11-20 10:00"}
+        api.ws.save_job(st)
+        self.assertEqual("홍길동_이력서_20261119.pdf", library.export(api, "made:-general:ko:resume.pdf"))  # it was "-general-ko-resume.pdf"
+        self.assertEqual("홍길동_감마랩스_포트폴리오_20261119.pdf", library.export(api, f"made:{jid}:ko:deck.pdf"))  # it was "<job>-ko-deck.pdf"
+        self.assertEqual("홍길동_감마랩스_이력서_20261120.pdf", library.export(api, f"sent:{jid}:resume.pdf"))  # the day it went
+        self.assertEqual("홍길동_이력서_20261119.pdf", library.export(api, "made:-general:ko:resume.pdf"))  # those very bytes: named, not copied again
+        (desk / "홍길동_감마랩스_포트폴리오_20261119.pdf").write_bytes(b"another file")  # another file under that name
+        self.assertEqual("홍길동_감마랩스_포트폴리오_20261119_2.pdf", library.export(api, f"made:{jid}:ko:deck.pdf"))  # a twin: _2, never " (2)"
+        mid = api.ws.add_materials("-notes.md", "회의 메모".encode("utf-8"))[0]["id"]  # a file whose own name begins with a dash
+        self.assertEqual("notes.md", library.export(api, f"source:{mid}"))  # its own name, with no leading dash
+        self.assertFalse([x.name for x in desk.iterdir() if x.name.startswith(("-", ".")) or " (" in x.name])  # none an option or hidden, no "(2)"
+
+
 class DamagedSettings(Base):
     """A settings.json that does not read as settings: the panel starts on it, and the first change of a setting keeps it
     beside as settings.json.bad before the write replaces it."""

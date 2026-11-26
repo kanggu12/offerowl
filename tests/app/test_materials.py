@@ -341,7 +341,7 @@ class KeptAsTheyCame(Server):
         desk = self.tmp / "Desktop"  # the class's own Desktop
         self.assertEqual(data, (desk / "감마 회사 소개.pdf").read_bytes())  # byte for byte
         again = self.post("/api/v1/jobs/materials/export", {"job": self.job, "id": rec["id"]})["exported"][0]  # a second copy
-        self.assertEqual("감마 회사 소개 (2).pdf", again)  # never over the first
+        self.assertEqual("감마 회사 소개_2.pdf", again)  # never over the first, numbered as every file handed out is (it was "(2)")
         (self.folder / "감마 회사 소개.pdf").write_bytes(data + b"%changed")  # the kept file changed by hand
         r = self.post("/api/v1/jobs/materials/export", {"job": self.job, "id": rec["id"]}, expect=400)  # not what the person added
         self.assertEqual("material_changed", r["what"])  # said, and nothing copied

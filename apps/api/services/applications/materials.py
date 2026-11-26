@@ -298,7 +298,10 @@ def export(ws, jid: str, mid: str) -> list[str]:
     dest = desktop_dir()  # the Desktop
     dest.mkdir(parents=True, exist_ok=True)  # a fresh Desktop folder in a test or a container
     stem, ext = safe_name(rec.get("name") or rec["file"])  # the name it came with, safe on every system
-    name, _ = free_name({p.name.lower() for p in dest.iterdir()}, stem, ext)  # never over a file already there
+    taken = {p.name.lower() for p in dest.iterdir()}  # the Desktop's names, compared without case as Windows and macOS do
+    name, n = f"{stem}.{ext}", 2  # its own name first
+    while name.lower() in taken:  # never over a file already there
+        name, n = f"{stem}_{n}.{ext}", n + 1  # a twin numbered as every file handed out is (delivery.free_name), never "name (2).md"
     shutil.copyfile(src, dest / name)  # a plain copy: the kept one stays
     if sha256(dest / name) != rec["sha256"]:  # read back, byte for byte
         (dest / name).unlink(missing_ok=True)  # nothing half copied stays
