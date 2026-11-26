@@ -151,7 +151,7 @@ def set_round(st: dict, req: dict) -> dict | None:
     if rid and hit is None:  # an id that is not there
         raise ValueError("id")
     for k in ("at", "asked", "notes"):  # its words: text, or refused with the field's name (a list of notes was dropped without a word)
-        text_field(req, k)
+        text_field(req, k)  # refused when sent and not text
     if hit is not None and req.get("remove") is True:  # taken off the card (undo brings it back)
         rs.remove(hit)
         return None

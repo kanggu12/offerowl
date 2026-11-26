@@ -169,7 +169,7 @@ class Router:
         """A HEAD: the read's own head where it has one (core/routing.cheap_head: a backup, the calendar file, a listing),
         which does no work for a body that is never sent; else the read itself, as a GET, its body dropped by web.py."""
         for matcher, handler in GET:  # the same table as the reads
-            m = matches(matcher, path)
+            m = matches(matcher, path)  # this route's match, or None
             if m:
                 return (getattr(handler, "head", None) or handler)(self.api, q, m)  # status, answer, type
         raise NotFound(path)  # no route matched

@@ -154,7 +154,7 @@ def file_of(api, row_id: str) -> tuple[Path, str] | None:
         api.need_job({"job": jid})
         f = documents.sent_file(ws, jid, name) if kind == "sent" else interview.kit_file(ws, jid, name, out=(kind == "kitout"))
         if f and kind == "sent":                                                    # a copy that went out: as the export of what went names it, with the day it went
-            lock = (ws.job(jid) or {}).get("locked") or {}
+            lock = (ws.job(jid) or {}).get("locked") or {}  # what went out, in which language
             return f, t.export_name(jid, str(lock.get("lang") or "ko"), name, sent=True) or f"{jid}-{name}"
         return (f, f"{jid}-{name}") if f else None
     return None

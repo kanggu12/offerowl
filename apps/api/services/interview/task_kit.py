@@ -117,10 +117,10 @@ class Kits:
             key = (job_id, lang, repr(corpus.stamp(job)), tuple((f.stat().st_mtime_ns, f.stat().st_size) if f.is_file() else None for f in watched))  # changes with any file it is made from
             with self._deck_lock:  # two requests at once make it once
                 for old in [k for k in self._deck_cache if k[:2] == key[:2] and k != key]:  # this kit's deck before its files changed: never read again
-                    del self._deck_cache[old]
+                    del self._deck_cache[old]  # gone
                 if key not in self._deck_cache:  # 2.5 s for a kit of 600 scripts: made once per change
                     while len(self._deck_cache) >= KIT_KEEP:  # four kits at most: the one used longest ago goes (it went in the order made)
-                        self._deck_cache.popitem(last=False)
+                        self._deck_cache.popitem(last=False)  # the least recently used
                     self._deck_cache[key] = ivdeck.data(job, lang=lang)  # read from the files as they are now
                 self._deck_cache.move_to_end(key)  # used now
                 return self._deck_cache[key]
@@ -154,10 +154,10 @@ class Kits:
                 import sys  # which system
                 if sys.platform.startswith("linux"):  # glibc's own call
                     fn = ctypes.CDLL("libc.so.6").malloc_trim  # musl has none: OSError or AttributeError below
-                    fn.argtypes, fn.restype = [ctypes.c_size_t], ctypes.c_int
+                    fn.argtypes, fn.restype = [ctypes.c_size_t], ctypes.c_int  # a size in, a number out
             except (OSError, AttributeError):  # another C library
-                fn = None
-            _TRIM.append(fn)
+                fn = None  # nothing to call
+            _TRIM.append(fn)  # looked up once
         if _TRIM[0]:  # glibc
             import gc  # a kit's parsed scripts hold cycles (its handler class)
             gc.collect()  # freed now, not at the collector's next turn

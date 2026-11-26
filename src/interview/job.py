@@ -251,14 +251,14 @@ def read_text(path, layout=True):
         key = (str(p.resolve()), st.st_size, st.st_mtime_ns, bool(layout))  # what the conversion depends on
         if key not in _PDF:  # first time in this run, or the file changed
             for old in [k for k in _PDF if k[0] == key[0] and k[3] == key[3]]:  # the same file's text before it changed: never read again
-                del _PDF[old]
+                del _PDF[old]  # gone
             try:  # a damaged file grounds nothing
                 text = pdftools.text(p, layout=layout)  # pages split by form feeds in both modes
             except Exception:  # noqa: BLE001  each reader has its own errors for a damaged file
-                text = ""
+                text = ""  # nothing read
             while len(_PDF) >= PDF_KEEP:  # the text read longest ago goes
-                _PDF.popitem(last=False)
-            _PDF[key] = text
+                _PDF.popitem(last=False)  # the least recently read
+            _PDF[key] = text  # kept for the next read
         _PDF.move_to_end(key)  # read now
         return _PDF[key]
     if p.suffix.lower() == ".json":  # the profile: every string value, one per line, so its facts read as text

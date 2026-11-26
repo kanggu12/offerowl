@@ -254,6 +254,8 @@ def carry_kit(api, req: dict) -> dict:
     src/interview/carry.py. korean: true or false, or left out to follow this job's posting (a Korean posting is a Korean
     interview). Returns the carry's report and the question map's size."""
     from interview import carry as C  # src/interview/carry.py
+    if req.get("names") is not None and (not isinstance(req["names"], list) or not all(isinstance(n, str) for n in req["names"])):  # a list of names: a number was a 500, a word was read letter by letter
+        raise ValueError("names")
     jid, src = api.need_job(req), api.need_job({"job": req.get("from")})
     if jid == src or jid == GENERAL:
         raise ValueError("job")
@@ -265,7 +267,7 @@ def carry_kit(api, req: dict) -> dict:
         text = api.ws.posting(jid)
         letters = re.findall(r"[A-Za-z가-힣]", text)
         korean = bool(letters) and sum(1 for c in letters if "가" <= c <= "힣") / len(letters) > 0.3
-    names = [str(n)[:80] for n in (req.get("names") or []) if isinstance(n, str) and n.strip()][:20]
+    names = [n[:80] for n in (req.get("names") or []) if n.strip()][:20]  # the names checked above, bounded
     iv = api.ws.job_dir(jid) / "interview"  # the files a carry may write, every one of them in its undo step
     cands = [iv / "kit.json", iv / "alts.json", iv / "names.txt"]
     made = made_rels(api, jid)  # the maker's files and the question map: undone with the scripts

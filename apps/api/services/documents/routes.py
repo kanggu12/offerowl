@@ -212,7 +212,7 @@ def post_setup(a, req, path):
 
 def post_open(a, req, path):
     """POST /api/v1/open: show a folder in the file manager (the folder's path never reaches the page)."""
-    where = {"workspace": a.ws.root, "desktop": desktop_dir()}.get(req.get("what"))  # only these two, named by a word
+    where = {"workspace": a.ws.root, "desktop": desktop_dir()}.get(text_field(req, "what"))  # only these two, named by a word (a list was a 500: unhashable)
     if where is None:  # any other word
         raise ValueError("what")  # answered as bad_request
     return {"opened": open_in_files(where)}  # False when this system has no file manager

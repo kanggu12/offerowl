@@ -234,10 +234,10 @@ def coverage(job, items, alts):
     key = (str(job.dir), repr(corpus.stamp(job)))  # a file changed, a draft written: another key
     with _COVERAGE_LOCK:
         for old in [k for k in _COVERAGE if k[0] == key[0] and k != key]:  # this kit's coverage before its files changed: never asked again
-            del _COVERAGE[old]
+            del _COVERAGE[old]  # gone
         if key not in _COVERAGE:
             while len(_COVERAGE) >= 4:  # four kits at most: the one used longest ago goes (it went in the order made)
-                _COVERAGE.popitem(last=False)
+                _COVERAGE.popitem(last=False)  # the least recently used
             _COVERAGE[key] = cover.Coverage(items, alts, job.kit)
         _COVERAGE.move_to_end(key)  # used now
         return _COVERAGE[key]

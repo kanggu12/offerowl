@@ -1548,6 +1548,8 @@ class TestRefusedInWords(unittest.TestCase):
         self.refused("/api/v1/tracker/round", {"job": jid, "kind": "first", "at": "2099-01-02", "notes": ["a"]}, "notes")
         self.refused("/api/v1/undo", {"only": 5}, "only")
         self.refused("/api/v1/jobs/select", {"job": ["x"]}, "job")
+        self.refused("/api/v1/open", {"what": ["workspace"]}, "what")  # a 500: a list is no key of the folders it opens
+        self.refused("/api/v1/interview/carry", {"job": jid, "from": jid, "names": 5}, "names")  # a 500: a number is no list of names
         card = self.c.api.ws.job(jid)
         self.assertEqual([], card.get("reminders") or [])  # nothing of them kept
         self.assertEqual([], card.get("rounds") or [])
@@ -1563,6 +1565,7 @@ class TestRefusedInWords(unittest.TestCase):
                            ({"dates": {"someday": "2026-01-01"}}, "dates"), ({"date": 20260101}, "date"), ({"removed": "yes"}, "removed")):
             self.refused("/api/v1/tracker/edit", {"job": jid, **body}, what)
         self.refused("/api/v1/settings", {"deck_max": 5}, "settings")  # a setting there is not
+        self.refused("/api/v1/onboarding", {"stage": "files"}, "fields")  # neither the step nor whether it is done
         rec = self.c.post("/api/v1/reminders", {"job": jid, "at": "2099-01-01", "text": "결과 확인"})["reminder"]
         self.refused("/api/v1/reminders", {"job": jid, "id": rec["id"]}, "fields")  # neither done nor removed
         rnd = self.c.post("/api/v1/tracker/round", {"job": jid, "kind": "first", "at": "2099-01-02"})["round"]

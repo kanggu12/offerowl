@@ -121,13 +121,13 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if code != 200:  # a failed state: sent as any other answer
             return self.send(code, body)
         with self._state_dump_lock:  # the last state's bytes, when this is that very state
-            same, data, tag = type(self)._state_dump
+            same, data, tag = type(self)._state_dump  # the state last sent, its bytes and tag
         if same is not body:  # a state made anew (or a window's own copy): its bytes and tag worked out now
             data = dumps(body)  # the bytes the ETag names
             tag = 'W/"' + hashlib.sha1(data).hexdigest()[:20] + '"'  # weak: the same state is the same tag compressed or not
             if isinstance(body, dict) and body.get("app") == "offerowl":  # the state itself (a kit's view is never kept here)
                 with self._state_dump_lock:
-                    type(self)._state_dump = (body, data, tag)
+                    type(self)._state_dump = (body, data, tag)  # for the next poll that gets it
         asked = [t.strip() for t in (self.headers.get("If-None-Match") or "").split(",")]  # the tags the client holds
         if tag in asked or tag[2:] in asked or "*" in asked:  # it holds this very state (a strong spelling of the tag matches too)
             self.send_response(304)  # nothing changed: no body
@@ -218,16 +218,16 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(code)  # the status the read would answer
         self.send_header("Content-Type", ctype)  # the type it would send
         self.send_header("Cache-Control", "no-store")  # as every answer here
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("X-Content-Type-Options", "nosniff")  # the type kept
+        self.send_header("Referrer-Policy", "no-referrer")  # no address of this PC passed on
+        self.send_header("Content-Security-Policy", CSP)  # nothing loads from elsewhere
         for k, v in body.headers.items():  # a file's name for Save as
-            self.send_header(k, v)
+            self.send_header(k, v)  # the file's own
         self.close_connection = True  # no length said: the connection ends with the headers
         try:
             self.end_headers()  # and nothing follows
         except (BrokenPipeError, ConnectionResetError):  # the client went first
-            pass
+            pass  # nothing to answer
 
     def send_stream(self, code: int, body, ctype: str) -> None:
         """A file sent in pieces of a megabyte, then deleted when it was made for this answer (a backup)."""
@@ -414,7 +414,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return self.send(404, {"error": "not_found"})  # nothing here
         code, body, ctype = self.router.handle("HEAD" if self.command == "HEAD" else "GET", path, self.query())  # the API answers (a HEAD with a read's own cheap head)
         if not isinstance(body, HeadAnswer) and (path == "/api/v1/state" or path.endswith(("/interview/view", "/interview/deck"))):  # the state, polled every few seconds, and a kit's scripts (megabytes): a 304 when unchanged, compressed when not
-            self.send_state(code, body)
+            self.send_state(code, body)  # with its ETag
             if path != "/api/v1/state":  # a kit's view or deck: megabytes made for this one answer
                 del body  # let go here, not when the thread next runs
                 self.router.api.tasks.give_back()  # and handed back to the system
@@ -579,9 +579,9 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         try:
             free = shutil.disk_usage(folder).free  # what the disk has left
         except OSError:  # a folder the system will not measure: the write itself tells
-            free = None
+            free = None  # not known
         if free is not None and free < n + SPOOL_SPARE:  # the file would fill the disk: refused before a byte of it is written
-            self.refuse(400, {"error": "disk_full"})
+            self.refuse(400, {"error": "disk_full"})  # said, the body read and dropped
             return None
         for old in folder.glob(".upload-*.part"):  # an earlier upload that never finished
             with contextlib.suppress(OSError):
@@ -595,12 +595,12 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
                 while left:
                     piece = self.rfile.read(min(left, 1 << 20))  # a megabyte at a time
                     if not piece:  # the client stopped sending: what came is what is read
-                        break
-                    out.write(piece)
-                    left -= len(piece)
+                        break  # what came is what is read
+                    out.write(piece)  # on disk
+                    left -= len(piece)  # the rest to come
         except BaseException:  # it stopped coming (TimeoutError, answered 408), or the disk refused: no piece is left behind
             with contextlib.suppress(OSError):
-                f.unlink(missing_ok=True)
+                f.unlink(missing_ok=True)  # the piece goes
             raise
         self.body_read = True  # nothing left to read for a refusal
         return f
@@ -619,7 +619,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         try:
             n = self.body_length()  # the file's size, as the client says
         except ValueError:  # "abc": no length a file has (it was answered as a body that is no JSON)
-            self.refuse(400, {"error": "bad_request", "what": "length"})
+            self.refuse(400, {"error": "bad_request", "what": "length"})  # said as the length
             return None  # the caller stops
         if n <= 0:  # an empty file has nothing to read
             self.send(400, {"error": "empty"})  # the page says the file is empty

@@ -196,12 +196,12 @@ class Exports:
         if not key or lang not in DESK_WORDS:  # profile.json and the like
             return None
         if sent:  # what went out: the lock's day and its blind mark
-            lock = (self.ws.job(job_id) or {}).get("locked")
-            rec = lock if isinstance(lock, dict) else {}
+            lock = (self.ws.job(job_id) or {}).get("locked")  # the record of what went out
+            rec = lock if isinstance(lock, dict) else {}  # its day and its blind mark
         else:  # the edition as its last build made it
-            rec = read_json(self.build_dir(job_id, lang) / "build.json", {})
-            rec = rec if isinstance(rec, dict) else {}
-        who, where, mark = self.desk_parts(job_id, lang, rec.get("blind") is True)
+            rec = read_json(self.build_dir(job_id, lang) / "build.json", {})  # the build's record
+            rec = rec if isinstance(rec, dict) else {}  # an object, or nothing known
+        who, where, mark = self.desk_parts(job_id, lang, rec.get("blind") is True)  # the names it carries
         return delivery.safe_name(who, where, mark, DESK_WORDS[lang][key], delivery.made_day(rec)) + Path(file).suffix
 
     def person_name(self, lang: str) -> str:

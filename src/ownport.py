@@ -73,11 +73,11 @@ def logo_svg() -> str:
         try:
             svg = LOGO.read_text(encoding="utf-8")  # the light file; the dark one differs only in these colours
             for a, b in LOGO_INKS:  # each colour by the theme's variable
-                svg = svg.replace(a, b)
+                svg = svg.replace(a, b)  # in the theme's colours
             svg = svg.replace("<svg ", '<svg class="mark" aria-hidden="true" ', 1).replace(' role="img"', "").replace(' aria-label="offerowl"', "")  # a picture beside the words, not a second name
         except OSError:  # no docs folder in this copy
-            svg = ""
-        _LOGO_SVG.append(svg)
+            svg = ""  # the words alone
+        _LOGO_SVG.append(svg)  # kept for every busy page
     return _LOGO_SVG[0]
 
 
@@ -99,23 +99,23 @@ def language(first: bytes) -> str:
     weight, the first named winning a tie), else "en". The panel's own choice is kept in the browser, which this answer
     never reads."""
     for h in first.split(b"\r\n")[1:]:  # the headers, as far as they came
-        name, _, value = h.partition(b":")
+        name, _, value = h.partition(b":")  # its name and value
         if name.strip().lower() != b"accept-language":  # another header
-            continue
+            continue  # not the one asked about
         best, best_q = "en", -1.0  # the language chosen and its weight
         for part in value.decode("latin-1").split(","):  # "ko-KR,ko;q=0.9,en-US;q=0.8"
-            tag, _, params = part.strip().partition(";")
+            tag, _, params = part.strip().partition(";")  # the language, then its weight
             base = tag.strip().lower().split("-")[0]  # ko-KR is Korean
             q = 1.0  # no weight is 1
             for param in params.split(";"):  # ";q=0.9"
-                k, _, v = param.strip().partition("=")
+                k, _, v = param.strip().partition("=")  # q and its number
                 if k.strip() == "q":  # its weight
                     try:
-                        q = float(v)
+                        q = float(v)  # its weight
                     except ValueError:  # a weight that is no number: taken as written first
-                        q = 1.0
+                        q = 1.0  # as if none were said
             if base in BUSY_WORDS and q > best_q:  # a language the page has, weighed above the one before
-                best, best_q = base, q
+                best, best_q = base, q  # the best so far
         return best
     return "en"  # no Accept-Language came
 
@@ -171,7 +171,7 @@ class Server(http.server.ThreadingHTTPServer):
         its own, so the accept loop takes the next connection at once: the wait was on the accept loop, and twelve clients
         with every slot held were answered "busy" one a second, the last after nine."""
         if self._slots.acquire(blocking=False):  # a free slot: served now
-            self._serve(request, client_address)
+            self._serve(request, client_address)  # in a thread of its own
             return
         if not self._waiting.acquire(blocking=False):  # as many waiting already as may: no thread more
             self.busy(request, read_wait=0)  # 503 at once, with what of the request has come
@@ -179,8 +179,8 @@ class Server(http.server.ThreadingHTTPServer):
         try:
             threading.Thread(target=self._wait_for_slot, args=(request, client_address), daemon=True, name="slot-wait").start()  # waits beside the loop
         except Exception:  # the thread did not start: answered here, its place among the waiting free again
-            self._waiting.release()
-            self.busy(request, read_wait=0)
+            self._waiting.release()  # its place among the waiting
+            self.busy(request, read_wait=0)  # answered here
 
     def _serve(self, request, client_address) -> None:
         """The request in a thread of its own, its slot taken already."""

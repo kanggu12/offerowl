@@ -56,7 +56,7 @@ def keep_all(api, material: str | None = None) -> int:
 def add_fact(api, req: dict) -> str:
     """A fact typed by the person."""
     for k in TEXT_FIELDS + ("project",):  # its words: text, or refused with the field's name (a title ["x"] was kept as "['x']")
-        text_field(req, k)
+        text_field(req, k)  # refused when sent and not text
     if not text_field(req, "statement").strip() and not text_field(req, "title").strip():  # a fact needs some words
         raise ValueError("fact_empty")  # nothing to keep (its own word: "empty" is a posting's page with no text)
     with api.ws.change({"code": "undo_typed", "title": text_field(req, "title")[:60]}, FACT_FILES):  # one undo step
@@ -110,6 +110,8 @@ def onboarding(api) -> dict:
 
 def set_onboarding(api, req: dict) -> None:
     """Remember where the first run stands (not undoable: it is where you are, not what you made)."""
+    if "step" not in req and "done" not in req:  # a request that names neither changed nothing and was answered ok
+        raise ValueError("fields")
     values = {}  # the changed keys
     if req.get("step") in ("welcome", "language", "agent", "files", "preview"):  # only the steps the page has
         values["onboarding_step"] = req["step"]  # resumed there after a reload

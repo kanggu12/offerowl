@@ -78,7 +78,7 @@ def size_of(files: list) -> int:
         try:
             total += f.stat().st_size + ENTRY + len(rel.as_posix().encode("utf-8")) * 2  # its bytes, its headers and its name twice
         except OSError:  # taken off since the listing
-            continue
+            continue  # no longer there: no room needed
     return total
 
 

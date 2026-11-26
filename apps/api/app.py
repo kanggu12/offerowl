@@ -107,12 +107,12 @@ class Api:
             if isinstance(json.loads(raw.decode("utf-8")), dict):  # settings, as written: nothing to keep aside
                 return
         except (ValueError, RecursionError):  # not JSON, not UTF-8, nested past reading
-            pass
+            pass  # read below as no settings: kept
         if not raw.strip():  # an empty file holds nothing to keep
             return
         bad, n = f.with_name(f.name + ".bad"), 2  # beside it
         while bad.exists() and bad.read_bytes() != raw:  # an earlier damaged file of other bytes keeps its name
-            bad, n = f.with_name(f"{f.name}.bad-{n}"), n + 1
+            bad, n = f.with_name(f"{f.name}.bad-{n}"), n + 1  # the next name free
         if not bad.exists():  # the same bytes kept already: once is enough
             bad.write_bytes(raw)  # a copy: settings.json stays until the write replaces it whole
         log.warning("settings.json did not read as settings; kept as %s", bad.name)  # where to look for the choices it held
