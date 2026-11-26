@@ -308,7 +308,7 @@ class PanelKeys(unittest.TestCase):
         p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
         p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
 
-    def test_7i_an_email_that_is_no_address_waits_marked_and_is_never_sent(self):
+    def test_7o_an_email_that_is_no_address_waits_marked_and_is_never_sent(self):
         # it was saved as typed and printed on the resumes; its note pushed the name beside it 10 px down; Esc
         # pressed on the page left the form open
         p = self.page
@@ -337,7 +337,7 @@ class PanelKeys(unittest.TestCase):
         self.assertEqual("hong.gildong@example.org", p.evaluate("S.details.email"))  # saved
         p.evaluate("UI.editDetails = false; render()")
 
-    def test_7j_a_note_never_lies_over_the_bar_s_keys(self):
+    def test_7p_a_note_never_lies_over_the_bar_s_keys(self):
         # a long note took the room of the agent's chip, or of all the views, and hid them while it showed; on a phone every
         # note covered the wordmark and the keys
         p = self.page
@@ -358,7 +358,7 @@ class PanelKeys(unittest.TestCase):
             p.set_viewport_size({"width": 1440, "height": 900})
             p.wait_for_timeout(400)
 
-    def test_7k_a_server_gone_is_said_once(self):
+    def test_7q_a_server_gone_is_said_once(self):
         # the bar's band said the server was not answering and a write's note said it again beside it
         p = self.page
         p.evaluate("go('make'); window.scrollTo(0, 0); document.getElementById('toast').classList.remove('show')")
@@ -461,6 +461,157 @@ class PanelKeys(unittest.TestCase):
         self.assertGreater(p.evaluate("document.querySelectorAll('#canvas .kit-cards .kit-card').length"), 3)  # the rest on the board, as for any question
         self.assertEqual(0, p.locator("#canvas .kit-rank [data-more=weak]").count())
         p.evaluate("document.querySelector('#canvas .kit .kit-home').click()")  # the contents again
+
+    def test_7i_a_board_card_s_day_is_never_cut(self):
+        # a card's foot holds its day, the "+" of a next step and the move key: from 900 to 1300 px the board's columns are
+        # 145 to 245 px inside, and the day gave way to the keys ("Since 11-…") while English keys left the card
+        p = self.page
+        foot = """() => [...document.querySelectorAll('.board .tcard .tfoot')].filter((f) => f.offsetParent).map((f) => {
+            const day = f.querySelector('.when'), card = f.closest('.tcard').getBoundingClientRect();
+            return { cut: !!day.textContent && day.scrollWidth > day.clientWidth + 0.5,
+                     out: [...f.querySelectorAll('button')].some((k) => k.getBoundingClientRect().right > card.right + 0.5) }; })"""
+        try:
+            p.evaluate("UI.jobsMode = 'board'; go('jobs')")
+            for w in (900, 1000, 1100, 1300, 1440):
+                p.set_viewport_size({"width": w, "height": 900})
+                p.wait_for_timeout(400)
+                feet = p.evaluate(foot)
+                self.assertTrue(feet, w)  # the cards are on the board
+                self.assertEqual([], [f for f in feet if f["cut"] or f["out"]], w)  # every day whole, every key inside its card
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+            p.evaluate("UI.jobsMode = 'list'; render()")
+
+    def test_7j_a_refused_day_keeps_its_note_through_a_redraw(self):
+        # the timeline's days table: a day typed wrong is said under its field; the first poll's redraw took the note away and
+        # left the words. The note stays with the words until a new try, with the keyboard in the field or not
+        p = self.page
+        note = "(k) => { const box = document.querySelector(`[data-key=\"${k}\"]`), n = box && box.closest('.dt-cell').querySelector('.fnote'); return [box ? box.value : null, n ? n.textContent : ''] }"
+        try:
+            p.evaluate("UI.jobsMode = 'timeline'; UI.editDays = true; go('jobs')")
+            p.wait_for_selector(".daystable input[data-key^='dt-']", timeout=10000)
+            key = p.evaluate("document.querySelector(\".daystable input[data-key^='dt-']\").dataset.key")
+            p.fill(f'[data-key="{key}"]', "2026-13-01")  # no such day
+            p.press(f'[data-key="{key}"]', "Tab")  # read as it is left
+            p.wait_for_timeout(300)
+            said = p.evaluate(note, key)
+            self.assertEqual("2026-13-01", said[0])
+            self.assertTrue(said[1])  # the note under it
+            p.evaluate("redrawAll()")  # a poll's redraw, the keyboard still in the field
+            p.wait_for_timeout(400)
+            self.assertEqual(said, p.evaluate(note, key))
+            p.evaluate("document.activeElement.blur(); redrawAll()")  # and with the keyboard elsewhere
+            p.wait_for_timeout(400)
+            self.assertEqual(said, p.evaluate(note, key))
+            p.fill(f'[data-key="{key}"]', "2026-11-02")  # a new try takes the note away
+            p.press(f'[data-key="{key}"]', "Tab")
+            p.wait_for_timeout(600)
+            self.assertEqual(["2026-11-02", ""], p.evaluate(note, key))
+        finally:
+            p.evaluate("UI.editDays = false; forget('dt-'); UI.jobsMode = 'list'; render()")
+
+    def test_7k_the_documents_head_keeps_its_words_and_its_keys(self):
+        # the Documents head from 1400 px cut its subtitle to one line with an ellipsis and kept its keys on one row
+        # that ran past the head, the page sliding sideways in English; at 700 px the lock left its export group
+        p = self.page
+        jid = p.evaluate("S.job")
+        role = p.evaluate("(jid) => S.jobs.find((j) => j.id === jid).role || ''", jid)
+        head = """() => { const d = document.getElementById('dochead'), r = d.getBoundingClientRect(), s = d.querySelector('.viewhead > .sub');
+            const keys = [...d.querySelectorAll('.viewhead button, .viewhead .toggle')].filter((k) => k.getBoundingClientRect().width > 0);
+            return { cut: s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1, whole: s.title === s.textContent,
+                     out: keys.filter((k) => k.getBoundingClientRect().right > r.right + 0.5).map((k) => k.textContent),
+                     wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }"""
+        try:
+            p.evaluate("(jid) => act('/api/v1/tracker/edit', { job: jid, role: 'Senior Platform Engineer, Deployment and Reliability' })", jid)   # a role as long as postings have
+            p.evaluate("go('documents')")
+            for w in (700, 1000, 1400, 1440, 1600):
+                p.set_viewport_size({"width": w, "height": 900})
+                for doc in ("resume", "cover", "deck"):
+                    p.evaluate(f"UI.doc = '{doc}'; UI.sel = null; render()")
+                    p.wait_for_timeout(350)
+                    got = p.evaluate(head)
+                    self.assertEqual({"cut": False, "whole": True, "out": [], "wide": 0}, got, (w, doc))  # its words whole, every key inside, no sideways scroll
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+            p.evaluate("([jid, role]) => act('/api/v1/tracker/edit', { job: jid, role })", [jid, role])
+            p.evaluate("UI.doc = 'resume'; go('jobs')")
+
+    def test_7l_a_round_changed_in_another_window_is_never_written_over(self):
+        # two windows edit one round's notes: the first saves, the second (its form opened before that save, a poll since
+        # drawing the first one's notes under the words it then types) saved over them and said "Round kept.". Now the
+        # second is refused in words and its form is drawn again from the round as it is
+        p = self.page
+        jid = p.evaluate("S.job")
+        p.evaluate("(jid) => act('/api/v1/tracker/round', { job: jid, kind: 'first', at: '2026-11-20' })", jid)
+        rid = p.evaluate("(jid) => S.jobs.find((j) => j.id === jid).rounds.slice(-1)[0].id", jid)
+        notes = f'[data-key="i-{jid}-{rid}-notes"]'
+        second = p.context.new_page()
+        try:
+            second.goto(self.base.rstrip("/") + "/?lang=en")
+            second.wait_for_function("typeof S !== 'undefined' && S && S.jobs !== undefined", timeout=30000)
+            for w in (p, second):  # both windows open the round's form
+                w.evaluate("(jid) => { go('jobs'); openApplication(jid, 'progress'); }", jid)
+                w.wait_for_selector(".round .round-h button.btn", timeout=10000)
+                w.click(".round .round-h button.btn")
+                w.wait_for_selector(notes, timeout=5000)
+            p.fill(notes, "words of the first window")
+            p.click(".round-form button[type=submit]")
+            p.wait_for_function("(jid) => !UI.roundEdit", arg=jid, timeout=10000)  # kept, the form closed
+            second.evaluate("refresh()")  # the second window's poll: its form now shows the first window's notes
+            second.wait_for_timeout(600)
+            second.fill(notes, "words of the second window")
+            second.click(".round-form button[type=submit]")
+            second.wait_for_timeout(1200)
+            self.assertIn("This round was changed in another window", second.evaluate("document.getElementById('toast').textContent"))
+            self.assertEqual("words of the first window", second.evaluate(f"document.querySelector('{notes}').value"))  # drawn again from the round as it is
+            kept = p.evaluate("async ([jid, rid]) => (await (await fetch('/api/v1/state')).json()).jobs.find((j) => j.id === jid).rounds.find((r) => r.id === rid).notes", [jid, rid])
+            self.assertEqual("words of the first window", kept)  # nothing written over them
+        finally:
+            second.close()
+            p.evaluate("([jid, rid]) => act('/api/v1/tracker/round', { job: jid, id: rid, remove: true })", [jid, rid])
+            p.evaluate("UI.roundEdit = null; forget('i-'); go('jobs')")
+
+    def test_7m_one_day_s_applications_are_listed_the_newest_first(self):
+        # the applications added on one day stood oldest first in the list (the day alone was compared), so a job just added
+        # landed under the ones before it; test 6's and test 7f's were added on this run's day
+        p = self.page
+        p.evaluate("UI.jobsMode = 'list'; go('jobs')")
+        p.wait_for_selector(".joblist .jobrow", timeout=10000)
+        got = p.evaluate("""() => { const open = S.jobs.filter((j) => j.stage !== 'result');
+            const day = (j) => [j.stage, j.created].join();
+            const same = open.filter((j) => open.some((k) => k !== j && day(k) === day(j)));   // the ones sharing a stage and a day with another
+            const rows = [...document.querySelectorAll('.joblist .jobrow')].map((r) => r.textContent);
+            const at = (j) => rows.findIndex((w) => w.includes(j.company || j.role));
+            return { n: same.length, listed: [...same].sort((a, b) => at(a) - at(b)).map((j) => j.seq), newest: [...same].sort((a, b) => b.seq - a.seq).map((j) => j.seq) }; }""")
+        self.assertGreaterEqual(got["n"], 2)  # two of one day to order
+        self.assertEqual(got["newest"], got["listed"])  # listed by when they were added, the newest first
+
+    def test_7n_the_applications_list_is_one_tab_stop(self):
+        # every row of the list took Tab, so the keyboard crossed 29 of them before the open application's tabs; now
+        # the list is one stop, as the tabs are: the arrows move along it and Enter opens a row
+        p = self.page
+        opened = p.evaluate("S.job")
+        extra = None if p.evaluate("S.jobs.length") > 1 else p.evaluate("async (text) => (await act('/api/v1/jobs', { company: 'Delta Labs', role: 'SRE', posting: text })).job", POSTING.read_text(encoding="utf-8"))   # two rows at least
+        if extra:
+            p.evaluate("(jid) => openApplication(jid, 'fit')", opened)  # the first one in view again
+        p.evaluate("UI.jobsMode = 'list'; go('jobs')")
+        p.wait_for_function("() => document.querySelectorAll('.joblist .jobrow').length > 1", timeout=10000)
+        self.assertEqual(1, p.evaluate("[...document.querySelectorAll('.joblist .jobrow')].filter((r) => r.tabIndex === 0).length"))  # one row takes Tab
+        p.focus('.joblist .jobrow[tabindex="0"]')
+        start = p.evaluate("document.activeElement.dataset.key")
+        p.keyboard.press("Home")  # the first row
+        first = p.evaluate("document.activeElement.dataset.key")
+        p.keyboard.press("ArrowDown")  # the next one
+        nxt = p.evaluate("document.activeElement.dataset.key")
+        self.assertNotEqual(first, nxt)  # the keyboard moved along the list
+        self.assertTrue(first.startswith("jl-") and nxt.startswith("jl-"), (start, first, nxt))
+        self.assertEqual(opened, p.evaluate("S.job"))  # moving opens nothing
+        p.keyboard.press("Enter")  # this one opens
+        p.wait_for_function("(k) => S.job === k.slice(3)", arg=nxt, timeout=10000)
+        p.evaluate("(jid) => openApplication(jid, 'fit')", opened)  # as the tests before had it
+        p.wait_for_function("(jid) => S.job === jid", arg=opened, timeout=10000)
+        if extra:  # the row this test added goes
+            p.evaluate("(jid) => act('/api/v1/jobs/remove', { job: jid })", extra)
 
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)

@@ -314,12 +314,25 @@ function viewJobs(host) {                                                       
   const modes = jobs.length ? h("div", { class: "seg modes", "aria-label": t("View") }, [["list", "List", "list"], ["board", "Board", "columns"], ["timeline", "Timeline", "clock"]].map(([k, w, ic]) =>
     h("button", { "aria-pressed": mode === k ? "true" : "false", onclick: () => { UI.jobsMode = k; UI.jobPhone = false; render(); } }, icon(ic), t(w)))) : null;
   const order = { interview: 0, submitted: 1, preparing: 2 };                       // what needs the person first, as Make lists them
+  const newest = newestFirst(jobs);                                                 // the newest first, a day's own too
   const rows = [...jobs].sort((a, b) => (a.stage === "result") - (b.stage === "result") || (order[a.stage] ?? 3) - (order[b.stage] ?? 3)
-    || String(b.created || "").localeCompare(String(a.created || "")));            // the open ones on top, the newest first; the ended ones under their line
-  const list = !jobs.length || mode !== "list" || alone ? null : h("nav", { class: "joblist paper", "aria-label": t("Applications"),   // the list beside the open one
+    || newest(a, b));                                                               // the open ones on top, the newest first; the ended ones under their line
+  // the list is one Tab stop, as the application's tabs are: the open application's row (else the first) takes Tab, the
+  // arrows, Home and End move along the rows, Enter opens one (29 Tab stops stood before the open application's tabs)
+  const stop = open && rows.some((j) => j.id === open.id) ? open.id : (rows[0] || {}).id;   // the row Tab lands on
+  const rove = (e) => {                                                             // the arrows move the keyboard along the rows, opening none
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const all = [...e.currentTarget.querySelectorAll(".jobrow")], i = all.indexOf(document.activeElement);
+    if (i < 0) return;                                                              // the keyboard is not on a row
+    e.preventDefault();                                                             // the list itself does not scroll by the key
+    const to = all[e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : Math.max(0, Math.min(all.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+    all.forEach((b) => { b.tabIndex = b === to ? 0 : -1; });                        // Tab comes back to the row last moved to
+    to.focus();
+  };
+  const list = !jobs.length || mode !== "list" || alone ? null : h("nav", { class: "joblist paper", "aria-label": t("Applications"), onkeydown: rove,   // the list beside the open one
     onscroll: () => { UI.jobListTop = list.scrollTop; } },                          // where it is scrolled, kept through a redraw
     rows.map((j, i) => [j.stage === "result" && (i === 0 || rows[i - 1].stage !== "result") ? h("div", { class: "jl-sep", role: "presentation" }, h("span", { text: t("Ended") }), h("span", { class: "chip count", text: String(jobs.filter((x) => x.stage === "result").length) })) : null,
-      h("button", { class: "jobrow", "data-stage": j.stage, "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },
+      h("button", { class: "jobrow", "data-stage": j.stage, "data-key": "jl-" + j.id, tabindex: j.id === stop ? "0" : "-1", "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },   // one Tab stop; its key brings the keyboard back to it after a redraw
       mono(j.company || j.role || j.id, "", j.stage), h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
       h("span", { class: "fitcount" }, stagePill(j), j.fit && j.fit.score ? h("span", { class: "fitnum", text: t("Fit {n}", { n: j.fit.score }) }) : null))]));
   fill(host,
@@ -327,7 +340,7 @@ function viewJobs(host) {                                                       
       h("span", { class: "sub", text: jobs.length ? tn(jobs.length, "{n} application", "{n} applications") : t("Paste a posting to see how your profile fits it") }),
       trashLine((S.removed || {}).jobs, tn((S.removed || {}).jobs, "{n} application in the trash", "{n} applications in the trash")),   // removed ones, a key away
       h("span", { class: "grow" }), modes,
-      mode === "timeline" && jobs.length ? h("button", { class: "btn", type: "button", "aria-pressed": UI.editDays ? "true" : "false", onclick: () => { UI.editDays = !UI.editDays; render(); } },
+      mode === "timeline" && jobs.length ? h("button", { class: "btn", type: "button", "aria-pressed": UI.editDays ? "true" : "false", onclick: () => { UI.editDays = !UI.editDays; if (!UI.editDays) forget("dt-"); render(); } },   // Done: words a day field refused go with the table, as a closed form's do
         icon(UI.editDays ? "check" : "calendar"), UI.editDays ? t("Done") : t("Edit the days")) : null,   // every application's days in one table
       jobs.length ? h("button", { class: "btn", "data-key": "jobs-add", "aria-expanded": UI.adding ? "true" : "false", onclick: () => { UI.adding = !UI.adding; render(); } }, icon(UI.adding ? "close" : "plus"), UI.adding ? t("Close the form") : t("Add a job")) : null),
     jobs.length && mode !== "board" && !alone ? h("div", { class: "jobs-viz" }, stageBar(jobs)) : null,   // every application by stage, at a glance
@@ -394,11 +407,12 @@ function stagePill(j) {                                                         
   return h("span", { class: "st-tag", "data-stage": j.stage, "data-result": j.stage === "result" ? (RESULT[j.result] ? j.result : resultKind(ownResult(j))) : null, title: ownResult(j) || null, text: stageWords(j) });
 }
 function jobForm() {                                                                // paste a posting or a link
+  // a place to paste, not a page to type in: two rows, and a pasted link adds the job at once
+  const box = h("textarea", { name: "posting", "data-key": "j-posting", rows: 2, class: "short", placeholder: t("Paste the posting's text or its link"),
+    onpaste: (e) => { const v = (e.clipboardData || window.clipboardData).getData("text").trim(); if (/^https?:\/\/\S+$/i.test(v)) { e.preventDefault(); e.target.value = v; form.requestSubmit(); } } });
   const form = h("form", { class: "paper viewsheet", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
     h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false)),   // what goes where is the line's own chip and its hover (B-17)
-    // a place to paste, not a page to type in: two rows, and a pasted link adds the job at once
-    h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), h("textarea", { name: "posting", "data-key": "j-posting", rows: 2, class: "short", placeholder: t("Paste the posting's text or its link"),
-      onpaste: (e) => { const v = (e.clipboardData || window.clipboardData).getData("text").trim(); if (/^https?:\/\/\S+$/i.test(v)) { e.preventDefault(); e.target.value = v; form.requestSubmit(); } } })),
+    h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), box, noteOf(box)),   // and under it the note its words still have through a redraw
     h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the job") })));
   return form;                                                                      // in the view
 }
@@ -463,12 +477,19 @@ function answerRow(j, q) {                                                      
       sent ? null : h("button", { class: "btn sm", disabled: !agentOn() || task("answers:" + j.id).state === "running" || null, onclick: () => act("/api/v1/jobs/questions/write", { job: j.id, ids: [q.id] }) }, icon("refresh"), t("Write this one again")),
       q.answer ? h("button", { class: "btn sm", onclick: () => navigator.clipboard.writeText(q.answer).then(() => toast(t("Copied."), null, "done")) }, icon("copy"), t("Copy")) : null));
 }
+function questionsSaid(r) {                                                         // what a paste or a file of a form's questions brought, in its own tone (questions all there said "0 questions added." as a success)
+  if (!r.added) { toast(tn(r.there || 0, "This question is there already.", "These questions are there already."), null, "info"); return; }   // nothing new: a state, not a success
+  const words = [tn(r.added, "{n} question added.", "{n} questions added."),        // what came in
+    r.there ? tn(r.there, "{n} was there already.", "{n} were there already.") : "",   // and what the job held already
+    r.assumed ? tn(r.assumed, "{n} had no limit: set to the usual one, change it beside the count.", "{n} had no limit: set to the usual one, change it beside each count.") : ""];
+  toast(words.filter(Boolean).join(" "), r.step ? { words: t("Undo"), run: () => undoOnly(r.step) } : null, "done");   // one undo step, as every write's note offers it
+}
 function questionsCard(j) {                                                         // the questions a form asks, with their limits, answered from the facts
   const qs = j.questions || [], tk = task("answers:" + j.id), busy = tk.state === "running";   // the questions, their task
   const add = h("form", { class: "qa-add", onsubmit: async (e) => { e.preventDefault();       // the form's questions, pasted as it shows them
     const text = String(UI.typed["qa-new"] || "").trim(); if (!text) { toast(t("Paste the questions first.")); return; }
     const r = await act("/api/v1/jobs/questions/paste", { job: j.id, text });          // read with their limits by the server
-    if (r) { forget("qa-"); toast(tn(r.added, "{n} question added.", "{n} questions added.") + (r.assumed ? " " + tn(r.assumed, "{n} had no limit: set to the usual one, change it beside the count.", "{n} had no limit: set to the usual one, change it beside each count.") : ""), null, "done"); } } },   // a limit the form did not show is said
+    if (r) { forget("qa-"); questionsSaid(r); } } },                               // what came in, what was there already, a limit the form did not show
     h("label", { class: "field wide" }, h("span", { text: t("The form's questions, as it shows them") }),
       h("textarea", { "data-key": "qa-new", rows: 3, placeholder: t("1. Why this company? (700 characters)"), oninput: (e) => { UI.typed["qa-new"] = e.target.value; },
         ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); questionsFromFile(j.id, f); } } })),   // a screenshot dropped on the box, and only here: the page's own drop would start a run with it
@@ -528,13 +549,13 @@ function jobDetail(j, phone) {                                                  
 }
 function fitPart(j, f) {                                                            // the posting line by line: a row each, its evidence when opened
   if (!f || f.error) return h("p", { class: "hint", text: t("Working out the fit…") });   // loading, or refused for now (asked again with the next revision)
+  const again = !f.lines.length ? h("textarea", { name: "posting", "data-key": `fit-posting-${j.id}`, rows: 5, class: "short", placeholder: t("Paste the part of the posting with its duties and requirements.") }) : null;   // the box, made first so its note can stand under it
   if (!f.lines.length) return h("form", { class: "posting-again", novalidate: true, onsubmit: async (e) => { e.preventDefault();   // no line found: the part with the duties pasted here, read again at once
       const box = e.target.elements.posting, v = box.value.trim();
       if (v.length < 20) { fieldNote(box, t("Paste the part of the posting with its duties and requirements.")); return; }   // said under the box, in the panel's words
       if (await act("/api/v1/jobs/posting", { job: j.id, posting: v }, t("The posting is read again."))) forget(`fit-posting-${j.id}`); } },
     h("p", { class: "hint", text: t("Offerowl found no duty or requirement lines in this posting. Paste the part with the duties and requirements.") }),
-    h("label", { class: "field" }, h("span", { text: t("The posting's duties and requirements") }),
-      h("textarea", { name: "posting", "data-key": `fit-posting-${j.id}`, rows: 5, class: "short", placeholder: t("Paste the part of the posting with its duties and requirements.") })),
+    h("label", { class: "field" }, h("span", { text: t("The posting's duties and requirements") }), again, noteOf(again)),   // and under it the note its words still have through a redraw
     h("div", { class: "part-keys" }, h("button", { class: "btn primary", type: "submit", text: t("Read the posting again") }), sentLine(false)));
   const want = ["strong", "weak", "none"].includes(UI.fitFilter) ? UI.fitFilter : "all";   // the rating shown
   const lines = f.lines.map((ln, i) => ({ ln, i })).filter(({ ln }) => want === "all" || ln.rating === want);   // the lines of that rating, with their place
@@ -827,8 +848,25 @@ function matBody(j, m, p) {                                                     
   if (p.view === "text") return [h("textarea", { class: "mat-raw" + (m.kind === "py" ? " code" : ""), readonly: true, spellcheck: "false", "aria-label": m.title,   // as written, to read and copy
     rows: Math.min(18, Math.max(4, String(p.text || "").split("\n").length + 1)) }, p.text), cut];   // as tall as the file, up to a screenful; it scrolls past that
   if (p.view === "blocks") return [h("div", { class: "mat-doc" }, matBlocks(p.blocks)), cut];   // a note's headings, lists, tables and code
-  if (p.view === "frame") return h("iframe", { class: "mat-frame", sandbox: "", title: m.title, srcdoc: p.html, referrerpolicy: "no-referrer" });   // a saved page that runs nothing
+  if (p.view === "frame") return matFrame(m, p);                                    // a saved page that runs nothing, as tall as its page
   return null;                                                                      // a view this page does not know
+}
+// A saved page in its frame, as tall as the page between the frame's floor and ceiling (it scrolls inside past that: a
+// three-line page stood in a 629 px frame). No script runs in it (the server took them out, the sandbox runs none), so it
+// shares the panel's address as the live deck's frame does: its height can be read, and the panel's font reaches it
+function matFrame(m, p) {
+  const frame = h("iframe", { class: "mat-frame", sandbox: "allow-same-origin", title: m.title, srcdoc: p.html, referrerpolicy: "no-referrer" });
+  const fit = () => {                                                               // the frame as tall as its page
+    try {
+      const d = frame.contentDocument; if (!d || !d.documentElement) return;       // not laid out yet
+      frame.style.height = "0px";                                                   // its own height out of the measure: the page's alone
+      frame.style.height = `${Math.ceil(d.documentElement.scrollHeight)}px`;        // the stylesheet's floor and ceiling bound it
+    } catch (_) { frame.style.height = ""; }                                        // unreadable: the stylesheet's height
+  };
+  let wide = 0;                                                                     // the width it was fitted at
+  frame.addEventListener("load", () => { fit(); try { frame.contentDocument.fonts.ready.then(fit); } catch (_) { /* no fonts to wait for */ } });   // once laid out, and again once its font is in
+  if (typeof ResizeObserver === "function") new ResizeObserver(([e]) => { if (Math.round(e.contentRect.width) !== wide) { wide = Math.round(e.contentRect.width); fit(); } }).observe(frame);   // a new width wraps its lines anew: fitted again, never for its own height
+  return frame;
 }
 function matBlocks(blocks) {                                                        // a note's blocks as text: headings, paragraphs, list items, tables, quotes, code and rules
   const out = [];                                                                   // the nodes in order
@@ -1172,6 +1210,7 @@ function daysTable(jobs) {
 const ROUND_KIND = { call: "Recruiter call", first: "First interview", second: "Second interview", third: "Third interview", final: "Final interview",
   coding: "Coding test", assignment: "Assignment", culture: "Culture fit", other: "Other round" };
 const ROUND_NEXT = { call: "first", first: "second", second: "third", third: "final" };   // the round that usually follows
+const roundWas = (r) => ({ kind: r.kind || "", at: r.at || "", asked: r.asked || "", notes: r.notes || "" });   // a round as its form opens on it: sent back with the change, so another window's change since is never written over
 const weekdayOf = (day) => {                                                        // 2026-11-12 as 목 or Thu
   const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(day || "")); if (!m) return "";
   const d = new Date(+m[1], +m[2] - 1, +m[3]).getDay();
@@ -1190,9 +1229,9 @@ function roundsPart(j) {                                                        
 function roundRow(r, j) {                                                           // one round, read
   return h("li", { class: "round" },
     h("div", { class: "round-h" }, h("b", { text: t(ROUND_KIND[r.kind] || "Other round") }), h("span", { class: "when", text: whenWords(r.at) }), h("span", { class: "grow" }),
-      h("button", { class: "btn small quiet", type: "button", onclick: () => { UI.roundEdit = { job: j.id, id: r.id }; render(); } }, icon("edit"), t("Edit"))),
+      h("button", { class: "btn small quiet", type: "button", onclick: () => { UI.roundEdit = { job: j.id, id: r.id, was: roundWas(r) }; render(); } }, icon("edit"), t("Edit"))),   // the form, with the round as it opened on it
     roundAsked(r, j),
-    r.notes ? h("p", { class: "round-notes" }, linked(r.notes)) : null);
+    r.notes ? h("div", { class: "round-said" }, h("span", { class: "k", text: t("How it went") }), h("p", { class: "round-notes" }, linked(r.notes))) : null);   // named as the form names them, as the questions above are (they read as the map key's)
 }
 function roundAsked(r, j) {                                                         // a round's questions, each with the script that answers it: they lead the question map (plan.py, kind "asked")
   const lines = String(r.asked || "").split("\n").map((x) => x.trim()).filter(Boolean);   // as written, one a line
@@ -1231,8 +1270,17 @@ function roundForm(j, r) {                                                      
       if (!day) { fieldNote(f.elements.day, t("Write the day as 2026-11-09.")); return; }   // said under the field, in the panel's words
       if (time === null) { fieldNote(f.elements.time, t("Write the time as 19:00.")); return; }
       const body = { job: j.id, kind: f.elements.kind.value, at: day + (time ? "T" + time : ""), asked: f.elements.asked.value, notes: f.elements.notes.value };
-      if (r) body.id = r.id;
-      if (await act("/api/v1/tracker/round", body, t("Round kept."))) close(); } },
+      if (r) { body.id = r.id; body.was = (UI.roundEdit && UI.roundEdit.id === r.id && UI.roundEdit.was) || roundWas(r); }   // the round as this form opened on it, not as the last poll redrew it
+      try {
+        const out = await api("/api/v1/tracker/round", body);
+        toast(t("Round kept."), out && out.step ? { words: t("Undo"), run: () => undoOnly(out.step) } : null, "done"); schedule(); close();   // kept, as act() says it, with its Undo
+      } catch (err) {
+        if (!(err.info && err.info.what === "round_changed")) { actFailed("/api/v1/tracker/round", err); return; }   // anything else is said as any failed write is
+        toast(errorText(err), null, "bad");                                         // another window changed the round meanwhile: said, never silent
+        await refresh();                                                            // the round as it is now
+        const now = ((S.jobs.find((x) => x.id === j.id) || {}).rounds || []).find((x) => x.id === r.id);
+        forget(key); UI.roundEdit = now ? { job: j.id, id: r.id, was: roundWas(now) } : null; render();   // its form drawn again from it: the change can be made again over the other window's
+      } } },
     h("div", { class: "round-top" },
       h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": key + "kind" },
         Object.keys(ROUND_KIND).map((k) => h("option", { value: k, selected: k === kind || null, text: t(ROUND_KIND[k]) })))),

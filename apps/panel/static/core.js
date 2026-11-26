@@ -143,7 +143,7 @@ const UI = {                                                                    
   docTries: {},                                                                     // how many times in a row each failed, for the wait
   notified: {},                                                                     // reminders already shown as notifications
   typed: {},                                                                        // words typed in forms not sent yet, by field key
-  fieldNotes: {},                                                                   // a kept form's field whose words were refused: its note under it, by field key, through a redraw
+  fieldNotes: {},                                                                   // a field whose words were refused: its note and those words, by field key, through a redraw
 };
 const DRAFT_KEYS = /^(j-|r-|i-|f-|sentence-edit$)/;                                 // forms whose words are kept until sent (the rest save as you type): i- is an interview round
 document.addEventListener("input", (e) => {                                         // every keystroke in a kept form
@@ -331,6 +331,10 @@ const KIND = { role: "Employment", project: "Project", education: "Education", s
   award: "Award", certificate: "Certificate", other: "Other", card: "Overview", highlight: "Key project", layer: "Stack",
   competency: "Strength", about: "About me", motivation: "Motivation", typed: "Typed by you", profile: "Profile" };
 const STAGE = { preparing: "Preparing", submitted: "Submitted", interview: "Interview", result: "Result" };  // the tracker's columns
+function newestFirst(list) {                                                        // applications the newest first: by the day each was added, then by when on that day (one day's stood oldest first)
+  const at = new Map(list.map((j, i) => [j.id, i]));                                // the server's own order: by day, then by its count
+  return (a, b) => String(b.created || "").localeCompare(String(a.created || "")) || (b.seq || 0) - (a.seq || 0) || (at.get(b.id) ?? 0) - (at.get(a.id) ?? 0);
+}
 const RATING = { strong: "Met", weak: "In part", none: "Not met" };                 // how well a posting line is covered: the words Insights uses
 const RATING_CLS = { strong: "rate strong", weak: "rate weak", none: "rate none", draft: "ai" };   // its lamp: met, in part, not met, as the figures colour them
 const CATEGORY = { asked: "Asked before", posting: "Posting lines", resume: "Resume lines", portfolio: "Portfolio pages", term: "Terms", behavioral: "Behavioral",  // the question map's kinds
@@ -417,6 +421,7 @@ function errorText(e) {                                                         
     changed: t("The PDFs changed after they were checked. Make the PDFs again."), copy_unreadable: t("The copy on the Desktop did not read back, so it was taken away. Try again."),
     material_changed: t("This file changed after you added it, so no copy was made."), material: t("That file is no longer in the list. Open the job again."),
     next_changed: t("The next step was changed in another window, so your words were not saved. Its words are shown."),
+    round_changed: t("This round was changed in another window, so your changes were not saved. It is shown as it is now."),   // the round's form drawn again from it
     removed: t("That was put back or deleted already. The list shows how things are now."), busy: t("Wait until the work in progress ends, then try again."),
     delete_failed: t("Some of its files could not be deleted: another program may have them open. Close it and try again."),
     blind_table: t("That file is not a mask table."), blind_unread: t("The blind edition's text could not be read, so nothing was exported. Make the PDFs again."),
@@ -827,12 +832,13 @@ const pad2 = (n) => String(n).padStart(2, "0");
 const dayTime = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;   // a Date as 2026-11-10 04:37, this PC's time
 // A field whose words were refused says why under it, in the panel's own line (never the browser's bubble, whose complaint
 // stayed on the field and kept its form from being sent again): the rim turns the problem's colour, the keyboard goes back
-// to it, and the next keystroke takes the note away. A kept form's note (its words survive a redraw) is drawn again with it.
+// to it, and the next keystroke takes the note away. A field's note is drawn again with it, and with the words it refused
+// (a day typed wrong in the days table lost its note to the first poll's redraw while its words stayed).
 function fieldNote(box, words) {
   const key = box.dataset.key || "";                                                // the field's name in the form
   const host = box.closest(".field, .dt-cell") || box.parentElement;                // the field's own box: the note goes under the field
   const old = host && [...host.children].find((x) => x.classList.contains("fnote"));   // the note it shows now
-  if (key && DRAFT_KEYS.test(key)) { if (words) UI.fieldNotes[key] = words; else delete UI.fieldNotes[key]; }   // kept with the words typed, through a redraw
+  if (key) { if (words) UI.fieldNotes[key] = { words, text: box.value }; else delete UI.fieldNotes[key]; }   // kept with the words it refused, through a redraw, for every named field
   if (!words) {                                                                     // put right: the note and the mark go
     if (old) old.remove();
     box.removeAttribute("aria-invalid"); box.removeAttribute("aria-describedby");
@@ -846,12 +852,13 @@ function fieldNote(box, words) {
   box.addEventListener("input", () => fieldNote(box, ""), { once: true });           // a new try takes the note away
   box.focus({ preventScroll: true });                                               // back on the field to put it right
 }
-function noteOf(box) {                                                              // the note a field drawn again still has (its kept words were refused), to stand under it; null for none
-  const key = box.dataset.key, words = key && UI.fieldNotes[key];
-  if (!words) return null;                                                          // nothing refused
+function noteOf(box) {                                                              // the note a field drawn again still has (its words were refused), to stand under it; null for none
+  const key = box.dataset.key, kept = key && UI.fieldNotes[key];
+  if (!kept) return null;                                                           // nothing refused
+  if (box.value !== kept.text) box.value = kept.text;                               // the words it refused, not the saved value the redraw drew: the note stays with them until a new try
   box.setAttribute("aria-invalid", "true"); box.setAttribute("aria-describedby", "fn-" + key);   // marked as when it was said
   box.addEventListener("input", () => fieldNote(box, ""), { once: true });           // a new try takes it away
-  return h("span", { class: "fnote", id: "fn-" + key, text: words });              // already said once: drawn again without a second announcement
+  return h("span", { class: "fnote", id: "fn-" + key, text: kept.words });         // already said once: drawn again without a second announcement
 }
 function pickField(kind, attrs, value, onValue) {                                   // a day or a time typed the panel's way, or picked from the browser's own
   const read = kind === "date" ? isoDay : isoTime;

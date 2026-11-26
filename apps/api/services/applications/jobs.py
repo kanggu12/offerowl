@@ -68,7 +68,27 @@ def set_posting(api, jid: str, posting: str) -> None:
 ROLE_WORDS = re.compile(r"(엔지니어|개발자|매니저|디자이너|연구원|리서처|사이언티스트|분석가|아키텍트|운영자|담당자|기획자|\b(?:PM|PO|SRE|DevOps|MLOps)\b|"
                         r"engineer|developer|manager|designer|scientist|researcher|architect|analyst|lead\b)", re.I)  # words that name a role
 COMPANY_FORM = re.compile(r"(^\(주\)|^㈜|\(주\)$|㈜$|(?:랩스|랩|테크|소프트|시스템즈|코리아|컴퍼니|그룹|증권|은행|카드|생명|화재|전자|바이오|헬스케어|모빌리티|게임즈|"
-                          r"스튜디오|파트너스|네트웍스|솔루션즈|인베스트먼트|에이아이)$|^[A-Za-z][\w&.-]*(?:Labs?|AI|Inc\.?|Corp\.?|Tech|Technologies|Systems|Software)$)")  # a company's name by its form
+                          r"스튜디오|파트너스|네트웍스|솔루션즈|인베스트먼트|에이아이)$|(?<=\S)회사$|^[A-Za-z][\w&.-]*(?:Labs?|AI|Inc\.?|Corp\.?|Tech|Technologies|Systems|Software)$)")  # a company's name by its form ("회사" after a name: "회사" alone is a heading)
+
+
+def _title_words(line: str) -> str:
+    """A posting's title line as a card names it: no heading marks, no note in brackets ("(가상의 예제)", "[직무]"), no word
+    the posting uses for itself ("채용 공고")."""
+    words = re.sub(r"\s*[(\[].*?[)\]]\s*", " ", str(line).lstrip("# ")).strip()  # a note in brackets
+    return re.sub(r"\s*(?:채용\s*공고|채용|모집|공고|job posting|hiring)\s*$", "", words, flags=re.I).strip()  # the posting's own word for itself
+
+
+def _role_line(posting: str) -> str:
+    """The posting's own line that names its role, among the lines above its first section: for a posting whose first line is
+    its company's name alone. "" when none does: a role is never made up from another line."""
+    import cover  # src/cover.py: what a section's heading looks like (add_job's fit import put src on the path)
+    for line in [x.strip() for x in posting.splitlines() if x.strip()][1:12]:  # after the first line, among the first few
+        if cover.heading_kind(line):  # the duties begin: a role line comes before them
+            break
+        words = _title_words(line)  # as a title is cleaned
+        if words and len(words) <= 90 and ROLE_WORDS.search(words):  # a short line that names a role
+            return words
+    return ""
 
 
 def add_job(api, req: dict, select: bool = True) -> str:
@@ -87,15 +107,17 @@ def add_job(api, req: dict, select: bool = True) -> str:
         from . import fit as F  # the posting parser
         f = F.compute({"schema": "resume-profile/0.1", "roles": [{"org": "-", "projects": [{"id": "x", "title": "-", "summary": "-"}]}]}, posting)  # parse only
         company = (f.get("company") or "")[:80]  # the company the posting names
-        role = f.get("role") or posting.splitlines()[0]  # its title, else its first line
-        role = re.sub(r"\s*[(\[].*?[)\]]\s*", " ", role.lstrip("# ")).strip()  # a note in brackets ("(가상의 예제)")
-        role = re.sub(r"\s*(?:채용\s*공고|채용|모집|공고|job posting|hiring)\s*$", "", role, flags=re.I).strip()  # the posting's own word for itself
+        role = _title_words(f.get("role") or posting.splitlines()[0])  # its title, else its first line, without notes in brackets or the posting's word for itself
         if company and role.startswith(company):  # the company named twice
             role = role[len(company):].strip(" -·|,")
         if not company:  # no company the parser could name: a first line "가나다랩스 플랫폼 엔지니어" starts with it
             head, _, rest = role.partition(" ")  # its first word, and the rest
             if rest and ROLE_WORDS.search(rest) and COMPANY_FORM.search(head):  # the rest names the role, the first word reads as a company (never "플랫폼", "Senior")
                 company, role = head.strip("|,·-")[:80], rest.strip()
+        first = _title_words(posting.splitlines()[0]).strip("|,·-")  # the posting's first line, as a title is cleaned
+        if not company and first and " " not in first and COMPANY_FORM.search(first) and not ROLE_WORDS.search(first):   # one word that reads as a company, and names no role ("테스트회사" was kept as the role)
+            company = first[:80]  # the company the first line names
+            role = role if role and role != first else _role_line(posting)  # the posting's own role line, or none: never the company's name again
         role = role[:80]  # bounded
     with api.ws.lock:  # the folder name picked and its job written in one go: two adds at once never share a folder
         jid = _add_job_locked(api, company, role, posting, url)
@@ -201,6 +223,7 @@ def set_round(api, req: dict) -> dict | None:
     with api.ws.lock:  # looked up and changed in one step: a job deleted for good meanwhile is refused
         jid = api.need_job(req)  # which job
         st = api.ws.job(jid)  # its status
+        tracker.check_round_start(st, req)  # a form that started from a round another window has changed since: refused before any step
         with api.ws.change({"code": "undo_round", "company": st.get("company") or st.get("role")}, api.ws.job_files(jid)):  # one undo step
             rec = tracker.set_round(st, req)  # checked (a round never moves the card: a recruiter's call is a round too)
             api.ws.save_job(st)  # saved

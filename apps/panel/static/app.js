@@ -385,7 +385,7 @@ async function questionsFromFile(jid, f) {                                      
   try {
     const r = await postFile(`/api/v1/jobs/questions/file?job=${enc(jid)}`, f);
     const j = await r.json().catch(() => ({}));                                     // its answer
-    toast(r.ok ? tn(j.added, "{n} question added.", "{n} questions added.") : t("No question was found in it. Paste the form's questions as they appear."), null, r.ok ? "done" : "bad");
+    if (r.ok) questionsSaid(j); else toast(t("No question was found in it. Paste the form's questions as they appear."), null, "bad");   // counted as a paste is (views.js)
   } catch (_) { toast(t("No question was found in it. Paste the form's questions as they appear."), null, "bad"); }
   refresh();                                                                        // the card shows them
 }

@@ -412,6 +412,25 @@ class TestTracker(PanelCase):
         self.assertEqual("plain", next(j for j in st["jobs"] if j["id"] == jid)["next"])
         self.post("/api/v1/jobs/remove", {"job": jid})  # off the board, so the timeline test beside it sees its own card only
 
+    def test_a_round_saved_from_a_stale_start_is_refused(self):
+        jid = self.post("/api/v1/jobs", {"company": "델타", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # a card
+        rec = self.post("/api/v1/tracker/round", {"job": jid, "kind": "first", "at": "2026-11-12T14:00", "asked": "왜 이 회사", "notes": ""})["round"]
+        start = {k: rec.get(k, "") for k in ("kind", "at", "asked", "notes")}  # two windows open its form
+        round_of = lambda: next(r for r in next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid)["rounds"] if r["id"] == rec["id"])  # noqa: E731  as kept
+        self.post("/api/v1/tracker/round", {"job": jid, "id": rec["id"], **start, "notes": "window A's notes", "was": start})  # A saves first
+        out = self.post("/api/v1/tracker/round", {"job": jid, "id": rec["id"], **start, "kind": "second", "notes": "window B's notes", "was": start}, expect=400)  # B started before A saved
+        self.assertEqual("round_changed", out["what"])  # refused, with the word the page says in its own
+        self.assertEqual(("first", "window A's notes"), (round_of()["kind"], round_of()["notes"]))  # nothing of B's written, A's notes kept
+        # a window that changes only the kind: its form showed A's notes once a poll brought them, so it sends them and overwrites nothing
+        self.post("/api/v1/tracker/round", {"job": jid, "id": rec["id"], **start, "kind": "second", "notes": "window A's notes", "was": start})
+        self.assertEqual(("second", "window A's notes"), (round_of()["kind"], round_of()["notes"]))
+        self.post("/api/v1/tracker/round", {"job": jid, "id": rec["id"], "notes": "plain"})  # a caller that sends no start (the CLI, an agent) saves as before
+        self.assertEqual("plain", round_of()["notes"])
+        self.assertEqual("was", self.post("/api/v1/tracker/round", {"job": jid, "id": rec["id"], "notes": "x", "was": "stale"}, expect=400)["what"])  # a start that is not one
+        self.post("/api/v1/tracker/round", {"job": jid, "id": rec["id"], "remove": True, "was": start})  # a removal is no save over the other window's words (undo brings it back)
+        self.assertEqual([], next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid).get("rounds") or [])
+        self.post("/api/v1/jobs/remove", {"job": jid})  # off the board, so the timeline test beside it sees its own card only
+
     def test_board_timeline_reminders(self):
         jid = self.post("/api/v1/jobs", {"company": "감마클라우드", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # a card
         st = self.post("/api/v1/tracker/next", {"job": jid})["state"]  # preparing -> submitted

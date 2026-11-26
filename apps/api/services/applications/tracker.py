@@ -140,6 +140,34 @@ MAX_ROUNDS = 20  # rounds one card keeps: more than any hiring has
 ROUND_TEXT = 4000  # the questions asked, or the notes, of one round: a long debrief fits
 
 
+ROUND_FIELDS = ("kind", "at", "asked", "notes")  # what a round's form shows and sends back
+
+
+def _round_kept(k: str, v) -> str:
+    """A round's field as set_round keeps it: the words trimmed and cut to their bound, the kind and the day as sent."""
+    return str(v).strip()[:ROUND_TEXT] if k in ("asked", "notes") else str(v)  # the same shape on both sides of a comparison
+
+
+def check_round_start(st: dict, req: dict) -> None:
+    """A change to a round sent with `was`, the round as its form started from it ({kind, at, asked, notes}): a field another
+    window has changed since, which this change would overwrite with other words, refuses the whole change (a second
+    window wiped the first one's notes and answered "Round kept."). A field already holding what is sent overwrites nothing.
+    A caller that sends no `was` (the command line, an agent) changes the round as before. Raises ValueError."""
+    was = req.get("was")  # the round as the form started from it, when it says
+    if was is None or req.get("remove") is True or not req.get("id"):  # nothing to hold against: no start, a removal, a new round
+        return
+    if not isinstance(was, dict):  # a start that is not one
+        raise ValueError("was")
+    hit = next((r for r in st.get("rounds") or [] if r.get("id") == str(req.get("id"))), None)  # the round as it is now
+    if hit is None:  # set_round says the id is unknown
+        return
+    for k in ROUND_FIELDS:  # field by field: a window that changed only the notes never blocks a change of the day
+        if k in req and isinstance(was.get(k), str) and isinstance(req[k], str):  # both the start and the new words of this field
+            now = _round_kept(k, hit.get(k) or "")  # what the round holds
+            if now != _round_kept(k, was[k]) and now != _round_kept(k, req[k]):  # changed since, and this would write other words over it
+                raise ValueError("round_changed")  # refused, nothing overwritten: the page says so and draws the round again
+
+
 def set_round(st: dict, req: dict) -> dict | None:
     """Add, change or remove one interview round on a job's status (changed in place). A new round needs a kind and a day
     (YYYY-MM-DD, or with its time YYYY-MM-DDTHH:MM); `asked` holds the questions asked, one a line, and `notes` how it went.
