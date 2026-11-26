@@ -249,6 +249,7 @@ function undoLabel(l) {                                                         
     undo_remove_edition: ["Removed the edition {what}", "Removed an edition"], undo_put_back: ["Put back {what}", "Put back from the trash"],
     undo_questions: ["Changed the questions of {what}", "Changed the questions"],
     undo_carry: ["Brought scripts into {what}", "Brought scripts in"],
+    undo_scenes: ["Added scenes to {what}", "Added scenes"], undo_map: ["Made the question map of {what}", "Made a question map"],
     undo_answer: ["Changed an answer of {what}", "Changed an answer"],
     undo_own_copy: ["Started {what} from another edition", "Started an edition from another"], undo_own_edition: ["Brought in an edition for {what}", "Brought in an edition"] };   // 0.10.0: an own edition started or brought in
   const words = L[x.code] || ["A change"];                                          // an unknown step still reads

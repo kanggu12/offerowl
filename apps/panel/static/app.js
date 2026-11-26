@@ -349,15 +349,18 @@ $("scrim").addEventListener("click", () => { UI.drawer = false; if (UI.askOpen) 
 $("filepick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // picked files start a run
 $("scenepick").addEventListener("change", async (e) => {                         // interview scenes written before, into the job in view
   const files = [...e.target.files]; e.target.value = ""; if (!files.length || !UI.scenesFor) return;
-  let scenes = 0, refused = 0;                                                      // what came in
+  let scenes = 0, refused = 0, twice = 0, step = null;                              // what came in, what held no scenes, what was in the kit already
   for (const f of files) {                                                          // one request each
     try {
       const r = await postFile(`/api/v1/interview/scenes?job=${enc(UI.scenesFor)}`, f);
       const j = await r.json().catch(() => ({}));                                   // its answer
-      if (r.ok) scenes += j.scenes || 0; else refused++;                            // counted
+      if (r.ok) { scenes += j.scenes || 0; step = j.step || step; }                 // counted; the last step is the one the toast's Undo takes back
+      else if (j.error === "already_there") twice++; else refused++;                // the reason, as the server gives it
     } catch (_) { refused++; }
   }
-  toast(refused ? t("{n} scenes added; {m} files held no scenes.", { n: scenes, m: refused }) : tn(scenes, "{n} scene added.", "{n} scenes added."), null, refused ? "warn" : "done");
+  const said = [scenes || !(refused || twice) ? tn(scenes, "{n} scene added.", "{n} scenes added.") : "", twice ? tn(twice, "{n} file was in the kit already.", "{n} files were in the kit already.") : "",
+    refused ? tn(refused, "{n} file held no scenes.", "{n} files held no scenes.") : ""].filter(Boolean).join(" ");   // each reason on its own
+  toast(said, step && files.length === 1 ? { words: t("Undo"), run: () => undoOnly(step) } : null, refused || twice ? "warn" : "done");   // one file: its own Undo on the note
   if (typeof boardReload === "function") boardReload(UI.scenesFor);                 // the board reads them again
   refresh();
 });

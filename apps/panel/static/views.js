@@ -594,6 +594,14 @@ function docsPart(j, tk) {                                                      
 }
 const STEP_WORDS = { queued: "Starting", waiting_turn: "Waiting for the task before it to finish", writing_resume: "Writing the resume from your evidence", reviewing_depth: "Reviewing each project's depth", drawing_figures: "Drawing the figures from your evidence", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
   typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", typesetting_cover: "Typesetting the cover letter", interview_kit: "Making the interview questions" };
+async function makeMap(jid, go) {                                                   // the question map made (again) from the documents: an undo step of its own, and what was made said
+  const r = await act("/api/v1/interview/kit", { job: jid, lang: docLang() });
+  if (!r) return;                                                                   // refused: the note says why
+  if (go) { UI.jobTab = "interview"; UI.ivPart = "map"; }                           // the map itself, where it was made for
+  toast(tn(r.questions, "Made the question map: {n} question.", "Made the question map: {n} questions."), r.step ? { words: t("Undo"), run: () => undoOnly(r.step) } : null, "done");
+  if (typeof boardReload === "function") boardReload(jid);                          // the board reads it
+  render();
+}
 function tailorJob(jid) {                                                           // one action for all three documents
   return act("/api/v1/jobs/tailor", { job: jid, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover, typeset: UI.typeset && !S.engine });
 }
@@ -644,6 +652,7 @@ function interviewPart(j) {                                                     
     b && b.ready && part === "search" ? wideKeys : null,                              // the scripts over the whole width, and in a window of their own: both stay in the panel
     b && b.ready && part === "deck" && b.deck && b.deck.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "deck?lang=" + LANG) }, icon("slides"), t("Interview deck to print")) : null,   // the deck's printable pages in the panel's language
     b && b.ready && part === "map" && b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue") }, icon("copy"), t("Cue cards to print")) : null,
+    b && b.ready && part === "map" ? h("button", { class: "btn", type: "button", "data-key": "iv-remake", onclick: () => makeMap(j.id, false) }, icon("map"), t("Make the question map again")) : null,   // a map made before a fix keeps its old questions: made again from the documents
     b && b.ready && part === "map" ? addScenes() : null,                             // scripts written before, in the kit's markdown, beside the map they join (practice is a tab of its own: no second key for it)
     b && b.ready && part === "map" ? carryKeys() : null);                            // or everything another application's kit holds
   const addScenes = () => h("button", { class: "btn", onclick: () => { UI.scenesFor = j.id; $("scenepick").click(); } }, icon("upload"), t("Add scenes you wrote"));   // scripts written before
@@ -671,7 +680,7 @@ function interviewPart(j) {                                                     
   if (!b.ready && UI.ivPart === "talk") return h("div", { class: "ivpart" }, keys, talkPart(j), materialsPart(j));   // a talk needs no question map
   if (!b.ready) return h("div", { class: "ivpart" }, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
-    h("div", { class: "part-keys" }, h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }) }, icon("map"), t("Make the question map")),   // an icon as its neighbours have   // the main key first: it works on this PC alone
+    h("div", { class: "part-keys" }, h("button", { class: "btn primary", onclick: () => makeMap(j.id, true) }, icon("map"), t("Make the question map")),   // an icon as its neighbours have   // the main key first: it works on this PC alone
       addScenes(),                                                                   // or the scripts written before, which make the map too
       carryKeys(),                                                                   // or another application's kit, carried whole
       h("button", { class: "btn", onclick: () => { UI.ivPart = "talk"; render(); } }, icon("slides"), t("Prepare a presentation")))), materialsPart(j));   // a talk the interviewers asked for, without the map
@@ -1156,7 +1165,7 @@ function roundAsked(r, j) {                                                     
   const cat = b && b.ready ? (b.categories || []).find((c) => c.kind === "asked") : null;
   const qs = cat ? cat.questions.filter((q) => (q.rounds || []).includes(r.id)) : [];   // this round's questions as the map read them, a question asked again among them
   if (!qs.length) return h("div", { class: "round-asked" }, head, h("ul", {}, lines.map((q) => h("li", { text: q }))),   // no kit yet (or still read): the words as written
-    b && b.ready === false ? h("div", { class: "round-kit" }, h("button", { class: "btn small", type: "button", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }) }, icon("map"), t("Make the question map"))) : null);
+    b && b.ready === false ? h("div", { class: "round-kit" }, h("button", { class: "btn small", type: "button", onclick: () => makeMap(j.id, false) }, icon("map"), t("Make the question map"))) : null);
   const tk = task("scripts:" + j.id), writing = tk.state === "running";            // the agent writing this job's scripts now
   const missing = qs.filter((q) => ["none", "weak"].includes(q.coverage || "none")).map((q) => q.id).slice(0, 30);   // no script answers them, or one only in part (30 a press, as the route takes)
   const open = (id) => { UI.jobTab = "interview"; ivOpenScript(id); };              // the script in the scripts' search, on the interview tab

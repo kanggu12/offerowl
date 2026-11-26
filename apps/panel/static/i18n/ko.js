@@ -988,4 +988,10 @@ CATALOGS.ko = {
   "Write at least one topic the interviewers asked for.": "면접관이 요청한 주제를 하나 이상 적어 주세요.",
   "This page of the interview kit is not there.": "찾는 면접 자료가 없습니다.", "Open the Interview tab": "면접 탭 열기",
   "{company} interview kit": "{company} 면접 자료",
+  // 0.16.1: the kit's writes as undo steps, the map made again
+  "Added scenes to {what}": "{what}에 대본 추가", "Added scenes": "대본 추가", "Made the question map of {what}": "{what}의 예상 질문 만듦", "Made a question map": "예상 질문 만듦",
+  "Make the question map again": "예상 질문 다시 만들기",
+  "Made the question map: {n} question.": "예상 질문 {n}개를 만들었습니다.", "Made the question map: {n} questions.": "예상 질문 {n}개를 만들었습니다.",
+  "{n} file was in the kit already.": "파일 {n}개는 이미 들어 있습니다.", "{n} files were in the kit already.": "파일 {n}개는 이미 들어 있습니다.",
+  "{n} file held no scenes.": "파일 {n}개에는 대본이 없었습니다.", "{n} files held no scenes.": "파일 {n}개에는 대본이 없었습니다.",
 };
