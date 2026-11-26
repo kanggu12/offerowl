@@ -123,9 +123,9 @@ const SHOWN_PICS = {};                                                          
 function keptImg(props) {
   const key = String(props.src || "").split("?")[0], was = SHOWN_PICS[key];         // which picture, and what it showed last
   const img = h("img", { ...props, src: was && was !== props.src ? was : props.src });   // the last one at once while a new one is on its way
-  if (!was || was === props.src) { img.addEventListener("load", () => { SHOWN_PICS[key] = props.src; }, { once: true }); return img; }   // the first time, or the same: as it is
+  if (!was || was === props.src) { img.addEventListener("load", () => { if (img.isConnected) SHOWN_PICS[key] = props.src; }, { once: true }); return img; }   // the first time, or the same: as it is (a picture a later draw replaced records nothing)
   const next = new Image();                                                         // the new one, loaded aside
-  next.onload = () => { SHOWN_PICS[key] = props.src; img.src = props.src; };       // then shown in its place; one that fails leaves the last one, and the next draw asks again
+  next.onload = () => { if (!img.isConnected) return; SHOWN_PICS[key] = props.src; img.src = props.src; };   // then shown in its place (a draw since has its own); one that fails leaves the last one, and the next draw asks again
   next.src = props.src;
   return img;
 }
@@ -656,9 +656,7 @@ function viewDocuments(host) {                                                  
   const subline = $("dochead").querySelector(".viewhead > .sub"); if (subline) subline.title = subline.textContent;   // a subtitle the wide head cuts short with an ellipsis keeps its words on hover
   fill(host,
     buildBand(ed),                                                                  // the last PDFs of this edition failed: why, with the key that fixes it
-    counts.unsupported ? h("div", { class: "band" }, h("p", { text: UI.doc === "cover"   // the letter's sentences have no Edit of their own: what can be done there
-      ? t("A sentence with no evidence is marked with a red wave and cannot be exported. Write the letter again, or put the evidence in your profile.")
-      : t("A sentence with no evidence is marked with a red wave and cannot be exported. Click it to fix it, regenerate it or put the evidence in your profile.") }),
+    counts.unsupported ? h("div", { class: "band" }, h("p", { text: t("A sentence with no evidence is marked with a red wave and cannot be exported.") }),   // the state in one sentence; what to do is the key beside it and the sentence's own keys (a second sentence of advice)
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     blindBand(b),                                                                   // a blind edition says what its pages are
     checksBand(b),                                                                  // the checks its typeset pages failed, which keep them home
