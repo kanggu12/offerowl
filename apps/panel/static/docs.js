@@ -116,6 +116,19 @@ function sent(m, sid, extra, kids) {                                            
 // split: "lines" for a paragraph LibreOffice may break between its lines, "rows" for a table it may break between rows.
 // The classes carry the printed measures (app.css .rs); the widths of a table's columns are resume_form.js's own.
 const TWIPS_W = 10406;                                                              // the text's width in twips (layout.js CONTENT_W)
+// A picture of the resume drawn again under a new address (its figures and logos are made again when the profile changes: a
+// new stamp) keeps the one it showed until the new one has loaded (the overview was a grey box for 1.5 s after an
+// edit). Kept by the picture's path, so another application's or language's picture is never the one shown
+const SHOWN_PICS = {};                                                              // a picture's path -> the address it last showed, loaded
+function keptImg(props) {
+  const key = String(props.src || "").split("?")[0], was = SHOWN_PICS[key];         // which picture, and what it showed last
+  const img = h("img", { ...props, src: was && was !== props.src ? was : props.src });   // the last one at once while a new one is on its way
+  if (!was || was === props.src) { img.addEventListener("load", () => { SHOWN_PICS[key] = props.src; }, { once: true }); return img; }   // the first time, or the same: as it is
+  const next = new Image();                                                         // the new one, loaded aside
+  next.onload = () => { SHOWN_PICS[key] = props.src; img.src = props.src; };       // then shown in its place; one that fails leaves the last one, and the next draw asks again
+  next.src = props.src;
+  return img;
+}
 function resumeUnits(m) {                                                           // [{el, keep, label, sids, split}] for the pager
   const U = [], P = m.person || {}, L = m.labels || {}, ko = m.lang !== "en";      // the units, the person, the table heads; the faint English labels are the Korean edition's only
   const form = m.form || "detailed", plain = form === "compact";                   // the form it prints in (src/resume_form.js FORMS); the one-column form draws lines where the others draw tables
@@ -140,7 +153,7 @@ function resumeUnits(m) {                                                       
   for (const b of m.blocks || []) {                                                 // in print order
     if (b.type === "headline") add(h("p", { class: "r-headline" }, sent(m, b.sid)), { sids: [b.sid] });  // one line, or two where it was written so
     else if (b.type === "intro") add(h("p", { class: "r-prose" }, words(b.sids)), { sids: b.sids, split: "lines" });   // the introduction
-    else if (b.type === "figure") add(h("img", { class: "r-fig f-" + b.key, src: b.src, alt: "",   // the timeline or the hierarchy figure at 694 px, as printed (f-: the tracker owns .timeline)
+    else if (b.type === "figure") add(keptImg({ class: "r-fig f-" + b.key, src: b.src, alt: "",   // the timeline or the hierarchy figure at 694 px, as printed (f-: the tracker owns .timeline)
       style: `height:${Math.round(b.h * 694 / b.w)}px` }));
     else if (b.type === "section") {                                                // a heading: kept with what follows
       section = sectionKey(b);                                                      // for the margin label
@@ -177,7 +190,7 @@ function resumeUnits(m) {                                                       
       }
     } else if (b.type === "role") {                                                 // a company: its band, the line under it, a grey line, then its projects
       if (b.logo) add(h("div", { class: "r-gap" }), { keep: true });               // the band's 200 twips above it are a paragraph of their own
-      add(h("div", { class: "r-band" + (b.logo ? "" : " plain") }, b.logo ? h("img", { class: "r-logo", src: b.logo, alt: "" }) : null,
+      add(h("div", { class: "r-band" + (b.logo ? "" : " plain") }, b.logo ? keptImg({ class: "r-logo", src: b.logo, alt: "" }) : null,
         h("b", { text: b.org }), b.badge ? h("span", { class: "badge", text: b.badge }) : null,
         b.place ? h("span", { class: "place", text: b.place + "   " }) : null, h("span", { class: "when" + (b.tenure ? "" : " quiet"), text: (b.period || "") + (b.tenure ? ` (${b.tenure})` : "") })),   // the dates alone in grey, as the printed band (tenure off)
         { keep: true });
@@ -216,7 +229,7 @@ function lines(...items) {                                                      
   return items.filter((x) => x !== null && x !== undefined && x !== "").map((x, i) => (i ? h("div", { class: "g", text: x }) : h("div", {}, x))); // each a paragraph of the cell
 }
 function nameCell(logo, kids) {                                                     // a table's name cell: the logo tile at its left, centred on the lines
-  return logo ? { kids: [h("div", { class: "r-org" }, h("img", { class: "r-logo", src: logo, alt: "" }), h("div", {}, kids))], cls: "lg" } : { kids }; // no logo: the lines alone
+  return logo ? { kids: [h("div", { class: "r-org" }, keptImg({ class: "r-logo", src: logo, alt: "" }), h("div", {}, kids))], cls: "lg" } : { kids }; // no logo: the lines alone
 }
 function careerTable(m, b, L) {                                                     // the career summary with resume_form.js's columns and widths
   const en = m.lang === "en", logos = b.rows.some((r) => r.logo);                   // the edition; a logo column needs a wider name column
