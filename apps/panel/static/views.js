@@ -687,7 +687,7 @@ function interviewPart(j) {                                                     
   const tk = task("scripts:" + j.id);                                                // the writing task, when one runs
   const writing = tk.state === "running";                                           // writing now
   const parts = [["search", t("Search the scripts"), "search", t("Search")], ["deck", t("Interview deck"), "slides", t("Deck")], practice ? ["practice", t("Practice"), "mic", t("Practice")] : null,
-    ["map", t("Question map and scripts"), "map", t("Question map")], ["talk", t("Presentation"), "chart", t("Presentation")]].filter(Boolean);   // practice when the kit has it; each with a phone's short name
+    ["map", t("Question map and scripts"), "map", t("Map")], ["talk", t("Presentation"), "chart", t("Presentation")]].filter(Boolean);   // practice when the kit has it; each with a phone's short name
   const part = parts.some(([k]) => k === UI.ivPart) ? UI.ivPart : "search";         // what the tab shows: the search view, the deck, practice, the map and its scripts, or the talk
   const switcher = h("div", { class: "seg ivseg", role: "tablist", "aria-label": t("Interview") },
     parts.map(([k, w, ic, ws]) => h("button", { type: "button", role: "tab", "aria-selected": part === k ? "true" : "false", "aria-label": w, onclick: () => { UI.ivPart = k; render(); } },

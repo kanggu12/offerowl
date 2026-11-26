@@ -990,7 +990,7 @@ CATALOGS.ko = {
   "{company} interview kit": "{company} 면접 자료",
   // 0.16.1: the kit's writes as undo steps, the map made again
   "Added scenes to {what}": "{what}에 대본 추가", "Added scenes": "대본 추가", "Made the question map of {what}": "{what}의 예상 질문 만듦", "Made a question map": "예상 질문 만듦",
-  "Make the question map again": "예상 질문 다시 만들기",
+  "Make the question map again": "예상 질문 다시 만들기", "Map": "질문 지도",   // the map's tab on a phone: one short word
   "Made the question map: {n} question.": "예상 질문 {n}개를 만들었습니다.", "Made the question map: {n} questions.": "예상 질문 {n}개를 만들었습니다.",
   "{n} file was in the kit already.": "파일 {n}개는 이미 들어 있습니다.", "{n} files were in the kit already.": "파일 {n}개는 이미 들어 있습니다.",
   "{n} file held no scenes.": "파일 {n}개에는 대본이 없었습니다.", "{n} files held no scenes.": "파일 {n}개에는 대본이 없었습니다.",

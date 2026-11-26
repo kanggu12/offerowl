@@ -2737,3 +2737,11 @@ svg[data-i] { overflow: visible; }                                              
 .qboard { align-items: start; }                                                       /* each column as tall as its questions: a row at one height left empty bands under the short ones */
 .kit-body .ko-note, .deck-note { padding: 2px 0 2px 14px; border: 0; border-left: 1px solid var(--line-2); border-radius: 0; background: none; }   /* the English beside the script: a column with a hairline rule, never a box inside the card */
 .kit-body .ko-note .nh { padding: 0; background: none; }                              /* its name as plain words, not a chip inside the box */
+.kit-q::placeholder { text-overflow: ellipsis; }                                      /* a placeholder longer than the box ends in "…", never in half a syllable */
+@media (max-width: 640px) {                                                           /* a phone */
+  .pr-head h3 { flex: 1 0 100%; }                                                     /* the title on its own line, so both clocks sit on the next one (the second dropped to a line of its own) */
+  .ivtop .part-keys { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }   /* the part's keys one under another at one width, never four widths */
+  .ivtop .part-keys > .btn { width: 100%; justify-content: center; }
+  .ivtop .part-keys .carry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }   /* which application, then its key: one row, even halves */
+  .ivtop .part-keys .carry .combo, .ivtop .part-keys .carry .btn { width: 100%; }
+}
