@@ -988,4 +988,7 @@ CATALOGS.ko = {
   "Write at least one topic the interviewers asked for.": "면접관이 요청한 주제를 하나 이상 적어 주세요.",
   "This page of the interview kit is not there.": "찾는 면접 자료가 없습니다.", "Open the Interview tab": "면접 탭 열기",
   "{company} interview kit": "{company} 면접 자료",
+  // 0.16.1: sturdiness
+  "Kept the writing rules {what}": "작성 규칙 {what} 저장", "Kept writing rules": "작성 규칙 저장", "Kept a rule: {what}": "규칙 저장: {what}", "Kept a rule": "규칙 저장",
+  "Replace the rules {name}?": "{name} 규칙을 바꿀까요?", "The rules kept under that name are replaced by this file. Undo brings them back.": "그 이름으로 저장된 규칙이 이 파일로 바뀝니다. 되돌리기로 돌아옵니다.", "Replace": "바꾸기",
 };

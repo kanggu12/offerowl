@@ -394,7 +394,10 @@ $("stylepick").addEventListener("change", async (e) => {                        
   let pack = null;                                                                  // its rules
   try { pack = JSON.parse(await f.text()); } catch (_) { /* not JSON */ }
   if (!pack || typeof pack !== "object" || Array.isArray(pack)) { toast(t("That file is not a rules file."), null, "bad"); return; }
-  const r = await act("/api/v1/style", { name: f.name.replace(/\.json$/i, ""), pack });   // checked and kept, then in use
+  const name = f.name.replace(/\.json$/i, "");                                       // the name it is kept under, as the server makes it
+  const kept = name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").slice(0, 60).replace(/^[-.]+|[-.]+$/g, "") || "mine";   // a safe file name, "mine" when nothing is left
+  if ((S.styles || []).includes(kept === "default" ? "mine" : kept) && !await askFirst({ title: t("Replace the rules {name}?", { name: kept === "default" ? "mine" : kept }), text: t("The rules kept under that name are replaced by this file. Undo brings them back."), ok: t("Replace") })) return;   // a pack of that name is there: asked first
+  const r = await act("/api/v1/style", { name, pack });                            // checked and kept, then in use
   if (r) toast(t("The rules {name} are in use.", { name: r.style }), null, "done");
 });
 $("blindpick").addEventListener("change", async (e) => {                         // a person's own table for the blind edition
