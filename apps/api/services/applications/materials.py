@@ -53,6 +53,7 @@ KINDS = {  # the kinds a job keeps, by their extension, and the type a file of e
     "jpg": "image/jpeg",  # a photo of a whiteboard
 }
 TEXT = ("md", "html", "txt", "py")  # the kinds that are text, answered with their character set
+MAGIC = {"pdf": (b"%PDF-",), "pptx": (b"PK\x03\x04",), "docx": (b"PK\x03\x04",), "png": (b"\x89PNG\r\n\x1a\n",), "jpg": (b"\xff\xd8\xff",)}  # how each binary kind starts (random bytes named .pdf were kept)
 PAGED = ("pdf", "pptx", "docx")  # the kinds a preview shows as page pictures
 MAX_BYTES = 50_000_000  # one file: a long deck full of pictures fits, a video does not
 PREVIEW_PAGES = 60  # the pages a preview draws: a long document shows its start, and the file holds the rest
@@ -180,6 +181,8 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
         raise ValueError("empty")
     if len(data) > MAX_BYTES:  # over the cap (the upload's own check stops it sooner)
         raise ValueError("too_large")
+    if ext in MAGIC and not data.startswith(MAGIC[ext]):  # a file whose bytes are not the kind its name says
+        raise ValueError("material_kind")
     digest = hashlib.sha256(data).hexdigest()  # what came in
     with ws.lock:  # one writer: two uploads never take the same name or id
         d = folder(ws, jid)  # jobs/<job>/materials/

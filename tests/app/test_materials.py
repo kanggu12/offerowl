@@ -291,6 +291,11 @@ class KeptAsTheyCame(Server):
             code, out = self.send("big.md", b"x" * 11)  # over it
         self.assertEqual((413, "too_large"), (code, out.get("error")))  # refused before it is read
 
+    def test_a_binary_kind_must_start_as_that_kind(self):
+        code, out = self.send("random.pdf", b"\x00\x01 not a pdf at all " * 10)  # bytes named .pdf
+        self.assertEqual((400, "material_kind"), (code, out.get("error")))  # refused as the kind it is not
+        self.assertEqual("ok.pdf", self.add("ok.pdf", b"%PDF-1.4\n%fictional\n")["name"])  # a PDF's own start is kept
+
     def test_the_same_file_again_is_said_and_a_removed_copy_takes_no_number(self):
         note = "# 3차 면접 메모\n".encode("utf-8")  # a fictional note
         first = self.add("r3_note.md", note)

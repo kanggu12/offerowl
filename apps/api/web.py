@@ -17,6 +17,7 @@ import http.server  # the server
 import json  # bodies
 import logging  # errors to the log
 import os  # OFFEROWL_ALLOWED_HOSTS, and an upload's own file name
+import re  # a file name's control characters
 import threading  # an upload's own file name
 import time  # the date in a backup's name
 import urllib.error  # the kit's refusals
@@ -548,6 +549,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if data is None:  # refused, and answered
             return  # nothing more
         name = urllib.parse.unquote(self.headers["X-File-Name"])  # the file's own name: its kind, and the name it is kept under
+        name = re.sub(r"[\x00-\x1f\x7f]", "", name)  # no control character in a name any list shows (a NUL stayed in the record's name)
         if not route.whole_name:  # a route that does not shorten it itself
             name = name[:200]
         try:

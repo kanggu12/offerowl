@@ -200,7 +200,7 @@ async function act(path, body, okText, okKind = "done") {                       
     if (okText) toast(okText, okKind === "done" && j && j.step ? { words: t("Undo"), run: () => undoOnly(j.step) } : null, okKind);   // a change made: its Undo on the note (a phone's band covers the bar's)
     schedule(); return j;                                                           // polled while a task runs
   }
-  catch (e) { toast(e.message === "offline" ? t("Offerowl is not answering, so this was not saved.") : errorText(e), null, "bad"); return null; }   // the reason in words; a server gone says so too, beside the bar's band
+  catch (e) { toast(e.message === "offline" ? (/^\/api\/v1\/undo/.test(path) ? t("Offerowl is not answering, so nothing was undone.") : t("Offerowl is not answering, so this was not saved.")) : errorText(e), null, "bad"); return null; }   // an undo is not a save   // the reason in words; a server gone says so too, beside the bar's band
 }
 // A window opened on one application's scripts (/?job=<id>&show=scripts, app.js fromAddress) keeps that application: the
 // panel's other windows keep theirs, and the server's choice stays the plain panel's. It lasts until an application is

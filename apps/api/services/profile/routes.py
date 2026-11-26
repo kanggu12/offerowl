@@ -54,7 +54,10 @@ def get_style(a, q, m):
 
 def post_read(a, req, path):
     """POST /api/v1/materials/read: read the listed materials."""
-    return {"started": a.tasks.ingest([str(x) for x in req.get("ids") or []])}  # False when a reading already runs
+    ids = req.get("ids") or []  # the materials' ids
+    if not isinstance(ids, list) or not all(isinstance(x, str) for x in ids):  # a number or a boolean was a 500
+        raise ValueError("ids")  # 400 bad_request, what "ids"
+    return {"started": a.tasks.ingest(ids)}  # False when a reading already runs
 
 
 def post_remove(a, req, path):

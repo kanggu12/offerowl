@@ -502,6 +502,7 @@ CATALOGS.ko = {
   "{name} could not be added.": "{name}: 넣지 못했습니다.", "{n} file added.": "파일 {n}개를 넣었습니다.", "{n} files added.": "파일 {n}개를 넣었습니다.",
   "{n} more file was not added.": "다른 파일 {n}개도 넣지 못했습니다.", "{n} more files were not added.": "다른 파일 {n}개도 넣지 못했습니다.",
   "{name}: the same file is in the list already.": "{name}: 같은 파일이 이미 목록에 있습니다.",
+  "Offerowl is not answering, so nothing was undone.": "Offerowl 서버가 답하지 않아 되돌리지 못했습니다.",
   "{n} file was not added.": "파일 {n}개를 넣지 못했습니다.", "{n} files were not added.": "파일 {n}개를 넣지 못했습니다.",
   "This file changed after you added it, so no copy was made.": "넣은 뒤에 파일이 바뀌어 복사하지 않았습니다.",
   "That file is no longer in the list. Open the job again.": "그 파일은 목록에 없습니다. 공고를 다시 열어 주세요.", "Removed {what}": "{what} 삭제",
