@@ -76,14 +76,11 @@ def resume_lines(text):
 
 
 def person_names(prof):
-    """The person's own names, folded (lower case, no spaces): the Korean name and the Latin one, from the profile."""
+    """The words of the person's own names, lower case: "홍길동", and "gildong" and "hong" from "Hong, Gildong" or "Gildong Hong"."""
     person = (prof or {}).get("person") if isinstance((prof or {}).get("person"), dict) else {}  # the person's block
     english = person.get("en") if isinstance(person.get("en"), dict) else {}  # some profiles keep the English name apart
     names = (person.get("name"), person.get("name_en"), english.get("name"))  # every place a name may be
-    out = {re.sub(r"[\s()\-]+", "", str(n)).lower() for n in names if n}  # folded, as a cover prints it
-    for n in names:  # the Latin and the Hangul part of "홍길동 (Gil-Dong Hong)" each count too
-        out.update(re.sub(r"[\s\-]+", "", m).lower() for m in re.findall(r"[A-Za-z][A-Za-z\- ]+[A-Za-z]|[가-힣][가-힣 ]*[가-힣]", str(n or "")))  # one name written two ways
-    return {x for x in out if len(x) >= 2}  # a single letter is no name
+    return {w.lower() for n in names for w in re.findall(r"[A-Za-z]+|[가-힣]+", str(n or "")) if len(w) >= 2}  # its words, one letter is no name
 
 
 def employer_names(prof):
@@ -107,13 +104,15 @@ def employer_names(prof):
 
 
 def is_cover(title, lines, k, names):
-    """A page that only names the person (the deck's cover): its title is the name, or it is a short first page with the
-    name in its first lines."""
-    fold = lambda x: re.sub(r"[\s()\-]+", "", str(x)).lower()  # spacing and marks do not matter
-    if any(fold(title) == n for n in names):  # the title is the name
+    """A page that only names the person (the deck's cover): its title is made of the name's words alone, or it is a short
+    first page with the name in its first lines."""
+    words = lambda x: [w.lower() for w in re.findall(r"[A-Za-z]+|[가-힣]+", str(x))]  # a text's words
+    title_words = words(title)  # the title's
+    if title_words and all(w in names for w in title_words):  # nothing but the name
         return True
-    head = fold(" ".join(lines[:4]))  # the first lines of the page
-    return k == 1 and len(" ".join(lines).split()) < 60 and any(n in head for n in names)  # the name on a short first page
+    head = set(words(" ".join(lines[:4])))  # the first lines of the page
+    # a short first page holding the name: its Hangul name whole, or two of its Latin words
+    return k == 1 and len(" ".join(lines).split()) < 60 and (any(w in head and re.match("[가-힣]", w) and len(w) >= 3 for w in names) or len(names & head) >= 2)
 
 
 def portfolio_pages(text, names=()):

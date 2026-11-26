@@ -395,6 +395,7 @@ class AnticipateTest(unittest.TestCase):
         body = "Moving the scheduler to a pair of nodes with a longer text that fills the page well beyond twelve words\f"  # a real page
         pages = plan.portfolio_pages("홍길동 Portfolio of Gildong Hong, a platform engineer, twenty twenty six edition\f" + body, plan.person_names(prof))
         self.assertEqual(["Moving the scheduler to a pair of nodes with a longer text that fills the page well beyond twelve words"], [t for _, t, _ in pages])  # the cover is gone
+        self.assertEqual(1, len(plan.portfolio_pages("홍길동 Hong, Gildong\f" + body, plan.person_names(prof))))  # a cover that writes the name in both orders and nothing else
         self.assertEqual(2, len(plan.portfolio_pages("홍길동 Portfolio of Gildong Hong, a platform engineer, twenty twenty six edition\f" + body)))  # without names both stay
 
 
