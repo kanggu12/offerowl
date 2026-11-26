@@ -356,6 +356,32 @@ class PanelKeys(unittest.TestCase):
         finally:
             p.evaluate("UI.editDays = false; forget('dt-'); UI.jobsMode = 'list'; render()")
 
+    def test_7i_the_documents_head_keeps_its_words_and_its_keys(self):
+        # the Documents head from 1400 px cut its subtitle to one line with an ellipsis and kept its keys on one row
+        # that ran past the head, the page sliding sideways in English; at 700 px the lock left its export group
+        p = self.page
+        jid = p.evaluate("S.job")
+        role = p.evaluate("(jid) => S.jobs.find((j) => j.id === jid).role || ''", jid)
+        head = """() => { const d = document.getElementById('dochead'), r = d.getBoundingClientRect(), s = d.querySelector('.viewhead > .sub');
+            const keys = [...d.querySelectorAll('.viewhead button, .viewhead .toggle')].filter((k) => k.getBoundingClientRect().width > 0);
+            return { cut: s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1, whole: s.title === s.textContent,
+                     out: keys.filter((k) => k.getBoundingClientRect().right > r.right + 0.5).map((k) => k.textContent),
+                     wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }"""
+        try:
+            p.evaluate("(jid) => act('/api/v1/tracker/edit', { job: jid, role: 'Senior Platform Engineer, Deployment and Reliability' })", jid)   # a role as long as postings have
+            p.evaluate("go('documents')")
+            for w in (700, 1000, 1400, 1440, 1600):
+                p.set_viewport_size({"width": w, "height": 900})
+                for doc in ("resume", "cover", "deck"):
+                    p.evaluate(f"UI.doc = '{doc}'; UI.sel = null; render()")
+                    p.wait_for_timeout(350)
+                    got = p.evaluate(head)
+                    self.assertEqual({"cut": False, "whole": True, "out": [], "wide": 0}, got, (w, doc))  # its words whole, every key inside, no sideways scroll
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+            p.evaluate("([jid, role]) => act('/api/v1/tracker/edit', { job: jid, role })", [jid, role])
+            p.evaluate("UI.doc = 'resume'; go('jobs')")
+
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)
 

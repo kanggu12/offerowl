@@ -2751,17 +2751,22 @@ svg[data-i] { overflow: visible; }                                              
 /* ---- 0.16.1: sturdiness ---- */
 /* the keys that fix several lines of a run's list at once stand under the list, with the list's own spacing */
 .problist-keys { display: flex; flex-wrap: wrap; gap: var(--gap-xs); margin-top: var(--gap-s); }
-/* the Documents head keeps one height on every tab: from 1400 px the title and the keys share one row, the subtitle giving way with an ellipsis (its words are on the key's title); from 860 px up to that the keys always take the row under the title */
-@media (min-width: 1400px) {
-  .dochead .viewhead { flex-wrap: nowrap; }
-  .dochead .viewhead > .sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dochead .viewhead > .docacts { flex: none; flex-wrap: nowrap; }
-  .dochead .viewhead > .grow { flex: 1 1 0; min-width: 0; }
-}
-@media (min-width: 860px) and (max-width: 1399px) {
-  .dochead .viewhead > .docacts { flex: 1 1 100%; }
-}
 /* ---- 0.16.2: applications, documents, materials ---- */
+/* the Documents head (it keeps one height on every tab): the title's row holds the title, the subtitle
+   and the start key, the subtitle in two lines at most (its whole words on its title); from 860 px the keys take the row under
+   it on every tab and wrap inside the head; no key leaves the head at any width (the 0.16.1 rules cut the subtitle to 157 of
+   391 px at 1440 and let English keys run 12 to 52 px past the head) */
+.dochead .viewhead > .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; }   /* two lines at most, never one cut short */
+@media (min-width: 860px) {
+  .dochead .viewhead { flex-wrap: wrap; }                                             /* the title's row, then the keys' row */
+  .dochead .viewhead > .sub { flex: 1 1 0; min-width: 0; max-width: max-content; }    /* the room the title's row has, up to its own width: the start key stays beside its words */
+  .dochead .viewhead > .grow { display: none; }                                       /* the keys have a row of their own: nothing to push apart */
+  .dochead .viewhead > .edrm { order: 1; margin-left: auto; }                         /* a named edition's remove key at the title row's end, away from the keys that make it */
+  .dochead .viewhead > .docacts { order: 2; flex: 1 1 100%; flex-wrap: wrap; }        /* the keys under the title on every tab, wrapping inside the head */
+}
+@media (min-width: 641px) and (max-width: 859px) {
+  .viewhead .docacts > .expgrp { min-width: max-content; }                            /* Export and the lock go to the next row together, never the lock past the head (700 px: 25 to 45 px out) */
+}
 /* a board card's foot: its day is never cut; the foot wraps before the day would give way, and on a narrow board every card puts its move key on a line of its own, the day keeping the first */
 .tfoot { flex-wrap: wrap; row-gap: 6px; }                                             /* a foot with no room wraps its keys under the day */
 .tfoot .when { flex: 1 0 auto; overflow: visible; text-overflow: clip; }              /* the day takes the room it needs, never less */
