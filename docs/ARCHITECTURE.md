@@ -188,7 +188,7 @@ All in the data folder (`%LOCALAPPDATA%\Offerowl`, `~/Library/Application Suppor
 | `workspace-before-restore-<day>-<time>/` | Beside `workspace/`: the workspace as it was before a backup was restored. The Trash lists these folders and deletes them |
 | `logs/` | Each log capped in size, with one older file kept |
 | `runtime/` | The Node.js the desktop app carries, unpacked at its first start |
-| `settings.json` | The language, the theme, the agent, the resume's form, the deck's look, the photo, the writing rules, and what the export writes |
+| `settings.json` | The language, the theme, the agent, the resume's form, the deck's look, the photo, the writing rules, and what the export writes. One that does not read as settings is kept as `settings.json.bad` before a change of a setting replaces it |
 
 ## The HTTP API
 

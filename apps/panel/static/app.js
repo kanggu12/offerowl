@@ -125,13 +125,12 @@ function drawMenu() {                                                           
     h("label", { class: "item" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); } })),   // emptied: the same file can be picked again
     S.version && S.version !== "0" ? [h("hr"), h("p", { class: "menu-ver", text: t("Offerowl version {v}", { v: S.version }) })] : null);   // the version, also here: the bar's narrowest width has no room for it  // a label is the input's key
 }
-async function saveBackup(e) {                                                      // a backup link: the disk's room asked first, so a full disk is said in words, never a download that fails with no word
-  const link = e.currentTarget;                                                     // the link clicked (the menu's or the Library's)
-  if (link.dataset.roomOk) { delete link.dataset.roomOk; return; }                  // asked just now: the browser saves the file
+async function saveBackup(e) {                                                      // a backup key: the disk's room asked first, so a full disk is said in words, never a download that fails with no word
   e.preventDefault();                                                               // not before the answer
   try { await api("/api/v1/workspace/backup?check=1"); }                            // room for the zip beside the workspace?
   catch (err) { actFailed("/api/v1/workspace/backup", err); return; }               // no: why, in words; nothing was made
-  link.dataset.roomOk = "1"; link.click();                                          // yes: the download itself
+  const a = h("a", { href: "/api/v1/workspace/backup", download: "", hidden: true });   // yes: the download, from a link of its own (a redraw meanwhile may have replaced the key)
+  document.body.append(a); a.click(); a.remove();                                   // the browser saves it under the name the answer gives
 }
 async function restoreBackup(file) {                                               // a backup in the workspace's place, once the person agrees
   if (!file) return;                                                                // nothing picked
