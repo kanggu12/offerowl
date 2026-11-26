@@ -70,6 +70,8 @@ async function build(cfg) {
   ok("the about-me prints by default", full.body.includes("자기소개") && full.body.includes("ABOUT ME"));
   ok("an edition made with about: false leaves it out", !noAbout.body.includes("자기소개") && !noAbout.body.includes("ABOUT ME"));
   ok("and keeps the rest of the resume", noAbout.body.includes("CAREER SUMMARY") || noAbout.body.includes("OVERVIEW"));
+  const side = JSON.parse(fs.readFileSync(path.join(OUT, "choices_no_about.highlights.json"), "utf8"));   // what the checks read beside it
+  ok("the checks are told the about-me was left out on purpose", (side.parts.omitted || []).includes("자기소개"), JSON.stringify(side.parts.omitted));
   fs.rmSync(OUT, { recursive: true, force: true });                      // nothing left behind
   console.log(`form choices tests: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
