@@ -326,14 +326,14 @@ function menuLabel(name) {  // "D. Behavioral, career, HR" -> "D" + short name
   // the words fitted to the box: a phone's box held a third of them, cut mid-syllable, and the language chips' room
   // takes some on a wide window too. The short words where the whole ones do not fit; the whole ones in its title
   const phPen = document.createElement("canvas").getContext("2d");                 // measures the words in the box's own type
-  const fitPh = () => {
-    const cs = getComputedStyle(qIn), room = qIn.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  const fitPh = () => {                                                            // the whole words, or the short ones when they do not fit
+    const cs = getComputedStyle(qIn), room = qIn.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);   // its type, and the room inside its padding
     if (room <= 0 || !phPen) return;                                                // not laid out yet: fitted when it is
     phPen.font = cs.font;                                                           // its size, weight and family
-    qIn.placeholder = STR.placeholder_short && phPen.measureText(PH).width > room ? STR.placeholder_short : PH;
+    qIn.placeholder = STR.placeholder_short && phPen.measureText(PH).width > room ? STR.placeholder_short : PH;   // never cut mid-syllable
   };
   const phWatch = window.ResizeObserver ? new ResizeObserver(fitPh) : null;        // the box grows and shrinks with the window and the keys beside it
-  if (phWatch) phWatch.observe(qIn);
+  if (phWatch) phWatch.observe(qIn);                                               // fitted at its first layout and each change after
   const homeKey = h("button", { class: "btn kit-home", type: "button", title: fmt("home_title") }, icon("grid"), fmt("home"));   // back to the contents
   const langSeg = h("div", { class: "seg kit-lang", role: "group", "aria-label": fmt("lang_group") },
     [["both", fmt("lang_both"), "Alt+1"], ["ko", "KO", "Alt+2"], ["en", "EN", "Alt+3"]].map(([v, w, key]) =>
@@ -574,7 +574,7 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
     el.className = "kit-cards phone lang-" + lang;
     el.innerHTML = board.map((r, k) => cardHtml(r, k)).join("");                    // no measuring: the column grows with the cards
     const more = weakMore();                                                        // a question nothing is close to: the others under the best few, a row away
-    if (more) el.append(moreRow(tn(more, "{n} more script", "{n} more scripts"), { run: openWeak }));
+    if (more) el.append(moreRow(tn(more, "{n} more script", "{n} more scripts"), { run: openWeak }));   // the panel's own "more" row (core.js)
     if (words.length) el.querySelectorAll(".kit-card").forEach((c) => markQuery(c, words));   // the query's words underlined
     boardOrder = board.map((_, k) => k);
     screensBox.hidden = true;                                                       // a narrow view scrolls down: no screens to turn

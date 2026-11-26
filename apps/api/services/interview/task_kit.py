@@ -107,14 +107,14 @@ class Kits:
         until one changes; 0 when the job has no kit or it would not start."""
         from .studio import turns  # a scene's dialogue, as the board reads it
         if not self.kit_url(job_id):  # no kit, or it would not start
-            return 0
-        with self.kit_lock:
+            return 0  # nothing to print
+        with self.kit_lock:  # never while another request starts or takes one
             got = self.kit_srvs.get(job_id)  # its server, started above
         if not got:  # let go meanwhile
-            return 0
+            return 0  # read as none
         index = got[0].RequestHandlerClass.index  # the server's own index
         index.ensure()  # the files read again when one changed
-        return sum(1 for it in index.items if it.get("role") in ("scenes", "deep") and turns(it.get("md", "")))
+        return sum(1 for it in index.items if it.get("role") in ("scenes", "deep") and turns(it.get("md", "")))  # a scene or a deep dive with its dialogue
 
     def kit_deck(self, job_id: str, lang: str = "ko") -> dict | None:
         """What the panel's own interview deck draws (src/interview/deck.py data): the same scripts in the same order as the

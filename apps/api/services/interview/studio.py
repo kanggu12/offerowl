@@ -224,7 +224,7 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
     from interview.job import Job  # the kit as it reads its files, for the ids it gives them
     jid = api.need_job({"job": jid})  # which job
     if Path(name).suffix.lower() not in SCENE_KINDS:  # a document of another kind is not read as scenes, whatever its bytes
-        raise ValueError("scenes_kind")
+        raise ValueError("scenes_kind")  # 400 with its own words
     try:
         text = data.decode("utf-8-sig")  # the kit's files are UTF-8
     except UnicodeDecodeError as exc:
@@ -246,11 +246,11 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
     st = api.ws.job(jid)  # its name, for the undo key
     def places():  # {(file, its n-th item): id}, as the kit numbers its items now (the ids made unique across its files)
         seen = {}  # items counted so far per file
-        out = {}
-        for it in corpus.load(Job(api.ws.job_dir(jid), confined=True))[0] if (iv / "kit.json").is_file() else []:
-            k = seen[it.get("file")] = seen.get(it.get("file"), -1) + 1
-            out[(it.get("file"), k)] = it["id"]
-        return out
+        out = {}  # (file, n) -> id
+        for it in corpus.load(Job(api.ws.job_dir(jid), confined=True))[0] if (iv / "kit.json").is_file() else []:  # no kit yet: nothing numbered
+            k = seen[it.get("file")] = seen.get(it.get("file"), -1) + 1  # its place in its file
+            out[(it.get("file"), k)] = it["id"]  # and the id the kit gives it there
+        return out  # every item of the kit
     # one undo step takes the scenes back with the map and the kit's settings they changed, and the folders it made
     with api.ws.lock, api.ws.change({"code": "undo_scenes", "company": st.get("company") or st.get("role")},
                                     made_rels(api, jid) + [(iv / free).relative_to(api.ws.root).as_posix()], join=join or None):
@@ -266,14 +266,14 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
             kit["sources"] = [{"file": f.name, "role": next((r for start, r in SCENE_ROLES if f.stem.lower().startswith(start)), "scenes")} for f in sorted(iv.glob("*.md"))]
             kit["sources"].append({"file": "@stories", "role": "reference"})  # the workspace's stories stay searchable
         added = kit.get("added") if isinstance(kit.get("added"), list) else []  # the files the person added, as the board counts them
-        kit["added"] = [x for x in added if isinstance(x, str)] + [dest.name]
+        kit["added"] = [x for x in added if isinstance(x, str)] + [dest.name]  # this one joins them
         write_json(iv / "kit.json", kit)  # saved
         api.tasks.ensure_kit(jid, lang)  # the question map sees them, in its own language
         now = places()  # and after: the new file's scenes, and any other the new one took a number from
     api.tasks.let_kit_go(jid)  # its server reads the new file
     was.update({(dest.name, k): it["id"] for k, it in enumerate(items)})  # the new file's numbers as written
     renamed = [[was[p], now[p]] for p in now if p in was and was[p] != now[p]]  # every number that changed, in the kit's order
-    return {"scenes": len(items), "file": dest.name, "step": api.ws.mine(), "renamed": renamed}
+    return {"scenes": len(items), "file": dest.name, "step": api.ws.mine(), "renamed": renamed}  # the note says each
 
 
 def carry_kit(api, req: dict) -> dict:

@@ -40,19 +40,19 @@ def drop_record_notes(lines, unref=lambda x: x):
     read as the page shows them (unref: the cross-references taken out first, a bracketed "(대장 12)" among them), as the
     search view leaves them out; every other note stays as it is."""
     blocks = []  # [the note's own line, the lines that run on under it]
-    for ln in lines:
+    for ln in lines:  # in order
         s = ln.strip()  # as the label is read
         if not blocks or not s or NOTE_LABEL.match(s) or (LIST_LINE.match(ln) and not ln.startswith("  ")) or not blocks[-1][-1].strip():
             blocks.append([ln])  # a note or a line of its own
-        else:
+        else:  # a line with words, under a note
             blocks[-1].append(ln)  # runs on under the note above
     keep = []  # the lines kept, in order
-    for b in blocks:
+    for b in blocks:  # each note with its lines
         m = NOTE_LABEL.match(b[0].strip())  # its label
         if m and m.group(1).strip() == "주의" and NOTE_RECORDS.search(unref(" ".join(b))):  # about the writer's own records, as shown
-            continue
-        keep.extend(b)
-    return keep
+            continue  # left out whole
+        keep.extend(b)  # kept as it is
+    return keep  # in their order
 
 
 def _unref(kit):  # the kit's cross-reference patterns are JavaScript syntax, which Python reads the same way here

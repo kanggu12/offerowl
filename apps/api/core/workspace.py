@@ -261,15 +261,15 @@ class Workspace:
     def _rename_in_history(self, old: str, new: str) -> None:
         """The undo steps that hold a renamed job's files hold them under its new folders (its own and its kit's output, which
         rename_job moves too), so an undo writes where it lives and takes back the folders it made there."""
-        now = f"jobs/{new}/"
+        now = f"jobs/{new}/"  # the job's own folder under its new name
         pairs = ((f"jobs/{old}/", now), (f"out/interview/{old}/", f"out/interview/{new}/"))  # each folder of the job, and its new name
 
         def moved(k: str) -> str:  # a path under one of the job's folders, under the folder's new name
-            for was, to in pairs:
+            for was, to in pairs:  # the job's folder, then its kit's output
                 if k.startswith(was):  # a file or a folder inside it
-                    return to + k[len(was):]
+                    return to + k[len(was):]  # under the new name
                 if k + "/" == was:  # the folder itself (a step's folders name it)
-                    return to[:-1]
+                    return to[:-1]  # its new name
             return k  # another job's, or the workspace's
 
         for f in self._history():  # each step, oldest first
@@ -278,13 +278,13 @@ class Workspace:
             except ValueError:  # a broken step is left to the undo's own handling
                 continue
             dirs = d.get("dirs") if isinstance(d.get("dirs"), list) else []  # the folders it made
-            if not any(moved(k) != k for part in ("files", "made") for k in (d.get(part) or {})) and not any(moved(str(k)) != str(k) for k in dirs):
+            if not any(moved(k) != k for part in ("files", "made") for k in (d.get(part) or {})) and not any(moved(str(k)) != str(k) for k in dirs):  # it names none of the job's paths
                 continue  # not this job's
-            for part in ("files", "made"):
+            for part in ("files", "made"):  # the files it puts back, and the records it made
                 if isinstance(d.get(part), dict):
-                    d[part] = {moved(k): v for k, v in d[part].items()}
-            if dirs:
-                d["dirs"] = [moved(str(k)) for k in dirs]
+                    d[part] = {moved(k): v for k, v in d[part].items()}  # under the job's new folders
+            if dirs:  # the folders it made
+                d["dirs"] = [moved(str(k)) for k in dirs]  # named as they are now
             status = d.get("files", {}).get(now + "status.json")
             if isinstance(status, str):  # the record as it was then names its id
                 d["files"][now + "status.json"] = status.replace(f'"id": "{old}"', f'"id": "{new}"')
@@ -364,19 +364,19 @@ class Workspace:
         for rel in rels:  # each file the change may write
             d = (self.root / rel).parent  # its folder
             while d != self.root and d.is_relative_to(self.root) and not d.exists():  # up to the first folder that is there
-                out.add(d.relative_to(self.root).as_posix())
-                d = d.parent
+                out.add(d.relative_to(self.root).as_posix())  # named from the root
+                d = d.parent  # and the one above it
         return sorted(out, key=lambda x: (-x.count("/"), x))  # the deepest first: each is empty before its parent is tried
 
     def _drop_dirs(self, dirs) -> None:
         """Remove the folders a change made, deepest first, each only when nothing is in it (later work keeps its folder)."""
         for rel in dirs or []:  # as the step names them
             p = self.root / str(rel)  # absolute path
-            try:
+            try:  # a folder held or gone meanwhile is left
                 if p.resolve().is_relative_to(self.root.resolve()) and p.resolve() != self.root.resolve():  # never outside the workspace, never the workspace itself
                     p.rmdir()  # only an empty folder goes
             except OSError:  # not empty, gone already, or held: it stays
-                pass
+                pass  # nothing else to do
 
     @contextlib.contextmanager
     def change(self, label: dict, rels, coalesce: str | None = None, adopt: dict | None = None, join: str | None = None):
@@ -425,14 +425,14 @@ class Workspace:
                 if f"{int(hist[-1].stem)}:{last.get('t')}" == join and (last.get("label") or {}).get("code") == label.get("code"):   # still the newest, and of this kind
                     files = last.setdefault("files", {})  # what its undo writes back
                     for rel, text in before.items():  # a file this change wrote first: as it was before it (one the step holds keeps its older text)
-                        files.setdefault(rel, text)
+                        files.setdefault(rel, text)  # the older text wins
                     for rel, ids in made.items():  # the records the joined step made
-                        last.setdefault("made", {})[rel] = sorted(set((last.get("made") or {}).get(rel) or []) | set(ids), key=str)
+                        last.setdefault("made", {})[rel] = sorted(set((last.get("made") or {}).get(rel) or []) | set(ids), key=str)  # both changes' records
                     if dirs:  # the folders made by either
-                        last["dirs"] = sorted(set(last.get("dirs") or []) | set(dirs), key=lambda x: (-x.count("/"), x))
+                        last["dirs"] = sorted(set(last.get("dirs") or []) | set(dirs), key=lambda x: (-x.count("/"), x))  # the deepest first
                     write_json(hist[-1], last)  # one step for the whole pick
                     self._mine.step = join  # the same name: the note's Undo takes every file of the pick
-                    return
+                    return  # joined: no step of its own
             n = int(hist[-1].stem) + 1 if hist else 1  # next counter
             t = time.time()  # the step's time, part of its name
             write_json(self.path(".history", f"{n:06d}.json"),

@@ -601,26 +601,26 @@ const STEP_WORDS = { queued: "Starting", waiting_turn: "Waiting for the task bef
 const kitBusy = (jid) => (UI.kitBusy || {})[jid] || "";                            // what of the application's kit runs now ("" for nothing)
 const kitBusyWords = (what) => ({ map: t("Making the question map…"), scenes: t("Adding the scenes…"), carry: t("Bringing its scripts…"), scripts: t("Writing…") })[what] || "";   // a busy key's words
 async function kitWork(jid, what, run) {                                            // one long kit action of an application at a time; null when one runs already
-  UI.kitBusy = UI.kitBusy || {};
+  UI.kitBusy = UI.kitBusy || {};                                                    // per application
   if (UI.kitBusy[jid]) return null;                                                 // a second click while the first runs: nothing more is sent
   UI.kitBusy[jid] = what; render();                                                 // the key in its busy words at once
   try { return await run(); } finally { delete UI.kitBusy[jid]; render(); }        // free again, whatever the answer
 }
 function kitKey(jid, what, attrs, mark, words) {                                    // a kit action's key: its busy words while it runs, held while another of the application's runs
-  const busy = kitBusy(jid);
-  return h("button", { ...attrs, disabled: busy || attrs.disabled || null, "aria-busy": busy === what ? "true" : null }, icon(mark), busy === what ? kitBusyWords(what) : words);
+  const busy = kitBusy(jid);                                                        // what runs now, if anything
+  return h("button", { ...attrs, disabled: busy || attrs.disabled || null, "aria-busy": busy === what ? "true" : null }, icon(mark), busy === what ? kitBusyWords(what) : words);   // its own words, or the working ones
 }
 async function carryKit(jid) {                                                     // another application's kit brought in whole (src/interview/carry.py): one request a click, its Undo on the note
   const from = (UI.carryFrom || {})[jid];                                           // the application picked
-  if (!from) return;
+  if (!from) return;                                                                // none picked: the key waits
   const r = await kitWork(jid, "carry", () => act("/api/v1/interview/carry", { job: jid, from }));
   if (!r) return;                                                                   // refused (the note says why: carried from there already, no kit), or a carry on its way already
   delete UI.carryFrom[jid];                                                         // brought: the picker starts empty again
-  const n = (r.files || []).reduce((a, f) => a + (f.scenes || 0), 0), left = (r.left || []).length, same = r.same || 0;
+  const n = (r.files || []).reduce((a, f) => a + (f.scenes || 0), 0), left = (r.left || []).length, same = r.same || 0;   // what came, what stayed behind, what was here before
   toast([tn(n, "Brought in {n} scene.", "Brought in {n} scenes."), left ? t("{n} about that company stayed there.", { n: left }) : "",   // what came, what stayed, what was here: a count of none is not said
     same ? tn(same, "{n} was here already.", "{n} were here already.") : ""].filter(Boolean).join(" "), r.step ? { words: t("Undo"), run: () => undoOnly(r.step) } : null, "done");   // with its Undo
   if (typeof boardReload === "function") boardReload(jid);                          // the board reads them
-  render();
+  render();                                                                         // the map with its new scripts
 }
 async function makeMap(jid, go) {                                                   // the question map made (again) from the documents: an undo step of its own, and what was made said
   const r = await kitWork(jid, "map", () => act("/api/v1/interview/kit", { job: jid, lang: docLang() }));
@@ -683,12 +683,12 @@ function interviewPart(j) {                                                     
       b && b.ready && part === "map" ? kitKey(j.id, "map", { class: "btn", type: "button", "data-key": "iv-remake", onclick: () => makeMap(j.id, false) }, "map", t("Make the question map again")) : null,   // a map made before a fix keeps its old questions: made again from the documents
       b && b.ready && part === "map" ? addScenes() : null,                           // scripts written before, in the kit's markdown, beside the map they join (practice is a tab of its own: no second key for it)
       b && b.ready && part === "map" ? carryKeys() : null].flat().filter(Boolean);   // or everything another application's kit holds
-    return ks.length ? h("div", { class: "part-keys" }, ks) : null;
+    return ks.length ? h("div", { class: "part-keys" }, ks) : null;                // the row only with a key in it
   };
   const addScenes = () => kitKey(j.id, "scenes", { class: "btn", type: "button", "data-key": "iv-scenes", onclick: () => { if (kitBusy(j.id)) return; UI.scenesFor = j.id; $("scenepick").click(); } }, "upload", t("Add scenes you wrote"));   // scripts written before
   const carryKeys = () => {                                                         // another application's kit brought in whole: its scripts, deep dives and terms (src/interview/carry.py)
     const others = (S.jobs || []).filter((x) => x.id !== j.id && x.kit && !x.removed);   // the applications that have a kit
-    if (!others.length) return null;
+    if (!others.length) return null;                                                // nothing to bring
     UI.carryFrom = UI.carryFrom || {};                                              // the application picked, per application: a poll's redraw keeps it
     const from = others.some((x) => x.id === UI.carryFrom[j.id]) ? UI.carryFrom[j.id] : "";   // still one that has a kit
     const go = kitKey(j.id, "carry", { class: "btn", type: "button", "data-key": "iv-carry", disabled: !from || null, onclick: () => carryKit(j.id) }, "copy", t("Bring its scripts"));   // nothing is carried before an application is picked; a Korean posting turns its English scripts round, Korean on top
@@ -696,7 +696,7 @@ function interviewPart(j) {                                                     
       onchange: (e) => { UI.carryFrom[j.id] = e.target.value; go.disabled = !e.target.value || !!kitBusy(j.id); } },
       h("option", { value: "", text: t("Pick an application") }),                    // no default: a click never merges a kit by accident
       others.map((x) => h("option", { value: x.id, selected: x.id === from || null, text: [x.company, x.role].filter(Boolean).join(" / ") || x.id })));
-    return h("span", { class: "carry" }, pick, go);
+    return h("span", { class: "carry" }, pick, go);                                 // which application, then its key
   };
   const keys = null;                                                                 // before the kit: no keys over it (the empty state holds its own)
   if (!b || b.error) return h("div", { class: "ivpart" }, keys, h("p", { class: "hint", text: t("Reading the interview kit…") }), materialsPart(j));   // loading, or refused for now (never read as "no kit"); the materials need no kit
