@@ -451,6 +451,7 @@ function errorText(e) {                                                         
     not_that_kind: t("That file is not what its name says, so it was not added."),
     fields: t("That could not be done. Open the page again and try once more."),
     no_kit: t("That application has no interview kit yet."),
+    scenes_kind: t("That file is not .md or .txt."),   // 0.16.2: scenes come as the kit's markdown or plain text
     no_files_at_paths: t("Nothing readable was found at those paths."),
     needs_agent_files: t("The agent is off, so these files cannot be read yet. Turn it on, then add them again."),
     needs_agent_posting: t("No AI agent is ready, so the posting was not read."),   // 0.16.1: a posting refused before a run made an application of nothing

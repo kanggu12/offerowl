@@ -451,6 +451,11 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if method == "GET" and sub in ("talk", "deck", "cue"):  # a printable page: while there is nothing to print the panel's own page says so, with no print key
+            if sub == "talk" and not (api.tasks.talk_folder(jid) / "talk.json").is_file():  # no talk made yet: the kit's bare sheet answered
+                return self.missing_page(jid, "talk")
+            if sub != "talk" and not api.tasks.kit_scripts(jid):  # no script yet: a deck of "0 scripts" with a print key answered
+                return self.missing_page(jid, "scripts")
         base = api.tasks.kit_url(jid)  # this job's own kit server
         if not base:  # no kit yet, or it would not start
             if self.navigating():  # a person's own page: the panel's words, not a bare answer
@@ -594,12 +599,18 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         """A person's own page load (the browser's address bar, a link), not a page's request."""
         return self.headers.get("Sec-Fetch-Mode") == "navigate" and self.headers.get("Sec-Fetch-Dest") == "document"
 
-    def missing_page(self, jid: str) -> None:
-        """A kit page that is not there (a talk's PDF not made yet, an old link), said on a page of the panel's own: its theme,
-        its face, its card and its words in the language the person chose in the panel (the panel's own scripts read the
-        choice kept in this browser, as every panel page does), with the key back to the application's scripts. The words in
-        the page are the English ones the panel's table translates (kitgone.js)."""
+    MISSING = {"head": "This page of the interview kit is not there.",  # an old link, a typo, a PDF not made yet
+               "talk": "No presentation made yet.",  # the talk's page before the talk is made
+               "scripts": "No script to print yet."}  # the deck and the cue cards of a kit with no script
+
+    def missing_page(self, jid: str, what: str = "head") -> None:
+        """A kit page that is not there (a talk's PDF not made yet, an old link) or has nothing on it yet (the talk before it
+        is made, the deck and the cue cards before the first script), said on a page of the panel's own: its theme, its face,
+        its card and its words in the language the person chose in the panel (the panel's own scripts read the choice kept in
+        this browser, as every panel page does), with the key back to the application's scripts. The words in the page are the
+        English ones the panel's table translates (kitgone.js), by their place: what names which words of MISSING."""
         import html as H  # the id and the company are escaped
+        what = what if what in self.MISSING else "head"  # a page's words are one of the known ones
         back = f"/?job={urllib.parse.quote(jid, safe='')}&show=scripts"  # the application's Interview tab in the panel
         st = self.router.api.ws.job(jid) or {}  # its card, for the tab's name
         company = str(st.get("company") or st.get("role") or jid)[:80]  # how the panel names the application
@@ -609,7 +620,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
                 "<link rel=\"stylesheet\" href=\"/static/tokens.css\"><link rel=\"stylesheet\" href=\"/static/components.css\">"
                 "<link rel=\"stylesheet\" href=\"/static/app.css\"><link rel=\"stylesheet\" href=\"/static/skin.css\"></head>"
                 f"<body class=\"kitgone\" data-company=\"{H.escape(company)}\"><main class=\"kitgone-in\"><section class=\"empty glass kitgone-card\" aria-labelledby=\"kitgone-h\">"
-                "<h3 id=\"kitgone-h\" data-w=\"head\">This page of the interview kit is not there.</h3>"
+                f"<h3 id=\"kitgone-h\" data-w=\"{what}\">{H.escape(self.MISSING[what])}</h3>"
                 f"<div class=\"part-keys\"><a class=\"btn primary\" data-w=\"back\" href=\"{H.escape(back)}\">Open the Interview tab</a></div>"
                 "</section></main><script src=\"/static/kitgone.js\"></script></body></html>").encode("utf-8")
         self.send_response(404)

@@ -2802,3 +2802,21 @@ svg[data-i] { overflow: visible; }                                              
 /* a fact's long title folds as its words do, with the word for more (views.js factRow), never cut by a clamp's "…" */
 .fact:not(.open) .fact-t { display: block; -webkit-line-clamp: none; overflow: visible; }
 .fact-t .ev-more { margin-left: 6px; font-size: 11.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* ---- 0.16.2: the Interview tab and the kit ---- */
+/* the practice's question counts, the scripts' language and their settings row: chips with a rim and room, as the kinds beside them */
+:is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg, :root[data-theme] :is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg { gap: 6px; }
+:is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg > button, :root[data-theme] :is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg > button {
+  justify-content: center; min-width: 36px; min-height: var(--ctl-h-sm); padding: 0 10px; border: 1px solid var(--key-edge); border-radius: 2px;
+  background: var(--key-face); color: var(--ink-2); box-shadow: none; }
+/* under the pointer the face and the rim deepen, and the one chosen keeps them, its words in ink */
+:is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg > button:hover:not(:disabled), :root[data-theme] :is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg > button:hover:not(:disabled) {
+  border-color: var(--key-edge-hi); background: var(--key-face-hi); color: var(--ink); }
+:is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg > button[aria-pressed="true"], :root[data-theme] :is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg > button[aria-pressed="true"] {
+  border-color: var(--key-edge-hi); background: var(--key-face-hi); color: var(--ink); font-weight: 600; box-shadow: none; }
+@media (max-width: 640px), (pointer: coarse) {
+  :is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg > button, :root[data-theme] :is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg > button { min-width: 44px; min-height: 44px; }
+}
+:is(.pr-setup .pr-val, .kit-bar, .kit-prefs) .seg > button::after { content: none; }   /* the choice is said by the chip's face, never also by the tabs' short line under it (a phone's) */
+/* a row that slides sideways (the section chips, the deck's tabs) stops with a chip whole past the fade at its start, never cut */
+.kit-menu, .dn-row { scroll-snap-type: x mandatory; scroll-padding-inline: 48px; }
+.kit-menu > .btn, .dn-row > .dn-key { scroll-snap-align: start; }
