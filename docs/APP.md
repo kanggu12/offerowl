@@ -359,11 +359,16 @@ every dated step.
   in the part itself: the parts' times, then each slide's picture beside its time, the running total and its words (where
   to point, what to say, the one line when time runs short, the questions to expect), then the questions with what backs
   each answer; beside it the keys to the slides and the script as PDFs and **Save to the Desktop**. It needs no question map.
-- "Add scenes you wrote" takes scene files in the kit's markdown into the job's kit folder (`POST /api/v1/interview/scenes`):
-  a file with no scene, or one whose words the kit holds already, is refused (each with its own word in the note), a name
-  already there gets a number, and files named `deep…`, `terms…` or `notes…` keep those roles in kit.json. Each write that
-  changes the kit's scripts or its map (scenes added, a kit carried, **Make the question map**, **Make the question map
-  again**) is an undo step of its own that takes the question map back with it.
+- "Add scenes you wrote" takes scene files in the kit's markdown (`.md` or `.txt`) into the job's kit folder (`POST
+  /api/v1/interview/scenes`): a file of another kind, one with no scene, or one whose words the kit holds already, is refused
+  (each with its own word in the note), a name already there gets a number, and files named `deep…`, `terms…` or `notes…`
+  keep those roles in kit.json. The files of one pick are one undo step, with Undo on the note; a scene whose number the kit
+  has already comes in under the next free one, and the note names it. The map's line counts the scenes you added. Each
+  write that changes the kit's scripts or its map (scenes added, a kit carried, **Make the question map**, **Make the
+  question map again**) is an undo step of its own that takes the question map back with it, and the kit's folders when the
+  write made them. Its key says it is working from the click until the answer, and takes no second click.
+- The kit's printable pages (the talk, the deck and the cue cards at `/kit/<job>/...`) answer a page of the panel's own while
+  there is nothing on them yet (no talk made, no script), with the key back to the Interview tab.
 - **Your materials** (`apps/api/services/applications/materials.py`), under the scripts: files prepared for the job with other tools, kept byte for
   byte with their SHA-256: PDF, PowerPoint, Word, Markdown, HTML, text, Python, PNG and JPG, 50 MB each at most; any other kind is
   refused with `material_kind`. Drop them on the part (a folder is walked) or choose them. A name loses the characters a disk

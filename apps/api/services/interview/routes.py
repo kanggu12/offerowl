@@ -100,8 +100,9 @@ def post_start(a, req, path):
 
 
 def upload_scenes(a, q, name, data):
-    """POST /api/v1/interview/scenes?job=: a file of interview scenes (the kit's markdown) into a job's interview folder."""
-    return studio.add_scenes(a, str(q.get("job") or ""), name, data)  # the job named in the query; the page draws the new scenes
+    """POST /api/v1/interview/scenes?job=&join=: a file of interview scenes (the kit's markdown) into a job's interview folder;
+    join names the step of the same pick's earlier file, so every file of one pick is one undo step."""
+    return studio.add_scenes(a, str(q.get("job") or ""), name, data, join=str(q.get("join") or "")[:64] or None)  # the job named in the query; the page draws the new scenes
 
 
 GET = (  # the reads
