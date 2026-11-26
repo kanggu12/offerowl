@@ -1008,4 +1008,5 @@ CATALOGS.ko = {
   "{q} likely questions, {u} without a script yet, {s} scripts, {own} scenes you added.": "예상 질문 {q}개, 대본 없는 질문 {u}개, 대본 {s}개, 내가 넣은 대본 {own}개입니다.",
   "Numbers changed so that none is used twice: {list}.": "번호가 겹쳐 바꿨습니다: {list}.",
   "{n} file is not .md or .txt.": "파일 {n}개는 .md나 .txt 파일이 아닙니다.", "{n} files are not .md or .txt.": "파일 {n}개는 .md나 .txt 파일이 아닙니다.",
+  "{n} more script": "대본 {n}개 더 보기", "{n} more scripts": "대본 {n}개 더 보기",
 };
