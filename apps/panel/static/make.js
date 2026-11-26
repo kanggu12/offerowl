@@ -596,7 +596,10 @@ function resultCard(run) {                                                      
     e.preventDefault();
     const fields = {}; for (const k of needs) { const box = e.target.querySelector(`[data-key="mk-fix-${k}"]`); fields[k.replace("_missing", "")] = String(box ? box.value : UI.typed["mk-fix-" + k] || "").trim(); }   // what the boxes show, a value filled in from the profile included
     if (Object.values(fields).some((v) => !v)) { toast(t("Fill in both.")); return; }
-    await act("/api/v1/details", { fields }); forget("mk-fix-");
+    const mail = e.target.querySelector('[data-key="mk-fix-email_missing"]');      // the email's box, when the run lacked one
+    if (fields.email && !isMail(fields.email)) { if (mail) fieldNote(mail, t("Not an email address")); return; }   // no address: said under the box, nothing sent
+    if (!(await act("/api/v1/details", { fields }))) return;                        // refused: its toast says why, and the PDFs are not made again without them
+    forget("mk-fix-");                                                              // kept: the boxes' words go
     await act("/api/v1/autopilot", { again: run.job, theme: UI.theme, max_pages: UI.maxPages }, t("Making the PDFs again."), "info");   // started, not done
   } },
     h("p", { class: "hint", style: "grid-column:1/-1", text: t("Your files do not give these. Fill them in and the PDFs are made again.") }),

@@ -308,6 +308,72 @@ class PanelKeys(unittest.TestCase):
         p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
         p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
 
+    def test_7g_an_email_that_is_no_address_waits_marked_and_is_never_sent(self):
+        # it was saved as typed and printed on the resumes; its note pushed the name beside it 10 px down; Esc
+        # pressed on the page left the form open
+        p = self.page
+        p.evaluate("go('profile'); UI.factAdd = false; UI.editDetails = true; render()")
+        p.wait_for_timeout(500)
+        before = p.evaluate("S.details.email || ''")  # what the resumes print now
+        p.fill('[data-key="d-email"]', "gildong.example")  # no @: no address
+        p.locator('[data-key="d-email"]').blur()  # the person leaves the field
+        p.wait_for_timeout(1600)  # past the save's pause
+        self.assertEqual(before, p.evaluate("S.details.email || ''"))  # never sent
+        self.assertEqual("true", p.evaluate("document.querySelector('[data-key=d-email]').getAttribute('aria-invalid')"))  # marked, its words under it
+        tops = p.evaluate("['d-name', 'd-email'].map((k) => Math.round(document.querySelector(`[data-key=${k}]`).getBoundingClientRect().top))")
+        self.assertEqual(tops[0], tops[1], tops)  # the first row lined up with the note under the email
+        p.fill('[data-key="d-phone"]', "010-3333-4444")  # another field saved: the state comes back and the form is drawn again
+        p.wait_for_timeout(1600)
+        self.assertEqual(["gildong.example", "true"], p.evaluate("['value', 'aria-invalid'].map((a) => a === 'value' ? document.querySelector('[data-key=d-email]').value : document.querySelector('[data-key=d-email]').getAttribute(a))"))   # the typed words and their mark kept
+        p.evaluate("document.activeElement && document.activeElement.blur()")  # the keyboard on the page, not in the form
+        p.keyboard.press("Escape")
+        p.wait_for_timeout(400)
+        self.assertEqual(0, p.locator('[data-key="d-email"]').count())  # closed as from inside
+        p.evaluate("UI.editDetails = true; render()")
+        p.wait_for_timeout(400)
+        self.assertEqual("gildong.example", p.evaluate("document.querySelector('[data-key=d-email]').value"))  # opened again: the words still wait, marked
+        p.fill('[data-key="d-email"]', "hong.gildong@example.org")  # an address
+        p.wait_for_timeout(1600)
+        self.assertEqual("hong.gildong@example.org", p.evaluate("S.details.email"))  # saved
+        p.evaluate("UI.editDetails = false; render()")
+
+    def test_7h_a_note_never_lies_over_the_bar_s_keys(self):
+        # a long note took the room of the agent's chip, or of all the views, and hid them while it showed; on a phone every
+        # note covered the wordmark and the keys
+        p = self.page
+        words = "Kept the fact: " + "a sentence long enough to need more than the bar's room " * 3
+        try:
+            for w, hgt in ((1440, 900), (1280, 800), (861, 700), (390, 844)):
+                p.set_viewport_size({"width": w, "height": hgt})
+                p.wait_for_timeout(500)
+                p.evaluate("(t) => toast(t, { words: 'Undo', run: () => {} }, 'done')", words)
+                p.wait_for_timeout(450)
+                got = p.evaluate("""() => { const t = document.getElementById('toast').getBoundingClientRect();
+                  const keys = [...document.querySelectorAll('#top .brand, #top .views button, #top .barchip, #top .actions > .btn')].filter((x) => x.getBoundingClientRect().width);
+                  const over = keys.filter((x) => { const r = x.getBoundingClientRect(); return r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom; });
+                  return { hidden: keys.filter((x) => x.closest('.under-toast')).length, over: over.length, below: t.top >= document.getElementById('top').getBoundingClientRect().bottom - 1 || t.bottom <= 60 }; }""")
+                self.assertEqual({"hidden": 0, "over": 0, "below": True}, got, w)  # in the bar's free room, or along its foot
+                p.evaluate("document.getElementById('toast').classList.remove('show')")
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+            p.wait_for_timeout(400)
+
+    def test_7i_a_server_gone_is_said_once(self):
+        # the bar's band said the server was not answering and a write's note said it again beside it
+        p = self.page
+        p.evaluate("go('make'); window.scrollTo(0, 0); document.getElementById('toast').classList.remove('show')")
+        p.route("**/api/v1/**", lambda route: route.abort())  # every request of this page fails, as with the server gone
+        try:
+            p.evaluate("refresh()")
+            p.wait_for_function("UI.offline === true", timeout=5000)
+            p.evaluate("act('/api/v1/details', { fields: {} }, 'Saved')")  # a write, lost
+            p.wait_for_timeout(500)
+            self.assertEqual([True, False], p.evaluate("[!!document.querySelector('#top .bar-off .band'), document.getElementById('toast').classList.contains('show')]"))   # the band alone says it
+        finally:
+            p.unroute("**/api/v1/**")
+            p.evaluate("refresh()")
+            p.wait_for_function("UI.offline === false", timeout=10000)
+
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)
 

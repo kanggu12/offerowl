@@ -5,10 +5,22 @@ from __future__ import annotations
 
 import hashlib  # the rows' stamp
 import json  # the rows' text, for the stamp
+import re  # an email address's shape
 import time  # when the first run began
 
 from ...core.workspace import write_json  # files
-from .facts import DETAIL_KEYS, FACT_FILES, pick, text_of  # the fields "Your details" holds, the files a fact change touches, a field in one language, plain text
+from .facts import DETAIL_KEYS, FACT_FILES, FACT_MAX, pick, text_of  # the fields "Your details" holds, the files a fact change touches, how long a typed fact may be, a field in one language, plain text
+
+EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")  # an address as the page reads one (views.js badMail): words, an @, a dot after it
+
+
+def fact_lengths(fields) -> None:
+    """A fact's title and words within FACT_MAX, or the request refused with which one runs over: kept whole or not at all,
+    never cut short without a word (a title of 600 characters was kept and ran 30 lines in the list)."""
+    for k, code in (("title", "fact_title_long"), ("statement", "fact_statement_long")):  # each bounded field and its refusal
+        v = fields.get(k) if isinstance(fields, dict) else None  # what was sent for it
+        if isinstance(v, str) and len(v) > FACT_MAX[k]:  # longer than the form's field holds
+            raise ValueError(code)  # 400, its words on the page (core.js errorText)
 
 
 def fact(api, req: dict) -> None:
@@ -23,6 +35,8 @@ def fact(api, req: dict) -> None:
         after = {**known[cid], **(api.facts.edits().get(cid) or {}), **(fields if isinstance(fields, dict) else {})}
         if not str(after.get("title") or "").strip() and not str(after.get("statement") or "").strip():
             raise ValueError("fact_empty")  # a blank fact is never saved
+    if act == "edit":  # the person's own words, as long as the form holds them
+        fact_lengths(req.get("fields"))  # refused before anything is written
     with api.ws.change(label, FACT_FILES):  # one undo step
         if act == "edit":  # their own wording of the fact
             api.facts.set_edit(cid, req.get("fields") or {})  # their version
@@ -50,6 +64,7 @@ def add_fact(api, req: dict) -> str:
     """A fact typed by the person."""
     if not str(req.get("statement") or "").strip() and not str(req.get("title") or "").strip():  # a fact needs some words
         raise ValueError("fact_empty")  # nothing to keep (its own word: "empty" is a posting's page with no text)
+    fact_lengths(req)  # a title or words longer than the form holds: refused, never cut short
     with api.ws.change({"code": "undo_typed", "title": str(req.get("title") or "")[:60]}, FACT_FILES):  # one undo step
         cid = api.facts.add_typed(req)  # listed and kept
         api.facts.rebuild()  # the profile follows
@@ -64,6 +79,9 @@ def details(api, req: dict) -> None:
     if any(k not in DETAIL_KEYS or not isinstance(v, str) for k, v in raw.items()):  # a field the card has not, or a value that is no text (an email of 123):
         raise ValueError("fields")  # refused with its reason, never answered ok with nothing kept
     fields = dict(raw)  # text only, the card's own fields
+    mail = fields.get("email", "").strip()  # the email as it would print
+    if mail and not EMAIL.fullmatch(mail):  # words that are no address ("abc"): never kept, so no resume prints them
+        raise ValueError("email")  # refused with its reason; the page marks the field and sends nothing
     key = "details:" + ",".join(sorted(fields))  # one step while typing in the same field
     with api.ws.change({"code": "undo_details", "fields": sorted(fields)}, FACT_FILES, coalesce=key):  # pauses merge
         src = req.get("src") if isinstance(req.get("src"), dict) else None  # a run says which file each field came from

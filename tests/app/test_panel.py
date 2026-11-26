@@ -1366,6 +1366,33 @@ class TestRefusedInWords(unittest.TestCase):
         self.assertEqual(("gildong@example.com", None), (det.get("email"), det.get("name")))  # nothing of them kept, the good field of a mixed one neither
         self.assertNotIn("nickname", det)
 
+    def test_an_email_that_is_no_address_is_never_kept(self):
+        self.c.post("/api/v1/details", {"fields": {"email": "gildong@example.com"}})  # a good one first
+        steps = len(self.c.get("/api/v1/history")["steps"])  # the history now
+        for mail in ("abc", "gildong@", "gildong@example", "길동 @example.com", "a@b@c.kr"):  # words on their way to an address, and words that are none
+            self.refused("/api/v1/details", {"fields": {"email": mail}}, "email")  # it was saved as typed and printed on the resumes
+        self.refused("/api/v1/details", {"fields": {"name": "홍길동", "email": "abc"}}, "email")  # the good field beside it is not kept either: one answer, all or nothing
+        det = self.c.api.facts.details()
+        self.assertEqual(("gildong@example.com", None), (det.get("email"), det.get("name")))  # the good address stays
+        self.assertEqual(steps, len(self.c.get("/api/v1/history")["steps"]))  # and no step was made of a refusal
+        self.c.post("/api/v1/details", {"fields": {"email": " hong.gildong@example.co.kr "}})  # an address with the spaces a paste brings
+        self.c.post("/api/v1/details", {"fields": {"email": ""}})  # emptied: a choice, kept
+        self.assertEqual("", self.c.api.facts.details().get("email"))
+
+    def test_a_fact_s_title_and_words_are_kept_whole_or_refused(self):
+        steps = len(self.c.get("/api/v1/history")["steps"])  # the history now
+        self.refused("/api/v1/facts/add", {"kind": "skill", "title": "가" * 201, "statement": "짧은 말"}, "fact_title_long")   # a title of 600 was kept and ran 30 lines
+        self.refused("/api/v1/facts/add", {"kind": "skill", "title": "짧은 제목", "statement": "나" * 20001}, "fact_statement_long")
+        self.assertEqual(steps, len(self.c.get("/api/v1/history")["steps"]))  # nothing was kept of them
+        cid = self.c.post("/api/v1/facts/add", {"kind": "skill", "title": "가" * 200, "statement": "나" * 20000})["cid"]   # at the bounds: kept
+        row = next(r for r in self.c.get("/api/v1/facts")["rows"] if r["cid"] == cid)
+        self.assertEqual((200, 20000), (len(row["title"]), len(row["statement"])))  # whole: a statement of 5000 was kept as its first 2000, without a word
+        for fields, what in (({"title": "다" * 201}, "fact_title_long"), ({"statement": "라" * 20001}, "fact_statement_long")):   # an edit, the same bounds
+            self.refused("/api/v1/facts/decide", {"cid": cid, "action": "edit", "fields": fields}, what)
+        self.c.post("/api/v1/facts/decide", {"cid": cid, "action": "edit", "fields": {"statement": "마" * 20000}})   # an edit at the bound: kept whole
+        row = next(r for r in self.c.get("/api/v1/facts")["rows"] if r["cid"] == cid)
+        self.assertEqual(("가" * 200, "마" * 20000), (row["edit"].get("title", row["title"]), row["edit"]["statement"]))
+
 
 class TestNoFileStaysReading(unittest.TestCase):
     """A file shows "reading" only while it is read: not after the reading broke, and not after a restart."""
