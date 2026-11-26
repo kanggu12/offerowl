@@ -2449,7 +2449,7 @@ html[data-motion="off"] .pgr-step.prev:hover:not(:disabled) svg { transform: non
 .more-key { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--key-edge); border-radius: 2px; background: var(--key-face);
   box-shadow: var(--key-lift); color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
   transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease); }
-.more-key svg { width: 16px; height: 16px; transform: rotate(-90deg); }               /* the back mark turned to point down: what follows (a key's mark is 16 px) */
+.more-key svg { width: 14px; height: 14px; transform: rotate(-90deg); }               /* the back mark turned to point down: what follows (a sign, 14 px as a pager's arrow) */
 .more-key.on svg { transform: rotate(180deg); }                                      /* a way to another view: it points on */
 .more-key:hover { background: var(--key-face-hi); border-color: var(--key-edge-hi); color: var(--ink); }
 .more-key:hover svg { transform: rotate(-90deg) translateX(-2px); } .more-key.on:hover svg { transform: rotate(180deg) translateX(-2px); }
@@ -2748,3 +2748,16 @@ svg[data-i] { overflow: visible; }                                              
 .scriptrow .sid { font: 600 11px/1.4 var(--mono, monospace); color: var(--ink-3); }   /* the script's number over its title, as the search view's rows carry it */
 .script:has(> .kit-one) { padding: 0; gap: 0; }                                       /* the search view's own card is the whole script: no second box around it */
 .script > .kit-one .kit-card { border: 0; background: none; }
+/* ---- 0.16.1: sturdiness ---- */
+/* the keys that fix several lines of a run's list at once stand under the list, with the list's own spacing */
+.problist-keys { display: flex; flex-wrap: wrap; gap: var(--gap-xs); margin-top: var(--gap-s); }
+/* the Documents head keeps one height on every tab: from 1400 px the title and the keys share one row, the subtitle giving way with an ellipsis (its words are on the key's title); from 860 px up to that the keys always take the row under the title */
+@media (min-width: 1400px) {
+  .dochead .viewhead { flex-wrap: nowrap; }
+  .dochead .viewhead > .sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dochead .viewhead > .docacts { flex: none; flex-wrap: nowrap; }
+  .dochead .viewhead > .grow { flex: 1 1 0; min-width: 0; }
+}
+@media (min-width: 860px) and (max-width: 1399px) {
+  .dochead .viewhead > .docacts { flex: 1 1 100%; }
+}

@@ -994,4 +994,10 @@ CATALOGS.ko = {
   "Made the question map: {n} question.": "예상 질문 {n}개를 만들었습니다.", "Made the question map: {n} questions.": "예상 질문 {n}개를 만들었습니다.",
   "{n} file was in the kit already.": "파일 {n}개는 이미 들어 있습니다.", "{n} files were in the kit already.": "파일 {n}개는 이미 들어 있습니다.",
   "{n} file held no scenes.": "파일 {n}개에는 대본이 없었습니다.", "{n} files held no scenes.": "파일 {n}개에는 대본이 없었습니다.",
+  // 0.16.1: sturdiness
+  "Kept the writing rules {what}": "작성 규칙 {what} 저장", "Kept writing rules": "작성 규칙 저장", "Kept a rule: {what}": "규칙 저장: {what}", "Kept a rule": "규칙 저장",
+  "The next step was changed in another window, so your words were not saved. Its words are shown.": "다른 창에서 다음 할 일이 바뀌어 입력한 내용은 저장하지 않았습니다. 바뀐 내용을 보여 드립니다.",
+  "That request could not be read. Open the page again and try once more.": "요청을 읽지 못했습니다. 페이지를 다시 열어 한 번 더 해 보세요.", "The interview kit did not answer.": "면접 자료가 응답하지 않습니다.",
+  "The slides use the resume's sentences.": "슬라이드에는 이력서 문장이 들어갑니다.",
+  "Replace the rules {name}?": "{name} 규칙을 바꿀까요?", "The rules kept under that name are replaced by this file. Undo brings them back.": "그 이름으로 저장된 규칙이 이 파일로 바뀝니다. 되돌리기로 돌아옵니다.", "Replace": "바꾸기",
 };
