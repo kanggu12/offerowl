@@ -15,6 +15,7 @@ import logging  # the panel's log
 import os  # environment
 import sys  # paths
 import threading  # the agent card's first look
+import time  # how old the last state made for a poll is
 from pathlib import Path  # paths
 
 from .core.routing import text_field  # a request's text, or refused
@@ -77,7 +78,7 @@ class Api:
         self._state_gen = 0  # bumped by every write: a state made before it is never answered after it
         self._state_cv = threading.Condition()  # one poll's state made at a time: polls that come meanwhile take its answer
         self._state_making = False  # a poll's state is being made now
-        self._state_last = None  # (writes seen when it began, state): the last one made for a poll
+        self._state_last = None  # (writes seen when it began, state, when it began): the last one made for a poll
         self._settings_lock = threading.Lock()  # two changes of the settings at once (two quick switches) never lose one
         self.restoring = threading.Lock()  # one restore at a time (the Library's backup, and the Trash's folders kept aside)
         threading.Thread(target=self.card.refresh, kwargs={"force": True}, daemon=True, name="agent").start()  # first look
@@ -247,17 +248,25 @@ class Api:
         with self.tasks.one_read():  # the deck source's stamp worked out once for every edition, not once per edition
             return self._state()
 
+    POLL_REUSE_S = 1.0  # seconds a state made for a poll answers the next polls, while nothing is written and no task runs
+
     def state_for_poll(self) -> dict:
         """The state for a page's poll (GET /api/v1/state). Polls that come while one is being made wait for it and take its
         answer, unless something was written since it began: five tabs polling at once made five states, and with many
-        applications two tabs took several times one tab's time. Never older than the poll by more than one state's making."""
+        applications two tabs took several times one tab's time. A poll within POLL_REUSE_S of the last state made takes that
+        very state when nothing was written since, no task runs and none changed (every tab's poll made a whole state,
+        70 ms each with 177 applications, though nothing had changed). Never older than the poll by more than a second and
+        one state's making."""
         with self._state_cv:
+            last = self._state_last  # the last state made for a poll
+            if last is not None and last[0] == self._state_gen and time.monotonic() - last[2] < self.POLL_REUSE_S and self._tasks_still(last[1]):  # nothing moved since
+                return last[1]
             while self._state_making:  # one is being made: wait for it
                 self._state_cv.wait(timeout=30)
                 last = self._state_last
                 if last is not None and last[0] == self._state_gen:  # made from what is there now
                     return last[1]
-            self._state_making, gen = True, self._state_gen
+            self._state_making, gen, began = True, self._state_gen, time.monotonic()
         st = None
         try:
             st = self.state()
@@ -265,8 +274,13 @@ class Api:
         finally:  # the next poll goes on, with this one's answer or making its own
             with self._state_cv:
                 self._state_making = False
-                self._state_last = (gen, st) if st is not None else None
+                self._state_last = (gen, st, began) if st is not None else None
                 self._state_cv.notify_all()
+
+    def _tasks_still(self, st: dict) -> bool:
+        """No task runs, and the tasks are as that state says: one that ran or ended since wrote files no write counted."""
+        now = self.tasks.state()  # every task's record, a copy
+        return now == st.get("tasks") and not any((v or {}).get("state") == "running" for v in now.values())
 
     def state_dirty(self) -> None:
         """A write happened: the next state is made anew (never one from before it)."""

@@ -112,13 +112,22 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
                     return True
         return False  # not named: plain bytes
 
+    _state_dump = (None, b"", "")  # (the state last sent, its bytes, its tag): a poll answered with that very state (app.state_for_poll) is not dumped and hashed again
+    _state_dump_lock = threading.Lock()  # request threads send the state at the same time
+
     def send_state(self, code: int, body) -> None:
         """The state, which the panel asks for every few seconds: with an ETag, so a poll that finds nothing changed gets a
         304 with no body (If-None-Match), and compressed for a client that takes gzip."""
-        data = dumps(body)  # the bytes the ETag names
         if code != 200:  # a failed state: sent as any other answer
             return self.send(code, body)
-        tag = 'W/"' + hashlib.sha1(data).hexdigest()[:20] + '"'  # weak: the same state is the same tag compressed or not
+        with self._state_dump_lock:  # the last state's bytes, when this is that very state
+            same, data, tag = type(self)._state_dump
+        if same is not body:  # a state made anew (or a window's own copy): its bytes and tag worked out now
+            data = dumps(body)  # the bytes the ETag names
+            tag = 'W/"' + hashlib.sha1(data).hexdigest()[:20] + '"'  # weak: the same state is the same tag compressed or not
+            if isinstance(body, dict) and body.get("app") == "offerowl":  # the state itself (a kit's view is never kept here)
+                with self._state_dump_lock:
+                    type(self)._state_dump = (body, data, tag)
         asked = [t.strip() for t in (self.headers.get("If-None-Match") or "").split(",")]  # the tags the client holds
         if tag in asked or tag[2:] in asked or "*" in asked:  # it holds this very state (a strong spelling of the tag matches too)
             self.send_response(304)  # nothing changed: no body
@@ -405,7 +414,11 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return self.send(404, {"error": "not_found"})  # nothing here
         code, body, ctype = self.router.handle("HEAD" if self.command == "HEAD" else "GET", path, self.query())  # the API answers (a HEAD with a read's own cheap head)
         if not isinstance(body, HeadAnswer) and (path == "/api/v1/state" or path.endswith(("/interview/view", "/interview/deck"))):  # the state, polled every few seconds, and a kit's scripts (megabytes): a 304 when unchanged, compressed when not
-            return self.send_state(code, body)
+            self.send_state(code, body)
+            if path != "/api/v1/state":  # a kit's view or deck: megabytes made for this one answer
+                del body  # let go here, not when the thread next runs
+                self.router.api.tasks.give_back()  # and handed back to the system
+            return
         return self.send(code, body, ctype)  # sent: a file to save names itself (the calendar file, a backup: their routes' own headers)
 
     # ------------------------------------------------------------------ POST
