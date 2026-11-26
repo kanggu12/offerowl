@@ -1238,6 +1238,30 @@ class TestBackup(PanelCase):
                 self.assertEqual(f'attachment; filename="offerowl_backup_{day}.zip"', r.headers["Content-Disposition"])  # the name a download would get
         self.assertEqual([], [p.name for p in (self.tmp / "data").iterdir() if p.name.startswith(".backup-")])  # no backup left beside the workspace
 
+    def test_a_full_disk_is_said_before_a_backup_or_a_restore_writes_a_byte(self):
+        import collections  # the shape disk_usage answers in
+        import shutil as sh  # the system's measure of a disk, made small below
+        self.post("/api/v1/onboarding", {"step": "files"})  # something in the workspace
+        big = self.tmp / "data" / "workspace" / "profile" / "zz-notes.md"  # and a file that unpacks to far more than it zips to
+        big.write_text("회의 메모 " * 200_000, encoding="utf-8")
+        self.addCleanup(big.unlink, True)  # gone for the class's other tests
+        data = self.raw_get("/api/v1/workspace/backup")[1]  # a backup made while there is room
+        self.assertLess(len(data) * 10, big.stat().st_size)  # a few kilobytes for megabytes
+        self.assertEqual(True, self.get("/api/v1/workspace/backup?check=1")["room"])  # the page's question: room now
+        Usage = collections.namedtuple("Usage", "total used free")
+        here = lambda: sorted(p.name for p in (self.tmp / "data").iterdir())  # noqa: E731  what the data folder holds
+        before = here()
+        with mock.patch.object(sh, "disk_usage", return_value=Usage(10 ** 9, 10 ** 9 - 1000, 1000)):  # a disk with 1000 bytes left
+            for path in ("/api/v1/workspace/backup?check=1", "/api/v1/workspace/backup"):  # the page's question, and the download itself
+                with self.assertRaises(urllib.error.HTTPError, msg=path) as no:
+                    self.raw_get(path)
+                self.assertEqual({"error": "bad_request", "what": "disk_full"}, json.loads(no.exception.read()), path)  # said before the zip was begun
+            self.assertEqual((400, {"error": "disk_full"}), self.send_file(data))  # a restore: refused before its file was written
+        with mock.patch.object(sh, "disk_usage", return_value=Usage(10 ** 9, 0, len(data) + 64_000_001)):  # room for the file, not for unpacking it
+            self.assertEqual((400, {"error": "disk_full"}), self.send_file(data))
+        self.assertEqual(before, here())  # no zip, no piece, no unpacked folder, nothing set aside
+        self.assertEqual("files", self.get("/api/v1/state")["onboarding"]["step"])  # the workspace as it was
+
     def test_out_and_in_again(self):
         self.post("/api/v1/example", {"lang": "ko"})  # the fictional person
         self.wait_task("ingest")  # read

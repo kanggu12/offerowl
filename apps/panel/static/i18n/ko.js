@@ -1002,4 +1002,5 @@ CATALOGS.ko = {
   "Replace the rules {name}?": "{name} 규칙을 바꿀까요?", "The rules kept under that name are replaced by this file. Undo brings them back.": "그 이름으로 저장된 규칙이 이 파일로 바뀝니다. 되돌리기로 돌아옵니다.", "Replace": "바꾸기",
   // 0.16.2: sturdiness and the server
   "The request stopped coming part way, so nothing was done. Try again.": "요청이 중간에 끊겨 아무것도 하지 않았습니다. 다시 해 보세요.",
+  "There is not enough free space on this PC's disk. Free some space and try again.": "이 PC의 디스크에 남은 공간이 모자랍니다. 공간을 비운 뒤 다시 해 보세요.",
 };

@@ -437,6 +437,7 @@ function errorText(e) {                                                         
     json: t("That request could not be read. Open the page again and try once more."), shape: t("That request could not be read. Open the page again and try once more."),   // the server's own body refusals
     length: t("That request could not be read. Open the page again and try once more."),
     timeout: t("The request stopped coming part way, so nothing was done. Try again."),   // 0.16.2: a body that paused for 10 s
+    disk_full: t("There is not enough free space on this PC's disk. Free some space and try again."),   // 0.16.2: a backup or a restore that would fill the disk
     kit_unreachable: t("The interview kit did not answer."),
     body_too_large: t("That is too long to send in one piece. Shorten it, or add it as a file."),
     program: t("Programs are not added. Add documents, pictures or notes."),

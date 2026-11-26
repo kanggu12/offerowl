@@ -81,7 +81,10 @@ def head_backup(a, q, m):
 
 @cheap_head(head_backup)
 def get_backup(a, q, m):
-    """GET /api/v1/workspace/backup: the whole workspace as one file."""
+    """GET /api/v1/workspace/backup: the whole workspace as one file. With ?check=1, only whether the disk has room for it
+    now ({room, need}, or disk_full): the page asks first, since a download that fails shows nothing it can word."""
+    if q.get("check") == "1":  # the page's question before the download
+        return 200, backup.check_room(a.ws), JSON
     return 200, FileStream(backup.write_file(a.ws), headers=backup_headers()), "application/zip"  # a file to save, sent in pieces (hundreds of MB), under its name
 
 

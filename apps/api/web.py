@@ -18,6 +18,7 @@ import json  # bodies
 import logging  # errors to the log
 import os  # OFFEROWL_ALLOWED_HOSTS, and an upload's own file name
 import re  # a file name's control characters
+import shutil  # the room a spooled upload needs, and its copy out
 import threading  # an upload's own file name
 import time  # how long a refused body is read, how old an upload's piece is
 import urllib.error  # the kit's refusals
@@ -42,6 +43,7 @@ def no_constant(name: str):
 MAX_UPLOAD = 60_000_000  # bytes of one uploaded file
 MAX_BACKUP = 4_000_000_000  # bytes of a workspace's backup, which holds every file and document: a real one passed 500 MB, which was refused; as much as a backup may unpack to (backup.MAX_UNPACKED)
 MAX_PHOTO = 10_000_000  # bytes of a resume photo: a phone's full-size picture fits
+SPOOL_SPARE = 64_000_000  # bytes a spooled upload leaves free on its disk (a backup to restore), as the backup leaves (library/backup.SPARE)
 GZIP_MIN = 1024  # bytes below which compressing costs more than it saves
 GZIP_LEVEL = 6  # zlib's usual trade: a few milliseconds for a 100 KB state, a quarter of its bytes
 log = logging.getLogger("offerowl.api")  # the API's log
@@ -220,7 +222,6 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
 
     def send_stream(self, code: int, body, ctype: str) -> None:
         """A file sent in pieces of a megabyte, then deleted when it was made for this answer (a backup)."""
-        import shutil  # the copy
         try:
             self.send_response(code)
             self.send_header("Content-Type", ctype)
@@ -562,6 +563,13 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         if n is None:  # refused, and answered
             return None
         folder.mkdir(parents=True, exist_ok=True)  # the data folder, on its disk (a container's /tmp is memory)
+        try:
+            free = shutil.disk_usage(folder).free  # what the disk has left
+        except OSError:  # a folder the system will not measure: the write itself tells
+            free = None
+        if free is not None and free < n + SPOOL_SPARE:  # the file would fill the disk: refused before a byte of it is written
+            self.refuse(400, {"error": "disk_full"})
+            return None
         for old in folder.glob(".upload-*.part"):  # an earlier upload that never finished
             with contextlib.suppress(OSError):
                 if time.time() - old.stat().st_mtime > 3600:  # an hour old: not one on its way now
