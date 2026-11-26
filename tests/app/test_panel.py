@@ -1296,6 +1296,43 @@ class TestJobUndoAndBoard(unittest.TestCase):
         self.assertEqual("2026-03-01", st["dates"][st["stage"]])  # only the real day was kept
 
 
+class TestRefusedInWords(unittest.TestCase):
+    """Requests the page never sends, from a program: refused with their reason, and nothing changed."""
+
+    def setUp(self):
+        from apps.api.client import Client  # the API in this process
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-refused-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        os.environ["OFFEROWL_PANEL_BACKEND"] = "none"  # no agent
+        self.addCleanup(os.environ.pop, "OFFEROWL_PANEL_BACKEND", None)
+        self.c = Client(self.tmp)
+
+    def refused(self, path, body, what):
+        """One request refused with its check's name."""
+        with self.assertRaises(RuntimeError) as no:  # a 400 with words
+            self.c.post(path, body)
+        self.assertIn(f'"what": "{what}"', str(no.exception), body)
+
+    def test_the_history_s_undo_takes_back_only_a_count_it_was_given(self):
+        self.c.post("/api/v1/details", {"fields": {"name": "홍길동"}})  # two changes, one field each (one field's pauses merge into one step)
+        self.c.post("/api/v1/details", {"fields": {"email": "gildong@example.com"}})
+        steps = len(self.c.get("/api/v1/history")["steps"])  # the history now
+        for body in ({}, {"steps": 0}, {"steps": -1}, {"steps": "two"}, {"steps": 1.5}, {"steps": True}, {"steps": 51}):  # 0 or none used to undo the newest change
+            self.refused("/api/v1/history/undo", body, "steps")
+        self.assertEqual(steps, len(self.c.get("/api/v1/history")["steps"]))  # nothing was undone
+        self.assertEqual("gildong@example.com", self.c.api.facts.details().get("email"))
+        self.assertEqual(1, len(self.c.post("/api/v1/history/undo", {"steps": 1})["undone"]))  # a count is taken
+        self.assertEqual(("홍길동", None), (self.c.api.facts.details().get("name"), self.c.api.facts.details().get("email") or None))  # the newest change only
+
+    def test_the_details_take_their_own_fields_as_text(self):
+        self.c.post("/api/v1/details", {"fields": {"email": "gildong@example.com"}})  # as the page sends it
+        for fields in ({"email": 123}, {"nickname": "길동"}, {"name": "홍길동", "email": ["a@example.com"]}):  # a number, a field the card has not, a list
+            self.refused("/api/v1/details", {"fields": fields}, "fields")  # it was answered ok with nothing kept
+        det = self.c.api.facts.details()
+        self.assertEqual(("gildong@example.com", None), (det.get("email"), det.get("name")))  # nothing of them kept, the good field of a mixed one neither
+        self.assertNotIn("nickname", det)
+
+
 class TestNoFileStaysReading(unittest.TestCase):
     """A file shows "reading" only while it is read: not after the reading broke, and not after a restart."""
 

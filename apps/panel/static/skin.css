@@ -2689,3 +2689,23 @@ svg[data-i] { overflow: visible; }                                              
 .pr-kind:hover:not(:disabled) { border-color: var(--key-edge-hi); background: var(--key-face-hi); }
 .pr-kind-n { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .pr-kind:disabled { opacity: .5; cursor: default; }                                 /* a kind this kit has no question of */
+
+/* ---- 0.16.1: Make, the profile, the Library, the bar's sheets: keys, numbers and sheets ---- */
+.dcite { font-size: max(.6em, 10px); border-radius: 2px; }                           /* a field's source number: readable beside any field, square as every box */
+.dr-contact .dcite { align-self: flex-start; min-width: 14px; height: 14px; padding: 0 3px; line-height: 14px; text-align: center; }   /* in the contact's row it is a flex item: its own box, raised as a superscript (it was 12 x 2 px at line-height 0) */
+:root .btn.danger:hover:not(:disabled), :root[data-theme] .btn.danger:not(.quiet):not(.ghost):hover:not(:disabled), :root[data-theme] .btn.danger:is(.quiet, .ghost):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--red) 12%, transparent); border-color: color-mix(in srgb, var(--red) 72%, transparent); color: var(--red); }   /* a removal key under the pointer: its face and rim deepen as every key's do (the rim stayed at .38) */
+:root[data-theme] .lib-row .btn.small:not(.danger) { background: var(--key-face); border-color: var(--key-edge); }   /* the Library's row keys: paper with a rim in both themes (dark had neither) */
+:root[data-theme] .lib-row .btn.small:not(.danger):hover:not(:disabled) { background: var(--key-face-hi); border-color: var(--key-edge-hi); }   /* and deepen under the pointer */
+:root, :root[data-theme] { --key-lift: none; }                                      /* keys are flat paper with a rim: no lifted shadow by day either (it was 0 1px 1px) */
+:root .btn.primary, :root[data-theme] .btn.primary, :root .btn.primary:active:not(:disabled) { box-shadow: none; }   /* the main key too: ink, flat */
+:root .btn.danger-solid, :root[data-theme] .btn.danger-solid { background: var(--red); border-color: var(--red); color: var(--on-red); }   /* deleting for good, in the panel's question: the one solid red (the paper key's rule had made it plain) */
+:root .btn.danger-solid:hover:not(:disabled), :root[data-theme] .btn.danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--red) 86%, var(--ink)); border-color: color-mix(in srgb, var(--red) 86%, var(--ink)); color: var(--on-red); opacity: 1; }   /* deepens under the pointer, never fades */
+.field-bad { color: var(--red); font-size: 12px; line-height: 1.4; }                /* a field's problem in words, under it: the panel's own note, never the browser's popup */
+:root .field input[aria-invalid="true"], :root[data-theme] .field input[aria-invalid="true"] { border-color: color-mix(in srgb, var(--red) 72%, transparent); }   /* and its rim */
+@media (max-width: 720px) { :root .seg.fact-tabs, :root[data-theme] .seg.fact-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 0; min-width: 100%; max-width: 100%; }
+  .seg.fact-tabs::-webkit-scrollbar { display: none; } :root .seg.fact-tabs > button { flex: none; } }   /* the profile's four tabs: one row that slides on a phone, as the Library's (a 2 x 2 grid put the underline under one cell) */
+.seg.fact-tabs.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.seg.fact-tabs.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+.seg.fact-tabs.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+#toast .toast-w { min-width: 0; overflow-wrap: anywhere; }                          /* a name with no space (a link) wraps inside the note: it fell over the view tabs */

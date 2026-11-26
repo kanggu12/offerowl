@@ -423,7 +423,7 @@ CATALOGS.ko = {
   "PowerPoint file not exported: PowerPoint gives it {slides} slides, the PDF has {pages} pages.": "PowerPoint 파일은 내보내지 않음: PowerPoint에서는 {slides}장, PDF는 {pages}쪽",
   "Word file not exported: Word did not open it.": "Word 파일은 내보내지 않음: Word가 열지 못함", "Word file not exported: it could not be made ready for Word.": "Word 파일은 내보내지 않음: Word용 사본을 만들지 못함",
   "PowerPoint file not exported: PowerPoint did not open it.": "PowerPoint 파일은 내보내지 않음: PowerPoint가 열지 못함", "PowerPoint file not exported: it could not be made from the PDF.": "PowerPoint 파일은 내보내지 않음: PDF에서 만들지 못함",
-  "Change": "바꾸기", "Your photo": "내 사진", "Add a photo": "사진 넣기", "Photo removed.": "사진을 삭제했습니다.", "On the resume": "이력서에 넣기", "Use a JPEG or PNG photo.": "JPEG나 PNG 사진을 넣어 주세요.",
+  "Change": "바꾸기", "Your photo": "내 사진", "Add a photo": "사진 넣기", "Photo removed.": "사진을 지웠습니다.", "On the resume": "이력서에 넣기", "Use a JPEG or PNG photo.": "JPEG나 PNG 사진을 넣어 주세요.",
   "That picture is too large.": "사진 파일이 너무 큽니다.", "The photo goes on the resume.": "사진을 이력서에 넣습니다.",
   "My rules": "내 규칙", "Writing rules": "문장 규칙", "Offerowl's own": "기본", "Add your own rules": "내 규칙 넣기", "Your rules come first in every draft and every check: words to avoid, numbers or none, how long each part is.": "넣은 규칙은 모든 초안과 검사에 먼저 적용됩니다. 예: 피할 단어, 숫자 사용 여부, 부분별 길이.",
   "That file is not a rules file.": "규칙 파일이 아닙니다.", "The rules {name} are in use.": "이 규칙을 씁니다: {name}", "5 pages": "5쪽", "6 pages": "6쪽", "7 pages": "7쪽",
@@ -973,4 +973,9 @@ CATALOGS.ko = {
   "The two languages' editions could not be compared, so nothing was exported. Make the PDFs again.": "두 언어의 판을 견주지 못해 내보내지 않았습니다. PDF를 다시 만드세요.",
   "Not sent: it says otherwise than the edition in your facts' language": "보내지 않음: 사실을 적은 언어의 판과 다름",
   "It says otherwise than the edition in your facts' language. Documents shows where.": "사실을 적은 언어의 판과 다릅니다. 서류 화면에 어디인지 나옵니다.",
+  // 0.16.1: Make, the profile, the library, the bar's sheets and the notes
+  "No AI agent is ready, so the posting was not read.": "준비된 AI 에이전트가 없어 공고를 읽지 않았습니다.",
+  "Untitled posting": "이름 없는 공고",
+  "Not an email address": "이메일 주소가 아닙니다",
+  "In the trash: {what}": "휴지통: {what}", "{n} photo": "사진 {n}장", "{n} photos": "사진 {n}장",
 };
