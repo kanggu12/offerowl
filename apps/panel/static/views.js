@@ -671,10 +671,10 @@ function interviewPart(j) {                                                     
   if (!b.ready && UI.ivPart === "talk") return h("div", { class: "ivpart" }, keys, talkPart(j), materialsPart(j));   // a talk needs no question map
   if (!b.ready) return h("div", { class: "ivpart" }, h("div", { class: "empty glass" }, h("h3", { text: t("No interview kit for this job yet") }),
     h("p", { text: t("The question map comes from the posting and your resume, on this PC. Scripts are written by the agent.") }),
-    h("div", { class: "part-keys" }, h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }), text: t("Make the question map") }),   // the main key first: it works on this PC alone
+    h("div", { class: "part-keys" }, h("button", { class: "btn primary", onclick: () => act("/api/v1/interview/kit", { job: j.id, lang: docLang() }) }, icon("map"), t("Make the question map")),   // an icon as its neighbours have   // the main key first: it works on this PC alone
       addScenes(),                                                                   // or the scripts written before, which make the map too
       carryKeys(),                                                                   // or another application's kit, carried whole
-      h("button", { class: "btn", onclick: () => { UI.ivPart = "talk"; render(); }, text: t("Prepare a presentation") }))), materialsPart(j));   // a talk the interviewers asked for, without the map
+      h("button", { class: "btn", onclick: () => { UI.ivPart = "talk"; render(); } }, icon("slides"), t("Prepare a presentation")))), materialsPart(j));   // a talk the interviewers asked for, without the map
   const tk = task("scripts:" + j.id);                                                // the writing task, when one runs
   const writing = tk.state === "running";                                           // writing now
   const parts = [["search", t("Search the scripts"), "search", t("Search")], ["deck", t("Interview deck"), "slides", t("Deck")], practice ? ["practice", t("Practice"), "mic", t("Practice")] : null,

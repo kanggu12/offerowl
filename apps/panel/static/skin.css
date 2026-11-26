@@ -2449,7 +2449,7 @@ html[data-motion="off"] .pgr-step.prev:hover:not(:disabled) svg { transform: non
 .more-key { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--key-edge); border-radius: 2px; background: var(--key-face);
   box-shadow: var(--key-lift); color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
   transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease); }
-.more-key svg { width: 13px; height: 13px; transform: rotate(-90deg); }               /* the back mark turned to point down: what follows */
+.more-key svg { width: 16px; height: 16px; transform: rotate(-90deg); }               /* the back mark turned to point down: what follows (a key's mark is 16 px) */
 .more-key.on svg { transform: rotate(180deg); }                                      /* a way to another view: it points on */
 .more-key:hover { background: var(--key-face-hi); border-color: var(--key-edge-hi); color: var(--ink); }
 .more-key:hover svg { transform: rotate(-90deg) translateX(-2px); } .more-key.on:hover svg { transform: rotate(180deg) translateX(-2px); }
