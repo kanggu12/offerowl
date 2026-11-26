@@ -26,6 +26,9 @@ an interview kit whose long actions say they are working, and a lighter, steadie
 
 ### Added
 
+- An edition prints or leaves out the resume's about-me and the time at each company, per language: two switches in the
+  Documents head beside the blind edition's, and `POST /api/v1/jobs/form` (kept in the edition's `form.json`); the canvas
+  follows at once and the PDFs made before count as stale.
 - Backup and restore check the free space before writing and say so (`disk_full`); the backup keys ask first with
   `?check=1`, so a full disk shows words instead of a download that never comes.
 - The round form sends the round it started from (`was`): a save over a round another window changed is refused with
@@ -62,6 +65,8 @@ an interview kit whose long actions say they are working, and a lighter, steadie
 
 ### Fixed
 
+- A section an edition leaves out on purpose is not reported missing by the typesetting's checks; the kit bar's language
+  chips stand as tall as the keys beside them.
 - A fact's edit with `fields` that were not an object, and four requests with ids or names of the wrong type (question ids,
   the autopilot's ids and paths, `/open`'s `what`, a carry's `names`), answered 500.
 - A refused day's note vanished at the first redraw; pasting questions that were all there said "0 added" in the done tone.
