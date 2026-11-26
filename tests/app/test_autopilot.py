@@ -946,6 +946,18 @@ class Questions(unittest.TestCase):
         j2 = next(x for x in self.c.get("/api/v1/state")["jobs"] if x["id"] == jid2)
         self.assertEqual("", j2["company"])  # a role's own first word is never taken for a company
 
+    def test_a_first_line_that_is_a_company_alone_names_the_company(self):
+        # a posting whose first line is one word that reads as a company kept that word as the role, the company empty
+        def added(posting):  # the card a pasted posting makes: its company and role
+            jid = self.c.post("/api/v1/jobs", {"posting": posting})["job"]
+            j = next(x for x in self.c.get("/api/v1/state")["jobs"] if x["id"] == jid)
+            return j["company"], j["role"]
+        self.assertEqual(("감마회사", "백엔드 엔지니어"), added("감마회사\n\n[직무] 백엔드 엔지니어\n- 결제 서비스를 설계하고 운영합니다.\n- 장애를 줄입니다."))  # the role from the posting's own role line
+        self.assertEqual(("델타랩스", "플랫폼 엔지니어"), added("델타랩스\n\n플랫폼 엔지니어 채용\n\n주요 업무\n- Kubernetes 클러스터를 운영합니다."))
+        self.assertEqual(("GammaLabs", "Platform Engineer"), added("GammaLabs\n\nPlatform Engineer\n\nResponsibilities\n- Run the deploy pipeline for the payments team."))
+        self.assertEqual(("감마랩스", ""), added("감마랩스\n\n주요 업무\n- 결제 서비스를 설계하고 운영합니다.\n- 장애를 줄입니다."))  # no role line: no role, never the company's name again
+        self.assertNotEqual("회사", added("회사\n\n감마랩스는 결제를 만듭니다.\n\n주요 업무\n- 결제 서비스를 설계합니다.")[0])  # a heading word alone is no company
+
     def test_a_posting_brings_its_questions_but_never_its_duty_lines(self):
         posting = POSTING + "\n\n주요 업무\n- 결제 승인 서비스를 설계하고 운영하실 분\n\n지원서 문항\n① 본인의 강점을 설명해 주세요 (800자 이내)\n② 이 직무에 지원한 이유는 무엇인가요?\n"
         jid = self.c.post("/api/v1/jobs", {"posting": posting})["job"]
