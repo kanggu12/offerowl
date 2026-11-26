@@ -685,7 +685,7 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
         const at = rows.find(([, r]) => r.left >= parts[f].left - 1 && r.left < parts[f].right && r.top >= parts[f].top - 1);   // the first row in that column
         if (!at) continue;
         const again = document.createElement("h3"); again.className = "kit-cont"; again.setAttribute("aria-hidden", "true");   // said once to a screen reader, at the section's start
-        again.textContent = head.textContent; at[0].before(again); added.push(again);
+        again.textContent = fmt("toc_cont", { name: head.textContent }); at[0].before(again); added.push(again);   // the name, and that it goes on
       }
     }
     if (added.length && toc.offsetHeight > room) { added.forEach((x) => x.remove()); return false; }   // no room for the names: the columns as they were
