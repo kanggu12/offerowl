@@ -551,6 +551,10 @@ async function undoOnly(id) {                                                   
   const r = await act("/api/v1/undo", { only: id });                                // the server compares the names under its lock
   if (r) toast(r.moved ? t("A later change came first, so nothing was undone. The history lists both.")
     : r.undone ? t("Undone: {what}", { what: undoLabel(r.undone) }) : t("Nothing to undo."), null, r.moved ? "warn" : r.undone ? "done" : "info");   // as the bar's Undo says it
+  requestAnimationFrame(() => requestAnimationFrame(() => {                          // after the page drew what came back (the key that was pressed is gone with its toast)
+    if (document.activeElement && document.activeElement !== document.body) return;  // focus is somewhere already
+    const w = $("work"); if (w) { w.setAttribute("tabindex", "-1"); w.focus({ preventScroll: true }); }   // the keyboard goes on from the work area, never from the page's top
+  }));
 }
 
 // ---------------------------------------------------------------- the panel's own question

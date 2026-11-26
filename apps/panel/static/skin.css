@@ -2717,3 +2717,13 @@ svg[data-i] { overflow: visible; }                                              
 :is(.remind form, .round-top) .fnote { white-space: nowrap; overflow-wrap: normal; }
 :is(.remind form, .round-top):has(.fnote) > :not(:has(> .fnote)) { margin-bottom: calc(16px + var(--gap-xs)); }   /* so the boxes and the key stay on one line */
 .r-band .when.quiet { font-weight: 400; color: #6b6b6b; }                          /* an edition printed without the time at each company: its dates alone, in the band's grey, as layout.js prints them */
+
+/* the due band, one row per reminder: the band's title above, each row's name and words on the left, its key at the end */
+.band.due { display: block; }
+.band.due .due-h { display: block; margin-bottom: 4px; }
+.band.due .due-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.band.due .due-rows li { display: flex; align-items: baseline; gap: 10px; }
+.band.due .due-what { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.band.due .due-name { font-weight: 700; }
+.band.due .due-done { margin-left: 0; vertical-align: 0; flex: none; }
+.band.due .due-more { margin-top: 6px; }

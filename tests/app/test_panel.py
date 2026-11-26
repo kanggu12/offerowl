@@ -243,6 +243,10 @@ class TestJobs(PanelCase):
         shared = [F.compute(prof, posting, evmap=api.facts.evidence(), cands=api.facts.candidates(), profile_key="test-profile") for _ in range(2)]  # made once, then shared
         self.assertEqual([alone, alone], shared)  # the same fit, line by line, whichever way
         self.assertIn(("test-profile", alone["lang"]), F.PREPARED)  # kept for the next job's fit
+        asked = F.compute(prof, posting + "\n\n지원서 문항\n1. 지원 동기 (500자)\n2. 성장 과정 (1000자)",
+                          evmap=api.facts.evidence(), cands=api.facts.candidates())  # the same posting with a form's questions under it
+        self.assertEqual([x["text"] for x in alone["lines"]], [x["text"] for x in asked["lines"]])  # the questions are not rated
+        self.assertEqual(alone["score"], asked["score"])
         m = self.resume(job=jid)  # the resume for the job
         skills = next(b for b in m["blocks"] if b["type"] == "skills")["rows"]  # its skills table
         self.assertEqual(["Platform", "Data", "Observability"], [r["category"] for r in skills[:3]])  # the job's groups lead

@@ -168,7 +168,7 @@ def title_of(name: str, n: int) -> str:
 
 def add(ws, jid: str, name: str, data: bytes) -> dict:
     """Keep one file as a job's material, byte for byte, and list it. Returns its record. Raises ValueError with a code: job,
-    material_kind, empty, too_large, not_kept."""
+    material_kind, empty, too_large, not_kept, material_duplicate (the same file under the same name is listed already)."""
     try:
         card = ws.job(jid)  # the job's card on the board
     except ValueError:  # an id no folder could have
@@ -187,6 +187,11 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
         raw = read_json(d / "index.json", [])  # the index as written: the records, and the ids left by deletions
         raw = [r for r in raw if isinstance(r, dict) and MAT_ID.fullmatch(str(r.get("id") or ""))] if isinstance(raw, list) else []  # a hand-edited line with no id goes
         items = records(ws, jid)  # every record, the removed ones too: their files are still here
+        gone = removed(ws, jid)  # the ids taken off the list
+        listed = [r for r in items if r["id"] not in gone]  # what the list shows
+        came = unicodedata.normalize("NFC", re.split(r"[\\/]", str(name))[-1])  # the name it came with
+        if any(r.get("sha256") == digest and unicodedata.normalize("NFC", str(r.get("name") or "")) == came for r in listed):  # the very same file under the same name is listed already (it came in again as "(2)")
+            raise ValueError("material_duplicate")
         taken = {p.name.lower() for p in d.iterdir()} | {str(r.get("file") or "").lower() for r in items}  # on disk and in the index
         file, twin = free_name(taken, stem, ext)  # a twin gets a number
         dest = d / file  # where it is kept
@@ -200,7 +205,10 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
         given = unicodedata.normalize("NFC", re.split(r"[\\/]", str(name))[-1])  # the name it came with, without its folders
         if len(given) > 200:  # a name longer than any list shows: shortened before its extension, which says its kind
             given = given[:200 - len(ext) - 1].rstrip() + "." + given.rpartition(".")[2]
-        rec = {"id": f"m{n}", "title": title_of(given, twin), "name": given,  # its id, the name it is listed under, the name it came with
+        titles, k = {str(r.get("title") or "").lower() for r in listed}, 1  # the names the list shows (one name in any case, as Windows and macOS hold them): a removed copy never takes a number
+        while title_of(given, k).lower() in titles:  # its twin is listed
+            k += 1
+        rec = {"id": f"m{n}", "title": title_of(given, k), "name": given,  # its id, the name it is listed under, the name it came with
                "file": file, "kind": ext, "size": len(data), "added": today(), "sha256": digest}  # where it is, what it is, when, and its hash
         write_json(d / "index.json", raw + [rec])  # listed after the others, the deleted ones' ids kept
     return view(rec)  # as the page shows it
