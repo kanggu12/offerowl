@@ -314,7 +314,7 @@ function viewJobs(host) {                                                       
       h("span", { class: "sub", text: jobs.length ? tn(jobs.length, "{n} application", "{n} applications") : t("Paste a posting to see how your profile fits it") }),
       trashLine((S.removed || {}).jobs, tn((S.removed || {}).jobs, "{n} application in the trash", "{n} applications in the trash")),   // removed ones, a key away
       h("span", { class: "grow" }), modes,
-      mode === "timeline" && jobs.length ? h("button", { class: "btn", type: "button", "aria-pressed": UI.editDays ? "true" : "false", onclick: () => { UI.editDays = !UI.editDays; render(); } },
+      mode === "timeline" && jobs.length ? h("button", { class: "btn", type: "button", "aria-pressed": UI.editDays ? "true" : "false", onclick: () => { UI.editDays = !UI.editDays; if (!UI.editDays) forget("dt-"); render(); } },   // Done: words a day field refused go with the table, as a closed form's do
         icon(UI.editDays ? "check" : "calendar"), UI.editDays ? t("Done") : t("Edit the days")) : null,   // every application's days in one table
       jobs.length ? h("button", { class: "btn", "data-key": "jobs-add", "aria-expanded": UI.adding ? "true" : "false", onclick: () => { UI.adding = !UI.adding; render(); } }, icon(UI.adding ? "close" : "plus"), UI.adding ? t("Close the form") : t("Add a job")) : null),
     jobs.length && mode !== "board" && !alone ? h("div", { class: "jobs-viz" }, stageBar(jobs)) : null,   // every application by stage, at a glance
@@ -381,11 +381,12 @@ function stagePill(j) {                                                         
   return h("span", { class: "st-tag", "data-stage": j.stage, "data-result": j.stage === "result" ? (RESULT[j.result] ? j.result : resultKind(ownResult(j))) : null, title: ownResult(j) || null, text: stageWords(j) });
 }
 function jobForm() {                                                                // paste a posting or a link
+  // a place to paste, not a page to type in: two rows, and a pasted link adds the job at once
+  const box = h("textarea", { name: "posting", "data-key": "j-posting", rows: 2, class: "short", placeholder: t("Paste the posting's text or its link"),
+    onpaste: (e) => { const v = (e.clipboardData || window.clipboardData).getData("text").trim(); if (/^https?:\/\/\S+$/i.test(v)) { e.preventDefault(); e.target.value = v; form.requestSubmit(); } } });
   const form = h("form", { class: "paper viewsheet", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
     h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false)),   // what goes where is the line's own chip and its hover (B-17)
-    // a place to paste, not a page to type in: two rows, and a pasted link adds the job at once
-    h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), h("textarea", { name: "posting", "data-key": "j-posting", rows: 2, class: "short", placeholder: t("Paste the posting's text or its link"),
-      onpaste: (e) => { const v = (e.clipboardData || window.clipboardData).getData("text").trim(); if (/^https?:\/\/\S+$/i.test(v)) { e.preventDefault(); e.target.value = v; form.requestSubmit(); } } })),
+    h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), box, noteOf(box)),   // and under it the note its words still have through a redraw
     h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the job") })));
   return form;                                                                      // in the view
 }
@@ -515,13 +516,13 @@ function jobDetail(j, phone) {                                                  
 }
 function fitPart(j, f) {                                                            // the posting line by line: a row each, its evidence when opened
   if (!f || f.error) return h("p", { class: "hint", text: t("Working out the fit…") });   // loading, or refused for now (asked again with the next revision)
+  const again = !f.lines.length ? h("textarea", { name: "posting", "data-key": `fit-posting-${j.id}`, rows: 5, class: "short", placeholder: t("Paste the part of the posting with its duties and requirements.") }) : null;   // the box, made first so its note can stand under it
   if (!f.lines.length) return h("form", { class: "posting-again", novalidate: true, onsubmit: async (e) => { e.preventDefault();   // no line found: the part with the duties pasted here, read again at once
       const box = e.target.elements.posting, v = box.value.trim();
       if (v.length < 20) { fieldNote(box, t("Paste the part of the posting with its duties and requirements.")); return; }   // said under the box, in the panel's words
       if (await act("/api/v1/jobs/posting", { job: j.id, posting: v }, t("The posting is read again."))) forget(`fit-posting-${j.id}`); } },
     h("p", { class: "hint", text: t("Offerowl found no duty or requirement lines in this posting. Paste the part with the duties and requirements.") }),
-    h("label", { class: "field" }, h("span", { text: t("The posting's duties and requirements") }),
-      h("textarea", { name: "posting", "data-key": `fit-posting-${j.id}`, rows: 5, class: "short", placeholder: t("Paste the part of the posting with its duties and requirements.") })),
+    h("label", { class: "field" }, h("span", { text: t("The posting's duties and requirements") }), again, noteOf(again)),   // and under it the note its words still have through a redraw
     h("div", { class: "part-keys" }, h("button", { class: "btn primary", type: "submit", text: t("Read the posting again") }), sentLine(false)));
   const want = ["strong", "weak", "none"].includes(UI.fitFilter) ? UI.fitFilter : "all";   // the rating shown
   const lines = f.lines.map((ln, i) => ({ ln, i })).filter(({ ln }) => want === "all" || ln.rating === want);   // the lines of that rating, with their place

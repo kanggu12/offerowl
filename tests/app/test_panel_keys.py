@@ -328,6 +328,34 @@ class PanelKeys(unittest.TestCase):
             p.set_viewport_size({"width": 1440, "height": 900})
             p.evaluate("UI.jobsMode = 'list'; render()")
 
+    def test_7h_a_refused_day_keeps_its_note_through_a_redraw(self):
+        # the timeline's days table: a day typed wrong is said under its field; the first poll's redraw took the note away and
+        # left the words. The note stays with the words until a new try, with the keyboard in the field or not
+        p = self.page
+        note = "(k) => { const box = document.querySelector(`[data-key=\"${k}\"]`), n = box && box.closest('.dt-cell').querySelector('.fnote'); return [box ? box.value : null, n ? n.textContent : ''] }"
+        try:
+            p.evaluate("UI.jobsMode = 'timeline'; UI.editDays = true; go('jobs')")
+            p.wait_for_selector(".daystable input[data-key^='dt-']", timeout=10000)
+            key = p.evaluate("document.querySelector(\".daystable input[data-key^='dt-']\").dataset.key")
+            p.fill(f'[data-key="{key}"]', "2026-13-01")  # no such day
+            p.press(f'[data-key="{key}"]', "Tab")  # read as it is left
+            p.wait_for_timeout(300)
+            said = p.evaluate(note, key)
+            self.assertEqual("2026-13-01", said[0])
+            self.assertTrue(said[1])  # the note under it
+            p.evaluate("redrawAll()")  # a poll's redraw, the keyboard still in the field
+            p.wait_for_timeout(400)
+            self.assertEqual(said, p.evaluate(note, key))
+            p.evaluate("document.activeElement.blur(); redrawAll()")  # and with the keyboard elsewhere
+            p.wait_for_timeout(400)
+            self.assertEqual(said, p.evaluate(note, key))
+            p.fill(f'[data-key="{key}"]', "2026-11-02")  # a new try takes the note away
+            p.press(f'[data-key="{key}"]', "Tab")
+            p.wait_for_timeout(600)
+            self.assertEqual(["2026-11-02", ""], p.evaluate(note, key))
+        finally:
+            p.evaluate("UI.editDays = false; forget('dt-'); UI.jobsMode = 'list'; render()")
+
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)
 
