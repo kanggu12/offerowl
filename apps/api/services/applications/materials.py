@@ -471,14 +471,19 @@ def md_blocks(text: str) -> list[dict]:
     return out
 
 
+PANEL_FONT = ('@font-face { font-family: "Pretendard"; font-weight: 100 900; src: url("/fonts/PretendardVariable.woff2") format("woff2"); } '
+              ':where(html) { font-family: "Pretendard", system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }')  # the panel's own font (tokens.css --font); with no weight of its own, any font the page names wins
+
+
 def frame_html(text: str) -> str:
     """A saved page for the preview's frame: its scripts, its base address and any redirect out (the frame's sandbox runs
-    nothing either), and links a click cannot follow. The frame's page takes the panel's policy: nothing loads from elsewhere."""
+    nothing either), and links a click cannot follow. The frame's page takes the panel's policy: nothing loads from elsewhere.
+    A page that names no font is set in the panel's (it showed in the browser's serif)."""
     out = re.sub(r"<script\b[^>]*>.*?</script\b[^>]*>", "", text, flags=re.S | re.I)  # scripts with their code (an end tag may hold more, "</script foo>")
     out = re.sub(r"<script\b[^>]*>", "", out, flags=re.I)  # a script tag left open
     out = re.sub(r"<base\b[^>]*>", "", out, flags=re.I)  # no other address for its links and pictures
     out = re.sub(r"<meta\b[^>]*http-equiv\s*=\s*[\"']?refresh[^>]*>", "", out, flags=re.I)  # no redirect to another page
-    return out + "<style>a { pointer-events: none; }</style>"  # last, so the page keeps its own doctype; a link in the frame would leave it
+    return out + "<style>a { pointer-events: none; } " + PANEL_FONT + "</style>"  # last, so the page keeps its own doctype; a link in the frame would leave it
 
 
 def preview(tasks, jid: str, rec: dict) -> dict:

@@ -798,8 +798,25 @@ function matBody(j, m, p) {                                                     
   if (p.view === "text") return [h("textarea", { class: "mat-raw" + (m.kind === "py" ? " code" : ""), readonly: true, spellcheck: "false", "aria-label": m.title,   // as written, to read and copy
     rows: Math.min(18, Math.max(4, String(p.text || "").split("\n").length + 1)) }, p.text), cut];   // as tall as the file, up to a screenful; it scrolls past that
   if (p.view === "blocks") return [h("div", { class: "mat-doc" }, matBlocks(p.blocks)), cut];   // a note's headings, lists, tables and code
-  if (p.view === "frame") return h("iframe", { class: "mat-frame", sandbox: "", title: m.title, srcdoc: p.html, referrerpolicy: "no-referrer" });   // a saved page that runs nothing
+  if (p.view === "frame") return matFrame(m, p);                                    // a saved page that runs nothing, as tall as its page
   return null;                                                                      // a view this page does not know
+}
+// A saved page in its frame, as tall as the page between the frame's floor and ceiling (it scrolls inside past that: a
+// three-line page stood in a 629 px frame). No script runs in it (the server took them out, the sandbox runs none), so it
+// shares the panel's address as the live deck's frame does: its height can be read, and the panel's font reaches it
+function matFrame(m, p) {
+  const frame = h("iframe", { class: "mat-frame", sandbox: "allow-same-origin", title: m.title, srcdoc: p.html, referrerpolicy: "no-referrer" });
+  const fit = () => {                                                               // the frame as tall as its page
+    try {
+      const d = frame.contentDocument; if (!d || !d.documentElement) return;       // not laid out yet
+      frame.style.height = "0px";                                                   // its own height out of the measure: the page's alone
+      frame.style.height = `${Math.ceil(d.documentElement.scrollHeight)}px`;        // the stylesheet's floor and ceiling bound it
+    } catch (_) { frame.style.height = ""; }                                        // unreadable: the stylesheet's height
+  };
+  let wide = 0;                                                                     // the width it was fitted at
+  frame.addEventListener("load", () => { fit(); try { frame.contentDocument.fonts.ready.then(fit); } catch (_) { /* no fonts to wait for */ } });   // once laid out, and again once its font is in
+  if (typeof ResizeObserver === "function") new ResizeObserver(([e]) => { if (Math.round(e.contentRect.width) !== wide) { wide = Math.round(e.contentRect.width); fit(); } }).observe(frame);   // a new width wraps its lines anew: fitted again, never for its own height
+  return frame;
 }
 function matBlocks(blocks) {                                                        // a note's blocks as text: headings, paragraphs, list items, tables, quotes, code and rules
   const out = [];                                                                   // the nodes in order

@@ -415,6 +415,7 @@ class Previews(Server):
         self.assertTrue(odd.startswith("<p>a</p><p>b</p>"), odd)  # and the page around it stays
         self.assertNotIn("<base", got["html"])  # its links keep no address of their own
         self.assertIn("<h1>Gamma Cloud</h1>", got["html"])  # the page itself
+        self.assertIn(':where(html) { font-family: "Pretendard"', got["html"])  # set in the panel's font, under any font the page names (the browser's serif)
         status, headers, body = self.raw(self.base(rec["id"]))  # the file itself, at the panel's address
         self.assertEqual(PAGE.encode("utf-8"), body)  # byte for byte
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)  # every policy header, not the last one
