@@ -308,7 +308,7 @@ class PanelKeys(unittest.TestCase):
         p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
         p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
 
-    def test_7g_an_email_that_is_no_address_waits_marked_and_is_never_sent(self):
+    def test_7i_an_email_that_is_no_address_waits_marked_and_is_never_sent(self):
         # it was saved as typed and printed on the resumes; its note pushed the name beside it 10 px down; Esc
         # pressed on the page left the form open
         p = self.page
@@ -337,7 +337,7 @@ class PanelKeys(unittest.TestCase):
         self.assertEqual("hong.gildong@example.org", p.evaluate("S.details.email"))  # saved
         p.evaluate("UI.editDetails = false; render()")
 
-    def test_7h_a_note_never_lies_over_the_bar_s_keys(self):
+    def test_7j_a_note_never_lies_over_the_bar_s_keys(self):
         # a long note took the room of the agent's chip, or of all the views, and hid them while it showed; on a phone every
         # note covered the wordmark and the keys
         p = self.page
@@ -358,7 +358,7 @@ class PanelKeys(unittest.TestCase):
             p.set_viewport_size({"width": 1440, "height": 900})
             p.wait_for_timeout(400)
 
-    def test_7i_a_server_gone_is_said_once(self):
+    def test_7k_a_server_gone_is_said_once(self):
         # the bar's band said the server was not answering and a write's note said it again beside it
         p = self.page
         p.evaluate("go('make'); window.scrollTo(0, 0); document.getElementById('toast').classList.remove('show')")
@@ -374,7 +374,7 @@ class PanelKeys(unittest.TestCase):
             p.evaluate("refresh()")
             p.wait_for_function("UI.offline === false", timeout=10000)
 
-    def test_7j_a_long_kit_action_is_one_request_and_one_step(self):
+    def test_7g_a_long_kit_action_is_one_request_and_one_step(self):
         # the map made again, a kit carried and a pick of scene files take seconds. Their key says it is
         # working from the click (disabled, its words), stays so through a poll's redraw, and more clicks send nothing: three
         # clicks on the map's key sent three requests and made three undo steps. The files of one pick are one undo step, with
@@ -439,7 +439,7 @@ class PanelKeys(unittest.TestCase):
         p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
         p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
 
-    def test_7k_a_question_nothing_is_close_to_shows_its_best_three_and_a_row(self):
+    def test_7h_a_question_nothing_is_close_to_shows_its_best_three_and_a_row(self):
         # a question no script is close to (one word of three in any script) gets the warning on its best card, its best
         # three cards and one row that opens the rest; the board drew 24 unrelated cards over 13 screens
         p = self.page
