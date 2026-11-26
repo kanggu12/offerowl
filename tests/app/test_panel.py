@@ -391,6 +391,15 @@ class TestTracker(PanelCase):
         rec = self.post("/api/v1/reminders", {"job": jid, "at": "2099-01-01T09:30", "text": "접속 " + link})["reminder"]
         self.assertIn(link, rec["text"])
 
+    def test_the_servers_own_body_refusals_say_what_was_wrong(self):
+        for raw, what in ((b"{not json", "json"), (b"[1, 2]", "shape"), (b"\xff\xfe", "json"), (b"[" * 100_000, "json")):  # a 400 with no word showed "a problem on this PC"
+            req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/v1/settings", data=raw, method="POST",
+                                         headers={"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{self.port}"})
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                urllib.request.urlopen(req, timeout=20)
+            self.assertEqual(400, cm.exception.code)
+            self.assertEqual({"error": "bad_request", "what": what}, json.loads(cm.exception.read()), raw[:12])
+
     def test_a_next_step_saved_from_a_stale_start_is_refused(self):
         jid = self.post("/api/v1/jobs", {"company": "델타", "posting": POSTING.read_text(encoding="utf-8")})["job"]  # a card
         self.post("/api/v1/tracker/edit", {"job": jid, "next": "first words", "next_was": ""})  # window A starts from nothing

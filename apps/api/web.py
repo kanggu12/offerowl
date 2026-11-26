@@ -400,8 +400,9 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             return self.refuse(403, {"error": str(exc)})  # names the check that refused
         except BodyTooLarge:  # over MAX_JSON: read and dropped up to a limit, so the answer arrives before the socket closes
             return self.refuse(413, {"error": "body_too_large"}, drain=MAX_JSON * 4)
-        except (ValueError, RecursionError):  # not JSON, not an object, a bad length header, or JSON nested a hundred thousand deep
-            return self.refuse(400, {"error": "bad_request"})  # nothing was done
+        except (ValueError, RecursionError) as exc:  # not JSON, not an object, a bad length header, or JSON nested a hundred thousand deep
+            what = str(exc) if str(exc) in ("length", "shape") else "json"  # which check refused it: a bad length, a body that is no object, or one that is no JSON
+            return self.refuse(400, {"error": "bad_request", "what": what})  # nothing was done, and the page can say why
         except Exception:  # an upload that failed on its own (a full disk): answered, not a dropped connection
             log.exception("POST %s", path)  # the traceback goes to the log, not the page
             return self.send(500, {"error": "unexpected"})  # the page shows a general error
