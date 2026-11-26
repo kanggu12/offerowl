@@ -62,6 +62,10 @@ class Api:
                 log.info("job ids made ASCII: %s", moved)
         except (OSError, ValueError):  # a folder another program holds open (Windows): tried again at the next start
             log.exception("job ids not made ASCII yet")
+        try:  # a restore or a backup download killed partway leaves files beside the workspace: gone at the start
+            library.backup.sweep_leftovers(self.ws)  # the library's backup writes them
+        except OSError:  # a folder another program holds (Windows): tried again at the next start
+            log.exception("leftovers of a killed restore not swept")
         self.facts = Facts(self.ws)  # facts and the profile
         self.card = AgentCard(self.settings)  # the agent card
         self.tasks = Tasks(self.ws, self.facts, self.card)  # long tasks
