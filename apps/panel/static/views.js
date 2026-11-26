@@ -1181,7 +1181,7 @@ function roundRow(r, j) {                                                       
     h("div", { class: "round-h" }, h("b", { text: t(ROUND_KIND[r.kind] || "Other round") }), h("span", { class: "when", text: whenWords(r.at) }), h("span", { class: "grow" }),
       h("button", { class: "btn small quiet", type: "button", onclick: () => { UI.roundEdit = { job: j.id, id: r.id, was: roundWas(r) }; render(); } }, icon("edit"), t("Edit"))),   // the form, with the round as it opened on it
     roundAsked(r, j),
-    r.notes ? h("p", { class: "round-notes" }, linked(r.notes)) : null);
+    r.notes ? h("div", { class: "round-said" }, h("span", { class: "k", text: t("How it went") }), h("p", { class: "round-notes" }, linked(r.notes))) : null);   // named as the form names them, as the questions above are (they read as the map key's)
 }
 function roundAsked(r, j) {                                                         // a round's questions, each with the script that answers it: they lead the question map (plan.py, kind "asked")
   const lines = String(r.asked || "").split("\n").map((x) => x.trim()).filter(Boolean);   // as written, one a line

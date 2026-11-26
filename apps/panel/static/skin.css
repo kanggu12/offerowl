@@ -2798,3 +2798,5 @@ svg[data-i] { overflow: visible; }                                              
 /* a Markdown material's lists: its items one line apart as a paragraph's lines are (they were 30 px apart against 22), the list set off by the note's own gap before and after it; its marks in the text's ink, a bullet as full as a letter */
 .mat-doc .mli + .mli { margin-top: calc(-1 * var(--gap-s)); }                        /* the note's gap between blocks taken back between two items of one list */
 .mat-doc .mk { color: inherit; font-weight: 600; }                                    /* the text's own ink (it was the faint grey of a hint) */
+/* a round's notes: under the name the form gives them, in the type of the questions' name above them */
+.round-said { display: grid; gap: 2px; } .round-said .k { font-size: 12px; color: var(--ink-3); }   /* "How it went", then the notes */
