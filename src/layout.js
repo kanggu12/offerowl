@@ -22,7 +22,7 @@ const F = {
   cs: "Palatino Linotype",
   eastAsia: "NanumGothic",
 };
-const INK = "1F1F1F", BODY = "333333", MID = "2B2B2B", GREY = "6B6B6B", FAINT = "9A9A9A", LINE = "D8D8D8";
+const INK = "1F1F1F", BODY = "333333", MID = "2B2B2B", GREY = "6B6B6B", FAINT = "717171", LINE = "D8D8D8";   // FAINT 4.9:1 on white, WCAG 4.5 (9A9A9A was 2.8:1 for the footer name and page numbers)
 
 // Right tab stop at 10366 twips. It is 40 twips short of the body width (10406), so a date ends 1.5pt to the left of
 // the section rule, on purpose.
@@ -113,7 +113,7 @@ function fsec(title, note, en) {
   PARTS.sections.push(String(title));                                  // the section order the checks read, as printed
   const kids = [run(title, { bold: true, size: 24, color: T.sec })];   // 12 pt: a step above the company bands (11 pt) and sub-headings (10 pt)
   if (note) kids.push(run(note, { size: 18, color: GREY }));
-  if (en && !PLAIN) { kids.push(run("\t")); kids.push(run(en, { size: 14, color: T.label || "8A94A3", cs: 40 })); }   // no English name in the plain look; its faint grey the set's own label tone when it names one
+  if (en && !PLAIN) { kids.push(run("\t")); kids.push(run(en, { size: 14, color: T.label || "64707F", cs: 40 })); }   // 64707F: 5.0:1 on white (8A94A3 was 3.1:1)   // no English name in the plain look; its faint grey the set's own label tone when it names one
   return new Paragraph({
     tabStops: [{ type: TabStopType.RIGHT, position: RTAB - 140 }],
     spacing: { before: 250, after: 100 },

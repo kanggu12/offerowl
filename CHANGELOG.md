@@ -6,6 +6,12 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The resume's faint text reads at the WCAG 4.5:1 contrast on white: the footer's name and page numbers (9A9A9A to
+  717171), the crimson set's English section labels (8B8B94 to 71717A) and the default label tone (8A94A3 to 64707F).
+- An edition that leaves out the about-me also leaves out the motivation that belongs to it.
+
 ## [0.16.2] - 2026-11-26
 
 Fixes across the panel: notes that stay clear of the bar, sturdier requests and files handed out under one naming rule,
