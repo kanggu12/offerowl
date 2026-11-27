@@ -273,10 +273,12 @@ function build(profilePath, cfg = {}) {
   };
 
   parts.motivation = () => {
-  // Motivation: the job's motivation first (it differs per application), else the profile's
+  // Motivation: the job's motivation first (it differs per application), else the profile's. It is part of the about-me (a Korean
+  // resume's 자기소개 ends with its 지원 동기): an edition made without the about-me (about: false) leaves the motivation out too
   const motive = cfg.motivation || prof.motivation;
   if (motive) {
     const own = !cfg.motivation && prof.motivationTitle;                             // the person's own name for it, in a general edition
+    if (cfg.about === false) { L.omit(own ? prof.motivationTitle : T.motivation); return; }   // left out with the about-me, and the checks are told
     ch.push(sec(own ? prof.motivationTitle : T.motivation, null, own ? String(prof.motivationTitleEn || prof.motivationTitle).toUpperCase() : "MOTIVATION"));   // a job's motivation keeps the usual title
     [].concat(motive).forEach(b => ch.push(L.prose(b)));
   }

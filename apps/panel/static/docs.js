@@ -633,10 +633,10 @@ function viewDocuments(host) {                                                  
   // follows at once; the PDFs show as made before the change until Make PDFs makes them again. Only on the resume's tab, and never
   // for a submitted application (its documents stay as they went)
   const sw = (m && m.switches) || {};                                               // the model says what the edition prints now
-  const partSwitch = (key, words) => !ed || UI.doc !== "resume" || ownFileIn(ed, "resume") ? null : h("label", { class: "toggle", "data-key": "doc-part-" + key },
+  const partSwitch = (key, words, hint) => !ed || UI.doc !== "resume" || ownFileIn(ed, "resume") ? null : h("label", { class: "toggle", "data-key": "doc-part-" + key, title: hint ? t(hint) : null },
     h("input", { type: "checkbox", checked: sw[key] !== false, disabled: building || frozen || !m || null, onchange: (e) => setResumePart(key, e.target.checked) }),
     h("span", { class: "track" }), t(words));                                       // a switch with its words, as the blind edition's
-  const partSwitches = [partSwitch("about", "About me"), partSwitch("tenure", "Tenure")];   // the about-me first: the part most editions choose
+  const partSwitches = [partSwitch("about", "About me", "The about-me and the motivation"), partSwitch("tenure", "Tenure")];   // the about-me first: the part most editions choose; it takes the motivation with it
   // a document the person made: their own file stands for the typeset resume, or the resume they wrote prints as written
   // a state, not a key: words with their sign, never a box the height of the keys beside them
   const ownChip = b && (b.notes || []).includes("own_file") ? h("span", { class: "docstate" }, icon("file", 14), h("span", { text: t("Your own file") }))

@@ -88,8 +88,8 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
         hide_tenure(out["blocks"])
     pictures(tasks, out, job, lang, theme)  # the photo, the figures and the logos the printed resume carries
     out["blocks"] = for_form(out["blocks"], out["form"])  # shown as it will print
-    if sw.get("about") is False:  # made without the about-me: drawn as it prints
-        out["blocks"] = drop_part(out["blocks"], "about")
+    if sw.get("about") is False:  # made without the about-me and its motivation: drawn as it prints
+        out["blocks"] = drop_part(drop_part(out["blocks"], "about"), "motivation")
     out["switches"] = {k: sw.get(k) is not False for k in EDITION_SWITCHES}  # what the head's switches show: true prints the part
     out["draft"] = D.summary(tasks, w["owner"], bool(w["live"]), job) if w["draft"] else None  # who wrote it, when, and whether the facts moved on
     out["missing"] = problems(facts.profile())  # a name, an email, one role
@@ -99,7 +99,7 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
 
 def drop_part(blocks: list, key: str) -> list:
     """The canvas's blocks without one part, its heading and all that follows it up to the next heading, as src/resume_form.js
-    prints an edition that leaves the part out (the about-me, "about": false)."""
+    prints an edition that leaves the part out (the about-me and the motivation, "about": false)."""
     out, skip = [], False  # the blocks kept; inside the part left out
     for b in blocks:  # in print order
         if b.get("type") == "section":  # a heading ends one part and starts the next

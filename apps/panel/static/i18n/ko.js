@@ -147,7 +147,7 @@ CATALOGS.ko = {
   "Keep": "남기기", "Edit": "고치기", "Drop": "빼기", "Saved. Undo takes it back.": "저장했습니다. 되돌리기로 취소할 수 있습니다.",
   "Employment": "경력", "Project": "프로젝트", "Education": "학력", "Skills": "보유 기술", "Paper": "논문", "Patent": "특허", "Award": "수상",
   "Certificate": "자격증", "Other": "기타", "Overview": "개요", "Key project": "대표 프로젝트", "Stack": "기술 스택", "Strength": "강점",
-  "About me": "자기소개", "Motivation": "지원 동기",
+  "About me": "자기소개", "Motivation": "지원 동기", "The about-me and the motivation": "자기소개와 지원 동기",
   "Add a fact": "사실 넣기", "Kind": "종류", "Add the fact": "사실 넣기", "Added. Undo takes it back.": "넣었습니다. 되돌리기로 취소할 수 있습니다.",
   "A fact you type is its own evidence: write what you did, as you would say it.": "내가 쓴 사실은 그 자체가 근거입니다. 한 일을 말하듯 적으세요.",
   // documents and the canvas

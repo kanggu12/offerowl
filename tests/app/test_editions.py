@@ -291,6 +291,7 @@ class SwitchTests(Editions):
             self.assertEqual({"about": True, "tenure": True}, canvas.resume(a.tasks, "ko", "navy", view)["switches"])
         for view in (self.delta, self.latest):  # the editions with words of their own draw every part (the example's facts are not kept here)
             self.assertIn("about", self.parts(a, view))  # the about-me printed
+            self.assertIn("motivation", self.parts(a, view))  # and its motivation
 
     def test_the_about_me_leaves_and_comes_back_in_every_kind_of_edition(self):
         a, r = self.world()
@@ -300,6 +301,7 @@ class SwitchTests(Editions):
             self.assertEqual({"about": False, "tenure": True}, canvas.resume(a.tasks, "ko", "navy", view)["switches"])  # the head's switch
             if view in (self.delta, self.latest):  # an edition with words of its own: the canvas leaves the part out, the rest stays
                 self.assertNotIn("about", self.parts(a, view))
+                self.assertNotIn("motivation", self.parts(a, view))  # the motivation is part of the about-me
                 self.assertIn("career", self.parts(a, view))
             self.assertIs(False, a.tasks.edition_cfg(view, "ko", "navy").get("about"))  # so does the typesetter
             self.assertEqual({}, a.tasks.edition_switches(view, "en"))  # the English edition is its own
@@ -307,6 +309,7 @@ class SwitchTests(Editions):
             self.assertEqual({"about": True, "tenure": True}, body["switches"])
             if view in (self.delta, self.latest):
                 self.assertIn("about", self.parts(a, view))  # back
+                self.assertIn("motivation", self.parts(a, view))  # with it
         form = read_json(a.ws.job_dir(self.latest) / "own" / "form.json", {})  # the named edition's own layout choices
         self.assertEqual({"photo": False, "footerLabel": "경력기술서"}, form["ko"])  # kept beside the switch; printed again: no key left
 

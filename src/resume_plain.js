@@ -105,7 +105,7 @@ function linesOf(prof, cfg = {}) {
     }
   }
   const motive = cfg.motivation || prof.motivation;   // the job's own first: it differs per application
-  if (motive) {                                    // motivation
+  if (motive && cfg.about !== false) {             // motivation, part of the about-me: an edition without the about-me has neither
     out.push(["head", W.motivation]);              // its heading
     for (const b of [].concat(motive)) out.push(["text", plain(b)]);   // each paragraph
   }
