@@ -54,8 +54,11 @@ function closeSetup() {                                                         
   const more = document.getElementById("more"); if (more) more.focus({ preventScroll: true });   // back to where it can be opened again
 }
 function setupFirst() {                                                             // by itself while the workspace's first run is not done, or again after a reload in the middle of it
+  const done = S && S.onboarding ? S.onboarding.done : null;                         // the workspace's record as this state gives it
+  if (UI.setupWasDone && done === false) UI.setupChecked = false;                   // done, and now not: a page left open while the data folder was emptied to start over asks again
+  if (done != null) UI.setupWasDone = done === true;                                // for the next state
   if (UI.setup != null || UI.setupChecked || !S || !S.agent) return;                // the state first (the agent's step says "checking" while its first look runs)
-  UI.setupChecked = true;                                                           // asked once per page load
+  UI.setupChecked = true;                                                           // asked once per page load, and once more each time the first run is to make again
   const due = setupDue() && task("autopilot").state !== "running", kept = setupKept();   // a run reading the person's files keeps its sheet in sight
   const back = kept && (due || !kept.self) ? kept : null;                           // this tab's guide before the reload: opened by hand, or by itself while the first run is still not done
   if (!due && !back) { if (kept) keepSetupAt(null); return; }                       // done here or in another window, and not opened by hand in this tab: it stays closed

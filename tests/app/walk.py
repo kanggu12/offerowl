@@ -285,7 +285,7 @@ def main() -> int:  # 0 only when nothing was found
             # ---- the make view before anything is added
             page.goto(base + "?lang=ko")  # the panel, in Korean first
             w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')")  # the make view
-            # ---- the setup guide: by itself over a workspace that holds nothing, its four steps, then its close key (which changes nothing)
+            # ---- the setup guide: by itself over a workspace that holds nothing, its four steps, then its close key (which records the first run as done, and changes nothing else)
             w.wait("document.querySelector('#setup:not([hidden]) .setup')")  # it opened by itself
             w.shoot("setup_agent")  # the agent: off here (backend none)
             for i, name in ((1, "setup_typeset"), (2, "setup_look"), (3, "setup_start")):  # the other steps, by their tabs

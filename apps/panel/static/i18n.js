@@ -17,7 +17,7 @@ function langPicked() {                                                         
   catch (_) { return "auto"; }
 }
 const LANG_ASKED = (() => {                                                          // ?lang=en or ?lang=ko in the address: that page's language, over every choice
-  let asked = null;
+  let asked = null;                                                                 // none asked
   try { asked = new URLSearchParams(location.search).get("lang"); } catch (_) { /* no query */ }
   return SUPPORTED.includes(asked) ? asked : null;
 })();

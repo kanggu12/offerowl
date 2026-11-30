@@ -199,6 +199,18 @@ class SetupGuide(unittest.TestCase):
         self.until(lambda st: st["onboarding"]["done"] is True, "the first run is done")
         self.assertFalse(self.page(storage=False).evaluate(OPEN))  # done: it does not
 
+    def test_a_page_left_open_meets_the_guide_when_the_first_run_is_to_make_again(self):
+        # starting over behind a page left open (the server stopped, its data folder emptied, started again): the page checked
+        # once per load, and the new workspace's first run came with no guide until a reload
+        p = self.page()
+        self.closed_by(p, "esc")
+        self.until(lambda st: st["onboarding"]["done"] is True, "the first run is done")
+        p.evaluate("go('insights')")  # somewhere else meanwhile
+        self.post("/api/v1/onboarding", {"done": False})  # the workspace says its first run is to make, as a new one does
+        p.evaluate("refresh()")  # the page's next poll
+        p.wait_for_function(OPEN)
+        self.assertEqual("make", p.evaluate("UI.view"))  # on the view the guide leads to
+
     def test_a_guide_that_opened_by_itself_stays_closed_once_done_elsewhere(self):
         a, b = self.page(), self.page()  # two browsers, the guide up in both
         b.click('[data-key="setup-step-look"]')  # b on its third step
