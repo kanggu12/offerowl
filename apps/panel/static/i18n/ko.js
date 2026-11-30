@@ -1022,6 +1022,11 @@ CATALOGS.ko = {
   // 0.16.2: sturdiness and the server
   "The request stopped coming part way, so nothing was done. Try again.": "요청이 중간에 끊겨 아무것도 하지 않았습니다. 다시 해 보세요.",
   "There is not enough free space on this PC's disk. Free some space and try again.": "이 PC의 디스크에 남은 공간이 모자랍니다. 공간을 비운 뒤 다시 해 보세요.",
+  // 0.16.3: empty pages, the example, a posting's refusals
+  "No facts kept yet": "남긴 사실이 아직 없습니다", "Your portfolio deck starts with your files": "포트폴리오 덱은 내 파일로 만듭니다",
+  "No facts to write a cover letter from yet": "자기소개서를 쓸 사실이 아직 없습니다", "No sentences yet": "아직 문장이 없습니다",
+  "No facts or applications yet": "아직 사실도 지원도 없습니다", "No files yet": "아직 파일이 없습니다",
+  "{n} file, {size}": "파일 {n}개, {size}", "These facts are the example's.": "예시 인물의 사실입니다.", "Remove the example": "예시 삭제", "Removed the example.": "예시를 삭제했습니다.",
   // 0.16.2: the parts of the resume an edition prints
   "Tenure": "재직 기간", "The resume prints it again.": "이력서에 다시 넣었습니다.", "The resume leaves it out.": "이력서에서 뺐습니다.",
   "Changed the parts the resume prints": "이력서 구성을 바꿈",

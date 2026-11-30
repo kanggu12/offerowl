@@ -615,9 +615,14 @@ function toast(text, key, kind) {                                               
   placeToast(el);                                                                   // inside the bar when its words fit there, else a band along the bar's foot
   el.classList.add("show");                                                         // shown
   const words = String(text || "").split(/\s+/).length;                            // a long message, an error's reason and its fix, needs the time to be read
-  const stay = key ? 10000 : Math.min(12000, Math.max(3600, words * 350));          // a key needs the time to be reached as well
+  const undo = !!key && (key.undo || key.words === t("Undo"));                      // a change that can be taken back: its key needs the time to be reached
+  // a band under the bar (a phone's every note) lies over the page's title (two lines hid "Documents" for 8 s and more):
+  // a tap on it closes it, and a note with no Undo leaves once it is read; in the bar's own row a note covers nothing
+  const banded = el.classList.contains("barfoot");
+  el.onclick = banded ? (e) => { if (!e.target.closest(".toast-key")) { clearTimeout(toast.tm); hide(); } } : null;   // the tap closes it; its key does its own thing
+  const stay = banded && !undo ? Math.min(6000, Math.max(key ? 4500 : 3000, words * 300)) : key ? 10000 : Math.min(12000, Math.max(3600, words * 350));   // a key needs the time to be reached as well
   const later = () => { toast.tm = setTimeout(() => {                               // gone after it can be read, but never under the pointer or the keyboard
-    if (el.matches(":hover") || el.contains(document.activeElement)) later(); else hide(); }, stay); };
+    if ((el.matches(":hover") && matchMedia("(hover: hover)").matches) || el.contains(document.activeElement)) later(); else hide(); }, stay); };   // a touch screen's hover sticks where the finger last was: it holds nothing
   later();
 }
 async function removeAct(path, body, words) {                                       // a removal: done at once, and its note holds Undo (it asks nothing first: it comes back)

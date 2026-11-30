@@ -389,6 +389,7 @@ function chainCard() {                                                          
     langs[x.lang === "en" ? "en" : "ko"]++;
   }
   const docs = per.r + per.d + per.c;                                               // the PDFs made so far
+  if (!mats.length && !kept && !c.sentences && !docs) return null;                  // four zeros wait until one is not: the drop zone, the first step, comes first
   const open = () => { const want = jid || GENERAL; if (S.job !== want) { S.job = want; act("/api/v1/jobs/select", { job: want }); } go("documents"); };   // that edition, on its canvas
   const step = (kind, ic, n, label, body, where, bad, of) => h("button", { class: "pipe-step" + (n > 0 ? " has" : "") + (bad ? " bad" : ""), "data-kind": kind, type: "button",
     onclick: () => (typeof where === "function" ? where() : go(where)) },
@@ -405,7 +406,9 @@ function chainCard() {                                                          
         ...(mats.length > 4 ? [{ n: mats.slice(4).reduce((s, x) => s + (x.facts || 0), 0), words: t("and {n} more", { n: mats.length - 4 }), color: "var(--ink-3)" }] : [])],
         { label: t("Facts by source"), id: "chain-files", compact: true, unit: (n) => tn(n, "{n} fact", "{n} facts") }) : h("p", { class: "ps-none", text: t("Drop your files below.") }), "profile"),   // a file's number is its facts: said
     step("facts", "check", kept, tn(kept, "Fact", "Facts"),
-      top.length || rest ? segBar([...top.slice(0, 5).map(([k, v]) => ({ n: v, words: t(KIND[k] || "Other"), color: KIND_COLOR[k] || "var(--ink-3)" })),
+      // the kinds in the step's own hue, lighter down the list, as its neighbours draw their files and documents: the six
+      // colours of the kinds are a legend where a list of facts wears them (Profile), and here they named nothing
+      top.length || rest ? segBar([...top.slice(0, 5).map(([k, v], i) => ({ n: v, words: t(KIND[k] || "Other"), color: `color-mix(in srgb, var(--amber-bar) ${[100, 78, 60, 45, 32][i]}%, var(--surface))` })),
         ...(rest ? [{ n: rest, words: t("The rest"), color: "var(--ink-3)" }] : [])], { label: t("Facts by kind"), id: "chain-kinds", compact: true })
         : h("p", { class: "ps-none", text: t("Kept facts show here by kind.") }), "profile"),
     step("sentences", "edit", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"),
@@ -431,7 +434,8 @@ function madeCard() {                                                           
       h("button", { class: "linkish nm", type: "button", onclick: () => open(x.id), text: x.name }),
       h("span", { class: "lang", text: x.lang === "en" ? t("English") : t("Korean") }),
       h("span", { class: "hint", text: x.at })))),
-    all.length > rows.length ? moreRow(t("All {n} in the Library", { n: all.length }), { on: true, run: () => { UI.libGroup = "made"; UI.libQuery = ""; go("library"); } }) : null);   // the rest, where every made file is listed
+    all.length > rows.length ? moreRow(t("All {n} in the Library", { n: all.length }), { on: true, run: () => { UI.libGroup = "made"; UI.libQuery = ""; go("library"); } }) : null,   // the rest, where every made file is listed
+    exampleLine());                                                                 // the example's PDFs: said under them, with the key that takes it out
 }
 function colHead(n, title, sub) {                                                   // a column's number, name and one line
   return h("div", { class: "colhead", title: sub || null }, h("div", {}, h("h2", { text: title })));   // its line on hover; its step's colour (app.css)
@@ -473,6 +477,25 @@ function inCard(running, lead = true) {                                         
     h("div", { class: "sentrow" }, sentLine(agentOn(), agentOn() ? t("The text of your files and the posting go to your AI agent.") : t("With no agent on, only an Offerowl profile file is read."))));
 }
 const ownFacts = () => ((S && S.facts && S.facts.counts && S.facts.counts.kept) || 0) > 0;   // the person's facts are kept: the example is offered no more (the server refuses it too)
+// The example while it is all the workspace holds: its person stood on Make and Profile as the person's own, with
+// nothing that said so and no way out but the Library. One quiet line says it where "Try an example" was offered, with the
+// key that takes it out: its file's own removal, whose note holds Undo (its facts and the details it filled go with it)
+function exampleOnly() {
+  const mats = (S.materials || []).filter((m) => !m.removed), ex = mats.filter((m) => m.example);   // the files in, and the example's among them
+  if (!ex.length || ex.length !== mats.length) return false;                        // no example, or a file of the person's own beside it
+  const ids = new Set(ex.map((m) => m.id));                                         // the example's files
+  const kept = factRows().filter((r) => r.status === "accepted");                    // the facts kept (the rows Profile lists)
+  return kept.length > 0 && kept.every((r) => ids.has((r.source || {}).material));   // every one read from the example: none typed or brought by the person
+}
+function exampleLine() {                                                            // the line and its key, or nothing
+  if (!exampleOnly()) return null;
+  return h("p", { class: "exline", role: "status" }, h("span", { text: t("These facts are the example's.") }),
+    h("button", { class: "btn small quiet danger", type: "button", "data-key": "example-out", onclick: takeExampleOut }, icon("trash"), t("Remove the example")));   // a removal, as every one: a red sign
+}
+async function takeExampleOut() {                                                   // the example's file off the list, as its row's Remove does
+  const ex = (S.materials || []).filter((m) => !m.removed && m.example);            // one, unless it was added twice
+  for (const m of ex) await removeAct("/api/v1/materials/remove", { id: m.id }, t("Removed the example."));   // each one undo step; the note's Undo brings the last back
+}
 async function seeExample() {                                                       // the fictional person, read and kept, then their resume
   const ex = await act("/api/v1/example", { lang: LANG });                          // read as a profile file: no agent
   if (!ex) return;
@@ -636,6 +659,7 @@ function emptyOut() {                                                           
     h("h2", {}, t("Nothing made yet")),
     h("p", { class: "usage-none", text: t("Your resume already reads in Documents, each sentence with its evidence. Make the PDFs there once it reads right.") }),
     h("div", { class: "fill", "aria-hidden": "true" }),
+    exampleLine(),                                                                  // the example's facts: said where "Try an example" was, with the key that takes it out
     h("div", { class: "nextkeys" }, h("button", { class: "btn", type: "button", onclick: () => go("documents") }, icon("file"), t("Open the resume"))));
   return h("section", { class: "card", "aria-label": t("Your documents") },
     h("h2", {}, t("Nothing made yet")),

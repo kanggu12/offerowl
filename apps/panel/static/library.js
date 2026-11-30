@@ -207,17 +207,22 @@ function viewLibrary(host) {
   const shown = match.slice(page * LIB_PAGE, page * LIB_PAGE + LIB_PAGE);
   const setUI = (k, v) => { UI[k] = v; if (k !== "libPage") UI.libPage = 0; render(); };   // a new filter starts at the first page
   const counts = d.counts || {};
+  // a Library that never held a file (and whose Trash is empty) is one state and its key: no filters, no table head, no
+  // bar of five zeros over "No file matches"; the backup's keys stay, a restore being one way to start
+  const never = !rows.length && !trashCount();
   const goOwner = (o) => { if (o && o.job) { S.job = o.job; UI.jobTab = "fit"; act("/api/v1/jobs/select", { job: o.job }); go("jobs"); } else if (o && o.edition) { act("/api/v1/jobs/select", { job: o.edition }); go("documents"); } else go("profile"); };
   fill(host, h("div", { class: "lib" },
     h("div", { class: "lib-top" },
       h("div", { class: "lib-sum" }, h("span", { class: "ins-ic", "aria-hidden": "true" }, icon("folder")),
-        h("div", {}, h("h2", { text: t("Library") }), h("p", { text: t("{n} files, {size}", { n: rows.length, size: bytes(d.bytes) }) }))),
-      segBar(LIB_GROUPS.slice(1).map(([k, w]) => ({ n: counts[k] || 0, words: t(w), color: LIB_COLOR[k] })), { label: t("Files by kind"), id: "lib", compact: true }),
+        h("div", {}, h("h2", { text: t("Library") }), never ? null : h("p", { text: bytes(d.bytes) ? tn(rows.length, "{n} file, {size}", "{n} files, {size}", { size: bytes(d.bytes) }) : tn(rows.length, "{n} file", "{n} files") }))),   // a size only when there is one: "0 files," hung on a comma; one file is one ("1 files")
+      never ? h("span", { "aria-hidden": "true" }) : segBar(LIB_GROUPS.slice(1).map(([k, w]) => ({ n: counts[k] || 0, words: t(w), color: LIB_COLOR[k] })), { label: t("Files by kind"), id: "lib", compact: true }),   // the kinds' bar, once there is a file to count (its column kept)
       h("div", { class: "lib-acts" },
         h("a", { class: "btn small", href: "/api/v1/workspace/backup", download: "", onclick: saveBackup }, icon("download"), t("Back up my files")),   // the disk's room asked first (app.js)
         h("label", { class: "btn small" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); } })),
         h("button", { class: "btn small", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with."), null, "warn"); } }, icon("folder"), t("Open the folder")))),
-    h("div", { class: "lib-filters" },
+    never ? h("div", { class: "empty glass lib-empty", role: "status" }, h("h3", { text: t("No files yet") }),   // what is missing, and the key that adds it
+      h("button", { class: "btn primary", type: "button", "data-key": "lib-add", onclick: () => go("profile"), text: t("Add material") })) : null,
+    never ? null : h("div", { class: "lib-filters" },
       fadeRow(h("div", { class: "seg lib-groups", role: "group", "aria-label": t("What the files are") }, LIB_GROUPS.map(([k, w, ic]) =>
         h("button", { type: "button", "data-key": "lib-g-" + k, "aria-pressed": group === k ? "true" : "false", onclick: () => setUI("libGroup", k) },
           icon(ic), h("span", { text: t(w) }), h("span", { class: "chip count", text: String(k === "all" ? rows.length : counts[k] || 0) }))),
@@ -230,7 +235,7 @@ function viewLibrary(host) {
       h("label", { class: "field lib-q" }, h("span", { class: "sr", text: t("Find a file") }), icon("search"),
         h("input", { type: "search", "data-key": "lib-q", placeholder: trash ? t("Find what you removed by its name") : t("Find a file by its name or whose it is"), value: UI.libQuery || "",
           oninput: debounce((e) => setUI("libQuery", e.target.value), 180) }))),
-    trash ? viewTrash(trashDoc(), q, setUI) : h("div", { class: "lib-table", role: "table", "aria-label": t("Library") },
+    never ? null : trash ? viewTrash(trashDoc(), q, setUI) : h("div", { class: "lib-table", role: "table", "aria-label": t("Library") },
       h("div", { class: "lib-row lib-headrow", role: "row" }, [t("File"), t("Whose"), t("About it"), t("Size"), t("Date"), ""].map((w) => h("span", { role: "columnheader", text: w }))),
       shown.length ? shown.map((r) => h("div", { class: "lib-row", role: "row", "data-group": r.group },
         h("span", { class: "lib-file", role: "cell" }, h("span", { class: "lib-ic", style: `--c:${LIB_COLOR[r.group]}`, "aria-hidden": "true" }, icon(LIB_KIND_ICON[r.kind] || "file")),
@@ -245,5 +250,5 @@ function viewLibrary(host) {
           r.export ? h("button", { class: "btn small", type: "button", title: t("Save to the Desktop"), "aria-label": t("Save {name} to the Desktop", { name: fileName(r) }), onclick: () => libDo(r, "export") }, icon("desktop"), h("span", { text: t("Export") })) : h("span", { class: "lib-slot", "aria-hidden": "true" }),
           r.remove ? h("button", { class: "btn small danger", type: "button", "aria-label": t("Remove {name}", { name: fileName(r) }), onclick: () => libDo(r, "remove") }, icon("close"), h("span", { text: t("Remove") })) : h("span", { class: "lib-slot", "aria-hidden": "true" }))))
         : h("p", { class: "ins-none lib-none", text: t("No file matches.") })),
-    trash ? null : pager(page, pages, (p) => { setUI("libPage", p); readFromTop(".lib-table"); }, match.length ? t("{a}–{b} of {n}", { a: page * LIB_PAGE + 1, b: page * LIB_PAGE + shown.length, n: match.length }) : "")));   // the pages, numbered
+    trash || never ? null : pager(page, pages, (p) => { setUI("libPage", p); readFromTop(".lib-table"); }, match.length ? t("{a}–{b} of {n}", { a: page * LIB_PAGE + 1, b: page * LIB_PAGE + shown.length, n: match.length }) : "")));   // the pages, numbered
 }

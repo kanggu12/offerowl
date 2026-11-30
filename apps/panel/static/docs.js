@@ -671,7 +671,7 @@ function viewDocuments(host) {                                                  
         onclick: () => removeAct("/api/v1/jobs/remove", { job: named().id }, t("Removed the edition {name}. It waits in the trash.", { name: named().name })) }, icon("trash"), t("Remove this edition")) : null),
     // what is shown; why export waits at the row's right (under the keys it came and went, and the head jumped 27 px); the
     // inspector's key at the row's end where it is a drawer
-    h("div", { class: "doctools" }, docTabs, modes, zoomSeg(), evsum, h("span", { class: "grow" }), why && !counts.unsupported && !bare ? h("span", { class: "hint why", text: why }) : null,   // no export key, no word on why it waits
+    h("div", { class: "doctools" }, docTabs, bare ? null : modes, bare ? null : zoomSeg(), evsum, h("span", { class: "grow" }), why && !counts.unsupported && !bare ? h("span", { class: "hint why", text: why }) : null,   // no page, no choice of how to see it; no export key, no word on why it waits
       h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
   const subline = $("dochead").querySelector(".viewhead > .sub"); if (subline) subline.title = subline.textContent;   // a subtitle the wide head cuts short with an ellipsis keeps its words on hover
   fill(host,
@@ -817,6 +817,11 @@ function sentPanel(j, sent) {                                                   
       h("a", { class: "btn small", href: `/api/v1/jobs/${enc(j.id)}/sent/${enc(copyOf(k))}`, target: "_blank", rel: "noopener", "aria-label": t("Open {name}", { name: t(w) }) }, icon("open"), h("span", { text: t("Open") }))))),
     tab && !copyOf(tab[0]) ? h("p", { class: "sd-none", text: t(tab[2]) }) : null,   // this tab's document did not go: said once, under the ones that did
     h("div", { class: "part-keys" }, h("button", { class: "btn", type: "button", onclick: () => openApplication(j.id, "docs") }, icon("case"), t("Open the application"))));
+}
+// A document that does not exist yet: one state, what is missing in words and the key that does it, said once. No
+// sentence of how to use the page: the key is the way on, and the inspector beside it says only that there are no sentences
+function emptyDoc(words, key, note) {
+  return h("div", { class: "empty glass docempty", role: "status" }, h("h3", { text: words }), key, note || null);   // the state, its key, and what that key sends when it sends anything
 }
 function docBody(m, j) {                                                            // the page area under the toolbar
   const body = h("div", { id: "docbody" });                                         // where the pages go
