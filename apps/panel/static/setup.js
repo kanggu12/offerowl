@@ -4,10 +4,11 @@
 // settings menu) and holds the one action that fixes what is missing; a step that needs nothing more shows a tick. It opens
 // by itself while the workspace says its first run is not done (the state's `onboarding`, kept with the workspace, so every
 // browser and every reload agree), and again from the settings menu. Closing it marks the first run done on the server;
-// nothing else changes that was not changed in it. A reload in the middle of it opens it again at the step it was on.
+// nothing else changes that was not changed in it. A reload in the middle of it opens it again at the step it was on, unless
+// it had opened by itself and the first run was done meanwhile (closed in another window).
 
 const SETUP_SEEN = "offerowl-setup-seen";                                          // this browser closed the guide once: read only when the server cannot say
-const SETUP_AT = "offerowl-setup-at";                                              // the step open in this tab (sessionStorage), for a reload in the middle of the guide
+const SETUP_AT = "offerowl-setup-at";                                              // the step open in this tab and how it opened (sessionStorage), for a reload in the middle of the guide
 const SETUP_STEPS = [["agent", "AI agent", "agent"], ["typeset", "Typesetting", "typeset"], ["look", "Look", "sun"], ["start", "Start", "make"]];   // id, name, sign
 
 function setupState(id) {                                                           // ok (nothing more to do), warn (something to do first) or idle (a choice, optional, or not known yet)
@@ -17,14 +18,14 @@ function setupState(id) {                                                       
   if (id === "look") return "idle";                                                 // a choice with no state to be ready: its number, never a tick
   return (S.materials || []).length ? "ok" : "idle";                                // files are in
 }
-function setupKept() {                                                              // the step this tab had open when it was reloaded, or null
+function setupKept() {                                                              // { at, self } of the guide this tab had open when it was reloaded, or null
   try {
-    const v = sessionStorage.getItem(SETUP_AT), i = v === null ? NaN : Number(v);   // kept for this tab only: another tab or window starts its own
-    return Number.isInteger(i) && i >= 0 && i < SETUP_STEPS.length ? i : null;      // a step the guide has
-  } catch (_) { return null; }                                                      // storage refused: the guide starts at its first step
+    const v = JSON.parse(sessionStorage.getItem(SETUP_AT) || "null");               // kept for this tab only: another tab or window starts its own
+    return v && Number.isInteger(v.at) && v.at >= 0 && v.at < SETUP_STEPS.length ? { at: v.at, self: v.self === true } : null;   // a step the guide has, and whether it had opened by itself
+  } catch (_) { return null; }                                                      // storage refused, or words this page did not write: the guide starts at its first step
 }
 function keepSetupAt(i) {                                                           // the step in view kept for a reload of this tab; null forgets it as the guide closes
-  try { if (i == null) sessionStorage.removeItem(SETUP_AT); else sessionStorage.setItem(SETUP_AT, String(i)); } catch (_) { /* refused: a reload starts it at its first step */ }
+  try { if (i == null) sessionStorage.removeItem(SETUP_AT); else sessionStorage.setItem(SETUP_AT, JSON.stringify({ at: i, self: !!UI.setupSelf })); } catch (_) { /* refused: a reload starts it at its first step */ }
 }
 function setupDue() {                                                               // whether the guide opens by itself on this page
   const ob = S.onboarding;                                                          // the workspace's record of its first run (apps/api/services/profile/actions.py onboarding)
@@ -33,8 +34,9 @@ function setupDue() {                                                           
   try { seen = !!localStorage.getItem(SETUP_SEEN); } catch (_) { /* storage refused: with nothing to remember it by, it is not opened unasked */ }
   return !seen && !(S.materials || []).length && !((S.facts && S.facts.counts && S.facts.counts.found) || 0);
 }
-function openSetup(step) {                                                          // from the menu, or by itself the first time
+function openSetup(step, self = false) {                                            // from the menu, or by itself (self) while the first run is not done
   UI.setup = typeof step === "number" ? step : 0;                                   // the step shown
+  UI.setupSelf = self === true;                                                     // opened by itself: once the first run is done elsewhere, a reload leaves it closed
   UI.menu = false; UI.agentPop = false;                                             // one thing open at a time
   keepSetupAt(UI.setup);                                                            // a reload now comes back here
   render();
@@ -54,10 +56,11 @@ function closeSetup() {                                                         
 function setupFirst() {                                                             // by itself while the workspace's first run is not done, or again after a reload in the middle of it
   if (UI.setup != null || UI.setupChecked || !S || !S.agent) return;                // the state first (the agent's step says "checking" while its first look runs)
   UI.setupChecked = true;                                                           // asked once per page load
-  const due = setupDue() && task("autopilot").state !== "running", at = setupKept();   // a run reading the person's files keeps its sheet in sight
-  if (!due && at == null) return;                                                   // done, and not open in this tab before the reload
+  const due = setupDue() && task("autopilot").state !== "running", kept = setupKept();   // a run reading the person's files keeps its sheet in sight
+  const back = kept && (due || !kept.self) ? kept : null;                           // this tab's guide before the reload: opened by hand, or by itself while the first run is still not done
+  if (!due && !back) { if (kept) keepSetupAt(null); return; }                       // done here or in another window, and not opened by hand in this tab: it stays closed
   if (due && UI.view !== "make") { UI.view = "make"; localStore("offerowl-view", "make"); }   // a workspace before its first run has no view to come back to: the one the guide leads to
-  openSetup(at == null ? 0 : at);                                                   // where this tab was, or the first step
+  openSetup(back ? back.at : 0, back ? back.self : true);                           // where this tab was, as it had opened; or the first step, by itself
 }
 // one thing as the panel says it elsewhere: its name, its lamp and words, and what follows
 function setupGo(i) {                                                               // another step: shown from its top, with the keyboard kept in the guide

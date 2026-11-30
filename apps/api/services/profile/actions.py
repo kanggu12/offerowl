@@ -117,12 +117,15 @@ def draft_view(prof: dict) -> dict:
 
 
 def onboarding(api) -> dict:
-    """Where the first run stands: done once the person reached the first resume, or had material before."""
+    """Where the first run stands: done once the setup guide was closed (the panel posts it, setup.js closeSetup), or for a
+    workspace that holds anything at all, which had its first run before the guide kept this record. The panel opens the
+    guide by itself while it is not done, in every browser: so a workspace emptied to start over has it again, and a
+    person with files, facts or applications from an older Offerowl never has it pushed at them."""
     prefs = api.ws.prefs()  # kept with the workspace
     if "onboarded" in prefs:  # decided: finished, or the tour asked for again
         done = bool(prefs["onboarded"])  # as kept
-    else:  # an older workspace with kept facts counts as done
-        done = bool(api.ws.materials() and api.facts.view()["counts"]["kept"])  # it has its first resume already
+    else:  # never recorded: done when the workspace holds something, each part read only while the ones before held nothing
+        done = bool(api.ws.materials() or api.facts.view()["counts"]["found"] or api.ws.jobs() or api.ws.jobs(kind="edition"))  # files, facts, applications or named editions
     return {"done": done, "step": prefs.get("onboarding_step") or "welcome", "started": prefs.get("onboarding_started")}  # the page resumes there
 
 

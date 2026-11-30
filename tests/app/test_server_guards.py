@@ -29,6 +29,7 @@ from apps.api.services import applications, documents  # noqa: E402  the service
 from apps.api import app as appmod  # noqa: E402  the settings' writer, slowed down below
 from apps.api.services.library import backup, library  # noqa: E402  the names under test
 from apps.api.services.profile import FACT_FILES, OwnFacts  # noqa: E402  the files of a fact change, an own edition's facts
+from apps.api.services.profile import actions  # noqa: E402  a fact typed by hand
 from apps.api.routes import Router  # noqa: E402  the table the panel calls
 from apps.api.core.stamps import file_hash  # noqa: E402  what a build records
 from apps.api.core.workspace import Workspace, read_json, stored_name, write_json  # noqa: E402  the files and their names
@@ -445,6 +446,43 @@ class DamagedSettings(Base):
         api.set_settings({"theme": "dark"})
         self.assertEqual(("ko", "dark"), (api.settings()["lang"], api.settings()["theme"]))  # both kept
         self.assertEqual(["settings.json"], sorted(p.name for p in api.data.iterdir() if p.name.startswith("settings")))  # no copy beside it
+
+
+class FirstRun(Base):
+    """The workspace's record of its first run, which opens the setup guide in every browser while it is not done,
+    and the look as the person's setting."""
+
+    def test_the_first_run_is_done_for_a_workspace_that_holds_anything(self):
+        # a person with files, facts or applications from before the record was kept never has the guide pushed at them: a
+        # workspace with files and no kept fact yet said "not done", and the guide would open over their work
+        api = self.make()  # an empty workspace: a first run to make
+        self.assertFalse(api.state()["onboarding"]["done"])
+        api.ws.add_materials("notes.md", "회의 메모".encode("utf-8"))  # a file in, nothing kept yet
+        self.assertTrue(api.state()["onboarding"]["done"])
+        api = self.make()  # another: an application alone
+        applications.add_job(api, {"company": "감마클라우드", "posting": POSTING}, select=False)
+        self.assertTrue(api.state()["onboarding"]["done"])
+        api = self.make()  # another: a fact typed by hand alone
+        actions.add_fact(api, {"title": "감마랩스 결제 서버", "statement": "결제 서버를 나눠 배포 시간을 줄였다."})
+        self.assertTrue(api.state()["onboarding"]["done"])
+
+    def test_what_was_recorded_wins(self):
+        api = self.make()
+        Router(api).handle("POST", "/api/v1/onboarding", {}, {"done": True})  # the guide closed (setup.js closeSetup)
+        self.assertTrue(api.state()["onboarding"]["done"])  # an empty workspace whose guide was closed: it stays closed
+        Router(api).handle("POST", "/api/v1/onboarding", {}, {"done": False})  # the tour asked for again
+        api.ws.add_materials("notes.md", "회의 메모".encode("utf-8"))
+        self.assertFalse(api.state()["onboarding"]["done"])  # asked for: it opens, whatever the workspace holds
+
+    def test_the_look_is_kept_only_once_chosen(self):
+        # until someone picks a theme or a language, each browser keeps its own (app.js followLook): a default here made every
+        # browser's choice "auto" again
+        api = self.make()
+        self.assertFalse({"theme", "lang"} & set(api.settings()))  # nothing chosen yet
+        api.set_settings({"theme": "dark", "lang": "en"})  # picked in the guide or the menu
+        self.assertEqual(("dark", "en"), (api.state()["settings"]["theme"], api.state()["settings"]["lang"]))  # every browser reads it there
+        api.set_settings({"theme": "sepia", "lang": "fr"})  # a look the page does not draw
+        self.assertEqual(("dark", "en"), (api.settings()["theme"], api.settings()["lang"]))  # ignored, as a stale page's string is
 
 
 if __name__ == "__main__":

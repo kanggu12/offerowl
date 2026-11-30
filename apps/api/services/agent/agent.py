@@ -194,8 +194,8 @@ class AgentCard:
             threading.Thread(target=self.refresh, daemon=True, name="agent").start()  # behind this answer
         name = self.chosen(self.cache)  # the backend in use
         want = self.settings_fn().get("backend") or "auto"  # the choice behind it
-        if name == "none" and want == "auto" and not self.cache.get("checking"):
-            name = "claude-code"  # "auto" found no CLI: the default agent is shown as not installed, not as switched off
+        if name == "none" and want == "auto" and not self.cache.get("checking"):  # "auto" found no CLI: said as not there (missing), not as switched off,
+            name = "auto"  # and as the choice that found none: no one company's agent stands for every agent it could have found
         st = {"claude-code": self.cache.get("claude"), "codex": self.cache.get("codex"),  # the chosen backend's own state
               "openai-compat": self.cache.get("local")}.get(name) or {}  # its state
         if name == "standin":  # the stand-in has nothing to sign in to
