@@ -738,7 +738,7 @@ CATALOGS.ko = {
   "The agent is still working on the last request.": "에이전트가 앞 요청을 아직 처리하고 있습니다.",
   "No answer came back.": "답이 오지 않았습니다.",
   "{n} s": "{n}초",
-  "Write it as you would to your AI agent: an interview's result to record, a posting to make a resume for, a question about your applications.": "AI 에이전트에 쓰듯이 적으면 됩니다. 예: 면접 결과 기록, 이 공고로 이력서 만들기, 지원 현황 질문.",
+  "Write it as you would to your AI agent: an interview's result to record, a posting to make a resume for, a question about your applications.": "AI 에이전트에게 쓰듯이 적으면 됩니다. 예: 면접 결과 기록, 이 공고로 이력서 만들기, 지원 현황 질문.",
   "Working with Offerowl's tools…": "처리하는 중…",
   "Send": "보내기",
   "send": "보내기", "new line": "줄 바꿈",
