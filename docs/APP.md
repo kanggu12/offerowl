@@ -42,7 +42,9 @@ The panel serves each job's interview kit at its own address, `/kit/<job>/` (the
 
 `OFFEROWL_DATA_DIR` names another one. It holds:
 
-- `settings.json`: the language, the theme and the agent. A file there that does not read as settings (cut short, or a list
+- `settings.json`: the language, the theme and the agent. The language and the theme are there once the person picks one
+  (in the setup guide, Settings or the inspector's Theme tab); every browser of the panel follows them from then on, and
+  until then each browser keeps its own. A file there that does not read as settings (cut short, or a list
   in place of an object) leaves the panel on its defaults, and the next change of a setting keeps it beside as
   `settings.json.bad` before it writes a new one.
 - `workspace/`: the person's files, with the layout of [Your workspace](ARCHITECTURE.md#your-workspace):
@@ -116,7 +118,8 @@ The scripted first look, "Try an example" with the agent off, reaches the exampl
 
 ## The agent's panel
 
-The agent in use with a lamp and one switch; its sign-in, with the account and the plan as the CLI reports them; the model
+The agent in use with a lamp and one switch ("AI agent" and "Not found" while "Find it automatically" has found none on
+this PC, with no one agent's name standing for all of them); its sign-in, with the account and the plan as the CLI reports them; the model
 the last call ran on and the effort named; and the day's requests: how many, their median time, the mean wait for the first
 token and the tokens a second, the tokens they read and wrote, a bar per recent request with its first-token wait marked inside
 it, the dollar sum the CLI reports and the failures with the last one's code, each as
@@ -134,10 +137,16 @@ panel stands in the middle of Make, and the agent's lamp in the bar opens it fro
   and the version again at its foot).
 - **Setup guide** (`setup.js`): four steps over the page, the AI agent, the typesetting, the look and a first start. Each
   step draws its state as the panel draws it elsewhere (the agent's lamp and keys, the typesetting's error and its fix, the
-  menu's language and theme), so a state the panel learns to say is said here with it. It opens by itself once in a
-  browser (`offerowl-setup-seen` in its storage) while the workspace holds no files and no facts, never while the browser
-  refuses storage (it would come back with every page), and from the top of Settings. The sheet hangs from a fixed line
-  and keeps one height on a wide window, so the steps and the keys at its foot stay under the pointer.
+  menu's language and theme), so a state the panel learns to say is said here with it. A step that needs nothing more
+  wears a tick (the agent ready, the typesetting ready, files in); the look, a choice with no state, keeps its number. It
+  opens by itself, on Make, while the workspace's first run is not done (the state's `onboarding.done`, kept with the
+  workspace), in every browser and whatever a browser remembers of an earlier workspace: a data folder emptied to start
+  over has it again, and a workspace that already holds files, facts or applications had its first run. Closing it (Done,
+  its close key, Esc, a click beside it, or a start from its last step) records the first run as done, so a reload and
+  every other browser leave it closed; a reload in the middle of it brings it back at the step it was on, unless another
+  window closed it meanwhile. A browser that refuses storage follows the same record. It opens again from the top of
+  Settings. While it is open, Tab and Shift+Tab go round in it. The sheet hangs from a fixed line and keeps one height on
+  a wide window, so the steps and the keys at its foot stay under the pointer.
 - **Canvas**: the view itself. On Documents it shows the document as it will print.
 - **Inspector** (beside Documents only; the other views use the width themselves): Evidence, Fit, Style, Theme and History.
 
@@ -449,7 +458,8 @@ phone, and the figures are drawn for the width they get.
 sparkles and its words, the same on a phone), or Ctrl+K (Cmd+K), opens a sheet flush with the window's right edge, from the top bar
 to the window's foot, where you write to the agent as you would in Claude Code or Codex: an interview's result to record, a
 posting to make a resume for, a question about your applications. With no agent that can use the tools (Claude Code or
-Codex, on and signed in) the sheet says so before anything is typed, with a key to the agent's panel. The
+Codex, on and signed in) the sheet says so before anything is typed, in words that name no one agent for all of them,
+with a key to the agent's panel. The
 agent runs once, in an empty scratch folder, with Offerowl's MCP server pointed at the panel the ask came through
 (`apps/api/services/agent/ask.py`): Claude Code with `--strict-mcp-config` and no built-in tools, or Codex with that server as the only
 one for the run (Codex keeps its own read-only shell; it has no switch to turn it off). Whatever it does goes through the
@@ -638,6 +648,11 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
 - `test_interview_views.py`: what the interview tab's own parts read, on the fictional example: every script with its words
   in the panel's language, the deck's scripts in the printed deck's order, the talk's script and its slides' pictures (by
   their place only), a 304 for an unchanged view or deck, and a 404 that says so for a job with no kit or no talk.
+- `test_setup_guide.py` drives headless Chromium on an empty workspace with the agent off: the setup guide opening by itself
+  while the first run is not done, whatever a browser remembers of an earlier workspace; closing it (Esc, its close key,
+  Done) recorded for every browser; a reload in the middle; a browser that refuses storage; the look picked in it kept as
+  the person's setting; its ticks; step 1's state in one word (the agent off, and "Find it automatically" with none found,
+  stood in); the ask sheet's words; Tab kept in it.
 - `test_panel.py`, with the agent off or the stand-in, and no model: the onboarding record; the resume model and its schema;
   the evidence of a sentence (file and quote); an edit with a number the evidence does not hold (marked, export
   refused, undone); locks and the history; a job's fit and its schema; tailoring (resume done, cover letter needs the
@@ -706,4 +721,5 @@ model (`OFFEROWL_LLM=none`): it installs the build tools, runs the panel's tests
 
 - The live canvas and the typeset PDF are two drawings. The PDF is the authority, and the canvas follows its layout.
 - The canvas edits Korean sentences of a Korean profile; an English edition of it is made by translating again.
-- The panel's language follows the browser until one is chosen in Settings.
+- The panel's language and theme follow the browser until one is chosen (in Settings or the setup guide); from then on
+  every browser follows that choice.

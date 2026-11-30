@@ -95,6 +95,7 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | How the panel looks | `python3 tests/app/walk.py --out /tmp/walk` (Chromium; `--engine firefox`, or `--engine webkit=ws://HOST:PORT/` for a Playwright server, such as one in a container; `--only STATE,...` for a few states) | minutes |
 | How the panel looks in Safari itself | Actions, `look`, **Run workflow** (a macOS runner: `.github/look/safari.py` measures the views that slide under the top bar with the walk's audit and keeps Safari's pictures as the run's artifact) | minutes |
 | Where the keyboard and the page stay when the panel redraws | `python3 -m unittest tests/app/test_panel_keys.py` (headless Chromium through Playwright) | seconds |
+| The setup guide and the first run | `python3 -m unittest tests/app/test_setup_guide.py` (headless Chromium through Playwright) | under a minute |
 | The renderer, or how a PDF is read | `python3 -m unittest discover -s tests/render` | seconds |
 | The Word and PowerPoint files the export writes, the portfolio kept on the Desktop | `python3 -m unittest tests/render/test_office.py tests/app/test_delivery.py` | seconds |
 | Resume parts, the full example | `python3 tests/parts/run.py` | minutes |
@@ -105,8 +106,8 @@ Browser tests need Playwright: `pip install playwright && python3 -m playwright 
 | A decision backend | `python3 -m unittest discover -s tests/decide` | seconds |
 | Everything a document goes through | `./offerowl selftest` | under a minute |
 
-CI runs these on pushes to main and on pull requests, with no model anywhere (`OFFEROWL_LLM=none`). No CI job installs Playwright, so `walk.py`
-and `test_panel_keys.py` are yours to run. The one-file app's run starts only when its files change, and the chart's cluster test runs on main
+CI runs these on pushes to main and on pull requests, with no model anywhere (`OFFEROWL_LLM=none`). No CI job installs Playwright, so `walk.py`,
+`test_panel_keys.py` and `test_setup_guide.py` are yours to run. The one-file app's run starts only when its files change, and the chart's cluster test runs on main
 only. Tests that need a model use stand-ins, so no test costs anything or needs an account.
 
 `walk.py` drives the panel through every state it lists (about sixty) at three window sizes, light and dark, Korean and English. It measures overflow, cut text,
