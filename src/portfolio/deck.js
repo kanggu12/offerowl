@@ -216,6 +216,7 @@ function palette(name) {
   const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);   // the probe's measure
   const reads = hex => { let h = hex; for (let k = 0; k < 40 && contrast(h, "#FFFFFF") < 4.6; k++) h = "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.97).toString(16).padStart(2, "0")).join("").toUpperCase(); return h; };   // 3% darker at a time, past the probe's 4.5
   const under = (hex, ink) => { let h = hex; for (let k = 0; k < 40 && contrast(h, ink) < 4.6; k++) h = mix(h.slice(1), 0.06); return h; };   // a pale fill that words sit on: paler until they read
+  const lift = (hex, dark, need) => { let h = hex; for (let k = 0; k < 40 && contrast(h, dark) < need; k++) h = mix(h.slice(1), 0.06); return h; };   // large words on a dark panel: paler until they read (0.16.3)
   const own = k => (t[k] ? "#" + t[k] : null);       // a tone the set names itself
   const b2 = own("b2") || mix(acc, 0.3), b3 = own("b3") || under(mix(acc, 0.55), "#" + deep);   // the accent's mark step and first pale step
   return {
@@ -224,7 +225,7 @@ function palette(name) {
     b3, b4: own("b4") || under(mix(acc, 0.8), "#" + deep), b5: own("b5") || under(mix(acc, 0.9), C.grey),   // its pale steps
     // On the dark panels: the large accent (a chapter's number, the last slide's rule), the small eyebrows, the field labels and the
     // English name lines. b2 and b3 unless the set names its own: a pale accent reads as a tint of it on a black panel (crimson's pinks)
-    deepMark: own("deepMark") || b2, deepEyebrow: own("deepEyebrow") || b3, deepLabel: own("deepLabel") || b3,
+    deepMark: own("deepMark") || lift(b2, "#" + deep, 3.1), deepEyebrow: own("deepEyebrow") || b3, deepLabel: own("deepLabel") || b3,   // the number is large text: 3:1
     // The amber and teal categories' pale steps, the figures' own unless the set names its own (a pale accent too close to them)
     a3: own("a3") || C.a3, a4: own("a4") || C.a4, t3: own("t3") || C.t3, t4: own("t4") || C.t4,
     named: new Set(Object.keys(t)),                    // the keys the set names, so a set that names none of these changes nothing
@@ -271,7 +272,7 @@ function rampSteps(name) {
 // tagline turns white, as the cover's is (it stood in b3 beside the labels). A talk with its company's colours sets these parts
 // again after this (talk_slides.js themeCss).
 function darkPanelCss(p) {
-  const has = k => p.named.has(k);                   // the set names this one itself
+  const has = k => p.named.has(k) || (k === "deepMark" && p.deepMark !== p.b2);   // the set names this one itself, or its mark step had to be lifted to read
   return (has("deepMark") ? `.chapter .cl .no{color:${p.deepMark}}.eod .top::before,.eod .cc .ic{background:${p.deepMark}}` +
       `.rail.dark .here{border-left-color:${p.deepMark}}` : "") +
     (has("deepEyebrow") ? `.cover .name .kind,.chapter .cl .kind,.eod .top{color:${p.deepEyebrow}}` : "") +
@@ -389,6 +390,32 @@ const PROBE = String.raw`
       if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)
         rec.issues.push("overflows its box: " + name(e) + " '" + txt(e) + "' (" + (e.scrollHeight - e.clientHeight) + "px)");
     });
+    // Contrast of the HTML text (0.16.3). Only the figures' text was measured (below, inside each figure), so the deck's faint grey (the footer's
+    // page number, 2.8:1) and its small labels (3.1:1) passed every check. The background is the first element up the tree with a solid background
+    // colour (a highlight, a chip, a band, a dark panel), else the white page; the minimum is the figures' own: 3 for text of 18.5px or more and
+    // bold text of 14px or more, 4.5 otherwise. One verdict per element that holds the words
+    {
+      const rgbA = v => { const m = (v || "").match(/[\d.]+/g); return m && m.length >= 3 ? [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1] : null; };   // rgb() or rgba(), the alpha last
+      const lumA = q => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(q[0]) + 0.7152 * f(q[1]) + 0.0722 * f(q[2]); };   // WCAG luminance
+      // the ground: the first solid background under the words' centre in paint order (a footer laid over a dark panel is not that panel's child), else the page
+      const ground = r => { for (const a of document.elementsFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)) { const c = rgbA(getComputedStyle(a).backgroundColor); if (c && c[3] >= 0.5) return [c, a]; } return [[255, 255, 255, 1], null]; };
+      const judged = new Set();                                                       // an element is judged once, however many text nodes it holds
+      const twc = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+      for (let t = twc.nextNode(); t; t = twc.nextNode()) {
+        const p = t.parentElement;
+        if (!t.textContent.trim() || !p || judged.has(p) || p.closest("svg, #probe-out")) continue;   // the figures' text is measured with the figures
+        judged.add(p);
+        const cs = getComputedStyle(p), fg = rgbA(cs.color);
+        if (!fg || fg[3] < 0.05 || cs.visibility === "hidden" || +cs.opacity === 0) continue;   // a blind mask's transparent words, hidden text
+        const r = p.getBoundingClientRect();
+        if (!r.width || !r.height) continue;                                          // not drawn
+        const [bg, at] = ground(r), ink = [0, 1, 2].map(i => fg[i] * fg[3] + bg[i] * (1 - fg[3]));   // see-through words as they show on their ground
+        const a1 = lumA(ink), a2 = lumA(bg), ratio = (Math.max(a1, a2) + 0.05) / (Math.min(a1, a2) + 0.05);
+        const fs = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight) >= 600, need = fs >= 18.5 || (bold && fs >= 14) ? 3 : 4.5;   // the figures' minimum
+        if (ratio < need) rec.issues.push("low contrast: " + name(p) + " '" + txt(p) + "' " + ratio.toFixed(2) + ":1 (minimum " + need + ", text " + cs.color +
+          " background " + (at ? getComputedStyle(at).backgroundColor : "white") + ")");   // the words, the ratio and the two colours
+      }
+    }
     // Overlapping and covered HTML text. The overflow check measures named boxes and the figure checks do not see HTML text, so a
     // list that runs out of its box and under a picture would pass both. Adding box names would only move the problem to the next
     // new box, so collect a rectangle for each text line, then check whether they overlap and whether another element sits on top of them

@@ -11,7 +11,7 @@
 .cover .name .proof > span > b { color: var(--navy); }
 .cover .name .proof > span > i { color: var(--g700); }
 .chapter .cl { background: var(--band); color: var(--ink2); }
-.chapter .cl .no { color: var(--b2); }
+.chapter .cl .no { color: var(--blue); }   /* the accent: the mark step read at 2.3 to 2.6:1 on the pale panel (0.16.3) */
 .chapter .cl .kind { color: var(--blue); }
 .chapter .cl h1 { color: var(--navy); }
 .chapter .cl .enm { color: var(--g700); }

@@ -6,11 +6,20 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+### Changed
+
+- The deck's checks measure every word for contrast, not only the figures': cards, labels and the footer against what lies
+  under them on the page.
+
 ### Fixed
 
 - The resume's faint text reads at the WCAG 4.5:1 contrast on white: the footer's name and page numbers (9A9A9A to
   717171), the crimson set's English section labels (8B8B94 to 71717A) and the default label tone (8A94A3 to 64707F).
 - An edition that leaves out the about-me also leaves out the motivation that belongs to it.
+- The portfolio's faint text reads at 4.5:1 too: the footer's name and page number (9A9A9A to 6B7280), the small labels
+  (8A939F to 646C78), the English label beside a section title (8A94A3 to 64707F) and the footer on a dark panel (white at
+  0.5 to 0.72); a chapter's large number reads at 3:1 on its panel in every colour set and look (teal's dark panel, the light
+  look's pale one).
 
 ## [0.16.2] - 2026-11-26
 

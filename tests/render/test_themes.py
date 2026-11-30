@@ -254,6 +254,14 @@ class DeckTests(unittest.TestCase):
             self.assertEqual(winning(plain, sel, prop), winning(named, sel, prop), sel)
         self.assertIn("#" + CRIMSON["a4"], named.upper())  # its figures take its tints in either look
 
+    def test_a_chapters_number_reads_on_its_panel(self):
+        # 0.16.3: teal's mark step stood at 2.9:1 on its dark panel, and the light look drew the number in the mark step on the pale
+        # band (slate 2.6:1, crimson 2.3:1). The number is large text: 3:1 on the panel it stands on, in either look
+        for theme, look in (("teal", "classic"), ("slate", "clean"), ("crimson", "clean")):
+            html = self.page(theme, look)
+            panel = winning(html, ".chapter .cl", "background")  # the deep colour on the dark look, the band on the light one
+            self.assertGreaterEqual(contrast(winning(html, ".chapter .cl .no", "color").lstrip("#"), panel.lstrip("#")), 3, (theme, look))
+
     def test_the_category_tints_follow_a_set_that_names_them(self):
         page = ROOT / "output" / f"{self.OUT}_tints.html"  # one slide holding the four pale steps as the figures draw them
         code = ('const { Deck } = require("./src/portfolio/deck"), { C } = require("./src/portfolio/draw");'

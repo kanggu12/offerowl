@@ -17,11 +17,11 @@
   --ink:  #1F1F1F;
   --body: #333333;
   --grey: #6B6B6B;
-  --faint:#9A9A9A;
+  --faint:#6B7280;        /* the footer's name and page number: 4.8:1 on white (0.16.3; #9A9A9A was 2.8:1) */
   --line: #D8D8D8;
   --grid: #C8C8C8;
   --hl:   #FFF0A0;        /* yellow highlight of ==phrase== */
-  --label:#8A94A3;        /* English label to the right of a section title */
+  --label:#64707F;        /* English label to the right of a section title: 5.0:1 on white (0.16.3; #8A94A3 was 3.1:1) */
   /* Extra steps: five tints of one color plus neutral greys, mapped onto the resume navy.
      deep is the background of header chips and of the cover, hair is the thin divider. */
   --deep: #14233A;
@@ -31,7 +31,7 @@
   --ink2: #10181F;
   --g900: #3D4753;
   --g700: #4B5563;
-  --g500: #8A939F;
+  --g500: #646C78;        /* small labels (periods, skill groups, page numbers in the contents): 5.3:1 on white (0.16.3; #8A939F was 3.1:1) */
   --hair: #DDE0E5;
 }
 
@@ -256,7 +256,7 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
 .eod .cc .ic { grid-row: span 2; width: 40px; height: 40px; border-radius: 10px; background: var(--b2); display: flex; align-items: center; justify-content: center; }
 .eod .cc b { font-size: 11px; letter-spacing: 1px; color: var(--b3); align-self: end; }
 .eod .cc a, .eod .cc .v { font-size: 14.5px; font-weight: 600; color: #fff; text-decoration: none; align-self: start; }
-.slide.eod .foot span { color: rgba(255, 255, 255, 0.5); }
+.slide.eod .foot span { color: rgba(255, 255, 255, 0.72); }   /* 4.5:1 on every set's dark colour (0.16.3; at 0.5 teal's read 3.9:1) */
 /* Prose-check view (?prose): only the name stays. The headline is the same sentence as on the cover, so it is hidden to avoid
    counting it twice */
 .prose-only .eod .top, .prose-only .eod .tag, .prose-only .eod .lead, .prose-only .eod .bot { display: none; }
@@ -386,7 +386,7 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
    every cover, so the reuse check would count them. */
 
 /* The left part of a chapter cover's footer sits on the navy panel */
-.slide.chapter .foot span:first-child { color: rgba(255, 255, 255, 0.5); }
+.slide.chapter .foot span:first-child { color: rgba(255, 255, 255, 0.72); }   /* as the last slide's (0.16.3) */
 
 /* One line under the header of a project's first slide: role, context, stack */
 .sec .pmeta { display: flex; flex-wrap: wrap; column-gap: 24px; row-gap: 2px; margin-top: 7px; font-size: 12.5px; line-height: 1.5; color: var(--g900); }

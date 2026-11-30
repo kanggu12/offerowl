@@ -276,7 +276,9 @@ A project's figures are `figure` plus `figures` (or, on a spread, each page's ow
 Every template draws from data with the deck's own drawing parts (`src/portfolio/draw.js`): measured text, boxes, and arrows
 whose heads snap to the box they point at. Because of that, the browser probe measures them like hand-drawn
 figures: overflow, overlap, arrows, small text and contrast. All templates draw into one coordinate system. That is what lets
-`panels` hold several of them in one frame.
+`panels` hold several of them in one frame. The slides' own words are measured for contrast too: every element that holds words
+outside a figure (a card, a label, the footer) against the first solid colour under it on the page, see-through words as they
+show there, 4.5:1, or 3:1 from 18.5 px (14 px bold).
 
 | Type | Use | Data |
 |---|---|---|
