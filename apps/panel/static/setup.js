@@ -88,13 +88,17 @@ function setupAgent() {                                                         
     : a.state === "off" ? h("button", { class: "btn primary", type: "button", "data-key": "setup-on", onclick: () => act("/api/v1/settings", { agent: "on" }) }, icon("agent"), t("Turn it on"))
     : a.state === "missing" && a.install ? h("a", { class: "btn primary", "data-key": "setup-get", href: a.install, target: "_blank", rel: "noopener" }, icon("open"), t("How to get {name}", { name }))
     : null;
+  // "Find it automatically" with none on this PC: each agent it looked for, with its own install page, side by side and of one
+  // weight, so no one of them stands for the agent and none is the sheet's main key; a local model is a choice in the list
+  const gets = a.backend === "auto" && a.state === "missing" ? (a.installs || []).map((x) => h("a", { class: "btn", "data-key": "setup-get-" + x.backend, href: x.url, target: "_blank", rel: "noopener" },
+    icon("open"), t("How to get {name}", { name: t(AGENT_NAME[x.backend] || x.backend) }))) : [];
   const who = a.state === "ready" ? h("p", { class: "setup-who" }, icon("person", 14), h("span", { text: a.email || t("This PC's sign-in") })) : null;
   const options = AGENT_CHOICES;                                                    // as the menu lists them (core.js)
   const note = a.state === "off" ? t("With no agent on, only an Offerowl profile file is read.")                 // what off means
     : local && a.state === "signed_out" ? t("Nothing answers at this address.") : "";                            // the address below is set, and dead
   return [
     h("p", { class: "setup-lede", text: t("The agent reads your files and writes the documents. Offerowl uses the one this PC is already signed in to.") }),
-    setupCard(name, lamp, words, who, note ? h("p", { class: "setup-note", text: note }) : null, key ? h("div", { class: "setup-act" }, key) : null),   // what it is, then what fixes it
+    setupCard(name, lamp, words, who, note ? h("p", { class: "setup-note", text: note }) : null, key || gets.length ? h("div", { class: "setup-act" }, key, gets) : null),   // what it is, then what fixes it
     h("label", { class: "field" }, h("span", { text: t("Which agent") }),   // the card above is named after the agent: the menu asks which one
       h("select", { "data-key": "s-backend", onchange: (e) => act("/api/v1/settings", { backend: e.target.value }) },
         options.map(([k, w]) => h("option", { value: k, selected: (s.backend || "auto") === k || null, text: t(w) + (found.includes(k) ? ", " + t("on this PC") : "") })))),

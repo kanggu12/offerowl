@@ -213,7 +213,8 @@ class AgentCard:
         return {"backend": name, "state": state, "email": st.get("email", ""), "plan": st.get("plan", ""),
                 "found": [k for k, v in (("claude-code", self.cache.get("claude")), ("codex", self.cache.get("codex")))  # the CLIs found, for the menu's choices
                           if (v or {}).get("installed")],  # what this PC has, for the menu
-                "install": INSTALL_URL.get(name, ""), "signing_in": self.signing_in()}  # where to get it, and a sign-in in progress
+                "install": INSTALL_URL.get(name, ""), "signing_in": self.signing_in(),  # where to get it, and a sign-in in progress
+                "installs": [{"backend": k, "url": u} for k, u in INSTALL_URL.items()] if name == "auto" and state == "missing" else []}  # none found: every agent it looked for, with its own page, side by side
 
     def calls(self) -> dict:
         """The card's figures (calls_summary), counted again at most every few seconds: the page polls each second while a run

@@ -119,7 +119,7 @@ The scripted first look, "Try an example" with the agent off, reaches the exampl
 ## The agent's panel
 
 The agent in use with a lamp and one switch ("AI agent" and "Not found" while "Find it automatically" has found none on
-this PC, with no one agent's name standing for all of them); its sign-in, with the account and the plan as the CLI reports them; the model
+this PC, with a key to each agent's own install page side by side, no one agent's name standing for all of them); its sign-in, with the account and the plan as the CLI reports them; the model
 the last call ran on and the effort named; and the day's requests: how many, their median time, the mean wait for the first
 token and the tokens a second, the tokens they read and wrote, a bar per recent request with its first-token wait marked inside
 it, the dollar sum the CLI reports and the failures with the last one's code, each as
@@ -138,7 +138,9 @@ panel stands in the middle of Make, and the agent's lamp in the bar opens it fro
 - **Setup guide** (`setup.js`): four steps over the page, the AI agent, the typesetting, the look and a first start. Each
   step draws its state as the panel draws it elsewhere (the agent's lamp and keys, the typesetting's error and its fix, the
   menu's language and theme), so a state the panel learns to say is said here with it. A step that needs nothing more
-  wears a tick (the agent ready, the typesetting ready, files in); the look, a choice with no state, keeps its number. It
+  wears a tick (the agent ready, the typesetting ready, files in); the look, a choice with no state, keeps its number. With
+  "Find it automatically" and no agent on this PC, step 1 offers each agent's own install page side by side, of one weight
+  (a local model is a choice in its list). It
   opens by itself, on Make, while the workspace's first run is not done (the state's `onboarding.done`, kept with the
   workspace), in every browser and whatever a browser remembers of an earlier workspace: a data folder emptied to start
   over has it again, and a workspace that already holds files, facts or applications had its first run. Closing it (Done,
@@ -652,7 +654,8 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   while the first run is not done, whatever a browser remembers of an earlier workspace; closing it (Esc, its close key,
   Done) recorded for every browser; a reload in the middle; a browser that refuses storage; the look picked in it kept as
   the person's setting; its ticks; step 1's state in one word (the agent off, and "Find it automatically" with none found,
-  stood in); the ask sheet's words; Tab kept in it.
+  stood in, with each agent's install page side by side there, in the agent's panel and on Make); the ask sheet's words;
+  Tab kept in it.
 - `test_panel.py`, with the agent off or the stand-in, and no model: the onboarding record; the resume model and its schema;
   the evidence of a sentence (file and quote); an edit with a number the evidence does not hold (marked, export
   refused, undone); locks and the history; a job's fit and its schema; tailoring (resume done, cover letter needs the

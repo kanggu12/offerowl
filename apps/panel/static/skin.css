@@ -2862,3 +2862,6 @@ svg[data-i] { overflow: visible; }                                              
 .round-said { display: grid; gap: 2px; } .round-said .k { font-size: 12px; color: var(--ink-3); }   /* "How it went", then the notes */
 /* an ended card's head: its result goes under the name, at the same right edge, when the two do not fit one line; the name was broken mid-word beside it at 900 to 1100 px */
 .tcard .tc-top { flex-wrap: wrap; row-gap: 2px; }                                     /* the name whole on its line */
+/* ---- 0.16.3: the setup guide and the agent's card ---- */
+/* the agent's card with "Find it automatically" and no agent on this PC: each agent's own install page, side by side and of one weight */
+.agentcard .ag-get { display: flex; flex-wrap: wrap; gap: var(--gap-s); margin-top: 8px; }   /* under the state, as the chosen agent's line sits; a narrow card wraps them, never cuts them */

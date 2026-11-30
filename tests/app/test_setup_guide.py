@@ -3,8 +3,9 @@
 whatever a browser remembers of an earlier workspace; closing it records the first run as done for every browser, a
 reload in the middle comes back to its step, and with storage refused the server decides; the theme and the language
 picked in it are the person's settings; a tick means the step needs nothing more; step 1 says the agent's state
-in one word, with no one company's agent standing for every agent, as the ask sheet does; Tab stays in it.
-The agent is off; an agent's other states are stood in by rewriting the state the page reads, so no CLI is asked and
+in one word, with no one company's agent standing for every agent, and with none found offers each agent's own install page
+side by side, as the ask sheet names none alone; Tab stays in it
+. The agent is off; an agent's other states are stood in by rewriting the state the page reads, so no CLI is asked and
 nothing is signed in. Skipped where Playwright's Chromium is missing.
 
     python3 -m unittest tests/app/test_setup_guide.py -v
@@ -125,7 +126,7 @@ class SetupGuide(unittest.TestCase):
             ctx.route("**/api/v1/state*", stood_in)
         p = ctx.new_page()
         p.on("pageerror", lambda e: self.errors.append("page: " + str(e)))
-        p.on("console", lambda m: self.errors.append("console: " + m.text) if m.type == "error" else None)
+        p.on("console", lambda m: self.errors.append("console: " + m.text) if m.type == "error" and "net::ERR_NETWORK_CHANGED" not in m.text else None)   # but the browser's own word that the PC's network changed under a request (another program's network came or went): the next poll asks again
         p.on("response", lambda r: self.errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
         if requests is not None:
             p.on("request", lambda r: requests.append(r.url) if "/api/v1/" in r.url else None)
@@ -258,15 +259,34 @@ class SetupGuide(unittest.TestCase):
           [...document.querySelectorAll('#setup .setup-act .btn')].map((e) => e.textContent)]""")
         self.assertEqual(["Off", "Off", ["Turn it on"]], card)  # one word for the state, and the key that changes it
 
+        pages = {"claude-code": "https://code.claude.com/docs/en/setup", "codex": "https://github.com/openai/codex"}  # each agent's own page, as the card carries them
+
         def none_found(st):  # "Find it automatically" with nothing on this PC, as the server's card says it (test_choices)
-            st["agent"] = {"backend": "auto", "state": "missing", "email": "", "plan": "", "found": [], "install": "", "signing_in": False}
+            st["agent"] = {"backend": "auto", "state": "missing", "email": "", "plan": "", "found": [], "install": "", "signing_in": False,
+                           "installs": [{"backend": k, "url": u} for k, u in pages.items()]}
             st["settings"]["backend"] = "auto"
         p = self.page(state=none_found)
         card = p.evaluate("""[document.querySelector('#setup .setup-card b').textContent, document.querySelector('#setup .setup-card .pill').textContent,
-          document.querySelectorAll('#setup .setup-act .btn').length, document.querySelector('[data-key=s-backend]').selectedOptions[0].textContent]""")
-        self.assertEqual(["AI agent", "Not found", 0, "Find it automatically"], card)  # the choice and what it found, no one agent's install page
-        said = p.evaluate("document.querySelector('#setup .setup-card').innerText + ' ' + document.querySelector('.barchip').getAttribute('aria-label')")
-        self.assertFalse([n for n in NAMES if n in said], said)  # nobody's name on the card or the bar's chip
+          document.querySelector('[data-key=s-backend]').selectedOptions[0].textContent]""")
+        self.assertEqual(["AI agent", "Not found", "Find it automatically"], card)  # the choice and what it found
+        # the keys that move a person with no agent on: each agent's own install page, side by side and of one weight, so no one
+        # of them stands for the agent and neither is the sheet's main key (the step had no key at all before)
+        keys = p.evaluate("""[...document.querySelectorAll('#setup .setup-act a.btn')].map((e) => [e.textContent, e.href, e.classList.contains('primary'),
+          Math.round(e.getBoundingClientRect().top)])""")
+        self.assertEqual([["How to get Claude Code", pages["claude-code"], False], ["How to get Codex", pages["codex"], False]], [k[:3] for k in keys])
+        self.assertEqual(1, len({k[3] for k in keys}))  # side by side
+        self.assertTrue(p.evaluate("document.querySelector('#setup [data-key=\"setup-next\"]').classList.contains('primary')"))  # the main key stays Next
+        said = p.evaluate("document.querySelector('#setup .setup-card').innerText")
+        self.assertIn(sum(n in said for n in NAMES), (0, len(NAMES)), said)  # the agents named together or not at all, never one alone
+        self.assertFalse([n for n in NAMES if n in p.evaluate("document.querySelector('.barchip').getAttribute('aria-label')")])  # the bar's chip names none
+        self.closed_by(p, "esc")  # the guide closed: the agent's sheet from the bar, and Make's agent card, offer the same keys
+        p.evaluate("refresh()")  # a poll: the stood-in card again (closing answered with the real one)
+        p.click(".barchip")
+        for where in (".barpop .pop", "#canvas .agentcard"):
+            links = p.evaluate(f"[...document.querySelectorAll('{where} .ag-get a.btn')].map((e) => [e.textContent, e.href])")
+            self.assertEqual([["How to get Claude Code", pages["claude-code"]], ["How to get Codex", pages["codex"]]], links, where)
+            said = p.evaluate(f"document.querySelector('{where}').innerText")
+            self.assertIn(sum(n in said for n in NAMES), (0, len(NAMES)), said)  # together there too
 
     def test_the_ask_sheet_names_no_one_agent(self):
         # the sheet said requests need "Claude Code or Codex", leaving out the local model it also works with

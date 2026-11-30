@@ -375,9 +375,11 @@ What keeps the panel whole when much is asked at once, when it is stopped, and w
 
 ### The agent card and the day's calls
 
-`state.agent` (also `/api/v1/agent`) is the card: `{backend, state, email, plan, found, install, signing_in}`.
-`backend` is the agent in use, `none` when switched off, or `auto` while "Find it automatically" has found none on this PC
-(its `state` is then `missing` and `install` empty: no one agent's page stands for all of them).
+`state.agent` (also `/api/v1/agent`) is the card: `{backend, state, email, plan, found, install, installs, signing_in}`.
+`backend` is the agent in use, `none` when switched off, or `auto` while "Find it automatically" has found none on this PC:
+its `state` is then `missing`, `install` (the chosen agent's own install page) is empty, and `installs` lists every agent it
+looked for with its own page (`[{backend, url}]`, empty otherwise), so the panel offers them side by side and no one
+agent's page stands for all of them.
 `state` is `checking`, `ready`, `signed_out`, `missing` or `off`; `email` and `plan` are what `claude auth status` (or
 `codex login status`) reports. Offerowl never opens a CLI's login files and never sees a token, so the card has no
 meters of the plan's limits.

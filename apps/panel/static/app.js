@@ -195,6 +195,8 @@ function agentPanel(sheet = false) {                                            
       text: a.state === "missing" ? t("Set the local server's address in the settings menu.") : t("Nothing answers at the local server's address. Check it in the settings menu.") })
     : a.state === "missing" && a.backend !== "auto" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code or Codex."), " ",   // an agent chosen and not on this PC; "Find it automatically" with none found says its state alone
     a.install ? h("a", { href: a.install, target: "_blank", rel: "noopener", text: t("How to get {name}", { name }) }) : null)   // the chosen agent's own page, as the state names it
+    : a.state === "missing" && (a.installs || []).length ? h("div", { class: "ag-get" }, a.installs.map((x) => h("a", { class: "btn sm", href: x.url, target: "_blank", rel: "noopener",   // none found on "Find it automatically": each agent's own page, side by side and of one weight
+      "data-key": "ag-get-" + x.backend }, icon("open"), t("How to get {name}", { name: t(AGENT_NAME[x.backend] || x.backend) }))))
     : null;   // signed out or off: the state and its key say it (no explanation in the product: the docs hold it)
   const sec = (v) => (v == null ? "–" : t("{n} s", { n: v }));                      // seconds in the page's words ("14.2초"); an en dash where there is no figure yet
   const ERR_WORDS = { timeout: "Timed out", rate_limited: "Too many requests", unavailable: "Not answering", signed_out: "Signed out" };   // the agent's last error, in words

@@ -289,6 +289,7 @@ class StartChoiceTests(Base):
             a.card.refresh(force=True)  # looked at again
             card = a.card.card()  # what the panel draws
         self.assertEqual(("auto", "missing", "", []), (card["backend"], card["state"], card["install"], card["found"]))  # none found: not off, and nobody's page
+        self.assertEqual([{"backend": k, "url": agentmod.INSTALL_URL[k]} for k in ("claude-code", "codex")], card["installs"])   # every agent it looked for, each with its own page, together
         self.assertEqual("none", a.card.chosen())  # the tasks still see no agent
         a.set_settings({"backend": "codex"})  # one chosen by name
         with mock.patch.object(agentmod, "claude_status", return_value={"installed": False, "signed_in": False}):
@@ -296,6 +297,7 @@ class StartChoiceTests(Base):
             card = a.card.card()
         self.assertEqual(("codex", "missing"), (card["backend"], card["state"]))  # that agent, by its name: the person chose it
         self.assertTrue(card["install"])  # and its own install page
+        self.assertEqual([], card["installs"])  # the others' pages only while none was chosen
 
     def test_an_unknown_name_is_ignored(self):
         a = self.make({"backend": "gpt-whatever"})  # not a backend
