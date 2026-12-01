@@ -2907,6 +2907,7 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
 .docopts > .docstate { margin: 0; padding: 0; border: 0; }                            /* a state among keys: no divider after it */
 .docopts > .seg.zoomseg { flex: 1 1 100%; width: 100%; margin: 0; padding: 0; border: 0; }   /* the page's size across the panel */
 .docopts > .evsum { flex: 1 1 100%; }                                                 /* the evidence's line on its own */
+.docopts > .btn.small { min-height: var(--ctl-h); }                                   /* the start and removal keys as tall as the keys beside them (30 px beside 36 on a 1000 px window) */
 .dochead .viewhead > .sub.sub-2 { min-height: calc(2 * 1lh); }                       /* the resume's tab says one thing more: two lines on every tab, so the rows under it never move */
 .docopts-key[aria-expanded="true"] { border-color: var(--key-edge-hi); background: var(--key-face-hi); }   /* open: pressed, as a pressed key is */
 .doctools .seg.unseen { visibility: hidden; }                                         /* a tab with no page keeps the place of Live and Typeset PDF, so its row wraps as the others do */
