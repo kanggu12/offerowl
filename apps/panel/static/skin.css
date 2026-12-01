@@ -2895,3 +2895,6 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
 .jd-acts > .docwhy { align-self: center; margin: 0; }
 /* Make's path box with what a refused path is told under it: the field's one line kept (a field's box is otherwise 88 px) */
 .field.mk-pathfield { gap: var(--gap-xs); } .field.mk-pathfield textarea { min-height: 0; }
+/* ---- 0.16.5: Documents with no document ---- */
+/* no fact kept: the page is one state over the whole width, with no inspector beside it (its five tabs spoke of sentences that were not there, and a phone kept a key to open them) */
+.layout[data-view="documents"][data-bare="1"] { grid-template-columns: minmax(0, 1fr); }

@@ -33,8 +33,7 @@ function viewProfile(host) {                                                    
   const reading = task("ingest").state === "running";                               // a reading runs now
   const rows = factRows().filter((r) => UI.filter === "all" || (UI.filter === "todo" ? !r.status : UI.filter === "kept" ? r.status === "accepted" : r.status === "rejected"));
   fill(host,
-    h("div", { class: "viewhead" }, h("h1", { text: t("Profile") }),
-      h("span", { class: "sub", text: t("{kept} kept, {todo} to confirm, {dropped} dropped", { kept: c.kept, todo: c.to_confirm, dropped: c.dropped }) })),
+    h("div", { class: "viewhead" }, h("h1", { text: t("Profile") })),               // the counts are said once, by the facts' tabs (a line under the title said them again)
     h("div", { class: "split" }, h("div", { class: "split-side" },                    // details and files beside the facts on a wide screen
     detailsSheet(d),
     h("section", { class: "glass viewsheet", "aria-label": t("Your files") },
@@ -101,17 +100,18 @@ function detailsSheet(d) {
         onchange: (e) => { if (bad) mark(e.target, badMail(e.target.value)); } }), bad);   // the mark comes when the person leaves the field with words that are none
   };
   const rich = (key, label, rows) => {                                              // a field that carries highlights: the words, a key, and how they read
-    const view = h("p", { class: "md-preview", "aria-live": "polite" }, marks(d[key] || "", "hl"));   // drawn as the documents draw it
+    const none = !String(d[key] || "").trim();                                      // nothing to read yet: no preview (an empty one was a lone thin rule under its label)
+    const view = h("p", { class: "md-preview", "aria-live": "polite", hidden: none }, marks(d[key] || "", "hl"));   // drawn as the documents draw it
+    const said = h("span", { class: "md-label", text: t("How it reads"), hidden: none });   // its label, with it
     const box = h("textarea", { "data-key": "d-" + key, rows, class: "short", "aria-label": t(label),
-      oninput: (e) => { saveDetails({ [key]: e.target.value }); view.replaceChildren(...marks(e.target.value, "hl")); } }, d[key] || "");
+      oninput: (e) => { saveDetails({ [key]: e.target.value }); view.replaceChildren(...marks(e.target.value, "hl")); view.hidden = said.hidden = !e.target.value.trim(); } }, d[key] || "");
     const mark = h("button", { class: "btn sm quiet", type: "button", title: t("Highlight the chosen words"), onclick: () => {   // marks the chosen words, so no mark is typed
       const a = box.selectionStart, b = box.selectionEnd;                           // the chosen words
       if (a === b) { toast(t("Choose the words to highlight first.")); return; }    // nothing chosen
       box.value = box.value.slice(0, a) + "==" + box.value.slice(a, b) + "==" + box.value.slice(b);   // wrapped as the documents keep it
       box.dispatchEvent(new Event("input")); box.focus();                           // saved and drawn
     } }, t("Highlight"));
-    return h("div", { class: "field wide" }, h("span", { class: "rich-head" }, h("span", { text: t(label) }), mark), box,
-      h("span", { class: "md-label", text: t("How it reads") }), view);
+    return h("div", { class: "field wide" }, h("span", { class: "rich-head" }, h("span", { text: t(label) }), mark), box, said, view);
   };
   const closeOnEsc = (e) => { if (e.key !== "Escape" || !any) return;              // Esc is Done, as in a fact's edit form (with nothing to read yet the fields are the card)
     e.stopPropagation(); closeDetails(); };                                         // each word is saved as it is typed: nothing waits
@@ -153,8 +153,8 @@ function factsSheet(rows, c) {                                                  
       ...(rest > 0 ? [{ n: rest, words: t("The rest"), color: "var(--ink-3)" }] : [])],   // "the rest" as Make and Insights draw it: never the kind "Other" of the list's picker (line-2 was 1.5:1)
       { label: t("Facts by kind"), id: "kinds" })) : null,
     h("div", { class: "facts-tools" },
-      fadeRow(h("div", { class: "seg fact-tabs", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
-        h("button", { "aria-pressed": UI.filter === k ? "true" : "false", onclick: () => { UI.filter = k; UI.factPage = 0; render(); } }, t(w), " ", h("span", { class: "chip count", text: String(n) }))))),   // fadeRow: on a phone the row slides, its fades say so
+      c.found ? fadeRow(h("div", { class: "seg fact-tabs", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
+        h("button", { "aria-pressed": UI.filter === k ? "true" : "false", onclick: () => { UI.filter = k; UI.factPage = 0; render(); } }, t(w), " ", h("span", { class: "chip count", text: String(n) }))))) : null,   // fadeRow: on a phone the row slides, its fades say so; no fact yet: no four tabs of zeros over an empty list
       h("span", { class: "grow" }),
       h("button", { class: "btn", "data-key": "fact-add", "aria-expanded": UI.factAdd ? "true" : "false", onclick: () => { UI.factAdd = !UI.factAdd; render(); }, text: UI.factAdd ? t("Close the form") : t("Add a fact") }),   // found again after a redraw (Esc in the form)
       c.to_confirm ? h("button", { class: "btn" + (UI.factAdd || UI.factEdit ? "" : " primary"), onclick: () => act("/api/v1/facts/keep-all", {}, t("Kept. Undo takes them back.")), text: t("Keep the remaining {n}", { n: c.to_confirm }) }) : null),
@@ -165,12 +165,12 @@ function factsSheet(rows, c) {                                                  
         h("option", { value: "", text: t("All kinds") }),
         Object.keys(byKind).map((k) => h("option", { value: k, selected: kind === k || null, text: `${t(KIND[k] || "Other")} ${byKind[k]}` }))),
       null) : null,                                                                // where the list is: said once, by the pager under it
-    UI.factAdd ? factForm() : null,
+    UI.factAdd ? factForm(kind) : null,                                              // on the kind the list shows
     h("div", { class: "factlist" }, shown.length ? shown.map(factRow)                 // one page of rows
       : h("p", { class: "empty", text: q || kind ? t("No fact matches.") : UI.filter === "todo" ? t("Nothing left to confirm.") : t("No facts here yet.") })),
     pager(page, pages, turn, found.length ? t("{a}–{b} of {n}", { a: page * FACT_PAGE + 1, b: page * FACT_PAGE + shown.length, n: found.length }) : ""));   // the pages, numbered
 }
-function factForm() {                                                              // a fact typed by the person: its own evidence, kept at once
+function factForm(shown) {                                                         // a fact typed by the person: its own evidence, kept at once (shown: the kind the list is filtered to)
   const kinds = ["role", "project", "education", "skill", "certificate", "award", "paper", "patent", "other"];  // the kinds the profile knows
   const form = h("form", { class: "add-fact", "aria-label": t("Add a fact"), onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); closeFactForm(); } },   // Esc closes it, as its key does (its words wait in the boxes, as they do then)
     onsubmit: (e) => { e.preventDefault(); const f = e.target.elements;
@@ -180,7 +180,7 @@ function factForm() {                                                           
         if (UI.filter !== "all") UI.filter = "kept";                                   // a typed fact is kept at once: shown where it now is
         UI.factQuery = ""; UI.factKind = ""; UI.factJump = r.cid; render(); } }); } },   // no search or kind hides it; factsSheet takes the list to its row
     h("div", { class: "details" },
-      h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": "f-add-kind" }, kinds.map((k) => h("option", { value: k, selected: k === "other" || null, text: t(KIND[k]) })))),   // "Other" until picked: a note never files itself as a job
+      h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": "f-add-kind" }, kinds.map((k) => h("option", { value: k, selected: k === (kinds.includes(shown) ? shown : kinds[0]) || null, text: t(KIND[k]) })))),   // the kind the list shows, else the first: "Other", the last, stood over fields shaped for a job
       h("label", { class: "field" }, h("span", { text: t("Title") }), h("input", { name: "title", "data-key": "f-add-title", maxlength: 200 })),
       h("label", { class: "field" }, h("span", { text: t("Company or place") }), h("input", { name: "org", "data-key": "f-add-org" })),
       h("label", { class: "field" }, h("span", { text: t("Period") }), h("input", { name: "period", "data-key": "f-add-period", placeholder: "2023.01 ~ 2023.09" })),

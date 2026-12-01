@@ -1033,7 +1033,10 @@ CATALOGS.ko = {
   // 0.16.2: the parts of the resume an edition prints
   "Tenure": "재직 기간", "The resume prints it again.": "이력서에 다시 넣었습니다.", "The resume leaves it out.": "이력서에서 뺐습니다.",
   "Changed the parts the resume prints": "이력서 구성을 바꿈",
-  // 0.16.5: the example's PDFs in the Trash
+  // 0.16.5: the Library and its Trash
+  "Sent {day}": "{day} 제출",
   "{n} facts and their PDFs": "사실 {n}개와 만든 PDF",
   "The file, the facts read from it and the PDFs typeset from them are deleted, also from the history, so undo cannot bring them back.": "파일과 거기서 읽은 사실, 그 사실로 만든 PDF가 기록에서도 지워져 되돌리기로도 돌아오지 않습니다.",
+  // 0.16.5: the Documents view
+  "Not checked yet": "아직 검사 전",
 };

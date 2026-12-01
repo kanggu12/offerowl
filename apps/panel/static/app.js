@@ -331,11 +331,13 @@ function renderNow() {                                                          
   $("canvas").setAttribute("aria-label", t(VIEWS.find(([k]) => k === UI.view)?.[1] || "Make"));  // the main area's name
   $("canvas").dataset.view = UI.view;                                               // the layout reads which view it is
   $("work").dataset.view = UI.view;                                                 // only a document has an inspector beside it
-  $("side").hidden = UI.view !== "documents";                                       // the inspector's column
+  const bare = UI.view === "documents" && !!UI.docsBare;                            // Documents with no document at all (docs.js): one column, no inspector
+  $("work").dataset.bare = bare ? "1" : "";                                         // its one column (skin.css)
+  $("side").hidden = UI.view !== "documents" || bare;                               // the inspector's column
   $("dochead").hidden = UI.view !== "documents";                                    // the documents' head, over both columns
-  if (UI.view === "documents") drawPane($("inspector"), "insp", drawInspector);     // drawn when it shows
+  if (UI.view === "documents" && !bare) drawPane($("inspector"), "insp", drawInspector);   // drawn when it shows
   if (UI.view === "documents") markSelected();                                      // the selected sentence marked where it stands: the canvas is not drawn again for a click
-  $("scrim").classList.toggle("open", UI.drawer && UI.view === "documents");        // the shade behind an open drawer
+  $("scrim").classList.toggle("open", UI.drawer && UI.view === "documents" && !bare);   // the shade behind an open drawer
   $("skip").textContent = t("Skip to the document");                                // the first key on the page
   drawPane($("setup"), "setup", drawSetup);                                         // the setup guide over the page, when open (setup.js)
   keepAddress();                                                                    // /?job=…&show=scripts only while it is what the page shows

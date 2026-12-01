@@ -626,6 +626,7 @@ function viewDocuments(host) {                                                  
   // own empty state, and the head offers no key for a document that is not there
   const ownFiles = ((j || named() || {}).own_info || {}).files || [];               // files brought in for this edition
   const nothing = !!(m && !m.error && !(m.blocks || []).length && !ownFiles.length && !(m.missing || []).includes("needs_translation"));   // no fact kept: nothing to typeset
+  UI.docsBare = nothing;                                                            // and no inspector beside it (app.js render): five tabs about sentences that are not there
   const cm = UI.doc === "cover" && j ? coverModel() : null;                          // the letter, on its tab
   const noLetter = UI.doc === "cover" && !frozen && (!j || !cm || !!cm.error || (cm.state !== "drafted" && !ownFileIn(ed, "cover")));   // its tab with no letter: a submitted application keeps its own words (sentPanel)
   const bare = !frozen && (noLetter || nothing);                                    // the tab's document does not exist: no blind, part, depth, export or lock key for it
@@ -672,7 +673,7 @@ function viewDocuments(host) {                                                  
     // what is shown; why export waits at the row's right (under the keys it came and went, and the head jumped 27 px); the
     // inspector's key at the row's end where it is a drawer
     h("div", { class: "doctools" }, docTabs, bare ? null : modes, bare ? null : zoomSeg(), evsum, h("span", { class: "grow" }), why && !counts.unsupported && !bare ? h("span", { class: "hint why", text: why }) : null,   // no page, no choice of how to see it; no export key, no word on why it waits
-      h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
+      nothing ? null : h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));   // no document, no inspector to open
   const subline = $("dochead").querySelector(".viewhead > .sub"); if (subline) subline.title = subline.textContent;   // a subtitle the wide head cuts short with an ellipsis keeps its words on hover
   fill(host,
     buildBand(ed),                                                                  // the last PDFs of this edition failed: why, with the key that fixes it
@@ -680,7 +681,7 @@ function viewDocuments(host) {                                                  
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     blindBand(b),                                                                   // a blind edition says what its pages are
     checksBand(b),                                                                  // the checks its typeset pages failed, which keep them home
-    polishBand(b, ed, building),                                                    // and what they would polish, which does not, in a room of its own
+    polishBand(b, ed, building, m),                                                 // and what they would polish, which does not, in a room of its own
     changesBand(b, ed),                                                             // the pages changed since the copy that last went out
     docBody(m, j));
   // one main key in sight: an empty page's own next step, or the Save of a sentence being edited in the inspector, outranks the head's
@@ -764,14 +765,16 @@ function checksBand(b) {                                                        
     lines.length > 8 ? moreRow(t("{n} more", { n: lines.length - 8 })) : null);
 }
 // What the checks would polish has its own room above the page (the box came with the PDFs and pushed the page 125 px
-// down). The room is one line of one height while this edition's PDFs are made or exist: the build's step while it runs,
-// then how many places are worth a look before sending, their list a key away (it opens under the line at the person's own
+// down). The room is one line of one height from the view's first draw: that nothing was checked yet, the build's step while
+// it runs, then how many places are worth a look before sending, their list a key away (it opens under the line at the person's own
 // press), or that there is nothing to polish. So the page never moves when the notes come. Never a reason to keep the PDFs
 // home: a failure says more first, in its own band
-function polishBand(b, ed, building) {
+function polishBand(b, ed, building, m) {
   if (UI.doc !== "resume" || (job() && job().locked) || !ed) return null;           // the resume's lines, on its tab; a submitted application is not made again (it showed on the letter's tab of one)
-  if (!building && !b) return null;                                                 // no PDFs, none on the way: no room to hold
   const room = (...kids) => h("div", { class: "band info docnotes", role: "status", "data-key": "doc-notes" }, ...kids);
+  // before the first PDFs the room is there too, from the view's first draw, saying so: it came with the first build and
+  // moved the page 79 px down at 1440 px. No room over a resume that is not there yet, nor over a file the person made
+  if (!building && !b) return m && (m.blocks || []).length && !ownFileIn(ed, "resume") ? room(h("p", { text: t("Not checked yet") })) : null;
   if (building) { const tk = task("build:" + ed.id); return room(pill("busy", t(STEP_WORDS[tk.step] || "Making the PDFs…"))); }   // the step, in the room the notes take: the key above says it is busy
   const items = Array.isArray(b.polish) && !(b.issues || []).length ? b.polish : [];   // a failure's band says more first
   if (!items.length) return room(h("p", { text: t("Nothing to polish") }));         // checked: no line worth a look

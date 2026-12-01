@@ -391,6 +391,7 @@ function chainCard() {                                                          
   const docs = per.r + per.d + per.c;                                               // the PDFs made so far
   if (!mats.length && !kept && !c.sentences && !docs) return null;                  // four zeros wait until one is not: the drop zone, the first step, comes first
   const open = () => { const want = jid || GENERAL; if (S.job !== want) { S.job = want; act("/api/v1/jobs/select", { job: want }); } go("documents"); };   // that edition, on its canvas
+  const none = () => h("div", { class: "viz segbar compact", "aria-hidden": "true" }, h("div", { class: "vb-track" }, h("span", { class: "vb-empty" })));   // a count of none: its bar, empty, where the tile said where things would show
   const step = (kind, ic, n, label, body, where, bad, of) => h("button", { class: "pipe-step" + (n > 0 ? " has" : "") + (bad ? " bad" : ""), "data-kind": kind, type: "button",
     onclick: () => (typeof where === "function" ? where() : go(where)) },
     h("span", { class: "ps-head" }, h("span", { class: "ps-icon", "aria-hidden": "true" }, icon(ic)),
@@ -404,21 +405,21 @@ function chainCard() {                                                          
     step("sources", "folder", mats.length, tn(mats.length, "Source", "Sources"),   // each file as long as the facts it gave
       mats.length ? segBar([...mats.slice(0, 4).map((x, i) => ({ n: x.facts || 0, words: sameName(mats, i), color: `color-mix(in srgb, var(--blue-bar) ${[100, 70, 48, 32][i]}%, var(--surface))` })),
         ...(mats.length > 4 ? [{ n: mats.slice(4).reduce((s, x) => s + (x.facts || 0), 0), words: t("and {n} more", { n: mats.length - 4 }), color: "var(--ink-3)" }] : [])],
-        { label: t("Facts by source"), id: "chain-files", compact: true, unit: (n) => tn(n, "{n} fact", "{n} facts") }) : h("p", { class: "ps-none", text: t("Drop your files below.") }), "profile"),   // a file's number is its facts: said
+        { label: t("Facts by source"), id: "chain-files", compact: true, unit: (n) => tn(n, "{n} fact", "{n} facts") }) : none(), "profile"),   // a file's number is its facts: said
     step("facts", "check", kept, tn(kept, "Fact", "Facts"),
       // the kinds in the step's own hue, lighter down the list, as its neighbours draw their files and documents: the six
       // colours of the kinds are a legend where a list of facts wears them (Profile), and here they named nothing
       top.length || rest ? segBar([...top.slice(0, 5).map(([k, v], i) => ({ n: v, words: t(KIND[k] || "Other"), color: `color-mix(in srgb, var(--amber-bar) ${[100, 78, 60, 45, 32][i]}%, var(--surface))` })),
         ...(rest ? [{ n: rest, words: t("The rest"), color: "var(--ink-3)" }] : [])], { label: t("Facts by kind"), id: "chain-kinds", compact: true })
-        : h("p", { class: "ps-none", text: t("Kept facts show here by kind.") }), "profile"),
+        : none(), "profile"),
     step("sentences", "edit", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"),
       // while a run writes, a sentence without evidence yet is one still being checked: grey, not the red of a stopped one
       c.sentences ? segBar([{ n: c.sentences - (c.unsupported || 0), words: t("With evidence"), color: "var(--violet-bar)" }, { n: c.unsupported || 0, words: t("Without evidence"), color: writing ? "var(--ink-3)" : "var(--red-bar)" }],
-        { label: t("Sentences"), id: "chain-ev", compact: true }) : h("p", { class: "ps-none", text: t("Each sentence cites its facts.") }), open, c.unsupported > 0 && !writing, bandName),
+        { label: t("Sentences"), id: "chain-ev", compact: true }) : none(), open, c.unsupported > 0 && !writing, bandName),
     step("documents", "file", docs, tn(docs, "Document", "Documents"),
       docs ? h("div", { class: "ps-docs" }, segBar([["r", t("Resume"), 100], ["d", t("Portfolio deck"), 66], ["c", t("Cover letter"), 40]].map(([k, w, pc]) =>   // the documents by kind
         ({ n: per[k], words: w, color: `color-mix(in srgb, var(--aqua-bar) ${pc}%, var(--surface))` })), { label: t("Documents"), id: "chain-docs", compact: true }),
-        h("span", { class: "ps-langs", text: tn(langs.ko + langs.en, "{n} edition: Korean {k}, English {e}", "{n} editions: Korean {k}, English {e}", { k: langs.ko, e: langs.en }) })) : h("p", { class: "ps-none", text: t("The PDFs show here.") }), "documents"));
+        h("span", { class: "ps-langs", text: tn(langs.ko + langs.en, "{n} edition: Korean {k}, English {e}", "{n} editions: Korean {k}, English {e}", { k: langs.ko, e: langs.en }) })) : none(), "documents"));
 }
 function sameName(mats, i) {                                                        // a file's name, told apart from another file of the same name by its number
   const name = mats[i].name, same = mats.filter((x) => x.name === name);
@@ -664,7 +665,6 @@ function emptyOut() {                                                           
   const kept = (S.facts && S.facts.counts && S.facts.counts.kept) || 0;             // facts kept: the resume already reads in Documents
   if (kept) return h("section", { class: "card", "aria-label": t("Your documents") },   // the next step, not the example again
     h("h2", {}, t("Nothing made yet")),
-    h("p", { class: "usage-none", text: t("Your resume already reads in Documents, each sentence with its evidence. Make the PDFs there once it reads right.") }),
     h("div", { class: "fill", "aria-hidden": "true" }),
     exampleLine(),                                                                  // the example's facts: said where "Try an example" was, with the key that takes it out
     h("div", { class: "nextkeys" }, h("button", { class: "btn", type: "button", onclick: () => go("documents") }, icon("file"), t("Open the resume"))));
