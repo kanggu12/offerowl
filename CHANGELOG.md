@@ -6,6 +6,81 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.16.5] - 2026-12-01
+
+Fixes across the panel, the interview kit, the server and the documents: a large workspace opens at once and stays quick
+under many requests, a carried kit leaves the earlier company behind, every refusal is said in words, and the deck's
+pages hold their columns and gaps.
+
+### Security
+
+- Outside a container, `offerowl panel --host` and `offerowl interview serve --host` refuse an address that is not this
+  PC, with words: the panel never listens on the network by mistake.
+- The local model's address must be an `http://` or `https://` address; anything else is refused with `llm_url`.
+
+### Added
+
+- `POST /api/v1/paths`: the check of a run's paths before it starts takes as many paths as the run does (the query of
+  `GET /api/v1/paths` stopped near 64 KB).
+- The motion setting (`settings.motion`: `auto`, `on` or `off`) is kept by the server like the theme and the language,
+  and every browser follows it once it is picked.
+- The Documents head on a window up to 1,100 px wide: Options holds the switches and the keys used now and then, so the
+  head is one height on every tab and the document starts on the first screen.
+
+### Changed
+
+- A large workspace: each application's fit is kept on disk under its posting's and its profile's hashes and made in the
+  background only while no request waits. The first answer after a start comes at once (8.3 s to 0.2 s with 178
+  applications), the page says "Opening your workspace…" after a second, and the board, the Library and Insights share
+  one answer among many requests (60 at once: 45 to 93 s before, 0.3 to 1.1 s now).
+- An upload's refusal has the shape of every other refusal (`{"error": "bad_request", "what": ...}`), and an upload that
+  made an undo step names it in `step`.
+- Every write reaches the disk before its rename, and one writer writes text or bytes whole wherever the panel writes.
+- A file brought in as an application's own never replaces the one before: it is kept as a new version
+  (`resume_ko~2.pdf`) in one undo step, and a full disk keeps the earlier file.
+- The MCP tools that can replace or remove something are marked destructive.
+- Removing the example person also sets aside the PDFs typeset from it, in the same undo step; Undo brings them back.
+- Make, Profile, Documents and the Library say each state once: no how-to sentences, no counts said twice, no inspector
+  or backup key with nothing to act on. The documents sent with an application say their language and the day they
+  went; the hash is on hover.
+- Profile: the add form opens on the kind in view, its preview waits for words, and the Trash names a photo as the resume
+  photo.
+- The deck: the career slide's two columns start at one top, a card that only repeats a figure's panel titles is left
+  out and the figure takes the width, a chapter with one or two projects is packed like one with three, the contents sit
+  a little above the middle, and the notes on how to read a chart are gone.
+- The resume: a short table keeps with the line after it, the table form prints the work in detail right after the
+  career table, and competencies printed with their figure leave out the projects the figure already names.
+- The interview kit: a carried kit keeps nothing of the earlier company (its names in every spelling, its section, the
+  scenes that point into it, its phrasings and its tab), and words a company's name shares with everyday text
+  ("Solutions", "Cloud", "Labs") no longer count as the company.
+
+### Fixed
+
+- A posting of 1.9 million characters was stored whole and read at every poll (64 reads took the server from 68 MB to
+  947 MB); it is cut at 200,000 characters when it is added, as when it is replaced.
+- A link Python cannot take apart (`http://a..b/x`, a port over 65535) answered with Python's own error text; it is a bad
+  link now.
+- The setup guide's step kept a value of any type and said "welcome" for good; it keeps the guide's own steps or none
+  and refuses the rest. A portfolio size outside 0 to 1,000 MB is refused too.
+- A restore stopped between its two renames left an empty workspace; the next start finishes it.
+- The kit's search: a question nothing matches left the board blank, the English-only cautions read at 2.6:1 (5.6:1 or
+  more now), and Korean typed on a key did not reach the search box.
+- `/kit` and `/kit/` opened in a browser go to the panel.
+- Adding scenes: a file of more than 1,000 scenes or a scene over 50,000 characters is refused at once (2,000 scenes held
+  the upload 17 s), and each reason has its own words.
+- The talk's minutes go as typed (0 went as 30), in whole minutes.
+- Undoing a carry asked for a kit that was gone.
+- A busy key keeps its width, so the keys after it never move.
+- A long company name with no space no longer scrolls the page sideways (201 px on a phone).
+- On a phone: the guide's Back and Next stay where they are between steps, an opened fact shows its words before its
+  keys, and the timeline puts one step on each row.
+- A file whose bytes are not the kind its name says is refused as such ("could not be read as a PDF file").
+- An application with no company says "No company name" wherever the company shows.
+- A failed build is said in words for its known causes, and the blind edition's switch says why it went back.
+- The resume: a timeline label keeps its second line, the name band keeps its room without a headline, and the English
+  career table fits its roles on one line.
+- The applications head's Trash key stands as tall as the keys beside it.
+
 ## [0.16.4] - 2026-12-01
 
 The product of 0.16.3 on a new repository history: this is the first release tagged here, and the earlier releases keep
@@ -1252,5 +1327,6 @@ Offerowl in one release: your files in, the whole application out, every sentenc
 - Links: an address in a next step, a round's notes, a reminder or a file you added (a meeting's, a booking page's)
   opens in a new tab, named for its service (Google Meet, Zoom, Teams, Calendly) or its site.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.4...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.5...HEAD
+[0.16.5]: https://github.com/kanggu12/offerowl/compare/v0.16.4...v0.16.5
 [0.16.4]: https://github.com/kanggu12/offerowl/releases/tag/v0.16.4
