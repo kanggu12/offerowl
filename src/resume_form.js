@@ -142,10 +142,10 @@ function build(profilePath, cfg = {}) {
     const anyDept = roles.some(r => r.dept);
     const cols = [T.period, T.org, ...(anyDept ? [T.dept] : []), T.role, ...(showTenure ? [T.tenure] : [])];
     // Column widths that hold common content (Korean with logos: period 1850, company 2850, department 2600, role 2100;
-    // English: 1700, 3000, 2400, 2100). An English role of two words takes about 1500 twips at 8.5 pt and the cell's margins
-    // 200 more: at 1650 "Backend Developer" broke onto two lines while the company and the department had 300 to 1400 spare.
-    // cfg.widths.career overrides
-    const full = lang === "en" ? [1700, 3000, 2400, 2100] : anyRoleLogo ? [1850, 2850, 2600, 2100] : [1850, 2400, 3000, 2100];
+    // English: 1700, 3100, 2550, 1850). An English role of two words takes about 1500 twips at 8.5 pt and the cell's margins
+    // 200 more: at 1650 "Backend Developer" broke onto two lines. The room comes from the company, which still holds a name of
+    // 32 letters beside its logo; a department of 25 letters, "Payment Platform / Senior", keeps its line. cfg.widths.career overrides
+    const full = lang === "en" ? [1700, 3100, 2550, 1850] : anyRoleLogo ? [1850, 2850, 2600, 2100] : [1850, 2400, 3000, 2100];
     const spare = W - full.reduce((a, b) => a + b, 0);                    // the tenure column's width, free when it is hidden
     const preset = anyDept
       ? (showTenure ? full : [full[0], full[1] + spare, full[2]])         // hidden: the department and the role keep their widths (wider, a cell broke before one word, "엔지니어", "(인턴)"); the company takes the rest
