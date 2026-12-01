@@ -197,6 +197,12 @@ class FactTasks:
         their staged copies by them)."""
         return self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")
 
+    def profile_pictures(self) -> list:
+        """Every picture kept in the profile's folder (the photo, the logo tiles a profile names): a build stages them in the
+        engine's folder by their place, and the documents' start sweeps what a stopped one left there by these."""
+        top = self.ws.path("profile")  # the profile's own folder
+        return [f for f in top.rglob("*") if f.is_file() and f.suffix.lower() in (".png", ".jpg", ".jpeg", ".svg", ".webp")] if top.is_dir() else []
+
     def studio_paths(self) -> tuple:
         """Where a cut-out photo's studio copies are kept, one per colour pack (out/_photo/studio_<theme>.jpg), there or not
         (a build's clean-up names their staged copies by them)."""

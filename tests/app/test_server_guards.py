@@ -680,14 +680,18 @@ class EngineFolder(Base):
         (out / "_inputs").mkdir(parents=True, exist_ok=True)
         short = api.tasks.short(jid)
         staged = hashlib.sha1(str((api.tasks.build_dir(jid, "ko") / "profile.json").resolve()).encode()).hexdigest()[:8]
+        logo = api.ws.path("profile", "logos", "tile_gamma.png")  # a company's logo tile, as a profile names it
+        logo.parent.mkdir(parents=True, exist_ok=True)
+        logo.write_bytes(b"\x89PNG a fictional tile")
+        tile = hashlib.sha1(str(logo.resolve()).encode()).hexdigest()[:8]  # its copy staged by a live page that stopped
         ours = [out / f"owl_{short}_ko.pdf", out / "_inputs" / f"owl_{short}_ko_other.profile.json", out / "_inputs" / f"{staged}_profile.json",
-                api.tasks.panel_folder("text")]  # a build's outputs, its staged inputs, a check's working folder
+                out / "_inputs" / f"{tile}_tile_gamma.png", api.tasks.panel_folder("text")]  # a build's outputs, its staged inputs and pictures, a check's working folder
         theirs = out / f"owl_{'0' * 8}_ko.pdf"  # another panel's, on the same engine folder
-        for f in ours[:3] + [theirs]:
+        for f in ours[:4] + [theirs]:
             f.write_text("a fictional working copy", encoding="utf-8")
             self.addCleanup(f.unlink, True)
-        ours[3].mkdir(exist_ok=True)
-        self.addCleanup(shutil.rmtree, ours[3], True)
+        ours[4].mkdir(exist_ok=True)
+        self.addCleanup(shutil.rmtree, ours[4], True)
         self.settle()
         appmod.Api(self.tmp)  # the next start
         self.settle()  # its sweep runs beside it

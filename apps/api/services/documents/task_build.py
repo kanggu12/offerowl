@@ -637,7 +637,15 @@ class Builds:
         for d in (self.deck_dir(), self.ws.path("deck")):  # the person's deck source, staged as <hash>_deck and <hash>_talk
             if d is not None:
                 paths.add(h(d))
-        found = []
+        deck = self.ws.path("deck")  # the person's deck source and its pictures
+        pictures = [*self.profile_pictures(), *([f for f in deck.rglob("*") if f.is_file()] if deck.is_dir() else [])]  # every picture a profile may name
+        paths.update(h(f) for f in pictures)  # (the logo tiles of companies and schools, staged by a live page or a build that stopped)
+        prof = read_json(self.facts.profile_file(), {}) or {}  # a logo kept elsewhere, as the profile names it
+        for holder in [*(prof.get("roles") or []), *(prof.get("education") or [])] if isinstance(prof, dict) else []:
+            lg = holder.get("logo") if isinstance(holder, dict) else None
+            if isinstance(lg, str) and lg and Path(lg).is_absolute():
+                paths.add(h(lg))
+        found = list((out / "_fig").glob("badge_*.png")) if (out / "_fig").is_dir() else []  # a badge's name holds a company's name in hex: a cache, as _clean_engine says
         owl = re.compile(r"(?:owl|owl_cover)_([0-9a-f]{8})_")  # an edition's outputs, by its short
         for folder in (out, out / "_figures", out / "_inputs"):
             for f in folder.iterdir() if folder.is_dir() else []:
