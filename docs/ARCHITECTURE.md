@@ -23,6 +23,7 @@ files.
 |:---|:---|:---|
 | Panel | `apps/panel` | The page: three panes, no build step. It only calls the API. |
 | API | `apps/api` | One HTTP API that does everything the panel does ([The HTTP API](#the-http-api)). |
+| Agent's tools | `apps/mcp` | The MCP server an agent is handed: typed tools that call the running panel's API ([MCP.md](MCP.md)). |
 | Desktop app | `apps/desktop` | One file that starts the server as a child process, restarts it if it stops, opens the panel and keeps an icon in the notification area. |
 | Engine | `src` | Reading files, drafting, typesetting, checks. Flat modules that also run from the command line. |
 | Interview kit | `src/interview` | The question map, scenes, audits, search view, practice, cue cards, the interview deck and the talk ([INTERVIEW.md](INTERVIEW.md)). |
@@ -34,6 +35,7 @@ files.
 | Tests | `tests` | One folder per part: `app`, `cli`, `cover`, `decide`, `deck`, `desktop`, `interview`, `packaging`, `parts`, `render`, `write`. |
 | Docs | `docs` | These guides; `docs/assets` holds their pictures and `build.py`, which draws them. |
 | Tools | `tools` | `measure.py`, which measures on the fictional example the numbers the docs' charts show. |
+| Installers | `scripts` | The one-line installers a release carries as files of its own (`install.sh`, `install.ps1`), and `installers.sh`, which writes the release's version into them. |
 | Project | `.github` | The CI and release workflows and the script that turns a changelog section into release notes, the issue and pull request forms, the code of conduct and the security policy. |
 
 At the root are only the launcher (`offerowl`, the one command), the files npm reads (`package.json`, `package-lock.json`),
@@ -365,7 +367,7 @@ What keeps the panel whole when much is asked at once, when it is stopped, and w
 | `/api/v1/insights` | `{kpi, stages, results, funnel, weeks, fits, areas, unsorted, evidence, ready, persona}`: the Insights view's numbers. `areas` sorts every requirement line of every posting into an area by its words (the profile's skill groups add their tools to the area their name belongs to) with the lines met, in part and not met, and the facts that back each area; lines about the hiring itself and lines of no area are counted in `unsorted` |
 | `/api/v1/library` | `{rows, counts, bytes}`: every file brought in or made (`source`, `input`, `made`, `sent`, `kit`), each with its owner, size, date, the route that opens it and the write routes that copy it to the Desktop or take it off |
 | `/api/v1/materials/<id>` | A file brought in for the profile, byte for byte under its own name |
-| `/api/v1/jobs/<id>/posting`, `/sent/<name>`, `/kit/<name>`, `/kit/out/<name>` | A job's posting as read, a copy that went out (only one its lock recorded), a note of its interview kit, the deck and plan the kit's maker wrote |
+| `/api/v1/jobs/<id>/posting`, `/api/v1/jobs/<id>/sent/<name>`, `/api/v1/jobs/<id>/kit/<name>`, `/api/v1/jobs/<id>/kit/out/<name>` | A job's posting as read, a copy that went out (only one its lock recorded), a note of its interview kit, the deck and plan the kit's maker wrote |
 | `/api/v1/reminders/due` | The reminders that are due and not done (the desktop app can ask this to show them) |
 | `/api/v1/reminders.ics?job=&lang=` | Every open reminder and every round from today on as an iCalendar file, its lines folded at 75 octets (RFC 5545): one application's with `job`, named `offerowl_<job>_calendar_YYYYMMDD.ics`, else every application's, `offerowl_calendar_YYYYMMDD.ics` |
 | `/api/v1/history` | `{steps: [{n, t, label, id}]}`: the undo steps, newest first; `id` names a step for `history/undo` |

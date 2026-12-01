@@ -157,7 +157,7 @@ function forget(prefix) {                                                       
 
 // ---------------------------------------------------------------- the API
 
-const NOT_SAVED = /^\/api\/v1\/(interview\/start|jobs\/select|open|ask|agent\/[a-z_-]+|onboarding)$/;   // writes that keep none of the person's work: the kit started, a job in view, a folder opened, an ask begun, the agent checked, the guide closed
+const NOT_SAVED = /^\/api\/v1\/(interview\/start|jobs\/select|open|ask|agent\/[a-z_-]+|onboarding|paths)(\?|$)/;   // writes that keep none of the person's work: the kit started, a job in view, a folder opened, an ask begun, the agent checked, the guide closed, paths looked at
 async function api(path, body, tries = 2) {                                         // one request; writes return the new state
   if (path === "/api/v1/jobs/select") UI.ownJob = null;                            // an application chosen in this window: the one the server keeps, as every window has
   let r;                                                                            // declared outside try so the checks below can read it
@@ -464,7 +464,16 @@ function errorText(e) {                                                         
     needs_agent_files: t("The agent is off, so these files cannot be read yet. Turn it on, then add them again."),
     needs_agent_posting: t("No AI agent is ready, so the posting was not read."),   // 0.16.1: a posting refused before a run made an application of nothing
     agent_off: t("Requests need an AI agent, switched on and signed in."),          // the command bar's refusals (ask.js askNeed): no agent's name stands for all of them
-    needs_tool_agent: t("A local model cannot act through Offerowl's tools, so it cannot answer here.") };
+    needs_tool_agent: t("A local model cannot act through Offerowl's tools, so it cannot answer here."),
+    // 0.16.5: refusals the server says that had no words of their own (each fell to "open the page again")
+    not_kept: t("The file did not read back as it came, so it was not kept. Try again."),   // a material's copy on disk
+    no_file: t("That file is not there any more. Open the Library again."),   // a Library row whose file went
+    no_panel: t("Requests to the agent need the panel running."),             // an ask from a process with no server of its own
+    id_taken: t("Another application has that id. Pick another one."),       // a job renamed to an id in use
+    bad_ids: t("Those questions are not in the question map any more. Open the interview kit again."),   // scripts asked for by the map's ids
+    deck_max_mb: t("A portfolio's size limit is a number of megabytes above 0, up to 1000."),
+    llm_url: t("The local server's address starts with http:// or https://."),
+    too_long: t("That is too long to send at once. Shorten it and try again.") };
   if (words[what]) return words[what];                                              // a known refusal
   if (e.status >= 400 && e.status < 500 && what !== "bad_request") return t("That could not be done. Open the page again and try once more.");   // a refusal with no words of its own: never "a problem on this PC"
   return errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;    // the general words

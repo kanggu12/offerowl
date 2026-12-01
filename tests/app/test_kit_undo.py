@@ -113,7 +113,7 @@ class TestKitUndo(PanelCase):
         two = "### X2. 둘째 장면 / Second scene\n\n**면접관** Why?\n**해석** 왜요?\n**나** Because.\n**해석** 그래서요.\n"
         for name in ("notes.docx", "deck.pptx", "scenes"):  # a document, a deck, no kind at all
             code, got = self.scenes(self.job, name, one)
-            self.assertEqual((400, "scenes_kind"), (code, got.get("error")), name)
+            self.assertEqual((400, "scenes_kind"), (code, got.get("what")), name)
         self.assertFalse((iv / "notes.md").exists())  # nothing kept under a made-up name
         before = self.steps()
         code, a = self.scenes(self.job, "first.md", one)
@@ -193,7 +193,7 @@ class TestKitUndo(PanelCase):
         after, _ = self.plan()
         self.assertGreater(covered(after), covered(before))  # the map sees the scripts
         code, again = self.send(EXAMPLE / "qa.md")  # the same file again
-        self.assertEqual((400, "already_there"), (code, again["error"]))  # refused, with its reason
+        self.assertEqual((400, "already_there"), (code, again["what"]))  # refused, with its reason
         self.assertEqual(1, len(list(iv.glob("qa*.md"))))  # no second copy
         self.assertEqual("undo_scenes", self.get("/api/v1/history")["steps"][0]["label"]["code"])  # the bar's Undo is this step
         self.post("/api/v1/undo", {"only": got["step"]})  # taken back

@@ -161,7 +161,7 @@ async function restoreBackup(file) {                                            
     location.reload(); return;
   }
   toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup.",
-    disk_full: "There is not enough free space on this PC's disk. Free some space and try again." }[j.error] || "The backup could not be restored."), null, "bad");  // why, in words
+    disk_full: "There is not enough free space on this PC's disk. Free some space and try again." }[j.what || j.error] || "The backup could not be restored."), null, "bad");  // why, in words (a refusal names it in what, a cap in error)
 }
 function openAgentMenu() { UI.agentPop = true; UI.menu = false; render(); window.scrollTo({ top: 0 }); focusSheet(".barpop .pop"); }  // the agent's panel opens from the bar, the keyboard in it
 function trashUndoNow() {                                                           // the last removal to the Trash (a photo has no undo step), while no undo step came after it
@@ -322,7 +322,7 @@ function renderNow() {                                                          
   if (!S) return;                                                                   // nothing yet
   followLook();                                                                     // the theme and the language as the server holds them, before anything is drawn
   document.title = "Offerowl";                                                      // the tab's name
-  if (S.open === 2 && !UI.opened) { UI.opened = true; UI.view = "profile"; }       // the fact review screen (src/ui) opens on the profile
+  if (S.open === 2 && !UI.opened) { UI.opened = true; UI.view = "profile"; }       // the fact review screen (apps/panel/review.py) opens on the profile
   if (UI.view === "interview" || UI.view === "tracker") go(UI.view);                // a view remembered from before: now a part of the applications
   if (!VIEWS.some(([k]) => k === UI.view)) UI.view = "make";                       // a view this page no longer has
   setupFirst();                                                                     // the guide by itself while the first run is not done (setup.js): before the panes, so a view remembered from an earlier workspace is never drawn, or fetched for, under it
@@ -385,7 +385,7 @@ $("scenepick").addEventListener("change", async (e) => {                        
         const r = await postFile(`/api/v1/interview/scenes?job=${enc(jid)}` + (step ? `&join=${enc(step)}` : ""), f);
         const j = await r.json().catch(() => ({}));                                 // its answer
         if (r.ok) { scenes += j.scenes || 0; step = j.step || step; renamed.push(...(j.renamed || [])); }   // counted; the step the toast's Undo takes back, and a number the kit had already
-        else if (j.error === "already_there") twice++; else if (j.error === "scenes_kind") kind++; else refused++;   // the reason, as the server gives it
+        else if ((j.what || j.error) === "already_there") twice++; else if ((j.what || j.error) === "scenes_kind") kind++; else refused++;   // the reason, as the server gives it
       } catch (_) { refused++; }
     }
     return true;                                                                    // the pick was sent
@@ -499,4 +499,7 @@ function redrawAll() {                                                          
   for (const id of ["top", "canvas", "inspector"]) if (!(id === "canvas" && kitFramed())) $(id)._key = null;   // but a canvas that holds a kit's frame: the frame's page lays itself out, and a new look still redraws it by its key
   render();
 }
+setTimeout(() => {                                                                  // a first state that takes over a second (a large workspace on a slow disk) is said, never a bare desk
+  if (!S && !$("canvas").firstChild) fill($("canvas"), h("div", { class: "empty glass", role: "status" }, h("p", { text: t("Opening your workspace…") })));   // the first draw replaces it
+}, 1000);
 refresh();                                                                          // the first state, then polling

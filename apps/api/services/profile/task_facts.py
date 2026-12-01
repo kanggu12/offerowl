@@ -10,7 +10,7 @@ import re  # a style pack's name
 from pathlib import Path  # paths
 
 from ...core.stamps import content_hash, file_hash, file_stamp  # what an English profile was made from, and the profile's stamp
-from ...core.workspace import read_json, write_json  # files
+from ...core.workspace import read_json, write_bytes, write_json  # files
 from .facts import FACT_FILES  # the files a reading's undo step covers
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -218,10 +218,7 @@ class FactTasks:
             made = P.studio(photo.read_bytes(), fill)  # None: nothing see-through, or no Pillow
             if not made:
                 return photo
-            f.parent.mkdir(parents=True, exist_ok=True)
-            write_bytes = f.with_name(f.name + ".tmp")  # whole or not at all
-            write_bytes.write_bytes(made)
-            write_bytes.replace(f)
+            write_bytes(f, made, sync=False)  # whole or not at all, under a name the start's sweep knows (a <name>.tmp a stop left stayed for good); made again from the photo when lost
             return f
         except OSError:  # a folder that cannot be written: the photo as it is
             return photo

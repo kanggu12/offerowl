@@ -40,7 +40,7 @@ import llm  # the LLM connection
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 OUT = ROOT / "output" / "_draft"  # record of the suggestions
-REVIEW = ROOT / "output" / "_profile" / "review.json"  # accepted and rejected state of the review screen (src/ui/server.py)
+REVIEW = ROOT / "output" / "_profile" / "review.json"  # accepted and rejected state of the review screen (apps/panel/review.py)
 
 
 class Stopped(Exception):

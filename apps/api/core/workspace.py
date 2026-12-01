@@ -107,20 +107,41 @@ def dump_json(data) -> str:
     return json.dumps(data, ensure_ascii=False, indent=1) + "\n"  # readable on disk, Korean as it is
 
 
-def write_json(path: Path, data) -> None:
-    """Write JSON through a temporary file and a rename, so a crash never leaves half a file behind."""
+def replace_whole(path: Path, data, sync: bool = True) -> None:
+    """Put `data` (text, written as UTF-8 the way Path.write_text writes it, or bytes as they are) at `path` whole or not
+    at all: into a temporary file beside it (tmp_name), flushed to the disk, then renamed over it. Without the flush a
+    power cut or a PC stopped hard could leave the renamed file empty or short, since the rename can reach the disk before
+    the bytes do; read_json then set the file aside and started from nothing. A write that fails takes its temporary file
+    with it. sync=False for a file worked out again from others (a cache), which a lost write costs nothing."""
     path.parent.mkdir(parents=True, exist_ok=True)  # the folder may be new
     tmp = tmp_name(path)  # beside the target, same disk, unique to this writer
-    tmp.write_text(dump_json(data), encoding="utf-8")  # readable on disk
-    retried(os.replace, tmp, path)  # atomic on every system
+    raw = isinstance(data, (bytes, bytearray))  # a picture or a document, or words
+    try:
+        with open(tmp, "wb" if raw else "w", **({} if raw else {"encoding": "utf-8"})) as f:  # text mode keeps the line ends a text file always had
+            f.write(data)  # the whole content
+            f.flush()  # out of Python's buffer
+            if sync:  # and onto the disk before the rename makes it the file
+                os.fsync(f.fileno())
+        retried(os.replace, tmp, path)  # atomic on every system
+    except BaseException:  # a full disk, a folder that refuses, a stop: the temporary file goes now, not at the next start
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
+        raise
 
 
-def write_text(path: Path, text: str) -> None:
+def write_json(path: Path, data, sync: bool = True) -> None:
+    """Write JSON through a temporary file and a rename, so a crash never leaves half a file behind."""
+    replace_whole(path, dump_json(data), sync)  # readable on disk
+
+
+def write_text(path: Path, text: str, sync: bool = True) -> None:
     """Write text the same safe way (postings)."""
-    path.parent.mkdir(parents=True, exist_ok=True)  # the folder may be new
-    tmp = tmp_name(path)  # beside the target, unique to this writer
-    tmp.write_text(text, encoding="utf-8")  # the whole text
-    retried(os.replace, tmp, path)  # atomic replace
+    replace_whole(path, text, sync)  # the whole text
+
+
+def write_bytes(path: Path, data: bytes, sync: bool = True) -> None:
+    """Write a file's bytes the same safe way (a photo, a document brought in, a copy kept as it was sent)."""
+    replace_whole(path, bytes(data), sync)  # the whole file
 
 
 def stored_name(mid: str, base: str) -> str:
@@ -208,7 +229,7 @@ class Workspace:
         """A job's folder. The id is checked against the folder-name rule so it can never leave jobs/ (Hangul is still read:
         a workspace from before 0.15.0, or a backup of one, until ascii_job_ids renames its folders)."""
         if not re.fullmatch(r"[0-9a-z가-힣-]{1,40}", job_id or "") or job_id in self.gone:  # the characters slug() made then and makes now; a job deleted for good has no folder
-            raise ValueError("job id")  # a request with a made-up id, or one that came late
+            raise ValueError("job")  # a request with a made-up id, or one that came late: refused as every unknown job is ("job id" reached the page as a code of its own)
         return self.root / "jobs" / job_id  # inside jobs/
 
     def resolve_job(self, job_id: str) -> str:
@@ -333,12 +354,19 @@ class Workspace:
 
     # ---------------------------------------------------------------- undo
 
+    BINARY = "\0binary:"  # the start of what a step notes of a file that is no text: only its size and time, to see that it changed
+
     def _snapshot_files(self, rels) -> dict:
-        """The text of each file (relative path) as it is now; None for a file that does not exist."""
+        """The text of each file (relative path) as it is now; None for a file that does not exist. A file that is no text (a
+        document brought in) is noted by its size and time only: a change may make one, which its undo takes away again."""
         out = {}  # relative path -> text or None
         for rel in rels:  # each file the change will touch
             p = self.root / rel  # absolute path
-            out[rel] = p.read_text(encoding="utf-8") if p.is_file() else None  # None means 'did not exist'
+            try:
+                out[rel] = p.read_text(encoding="utf-8") if p.is_file() else None  # None means 'did not exist'
+            except UnicodeDecodeError:  # a PDF or a Word file: never put back as text
+                st = p.stat()
+                out[rel] = f"{self.BINARY}{st.st_size}:{st.st_mtime_ns}"
         return out
 
     def _history(self) -> list[Path]:
@@ -388,6 +416,8 @@ class Workspace:
         newest and of the same kind, else it is a step of its own. The folders a change makes go with its undo."""
         with self.lock:  # one change at a time
             before = self._snapshot_files(rels)  # the files as they were
+            if any(isinstance(v, str) and v.startswith(self.BINARY) for v in before.values()):  # an undo would write its note over it
+                raise ValueError("binary file in an undo step")  # a step only makes such a file, under a name of its own
             missing = self._missing_dirs(rels)  # the folders its files would need: made by it, they go with its undo
             undo_to = dict(before)  # what the step's undo writes back: the records it owns taken out
             for rel, ids in (adopt or {}).items():  # records the step owns although they were listed before it

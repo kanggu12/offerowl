@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path  # paths
+import errno  # a full disk, said in words
 import hashlib  # a sent file's SHA-256
 import logging  # the panel's log
 import re  # names and patterns
@@ -13,7 +14,7 @@ from .. import applications  # noqa: E402  the board's card, moved when the docu
 from .delivery import desktop_dir  # noqa: E402
 from ..profile import clean_name  # noqa: E402  the person's name as a file carries it (the profile's)
 from ...core.stamps import file_hash  # noqa: E402
-from ...core.workspace import read_json, sha256, today, write_json  # noqa: E402
+from ...core.workspace import read_json, sha256, today, write_bytes, write_json  # noqa: E402
 from .editions import OWN_KINDS  # noqa: E402  what a file of an edition may stand for, and its types
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -50,7 +51,12 @@ def keep_sent_file(api, jid: str, lang: str, kind: str, name: str, data: bytes) 
         dest = api.ws.job_dir(jid) / "submitted" / folder  # beside the locks made here
         dest.mkdir(parents=True, exist_ok=True)
         target = dest / (kind + ext)  # resume.pdf, deck.pdf, cover.pdf and the like
-        target.write_bytes(data)  # as it was sent
+        try:
+            write_bytes(target, data)  # as it was sent, whole or not at all: written in place, a stop half way left half a copy under its name
+        except OSError as exc:  # a full disk: the copy kept before (a second one of this kind) is as it was
+            if exc.errno == errno.ENOSPC:
+                raise ValueError("disk_full") from exc
+            raise
         files = {**(rec or {}).get("files", {}), target.name: hashlib.sha256(data).hexdigest()}  # its hash with the others
         write_json(dest / "hashes.json", files)  # beside the copies, as freeze() writes it
         with api.ws.change({"code": "undo_lock"}, api.ws.job_files(jid)):  # undo unlocks; the copies stay

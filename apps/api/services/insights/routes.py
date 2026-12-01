@@ -14,7 +14,7 @@ def head_insights(a, q, m):
 @cheap_head(head_insights)
 def get_insights(a, q, m):
     """GET /api/v1/insights: the Insights view's numbers: progress, evidence, fit by area, readiness."""
-    return 200, insights.summary(a), JSON  # counted on demand
+    return 200, a.shared("insights", lambda: insights.summary(a)), JSON  # counted on demand, once for the requests that come at once (60 took 77 s)
 
 
 GET = (  # the reads
