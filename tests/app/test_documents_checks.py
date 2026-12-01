@@ -247,6 +247,29 @@ class LineChecksTests(unittest.TestCase):
         self.assertNotIn("para_missing", codes)
         self.assertIn("last_word", codes)  # the first card ends on one word: found where it stands
 
+    def test_a_paragraph_that_shares_its_ends_with_a_later_one_is_measured_where_it_stands(self):
+        # 0.16.3: a card's paragraph and an item further down that start with the same three words and end with the same three
+        # words (the example person's card and experience line): the card's, split by the row-by-row reading, was placed
+        # from its own head to the item's tail, so its own one-word last line went unmeasured and the item was measured for it
+        def line(words, y):  # one line of word boxes at height y
+            return "<line>" + "".join(f'<word xMin="{x0}" yMin="{y}" xMax="{x1}" yMax="{y + 10}">{w}</word>' for w, x0, x1 in words) + "</line>"
+        rows = [line([("정산과", 10, 40), ("알림이", 45, 75), ("주문", 80, 100), ("서비스를", 105, 140)], 100),       # card 1, line 1
+                line([("승인", 210, 230), ("기능을", 235, 265), ("분리하고", 270, 305)], 100),                          # card 2, line 1
+                line([("다시", 10, 30), ("묶어", 35, 55)], 114),                                                         # card 1, line 2
+                line([("멱등", 210, 230), ("키와", 235, 255), ("재시도를", 260, 295), ("함께", 300, 320)], 114),      # card 2, line 2
+                line([("불렀다", 10, 40)], 128),                                                                          # card 1, line 3
+                line([("정했다", 210, 240)], 128),                                                                        # card 2, line 3: one word
+                line([("승인", 10, 30), ("기능을", 35, 65), ("분리하고", 70, 105), ("배포", 110, 130), ("경로를", 135, 165),
+                      ("하나로", 170, 200), ("묶어", 205, 225), ("재시도를", 230, 265), ("함께", 270, 290), ("정했다", 295, 325)], 200)]   # the item, one line
+        xml = f'<html xmlns="http://www.w3.org/1999/xhtml"><body><doc><page width="595" height="842"><flow><block>{"".join(rows)}</block></flow></page></doc></body></html>'
+        data = {"highlights": [], "paras": ["정산과 알림이 주문 서비스를 다시 묶어 불렀다", "승인 기능을 분리하고 멱등 키와 재시도를 함께 정했다",
+                                            "승인 기능을 분리하고 배포 경로를 하나로 묶어 재시도를 함께 정했다"]}
+        bad, seen = CL.analyze(CL.words_from_xml(xml), data, "ko")
+        codes = [x.code for x in bad]
+        self.assertEqual(3, seen["measured"], codes)  # every paragraph measured
+        self.assertNotIn("para_missing", codes)
+        self.assertEqual(["불렀다", "정했다"], sorted(x.values.get("tail") for x in bad if x.code == "last_word"))  # both cards' one-word last lines, the item's whole line passes
+
     def test_a_cards_highlight_broken_down_its_column_is_found_there(self):
         # two cards side by side read row by row, the second card's highlight wrapped onto its second line, and the same
         # words on one line in an item further down: the highlight is measured in the card, where it breaks, not passed

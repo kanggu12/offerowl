@@ -20,6 +20,9 @@ fixes come first in a release.
   (8A939F to 646C78), the English label beside a section title (8A94A3 to 64707F) and the footer on a dark panel (white at
   0.5 to 0.72); a chapter's large number reads at 3:1 on its panel in every colour set and look (teal's dark panel, the light
   look's pale one).
+- The line checks no longer take a paragraph for another one that starts and ends with the same three words: a card's
+  paragraph was measured on a later line of the same ends (its own one-word last line went unsaid, the other was reported
+  missing).
 
 ## [0.16.2] - 2026-11-26
 

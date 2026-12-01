@@ -132,11 +132,27 @@ def seek(text: str, owner: list, phrase: str, cur: int, taken) -> tuple:
     return locate(text, owner, phrase, 0, taken), cur  # from the top: the place does not move back
 
 
+def reads_as(text: str, a: int, b: int, key: str) -> bool:
+    """The letters from a to b are the paragraph's (key, spaces left out), whole or with one stretch between them: a page's
+    foot and the next page's head, or another card's line the reading order puts inside it. Another paragraph that only
+    starts and ends with the same words does not read so (0.16.3)."""
+    span = text[a:b]  # what stands from the paragraph's head to the tail found
+    n = min(len(span), len(key))  # the most either end can match
+    p = 0  # letters that match from the front
+    while p < n and span[p] == key[p]:
+        p += 1
+    s = 0  # letters that match from the back, never the ones the front matched
+    while s < n - p and span[-1 - s] == key[-1 - s]:
+        s += 1
+    return p + s >= len(key)  # the paragraph, with at most one stretch put between
+
+
 def place(text: str, owner: list, toks: list, cur: int, taken) -> tuple:
-    """A paragraph's first three and last three words, the last within the paragraph's reach of the first (another
-    paragraph that starts with the same words is not it); a page's foot and the next page's head may stand between
-    them. (head, tail), or (None, None)."""
+    """A paragraph's first three and last three words, the last within the paragraph's reach of the first, and the letters
+    between them the paragraph's own (reads_as): another paragraph that starts, or starts and ends, with the same words is
+    not it; a page's foot and the next page's head may stand between them. (head, tail), or (None, None)."""
     head_key, tail_key = " ".join(toks[:3]), " ".join(toks[-3:])  # the two ends
+    key = re.sub(r"\s+", "", norm(" ".join(toks)))  # the whole paragraph, in the joined text's form
     reach = int(len("".join(toks)) * 1.3) + 120  # the paragraph's letters, with room for a footer and a header
     for start in (cur, 0):  # after the last paragraph first, else from the top
         pos = start
@@ -144,9 +160,14 @@ def place(text: str, owner: list, toks: list, cur: int, taken) -> tuple:
             h = locate(text, owner, head_key, pos, taken)
             if not h:
                 break
-            tl = locate(text, owner, tail_key, h[0], ())
-            if tl and tl[3] - h[0] <= reach:  # close enough to be the same paragraph
-                return h, tl
+            at = h[0]  # where to look for the tail: its words may also stand inside the paragraph
+            while True:
+                tl = locate(text, owner, tail_key, at, ())
+                if not tl or tl[3] - h[0] > reach:  # no tail close enough to be the same paragraph
+                    break
+                if reads_as(text, h[0], tl[3], key):  # the paragraph itself, not one that shares its ends (0.16.3)
+                    return h, tl
+                at = tl[0] + 1  # the same words further on
             pos = h[0] + 1  # another paragraph with the same start: the next one
     return None, None
 
