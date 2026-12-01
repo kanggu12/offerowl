@@ -34,7 +34,7 @@ field. An explicit `null` in a pair means the field has no text in that language
 |:---|:---|:---|
 | `detailed` | Detailed | the header, overview, career summary, education, competencies, skills, experience, other lists, about me, motivation |
 | `compact` | One column | the name and one contact line, headline and intro, experience, skills, education and other lists, with no table, figure or logo |
-| `table` | Tables | a personal table, then education, career, other lists, service and skills as tables, then experience, about me and motivation |
+| `table` | Tables | a personal table, education and career as tables, the experience in detail, then other lists, service and skills as tables, about me and motivation |
 
 ### Resume parts (`src/resume_form.js`)
 
@@ -47,11 +47,11 @@ field. An explicit `null` in a pair means the field has no text in that language
 | Career summary with logos, place, department, role and tenure; total tenure in the title | `roles[].logo`, `place`, `dept`, `title`, `note`, `start`, `end` | `tenure: false`, `widths.career` |
 | Education with logos and grey second lines | `education[].logo`, `school`, `sub`, `major`, `majorSub`, `degree`, `note` | `widths.education` |
 | Hierarchy figure | `summary.layers` | |
-| Core competencies with evidence projects | `competencies: [{ name, text, evidence: [project ids] }]` | `competencyWeak`, `competencyDrop` |
+| Core competencies with evidence projects (in brackets, unless the hierarchy figure printed above them says for every layer where its work was done) | `competencies: [{ name, text, evidence: [project ids] }]` | `competencyWeak`, `competencyDrop` |
 | Skills with JD layers | `skills` | `skillsFocus`, `skillsStrong`, `skillsHighlight`, `skillsEdit` |
 | Company bands with logo, badge, tenure, department line and description | `roles[].badge`, `sub`, `desc`, `context` | `projectOrder` |
 | Projects | `projects[].title`, `period`, `summary`; `resume: false` keeps a deck-only project out | |
-| Other sections | `sections[]` with `items`, `lines` (`[main, org, date]`), `rows` and `head` with `align`, styled cells `{ t, bold, accent }`, `note`, `groups` of those, or a ledger `body_md` (tables and plain bullets only) | `sections` (titles to keep, in order) |
+| Other sections | `sections[]` with `items`, `lines` (`[main, org, date]`), `rows` and `head` with `align`, styled cells `{ t, bold, accent }`, `note`, `groups` of those, or a ledger `body_md` (tables and plain bullets only). A table of four rows or fewer keeps with the bullets or the note right after it, so neither starts a page alone | `sections` (titles to keep, in order) |
 | About me with an optional quote box | `about: [[title, text], { quote, text }]` | `about: false` (an edition without it) |
 | Motivation | `motivation` | `motivation` |
 

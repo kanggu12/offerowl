@@ -202,7 +202,7 @@
    "groups": [
     {"title": "Certifications", "lines": [["Engineer Information Processing", "", "2019.05"]]},
     {"title": "Languages", "lines": [["Korean: native"], ["English: reads and writes work documents"], ["Japanese: basic conversation"]]},
-    {"title": "Talks", "head": ["Talk", "Event", "Date"], "align": ["l", "l", "c"], "rows": [[{"t": "Designing order events", "bold": true, "accent": true}, "A fictional developer meetup", "2021.11"], ["Adopting a deployment platform", "A fictional internal tech seminar", "2024.05"]], "note": "Event names are example values"}
+    {"title": "Talks", "head": ["Talk", "Event", "Date"], "align": ["l", "l", "c"], "rows": [["Designing order events", "A fictional developer meetup", "2021.11"], ["Adopting a deployment platform", "A fictional internal tech seminar", "2024.05"]], "note": "Event names are example values"}
    ]
   }
  ],

@@ -32,9 +32,10 @@ FULL = ROOT / "examples" / "sample_full_ko.json"  # a fictional person with ever
 PDF_SECTIONS = [[("개요", 181.7), ("경력요약", 650.1), ("학력사항", 790.6), ("핵심역량", 879.0)],
                 [("보유기술", 116.1), ("상세경력사항", 289.8), ("자격증", 558.3), ("자기소개", 620.1), ("지원 동기", 789.7)]]
 # The same person in the other two forms (src/resume_form.js FORMS), from the PDFs the panel made in each: the
-# one-column form on one page, the table form on two
+# one-column form on one page, the table form on two. The table form tells the work in detail right after the career table: its
+# headings from there down moved with it (the first two stand where they stood)
 FORM_SECTIONS = {"compact": [[("상세경력사항", 169.8), ("보유기술", 372.3), ("학력사항", 508.7), ("자격증", 571.3)]],
-                 "table": [[("학력사항", 162.1), ("경력요약", 250.5), ("자격증", 391.0), ("보유기술", 452.7), ("상세경력사항", 626.6), ("자기소개", 895.0)],
+                 "table": [[("학력사항", 162.1), ("경력요약", 250.5), ("상세경력사항", 390.7), ("자격증", 659.0), ("보유기술", 720.7), ("자기소개", 894.4)],
                            [("지원 동기", 22.7)]]}
 FORM_MARK = {"compact": ".r-pname", "table": ".r-title"}  # what only that form's first page draws: its head
 NEAR = 2.0  # px: the canvas sets each line where the PDF does to a fraction of a pixel; a drifted spacing moves a heading further

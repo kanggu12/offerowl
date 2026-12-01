@@ -252,8 +252,9 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
    The chips stay because they mark the kind of contact, which is meaning and not decoration, even though icon chips were removed
    from the titles. */
 .slide.eod { padding: 0; background: var(--deep); }
-/* The panel ends above the footer area (52px at the bottom). The background pattern (glyph outlines that the deck builder passes
-   in through a style attribute) is positioned so that it is cut off at the right edge. */
+/* The panel ends above the footer area (52px at the bottom). The background pattern is the interview talk's (its cover's mark and
+   its closing word, glyph outlines that talk_slides.js passes in through a style attribute): these rules place it so that it is cut
+   off at the right edge. The portfolio's own last slide passes none. */
 .eod .end { position: relative; height: calc(100% - 52px); padding: 56px 64px 12px 64px; display: flex; flex-direction: column; color: #fff;
             background-repeat: no-repeat; background-position: right -36px top 96px; background-size: auto 236px; }
 .eod .top { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; letter-spacing: 2.4px; color: var(--b3); }
