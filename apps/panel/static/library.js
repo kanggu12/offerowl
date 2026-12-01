@@ -37,7 +37,7 @@ function bytes(n) {                                                             
 }
 function ownerWords(o) {                                                            // whose a file is, in words
   if (!o) return t("Profile");
-  if (o.job) return o.company + (o.role ? "\u00a0· " + o.role : "");               // the dot stays with the company: a wrapped line never opens with it
+  if (o.job) { const j = (S.jobs || []).find((x) => x.id === o.job); return (j ? companyOf(j) : o.company) + (o.role ? "\u00a0· " + o.role : ""); }   // the dot stays with the company: a wrapped line never opens with it; a missing company said so
   return o.name || t("General edition");
 }
 function rowWords(r) {                                                              // what a row is, beyond its name

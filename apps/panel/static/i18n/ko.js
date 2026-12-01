@@ -1033,10 +1033,21 @@ CATALOGS.ko = {
   // 0.16.2: the parts of the resume an edition prints
   "Tenure": "재직 기간", "The resume prints it again.": "이력서에 다시 넣었습니다.", "The resume leaves it out.": "이력서에서 뺐습니다.",
   "Changed the parts the resume prints": "이력서 구성을 바꿈",
+  // 0.16.5: an application with no company
+  "No company name": "회사 이름 없음",
+  // 0.16.5: an application's materials
+  "{name} was not added: it could not be read as a {kind} file.": "{name}: {kind} 파일로 읽을 수 없어 넣지 못했습니다.",
   // 0.16.5: the Library and its Trash
   "Sent {day}": "{day} 제출",
   "{n} facts and their PDFs": "사실 {n}개와 만든 PDF",
   "The file, the facts read from it and the PDFs typeset from them are deleted, also from the history, so undo cannot bring them back.": "파일과 거기서 읽은 사실, 그 사실로 만든 PDF가 기록에서도 지워져 되돌리기로도 돌아오지 않습니다.",
   // 0.16.5: the Documents view
-  "Not checked yet": "아직 검사 전",
+  "Not checked yet": "아직 검사 전", "Options": "옵션",
+  "A part of the typesetting tools is missing on this PC.": "이 PC에 조판 도구 일부가 없습니다.",
+  "The browser that typesets the PDFs stopped.": "PDF를 만드는 브라우저가 멈췄습니다.",
+  "Typesetting took too long and was stopped.": "조판이 너무 오래 걸려 멈췄습니다.",
+  "This PC ran out of memory while typesetting.": "조판하는 동안 이 PC의 메모리가 모자랐습니다.",
+  "There is not enough free space on this PC's disk.": "이 PC의 디스크에 남은 공간이 모자랍니다.",
+  "This PC did not let a file of the documents be written.": "이 PC가 서류 파일을 쓰지 못하게 막았습니다.",
+  "The blind edition's switch went back: {why}": "블라인드판 스위치를 되돌렸습니다: {why}",
 };

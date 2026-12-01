@@ -274,14 +274,20 @@ scaled down to the width (a pinch enlarges them).
   between the two keeps the page in place. "Make PDFs" makes them with the Style tab's page limit when one was picked in this
   browser, else with the limit the edition was made with; the blind switch keeps that limit and changes only the bars.
 - A build that fails says why over the page with its one fix, only while its cause holds (a missing name filled in since
-  takes the band away): an English edition whose profile lacks a field's English offers the translation. The checks'
-  findings are worded in the app's language; the defects keep the PDFs home, the notes to polish
-  ([Printed words](WRITING.md#printed-words)) have a room of their own above the page: one line while the PDFs are made
-  (the step), and once they are, "Nothing to polish" or how many places are worth a look with the key that shows them, so
-  the page never moves when they come.
+  takes the band away): an English edition whose profile lacks a field's English offers the translation. A cause the
+  typesetting is known to give (a part of its tools missing, its browser stopped, too long, out of memory or disk, a file
+  refused) is said in words, the engine's own line on the band's hover, and a note says it too; a blind switch that went
+  back says why. The checks' findings are worded in the app's language; the defects keep the PDFs home, the notes to polish
+  ([Printed words](WRITING.md#printed-words)) have a room of their own above the page from the view's first draw: "Not
+  checked yet" before any PDF, one line while the PDFs are made (the step), and once they are, "Nothing to polish" or how
+  many places are worth a look with the key that shows them, so the page never moves when they come.
+- The head's keys are the edition's: the same on every tab (the letter's tab with no letter too), so the head keeps one
+  height on every tab. Up to 1100 pixels (a phone, a narrow window) its switches, its states and the keys used now and
+  then (the depth review, another edition's words, the lock, the edition's removal) wait behind **Options**, whose panel
+  opens under the tabs; Esc closes it.
 - With nothing kept yet each tab is one state and the key that adds what is missing ("Add material", or "Add a job" for
-  the letter of the general edition), "Make PDFs" waits with its reason beside it, and the head offers no key for a
-  document that is not there; it keeps one height on every tab.
+  the letter of the general edition), with no inspector beside it, "Make PDFs" waits with its reason beside it, and the
+  head offers no blind edition, part, depth, export or lock key; it keeps one height on every tab.
 - The English edition's sentences still in Korean are marked with a dotted amber line and "In Korean" in the margin, and a
   band counts them with the key that translates them.
 - A submitted and locked application keeps its documents as they went: no key offers to edit, regenerate, rewrite, write or
@@ -399,7 +405,8 @@ every dated step.
   there is nothing on them yet (no talk made, no script), with the key back to the Interview tab.
 - **Your materials** (`apps/api/services/applications/materials.py`), under the scripts: files prepared for the job with other tools, kept byte for
   byte with their SHA-256: PDF, PowerPoint, Word, Markdown, HTML, text, Python, PNG and JPG, 50 MB each at most; any other kind is
-  refused with `material_kind`. Drop them on the part (a folder is walked) or choose them. A name loses the characters a disk
+  refused with `material_kind`, and a file whose bytes are not the kind its name says (a PDF that is no PDF) with `not_that_kind`.
+  Drop them on the part (a folder is walked) or choose them. A name loses the characters a disk
   refuses, and a name already there gets a number. A row (name, kind, size, the day it came) opens on its preview: the page
   pictures of a PDF (the first 60 pages), and of a deck or a Word file once LibreOffice has printed it; a note as headings,
   paragraphs, lists, tables and code, every word set as text; a saved page in a frame with a sandbox and its scripts taken out;
@@ -612,7 +619,8 @@ and talk script with these same parts.
   figures count to their values, a switch's knob travels, the open job's bookmark drops, a menu opens. Nothing moves at rest, and nothing loops but a lamp at work, whose pulse goes on through a redraw. The
   page draws itself again on every poll, so each motion is played with the Web Animations API after a draw, and only
   when what it shows is new. Motion is on by default; the menu's Motion turns it off, or **Auto** follows the system's
-  request for less.
+  request for less. It is the person's setting, as the theme and the language are: kept by the server, followed by every
+  browser of the panel once picked.
 - Everything works with the keyboard: Tab order follows the page, arrows move between the inspector's tabs, Enter or
   Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+6 open the views, Ctrl+K (Cmd+K) opens the
   command bar, Ctrl+Z undoes.

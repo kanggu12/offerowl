@@ -126,14 +126,15 @@ class EmptyPages(unittest.TestCase):
             if doc == "cover":
                 self.assertEqual("A cover letter is written for one job", got["title"])
                 self.assertEqual(["Add a job"], got["bodyKeys"])  # the key that does it
-                self.assertEqual([], got["keys"])  # no key of the head for a letter that does not exist
             else:
                 self.assertEqual("Your resume starts with your files" if doc == "resume" else "Your portfolio deck starts with your files", got["title"])
                 self.assertEqual(["Add material"], got["bodyKeys"])
-                self.assertEqual(["Make PDFs"], got["keys"])  # no blind edition, parts, depth, export or lock key
-                self.assertTrue(got["make"])  # it waits: nothing to typeset
-                self.assertEqual("No facts kept yet", got["why"])  # with its reason beside it
-                self.assertTrue(got["aligned"])  # on the key's line
+            # the head's keys are the edition's, the same on every tab (a tab with none kept an empty row): no blind edition,
+            # parts, depth, export or lock key while nothing can be made, and Make PDFs waits with its reason beside it
+            self.assertEqual(["Make PDFs"], got["keys"], doc)
+            self.assertTrue(got["make"], doc)  # it waits: nothing to typeset
+            self.assertEqual("No facts kept yet", got["why"], doc)  # with its reason beside it
+            self.assertTrue(got["aligned"], doc)  # on the key's line
         self.assertEqual(1, len(set(heads)), heads)  # the head keeps one height on every tab: the tabs never move under the pointer
 
     def test_2_insights_with_nothing_to_count_is_one_state(self):

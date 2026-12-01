@@ -334,7 +334,7 @@ function viewJobs(host) {                                                       
     onscroll: () => { UI.jobListTop = list.scrollTop; } },                          // where it is scrolled, kept through a redraw
     rows.map((j, i) => [j.stage === "result" && (i === 0 || rows[i - 1].stage !== "result") ? h("div", { class: "jl-sep", role: "presentation" }, h("span", { text: t("Ended") }), h("span", { class: "chip count", text: String(jobs.filter((x) => x.stage === "result").length) })) : null,
       h("button", { class: "jobrow", "data-stage": j.stage, "data-key": "jl-" + j.id, tabindex: j.id === stop ? "0" : "-1", "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },   // one Tab stop; its key brings the keyboard back to it after a redraw
-      mono(j.company || j.role || j.id, "", j.stage), h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+      mono(j.company || "", "", j.stage), h("span", { class: "co" + (noCompany(j) ? " missing" : ""), text: companyOf(j) }), j.role ? h("span", { class: "ro", text: j.role }) : null,   // no company: said so, the role under it
       h("span", { class: "fitcount" }, stagePill(j), j.fit && j.fit.score ? h("span", { class: "fitnum", text: t("Fit {n}", { n: j.fit.score }) }) : null))]));
   fill(host,
     alone ? null : h("div", { class: "viewhead" }, h("h1", { text: t("Applications") }),   // a phone's one application starts at its own head (its back key)
@@ -539,17 +539,17 @@ function jobDetail(j, phone) {                                                  
       onclick: () => { UI.jobTab = k; render(); } }, icon(JOB_TAB_ICON[k] || "file"),
       k === "questions" ? [h("span", { class: "w-l", text: t(w) }), h("span", { class: "w-s", text: t("Questions") })] : t(w),   // a phone shows the short name: five tabs on one row
       n ? h("span", { class: "chip count", text: String(n) }) : null)));
-  return h("section", { class: "jobdetail paper", "aria-label": t("Fit to {job}", { job: j.company || j.id }) },
+  return h("section", { class: "jobdetail paper", "aria-label": t("Fit to {job}", { job: jobName(j) }) },
     phone ? h("div", { class: "jd-back" }, h("button", { class: "btn sm quiet", type: "button", onclick: () => { UI.jobPhone = false; UI.ivWide = false; localStore("offerowl-ivwide", ""); render(); } }, icon("back"), t("All applications"))) : null,   // back to the list: a phone's, or the wide view's
     h("header", { class: "jd-head" },
-      mono(j.company || j.role || j.id, "lg", j.stage),                             // the company's mark, in its stage's colour
+      mono(j.company || "", "lg", j.stage),                                          // the company's mark, in its stage's colour ("?" with none)
       h("div", { class: "jd-title" },
-        h("div", { class: "jd-name" }, h("h2", { text: j.company || j.role || j.id }),   // the name, and on its line where it stands and how it fits: never pushed off by a long role
+        h("div", { class: "jd-name" }, h("h2", {}, noCompany(j) ? h("button", { class: "linkish missing", type: "button", "data-key": "jd-company", onclick: () => fillCompany(j.id), text: companyOf(j) }) : companyOf(j)),   // the name, and on its line where it stands and how it fits: never pushed off by a long role; a missing one opens its field
           h("button", { class: "pillkey", type: "button", onclick: () => { UI.jobTab = "progress"; render(); }, title: t("Progress") }, stagePill(j)),   // where it stands, opening its progress
           f && !(f.lines || []).length ? null                                        // no line of the posting could be rated: no score to show (the Fit tab says why)
             : h("div", { class: "jd-score", role: "img", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, h("span", { class: "hint", text: t("Fit") }),
               h("b", { text: String(f ? f.score : "…") }), h("small", { text: "/ 100" }))),
-        j.company && j.role ? h("span", { class: "ro", text: j.role }) : null),
+        j.role ? h("span", { class: "ro", text: j.role }) : null),
       h("span", { class: "grow" }),
       h("div", { class: "jd-acts" },
         // with no job held among the facts the run is refused (it was sent, refused 400 and said in a toast): the key waits,
@@ -910,7 +910,9 @@ async function addMaterials(jid, files) {                                       
   const refused = (f, why) => said.push(why === "kind" ? t("{name} was not added: this kind of file is not kept.", { name: f.name })
     : why === "empty" ? t("{name} could not be added: the file is empty.", { name: f.name })
       : why === "large" ? t("{name} could not be added: it is larger than 50 MB.", { name: f.name })
-        : why === "twin" ? t("{name}: the same file is in the list already.", { name: f.name }) : t("{name} could not be added.", { name: f.name }));
+        : why === "twin" ? t("{name}: the same file is in the list already.", { name: f.name })
+          : why === "bytes" ? t("{name} was not added: it could not be read as a {kind} file.", { name: f.name, kind: (f.name.split(".").pop() || "").toUpperCase() })   // a corrupt or misnamed file of a kind that is kept
+            : t("{name} could not be added.", { name: f.name }));
   const take = [];                                                                  // what the server keeps
   for (const f of files) {                                                          // checked here first, so nothing is sent for nothing
     if (!MAT_KINDS.test(f.name)) refused(f, "kind"); else if (!f.size) refused(f, "empty"); else if (f.size > MAT_MAX) refused(f, "large"); else take.push(f);
@@ -922,7 +924,7 @@ async function addMaterials(jid, files) {                                       
     try {
       const r = await postFile(`/api/v1/jobs/materials?job=${enc(jid)}`, f);        // the raw file and its own name, asked again while the server is busy
       const j = await r.json().catch(() => ({}));                                   // a refused upload may not answer with JSON
-      if (r.ok) added++; else refused(f, j.error === "material_kind" ? "kind" : j.error === "empty" ? "empty" : j.error === "material_duplicate" ? "twin" : r.status === 413 ? "large" : "");
+      if (r.ok) added++; else refused(f, j.error === "material_kind" ? "kind" : j.error === "not_that_kind" ? "bytes" : j.error === "empty" ? "empty" : j.error === "material_duplicate" ? "twin" : r.status === 413 ? "large" : "");
     } catch (_) { refused(f, ""); }                                                 // the server stopped: the band says so
     UI.matSending.done++;                                                           // one more
     render();
@@ -1099,13 +1101,13 @@ function trackBoard(jobs) {                                                     
   return fill(board, (S.stages || []).map((st) => {
     const col = h("section", { class: "col glass", "aria-label": t(STAGE[st]), "data-stage": st },
       h("div", { class: "card-h" }, h("h3", { text: t(STAGE[st]) }), h("span", { class: "chip count", text: String(jobs.filter((j) => j.stage === st).length) })),
-      jobs.filter((j) => j.stage === st).map((j) => h("article", { class: "tcard paper", draggable: "true", "data-job": j.id, "data-stage": st, "aria-label": j.company || j.role || j.id,
+      jobs.filter((j) => j.stage === st).map((j) => h("article", { class: "tcard paper", draggable: "true", "data-job": j.id, "data-stage": st, "aria-label": jobName(j),
         ondragstart: (e) => { e.dataTransfer.setData("text/plain", j.id); e.dataTransfer.effectAllowed = "move"; UI.dragging = j.id;   // held: the page stops redrawing until it lands
           requestAnimationFrame(() => e.target.classList && e.target.classList.add("lifted")); },
         ondragend: (e) => { if (e.target.classList) e.target.classList.remove("lifted"); UI.dragging = null; document.querySelectorAll(".col.over").forEach((c) => c.classList.remove("over")); render(); } },
-        h("div", { class: "tc-top" }, mono(j.company || j.role || j.id, "sm", j.stage), h("button", { class: "co tco", type: "button", onclick: () => openApplication(j.id), text: j.company || j.role || j.id }),   // its mark; the name opens the application
+        h("div", { class: "tc-top" }, mono(j.company || "", "sm", j.stage), h("button", { class: "co tco" + (noCompany(j) ? " missing" : ""), type: "button", onclick: () => openApplication(j.id), text: companyOf(j) }),   // its mark; the name opens the application
           st === "result" && j.result ? stagePill(j) : null),   // how it ended, on the name's line: a long role never pushes it down
-        j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+        j.role ? h("span", { class: "ro", text: j.role }) : null,
         UI.nextEdit === j.id ? h("input", { class: "tnext", "data-key": `b-${j.id}-next`, "data-job-next": j.id, "data-was": j.next || "", value: j.next || "", placeholder: t("Add a next step"), "aria-label": t("Next step"), draggable: "false",   // a box only while it is typed in; data-was: the words it started from
           oninput: debounce((e) => { j.next = e.target.value; saveNext(e.target, j.id); }, 700),
           onblur: () => setTimeout(() => {                                         // a redraw (its own save coming back, a poll) takes the box away and draws it again with the keyboard in it (drawPane): the typing goes on
@@ -1211,7 +1213,7 @@ function daysTable(jobs) {
     h("div", { class: "dt-row dt-head", role: "row" }, h("span", { role: "columnheader", text: t("Application") }),
       S.stages.map((st) => h("span", { role: "columnheader", text: t(STAGE[st]) }))),
     jobs.slice(page * DT_PAGE, (page + 1) * DT_PAGE).map((j) => h("div", { class: "dt-row", role: "row", "data-stage": j.stage },
-      h("span", { class: "dt-name", role: "cell" }, mono(j.company || j.role || j.id, "sm", j.stage),
+      h("span", { class: "dt-name", role: "cell" }, mono(j.company || "", "sm", j.stage),
         h("button", { class: "linkish", type: "button", onclick: () => openApplication(j.id, "progress"), text: jobName(j) })),
       S.stages.map((st) => {
         if (!reached(j).includes(st)) return h("span", { class: "dt-none", role: "cell", text: "–" });   // a stage it has not reached

@@ -35,7 +35,7 @@ GENERAL = "-general"  # the folder of the edition with no job; a company name ne
 START = {"backend": os.environ.get("OFFEROWL_LLM", "").strip(), "llm_url": os.environ.get("OFFEROWL_LLM_URL", "").strip(),
          "llm_model": os.environ.get("OFFEROWL_LLM_MODEL", "").strip()}
 SETTING_KEYS = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "export_extras", "export_pptx",
-                "desk_portfolio", "photo", "corners", "deck_max_mb")  # what POST /api/v1/settings changes: a request names one at least
+                "desk_portfolio", "photo", "corners", "deck_max_mb", "motion")  # what POST /api/v1/settings changes: a request names one at least
 
 
 def data_dir() -> Path:
@@ -133,7 +133,7 @@ class Api:
         s = self.saved_settings()  # saved choices
         # each setting's type: a value of the wrong type is refused with the setting's name; a string the page no longer
         # offers (a stale page's form) is left as before, ignored, so the rest of that request still applies
-        text = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model")  # strings
+        text = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "motion")  # strings
         flags = ("export_extras", "export_pptx", "desk_portfolio", "photo")  # booleans
         for k in text:
             if k in req and not isinstance(req[k], str):
@@ -149,6 +149,8 @@ class Api:
             s["lang"] = req["lang"]  # kept for the next start
         if req.get("theme") in ("auto", "light", "dark"):  # only a theme the page draws
             s["theme"] = req["theme"]  # kept for the next start
+        if req.get("motion") in ("auto", "on", "off"):  # the page's motion, the person's as the theme is (every browser follows it)
+            s["motion"] = req["motion"]
         choice = req.get("backend") if req.get("backend") in BACKENDS else None  # only a backend the menu offers
         if choice == "none" and self.settings()["backend"] != "none":  # "No agent" picked from the list: remembered as the switch does,
             s["backend_on"] = self.settings()["backend"]  # so "on" brings back the agent just used, not "auto"

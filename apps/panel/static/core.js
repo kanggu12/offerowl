@@ -268,6 +268,13 @@ function noteEnded(before, now) {
   const shown = before && before.job ? (before.jobs || []).find((j) => j.id === before.job) : null;   // the application in view before this poll
   if (shown && !(now.jobs || []).some((j) => j.id === shown.id) && ["jobs", "documents"].includes(UI.view))   // gone since, and not by this window (a write here draws its own state first)
     toast(t("{name} was removed in another window. It may be in the Trash.", { name: [shown.company, shown.role].filter(Boolean).join(", ") || shown.id }), null, "info");
+  for (const k of Object.keys((now && now.tasks) || {})) {                          // PDFs that could not be made: said in a note as well as in the band, and a switch that went back says why
+    if (!k.startsWith("build:") || !ended(k) || is(k).state !== "error" || !is(k).error) continue;
+    const e = is(k).error, words = errorInfo(e.code, { detail: e.detail }).msg;     // the band's own words
+    const asked = !!(UI.blindAsk && String(UI.blindAsk.key || "").startsWith(k.slice(6) + "|"));   // the blind edition's switch was pressed for it: it shows the PDFs as they were again
+    toast(asked ? t("The blind edition's switch went back: {why}", { why: words }) : words, null, "bad");
+    if (asked) UI.blindAsk = null;                                                  // said once
+  }
   if (ended("autopilot") && UI.view !== "make") {                                   // the run's result is on Make
     const ok = is("autopilot").state === "done";
     toast(ok ? t("The documents are made.") : t("Making the documents stopped."), { words: t("Open"), run: () => go("make") }, ok ? "done" : "bad");
@@ -384,13 +391,25 @@ function errorInfo(code, ctx = {}) {                                            
     locked: { msg: t("This sentence is locked. Unlock it to change it."), fix: null },
     regen_rejected: { msg: t("The agent's new words said something the evidence does not, so they were not used."), fix: t("Try again"), go: ctx.retry },
     no_evidence: { msg: t("There is no evidence to write from."), fix: null },
-    build_failed: { msg: t("The documents could not be made.") + (ctx.detail ? " " + ctx.detail : ""), fix: t("Try again"), go: ctx.retry },
+    build_failed: { msg: t("The documents could not be made.") + (buildCause(ctx.detail) ? " " + buildCause(ctx.detail) : ""), hover: ctx.detail || null, fix: t("Try again"), go: ctx.retry },   // a known cause in words; the engine's own on hover
     blind_table: { msg: t("Your table for the blind edition cannot be read. Pick it again in the inspector's Style tab."), fix: t("Open the Style tab"),   // a table changed by hand since it was kept
       go: () => { UI.tab = "style"; UI.drawer = true; render(); } },
     setup_failed: { msg: t("The typesetting tools could not be installed."), fix: t("Try again"), go: () => act("/api/v1/engine/setup", {}) },
     unexpected: { msg: t("Something went wrong on this PC's side. It is written in the log."), fix: t("Try again"), go: ctx.retry },
   };
   return E[code] || E.unexpected;                                                   // an unknown code is a general error
+}
+// A failed build's reason in the person's words, for the causes a PC is known to give; the engine's own line stays on the
+// band's hover (the band read "서류를 만들지 못했습니다. Cannot find module 'docx'", English after the Korean sentence)
+const BUILD_CAUSES = [[/Cannot find module|MODULE_NOT_FOUND/i, "A part of the typesetting tools is missing on this PC."],
+  [/Failed to launch|browser process|Target closed|Protocol error|Navigation failed/i, "The browser that typesets the PDFs stopped."],
+  [/timed? ?out|Timeout|ETIMEDOUT/i, "Typesetting took too long and was stopped."],
+  [/heap out of memory|ENOMEM|Allocation failed/i, "This PC ran out of memory while typesetting."],
+  [/ENOSPC|no space left/i, "There is not enough free space on this PC's disk."],
+  [/EACCES|EPERM|permission denied|access is denied/i, "This PC did not let a file of the documents be written."]];
+function buildCause(detail) {                                                       // the cause in words, or "" for one not known
+  const hit = BUILD_CAUSES.find(([re]) => re.test(String(detail || "")));
+  return hit ? t(hit[1]) : "";
 }
 function refusedWords(why) {                                                        // why a Word or PowerPoint file stayed home while its PDF went, in words
   const [code, a, b] = String(why || "").split(":");                                // word_pages:7:6, ppt_slides:12:13, or a code alone
@@ -736,7 +755,7 @@ function causeHolds(code) {
 }
 function band(code, ctx) {                                                          // an error band with its one fix
   const e = errorInfo(code, ctx);                                                   // the words
-  return h("div", { class: "band", role: "alert" }, h("p", { text: e.msg }), e.sent ? sendNote(e.sent) : null,
+  return h("div", { class: "band", role: "alert" }, h("p", { text: e.msg, title: e.hover || null }), e.sent ? sendNote(e.sent) : null,   // the engine's own words on hover, when it gave some
     e.fix ? (e.href ? h("a", { class: "btn small", href: e.href, target: "_blank", rel: "noopener", text: e.fix })
       : h("button", { class: "btn small" + (e.sent ? " agent" : ""), onclick: () => e.go && e.go(), text: e.fix })) : null);   // a fix that sends to the agent is orange
 }
@@ -823,10 +842,20 @@ function isoTime(text) {                                                        
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 const shortDay = (day) => String(day || "").slice(5, 10);                           // 2026-11-09 as 11-09: a month and a day on a card or an axis
+// An application whose posting named no company says so where its company shows, its role on a line of its own as any
+// other's (the role stood as the name, and nothing said what was missing); the Progress tab's company field is where it is written
+const noCompany = (j) => !String((j && j.company) || "").trim();
+const companyOf = (j) => (noCompany(j) ? t("No company name") : String(j.company).trim());
+function fillCompany(jid) {                                                         // the missing name pressed: the field that takes it, in sight and in hand
+  openApplication(jid, "progress"); UI.view = "jobs";                               // its Progress tab
+  render();
+  requestAnimationFrame(() => { const f = document.querySelector(`[data-key="p-${CSS.escape(jid)}-company"]`); if (f) { f.scrollIntoView({ block: "center" }); f.focus({ preventScroll: true }); } });
+}
 // a job in one line of words: its company, and when another job has the same company (two roles at one firm), its role
 // too, so a timeline, a "next" line or a chart's row says which of the two it is
 function jobName(j) {
   if (!j) return "";                                                                 // nothing to name
+  if (noCompany(j)) return [companyOf(j), j.role].filter(Boolean).join(" · ");     // said as missing, with the role that tells it apart
   const name = j.company || j.role || j.id;                                         // as cards name it
   return j.company && j.role && (S.jobs || []).some((o) => o.id !== j.id && o.company === j.company) ? `${j.company} · ${j.role}` : name;
 }

@@ -338,7 +338,7 @@ function activeStrip() {                                                        
   return h("section", { class: "active", "aria-label": t("Applications in progress") },
     h("div", { class: "active-h" }, h("h2", {}, t("Applications in progress"), h("span", { class: "chip count", text: String(list.length) })), h("button", { class: "btn ghost sm", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); } }, icon("columns"), t("See the board"))),
     h("div", { class: "active-row" + (list.length > 1 ? " many" : "") }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // square notes, as many as fit a row (skin.css); on a phone one row that slides
-      h("div", { class: "ac-name" }, mono(noteName(j), "", j.stage), h("div", {}, h("b", { class: "ac-co", text: noteName(j) }), j.company ? h("span", { class: "ac-role", text: j.role || "" }) : null)),   // no company: the role is the name, said once
+      h("div", { class: "ac-name" }, mono(j.company || "", "", j.stage), h("div", {}, h("b", { class: "ac-co" + (noCompany(j) ? " missing" : ""), text: companyOf(j) }), j.role ? h("span", { class: "ac-role", text: j.role }) : null)),   // no company: said so, the role under it as on every note
       j.next ? h("p", { class: "ac-next" + (nextPast(j.next) ? " past" : ""), title: unlinked(j.next) },   // its next step, its links live; the whole of it on hover (two lines show)
         nextPast(j.next) ? h("span", { class: "past-tag", text: t("Past") }) : null, linked(j.next)) : null,   // a day it names is behind us: said, so a stale step gets rewritten
       stageTrack(j),                                                                   // where it stands, across the card's foot: every card's at one height
@@ -347,7 +347,6 @@ function activeStrip() {                                                        
         h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "interview") }, icon("chat"), t("Interview")),
         fitRated(j) ? h("span", { class: "ac-fit", title: t("Fit {n}", { n: j.fit.score }) }, h("b", { text: String(j.fit.score) }), h("small", { text: t("Fit") })) : null)))));   // its fit, across from its keys (a real 0 too)
 }
-const noteName = (j) => j.company || j.role || t("Untitled posting");              // a note's name: its company, else its role; never the id made from the posting's first words
 const TRACK = ["preparing", "submitted", "interview", "result"];                    // an application's way, in order
 function stageTrack(j) {                                                            // the stage as four steps across a card: the ones passed, the one it is at, the rest
   const at = Math.max(0, TRACK.indexOf(j.stage));                                   // where it is
@@ -357,7 +356,7 @@ function stageTrack(j) {                                                        
     h("span", { class: "ac-stage", "aria-hidden": "true" }, t(STAGE[j.stage] || "Preparing"), day ? h("small", { text: day }) : null));
 }
 function editionsMade() {                                                           // every edition with PDFs: the jobs, the named editions and the general one
-  const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [j.company, j.role].filter(Boolean).join(", ") || noteName(j), builds: j.builds })),   // a job with no name: as its note says it, never its id
+  const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [companyOf(j), j.role].filter(Boolean).join(", "), builds: j.builds })),   // a job with no company: said so, never its id
     ...(S.editions || []).map((e) => ({ id: e.id, name: e.name, builds: e.builds })),
     ...(S.general ? [{ id: GENERAL, name: t("General edition"), builds: S.general.builds }] : [])];
   return all.flatMap((e) => Object.entries(e.builds || {}).map(([lang, b]) => ({ ...e, lang, at: b.at || "",   // one row per language made

@@ -16,7 +16,7 @@ function drawBar(el) {                                                          
         h("option", { value: GENERAL, selected: (!job() && !named()) || null, text: t("General edition") }),
         eds.map((e) => h("option", { value: e.id, selected: e.id === S.job || null, text: e.name }))),   // each named one, by its name
       jobs.length ? h("optgroup", { label: t("Applications") },                     // then each application
-        jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, "data-short": j.company && j.role ? j.company : null, text: [j.company, j.role].filter(Boolean).join(", ") || j.id }))) : null)) : null;   // closed, the bar shows the company: the role is in the list and in the page's own heading
+        jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, "data-short": j.company && j.role ? j.company : null, text: [companyOf(j), j.role].filter(Boolean).join(", ") }))) : null)) : null;   // closed, the bar shows the company: the role is in the list and in the page's own heading
   const trashLast = trashUndoNow();                                                  // a removal to the Trash after the last undo step: the key puts it back
   const undoText = trashLast ? trashLast.what : S.undo ? undoLabel(S.undo) : "";     // what undo takes back
   const views = h("nav", { class: "views", "aria-label": t("Navigation") }, VIEWS.map(([k, w]) => {  // the views, as keys of one choice
@@ -88,23 +88,29 @@ function viewCount(k) {                                                         
   if (k === "jobs" && due) return [due, t("{n} due", { n: due }), "pc"];
   return null;                                                                      // nothing to count
 }
-// The theme and the language are the person's settings, kept by the server (settings.theme, settings.lang) as every other
-// setting is: a pick in the menu, the setup guide or the inspector is sent there, and every browser and tab follows it.
-// This browser keeps a copy only to paint the next page in it before the state comes (theme.js, i18n.js). Until a choice is
-// made somewhere, the server holds none and each browser keeps its own
+// The theme, the language and the motion are the person's settings, kept by the server (settings.theme, settings.lang,
+// settings.motion) as every other setting is: a pick in the menu, the setup guide or the inspector is sent there, and every
+// browser and tab follows it. This browser keeps a copy only to paint the next page in it before the state comes (theme.js,
+// i18n.js). Until a choice is made somewhere, the server holds none and each browser keeps its own
 function keepTheme(c) {                                                             // the theme on this page, and its copy for the next first paint
   try { if (c === "auto") localStorage.removeItem("offerowl-theme"); else localStorage.setItem("offerowl-theme", c); } catch (_) { /* blocked: this page only */ }
   applyTheme(c);
 }
 function pickTheme(c) { keepTheme(c); act("/api/v1/settings", { theme: c }); redrawAll(); }   // the theme, as the menu, the setup guide and the inspector pick it
 function pickLanguage(k) { setLang(k); act("/api/v1/settings", { lang: k }); redrawAll(); }   // the language: the choice itself, so Auto stays Auto in the other browsers
+function keepMotion(m) {                                                            // the motion on this page, and its copy for the next first paint
+  try { localStorage.setItem("offerowl-motion", m); } catch (_) { /* blocked: this page only */ }
+  applyMotion(m);
+}
+function pickMotion(m) { keepMotion(m); act("/api/v1/settings", { motion: m }); redrawAll(); }   // the motion: the person's, as the theme (it was this browser's alone)
 let lookHeld = null;                                                                // the theme and language the server held at the last state drawn ("" where none)
 function followLook() {                                                             // a choice made in another browser or tab is taken here
-  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}`;            // as the server holds them now
+  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}|${s.motion || ""}`;   // as the server holds them now
   if (held === lookHeld) return;                                                    // nothing new there: an answer older than this page's own pick, still on its way, never undoes it
   lookHeld = held;
   if (["auto", "light", "dark"].includes(s.theme) && s.theme !== (document.documentElement.dataset.themeChoice || "auto")) keepTheme(s.theme);   // the panes redraw: their keys hold the look
   if (["auto", "ko", "en"].includes(s.lang) && !LANG_ASKED && s.lang !== langPicked()) setLang(s.lang);   // an address's ?lang= wins for its page (i18n.js)
+  if (["auto", "on", "off"].includes(s.motion) && s.motion !== (document.documentElement.dataset.motionChoice || "on")) keepMotion(s.motion);   // the motion, as the theme
 }
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files
   const s = S.settings || {}, found = (S.agent && S.agent.found) || [];             // the settings and the CLIs this PC has
@@ -112,7 +118,6 @@ function drawMenu() {                                                           
   const themeNow = document.documentElement.dataset.themeChoice || "auto";          // the theme's choice
   const langNow = langPicked();                                                     // the language's choice
   const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
-  const pickMotion = (m) => { try { localStorage.setItem("offerowl-motion", m); } catch (_) { /* blocked */ } applyMotion(m); redrawAll(); };
   return h("div", { class: "menu", id: "menu", role: "dialog", "aria-modal": "true", "aria-label": t("Settings") },
     h("div", { class: "menu-head" }, h("h2", { text: t("Settings") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.menu = false; render(); } }, icon("close"))),   // its name, and a key that closes it (Esc and a click outside close it too)
     h("button", { class: "item", type: "button", onclick: () => openSetup(0) }, icon("list"), t("Setup guide")),   // the four steps again (setup.js); a list of steps, not a tick a menu reads as "chosen"
@@ -254,7 +259,7 @@ function paneKey(name) {                                                        
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel),
     UI.doc, UI.mode, sentAway(), S.agent && S.agent.state]);                       // the cover tab showed the resume's evidence until another change came
   const framed = kitFramed();                                                       // a kit's page is in its frame
-  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.view === "documents" ? "" : UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.settings && S.settings.corners, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.editDays, UI.tlPage, UI.dtPage, todayMarks(), UI.nextEdit, UI.jobTab, UI.ivPart, UI.ivWide, UI.roundEdit, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen, UI.mapAll,
+  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, !!UI.docOpts, UI.view === "documents" ? "" : UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.settings && S.settings.corners, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.editDays, UI.tlPage, UI.dtPage, todayMarks(), UI.nextEdit, UI.jobTab, UI.ivPart, UI.ivWide, UI.roundEdit, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen, UI.mapAll,
     UI.matOpen, UI.matSending, UI.libGroup, UI.libOwner, UI.libQuery, UI.libPage, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),
     (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.next]),                     // a card moved on the board, or its next step changed: drawn at once   // a job's materials: one added or taken off, one opened, an upload going
     // the form's questions: removed, a new limit, an answer edited or checked again. These writes keep no undo step, so the
@@ -363,6 +368,7 @@ document.addEventListener("keydown", (e) => {                                   
       const k = document.querySelector('[data-key="jobs-add"]'); if (k) k.focus({ preventScroll: true }); return; }
     if (UI.editing) { UI.editing = false; render(); const s = UI.sel && document.querySelector(`[data-sid="${CSS.escape(UI.sel)}"]`); if (s) s.focus({ preventScroll: true }); return; }   // the sentence
     if (UI.drawer) { UI.drawer = false; render(); const k = document.querySelector(".insp-toggle"); if (k) k.focus({ preventScroll: true }); return; }   // the drawer's key
+    if (UI.docOpts && document.getElementById("docopts")) { UI.docOpts = false; render(); const k = document.querySelector("[data-key=doc-options]"); if (k) k.focus({ preventScroll: true }); return; }   // a phone's Options panel, into its key
     if (UI.view === "profile" && !field && UI.editDetails) { closeDetails(); return; }   // the details' fields, Esc pressed on the page rather than in them: closed as from inside, the words kept
     if (UI.view === "profile" && !field && UI.factAdd) { closeFactForm(); return; }   // the add form the same way: its words wait in its boxes (a fact's edit closes from inside only: there Esc is Cancel)
     if (UI.sel) { UI.sel = null; render(); return; }                                // the selection
