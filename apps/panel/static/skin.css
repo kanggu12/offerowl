@@ -2865,3 +2865,33 @@ svg[data-i] { overflow: visible; }                                              
 /* ---- 0.16.3: the setup guide and the agent's card ---- */
 /* the agent's card with "Find it automatically" and no agent on this PC: each agent's own install page, side by side and of one weight */
 .agentcard .ag-get { display: flex; flex-wrap: wrap; gap: var(--gap-s); margin-top: 8px; }   /* under the state, as the chosen agent's line sits; a narrow card wraps them, never cuts them */
+/* ---- 0.16.3: empty pages and the example ---- */
+/* why Make PDFs waits, beside it on its line: a state in the hint's grey, set on the key's middle, never a hover a phone cannot show */
+.viewhead .docacts > .docwhy { align-self: center; margin: 0; white-space: nowrap; }
+/* the keys' row keeps a key's height on a tab whose document is not there yet (a tab with no document has no keys): the head stays one height on every tab, the tabs never move under the pointer */
+.dochead .viewhead > .docacts { min-height: var(--ctl-h); }
+/* a note in the band under the bar takes a tap, which closes it (core.js toast): it lay over a phone's page title with every tap going through it */
+#toast.barfoot.show { pointer-events: auto; cursor: default; }
+/* Insights' numbers: only the parts with data stand in the row, which takes as many columns as it has numbers: the facts and the career (two) before the first application, the applications' four before the first fact */
+.ins-kpis[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1181px) { .ins-kpis[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1180px) { .ins-kpis[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Make's three steps are numbered in one quiet ink: blue, rust and green said nothing the order does not */
+.flow > .flow-col:nth-child(n) { --col: var(--ink-3); }
+/* the example's line (make.js exampleLine): a state in the hint's words with its key beside it, on one line where it fits; centred in the drop zone, at a card's foot from the left */
+.exline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 13px; color: var(--ink-2); }
+.drop .exline { justify-content: center; }
+.card > .exline { margin-top: var(--gap-m); }
+/* small text read at 11 px at the least: the version on a phone's bar (it was 10 px) and the figures' axis labels (10.5 px) */
+@media (max-width: 860px) { .brand-ver, :root[data-theme] .brand-ver { font-size: 11px; } }
+.ins-svg .ax { font-size: 11px; }
+/* a Korean label's space is seen: Pretendard's 3 px space between two syllable blocks read as none ("내가고침") */
+html:lang(ko) .kv dt { word-spacing: .2em; }
+/* the notes' room above the page (docs.js polishBand): one line of one height while the PDFs are made, once made and with its list closed (a key's height, its words on the key's middle), so the page never moves when the notes come; open, the list goes under the line */
+.band.docnotes { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--gap-m); row-gap: var(--gap-s); min-height: calc(var(--ctl-h-sm) + 2 * var(--pad-s) + 2px); }   /* a small key, the band's padding and its rim */
+.band.docnotes > p { flex: 1 1 auto; margin: 0; }
+.band.docnotes > .checklist { flex: 1 1 100%; margin: 0; }
+/* a first action that cannot run waits with its reason beside it: the application's main key, as Make PDFs in Documents */
+.jd-acts > .docwhy { align-self: center; margin: 0; }
+/* Make's path box with what a refused path is told under it: the field's one line kept (a field's box is otherwise 88 px) */
+.field.mk-pathfield { gap: var(--gap-xs); } .field.mk-pathfield textarea { min-height: 0; }

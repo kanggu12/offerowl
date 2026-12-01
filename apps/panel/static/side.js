@@ -29,6 +29,11 @@ function tabKeys(e) {                                                           
 
 const srcName = (f) => (f === "profile.json" ? t("Your profile file") : f);       // a profile file brought in reads as the profile, not as a name of Offerowl's own
 function inspEvidence() {                                                           // the selected sentence and where it came from
+  // a document with no sentence yet: its state in one line under the pane's heading. The page beside says what is
+  // missing and holds the key; the pane said the page's words again ("A cover letter is written for one job"), or counted zeros
+  const none = () => [h("div", { class: "ins-sec" }, h("h3", { text: t("Evidence of this document") }), h("p", { class: "hint", "data-key": "insp-none", text: t("No sentences yet") }))];
+  const bare = (x) => !!(x && !x.error && !(x.blocks || []).length && !((x.counts || {}).sentences));   // a resume model with nothing kept to print
+  if (UI.doc === "deck" && bare(resumeModel())) return none();                     // the deck prints the resume's sentences: none yet either
   if (UI.doc === "deck") return [h("div", { class: "ins-sec" }, h("h3", { text: t("The deck's sentences are the resume's") }),   // its slides are a picture: nothing on them to click
     h("p", { class: "hint", text: t("Each one's evidence is on the Resume tab.") }),
     h("div", {}, h("button", { class: "btn small", onclick: () => { UI.doc = "resume"; UI.sel = null; render(); }, text: t("Open the resume") })))];
@@ -38,11 +43,11 @@ function inspEvidence() {                                                       
       ? t("No cover letter went out with this application.") : t("The files you sent are kept as they went. They hold no sentence of Offerowl's to trace.") }))];
   const coverDoc = UI.doc === "cover";                                              // the cover letter has sentences and evidence of its own
   const m = coverDoc ? coverModel() : resumeModel();                                // the document in view (the deck prints the resume's sentences)
-  if (coverDoc && !jobId()) return [h("div", { class: "ins-sec" }, h("h3", { text: t("A cover letter is written for one job") }))];   // the general edition has none
+  if (coverDoc && !jobId()) return none();                                         // the general edition has no letter
   if (ownFileIn(edition(), UI.doc)) return [h("div", { class: "ins-sec" }, h("h3", { text: t("Your own file") }),   // a document the person made: no sentence of Offerowl's to trace (a letter brought in has no written state: asked first)
     h("p", { class: "hint", text: t("This document is the file you brought in, shown and exported as it is. Evidence is shown for the editions Offerowl writes.") }))];
-  if (coverDoc && m && m.state === "none") return [h("div", { class: "ins-sec" }, h("h3", { text: t("Evidence") }),   // nothing to count yet (the page beside says there is no letter)
-    h("p", { class: "hint", text: t("Its sentences and the evidence of each show here once it is written.") }))];
+  if (coverDoc && m && m.state !== "drafted" && !m.error) return none();           // no letter written yet: nothing to count
+  if (!coverDoc && bare(m)) return none();                                         // nothing kept: no zeros counted under a heading
   const counts = (m && m.counts) || {};                                             // its totals
   const rec = UI.sel ? sentenceOf(UI.sel) : null;                                   // the selected sentence
   const src = m && !coverDoc ? sourcesOf(m) : [];                                   // the document's sources (the resume's files; a letter cites facts sentence by sentence)

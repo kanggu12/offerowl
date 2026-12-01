@@ -229,7 +229,7 @@ GET_PATHS = ["/api/v1/health", "/health", "/api/v1/state", "/api/v1/history", "/
              "/api/v1/jobs/gamma/interview/view", "/api/v1/jobs/gamma/interview/deck", "/api/v1/jobs/gamma/talk", "/api/v1/jobs/gamma/talk/script",
              "/api/v1/jobs/gamma/talk/slides/1.png", "/api/v1/agent", "/api/v1/ask", "/api/v1/jobs/gamma/posting", "/api/v1/jobs/gamma/sent/resume.pdf",
              "/api/v1/jobs/gamma/kit/notes.md", "/api/v1/jobs/gamma/kit/out/plan.md", "/api/v1/materials/m1", "/api/v1/library",
-             "/api/v1/removed", "/api/v1/workspace/backup", "/api/v1/insights",
+             "/api/v1/removed", "/api/v1/workspace/backup", "/api/v1/insights", "/api/v1/paths", "/api/v1/posting",
              "/api/v1/jobs/materials", "/api/v1/jobs/gamma/talk/slides"]  # the last two: a job named "materials", and a talk path no route has
 NO_GET = {"/api/v1/jobs/gamma/talk/slides"}  # matched by none: answered 404
 

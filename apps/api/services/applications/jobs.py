@@ -92,6 +92,21 @@ def _role_line(posting: str) -> str:
     return ""
 
 
+def read_link(url: str) -> dict:
+    """A posting's page read as text before a job is added from it (GET /api/v1/posting): {"text", "title", "url"}, or
+    {"why": code} when it cannot be read (bad_link, unreachable, too_large, not_text, empty; "posting" when its text is too
+    short to be one). The panel reads a link this way first, so a link that does not open is said under the posting's box
+    instead of a refused request; POST /api/v1/jobs then takes the text with its link, and fetches nothing again."""
+    from . import postings  # the fetch, with its guards (no address of this PC, a size and a time limit)
+    try:
+        got = postings.fetch(str(url or ""), allow_local=os.environ.get("OFFEROWL_ALLOW_LOCAL_LINKS") == "1")  # as add_job fetches
+    except ValueError as exc:  # its code
+        return {"why": str(exc)}
+    if len(str(got.get("text") or "").strip()) < 20:  # read, but too short to be a posting: add_job refuses it so
+        return {"why": "posting"}
+    return {"text": got["text"], "title": got.get("title") or "", "url": got.get("url") or str(url)}  # the page sends it on
+
+
 def add_job(api, req: dict, select: bool = True) -> str:
     """A job from a pasted posting or a link: its folder, the posting, its card on the board. Returns its id. With
     select False (a run adds it) the job in view stays as it is."""

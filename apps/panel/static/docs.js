@@ -620,20 +620,31 @@ function viewDocuments(host) {                                                  
     h("span", { class: "w-l", text: t("Export to Desktop") }), h("span", { class: "w-s", text: t("Export") }));   // a phone's short word: two keys to its row
   const building = !!ed && task("build:" + ed.id).state === "running";              // PDFs on the way
   const frozen = !!(j && j.locked);                                                  // a submitted application is not made again
+  // what exists to be made. With no fact kept the resume has no block and nothing can be typeset (the build only
+  // ended on the missing name); files the person brought in for this edition stand for its documents, and an English
+  // edition waiting for its translation has its own band. The letter's tab with no letter (or none known yet) is its body's
+  // own empty state, and the head offers no key for a document that is not there
+  const ownFiles = ((j || named() || {}).own_info || {}).files || [];               // files brought in for this edition
+  const nothing = !!(m && !m.error && !(m.blocks || []).length && !ownFiles.length && !(m.missing || []).includes("needs_translation"));   // no fact kept: nothing to typeset
+  const cm = UI.doc === "cover" && j ? coverModel() : null;                          // the letter, on its tab
+  const noLetter = UI.doc === "cover" && !frozen && (!j || !cm || !!cm.error || (cm.state !== "drafted" && !ownFileIn(ed, "cover")));   // its tab with no letter: a submitted application keeps its own words (sentPanel)
+  const bare = !frozen && (noLetter || nothing);                                    // the tab's document does not exist: no blind, part, depth, export or lock key for it
   // the next step before any PDF, once there is an edition to make them of; a submitted application has none (its lock says so
-  // beside it: a key that could not be pressed only said why on a hover a phone cannot show)
-  const makeBtn = frozen ? null : h("button", { class: "btn" + (b || !ed ? "" : " primary"), disabled: !ed || building || null,
-    onclick: () => makePdfs() }, icon("file"), building ? t("Making the PDFs…") : t("Make PDFs"));
+  // beside it: a key that could not be pressed only said why on a hover a phone cannot show). With nothing to typeset it waits,
+  // its reason beside it (pressed, it sent a build that ended on the missing name, and its band outlived the cause)
+  const makeBtn = frozen || noLetter ? null : h("button", { class: "btn" + (b || !ed || nothing ? "" : " primary"), disabled: !ed || building || nothing || null,
+    "data-key": "doc-make", onclick: () => makePdfs() }, icon("file"), building ? [h("span", { class: "w-l", text: t("Making the PDFs…") }), h("span", { class: "w-s", text: t("Making…") })] : t("Make PDFs"));   // a phone's busy key says it short: its longer words took a row more of the head, and the page moved while the PDFs were made
+  const makeWhy = makeBtn && nothing ? h("span", { class: "hint docwhy", text: t("No facts kept yet") }) : null;   // why it waits, beside it: a state, never a hover a phone cannot show
   // The blind edition's switch: on, the PDFs are made again with the names of the person's table under bars. It shows what the
   // pages are, or while they are made, what was asked for them
   const asked = building && UI.blindAsk && UI.blindAsk.key === (ed ? ed.id : "") + "|" + lang ? UI.blindAsk.on : null;   // the switch pressed for this edition, while it is made
-  const blindSwitch = !ed ? null : h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: asked === null ? !!(b && b.blind) : asked,   // the pages as they are, or as asked
+  const blindSwitch = !ed || bare ? null : h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: asked === null ? !!(b && b.blind) : asked,   // the pages as they are, or as asked
     disabled: building || !!S.engine || !!(j && j.locked) || null, onchange: (e) => makeBlind(e.target.checked) }), h("span", { class: "track" }), t("Blind edition"));   // a submitted edition stays as it went
   // The parts of the resume this edition prints (POST /api/v1/jobs/form): the about-me and the time at each company. The canvas
   // follows at once; the PDFs show as made before the change until Make PDFs makes them again. Only on the resume's tab, and never
   // for a submitted application (its documents stay as they went)
   const sw = (m && m.switches) || {};                                               // the model says what the edition prints now
-  const partSwitch = (key, words, hint) => !ed || UI.doc !== "resume" || ownFileIn(ed, "resume") ? null : h("label", { class: "toggle", "data-key": "doc-part-" + key, title: hint ? t(hint) : null },
+  const partSwitch = (key, words, hint) => !ed || bare || UI.doc !== "resume" || ownFileIn(ed, "resume") ? null : h("label", { class: "toggle", "data-key": "doc-part-" + key, title: hint ? t(hint) : null },
     h("input", { type: "checkbox", checked: sw[key] !== false, disabled: building || frozen || !m || null, onchange: (e) => setResumePart(key, e.target.checked) }),
     h("span", { class: "track" }), t(words));                                       // a switch with its words, as the blind edition's
   const partSwitches = [partSwitch("about", "About me", "The about-me and the motivation"), partSwitch("tenure", "Tenure")];   // the about-me first: the part most editions choose; it takes the motivation with it
@@ -641,7 +652,7 @@ function viewDocuments(host) {                                                  
   // a state, not a key: words with their sign, never a box the height of the keys beside them
   const ownChip = b && (b.notes || []).includes("own_file") ? h("span", { class: "docstate" }, icon("file", 14), h("span", { text: t("Your own file") }))
     : ed && (ed.own || []).includes(lang) ? h("span", { class: "docstate" }, icon("edit", 14), h("span", { text: t("As you wrote it") })) : null;
-  const lockBtn = !j ? null : j.locked ? h("span", { class: "docstate ok" }, icon("lock", 14), h("span", { text: t("Submitted and locked") })) :  // the general edition is never submitted
+  const lockBtn = !j || bare ? null : j.locked ? h("span", { class: "docstate ok" }, icon("lock", 14), h("span", { text: t("Submitted and locked") })) :  // the general edition is never submitted
     h("button", { class: "btn lockkey", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id), title: t("Lock when submitted"), "aria-label": t("Lock when submitted") },
       icon("lock"), h("span", { class: "w", text: t("Lock when submitted") }));  // the rule of the export; on a phone its sign alone, beside the other two
   const jobName = j ? [j.company, j.role].filter(Boolean).join(", ") || j.id : "";  // the application in view
@@ -654,12 +665,13 @@ function viewDocuments(host) {                                                  
       h("span", { class: "sub", text: (j ? (ownForJob || UI.doc !== "resume" ? t("For {job}", { job: jobName }) : t("For {job}: the general resume as it is", { job: jobName })) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it"))   // "the general resume" only on the resume's tab
         + (from ? " · " + t("Started from {name}", { name: from.name || from.job }) : "") }),   // and where its words came from
       startKey(),                                                                   // beside what the edition prints: start it from another edition's words
-      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, ...partSwitches, writeKey(), depthKey(), makeBtn, h("span", { class: "expgrp" }, exportBtn, lockBtn)),   // the page's actions beside its title, as one group; Export and its lock on one row
+      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, ...partSwitches, bare ? null : writeKey(), bare ? null : depthKey(), makeWhy, makeBtn,   // the page's actions beside its title, as one group
+        bare ? null : h("span", { class: "expgrp" }, exportBtn, lockBtn)),   // Export and its lock on one row, for a document that exists
       named() ? h("button", { class: "btn small quiet danger edrm", type: "button", "data-key": "edition-remove", "aria-label": t("Remove the edition {name}", { name: named().name }),   // a named edition: off the list, into the Trash; at the row's end, away from its name and the keys that make it
         onclick: () => removeAct("/api/v1/jobs/remove", { job: named().id }, t("Removed the edition {name}. It waits in the trash.", { name: named().name })) }, icon("trash"), t("Remove this edition")) : null),
     // what is shown; why export waits at the row's right (under the keys it came and went, and the head jumped 27 px); the
     // inspector's key at the row's end where it is a drawer
-    h("div", { class: "doctools" }, docTabs, modes, zoomSeg(), evsum, h("span", { class: "grow" }), why && !counts.unsupported ? h("span", { class: "hint why", text: why }) : null,
+    h("div", { class: "doctools" }, docTabs, bare ? null : modes, bare ? null : zoomSeg(), evsum, h("span", { class: "grow" }), why && !counts.unsupported && !bare ? h("span", { class: "hint why", text: why }) : null,   // no page, no choice of how to see it; no export key, no word on why it waits
       h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
   const subline = $("dochead").querySelector(".viewhead > .sub"); if (subline) subline.title = subline.textContent;   // a subtitle the wide head cuts short with an ellipsis keeps its words on hover
   fill(host,
@@ -668,7 +680,7 @@ function viewDocuments(host) {                                                  
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     blindBand(b),                                                                   // a blind edition says what its pages are
     checksBand(b),                                                                  // the checks its typeset pages failed, which keep them home
-    polishBand(b),                                                                  // and what they would polish, which does not
+    polishBand(b, ed, building),                                                    // and what they would polish, which does not, in a room of its own
     changesBand(b, ed),                                                             // the pages changed since the copy that last went out
     docBody(m, j));
   // one main key in sight: an empty page's own next step, or the Save of a sentence being edited in the inspector, outranks the head's
@@ -751,13 +763,23 @@ function checksBand(b) {                                                        
     h("ul", { class: "checklist" }, lines.slice(0, 8).map((x) => h("li", { text: checkWords(x) }))),
     lines.length > 8 ? moreRow(t("{n} more", { n: lines.length - 8 })) : null);
 }
-function polishBand(b) {                                                            // what the checks would polish: said beside the pages, never a reason to keep them home
-  const items = b && Array.isArray(b.polish) ? b.polish : [];
-  if (!items.length || (b.issues || []).length) return null;                        // nothing to polish, or a failure says more first
-  if (UI.doc !== "resume" || (job() && job().locked)) return null;                  // the resume's lines, on its tab; a submitted application is not made again (it showed on the letter's tab of one)
-  return h("div", { class: "band info", role: "status" }, h("p", { text: t("Worth a look before you send them:") }),
-    h("ul", { class: "checklist" }, items.slice(0, 5).map((x) => h("li", { text: checkWords(x) }))),
-    items.length > 5 ? moreRow(t("{n} more", { n: items.length - 5 })) : null);
+// What the checks would polish has its own room above the page (the box came with the PDFs and pushed the page 125 px
+// down). The room is one line of one height while this edition's PDFs are made or exist: the build's step while it runs,
+// then how many places are worth a look before sending, their list a key away (it opens under the line at the person's own
+// press), or that there is nothing to polish. So the page never moves when the notes come. Never a reason to keep the PDFs
+// home: a failure says more first, in its own band
+function polishBand(b, ed, building) {
+  if (UI.doc !== "resume" || (job() && job().locked) || !ed) return null;           // the resume's lines, on its tab; a submitted application is not made again (it showed on the letter's tab of one)
+  if (!building && !b) return null;                                                 // no PDFs, none on the way: no room to hold
+  const room = (...kids) => h("div", { class: "band info docnotes", role: "status", "data-key": "doc-notes" }, ...kids);
+  if (building) { const tk = task("build:" + ed.id); return room(pill("busy", t(STEP_WORDS[tk.step] || "Making the PDFs…"))); }   // the step, in the room the notes take: the key above says it is busy
+  const items = Array.isArray(b.polish) && !(b.issues || []).length ? b.polish : [];   // a failure's band says more first
+  if (!items.length) return room(h("p", { text: t("Nothing to polish") }));         // checked: no line worth a look
+  const key = ed.id + "|" + docLang(), open = UI.notesOpen === key;                 // the list is shown for this edition and language
+  return room(h("p", { text: tn(items.length, "{n} place worth a look", "{n} places worth a look") }),   // short enough for one line on a 320 px phone: the room keeps its height
+    h("button", { class: "btn small", type: "button", "aria-expanded": open ? "true" : "false", onclick: () => { UI.notesOpen = open ? null : key; $("canvas")._key = null; render(); }, text: open ? t("Hide") : t("Show") }),   // drawn again at once: the list is no part of the canvas's key
+    open ? h("ul", { class: "checklist" }, items.slice(0, 5).map((x) => h("li", { text: checkWords(x) }))) : null,
+    open && items.length > 5 ? moreRow(t("{n} more", { n: items.length - 5 })) : null);
 }
 // The pages an edition changed since the copy that last went out (its baseline: apps/api/services/documents/task_compare.py), above the pages:
 // which pages of which document, the picture of the changed bands on a click, and the key that keeps these pages as the baseline
@@ -787,7 +809,7 @@ function changesBand(b, ed) {
 }
 function buildBand(ed) {                                                            // the last PDFs of an edition failed: the reason, and the key that fixes it
   const bt = ed ? task("build:" + ed.id) : {};
-  if (bt.state !== "error" || !bt.error) return null;                               // made, never asked, or making now
+  if (bt.state !== "error" || !bt.error || !causeHolds(bt.error.code)) return null;  // made, never asked, making now, or its cause gone since
   return band(bt.error.code, { retry: () => makePdfs(), detail: bt.error.detail });   // a missing English text offers the translation; anything else, to try again
 }
 const SENT_DOCS = [["resume", "Resume", "No resume went out with this application."], ["cover", "Cover letter", "No cover letter went out with this application."],
@@ -806,6 +828,11 @@ function sentPanel(j, sent) {                                                   
     tab && !copyOf(tab[0]) ? h("p", { class: "sd-none", text: t(tab[2]) }) : null,   // this tab's document did not go: said once, under the ones that did
     h("div", { class: "part-keys" }, h("button", { class: "btn", type: "button", onclick: () => openApplication(j.id, "docs") }, icon("case"), t("Open the application"))));
 }
+// A document that does not exist yet: one state, what is missing in words and the key that does it, said once. No
+// sentence of how to use the page: the key is the way on, and the inspector beside it says only that there are no sentences
+function emptyDoc(words, key, note) {
+  return h("div", { class: "empty glass docempty", role: "status" }, h("h3", { text: words }), key, note || null);   // the state, its key, and what that key sends when it sends anything
+}
 function docBody(m, j) {                                                            // the page area under the toolbar
   const body = h("div", { id: "docbody" });                                         // where the pages go
   if (!m || m.error) return fill(body, h("div", { class: "empty glass" }, h("p", { text: t("Laying out your pages…") })));  // loading, or refused for now (never read as "no resume yet")
@@ -814,9 +841,10 @@ function docBody(m, j) {                                                        
   // live page would draw a resume that never went out): the copies that went out, never an offer to write it again
   if (sent && (!(m.blocks || []).length || sent.brought) && UI.doc !== "cover") return fill(body, sentPanel(j, sent));
   if (m.missing && m.missing.includes("needs_translation") && UI.mode !== "typeset") return fill(body, band("needs_translation"));  // the English edition without its profile: the live canvas waits for it, the printed pages do not
-  if (!(m.blocks || []).length) return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("Your resume starts with your files") }),  // nothing kept yet
-    h("p", { text: t("Add an old resume, a portfolio or notes, and keep the facts you want. The resume appears here as it will print.") }),
-    h("button", { class: "btn primary", onclick: () => go("profile"), text: t("Add material") })));
+  // nothing kept yet: each tab says what its own document lacks, once, with the key that does it (the letter's tab said
+  // the resume's words, and the inspector said them again); the letter's tab has its own, below
+  const addKey = () => h("button", { class: "btn primary", type: "button", "data-key": "doc-add-material", onclick: () => go("profile"), text: t("Add material") });   // the profile's files
+  if (!(m.blocks || []).length && UI.doc !== "cover") return fill(body, emptyDoc(UI.doc === "deck" ? t("Your portfolio deck starts with your files") : t("Your resume starts with your files"), addKey()));
   const top = UI.doc === "deck" ? figureBand(m) : null;                             // what the agent can do for the deck
   const area = top ? h("div", {}) : body;                                           // the slides go under it
   if (top) body.append(top, area);                                                  // both in place
@@ -843,16 +871,21 @@ function docBody(m, j) {                                                        
   }
   if (UI.doc === "cover") {                                                         // the cover letter
     const c = coverModel();                                                         // its model
-    if (!j) return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("A cover letter is written for one job") }), h("button", { class: "btn primary", onclick: () => go("jobs"), text: t("Add a job") })));
+    // with no letter the tab is one empty state, what is missing and the key that does it, said once (the inspector
+    // beside it says only that there are no sentences yet, and the head offers no key for a letter that is not there)
+    if (!j) return fill(body, emptyDoc(t("A cover letter is written for one job"), h("button", { class: "btn primary", type: "button", "data-key": "doc-add-job",
+      onclick: () => { UI.adding = true; UI.jobsMode = "list"; go("jobs"); }, text: t("Add a job") })));   // the posting's form, open
     if (sent && !Object.keys(sent.files || {}).includes("cover.pdf")) return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("No cover letter went out") }),   // submitted without one: nothing to write now
       h("p", { text: t("The copies you sent on {date} hold no cover letter.", { date: sent.at || "" }) })));
     if (sent && (!c || c.state !== "drafted" || sent.brought)) return fill(body, sentPanel(j, sent));   // the letter that went out, as it went
     if (!c) return fill(body, h("div", { class: "empty glass" }, h("p", { text: t("Laying out your pages…") })));
-    if (c.state !== "drafted") return fill(body, h("div", { class: "empty glass" }, h("h3", { text: t("No cover letter yet") }),
-      h("p", { text: t("The agent writes it from this job's posting and your evidence, and every sentence names the fact it rests on.") }),
-      sendNote(t("Tailoring sends the posting and your evidence to the agent.")),
-      S.agent.state !== "ready" ? h("button", { class: "btn", onclick: () => openAgentMenu(), text: t("Turn on the agent") })   // the line above says the agent writes it: its key, no box saying it again (B-16)
-        : h("button", { class: "btn primary", onclick: () => tailorJob(j.id), text: t("Tailor this job") })));
+    if (c.state !== "drafted" && !(m.blocks || []).length) return fill(body, emptyDoc(t("No facts to write a cover letter from yet"), addKey()));   // nothing kept: the facts first
+    if (c.state !== "drafted") {                                                    // facts kept, no letter yet: the agent writes it
+      const busy = task("tailor:" + j.id).state === "running";                      // tailoring writes it now
+      return fill(body, emptyDoc(t("No cover letter yet"), S.agent.state !== "ready" ? h("button", { class: "btn", type: "button", onclick: () => openAgentMenu(), text: t("Turn on the agent") })   // the agent is what is missing
+        : h("button", { class: "btn primary", type: "button", disabled: busy || null, onclick: () => tailorJob(j.id), text: busy ? t("Tailoring…") : t("Tailor this job") }),   // a busy key says so in its words
+        sendNote(t("Tailoring sends the posting and your evidence to the agent."))));   // what goes to the agent, with the agent on
+    }
     drawCover(c, m, body); return body;                                             // the letter
   }
   const d = deckModel();                                                            // the deck as it will print
@@ -872,7 +905,7 @@ function figureBand(m) {                                                        
   if (!ed || (job() && job().locked)) return null;                                  // nothing to draw for
   if (deckModel() && deckModel().missing === "own_deck") return null;               // the person's own portfolio: nothing to draw
   if (tk.state === "running") return h("div", { class: "band ai" }, pill("busy", t("Drawing the figures from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs
-  const error = tk.state === "error" ? band(tk.error.code, { retry: () => drawFigures(ed.id) }) : null;  // why the last try stopped
+  const error = tk.state === "error" && causeHolds(tk.error.code) ? band(tk.error.code, { retry: () => drawFigures(ed.id) }) : null;  // why the last try stopped, while it still holds
   if (d && d.figures && d.drawn && d.drawn.added) return h("div", { class: "band info" }, h("p", { text: tn(d.drawn.added, "{n} figure is in the deck.", "{n} figures are in the deck.") +   // what the deck holds now,
     (d.drawn.left_out ? " " + tn(d.drawn.left_out, "{n} more was left out: it said what the evidence does not.", "{n} more were left out: they said what the evidence does not.") : "") }), error);   // and what the checks kept out, and why
   if ((d && d.figures) || !agentOn()) return error;                                 // drawn, or no agent to draw them
@@ -991,7 +1024,7 @@ function writeBand(m) {                                                         
   if (!ed || (job() && job().locked)) return null;                                  // nothing to write for: no edition, or it was submitted
   if ((ed.own || []).includes(docLang()) || ownFileIn(ed)) return null;            // the person's own edition or file: written already, printed as it is
   if (tk.state === "running" || task("tailor:" + ed.id).state === "running") return h("div", { class: "band ai" }, pill("busy", t([tk.step, task("tailor:" + ed.id).step].includes("reviewing_depth") ? "Reviewing each project's depth" : "Writing the resume from your evidence")), h("span", { class: "hint", text: t("This can take several minutes.") }));  // shown while it runs, on its own or as part of tailoring, and the draft's last stage, the depth review
-  const error = tk.state === "error" ? band(tk.error.code, { retry: () => writeResume(ed.id) }) : null;  // why the last try stopped
+  const error = tk.state === "error" && causeHolds(tk.error.code) ? band(tk.error.code, { retry: () => writeResume(ed.id) }) : null;  // why the last try stopped, while it still holds
   const own = d && d.own;                                                           // this edition's own draft
   if (d && d.stale) return h("div", { class: "band" }, h("p", { text: t("Your facts changed after this was written. Write it again to use them.") }),  // the facts moved on
     agentOn() ? h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write it again") }) : null);

@@ -68,7 +68,7 @@ const ym = (s) => { const [y, m] = String(s).split("-").map(Number); return y + 
 
 // ---------------------------------------------------------------- the numbers at the top
 
-function kpiRow(d) {
+function kpiRow(d, parts) {                                                       // parts: {apps, ev}, the parts with data
   const k = d.kpi || {};
   const years = Math.floor((k.career_months || 0) / 12), rest = (k.career_months || 0) % 12;   // as a resume writes a career: years and months
   const st = d.stages || {}, f = d.funnel || {}, lanes = ((d.evidence || {}).lanes || []).filter((l) => l.kind === "role");
@@ -91,7 +91,9 @@ function kpiRow(d) {
     ["person", t("Career length"), years || rest ? t("{y}y {m}m", { y: years, m: rest }) : "–", t("{n} companies", { n: k.companies || 0 })],
     ["clock", t("Submission to interview"), k.wait_days === null || k.wait_days === undefined ? "–" : t("{n} days", { n: k.wait_days }), k.waits ? tn(k.waits, "the middle of {n} wait", "the middle of {n} waits") : t("the middle of every wait")],
   ];
-  return h("div", { class: "ins-kpis" }, tiles.map(([ic, w, n, sub], i) =>
+  const has = parts || { apps: true, ev: true };                                    // which parts have data: a number of a part with none is a zero to puzzle over
+  const shown = tiles.map((x, i) => [x, i]).filter(([, i]) => ([3, 4].includes(i) ? has.ev : has.apps));   // the facts and the career with the evidence, the rest with the applications
+  return h("div", { class: "ins-kpis", "data-n": String(shown.length) }, shown.map(([[ic, w, n, sub], i]) =>   // as many columns as numbers (skin.css)
     h("div", { class: "ins-kpi" }, h("span", { class: "ins-ic", "aria-hidden": "true" }, icon(ic)),
       h("div", { class: "ins-kpi-t" }, h("span", { class: "ins-kpi-w", text: w }), h("b", { class: "ins-kpi-n", text: n }), h("span", { class: "ins-kpi-s", text: sub }), minis[i]))));
 }
@@ -408,6 +410,13 @@ function careerTile(d, host) {
 // ---------------------------------------------------------------- the view
 
 function viewInsights(host) {
+  // with no fact kept and no application there is nothing to count: one state and the key that adds what is missing,
+  // never seven cards of zeros (and the numbers are not asked for). Each part comes with its own data: the applications'
+  // figures with the first application, the evidence's with the first fact
+  const apps = (S.jobs || []).length > 0, ev = (((S.facts || {}).counts || {}).kept || 0) > 0;   // what there is to count
+  if (!apps && !ev) return fill(host, h("div", { class: "ins" }, h("div", { class: "empty glass ins-empty", role: "status" },
+    h("h3", { text: t("No facts or applications yet") }),
+    h("button", { class: "btn primary", type: "button", "data-key": "ins-add", onclick: () => go("profile"), text: t("Add material") }))));   // the files first: the facts come from them
   const d = insightsDoc();                                                          // the numbers
   if (!d && docFailed("insights|")) return fill(host, h("div", { class: "ins" }, h("p", { class: "ins-none", text: t("The numbers could not be read.") })));   // asked and not answered: said, not counting for ever
   if (!d) return fill(host, h("div", { class: "ins loading", "aria-busy": "true" }, h("div", { class: "ins-kpis" }, [1, 2, 3, 4, 5, 6].map(() => h("div", { class: "ins-kpi ghost" }))),
@@ -418,12 +427,12 @@ function viewInsights(host) {
   // end at different heights it stood below a hole (a phone's one column keeps it last, as before)
   const L = insLayout();                                                            // the same spans the figures were drawn for
   const n = L.cols === 1 ? 1 : Math.round(L.cols / L.tile);                         // how many columns: one on a phone, else two, three or four
-  const cols = Array.from({ length: n }, () => h("div", { class: "ins-col" }));     // a column of tiles
-  [funnelTile(d), weeksTile(d, host), mapTile(d, host), areasTile(d), gapsTile(d, host), readyTile(d)].forEach((el, i) => cols[i % n].append(el));
-  const career = careerTile(d, host);                                               // the career and its evidence, across the width
+  const cols = apps ? Array.from({ length: n }, () => h("div", { class: "ins-col" })) : [];   // a column of tiles; none before the first application
+  if (apps) [funnelTile(d), weeksTile(d, host), mapTile(d, host), areasTile(d), gapsTile(d, host), readyTile(d)].forEach((el, i) => cols[i % n].append(el));   // the applications' figures
+  const career = ev ? careerTile(d, host) : null;                                   // the career and its evidence, across the width, once a fact is kept
   const out = h("div", { class: "ins" },
-    personaTile(d),
-    kpiRow(d),
+    ev ? personaTile(d) : null,                                                     // who the evidence says the person is
+    kpiRow(d, { apps, ev }),
     h("div", { class: "ins-grid" }, n > 1 ? career : null, cols, n > 1 ? null : career));
   if (L.cols > 1) for (const el of out.querySelectorAll(".ins-grid > .ins-col")) el.style.gridColumn = "span " + L.tile;   // a column as wide as a tile was
   for (const el of out.querySelectorAll(".ins-tile")) el.dataset.viz = (el.className.split(" ")[1] || "") + ":" + hashText(el.textContent);   // its name and numbers: motion.js plays it again only when they change

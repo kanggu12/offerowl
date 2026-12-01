@@ -51,6 +51,12 @@ def get_job(a, q, m):
     return 200, {**job, "posting": postings.posting_file(a.ws, jid).read_text(encoding="utf-8")}, JSON  # and the posting
 
 
+def get_posting_link(a, q, m):
+    """GET /api/v1/posting?url=: the posting a link points at, read as text (jobs.read_link); nothing is kept. Always 200:
+    {"text", "title", "url"}, or {"why": code} for a link that cannot be read."""
+    return 200, jobs.read_link(str(q.get("url") or "")), JSON
+
+
 def get_fit(a, q, m):
     """GET /api/v1/jobs/<job>/fit: the fit, line by line."""
     jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
@@ -242,6 +248,7 @@ GET = (  # the reads
     ("/api/v1/tracker", get_tracker),
     ("/api/v1/reminders/due", get_due),
     ("/api/v1/reminders.ics", get_ics),
+    ("/api/v1/posting", get_posting_link),
 )
 POST = (  # the writes
     ("/api/v1/jobs", post_job),

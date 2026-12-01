@@ -215,7 +215,8 @@ function dropZone(reading, lead = true) {                                       
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
       h("button", { class: "btn" + (lead ? " primary" : ""), disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
       ((S.facts && S.facts.counts && S.facts.counts.kept) || 0) ? null   // facts kept already: the example would only mix a fictional person into them
-        : h("button", { class: "btn", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // not while a run reads the person's own
+        : h("button", { class: "btn", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))),   // not while a run reads the person's own
+    exampleLine());                                                                 // the example's facts: said where "Try an example" was offered, with the key that takes it out
   z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("over"); });   // a file held over it
   z.addEventListener("dragleave", () => z.classList.remove("over"));                // moved away
   z.addEventListener("drop", async (e) => { e.preventDefault(); z.classList.remove("over"); makeFrom({ files: await droppedFiles(e.dataTransfer) }); });  // dropped: one run, as on Make
@@ -427,11 +428,22 @@ async function makeForJob(jid) {                                                
   } finally { UI.makingFor = null; }
 }
 async function addJob(form) {                                                       // the form to the server
-  const v = form.elements.posting.value.trim();                                     // the one box: a link or the posting
-  if (!v) { toast(t("Paste the posting, or a link to it."), null, "info"); form.elements.posting.focus(); return; }   // nothing to add: said here, never sent to be refused
-  const link = /^https?:\/\/\S+$/i.test(v);                                        // a link alone is fetched by the server
-  if (!link && v.length < 20) { fieldNote(form.elements.posting, t("Too short for a posting: paste its whole text, or a link to it.")); form.elements.posting.focus(); return; }   // the server's own bound (jobs.py), said under the box instead of a refusal
-  const r = await act("/api/v1/jobs", link ? { url: v } : { posting: v }, t("Added. Its fit is open."));
+  // a posting that cannot be added is said in one place, the note under its box: empty, too short, or a link that does
+  // not open (it was a toast, a note and a toast with a refused request, gone in about 4 s)
+  const box = form.elements.posting, v = box.value.trim();                          // the one box: a link or the posting
+  if (!v) { fieldNote(box, t("Paste the posting, or a link to it.")); return; }     // nothing to add: said here, never sent to be refused
+  const link = /^https?:\/\/\S+$/i.test(v);                                        // a link alone is read by the server
+  if (!link && v.length < 20) { fieldNote(box, t("Too short for a posting: paste its whole text, or a link to it.")); return; }   // the server's own bound (jobs.py), said under the box instead of a refusal
+  let body = { posting: v };                                                        // the posting as pasted
+  if (link) {                                                                       // read first (GET /api/v1/posting): a link that does not open is said, never refused
+    const key = form.querySelector('button[type="submit"]'), words = key ? key.textContent : "";
+    if (key) { key.disabled = true; key.textContent = t("Reading the link…"); }      // a busy key says so in its words
+    let got; try { got = await api("/api/v1/posting?url=" + enc(v)); } catch (e) { actFailed("/api/v1/posting", e); return; }
+    finally { if (key) { key.disabled = false; key.textContent = words; } }
+    if (got.why) { fieldNote(box, errorText({ message: got.why, info: { what: got.why } })); return; }   // why, in the words a refusal had
+    body = { url: v, posting: got.text };                                           // its text with its link: the server fetches nothing again
+  }
+  const r = await act("/api/v1/jobs", body, t("Added. Its fit is open."));
   if (r && r.job) { UI.adding = false; forget("j-"); openApplication(r.job, "fit"); }   // the new job opens on its fit (the server put it in view)
 }
 // ---------------------------------------------------------------- the application's own questions (apps/api/services/applications/answers.py)
@@ -511,6 +523,7 @@ function jobDetail(j, phone) {                                                  
   const f = fitOf(j.id);                                                            // its fit
   const tk = task("tailor:" + j.id);                                                // the tailor task
   const run = task("autopilot").state === "running";                                // a whole run goes now
+  const noCareer = (S.problems || []).includes("no_roles");                          // no job held among the facts: a run for this job is refused (autopilot.start)
   const tab = ["fit", "docs", "questions", "interview", "progress"].includes(UI.jobTab) ? UI.jobTab : "fit";  // the part shown
   const parts = [["fit", "Fit", 0], ["docs", "Documents", 0], ["questions", "Application questions", (j.questions || []).length], ["interview", "Interview", 0],
     ["progress", "Progress", (j.reminders || []).filter((r) => !r.done).length]];   // the job's parts, with a count where one asks for attention
@@ -539,8 +552,11 @@ function jobDetail(j, phone) {                                                  
         j.company && j.role ? h("span", { class: "ro", text: j.role }) : null),
       h("span", { class: "grow" }),
       h("div", { class: "jd-acts" },
+        // with no job held among the facts the run is refused (it was sent, refused 400 and said in a toast): the key waits,
+        // its reason beside it, and nothing is sent
+        !j.locked && noCareer ? h("span", { class: "hint docwhy", "data-key": "job-make-why", text: ((S.facts || {}).counts || {}).kept ? t("No job you held is kept yet") : t("No facts kept yet") }) : null,
         j.locked ? h("button", { class: "btn", type: "button", onclick: () => { UI.doc = "resume"; if (j.locked.lang) UI.docLang = j.locked.lang; go("documents"); }, text: t("See what was sent") })   // in the language it went in   // submitted: its documents are the sent copies, kept as they went
-        : h("button", { class: j.stage === "result" || tab === "interview" || tab === "progress" ? "btn" : "btn primary", "data-act": "job-make", disabled: tk.state === "running" || run || null, onclick: () => makeForJob(j.id),   // the main key, unless the tab has its own (Practice, Remind me) or the application ended: one main key in sight
+        : h("button", { class: j.stage === "result" || tab === "interview" || tab === "progress" || noCareer ? "btn" : "btn primary", "data-act": "job-make", disabled: tk.state === "running" || run || noCareer || null, onclick: () => makeForJob(j.id),   // the main key, unless the tab has its own (Practice, Remind me) or the application ended: one main key in sight
           text: run ? t("A run is going") : t("Make this job's documents") }))),
     todayBand(j, tab),                                                              // a round today: its hour, the time left, its call's link; once it ends, the questions to write down
     tabs,
@@ -627,7 +643,8 @@ function docsPart(j, tk) {                                                      
     tk.state === "done" && tk.result && (tk.result.stopped || []).length ? band("agent_stopped", { retry: () => tailorJob(j.id) }) : null);  // part of it did not come back: the same band, with a retry
 }
 const STEP_WORDS = { queued: "Starting", waiting_turn: "Waiting for the task before it to finish", writing_resume: "Writing the resume from your evidence", reviewing_depth: "Reviewing each project's depth", drawing_figures: "Drawing the figures from your evidence", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
-  typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", typesetting_cover: "Typesetting the cover letter", interview_kit: "Making the interview questions" };
+  typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", typesetting_cover: "Typesetting the cover letter", interview_kit: "Making the interview questions",
+  printing_deck: "Printing the portfolio deck", checking: "Checking the pages", previews: "Drawing the pages' pictures" };   // a build's last steps, said in the room its notes take (docs.js polishBand)
 // A long kit action (the map made again, scenes added, a kit carried, scripts asked of the agent) takes seconds: its key says
 // it is working from the click until the answer and takes no second click, and the application's other kit keys wait with it
 // (three clicks sent three requests and made three undo steps). Kept in UI, not on the key: a poll draws the

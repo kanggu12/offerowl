@@ -230,6 +230,22 @@ def merge_requests(old: tuple | None, new: tuple) -> tuple:
     return (mids, paths, posting, url, new[4] or old[4], new[5], new[6], new[7] or old[7])  # the newer choices
 
 
+def paths_check(api, paths: list[str]) -> dict:
+    """What a run would find at the paths a person typed, read and started nothing (GET /api/v1/paths): how many files it
+    would read, what it would leave out and why, and the refusal POST /api/v1/autopilot answers for these paths alone
+    ("no_files_at_paths": nothing readable there; "needs_agent_files": files only the agent reads, with none chosen; ""
+    when a run would start). The panel asks it first, so a path that holds nothing is said under its box in words, never a
+    refused request (the 400 was a console error on a first try)."""
+    paths = [x for x in paths if x.strip()][:50]  # as start() takes them
+    files, skipped = collect(paths)  # what is there (the walk stops at MAX_SEEN files, as a run's does)
+    why = ""  # a run would start
+    if paths and not files:  # nothing readable where the person pointed
+        why = "no_files_at_paths"
+    elif (api.card.chosen() or "none") == "none" and any(not Path(str(f)).name.lower().endswith(".json") for f in files):  # only a profile file reads with no agent
+        why = "needs_agent_files"
+    return {"files": len(files), "skipped": skipped[:20], "why": why}  # the count, the first of what is left out, and the refusal
+
+
 def start(api, req: dict) -> dict:
     """Start one run from the person's files to finished documents (POST /api/v1/autopilot, task "autopilot"): the files
     the page uploaded and those under the paths pasted, a posting, or one edition made again. A run asked for while one runs
