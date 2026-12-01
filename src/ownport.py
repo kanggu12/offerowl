@@ -238,10 +238,11 @@ class Server(http.server.ThreadingHTTPServer):
         release run: two clients of twelve read WinError 10053 instead of the 503). At most `budget` seconds."""
         with contextlib.suppress(OSError):  # the client may be gone already
             request.shutdown(socket.SHUT_WR)  # the answer is whole: the client reads it, then the end
-            request.settimeout(0.2)  # a client that keeps it open sending nothing is not waited on long
             end = time.monotonic() + budget  # the most a close waits
-            while time.monotonic() < end and request.recv(4096):  # the rest of the request, until the client closes
-                pass
+            while (left := end - time.monotonic()) > 0:
+                request.settimeout(left)  # a slow client's next part is waited for, never past the budget (a 0.2 s gap cut one in twenty on a busy Mac)
+                if not request.recv(4096):  # the client closed: nothing more comes
+                    break
         self.close_request(request)  # closed
 
     def _drain_then_free(self, request) -> None:
