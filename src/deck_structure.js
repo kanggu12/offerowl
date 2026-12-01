@@ -84,8 +84,10 @@ function chapterSlide(ch, lang) {
   // Role, period, location and clients as label and value pairs (empty ones are left out)
   const meta = [[W.role, ch.title], [W.period, ch.period], [W.place, ch.place], [W.clients, ch.clients]].filter(([, v]) => v)
     .map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join("");
-  // The chapter's career timeline (this role dark), drawn by overview_figures.py; none when the resume build did not run
-  const timeline = ch.timeline ? `<figure class="fig natural chrome"><div class="frame bare"><img src="file://${esc(ch.timeline)}" alt="" style="width:100%"></div>` +
+  // The chapter's career timeline (this role dark), drawn by overview_figures.py; none when the resume build did not run. It is
+  // drawn 736 wide with its axis ending 8 short of its right edge, so it reaches that much past the panel: the axis then ends
+  // under the page numbers of the list, as the career slide's ends on its cards
+  const timeline = ch.timeline ? `<figure class="fig natural chrome" style="margin-right:calc(-100% * 8 / 728)"><div class="frame bare"><img src="file://${esc(ch.timeline)}" alt="" style="width:100%"></div>` +
     `<figcaption><b>${esc(W.timeline)}</b></figcaption></figure>` : "";
   // A chapter of one or two projects stacks its list, stack band and timeline from the top, one fixed gap apart (theme.css
   // .cr.packed): spread over the panel's height they stood 150 to 180 px apart with nothing between them
