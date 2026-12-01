@@ -88,7 +88,7 @@ one. Under the band, every application still going (a dozen at most) stands as a
    hidden folders, code folders such as `node_modules`, the system's own folders (`AppData`, `Library`, `Program Files` and the
    like), Office lock files and kinds the readers do not know. It reads up to 80 files of 60 MB each, documents first, then
    notes, then pictures, and stops looking after 4,000 files (a path with nothing readable is said under its box, asked
-   first with `GET /api/v1/paths`). A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
+   first with `POST /api/v1/paths`). A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
 2. **Grounded writing**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
    contact, read the posting, write the resume, make the English edition, draw the figures, answer the form's questions when the
    posting lists them, make the PDFs, write interview scripts and save to the Desktop; without a posting, the steps that need one

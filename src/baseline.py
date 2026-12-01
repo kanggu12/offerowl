@@ -52,12 +52,6 @@ MSG = {  # what this tool says, in both languages with the same keys
         "picture": "the changed parts, before | now: {file}",
         "no_pages": "no pages could be drawn from {file}",
         "usage": "usage: python3 src/baseline.py compare <old.pdf> <new.pdf> [--picture out.png] [--json out.json]",
-        "no_build": "{job} ({lang}) has no typeset edition yet: make its PDFs first",
-        "no_baseline": "{job} ({lang}): no baseline yet. Exporting the edition keeps one, or accept this build as one",
-        "since": "{job} ({lang}): compared with the baseline kept on {at}",
-        "nothing": "  no page changed",
-        "other_reader": "  the baseline was drawn by another PDF reader, so the pages cannot be compared: accept this build as the baseline",
-        "accepted": "{job} ({lang}): this build is the baseline now ({at})",
     },
     "ko": {
         "resume": "이력서",
@@ -70,12 +64,6 @@ MSG = {  # what this tool says, in both languages with the same keys
         "picture": "바뀐 부분, 이전 | 지금: {file}",
         "no_pages": "{file}에서 쪽을 그리지 못했다",
         "usage": "쓰는 법: python3 src/baseline.py compare <이전.pdf> <지금.pdf> [--picture out.png] [--json out.json]",
-        "no_build": "{job} ({lang}): 조판한 판이 아직 없다. 먼저 PDF를 만든다",
-        "no_baseline": "{job} ({lang}): 기준선이 아직 없다. 판을 내보내면 남고, 이 빌드를 기준선으로 받을 수도 있다",
-        "since": "{job} ({lang}): {at}에 남긴 기준선과 견줬다",
-        "nothing": "  바뀐 쪽 없음",
-        "other_reader": "  기준선을 다른 PDF 읽개가 그려 쪽을 견줄 수 없다. 이 빌드를 기준선으로 받는다",
-        "accepted": "{job} ({lang}): 이 빌드가 이제 기준선이다 ({at})",
     },
 }
 

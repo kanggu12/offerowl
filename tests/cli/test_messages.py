@@ -31,6 +31,7 @@ import pdf_shrink  # noqa: E402  its messages
 import resume  # noqa: E402  its messages
 import review  # noqa: E402  its messages
 from apps.api.services.documents import editions  # noqa: E402  its messages (offerowl edition)
+from apps.api.services.documents import baselines  # noqa: E402  its messages (offerowl baseline show|accept)
 
 
 def load_launcher():
@@ -62,6 +63,7 @@ TABLES = {
     "review": (review.MSG, SRC / "review.py"),
     "launcher": (launcher.MSG, LAUNCHER),
     "editions": (editions.MSG, ROOT / "apps" / "api" / "services" / "documents" / "editions.py"),
+    "baselines": (baselines.MSG, ROOT / "apps" / "api" / "services" / "documents" / "baselines.py"),
 }
 
 

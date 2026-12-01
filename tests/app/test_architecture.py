@@ -307,15 +307,16 @@ class Routes(unittest.TestCase):
                 self.assertEqual(1, sum(1 for m2, _ in R.GET if matches(m2, p)), p)  # only its own route
 
     def test_every_route_is_named_in_the_docs(self):
-        # docs/ARCHITECTURE.md lists the API, a path with <placeholders> for each pattern (the last one may hold a slash:
-        # files/<lang>/<name> serves preview/r-1.png); a route the docs do not name is a route a program cannot find
+        # docs/ARCHITECTURE.md lists the API, a path with <placeholders> for each pattern (one part of the path each, but a
+        # last <name> may hold a slash: files/<lang>/<name> serves preview/r-1.png); a route the docs do not name is a route a
+        # program cannot find
         import re as _re  # noqa: E402
         from apps.api import routes as R  # noqa: E402  the gateway's gathered tables
         doc = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
         named = []  # each documented path as a pattern
         for token in set(_re.findall(r"`(/[^`\s]*)`", doc)):  # every path written in code
             parts = _re.split(r"(<[^>]+>)", token.split("?")[0])  # the words, and the placeholders between them
-            named.append("".join(("[^/]+" if i < len(parts) - 2 else ".+") if p.startswith("<") else _re.escape(p) for i, p in enumerate(parts)))
+            named.append("".join((".+" if p == "<name>" and i == len(parts) - 2 else "[^/]+") if p.startswith("<") else _re.escape(p) for i, p in enumerate(parts)))
         posts = [p for m, _ in R.POST for p in ((m,) if isinstance(m, str) else m)] + list(R.UPLOADS)  # every write and upload
         missing = [p for p in [x for x in GET_PATHS if x not in NO_GET] + posts if not any(_re.fullmatch(rx, p) for rx in named)]
         self.assertEqual([], missing)
