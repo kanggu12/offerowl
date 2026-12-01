@@ -16,6 +16,7 @@ import os  # the cap, from the environment
 import socket  # the socket option
 import sys  # which system this is
 import threading  # the requests served at once, counted
+import time  # how long a busy answer's connection stays to take the rest of its request
 from pathlib import Path  # the wordmark's file
 
 MAX_REQUESTS = 64  # requests a server serves at once, unless OFFEROWL_MAX_REQUESTS says otherwise
@@ -159,11 +160,13 @@ class Server(http.server.ThreadingHTTPServer):
     slot_wait = 1.0  # seconds a new connection waits for a free slot before it is answered "busy"
     retry_after = 2  # seconds the busy answer asks a client to wait before it tries again
     wait_cap = None  # connections that may wait for a slot at once: None is four times the slots
+    drain_cap = 16  # busy answers given on the accept loop whose connections may stay open at once to take the rest of the request
 
     def __init__(self, *args, **kwargs):
         self.cap = self.max_threads or cap_from_env()  # the slots, kept for the stop that waits for them (apps/panel/server.py)
         self._slots = threading.BoundedSemaphore(self.cap)  # one per request being served
         self._waiting = threading.BoundedSemaphore(self.wait_cap or 4 * self.cap)  # one per connection waiting for a slot
+        self._draining = threading.BoundedSemaphore(self.drain_cap)  # one per busy answer of the accept loop still taking its request
         super().__init__(*args, **kwargs)  # binds (and on Windows, holds) the port
 
     def process_request(self, request, client_address):
@@ -203,9 +206,9 @@ class Server(http.server.ThreadingHTTPServer):
         self.process_request_thread(request, client_address)  # served here; its slot goes back at the end
 
     def busy(self, request, read_wait: float = 0.2) -> None:
-        """Answer a request no slot is free for, in a few milliseconds: what came of the request is read first (a close with it
-        unread would reset the connection and lose the answer), then 503, then the close. read_wait 0 reads only what has come
-        (the accept loop, which never waits on one client)."""
+        """Answer a request no slot is free for, in a few milliseconds: what came of the request is read first, then 503, then
+        the close once the client has sent the rest (drain_and_close). read_wait 0 reads only what has come (the accept loop,
+        which never waits on one client): there the close waits in a short thread of its own, at most drain_cap of them."""
         try:
             request.settimeout(read_wait)  # a client that sends nothing does not hold the thread (0: not at all)
             first = b""  # what came of the request
@@ -214,9 +217,39 @@ class Server(http.server.ThreadingHTTPServer):
             request.settimeout(1)  # the answer is small: it fits the socket's buffer at once
             request.sendall(busy_answer(self.retry_after, wants_page(first), language(first)))  # 503, Retry-After, JSON for the API, a page for a browser
         except OSError:  # the client went away meanwhile: nothing to answer
-            pass
-        finally:
             self.shutdown_request(request)  # closed, as a handled request is
+            return
+        if read_wait > 0:  # a thread of its own already (a slot's wait): the close waits here
+            self.drain_and_close(request)
+            return
+        if not self._draining.acquire(blocking=False):  # a flood past the waiting and the closing: closed at once
+            self.shutdown_request(request)
+            return
+        try:
+            threading.Thread(target=self._drain_then_free, args=(request,), daemon=True, name="busy-close").start()   # beside the accept loop
+        except Exception:  # the thread did not start: closed here, its place free again
+            self._draining.release()
+            self.shutdown_request(request)
+
+    def drain_and_close(self, request, budget: float = 1.0) -> None:
+        """Close a busy answer's connection once its client has sent the rest of its request and closed: the answer and then
+        the end of it go out first (a half close), and what still comes is taken. A connection closed while its request is
+        still arriving is reset, and on Windows the reset throws away the answer the client has not read yet (0.16.3's
+        release run: two clients of twelve read WinError 10053 instead of the 503). At most `budget` seconds."""
+        with contextlib.suppress(OSError):  # the client may be gone already
+            request.shutdown(socket.SHUT_WR)  # the answer is whole: the client reads it, then the end
+            request.settimeout(0.2)  # a client that keeps it open sending nothing is not waited on long
+            end = time.monotonic() + budget  # the most a close waits
+            while time.monotonic() < end and request.recv(4096):  # the rest of the request, until the client closes
+                pass
+        self.close_request(request)  # closed
+
+    def _drain_then_free(self, request) -> None:
+        """drain_and_close for a busy answer of the accept loop, in its own short thread; its place free again after."""
+        try:
+            self.drain_and_close(request)
+        finally:
+            self._draining.release()
 
     def process_request_thread(self, request, client_address):
         try:

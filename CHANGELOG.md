@@ -68,6 +68,8 @@ it, the example person marked as the example, and every word of the portfolio at
 - An edition that leaves out the about-me also leaves out the motivation that belongs to it.
 - The line checks no longer take a paragraph for another one that starts and ends with the same three words: a card's
   paragraph was measured on a later line with the same ends, so its own one-word last line went unsaid.
+- A connection answered busy waits for the rest of its request before it closes: closed at once, a request still coming
+  reset it, and on Windows the reset threw away the 503 the client had not read yet.
 
 ## [0.16.2] - 2026-11-26
 

@@ -896,6 +896,62 @@ class TestServingLimit(unittest.TestCase):
         # measured on this burst: 0.2 s with the server's queue, 7.4 s with Python's 5 (the clients' retries after 1 and 3 s)
         self.assertLess(time.monotonic() - t0, 3)
 
+    def test_a_busy_answer_waits_for_a_request_that_comes_late(self):
+        """A connection answered busy on the accept loop is closed once its request has come, not at once: closed at once,
+        the request arriving after it reset the connection, and on Windows the reset threw away the 503 the client had not
+        read yet (0.16.3's release run: WinError 10053 for two clients of twelve). Here each client sends its request in two
+        parts after the answer; none is reset, and each reads its 503 (before the fix two or so in ten were reset here too)."""
+        import socket  # requests by hand
+        sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
+        from ownport import Server  # the class every server binds with
+        go = threading.Event()  # lets the held request finish
+
+        class Held(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                go.wait(20)  # holds the one slot
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"ok")
+
+            def log_message(self, *a):  # quiet
+                pass
+
+        class One(Server):  # one slot, one connection that may wait: every client after them is answered on the accept loop
+            max_threads = 1
+            slot_wait = 0.5
+            wait_cap = 1
+
+        srv = One(("127.0.0.1", 0), Held)
+        threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.addCleanup(go.set)
+        port = srv.server_address[1]
+        for _ in range(2):  # the slot and the wait taken
+            s = socket.create_connection(("127.0.0.1", port), timeout=20)
+            self.addCleanup(s.close)
+            s.sendall(b"GET / HTTP/1.0\r\n\r\n")
+        time.sleep(0.2)  # the first is served, the second waits
+        read, reset = 0, 0
+        for _ in range(20):
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+                time.sleep(0.1)  # connected, nothing sent: the accept loop has answered by now
+                try:
+                    s.sendall(b"GET /api/v1/state HTTP/1.0\r\n")  # the request comes after the answer, in two parts
+                    time.sleep(0.1)
+                    s.sendall(b"\r\n")
+                    answer = b""
+                    while True:  # until the server closes
+                        piece = s.recv(4096)
+                        if not piece:
+                            break
+                        answer += piece
+                    read += b" 503 " in answer.split(b"\r\n", 1)[0]
+                except OSError:  # reset by a close that did not wait for the request
+                    reset += 1
+        self.assertEqual((20, 0), (read, reset))
+
     def test_every_waiting_connection_is_told_in_its_own_second(self):
         """With every slot held, twelve clients at once are each answered busy once their own wait is over, not one a second
         after the other (the wait ran on the accept loop, so the twelfth was told after nine seconds); and past the
