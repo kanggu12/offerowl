@@ -527,7 +527,7 @@ def stack(prof, lang, path, navy, tint=TINT):
     # fits its own plate, the top one being the shortest
     lw = int(W * (0.27 if lang == "en" else 0.25))
     lw = max([lw] + [int(d.textlength(name, font=f) + 2 * pad * S + (n - 1 - i) * step) for i, (name, _, _) in enumerate(rows)])
-    right = lw + tip + 7 * S  # the pale boxes start a clear gap past the longest plate's tip (a hair's gap read as a slip: 2026-10-26)
+    right = lw + tip + 7 * S  # the pale boxes start a clear gap past the longest plate's tip (a hair's gap read as a slip)
     ramp = theme_ramp()  # the set's own tones, light to dark (None: the plates are shades of its dark colour, as navy's always were)
     plates = ramp_pick(ramp, n) if ramp else None  # the steps that carry white words, lightest at the top
     for i, (name, tech, where) in enumerate(rows):

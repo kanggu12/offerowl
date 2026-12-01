@@ -83,7 +83,7 @@ The harness an agent works in when it makes or strengthens an application: gathe
 another edition's words, draft, the checks as gates, the depth review (each thin unit's missing parts are a gate, fixed from
 the evidence or answered by the person; the rest are suggestions), the comparison with the copy that went out, the person's approval before export and lock, and each correction
 the person makes kept as a rule of their pack, so it never comes back. Each step names its MCP tool, its API route and its
-command line. It ships in three ways, for whichever agent drives Offerowl:
+command line. It ships in two ways, for whichever agent drives Offerowl:
 
 - the `procedure` tool returns it, and the server's instructions tell every MCP client to read it first;
 - `apps/mcp/skills/offerowl-application/` is a Claude Code skill folder: copy it into `~/.claude/skills/` (or a project's

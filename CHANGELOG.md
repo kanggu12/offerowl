@@ -6,6 +6,11 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-01
+
+The product of 0.16.3 on a new repository history: this is the first release tagged here, and the earlier releases keep
+their notes below without a tag. A clone made before 0.16.4 needs a fresh clone.
+
 ## [0.16.3] - 2026-12-01
 
 The first run, fixed: a setup guide every browser agrees on, empty pages that say what is missing with the key that does
@@ -385,7 +390,7 @@ in Korean from the scripts to practice, and a design pass over every view of the
   under a list is a key on a hairline that goes where the rest is, and pages turn with one key back, the page with the
   panel's own list of every page, and one key on. Scripts read one sentence a line, and a Korean answer's conclusion comes
   first in bold; the phrase to land is lit in the dark too.
-- **A review of every view, done.** Things stand as tall as what they hold: the board's columns, Make's three steps, a board
+- **Every view, tidied.** Things stand as tall as what they hold: the board's columns, Make's three steps, a board
   card (its "add a next step" is a key in its foot, never an empty row) and Make's notes (a next step takes two lines at most,
   and a row's bars meet at its foot). The list of applications puts the open ones first, the newest on top, the ended
   ones under their line, with one size of initials. The stage rail of an application's progress is one rimmed control. The
@@ -892,8 +897,7 @@ application's days can be put right in one table.
 
 ## [0.8.1] - 2026-11-13
 
-What a look at the whole panel, and at the interview tab's scripts and deck above all, found after 0.8.0, with the AI
-prompt back where it was asked for.
+Fixes across the whole panel, the interview tab's scripts and deck above all, with the AI prompt back in its place.
 
 ### Fixed
 
@@ -1103,8 +1107,8 @@ Several people on one cluster, each with an Offerowl of their own.
 
 ## [0.6.2] - 2026-11-12
 
-What a look at the interview tab's own pages inside the panel, at what the tests leave open, and at every Python from 3.10
-to 3.15 found after 0.6.1.
+Fixes to the interview tab's own pages inside the panel, to what the tests left open, and for every Python from 3.10 to
+3.15.
 
 ### Security
 
@@ -1150,7 +1154,7 @@ to 3.15 found after 0.6.1.
 
 ## [0.6.1] - 2026-11-12
 
-What a check of every view, its keys and its code found after 0.6.0.
+Fixes to every view, its keys and its code.
 
 ### Fixed
 
@@ -1248,34 +1252,5 @@ Offerowl in one release: your files in, the whole application out, every sentenc
 - Links: an address in a next step, a round's notes, a reminder or a file you added (a meeting's, a booking page's)
   opens in a new tab, named for its service (Google Meet, Zoom, Teams, Calendly) or its site.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.3...HEAD
-[0.16.3]: https://github.com/kanggu12/offerowl/compare/v0.16.2...v0.16.3
-[0.16.2]: https://github.com/kanggu12/offerowl/compare/v0.16.1...v0.16.2
-[0.16.1]: https://github.com/kanggu12/offerowl/compare/v0.16.0...v0.16.1
-[0.16.0]: https://github.com/kanggu12/offerowl/compare/v0.15.1...v0.16.0
-[0.15.1]: https://github.com/kanggu12/offerowl/compare/v0.15.0...v0.15.1
-[0.15.0]: https://github.com/kanggu12/offerowl/compare/v0.14.6...v0.15.0
-[0.14.6]: https://github.com/kanggu12/offerowl/compare/v0.14.5...v0.14.6
-[0.14.5]: https://github.com/kanggu12/offerowl/compare/v0.14.4...v0.14.5
-[0.14.4]: https://github.com/kanggu12/offerowl/compare/v0.14.3...v0.14.4
-[0.14.3]: https://github.com/kanggu12/offerowl/compare/v0.14.2...v0.14.3
-[0.14.2]: https://github.com/kanggu12/offerowl/compare/v0.14.1...v0.14.2
-[0.14.1]: https://github.com/kanggu12/offerowl/compare/v0.14.0...v0.14.1
-[0.14.0]: https://github.com/kanggu12/offerowl/compare/v0.13.2...v0.14.0
-[0.13.2]: https://github.com/kanggu12/offerowl/compare/v0.13.1...v0.13.2
-[0.13.1]: https://github.com/kanggu12/offerowl/compare/v0.12.2...v0.13.1
-[0.12.2]: https://github.com/kanggu12/offerowl/compare/v0.12.1...v0.12.2
-[0.12.1]: https://github.com/kanggu12/offerowl/compare/v0.12.0...v0.12.1
-[0.12.0]: https://github.com/kanggu12/offerowl/compare/v0.11.1...v0.12.0
-[0.11.1]: https://github.com/kanggu12/offerowl/compare/v0.11.0...v0.11.1
-[0.11.0]: https://github.com/kanggu12/offerowl/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/kanggu12/offerowl/compare/v0.9.2...v0.10.0
-[0.9.2]: https://github.com/kanggu12/offerowl/compare/v0.9.1...v0.9.2
-[0.9.1]: https://github.com/kanggu12/offerowl/compare/v0.9.0...v0.9.1
-[0.9.0]: https://github.com/kanggu12/offerowl/compare/v0.8.1...v0.9.0
-[0.8.1]: https://github.com/kanggu12/offerowl/compare/v0.8.0...v0.8.1
-[0.8.0]: https://github.com/kanggu12/offerowl/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/kanggu12/offerowl/compare/v0.6.2...v0.7.0
-[0.6.2]: https://github.com/kanggu12/offerowl/compare/v0.6.1...v0.6.2
-[0.6.1]: https://github.com/kanggu12/offerowl/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/kanggu12/offerowl/releases/tag/v0.6.0
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.4...HEAD
+[0.16.4]: https://github.com/kanggu12/offerowl/releases/tag/v0.16.4

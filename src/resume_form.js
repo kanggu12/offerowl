@@ -258,7 +258,7 @@ function build(profilePath, cfg = {}) {
   parts.about = () => {
   // About me: stage bands joined by a thin rail (about: [[title, paragraph or paragraphs], ...]); an entry { quote, text } is a
   // boxed statement with a small heading (a 'how I work' box) placed where it is listed. An edition made with about: false leaves
-  // it out (the edition's switch, 2026-11-26)
+  // it out (the edition's switch)
   if (cfg.about === false) { L.omit(T.about); return; }                  // the person chose a resume without it, and the checks are told
   const about = prof.about || [];
   if (about.length) {

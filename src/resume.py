@@ -326,8 +326,8 @@ CHROME = "chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-u
 
 
 # LibreOffice's PDF export with every picture kept whole: its default re-encodes pictures as JPEG at 300 ppi, so a logo tile came
-# out 69 px wide and the photo and the figures looked soft when zoomed (the author's earlier generator fixed the same blur on
-# 2026-10-13; it was not carried over). JSON filter options need LibreOffice 7.4 or newer, as the renderer's image has
+# out 69 px wide and the photo and the figures looked soft when zoomed. JSON filter options need LibreOffice 7.4 or newer, as
+# the renderer's image has
 PDF_EXPORT = ('pdf:writer_pdf_Export:{"ReduceImageResolution":{"type":"boolean","value":"false"},'
               '"UseLosslessCompression":{"type":"boolean","value":"true"}}')
 

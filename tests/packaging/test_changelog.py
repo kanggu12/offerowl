@@ -1,6 +1,6 @@
 """CHANGELOG.md holds each release's notes, which release.yml publishes (.github/release_notes.py): Keep a Changelog's
-headings, the newest release is the package's own version, every release has its link, the script prints a section
-whole and nothing of the next, and a version with no section stops the release before anything is built.
+headings, the newest release is the package's own version, every release tagged here has its link, the script prints a
+section whole and nothing of the next, and a version with no section stops the release before anything is built.
 
 Run: python3 -m unittest discover -s tests/packaging
 """
@@ -57,9 +57,14 @@ class Changelog(unittest.TestCase):
             self.assertEqual(0, code, err)
             self.assertTrue(out.strip())  # there is something to show
 
-    def test_every_release_has_its_link_and_unreleased_compares_from_the_newest(self):
-        for v, _ in RELEASES:  # each release
-            self.assertTrue(LINKS.get(v, "").startswith("https://github.com/kanggu12/offerowl/"), (v, LINKS.get(v)))
+    def test_every_tagged_release_has_its_link_and_unreleased_compares_from_the_newest(self):
+        # the releases tagged in this repository link to their tag, the newest first and none skipped; the releases
+        # before the first tag keep their notes with no link
+        linked = [v in LINKS for v, _ in RELEASES]  # newest first
+        self.assertTrue(not RELEASES or linked[0], "the newest release has no link")
+        self.assertNotIn(True, linked[linked.index(False):] if False in linked else [], "a release between linked ones has none")
+        for name, link in LINKS.items():  # every link at the end
+            self.assertTrue(link.startswith("https://github.com/kanggu12/offerowl/"), (name, link))
         want = f"/compare/v{RELEASES[0][0]}...HEAD" if RELEASES else "/commits/main"  # what has changed since
         self.assertTrue(LINKS.get("Unreleased", "").endswith(want), LINKS.get("Unreleased"))
 
