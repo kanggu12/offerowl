@@ -883,10 +883,28 @@ const PROBE = String.raw`
     // the spare height spreads between them. Box height, total item height and the gaps between items are kept for checks on that space
     rec.stacks = [];
     s.querySelectorAll(".body > .stack").forEach(st => {
-      const kids = [...st.children].filter(e => e.getBoundingClientRect().height > 0), sr = st.getBoundingClientRect();
+      // The blocks of the stack, not the empty spacers that keep an even gap between them (deck_slides.js .stack.even)
+      const kids = [...st.children].filter(e => e.tagName !== "I" && e.getBoundingClientRect().height > 0), sr = st.getBoundingClientRect();
       const rs = kids.map(e => e.getBoundingClientRect());
       rec.stacks.push({ h: Math.round(sr.height), used: Math.round(rs.reduce((a, r) => a + r.height, 0)), n: kids.length,
                         between: rs.slice(1).map((r, i) => Math.round(r.top - rs[i].bottom)), text: txt(st).slice(0, 24) });
+    });
+    // Where each column of the body starts to print, from the slide's top: its first words, picture or drawn figure (a figure
+    // centred in a stretched cell started 104px under the cards beside it), and where a box drawn on its own starts
+    rec.tops = [];
+    s.querySelectorAll(".body").forEach(b => {
+      const top = el => {
+        let t = 1e9;
+        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let x = w.nextNode(); x; x = w.nextNode()) {
+          if (!x.textContent.trim() || x.parentElement.closest("svg")) continue;
+          const rg = document.createRange(); rg.selectNodeContents(x);
+          for (const r of rg.getClientRects()) if (r.height) t = Math.min(t, r.top);
+        }
+        el.querySelectorAll("img, svg, .hcard, .card").forEach(x => { const r = x.tagName === "svg" || x.tagName === "IMG" ? shown(x) : x.getBoundingClientRect(); if (r) t = Math.min(t, r.top); });
+        return t;
+      };
+      rec.tops.push([...b.children].map(c => { const t = top(c); return t < 1e8 ? Math.round(t - R.top) : null; }));
     });
     // Figure box: how much of the box the picture fills (the bands left by contain)
     s.querySelectorAll(".fig .frame").forEach(f => {

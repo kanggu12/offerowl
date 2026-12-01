@@ -214,12 +214,32 @@ def full_checks(lang: str, res: dict):
     two = [s for s in proj if count(s) >= 2]  # slides showing two figures or more
     ok(f"{name}: project slides with two figures or a multi-panel figure", len(two) >= 6, f"{len(two)} of {len(proj)}")  # the fixture gives six or more such slides
     ok(f"{name}: card marks", sum(s.count('class="mk"') for s in proj) >= 5)  # number badges on the cards
+    # The spread's second page: its cards only repeat its two figures' titles over their labels, so it prints none, and the figures
+    # take the body's width as one composite
+    second = [s for s in proj if "(2/2)" in s]  # the spread's second slide
+    cards2 = second[0].count('class="card') if second else -1  # the cards it prints
+    ok(f"{name}: no card that only repeats a figure", cards2 == 0 and 'class="body split' not in second[0] and count(second[0]) >= 2,
+       "no second page" if not second else f"{cards2} cards")
+    slides = res["slides"]  # the probe's records, slide by slide (the same order as the sections)
+    # The right column beside a project's figure keeps one even gap between its blocks, never wider than the 51 px between the columns
+    # (spread from top to bottom, two short cards stood 448 px apart)
+    uneven = [f"{s['n']}: {st['between']}" for s in slides for st in s.get("stacks", []) if st["n"] >= 2 and (max(st["between"]) - min(st["between"]) > 1 or max(st["between"]) > 52)]
+    ok(f"{name}: the cards beside a figure stand one even gap apart", not uneven, "; ".join(uneven[:4]))
+    # Career at a glance: the layers and the highlight cards start at one top, and no card holds empty rows above and below its words
+    glance = [i for i, s in enumerate(secs) if 'class="body split-55 glance"' in s]  # the career slide
+    rec = slides[glance[0]] if glance and glance[0] < len(slides) else {}
+    tops = [t for t in (rec.get("tops") or [[]])[0] if t is not None]  # where its two columns start to print
+    ok(f"{name}: career at a glance: its columns start at one top", len(tops) == 2 and abs(tops[0] - tops[1]) <= 2, str(tops))
+    hollow = [g["gap"] for g in rec.get("gaps", []) if g["el"] == "div.bd" and g["gap"] > 12]  # a card's empty foot
+    ok(f"{name}: career at a glance: no hollow highlight card", not hollow and any(g["el"] == "div.bd" for g in rec.get("gaps", [])), str(hollow))
 
 
 def unit():
-    """The fast tests: node figure tests and the drafting step with a stand-in backend"""
+    """The fast tests: node figure and page tests and the drafting step with a stand-in backend"""
     r = subprocess.run(["node", str(ROOT / "tests" / "deck" / "figures_test.js")], capture_output=True, text=True)  # the node figure tests
     ok("figure unit tests", r.returncode == 0, (r.stdout.strip().splitlines() or [r.stderr[-300:]])[-1])  # their summary line, or the error
+    r = subprocess.run(["node", str(ROOT / "tests" / "deck" / "slides_test.js")], capture_output=True, text=True)  # the page rules: cards, wide figures, contents, dividers
+    ok("slide unit tests", r.returncode == 0, (r.stdout.strip().splitlines() or [r.stderr[-300:]])[-1])  # their summary line, or the error
     r = subprocess.run([sys.executable, str(ROOT / "tests" / "deck" / "test_figure_draft.py")], capture_output=True, text=True)  # the drafting tests with the stand-in
     ok("figure draft tests", r.returncode == 0, (r.stdout.strip().splitlines() or [r.stderr[-300:]])[-1])  # their summary line, or the error
 

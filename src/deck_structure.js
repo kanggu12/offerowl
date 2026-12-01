@@ -15,14 +15,14 @@ const { SQUARE } = require("./corners");          // square corners asked for: t
 
 const esc = h.esc;                                // HTML escaping
 
-// Words of the deck structure per language
+// Words of the deck structure per language. A chart keeps its label and no line on how to read it (a dark bar, a bar's length)
 const WORDS = {
   ko: { chapter: "CHAPTER", projects: "PROJECTS", project: "PROJECT", role: "직무", period: "기간", place: "근무지", clients: "고객",
         overview: "개요", contents: "목차", stack: "주요 기술", pRole: "역할", pContext: "맥락", pStack: "환경", timeline: "경력 타임라인",
-        timelineNote: "진하게 칠한 막대가 이 챕터", structure: "구성", structureNote: "막대 길이는 챕터의 장 수, 아래는 쪽 번호" },
+        structure: "구성" },
   en: { chapter: "CHAPTER", projects: "PROJECTS", project: "PROJECT", role: "Role", period: "Period", place: "Location", clients: "Clients",
         overview: "Overview", contents: "Contents", stack: "Core stack", pRole: "Role", pContext: "Context", pStack: "Stack", timeline: "Career timeline",
-        timelineNote: "The dark bar is this chapter", structure: "Structure", structureNote: "Bar length shows slides per chapter, with page numbers" },
+        structure: "Structure" },
 };
 
 // PNG width and height from its header (logo plates keep their aspect)
@@ -84,17 +84,22 @@ function chapterSlide(ch, lang) {
   // Role, period, location and clients as label and value pairs (empty ones are left out)
   const meta = [[W.role, ch.title], [W.period, ch.period], [W.place, ch.place], [W.clients, ch.clients]].filter(([, v]) => v)
     .map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join("");
-  // The chapter's career timeline (this role dark), drawn by overview_figures.py; none when the resume build did not run
-  const timeline = ch.timeline ? `<figure class="fig natural chrome"><div class="frame bare"><img src="file://${esc(ch.timeline)}" alt="" style="width:100%"></div>` +
-    `<figcaption><b>${esc(W.timeline)}</b> ${esc(W.timelineNote)}</figcaption></figure>` : "";
+  // The chapter's career timeline (this role dark), drawn by overview_figures.py; none when the resume build did not run. It is
+  // drawn 736 wide with its axis ending 8 short of its right edge, so it reaches that much past the panel: the axis then ends
+  // under the page numbers of the list, as the career slide's ends on its cards
+  const timeline = ch.timeline ? `<figure class="fig natural chrome" style="margin-right:calc(-100% * 8 / 728)"><div class="frame bare"><img src="file://${esc(ch.timeline)}" alt="" style="width:100%"></div>` +
+    `<figcaption><b>${esc(W.timeline)}</b></figcaption></figure>` : "";
+  // A chapter of one or two projects stacks its list, stack band and timeline from the top, one fixed gap apart (theme.css
+  // .cr.packed): spread over the panel's height they stood 150 to 180 px apart with nothing between them
+  const packed = rows.length < 3 ? " packed" : "";
   // Left panel: logo, number, CHAPTER, name, English name (unless the name holds it), meta and lead
   return `<div class="cl">` +
     (ch.logo ? `<div class="logo"><img src="file://${esc(ch.logo)}" alt=""></div>` : "") +
     `<div class="no">${esc(ch.no)}</div><div class="kind">${W.chapter}</div><h1>${esc(ch.name)}</h1>` +
     (ch.enName && !String(ch.name).toLowerCase().includes(String(ch.enName).toLowerCase()) ? `<div class="enm">${esc(String(ch.enName).toUpperCase())}</div>` : "") +
     `<div class="meta">${meta}</div>` + (ch.lead ? `<div class="lead">${esc(ch.lead)}</div>` : "") + `</div>` +
-    // Right panel: project count, the project list, the stack band and the timeline, with flexible spacers between them
-    `<div class="cr">${eyebrow([["no", ch.no], ["", W.projects]], `${rows.length} ${rows.length > 1 ? W.projects : W.project}`)}` +
+    // Right panel: project count, the project list, the stack band and the timeline, with flexible spacers between them (fixed ones when packed)
+    `<div class="cr${packed}">${eyebrow([["no", ch.no], ["", W.projects]], `${rows.length} ${rows.length > 1 ? W.projects : W.project}`)}` +
     `<div class="plist ${mode}${rows.length <= 2 ? " few" : ""}"${mode === "two" ? ` style="grid-template-rows: repeat(${half}, auto)"` : ""}>` + rows.map(row).join("") + `</div>` +
     `<div class="sp"></div>` + skills + `<div class="sp"></div>` + timeline + `</div>`;
 }
@@ -107,13 +112,15 @@ function contentsBody(groups, lang, total) {
   const bars =`<div style="display:flex; gap:4px; margin-top:6px">` + groups.map(g =>
     `<div style="flex:${count(g)} 1 0; min-width:0"><div style="background:var(--navy); color:#fff; border-radius:${SQUARE ? 0 : 4}px; padding:7px 6px; font-size:12px; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden">` +
     `${esc(g.no)} ${esc(g.name)}</div><div style="text-align:center; font-size:11px; color:var(--g500); margin-top:5px">${g.page}${dash}${g.last}</div></div>`).join("") + `</div>` +
-    `<div class="cap" style="margin-top:2px"><b>${esc(W.structure)}</b> ${esc(W.structureNote)}</div>`;
+    `<div class="cap" style="margin-top:2px"><b>${esc(W.structure)}</b></div>`;
   // The chapter groups (three balanced columns in the theme): number, name and page, then each project with its tagline and page
   const toc = `<div class="toc2">` + groups.map(g =>
     `<div class="g"><div class="gh"><span class="no">${esc(g.no)}</span><b>${esc(g.name)}</b><span class="pg">${g.page}</span></div>` +
     g.items.map(it => `<div class="it"><span class="t">${esc(it.title)}${it.tagline ? `<em>${esc(it.tagline)}</em>` : ""}</span><span class="pg">${it.page}</span></div>`).join("") +
     `</div>`).join("") + `</div>`;
-  return bars + toc;                                         // the slide body under the title
+  // The bars and the groups as one block in the room under the title (theme.css .contents): a short deck's contents stand a little
+  // above its middle
+  return `<div class="contents"><div class="in">` + bars + toc + `</div></div>`;
 }
 
 // Rail tabs: an overview tab, then one tab per chapter with a height in proportion to its slide count (at least a minimum)

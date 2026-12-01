@@ -87,6 +87,13 @@ body { font-family: "Pretendard", sans-serif; color: var(--body); font-size: 12.
    neighboring column (the figure and its caption on the left). Without it the right column ended 24 to 63px above the figure and
    looked empty at the bottom. */
 .body > .stack { justify-content: space-between; }
+/* The column beside a project's figure (deck_slides.js pageBody) keeps one even gap between its blocks, from its top: the spacers
+   between them take the spare height first, each from 10px up to the 51px between the figure and the column, and what is left goes
+   under the last block. Spread from top to bottom, two short cards stood 461px apart with nothing between them; three cards under a
+   side figure keep the 42px gaps they had */
+.body > .stack.even { gap: 0; justify-content: flex-start; }
+.stack.even > .gap { flex: 1000 1 10px; min-height: 10px; max-height: 51px; }
+.stack.even > .rest { flex: 1 1 0; }
 .grow { flex: 1 1 auto; min-height: 0; }
 
 /* Footer, as on the resume: the name on the left, the page number on the right */
@@ -128,6 +135,12 @@ body { font-family: "Pretendard", sans-serif; color: var(--body); font-size: 12.
   column-gap: 10px; row-gap: 7px; align-content: center; }
 .hcard .k { padding-top: 2px; font-size: 10.5px; font-weight: 700; color: var(--navy); letter-spacing: 0.6px; }
 .hcard .v { font-size: 12.5px; line-height: 1.45; color: var(--ink); }
+/* Career at a glance (deck_slides.js .glance): the layers and the two highlight cards start at one top, 16px under the timeline,
+   and stand at their content's height. Centered in stretched cells, the layers started 104px under the cards (their caption 110px
+   under them) and each card held 57px of nothing above and below its rows */
+.body.glance { margin-top: 16px; align-items: start; }
+.body.glance > .stack { justify-content: flex-start; }
+.body.glance > .stack > .hcard { flex: none; }
 
 /* Bullet list (fbul) */
 .bul { margin: 0; padding: 0; list-style: none; }
@@ -239,8 +252,9 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
    The chips stay because they mark the kind of contact, which is meaning and not decoration, even though icon chips were removed
    from the titles. */
 .slide.eod { padding: 0; background: var(--deep); }
-/* The panel ends above the footer area (52px at the bottom). The background pattern (glyph outlines that the deck builder passes
-   in through a style attribute) is positioned so that it is cut off at the right edge. */
+/* The panel ends above the footer area (52px at the bottom). The background pattern is the interview talk's (its cover's mark and
+   its closing word, glyph outlines that talk_slides.js passes in through a style attribute): these rules place it so that it is cut
+   off at the right edge. The portfolio's own last slide passes none. */
 .eod .end { position: relative; height: calc(100% - 52px); padding: 56px 64px 12px 64px; display: flex; flex-direction: column; color: #fff;
             background-repeat: no-repeat; background-position: right -36px top 96px; background-size: auto 236px; }
 .eod .top { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; letter-spacing: 2.4px; color: var(--b3); }
@@ -357,6 +371,10 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
    the timeline. With the timeline pinned to the bottom, a chapter with few projects (a company, a lab, a startup, research) left
    an empty band of 110 to 190px in the middle. */
 .chapter .cr .sp { flex: 1 1 0; min-height: 8px; }
+/* One or two projects (deck_structure.js chapterSlide): the list, the stack band and the timeline stand one fixed gap apart, the
+   28px a chapter of three projects gets from the shares above. Spread over the panel, they stood 150 to 180px apart with nothing
+   between them; what is left goes under the timeline */
+.chapter .cr.packed .sp { flex: 0 0 28px; min-height: 0; }
 .chapter .skills, .chapter .skills.compact { margin-top: 0; }
 /* Row of a chapter with few projects: role and context, in the same form as the role and context line in the header of a
    project's first slide */
@@ -378,6 +396,13 @@ table.t td.k { background: var(--key); color: var(--navy); font-weight: 700; whi
             font-size: 12.5px; line-height: 1.4; color: var(--ink2); }
 .toc2 .it .t em { display: block; margin-top: 2px; font-style: normal; font-size: 11px; line-height: 1.35; color: var(--g700); }
 .toc2 .it .pg { color: var(--g500); font-weight: 700; }
+/* The contents block (the bars and the groups, deck_structure.js contentsBody) in the room under the title: a short deck's contents
+   stand a little above its middle, two parts of the spare height over the block to three under it (a deck of twelve entries filled
+   the top 55% and left the lower 45% empty); a long one starts at the top as before, since the spare parts never go below nothing */
+.slide > .contents { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.slide > .contents::before { content: ""; flex: 2 1 0; }
+.slide > .contents::after { content: ""; flex: 3 1 0; }
+.slide > .contents > .in { flex: none; }
 .prose-only .toc2, .prose-only .chapter .plist, .prose-only .chapter .skills { display: none; }
 /* Fixed labels (role, context, legend) are scaffolding, not sentences. They are the same on every slide, so the reuse check would
    count them. */

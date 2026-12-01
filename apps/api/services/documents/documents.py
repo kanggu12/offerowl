@@ -25,7 +25,7 @@ DOC_LANGS = ("ko", "en")  # the editions
 # The canvas's parts for each form, in the order src/resume_form.js prints them (the detailed form takes them all, as they come,
 # but the service record, which only the table form prints)
 FORM_PARTS = {"compact": ("top", "detail", "skills", "edu", "other"),
-              "table": ("edu", "career", "other", "service", "skills", "detail", "about", "motivation")}
+              "table": ("edu", "career", "detail", "other", "service", "skills", "about", "motivation")}
 SID = re.compile(r"^[a-z][a-z0-9_.]{0,80}$")  # a sentence id as the model writes them
 
 
