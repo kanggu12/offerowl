@@ -121,6 +121,20 @@ class TalkApiTest(unittest.TestCase):
         self.post("/api/v1/interview/talk/brief", {"job": self.job, "brief": {"topics": ["소개"]}})  # one titled topic is a brief
         self.assertEqual(self.post("/api/v1/interview/talk/brief", {"job": self.job, "brief": {"minutes": 25}})["brief"]["topics"], ["소개"])  # and later changes keep it
 
+    def test_a_talk_s_minutes_are_whole_minutes_from_5_to_120(self):
+        """The form's field steps in whole minutes: 30.5 was kept as it was (and read as 30 when the talk was made), and 0 or a
+        word are refused with the minutes' own words, never kept; an empty field keeps no minutes, so the talk takes its usual
+        length."""
+        f = self.tmp / "data" / "workspace" / "jobs" / self.job / "interview" / "talk.json"
+        self.post("/api/v1/interview/talk/brief", {"job": self.job, "brief": {"topics": ["소개"], "minutes": 20}})
+        before = f.read_text(encoding="utf-8")
+        for minutes in (30.5, 0, 4, 121, "thirty", True):
+            got = self.post("/api/v1/interview/talk/brief", {"job": self.job, "brief": {"topics": ["소개"], "minutes": minutes}}, expect=400)
+            self.assertEqual("talk_minutes", got.get("what"), minutes)
+        self.assertEqual(before, f.read_text(encoding="utf-8"))  # nothing was written
+        self.assertEqual(45, self.post("/api/v1/interview/talk/brief", {"job": self.job, "brief": {"topics": ["소개"], "minutes": 45.0}})["brief"]["minutes"])
+        self.assertIsNone(self.post("/api/v1/interview/talk/brief", {"job": self.job, "brief": {"topics": ["소개"], "minutes": None}})["brief"]["minutes"])
+
     def test_kit_pages_before_the_talk_is_made(self):
         """At the panel's own address the kit's /talk says there is no talk yet on a page of the panel's own (its viewport, its
         theme, the key back to the Interview tab), and its PDFs are not there; the Desktop copy writes nothing."""

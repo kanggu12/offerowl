@@ -445,7 +445,7 @@ function errorText(e) {                                                         
     email: t("That is not an email address, so it was not saved."),
     fact_title_long: t("A fact's title holds up to 200 characters, so it was not saved."),
     fact_statement_long: t("What a fact says holds up to 20,000 characters, so it was not saved."),
-    talk_minutes: t("A talk lasts 5 to 120 minutes."),
+    talk_minutes: t("A talk lasts 5 to 120 minutes, in whole minutes."),
     bad_brief: t("Write at least one topic the interviewers asked for."),
     already_carried: t("Its scripts were brought in already. Undo the earlier one first to bring them again."),
     questions_moved: t("The questions changed in another window, so nothing was saved here. Open the application again."),
@@ -460,6 +460,7 @@ function errorText(e) {                                                         
     fields: t("That could not be done. Open the page again and try once more."),
     no_kit: t("That application has no interview kit yet."),
     scenes_kind: t("That file is not .md or .txt."),   // 0.16.2: scenes come as the kit's markdown or plain text
+    scenes_many: t("That file holds more than 1,000 scenes."), scene_long: t("That file has a scene longer than 50,000 characters."),   // 0.16.5: what one file of scenes holds
     no_files_at_paths: t("Nothing readable was found at those paths."),
     needs_agent_files: t("The agent is off, so these files cannot be read yet. Turn it on, then add them again."),
     needs_agent_posting: t("No AI agent is ready, so the posting was not read."),   // 0.16.1: a posting refused before a run made an application of nothing

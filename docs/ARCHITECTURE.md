@@ -257,6 +257,7 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
 - An unknown path answers 404 `{"error": "not_found"}`. An unknown job is told apart by where it is asked: a JSON route
   (`/api/v1/jobs/<id>`, `/fit`, `/materials/<m>`) refuses it with 400 and `what` `job`, as every write does, while a
   page or a file (`/kit/<id>/...`, a material's file) answers 404, as a browser expects of an address that is not there.
+  A person opening `/kit` or `/kit/` (no application named) lands in the panel itself.
 - A bug answers 500 `{"error": "unexpected"}`. Its trace goes to the log, never to the answer.
 - Long work runs as a task. The write answers at once with `"started"`, and `state.tasks[<key>]` follows it:
   `{state: running | done | error, step, result, error: {code}}`.
