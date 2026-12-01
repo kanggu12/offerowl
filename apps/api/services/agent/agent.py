@@ -194,8 +194,8 @@ class AgentCard:
             threading.Thread(target=self.refresh, daemon=True, name="agent").start()  # behind this answer
         name = self.chosen(self.cache)  # the backend in use
         want = self.settings_fn().get("backend") or "auto"  # the choice behind it
-        if name == "none" and want == "auto" and not self.cache.get("checking"):
-            name = "claude-code"  # "auto" found no CLI: the default agent is shown as not installed, not as switched off
+        if name == "none" and want == "auto" and not self.cache.get("checking"):  # "auto" found no CLI: said as not there (missing), not as switched off,
+            name = "auto"  # and as the choice that found none: no one company's agent stands for every agent it could have found
         st = {"claude-code": self.cache.get("claude"), "codex": self.cache.get("codex"),  # the chosen backend's own state
               "openai-compat": self.cache.get("local")}.get(name) or {}  # its state
         if name == "standin":  # the stand-in has nothing to sign in to
@@ -213,7 +213,8 @@ class AgentCard:
         return {"backend": name, "state": state, "email": st.get("email", ""), "plan": st.get("plan", ""),
                 "found": [k for k, v in (("claude-code", self.cache.get("claude")), ("codex", self.cache.get("codex")))  # the CLIs found, for the menu's choices
                           if (v or {}).get("installed")],  # what this PC has, for the menu
-                "install": INSTALL_URL.get(name, ""), "signing_in": self.signing_in()}  # where to get it, and a sign-in in progress
+                "install": INSTALL_URL.get(name, ""), "signing_in": self.signing_in(),  # where to get it, and a sign-in in progress
+                "installs": [{"backend": k, "url": u} for k, u in INSTALL_URL.items()] if name == "auto" and state == "missing" else []}  # none found: every agent it looked for, with its own page, side by side
 
     def calls(self) -> dict:
         """The card's figures (calls_summary), counted again at most every few seconds: the page polls each second while a run

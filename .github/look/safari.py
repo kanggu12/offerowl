@@ -13,6 +13,7 @@ import subprocess  # the panel's server
 import sys  # arguments
 import tempfile  # the workspace
 import time  # waiting
+import urllib.request  # the panel's own route that records the first run as done
 from pathlib import Path  # paths
 
 if os.environ.get("GITHUB_ACTIONS") != "true":                # it drives Safari's own windows: a runner's only
@@ -44,7 +45,10 @@ def serve():
            "PYTHONDONTWRITEBYTECODE": "1"}
     p = subprocess.Popen([sys.executable, str(ROOT / "apps" / "panel" / "server.py"), "--port", "0", "--data", str(data)],
                          env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8")
-    return p, p.stdout.readline().strip()
+    base = p.stdout.readline().strip()                         # its address
+    urllib.request.urlopen(urllib.request.Request(base.rstrip("/") + "/api/v1/onboarding", data=b'{"done": true}', method="POST",
+                                                  headers={"Content-Type": "application/json", "Origin": base.rstrip("/")}), timeout=30).close()   # the setup guide is not the subject: the first run marked done, as closing the guide does
+    return p, base
 
 
 d = webdriver.Safari()
@@ -123,9 +127,7 @@ try:
         SKIN.write_text(BASE_SKIN + ("\n" + rule + "\n" if rule else ""), encoding="utf-8")   # before the panel starts
         srv, base = serve()
         try:
-            d.get(base + "?lang=ko")
-            js("try { localStorage.setItem('offerowl-setup-seen', '1'); } catch (_) {}")   # the setup guide is not the subject
-            d.get(base + "?lang=ko")
+            d.get(base + "?lang=ko")                                                    # its first run marked done in serve(): no guide over it
             wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')", 120)
             click("[data-act=example]")                                                  # the fictional person, as the walk loads it
             wait("document.getElementById('canvas').dataset.ready === 'resume'", 180)  # its resume drawn: its facts kept

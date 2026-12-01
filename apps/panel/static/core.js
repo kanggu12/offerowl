@@ -157,7 +157,7 @@ function forget(prefix) {                                                       
 
 // ---------------------------------------------------------------- the API
 
-const NOT_SAVED = /^\/api\/v1\/(interview\/start|jobs\/select|open|ask|agent\/[a-z_-]+)$/;   // writes that keep none of the person's work: the kit started, a job in view, a folder opened, an ask begun, the agent checked
+const NOT_SAVED = /^\/api\/v1\/(interview\/start|jobs\/select|open|ask|agent\/[a-z_-]+|onboarding)$/;   // writes that keep none of the person's work: the kit started, a job in view, a folder opened, an ask begun, the agent checked, the guide closed
 async function api(path, body, tries = 2) {                                         // one request; writes return the new state
   if (path === "/api/v1/jobs/select") UI.ownJob = null;                            // an application chosen in this window: the one the server keeps, as every window has
   let r;                                                                            // declared outside try so the checks below can read it
@@ -339,7 +339,8 @@ const RATING = { strong: "Met", weak: "In part", none: "Not met" };             
 const RATING_CLS = { strong: "rate strong", weak: "rate weak", none: "rate none", draft: "ai" };   // its lamp: met, in part, not met, as the figures colour them
 const CATEGORY = { asked: "Asked before", posting: "Posting lines", resume: "Resume lines", portfolio: "Portfolio pages", term: "Terms", behavioral: "Behavioral",  // the question map's kinds
   company: "Company", opening: "Opening", scenario: "Scenarios", technical: "Technical questions" };
-const AGENT_NAME = { "claude-code": "Claude Code", codex: "Codex", "openai-compat": "Local model", none: "No agent", standin: "Stand-in" };  // names a person knows
+const AGENT_NAME = { "claude-code": "Claude Code", codex: "Codex", "openai-compat": "Local model", none: "No agent", standin: "Stand-in", auto: "AI agent" };  // names a person knows; "auto" is the card while "Find it automatically" has found none
+const AGENT_CHOICES = [["auto", "Find it automatically"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "Off"]];   // the settings menu's and the guide's list; no agent reads as the state it leaves, the card's own word
 const VIEWS = [["make", "Make"], ["profile", "Profile"], ["jobs", "Applications"], ["documents", "Documents"], ["insights", "Insights"], ["library", "Library"]];   // an application holds its fit, questions, interview and progress  // the navigation, in order: making first
 const ISSUE = { number: "a number the evidence does not have: {w}", number_word: "a counted word the evidence does not have: {w}",  // why a sentence is stopped
   latin: "a tool or name the evidence does not have: {w}", org: "a company the evidence does not have: {w}", no_evidence: "no fact backs this sentence",
@@ -462,8 +463,8 @@ function errorText(e) {                                                         
     no_files_at_paths: t("Nothing readable was found at those paths."),
     needs_agent_files: t("The agent is off, so these files cannot be read yet. Turn it on, then add them again."),
     needs_agent_posting: t("No AI agent is ready, so the posting was not read."),   // 0.16.1: a posting refused before a run made an application of nothing
-    agent_off: t("Requests need Claude Code or Codex, switched on and signed in."),
-    needs_tool_agent: t("The command bar needs Claude Code or Codex: a local model cannot act through Offerowl's tools.") };
+    agent_off: t("Requests need an AI agent, switched on and signed in."),          // the command bar's refusals (ask.js askNeed): no agent's name stands for all of them
+    needs_tool_agent: t("A local model cannot act through Offerowl's tools, so it cannot answer here.") };
   if (words[what]) return words[what];                                              // a known refusal
   if (e.status >= 400 && e.status < 500 && what !== "bad_request") return t("That could not be done. Open the page again and try once more.");   // a refusal with no words of its own: never "a problem on this PC"
   return errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;    // the general words

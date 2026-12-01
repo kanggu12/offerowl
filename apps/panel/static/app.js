@@ -64,6 +64,7 @@ function agentLamp() {                                                          
   // answers there (apps/api/services/agent/agent.py, local_status), and neither is a thing to install or sign in to
   if (S.agent.backend === "openai-compat" && S.agent.state === "missing") return ["off", "No address"];
   if (S.agent.backend === "openai-compat" && S.agent.state === "signed_out") return ["warn", "Not answering"];
+  if (S.agent.backend === "auto" && S.agent.state === "missing") return ["off", "Not found"];   // "Find it automatically" found none on this PC: the choice's own word, with no one agent's name standing for all of them
   return { ready: ["ok", "Ready"], signed_out: ["warn", "Not signed in"], missing: ["off", "Not installed"], off: ["off", "Off"], checking: ["busy", "Checking"] }[S.agent.state] || ["off", "Off"];
 }
 function agentChip() {                                                              // the agent's lamp in the bar; its control panel opens under it
@@ -87,14 +88,27 @@ function viewCount(k) {                                                         
   if (k === "jobs" && due) return [due, t("{n} due", { n: due }), "pc"];
   return null;                                                                      // nothing to count
 }
-function pickTheme(c) {                                                             // the theme, as the menu and the setup guide pick it
-  try { if (c === "auto") localStorage.removeItem("offerowl-theme"); else localStorage.setItem("offerowl-theme", c); } catch (_) { /* blocked */ }
-  applyTheme(c); redrawAll();
+// The theme and the language are the person's settings, kept by the server (settings.theme, settings.lang) as every other
+// setting is: a pick in the menu, the setup guide or the inspector is sent there, and every browser and tab follows it.
+// This browser keeps a copy only to paint the next page in it before the state comes (theme.js, i18n.js). Until a choice is
+// made somewhere, the server holds none and each browser keeps its own
+function keepTheme(c) {                                                             // the theme on this page, and its copy for the next first paint
+  try { if (c === "auto") localStorage.removeItem("offerowl-theme"); else localStorage.setItem("offerowl-theme", c); } catch (_) { /* blocked: this page only */ }
+  applyTheme(c);
 }
-function pickLanguage(k) { setLang(k); act("/api/v1/settings", { lang: LANG }); redrawAll(); }   // the language, kept in this browser and told to the server
+function pickTheme(c) { keepTheme(c); act("/api/v1/settings", { theme: c }); redrawAll(); }   // the theme, as the menu, the setup guide and the inspector pick it
+function pickLanguage(k) { setLang(k); act("/api/v1/settings", { lang: k }); redrawAll(); }   // the language: the choice itself, so Auto stays Auto in the other browsers
+let lookHeld = null;                                                                // the theme and language the server held at the last state drawn ("" where none)
+function followLook() {                                                             // a choice made in another browser or tab is taken here
+  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}`;            // as the server holds them now
+  if (held === lookHeld) return;                                                    // nothing new there: an answer older than this page's own pick, still on its way, never undoes it
+  lookHeld = held;
+  if (["auto", "light", "dark"].includes(s.theme) && s.theme !== (document.documentElement.dataset.themeChoice || "auto")) keepTheme(s.theme);   // the panes redraw: their keys hold the look
+  if (["auto", "ko", "en"].includes(s.lang) && !LANG_ASKED && s.lang !== langPicked()) setLang(s.lang);   // an address's ?lang= wins for its page (i18n.js)
+}
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files
   const s = S.settings || {}, found = (S.agent && S.agent.found) || [];             // the settings and the CLIs this PC has
-  const options = [["auto", "Find it automatically"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "No agent"]];  // the backends
+  const options = AGENT_CHOICES;                                                    // the backends (core.js), as the guide lists them
   const themeNow = document.documentElement.dataset.themeChoice || "auto";          // the theme's choice
   const langNow = langPicked();                                                     // the language's choice
   const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
@@ -179,8 +193,10 @@ function agentPanel(sheet = false) {                                            
     h("span", { class: "mail", text: a.email || t("This PC's sign-in") }), h("span", { class: "how", text: [a.plan, a.backend === "codex" ? "Codex CLI" : a.backend === "openai-compat" ? t("Local model") : "Claude Code CLI"].filter(Boolean).join(", ") })) : null;
   const help = local && (a.state === "missing" || a.state === "signed_out") ? h("p", { class: "usage-none", style: "margin-top:8px",   // the address is the fix
       text: a.state === "missing" ? t("Set the local server's address in the settings menu.") : t("Nothing answers at the local server's address. Check it in the settings menu.") })
-    : a.state === "missing" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code or Codex."), " ",
+    : a.state === "missing" && a.backend !== "auto" ? h("p", { class: "usage-none", style: "margin-top:8px" }, t("Reading your files needs an AI agent such as Claude Code or Codex."), " ",   // an agent chosen and not on this PC; "Find it automatically" with none found says its state alone
     a.install ? h("a", { href: a.install, target: "_blank", rel: "noopener", text: t("How to get {name}", { name }) }) : null)   // the chosen agent's own page, as the state names it
+    : a.state === "missing" && (a.installs || []).length ? h("div", { class: "ag-get" }, a.installs.map((x) => h("a", { class: "btn sm", href: x.url, target: "_blank", rel: "noopener",   // none found on "Find it automatically": each agent's own page, side by side and of one weight
+      "data-key": "ag-get-" + x.backend }, icon("open"), t("How to get {name}", { name: t(AGENT_NAME[x.backend] || x.backend) }))))
     : null;   // signed out or off: the state and its key say it (no explanation in the product: the docs hold it)
   const sec = (v) => (v == null ? "–" : t("{n} s", { n: v }));                      // seconds in the page's words ("14.2초"); an en dash where there is no figure yet
   const ERR_WORDS = { timeout: "Timed out", rate_limited: "Too many requests", unavailable: "Not answering", signed_out: "Signed out" };   // the agent's last error, in words
@@ -205,7 +221,7 @@ function agentPanel(sheet = false) {                                            
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
     sheet ? h("div", { class: "menu-head" }, h("h2", { text: t("AI agent") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.agentPop = false; render(); } }, icon("close"))) : null,   // as the settings sheet: its name, and a key that closes it
     h("div", { class: "src", "data-state": lamp[0] },
-      h("div", { class: "src-top" }, sheet && a.backend === "none" ? null : h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),   // the sheet's head names it already: a row with no agent chosen says only its state
+      h("div", { class: "src-top" }, sheet && (a.backend === "none" || a.backend === "auto") ? null : h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),   // the sheet's head names it already: a row with no agent chosen, or none found, says only its state
       who, help,
       a.state === "ready" ? facts([[t("Model"), c.model || t("The agent's default")], [t("Effort"), c.effort || t("The agent's default")]]) : null,
       stats));
@@ -304,10 +320,12 @@ function render() {                                                             
 }
 function renderNow() {                                                              // one draw of the page
   if (!S) return;                                                                   // nothing yet
+  followLook();                                                                     // the theme and the language as the server holds them, before anything is drawn
   document.title = "Offerowl";                                                      // the tab's name
   if (S.open === 2 && !UI.opened) { UI.opened = true; UI.view = "profile"; }       // the fact review screen (src/ui) opens on the profile
   if (UI.view === "interview" || UI.view === "tracker") go(UI.view);                // a view remembered from before: now a part of the applications
   if (!VIEWS.some(([k]) => k === UI.view)) UI.view = "make";                       // a view this page no longer has
+  setupFirst();                                                                     // the guide by itself while the first run is not done (setup.js): before the panes, so a view remembered from an earlier workspace is never drawn, or fetched for, under it
   drawPane($("top"), "bar", drawBar);                                               // the bar
   drawPane($("canvas"), "canvas", (el) => ({ make: viewMake, profile: viewProfile, jobs: viewJobs, documents: viewDocuments, insights: viewInsights, library: viewLibrary }[UI.view] || viewMake)(el));
   $("canvas").setAttribute("aria-label", t(VIEWS.find(([k]) => k === UI.view)?.[1] || "Make"));  // the main area's name
@@ -321,7 +339,6 @@ function renderNow() {                                                          
   $("skip").textContent = t("Skip to the document");                                // the first key on the page
   drawPane($("setup"), "setup", drawSetup);                                         // the setup guide over the page, when open (setup.js)
   keepAddress();                                                                    // /?job=…&show=scripts only while it is what the page shows
-  setupFirst();                                                                     // by itself once, for a workspace that holds nothing yet
   notifyDue();                                                                      // due reminders as notifications
 }
 
@@ -329,6 +346,7 @@ function renderNow() {                                                          
 
 document.addEventListener("keydown", (e) => {                                       // keys that work everywhere
   if (UI.confirm != null) return;                                                   // the panel's question is answered first (core.js askFirst holds its keys)
+  if (e.key === "Tab" && UI.setup != null) { trapTab(e, document.querySelector("#setup .setup")); if (e.defaultPrevented) return; }   // the guide: Tab and Shift+Tab go round in it, never out to the page behind
   if (e.key === "Tab" && UI.menu) { trapTab(e, document.getElementById("menu")); if (e.defaultPrevented) return; }   // the settings: the page behind is dimmed
   if (e.key === "Tab" && UI.agentPop) { trapTab(e, document.querySelector(".barpop .pop")); if (e.defaultPrevented) return; }   // the agent's panel too
   const field = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;  // typing in a field
@@ -463,7 +481,7 @@ function fromAddress() {                                                        
   if (!jid || q.get("show") !== "scripts") return;                                  // any other address: the view this browser was on
   if (!(S.jobs || []).some((j) => j.id === jid)) {                                   // an application that is gone: said, and the address is the panel's own again
     history.replaceState(null, "", location.pathname);
-    toast(t("That application is not there any more. It may be in the Trash."), null, "info");
+    if (!(S.onboarding && S.onboarding.done === false)) toast(t("That application is not there any more. It may be in the Trash."), null, "info");   // a workspace before its first run never had it: the address is an earlier workspace's, dropped with no note
     return;
   }
   const part = { "#practice": "practice", "#deck": "deck", "#map": "map", "#talk": "talk" }[location.hash] || "search";   // an old link to a part of the kit (/kit/<id>/#practice) opens that part

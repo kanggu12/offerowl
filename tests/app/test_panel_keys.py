@@ -13,6 +13,7 @@ import subprocess  # the panel's server
 import sys  # the interpreter
 import tempfile  # a data folder of its own
 import unittest  # the runner
+import urllib.request  # the panel's own route that records the first run as done
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
@@ -52,8 +53,9 @@ class PanelKeys(unittest.TestCase):
             raise unittest.SkipTest(f"no Chromium for Playwright: {exc}")
         cls.errors = []
         try:  # a class whose start fails gets no tearDownClass: without this its server and browser outlived the run
+            urllib.request.urlopen(urllib.request.Request(base.rstrip("/") + "/api/v1/onboarding", data=b'{"done": true}', method="POST",
+                                                          headers={"Content-Type": "application/json", "Origin": base.rstrip("/")}), timeout=30).close()   # the setup guide is not the subject here: the first run marked done, as closing the guide does (setup.js)
             ctx = cls.browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR", bypass_csp=True)
-            ctx.add_init_script("try { localStorage.setItem('offerowl-setup-seen', '1'); } catch (_) {}")  # the setup guide is not the subject here
             cls.page = ctx.new_page()
             cls.page.on("pageerror", lambda e: cls.errors.append(str(e)))
             cls.page.goto(base + "?lang=en")
