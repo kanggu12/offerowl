@@ -2950,3 +2950,5 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
 }
 @media (hover: none) { .fact-row:hover .fact-t { text-decoration: none; } }       /* a finger's tap leaves no underline behind */
 .fact.open > .fact-row:hover .fact-t { text-decoration: none; }                       /* an open fact's row closes it: its whole title was underlined */
+/* ---- 0.16.5: the applications head's Trash key ---- */
+.viewhead > .trash-line { min-height: var(--ctl-h); }                                 /* as tall as the view switch and the keys beside it: 30 px among 36 px keys read as a slip at 1440 */
