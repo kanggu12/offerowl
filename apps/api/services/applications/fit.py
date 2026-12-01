@@ -170,7 +170,6 @@ class Fits:
         self._todo: dict = {}  # job -> posting key: the fits the thread makes next
         self._all = False  # every job's, asked for by warm()
         self._worker = None  # the one thread that makes them
-        self.made = 0  # fits made by the thread since the start (the tests and the measurements read it)
 
     # ---------------------------------------------------------------- reading
 
@@ -283,7 +282,10 @@ class Fits:
 
     def _make_for(self, job_id: str) -> None:
         """One job's fit, made when the one kept is not for its posting and the profile as they are now."""
-        if not self.ws.job_dir(job_id).is_dir():  # deleted, or renamed, meanwhile
+        try:
+            if not self.ws.job_dir(job_id).is_dir():  # renamed meanwhile
+                return
+        except ValueError:  # deleted for good meanwhile: no folder, no fit
             return
         posting = self.ws.posting(job_id)  # read once, now
         key = (posting_key(posting), self.facts.profile_hash())
@@ -294,7 +296,6 @@ class Fits:
         made = self._make(posting, key[1])
         if key[1] == self.facts.profile_hash():  # the profile did not change meanwhile (then the next poll asks for the newer one)
             self._keep(job_id, key, made)
-            self.made += 1
 
     # ---------------------------------------------------------------- making and keeping
 
