@@ -193,6 +193,7 @@ def _source(api, mid: str, plan: list) -> dict:
     """Delete a source for good (the caller holds the locks), through the profile, which owns its files. Adds to plan the edit
     the undo steps need: the profile's for its files, then its words out of the steps' labels. Returns what went."""
     words, files = profile.purge_source(api, mid)  # its file, its record, its facts' states and edits, where it filled a detail
+    api.fits.forget_stale()  # the fits made while its facts were in the profile quote them: they go, and are made again
 
     def edit(step: dict) -> bool:  # one undo step without it
         hit = files(step)  # its files first, as the profile gives them
@@ -304,6 +305,8 @@ def delete(api, rid: str | None = None, every: bool = False) -> dict:
     if not every and ids[0].partition(":")[0] not in ("source", "job", "material", "photo"):
         raise ValueError("removed")  # a made-up id
     risky = any(i.startswith(("source:", "job:")) for i in ids)  # a reading could add its facts back, a task write into its job
+    if risky and not every and rid not in {r["id"] for r in rows(api)}:  # not in the Trash (on the board or the list, gone, or made up)
+        raise ValueError("removed")  # said as such, whether a task runs or not (a job just added starts its analysis at once)
     if risky:
         _busy(api)
     for i in list(ids):  # each job's kit server stops first: it reads the folder that goes
