@@ -6,23 +6,68 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-01
+
+The first run, fixed: a setup guide every browser agrees on, empty pages that say what is missing with the key that does
+it, the example person marked as the example, and every word of the portfolio at a readable contrast.
+
+### Added
+
+- Two reads that tell a first try whether it can run before it is sent: `GET /api/v1/paths` for a typed path and
+  `GET /api/v1/posting` for a posting's link, each answered 200 with its verdict, so the page says why in words and sends
+  nothing that would be refused.
+- The agent's card on "Find it automatically" with no agent on this PC carries `installs`: each agent's own install page.
+
 ### Changed
 
-- The deck's checks measure every word for contrast, not only the figures': cards, labels and the footer against what lies
+- The setup guide follows the workspace's own first-run record, in every browser: it opens by itself until it is closed
+  (Done, its close key, Esc or a click beside it), closing it is kept on the server, and a reload in the middle brings it back
+  at its step. A workspace that already holds files, facts, applications or editions counts as past its first run.
+- The theme and the language picked in the guide, the menu or the inspector are the person's settings, kept by the server,
+  and every browser follows them; until one is picked, each browser keeps its own.
+- A page with nothing in it yet is one state with the key that does it: Insights with nothing to count (its parts come with
+  their data), a Library that never held a file (no filters and no table head), a Documents tab with no document (its head
+  offers only the keys that apply and keeps its height).
+- While every kept fact is the example person's, Make and Profile say so in one line, with "Remove the example" (the
+  example file's own removal, with Undo).
+- The notes after a build have their own room above the page, so the page no longer moves when they come.
+- A posting that cannot be used (empty, too short, a link that cannot be fetched) is said in one place, the note under the
+  box.
+- Make's four counts wait until one of them is not zero, so the drop zone, the first step, comes first (on a phone it
+  stood under the fold).
+- The deck's checks measure every word for contrast, not only the figures': cards, labels and the footer, against what lies
   under them on the page.
 
 ### Fixed
 
+- Starting over in a browser that had seen the old workspace opened it on the remembered view with no guide, naming an
+  application that was gone; a remembered view or application the workspace does not have is dropped.
+- The guide's "seen" mark was set when it opened: a reload in the middle lost the step, and a browser that refuses storage
+  never showed the guide. A page left open while the workspace starts over meets the guide at its next poll.
+- A band stayed after its cause was gone (a missing name, after trying the example); Make PDFs waits, with its reason beside
+  it, while there is nothing to typeset.
+- The example person's first PDFs came with notes (lines left with one word): its words are set so both editions come out
+  with none.
+- A note on a phone covered the page's title for 8 seconds or more: it closes at a tap, and one with no Undo leaves after 3
+  to 6 seconds.
+- A first action that could not run (a posting's documents with no facts, a typed path, a link that cannot be fetched) sent
+  a request that was refused and logged a console error.
+- The guide's ticks: a step shows one only when it needs nothing more; Look keeps its number.
+- The agent's state reads in one word everywhere (its card, its key and the list). On "Find it automatically" with no agent
+  on this PC it says Not found and offers each agent's own install page side by side, so no one company's agent stands for
+  every agent; the ask sheet names the agents together, or none.
+- Tab and Shift+Tab stay in the guide while it is open.
+- Colour that meant nothing on Make: its step numbers are one quiet grey, and the facts bar keeps its step's own hue.
+- The version on a phone and Insights' axis labels read at 11 px (they were 10 and 10.5).
+- The inspector's Korean labels keep their word spaces ("내가 고침").
 - The resume's faint text reads at the WCAG 4.5:1 contrast on white: the footer's name and page numbers (9A9A9A to
   717171), the crimson set's English section labels (8B8B94 to 71717A) and the default label tone (8A94A3 to 64707F).
-- An edition that leaves out the about-me also leaves out the motivation that belongs to it.
 - The portfolio's faint text reads at 4.5:1 too: the footer's name and page number (9A9A9A to 6B7280), the small labels
   (8A939F to 646C78), the English label beside a section title (8A94A3 to 64707F) and the footer on a dark panel (white at
-  0.5 to 0.72); a chapter's large number reads at 3:1 on its panel in every colour set and look (teal's dark panel, the light
-  look's pale one).
+  0.5 to 0.72); a chapter's large number reads at 3:1 on its panel in every colour set and look.
+- An edition that leaves out the about-me also leaves out the motivation that belongs to it.
 - The line checks no longer take a paragraph for another one that starts and ends with the same three words: a card's
-  paragraph was measured on a later line of the same ends (its own one-word last line went unsaid, the other was reported
-  missing).
+  paragraph was measured on a later line with the same ends, so its own one-word last line went unsaid.
 
 ## [0.16.2] - 2026-11-26
 
@@ -1201,7 +1246,8 @@ Offerowl in one release: your files in, the whole application out, every sentenc
 - Links: an address in a next step, a round's notes, a reminder or a file you added (a meeting's, a booking page's)
   opens in a new tab, named for its service (Google Meet, Zoom, Teams, Calendly) or its site.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.2...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.3...HEAD
+[0.16.3]: https://github.com/kanggu12/offerowl/compare/v0.16.2...v0.16.3
 [0.16.2]: https://github.com/kanggu12/offerowl/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/kanggu12/offerowl/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/kanggu12/offerowl/compare/v0.15.1...v0.16.0
