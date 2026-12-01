@@ -51,7 +51,7 @@
   /* Colour that means something, so parts can be told apart at a glance. A ring of ten hues at one
      lightness, one per section (ids, section names, tabs), and one colour per kind of field (KO, EN, the spoken script, the key line, cautions) */
   --k0: #714aab; --k1: #0366ab; --k2: #02736e; --k3: #017651; --k4: #5b6c02; --k5: #9f366c; --k6: #8e5302; --k7: #8e3e8f; --k8: #4858b7; --k9: #046f86;
-  --c-ko: #0366ab; --c-en: #02736e; --c-short: #017651; --c-key: #8e5302; --c-note: #cc1e54; --c-bold: #8e5302;
+  --c-ko: #0366ab; --c-en: #02736e; --c-short: #017651; --c-key: #8e5302; --c-note: #b81a4b; --c-bold: #8e5302;
   --card-fill: #ffffff; --pane-fill: linear-gradient(145deg, rgba(255, 255, 255, .96), rgba(255, 255, 255, .84)); --pane-line: rgba(29, 28, 29, .10);
   color-scheme: light;
 }
@@ -277,10 +277,16 @@ main.browse .rank { display: none; }
 /* No exact script: Classic's warning band, the tone at 16% */
 .weak { margin: 0 0 .6em; padding: .55em .8em; border-radius: 2px; background: color-mix(in srgb, var(--warn-tone) 16%, transparent); color: var(--ink); }
 .weak b { color: var(--warn-tone); }
+/* A question no script matches in a kit with no script for such questions: said at the board's top with the key back to the
+   contents, the board's room kept (the board was blank: 1186 x 717 px of nothing, none at all on a phone) */
+.cards.none { align-items: flex-start; }
+.cards > .none { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 4px 0; color: var(--ink); }
+.cards > .none p { margin: 0; font-weight: 650; }
+.rank:empty { visibility: hidden; }  /* nothing on the board: nothing to list beside it */
 
 .body { line-height: 1.62; color: var(--ink); }
 .lang-ko .fld.en, .lang-en .fld.ko { display: none; }
-.lang-en .fld.note { opacity: .55; }  /* EN view: the Korean caution notes are cues for follow-ups, so they are only dimmed */
+.lang-en .fld.note p { color: var(--graphite); }  /* EN view: the Korean caution notes are cues for follow-ups, in the quiet ink; dimmed by opacity they read at 2.3:1 to 3:1 */
 .fld { margin: .55em 0; }
 .fld:first-child { margin-top: 0; }
 .fld p { margin: 0; }
@@ -997,9 +1003,16 @@ function plan(el, cForce, cache) {  // place every board answer: short ones stac
   return { slots, order, cw, C };
 }
 const PHONE = window.matchMedia("(max-width: 720px)");  // a phone: one column that scrolls down (the same width as the CSS rule)
+function noneRow() {  // a question no script matches, and no script for such questions: said, with the key back to the contents
+  const row = document.createElement("div"); row.className = "none"; row.setAttribute("role", "status");
+  row.innerHTML = `<p>${esc(fmt("weak"))}</p>${HINT ? `<span>${esc(HINT)}</span>` : ""}`;  // the kit's own words, and its hint
+  const key = $("#home").cloneNode(true); key.removeAttribute("id"); key.addEventListener("click", goHome); row.append(key);  // the bar's own contents key
+  return row;
+}
 function layoutPhone(el) {  // the board on a phone: every answer in one column, in rank order
   el.className = "cards phone lang-" + lang;  // the phone's column (CSS)
   el.innerHTML = board.map((r, k) => cardHtml(r, k)).join("");  // no measuring: the column grows with the cards
+  if (!board.length) el.append(noneRow());  // nothing matched: said, never an empty column
   if (words.length) el.querySelectorAll(".card").forEach((c) => markQuery(c, words));  // the query's words underlined
   boardOrder = board.map((_, k) => k); shownSet = new Set(board.map((r) => r.i)); nextOffset = 0;  // the same bookkeeping as the board
   window.scrollTo(0, 0);  // the best answer first
@@ -1014,6 +1027,7 @@ function layout() {  // the board for the current results, scrolled to its start
     board = results.concat(ITEMS.slice(last + 1, last + 21).map((_, j) => ({ i: last + 1 + j, score: 0, kn: 0, dn: 0, sim: null, why: null }))).slice(0, 60);
   }
   if (PHONE.matches) { layoutPhone(el); return; }  // a phone scrolls down instead of sliding sideways
+  if (!board.length) { el.classList.add("none"); el.replaceChildren(noneRow()); boardOrder = []; drawRank(); return; }  // said where the answers stand, the board before it gone
   const cache = new Map(); const cols = (q) => q.slots.reduce((a, x) => a + (x.kind === "block" ? x.n : 1), 0);  // columns a plan takes
   let p = plan(el, 0, cache);
   const c0 = p.C;  // nothing more to show: fewer, wider columns until the answers fill them (never wider than about 1.7 columns)
@@ -1246,7 +1260,8 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault(); return;
   }
   if ((e.key === "/" && document.activeElement !== q) || (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey))) { q.focus(); q.select(); e.preventDefault(); return; }
-  if (document.activeElement !== q && e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey) { q.focus({ preventScroll: true }); q.select(); }  // a new question replaces the old one (Space stays a key's own: it presses the key in focus)
+  const typed = e.key.length === 1 || e.key === "Process" || e.isComposing || e.keyCode === 229;  // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
+  if (document.activeElement !== q && typed && e.key !== " " && !e.ctrlKey && !e.metaKey) { q.focus({ preventScroll: true }); q.select(); }  // a new question replaces the old one (Space stays a key's own: it presses the key in focus)
 });
 $("#theme").addEventListener("click", () => {  // light, dark, then back to the OS setting
   const order = ["", "light", "dark"]; const cur = document.documentElement.dataset.theme || "";

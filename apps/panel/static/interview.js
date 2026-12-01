@@ -18,6 +18,7 @@ function taggedDoc(fam, path) {                                                 
 }
 const ivSmooth = () => (document.documentElement.dataset.motion === "off" ? "auto" : "smooth");   // a scroll that moves only when motion is on (theme.js)
 function ivKitData(j) {                                                             // every script with its words, in the panel's language (megabytes for a large kit)
+  if (!j.kit) return null;                                                          // no kit (the state says so before the board does): a carry just undone asked for a view that was gone, a 404
   return taggedDoc(`ivv|${j.id}|${LANG}`, `/api/v1/jobs/${enc(j.id)}/interview/view?lang=${LANG}`);
 }
 function ivKitView(j) {                                                             // the job's script view (kit.js): made when its scripts first arrive, again only when a kit file changes; null while they load

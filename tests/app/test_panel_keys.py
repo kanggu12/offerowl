@@ -384,7 +384,7 @@ class PanelKeys(unittest.TestCase):
         p, sent = self.page, []
         watch = lambda r: r.method == "POST" and "/api/v1/interview/" in r.url and sent.append(r.url.split("/api/v1/interview/")[1].split("?")[0])  # noqa: E731
         steps = lambda: p.evaluate("async () => (await (await fetch('/api/v1/history')).json()).steps.map((s) => s.id)")  # noqa: E731  the undo steps, newest first
-        key = "(sel) => { const k = document.querySelector(sel); return k ? [k.disabled, k.getAttribute('aria-busy'), k.textContent.trim()] : null; }"
+        key = "(sel) => { const k = document.querySelector(sel); return k ? [k.disabled, k.getAttribute('aria-busy'), k.querySelector('.kk-words > .on').textContent.trim()] : null; }"   # the words seen
         first = p.evaluate("S.job")  # the application whose kit tests 7b and 7c made
         other = p.evaluate("S.jobs.find((j) => j.company === 'Delta Payments').id")  # test 7f's, with no kit
         p.on("request", watch)
@@ -393,9 +393,9 @@ class PanelKeys(unittest.TestCase):
             p.wait_for_selector("[data-key=iv-remake]", timeout=30000)
             before = steps()
             p.click("[data-key=iv-remake]")
-            self.assertEqual([True, "true", "Making the question map…"], p.evaluate(key, "[data-key=iv-remake]"))  # at once
+            self.assertEqual([True, "true", "Making…"], p.evaluate(key, "[data-key=iv-remake]"))  # at once
             p.evaluate("render()")  # a poll draws the tab again meanwhile
-            self.assertEqual([True, "true", "Making the question map…"], p.evaluate(key, "[data-key=iv-remake]"))
+            self.assertEqual([True, "true", "Making…"], p.evaluate(key, "[data-key=iv-remake]"))
             self.assertTrue(p.evaluate(key, "[data-key=iv-scenes]")[0])  # the application's other kit keys wait with it
             for _ in range(2):  # more clicks while it works
                 p.click("[data-key=iv-remake]", force=True)
@@ -410,10 +410,13 @@ class PanelKeys(unittest.TestCase):
             p.wait_for_selector("[data-key=iv-carry-from]", state="attached", timeout=30000)
             p.evaluate("(jid) => { const s = document.querySelector('[data-key=iv-carry-from]'); s.value = jid; s.dispatchEvent(new Event('change')); }", first)
             before = steps()
+            row = "() => [...document.querySelectorAll('.ivpart .part-keys button')].map((k) => { const r = k.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; })"
+            idle = p.evaluate(row)  # every key of the row, where it stands and how wide
             p.click("[data-key=iv-carry]")
-            self.assertEqual([True, "true", "Bringing its scripts…"], p.evaluate(key, "[data-key=iv-carry]"))
+            self.assertEqual([True, "true", "Bringing…"], p.evaluate(key, "[data-key=iv-carry]"))
+            self.assertEqual(idle, p.evaluate(row))  # the working key keeps its width: the keys after it stayed (they moved 22 px)
             p.evaluate("render()")
-            self.assertEqual([True, "true", "Bringing its scripts…"], p.evaluate(key, "[data-key=iv-carry]"))
+            self.assertEqual([True, "true", "Bringing…"], p.evaluate(key, "[data-key=iv-carry]"))
             p.click("[data-key=iv-carry]", force=True)
             p.wait_for_function("!kitBusy(S.job)", timeout=120000)
             self.assertEqual(["carry"], sent)
@@ -441,6 +444,56 @@ class PanelKeys(unittest.TestCase):
         p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
         p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
 
+    def test_7ga_an_undone_carry_asks_for_no_scripts_that_are_gone(self):
+        # a kit carried into an application that had none, its scripts on screen, then the carry undone: the page asked for the
+        # scripts' view of a kit that was gone (a 404 and an error in the console)
+        p, bad = self.page, []
+        first = p.evaluate("S.job")  # the application whose kit tests 7b and 7c made
+        other = p.evaluate("S.jobs.find((j) => j.company === 'Delta Payments').id")  # test 7f's, with no kit
+        watch = lambda r: "/interview/view" in r.url and r.status >= 400 and bad.append(r.status)  # noqa: E731
+        p.evaluate("(jid) => { openApplication(jid, 'interview'); UI.ivPart = 'map'; render(); }", other)
+        p.wait_for_selector("[data-key=iv-carry-from]", state="attached", timeout=30000)
+        p.evaluate("(jid) => { const s = document.querySelector('[data-key=iv-carry-from]'); s.value = jid; s.dispatchEvent(new Event('change')); }", first)
+        p.click("[data-key=iv-carry]")
+        p.wait_for_function("!kitBusy(S.job) && !!(S.jobs.find((j) => j.id === S.job) || {}).kit", timeout=120000)
+        step = p.evaluate("async () => (await (await fetch('/api/v1/history')).json()).steps[0].id")  # the carry's own step
+        p.evaluate("UI.ivPart = 'search'; render()")
+        p.wait_for_selector("#canvas .kit .kit-q", timeout=60000)  # its scripts on screen
+        p.on("response", watch)
+        try:
+            p.evaluate("(id) => undoOnly(id)", step)
+            p.wait_for_function("(jid) => !(S.jobs.find((j) => j.id === jid) || {}).kit", arg=other, timeout=30000)
+            p.wait_for_selector("#canvas .ivpart .empty", timeout=30000)  # the tab says there is no kit
+        finally:
+            p.remove_listener("response", watch)
+        self.assertEqual([], bad)
+        p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
+        p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
+
+    def test_7gb_a_pick_of_scene_files_says_each_reason_apart_and_names_a_few_numbers(self):
+        # the note folded an empty file, a file of too many scenes and one of too long a scene into "held no scenes", and named
+        # every number that changed (2,000 of them filled the screen): each reason now has its own words, three numbers are
+        # named and the rest counted
+        p = self.page
+        first = p.evaluate("S.job")  # the application whose kit tests 7b and 7c made
+        folder = self.tmp / "picked-apart"
+        folder.mkdir(exist_ok=True)
+        (folder / "empty.md").write_text("", encoding="utf-8")
+        (folder / "plain.md").write_text("Words with no scene in them.\n", encoding="utf-8")
+        (folder / "many.md").write_text("## Z. Many\n\n" + "".join(f"### Z{n}. q{n}\n\n**나** a{n}\n\n" for n in range(1, 1002)), encoding="utf-8")
+        (folder / "long.md").write_text("## Z. Long\n\n### Z1. q\n\n**나** " + "x" * 50_001 + "\n", encoding="utf-8")
+        (folder / "dup.md").write_text("## X. Again\n\n" + "".join(f"### X7. 다시 {n} / Again {n}\n\n**면접관** Hi {n}?\n**나** Hello {n}.\n\n" for n in range(1, 7)), encoding="utf-8")   # one number six times: five change
+        p.evaluate("(jid) => { openApplication(jid, 'interview'); UI.ivPart = 'map'; UI.scenesFor = jid; render(); }", first)
+        p.set_input_files("#scenepick", [str(folder / n) for n in ("empty.md", "plain.md", "many.md", "long.md", "dup.md")])
+        p.wait_for_function("!kitBusy(S.job) && document.getElementById('toast').textContent.includes('scenes added')", timeout=120000)
+        said = p.evaluate("document.getElementById('toast').textContent")
+        for words in ("6 scenes added.", "1 file was empty.", "1 file held no scenes.", "1 file holds more than 1,000 scenes.",
+                      "1 file has a scene longer than 50,000 characters."):
+            self.assertIn(words, said)
+        self.assertIn("Numbers changed so that none is used twice: X7 → X7-2, X7 → X7-3, X7 → X7-4 and 2 more.", said)
+        p.click("#toast .toast-key")  # its Undo takes the pick back
+        p.wait_for_function("() => !document.getElementById('toast').textContent.includes('scenes added')", timeout=30000)
+
     def test_7h_a_question_nothing_is_close_to_shows_its_best_three_and_a_row(self):
         # a question no script is close to (one word of three in any script) gets the warning on its best card, its best
         # three cards and one row that opens the rest; the board drew 24 unrelated cards over 13 screens
@@ -463,6 +516,55 @@ class PanelKeys(unittest.TestCase):
         self.assertGreater(p.evaluate("document.querySelectorAll('#canvas .kit-cards .kit-card').length"), 3)  # the rest on the board, as for any question
         self.assertEqual(0, p.locator("#canvas .kit-rank [data-more=weak]").count())
         p.evaluate("document.querySelector('#canvas .kit .kit-home').click()")  # the contents again
+
+    def test_7hb_a_question_nothing_matches_is_said_with_the_key_to_the_contents(self):
+        # a kit with no script for questions without one: a question no word of which is in any script left the board blank
+        # (586 px of nothing at 1440, none at all on a phone); it says so where the answers stand, with the key back to the
+        # contents, and the list beside it, with nothing to list, is not drawn
+        p = self.page
+        p.evaluate("go('interview'); UI.ivPart = 'search'; render()")
+        p.wait_for_selector("#canvas .kit .kit-q", timeout=60000)
+        p.fill("#canvas .kit .kit-q", "zzzxqj qqxzv")
+        p.press("#canvas .kit .kit-q", "Enter")
+        p.wait_for_function("!!document.querySelector('#canvas .kit-cards .kit-none')", timeout=20000)
+        got = p.evaluate("""() => { const none = document.querySelector('#canvas .kit-cards .kit-none'), key = none.querySelector('button');
+            return { words: none.querySelector('h3').textContent, key: key.textContent.trim(), cards: document.querySelectorAll('#canvas .kit-cards .kit-card').length,
+                     list: getComputedStyle(document.querySelector('#canvas .kit-rank')).visibility }; }""")
+        self.assertEqual({"words": "No script fits this question.", "key": "Contents", "cards": 0, "list": "hidden"}, got)
+        p.click("#canvas .kit-cards .kit-none button")
+        p.wait_for_selector("#canvas .kit-toc", timeout=10000)  # the contents again
+        self.assertEqual("", p.evaluate("document.querySelector('#canvas .kit .kit-q').value"))
+
+    def test_7hc_a_korean_letter_typed_on_a_key_goes_to_the_question_box(self):
+        # "type anywhere to ask" took a key whose name is one letter; an input method sends "Process" for a Korean letter, so
+        # Hangul typed with the keyboard on one of the view's keys stayed there
+        p = self.page
+        p.evaluate("go('interview'); UI.ivPart = 'search'; render()")
+        p.wait_for_selector("#canvas .kit .kit-home", timeout=60000)
+        typed = """() => { const k = document.querySelector('#canvas .kit .kit-home'); k.focus();
+            k.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', bubbles: true, cancelable: true }));
+            return document.activeElement === document.querySelector('#canvas .kit .kit-q'); }"""
+        self.assertTrue(p.evaluate(typed))
+
+    def test_7hd_the_cautions_in_english_only_read_at_4_5_to_1(self):
+        # English only: the Korean cautions under a script were dimmed by opacity and read at 2.6:1 (3.4:1 in the dark); in the
+        # quiet ink they read at 4.5:1 or more, the label too
+        p = self.page
+        p.evaluate("go('interview'); UI.ivPart = 'search'; render()")
+        p.wait_for_selector("#canvas .kit .kit-q", timeout=60000)
+        audit = (ROOT / "tests" / "app" / "audit.js").read_text(encoding="utf-8")  # the layout measurer's contrast, as the walk runs it
+        try:
+            p.click("#canvas .kit [data-lang=en]")  # English only
+            p.fill("#canvas .kit .kit-q", "자기소개")  # the example's script with a caution under it
+            p.press("#canvas .kit .kit-q", "Enter")
+            p.wait_for_function("!!document.querySelector('#canvas .kit-cards .kit-card .fld.note')", timeout=20000)
+            p.evaluate("document.querySelector('#canvas .kit-cards .kit-card .fld.note').scrollIntoView({ block: 'center' })")   # in sight: the measurer reads what is drawn
+            p.wait_for_timeout(300)
+            faint = [f for f in p.evaluate(audit, []).get("contrast", []) if any(w in f["el"] for w in ("Caution", "주의", "1분을"))]   # its label and its words
+            self.assertEqual([], faint)
+        finally:
+            p.click("#canvas .kit [data-lang=both]")
+            p.evaluate("document.querySelector('#canvas .kit .kit-home').click()")  # the contents again
 
     def test_7i_a_board_card_s_day_is_never_cut(self):
         # a card's foot holds its day, the "+" of a next step and the move key: from 900 to 1300 px the board's columns are
@@ -614,6 +716,21 @@ class PanelKeys(unittest.TestCase):
         p.wait_for_function("(jid) => S.job === jid", arg=opened, timeout=10000)
         if extra:  # the row this test added goes
             p.evaluate("(jid) => act('/api/v1/jobs/remove', { job: jid })", extra)
+
+    def test_7r_a_talk_s_minutes_go_as_typed(self):
+        # the talk's form sent 30 for a minutes box holding 0, kept without a word while 9999 was refused: it sends what was
+        # typed, and the minutes' own words say why it was not kept; an empty box keeps no minutes (the usual length)
+        p = self.page
+        jid = p.evaluate("S.job")
+        got = p.evaluate("""(jid) => { UI.talkDraft = UI.talkDraft || {}; const kept = UI.talkDraft[jid];
+            const sent = (m) => { UI.talkDraft[jid] = { topics: '소개', minutes: m, when: '', format: '', request: '' }; return talkBrief(jid).minutes; };
+            const out = [sent('0'), sent(''), sent('30.5'), sent('45')];
+            if (kept) UI.talkDraft[jid] = kept; else delete UI.talkDraft[jid];
+            return out; }""", jid)
+        self.assertEqual([0, None, 30.5, 45], got)
+        refused = p.evaluate("(jid) => act('/api/v1/interview/talk/brief', { job: jid, brief: { topics: [{ title: '소개' }], minutes: 0 } })", jid)
+        self.assertIsNone(refused)  # not kept
+        p.wait_for_function("document.getElementById('toast').textContent.includes('A talk lasts 5 to 120 minutes, in whole minutes.')", timeout=10000)
 
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)

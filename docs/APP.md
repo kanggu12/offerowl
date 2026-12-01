@@ -348,7 +348,9 @@ every dated step.
   come up on a board of columns, a long script across several, with the answers in reading order beside it, and a vertical
   wheel turns the board a screen at a time; on a phone or a narrow column they run down one column and the sections become
   one row to swipe, which stops with a section's key whole at its start. A question no script is close to shows that it
-  is so on the best card (with the kit's own `weak_hint`), its best three cards, and one row that opens the rest. Both, KO
+  is so on the best card (with the kit's own `weak_hint`), its best three cards, and one row that opens the rest; a question
+  no script matches says so where the answers stand, with the key back to the contents (or the kit's script for questions
+  without one, when it names one). Typing anywhere in the view, a Korean letter too, goes to the box. Both, KO
   and EN choose the scripts' language (Alt+1 to Alt+3 while the keyboard is in the view, where
   they take the place of the panel's own Alt+1 and on); the settings key sets the type size and
   the column width. The ranking is the kit's own (the same lines of code as its page, `tests/packaging/test_kit_engine.py`):
@@ -386,11 +388,12 @@ every dated step.
   to point, what to say, the one line when time runs short, the questions to expect), then the questions with what backs
   each answer; beside it the keys to the slides and the script as PDFs and **Save to the Desktop**. It needs no question map.
 - "Add scenes you wrote" takes scene files in the kit's markdown (`.md` or `.txt`) into the job's kit folder (`POST
-  /api/v1/interview/scenes`): a file of another kind, one with no scene, or one whose words the kit holds already, is refused
-  (each with its own word in the note), a name already there gets a number, and files named `deep…`, `terms…` or `notes…`
-  keep those roles in kit.json. The files of one pick are one undo step, with Undo on the note; when two scenes share a
-  number, one takes the next free one (`Z9-2`), and the note names each number that changed. The map's line counts the
-  scenes you added. Each
+  /api/v1/interview/scenes`): a file of another kind (`scenes_kind`), an empty one, one with no scene (`not_scenes`), one of
+  more than 1,000 scenes (`scenes_many`), one with a scene longer than 50,000 characters (`scene_long`), or one whose words
+  the kit holds already (`already_there`), is refused (each with its own words in the note), a name already there gets a
+  number, and files named `deep…`, `terms…` or `notes…` keep those roles in kit.json. The files of one pick are one undo
+  step, with Undo on the note; when two scenes share a number, one takes the next free one (`Z9-2`), and the note names the
+  first three numbers that changed and counts the rest. The map's line counts the scenes you added. Each
   write that changes the kit's scripts or its map (scenes added, a kit carried, **Make the question map**, **Make the
   question map again**) is an undo step of its own that takes the question map back with it, and the kit's folders when the
   write made them. Its key says it is working from the click until the answer, and takes no second click.

@@ -650,7 +650,7 @@ const STEP_WORDS = { queued: "Starting", waiting_turn: "Waiting for the task bef
 // (three clicks sent three requests and made three undo steps). Kept in UI, not on the key: a poll draws the
 // tab again meanwhile, and the key drawn anew is still busy.
 const kitBusy = (jid) => (UI.kitBusy || {})[jid] || "";                            // what of the application's kit runs now ("" for nothing)
-const kitBusyWords = (what) => ({ map: t("Making the question map…"), scenes: t("Adding the scenes…"), carry: t("Bringing its scripts…"), scripts: t("Writing…") })[what] || "";   // a busy key's words
+const kitBusyWords = (what) => ({ map: t("Making…"), scenes: t("Adding…"), carry: t("Bringing…"), scripts: t("Writing…") })[what] || "";   // a busy key's words, shorter than its own: the key keeps its width (kitKey)
 async function kitWork(jid, what, run) {                                            // one long kit action of an application at a time; null when one runs already
   UI.kitBusy = UI.kitBusy || {};                                                    // per application
   if (UI.kitBusy[jid]) return null;                                                 // a second click while the first runs: nothing more is sent
@@ -658,8 +658,12 @@ async function kitWork(jid, what, run) {                                        
   try { return await run(); } finally { delete UI.kitBusy[jid]; render(); }        // free again, whatever the answer
 }
 function kitKey(jid, what, attrs, mark, words) {                                    // a kit action's key: its busy words while it runs, held while another of the application's runs
-  const busy = kitBusy(jid);                                                        // what runs now, if anything
-  return h("button", { ...attrs, disabled: busy || attrs.disabled || null, "aria-busy": busy === what ? "true" : null }, icon(mark), busy === what ? kitBusyWords(what) : words);   // its own words, or the working ones
+  const busy = kitBusy(jid), on = busy === what;                                    // what runs now, if anything; whether it is this key's own
+  // its mark with its words, and its mark with the working words, in one cell, the other one unseen: the key keeps its idle
+  // width while it works and the one in sight stays on its middle (the longer working words pushed the keys after it 22 to
+  // 38 px along their row, or onto another row on a phone)
+  return h("button", { ...attrs, disabled: busy || attrs.disabled || null, "aria-busy": on ? "true" : null },
+    h("span", { class: "kk-words" }, h("span", { class: on ? "" : "on" }, icon(mark), words), h("span", { class: on ? "on" : "" }, icon(mark), kitBusyWords(what))));   // its own words, or the working ones
 }
 async function carryKit(jid) {                                                     // another application's kit brought in whole (src/interview/carry.py): one request a click, its Undo on the note
   const from = (UI.carryFrom || {})[jid];                                           // the application picked
@@ -977,7 +981,8 @@ function talkDraft(jid, st) {                                                   
 }
 function talkBrief(jid) {                                                           // the form as the API keeps it
   const d = UI.talkDraft[jid];
-  return { topics: d.topics.split("\n").map((x) => x.trim()).filter(Boolean).map((title) => ({ title })), minutes: Number(d.minutes) || 30,
+  const typed = String(d.minutes === undefined || d.minutes === null ? "" : d.minutes).trim();   // the minutes as typed: 0 was kept as 30 without a word while 9999 was refused
+  return { topics: d.topics.split("\n").map((x) => x.trim()).filter(Boolean).map((title) => ({ title })), minutes: typed === "" ? null : Number.isFinite(Number(typed)) ? Number(typed) : typed,   // an empty box: the usual length; anything else as typed, for the server's check to say
     when: d.when.trim(), format: d.format.trim(), request: d.request.trim(), lang: docLang() };
 }
 async function talkMake(jid) {                                                      // keep the brief, then make the talk

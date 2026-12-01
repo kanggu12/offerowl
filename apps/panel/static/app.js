@@ -378,25 +378,34 @@ $("scrim").addEventListener("click", () => { UI.drawer = false; if (UI.askOpen) 
 $("filepick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // picked files start a run
 $("scenepick").addEventListener("change", async (e) => {                         // interview scenes written before, into the job in view
   const files = [...e.target.files]; e.target.value = ""; const jid = UI.scenesFor; if (!files.length || !jid) return;
-  let scenes = 0, refused = 0, twice = 0, kind = 0, step = null; const renamed = [];   // what came in, what held no scenes, what was in the kit already, what was no .md or .txt
+  let scenes = 0, step = null; const renamed = [];                                  // what came in, the step its Undo takes back, the numbers that changed
+  const why = { already_there: 0, scenes_kind: 0, empty: 0, too_large: 0, scenes_many: 0, scene_long: 0, not_scenes: 0, other: 0 };   // the files refused, by the server's reason
   const ran = await kitWork(jid, "scenes", async () => {                            // the key busy from the pick until the last answer: a second pick waits
     for (const f of files) {                                                        // one request each, every later one joining the first's step: one Undo takes the pick back
       try {
         const r = await postFile(`/api/v1/interview/scenes?job=${enc(jid)}` + (step ? `&join=${enc(step)}` : ""), f);
         const j = await r.json().catch(() => ({}));                                 // its answer
         if (r.ok) { scenes += j.scenes || 0; step = j.step || step; renamed.push(...(j.renamed || [])); }   // counted; the step the toast's Undo takes back, and a number the kit had already
-        else if (j.error === "already_there") twice++; else if (j.error === "scenes_kind") kind++; else refused++;   // the reason, as the server gives it
-      } catch (_) { refused++; }
+        else why[j.error in why ? j.error : "other"]++;                             // the reason, as the server gives it: an empty or too large file was said as one with no scenes
+      } catch (_) { why.other++; }
     }
     return true;                                                                    // the pick was sent
   });
   if (!ran) return;                                                                 // another kit action of this application ran: nothing was sent
-  const said = [scenes || !(refused || twice || kind) ? tn(scenes, "{n} scene added.", "{n} scenes added.") : "",
-    renamed.length ? t("Numbers changed so that none is used twice: {list}.", { list: renamed.map(([a, b]) => `${a} → ${b}`).join(", ") }) : "",   // each number that changed, and what it is now
-    twice ? tn(twice, "{n} file was in the kit already.", "{n} files were in the kit already.") : "",
-    kind ? tn(kind, "{n} file is not .md or .txt.", "{n} files are not .md or .txt.") : "",
-    refused ? tn(refused, "{n} file held no scenes.", "{n} files held no scenes.") : ""].filter(Boolean).join(" ");   // each reason on its own
-  toast(said, step ? { words: t("Undo"), run: () => undoOnly(step) } : null, refused || twice || kind ? "warn" : "done");   // every file of the pick in one step: its Undo on the note
+  const refused = Object.values(why).reduce((a, n) => a + n, 0);                   // the files that did not come in
+  const RENAMES_SHOWN = 3;                                                          // the numbers named in the note: 2,000 of them filled the screen
+  const list = renamed.slice(0, RENAMES_SHOWN).map(([a, b]) => `${a} → ${b}`).join(", ") + (renamed.length > RENAMES_SHOWN ? " " + t("and {n} more", { n: renamed.length - RENAMES_SHOWN }) : "");
+  const said = [scenes || !refused ? tn(scenes, "{n} scene added.", "{n} scenes added.") : "",
+    renamed.length ? t("Numbers changed so that none is used twice: {list}.", { list }) : "",   // the first numbers that changed, and how many more
+    why.already_there ? tn(why.already_there, "{n} file was in the kit already.", "{n} files were in the kit already.") : "",
+    why.scenes_kind ? tn(why.scenes_kind, "{n} file is not .md or .txt.", "{n} files are not .md or .txt.") : "",
+    why.empty ? tn(why.empty, "{n} file was empty.", "{n} files were empty.") : "",
+    why.too_large ? tn(why.too_large, "{n} file is larger than 60 MB.", "{n} files are larger than 60 MB.") : "",
+    why.scenes_many ? tn(why.scenes_many, "{n} file holds more than 1,000 scenes.", "{n} files hold more than 1,000 scenes.") : "",
+    why.scene_long ? tn(why.scene_long, "{n} file has a scene longer than 50,000 characters.", "{n} files have a scene longer than 50,000 characters.") : "",
+    why.not_scenes ? tn(why.not_scenes, "{n} file held no scenes.", "{n} files held no scenes.") : "",
+    why.other ? tn(why.other, "{n} file could not be added.", "{n} files could not be added.") : ""].filter(Boolean).join(" ");   // each reason on its own
+  toast(said, step ? { words: t("Undo"), run: () => undoOnly(step) } : null, refused ? "warn" : "done");   // every file of the pick in one step: its Undo on the note
   if (typeof boardReload === "function") boardReload(jid);                          // the board reads them again
   refresh();
 });
