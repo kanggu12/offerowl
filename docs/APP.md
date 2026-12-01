@@ -13,7 +13,7 @@ page is the reference.
 | The desktop app, from a checkout | `python3 apps/desktop/app.py` | the same panel, opened for you, with an icon in the notification area |
 | The desktop app, built | `Offerowl.exe` (Windows), `Offerowl.app` (macOS), `Offerowl` (Linux) | the same |
 | The API alone, or one call | `python3 -m apps.api serve`, `python3 -m apps.api get /api/v1/state` | [The HTTP API](ARCHITECTURE.md#the-http-api) |
-| The fact review screen alone | `python3 src/ui/server.py` | the profile view, at the address it prints |
+| The fact review screen alone | `python3 apps/panel/review.py` | the profile view, at the address it prints |
 
 The panel needs Python 3.10 or newer and nothing else to run. The built app carries its own Python. Typeset PDFs ("Make
 PDFs") print with the PC's Chrome or Edge in the built app; from a checkout they render in the render container through
@@ -88,7 +88,7 @@ one. Under the band, every application still going (a dozen at most) stands as a
    hidden folders, code folders such as `node_modules`, the system's own folders (`AppData`, `Library`, `Program Files` and the
    like), Office lock files and kinds the readers do not know. It reads up to 80 files of 60 MB each, documents first, then
    notes, then pictures, and stops looking after 4,000 files (a path with nothing readable is said under its box, asked
-   first with `GET /api/v1/paths`). A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
+   first with `POST /api/v1/paths`). A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
 2. **Grounded writing**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
    contact, read the posting, write the resume, make the English edition, draw the figures, answer the form's questions when the
    posting lists them, make the PDFs, write interview scripts and save to the Desktop; without a posting, the steps that need one

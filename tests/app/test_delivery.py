@@ -375,8 +375,9 @@ class DeskPortfolio(Edition):
         for bad in ("1.99", True):  # text and a switch: refused with the setting's name
             with self.assertRaises(ValueError):
                 self.setting({"deck_max_mb": bad})
-        for bad in (-1, 0, 5000, float("nan")):  # nothing, too much, not a number: a number, so ignored
-            self.setting({"deck_max_mb": bad})
+        for bad in (-1, 0, 5000, float("nan")):  # nothing, too much, not a number: refused with the setting's name too (each was answered ok and kept nothing)
+            with self.assertRaises(ValueError, msg=bad):
+                self.setting({"deck_max_mb": bad})
             self.assertNotIn("deck_max_mb", self.a.settings(), bad)
         self.setting({"deck_max_mb": 1.99})  # under a site's 2 MB, however it counts a megabyte
         self.assertEqual(1.99, self.a.settings()["deck_max_mb"])

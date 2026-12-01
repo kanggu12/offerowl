@@ -3,7 +3,7 @@
 rules (src/review.py). This entry point stays for the command-line flow of docs/USAGE.md, where `offerowl ingest` writes
 output/_ingest/candidates.json and this screen confirms them.
 
-  python3 src/ui/server.py                 the panel on 127.0.0.1:8798 (OFFEROWL_UI_PORT changes the port)
+  python3 apps/panel/review.py             the panel on 127.0.0.1:8798 (OFFEROWL_UI_PORT changes the port)
 
 The workspace is the panel's own data folder. Candidates the command line found are added to it each time this starts
 (each fact once: the same fact keeps its id), and their file names are shown without their folders.
@@ -13,9 +13,10 @@ import os  # the port setting
 import pathlib  # paths
 import sys  # the import path
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent.parent  # the repository
-sys.path.insert(0, str(ROOT))  # apps/ is found from here
-from apps.panel import server  # noqa: E402  the panel
+ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
+if __package__ in (None, ""):  # started as a file (python3 apps/panel/review.py): apps/ is found from the root
+    sys.path.insert(0, str(ROOT))
+from apps.panel import server  # noqa: E402  the panel (beside it: the engine under src/ never starts a page of the panel)
 
 CLI_CANDS = ROOT / "output" / "_ingest" / "candidates.json"  # what `offerowl ingest` writes
 

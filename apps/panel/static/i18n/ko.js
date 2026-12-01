@@ -1033,4 +1033,15 @@ CATALOGS.ko = {
   // 0.16.2: the parts of the resume an edition prints
   "Tenure": "재직 기간", "The resume prints it again.": "이력서에 다시 넣었습니다.", "The resume leaves it out.": "이력서에서 뺐습니다.",
   "Changed the parts the resume prints": "이력서 구성을 바꿈",
+  // 0.16.5: the server's refusals in words, and the first answer of a large workspace
+  "The file did not read back as it came, so it was not kept. Try again.": "파일을 들어온 그대로 다시 읽지 못해 저장하지 않았습니다. 다시 해 보세요.",
+  "That file is not there any more. Open the Library again.": "그 파일이 더는 없습니다. 보관함을 다시 여세요.",
+  "Requests to the agent need the panel running.": "AI 요청은 패널이 켜져 있을 때만 할 수 있습니다.",
+  "Another application has that id. Pick another one.": "다른 지원이 쓰는 ID입니다. 다른 ID를 고르세요.",
+  "Those questions are not in the question map any more. Open the interview kit again.": "그 질문은 질문 지도에 더는 없습니다. 면접 키트를 다시 여세요.",
+  "A portfolio's size limit is a number of megabytes above 0, up to 1000.": "포트폴리오 크기 제한은 0보다 크고 1000 이하인 MB 값입니다.",
+  "The local server's address starts with http:// or https://.": "로컬 서버 주소는 http:// 또는 https://로 시작해야 합니다.",
+  "That is too long to send at once. Shorten it and try again.": "한 번에 보내기에 너무 깁니다. 줄여서 다시 해 보세요.",
+  "Opening your workspace…": "작업 공간을 여는 중…",
+  "Brought in a file for {what}": "{what}의 파일 가져옴", "Brought in a file": "파일 가져옴",
 };

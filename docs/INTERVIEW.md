@@ -199,7 +199,8 @@ model is what finds the card: of the 28 reworded questions about the example kit
 24, and every right card is then among the first three ([DECISIONS.md](DECISIONS.md#the-kits-search)).
 
 The server listens on 127.0.0.1 only and refuses requests whose Host header names another address. In a container,
-use `--host 0.0.0.0` and publish the port to 127.0.0.1 only.
+use `--host 0.0.0.0` and publish the port to 127.0.0.1 only; outside one, a `--host` that is not this PC's own address is
+refused at the start.
 
 On a window 720 pixels wide or less (a phone) the same page changes shape: the question box takes its own row under
 the keys, the tabs scroll sideways, the contents are one column, and the answers are one column that scrolls down

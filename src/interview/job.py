@@ -239,6 +239,28 @@ _PDF = collections.OrderedDict()  # (path, size, change time, layout) -> text: a
 PDF_KEEP = 32  # texts kept: a panel runs for days, and every kit's PDFs (and every change of them) stayed
 
 
+def write_whole(path, text: str) -> None:
+    """A kit's file written whole or not at all: into <name>.<process>.<thread>.tmp beside it (the name the panel's start
+    sweeps when a stop left one), flushed to the disk, then renamed over it. Written in place, a stop half way left a scene
+    file, kit.json or a practice session cut short; a <name>.tmp of its own stayed for good."""
+    import os  # the rename, and the flush to the disk
+    import threading  # this writer's own name
+    p = pathlib.Path(path)
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")  # beside it: the rename stays on one disk
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())  # on the disk before the rename makes it the file
+        os.replace(tmp, p)
+    except BaseException:  # a full disk, a stop: the temporary file goes with it
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+
+
 def read_text(path, layout=True):
     """Text of a material file; PDFs are read when a PDF reader is here. layout=True keeps the columns side by
     side (the page shape the plan reads); layout=False gives reading order, where a sentence stays whole (the audit)."""

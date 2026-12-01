@@ -17,7 +17,7 @@ from collections import Counter  # questions by how the scripts cover them
 
 from pathlib import Path  # paths
 
-from ...core.workspace import read_json, write_json  # files
+from ...core.workspace import read_json, write_json, write_text  # files, each written whole
 
 KIT = Path(__file__).resolve().parents[4] / "src" / "interview"  # the interview kit's code
 
@@ -257,7 +257,7 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
         was = places()  # the kit's numbers before
         iv.mkdir(parents=True, exist_ok=True)
         dest = iv / free  # the name chosen above
-        dest.write_text(text, encoding="utf-8")  # kept as written
+        write_text(dest, text)  # kept as written, whole or not at all: undo puts things back after an error, never after a stop
         kit = read_json(iv / "kit.json", {}) or {}  # the kit's settings
         lang = kit.get("ui") if kit.get("ui") in ("ko", "en") else "ko"  # the language its map was made in: scenes added never turn an English map Korean (496 questions became 323)
         if kit.get("sources") is not None:  # a kit that names its files: this one joins with its role

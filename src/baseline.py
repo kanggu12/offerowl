@@ -14,11 +14,10 @@ edition goes out again.
         two PDFs page by page (the same check the panel runs on an edition): exit 0 when no page changed, 1 when one did
     python3 src/baseline.py keep <preview folder> <kept folder> [--record JSON]  the kept form of a build's pictures
     python3 src/baseline.py diff <preview folder> <kept folder> [--picture out.png] [--json out.json]
-    python3 src/baseline.py show <job> [--lang ko|en] [--data DIR]               what the last build of an edition changed
-    python3 src/baseline.py accept <job> [--lang ko|en] [--data DIR]             keep that build as the edition's baseline
 
-`show` and `accept` are the command line's way to the panel's baseline (`offerowl baseline ...` runs this file): they go
-through the same HTTP API in this process, as `offerowl api` does.
+`offerowl baseline show|accept <job>`, the command line's way to the panel's baseline, goes through the panel's own API in
+this process (apps/api/services/documents/baselines.py), which hands every other command on to this file: the engine
+never calls the API above it.
 """
 import json  # the result as JSON, and the kept folder's record
 import pathlib  # paths
@@ -53,12 +52,6 @@ MSG = {  # what this tool says, in both languages with the same keys
         "picture": "the changed parts, before | now: {file}",
         "no_pages": "no pages could be drawn from {file}",
         "usage": "usage: python3 src/baseline.py compare <old.pdf> <new.pdf> [--picture out.png] [--json out.json]",
-        "no_build": "{job} ({lang}) has no typeset edition yet: make its PDFs first",
-        "no_baseline": "{job} ({lang}): no baseline yet. Exporting the edition keeps one, or accept this build as one",
-        "since": "{job} ({lang}): compared with the baseline kept on {at}",
-        "nothing": "  no page changed",
-        "other_reader": "  the baseline was drawn by another PDF reader, so the pages cannot be compared: accept this build as the baseline",
-        "accepted": "{job} ({lang}): this build is the baseline now ({at})",
     },
     "ko": {
         "resume": "이력서",
@@ -71,12 +64,6 @@ MSG = {  # what this tool says, in both languages with the same keys
         "picture": "바뀐 부분, 이전 | 지금: {file}",
         "no_pages": "{file}에서 쪽을 그리지 못했다",
         "usage": "쓰는 법: python3 src/baseline.py compare <이전.pdf> <지금.pdf> [--picture out.png] [--json out.json]",
-        "no_build": "{job} ({lang}): 조판한 판이 아직 없다. 먼저 PDF를 만든다",
-        "no_baseline": "{job} ({lang}): 기준선이 아직 없다. 판을 내보내면 남고, 이 빌드를 기준선으로 받을 수도 있다",
-        "since": "{job} ({lang}): {at}에 남긴 기준선과 견줬다",
-        "nothing": "  바뀐 쪽 없음",
-        "other_reader": "  기준선을 다른 PDF 읽개가 그려 쪽을 견줄 수 없다. 이 빌드를 기준선으로 받는다",
-        "accepted": "{job} ({lang}): 이 빌드가 이제 기준선이다 ({at})",
     },
 }
 
@@ -295,46 +282,6 @@ def option(args: list, name: str, default=None):
     return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
 
 
-def job_command(cmd: str, args: list) -> int:
-    """`show` and `accept`: an edition's baseline through the panel's own API in this process (apps/api), as the panel's keys
-    use it. The job is its id (the general edition is -general)."""
-    sys.path.insert(0, str(ROOT))  # apps/ is a package under the root
-    from apps.api.client import Client  # noqa: E402  the API in this process
-    pos = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] not in ("--lang", "--data"))]  # the job
-    if not pos:  # the job is needed
-        print(t("usage"), file=sys.stderr)
-        return 2
-    job, lang = pos[0], option(args, "--lang", "ko")  # which edition
-    data = option(args, "--data")  # another data folder, as `offerowl api --data`
-    c = Client(pathlib.Path(data) if data else None)  # the API
-    if cmd == "accept":  # keep the last build as the baseline
-        try:
-            got = c.post("/api/v1/jobs/baseline", {"job": job, "lang": lang})  # the same route the panel's key calls
-        except (RuntimeError, ValueError) as exc:  # refused: no such job, or no build
-            print(t("no_build", job=job, lang=lang) if "not_built" in str(exc) else str(exc), file=sys.stderr)
-            return 1
-        print(t("accepted", job=job, lang=lang, at=(got.get("baseline") or {}).get("at", "")))
-        return 0
-    jobs = c.get("/api/v1/jobs").get("jobs") or []  # every job with its editions
-    st = c.get("/api/v1/state")  # the general and named editions are in the state
-    every = [*jobs, st.get("general") or {}, *(st.get("editions") or [])]  # where an edition may be
-    b = next(((x.get("builds") or {}).get(lang) for x in every if x.get("id") == job), None)  # its build record
-    if not b:  # never made
-        print(t("no_build", job=job, lang=lang), file=sys.stderr)
-        return 1
-    ch = b.get("changes")  # what the build compared
-    if not ch:  # no baseline was kept for it
-        print(t("no_baseline", job=job, lang=lang))
-        return 0
-    print(t("since", job=job, lang=lang, at=ch.get("since", "")))
-    if ch.get("reader_changed"):  # another reader drew the baseline
-        print(t("other_reader"))
-        return 1
-    lines = [ln for ln in describe(ch.get("docs") or {}) if ln]  # one line per document
-    print("\n".join("  " + ln for ln in lines) if changed(ch.get("docs")) else t("nothing"))
-    return 1 if changed(ch.get("docs")) else 0  # 1 when a page changed, as `compare` does
-
-
 def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)  # the arguments
     cmd = args[0] if args else ""  # the command
@@ -343,8 +290,6 @@ def main(argv=None) -> int:
     if cmd in ("-h", "--help", "help"):  # the commands in plain words
         print(__doc__.strip())
         return 0
-    if cmd in ("show", "accept"):  # the panel's baseline from the command line
-        return job_command(cmd, rest)
     if cmd == "compare" and len(pos) == 2:  # two PDFs
         found = compare_pdfs(pos[0], pos[1], option(rest, "--picture"), int(option(rest, "--dpi", 110)))
     elif cmd == "keep" and len(pos) == 2:  # the panel's fallback when this PC has no Pillow: run in the render container

@@ -922,7 +922,8 @@ async function addMaterials(jid, files) {                                       
     try {
       const r = await postFile(`/api/v1/jobs/materials?job=${enc(jid)}`, f);        // the raw file and its own name, asked again while the server is busy
       const j = await r.json().catch(() => ({}));                                   // a refused upload may not answer with JSON
-      if (r.ok) added++; else refused(f, j.error === "material_kind" ? "kind" : j.error === "empty" ? "empty" : j.error === "material_duplicate" ? "twin" : r.status === 413 ? "large" : "");
+      const why = j.what || j.error;                                                // a refusal names it in what, a cap in error
+      if (r.ok) added++; else refused(f, why === "material_kind" ? "kind" : why === "empty" ? "empty" : why === "material_duplicate" ? "twin" : r.status === 413 ? "large" : "");
     } catch (_) { refused(f, ""); }                                                 // the server stopped: the band says so
     UI.matSending.done++;                                                           // one more
     render();

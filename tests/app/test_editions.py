@@ -392,5 +392,53 @@ class CommandTests(Editions):
         self.assertIn(self.latest, p.stdout)  # and the named edition, by its id
 
 
+class OwnFiles(Base):
+    """A document the person made for an edition never replaces the one before in place: a full disk keeps the one before,
+    two at once each keep their own, and the upload is one undo step that brings the one before back."""
+
+    def job(self):
+        a = self.make()
+        return a, applications.add_job(a, {"company": "감마", "posting": POSTING}, select=False)
+
+    def test_a_full_disk_keeps_the_one_before(self):
+        # the one before was deleted, and only then the new one written: a full disk lost both
+        import errno  # noqa: E402
+        a, jid = self.job()
+        documents.keep_own_file(a, jid, "ko", "resume", "감마_이력서.pdf", PDF)  # the one in force
+        full = OSError(errno.ENOSPC, "No space left on device")
+        with mock.patch("os.fsync", side_effect=full), mock.patch("pathlib.Path.write_bytes", side_effect=full):  # whichever way it writes, the disk is full
+            with self.assertRaises((ValueError, OSError)):
+                documents.keep_own_file(a, jid, "ko", "resume", "새판.pdf", PDF + b"% another\n")
+        self.assertEqual(PDF, a.tasks.own_file(jid, "resume", "ko").read_bytes())  # still there, byte for byte
+        self.assertEqual(["resume_ko"], a.tasks.own_files(jid))
+
+    def test_its_undo_brings_the_one_before_back(self):
+        a, jid = self.job()
+        r = Router(a)
+        documents.keep_own_file(a, jid, "ko", "resume", "감마_이력서.pdf", PDF)
+        a.ws.forget_mine()
+        documents.keep_own_file(a, jid, "ko", "resume", "새판.docx", b"PK\x03\x04 a fictional zip")  # it stands in place of the PDF
+        step = a.ws.mine()
+        self.assertTrue(step)  # one undo step (there was none)
+        self.assertEqual(".docx", a.tasks.own_file(jid, "resume", "ko").suffix)
+        status, body, _ = r.handle("POST", "/api/v1/undo", None, {"only": step})
+        self.assertEqual(200, status, body)
+        self.assertEqual("undo_own_file", body["undone"]["code"])
+        self.assertEqual(PDF, a.tasks.own_file(jid, "resume", "ko").read_bytes())  # the one before, in force again
+
+    def test_two_at_once_each_keep_their_own(self):
+        import threading  # noqa: E402
+        a, jid = self.job()
+        files = [PDF + f"% copy {i}\n".encode() for i in range(6)]
+        threads = [threading.Thread(target=documents.keep_own_file, args=(a, jid, "ko", "resume", f"{i}.pdf", f)) for i, f in enumerate(files)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(30)
+        from apps.api.services.documents.task_own import own_versions  # noqa: E402
+        kept = sorted(f.read_bytes() for f in own_versions(a.ws.job_dir(jid) / "own" / "files", "resume", "ko"))
+        self.assertEqual(sorted(files), kept)  # none deleted another's (the one before was unlinked by each)
+
+
 if __name__ == "__main__":
     unittest.main()

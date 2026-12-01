@@ -126,17 +126,30 @@ def onboarding(api) -> dict:
         done = bool(prefs["onboarded"])  # as kept
     else:  # never recorded: done when the workspace holds something, each part read only while the ones before held nothing
         done = bool(api.ws.materials() or api.facts.view()["counts"]["found"] or api.ws.jobs() or api.ws.jobs(kind="edition"))  # files, facts, applications or named editions
-    return {"done": done, "step": prefs.get("onboarding_step") or "welcome", "started": prefs.get("onboarding_started")}  # the page resumes there
+    step = prefs.get("onboarding_step")  # the guide's step kept, if any (a step of the guide before its steps changed is none)
+    return {"done": done, "step": step if step in GUIDE_STEPS else None, "started": prefs.get("onboarding_started")}  # where a program resumes it
+
+
+GUIDE_STEPS = ("agent", "typeset", "look", "start")  # the setup guide's own steps (apps/panel/static/setup.js SETUP_STEPS), in order
 
 
 def set_onboarding(api, req: dict) -> None:
-    """Remember where the first run stands (not undoable: it is where you are, not what you made)."""
+    """Remember where the first run stands (not undoable: it is where you are, not what you made). `step` is one of the
+    guide's own steps, or null to forget it; `done` is true or false. A value of another type is refused with the field's
+    name, as the settings refuse theirs: {"done": "yes"} and {"step": 5} were answered ok and kept nothing. A step the
+    guide no longer has (a page from before its steps changed) is left as before, as a setting the page no longer offers."""
     if "step" not in req and "done" not in req:  # a request that names neither changed nothing and was answered ok
         raise ValueError("fields")
+    if "step" in req and req["step"] is not None and not isinstance(req["step"], str):  # a number, a list, an object
+        raise ValueError("step")
+    if "done" in req and not isinstance(req["done"], bool):  # "yes", 1, null
+        raise ValueError("done")
     values = {}  # the changed keys
-    if req.get("step") in ("welcome", "language", "agent", "files", "preview"):  # only the steps the page has
+    if "step" in req and req["step"] is None:  # forgotten: the state says none
+        values["onboarding_step"] = None
+    elif req.get("step") in GUIDE_STEPS:  # only the steps the guide has
         values["onboarding_step"] = req["step"]  # resumed there after a reload
-        if req["step"] == "welcome" or not api.ws.prefs().get("onboarding_started"):  # the clock of the first run
+        if req["step"] == GUIDE_STEPS[0] or not api.ws.prefs().get("onboarding_started"):  # the clock of the first run
             values.setdefault("onboarding_started", time.time())  # when it began
     if isinstance(req.get("done"), bool):  # finished, or the tour asked for again
         values["onboarded"] = req["done"]  # the workspace opens from now on, or the tour shows again

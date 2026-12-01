@@ -17,6 +17,7 @@ on the Desktop).
     editions.py      own and named editions: started from another edition's words (and `offerowl edition`), brought in
                      whole, a file the person made for one
     depth.py         the depth review and what the person does with each finding (and `offerowl depth`)
+    baselines.py     `offerowl baseline show|accept`: an edition's baseline through the API (the rest is src/baseline.py)
     delivery.py      the Desktop and the file manager, the Word and PowerPoint copies, the portfolio kept on the Desktop
     task_build.py    Tasks' part: the engine, an edition's build, its checks and pictures, the cover letter, the live pages
     task_write.py    Tasks' part: the resume's draft, the figures, the depth review's task, regenerating, tailoring

@@ -9,7 +9,7 @@ const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|web
 const SKIP_DIRS = new Set(["node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches",  // folders that hold no career
   "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)", "windows", "$recycle.bin", "system volume information"]);  // and a system's own, as the server skips them
 const MAX_FILES = 80;                                                               // files one run reads, as the server caps it
-const MAX_BYTES = 60 * 1024 * 1024;                                                 // one file's bytes, as an upload is capped
+const MAX_BYTES = 60e6;                                                             // one file's bytes, as an upload is capped (web.py MAX_UPLOAD, core.js postFile)
 const PATHLIKE = /^\s*("?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/)[^\n]*\1\s*$/;              // a line that is a path: C:\..., \\wsl..., /..., ~/...
 
 function wanted(f) {                                                                // a file worth sending: a kind the readers know, not hidden, not in a code folder
@@ -454,9 +454,9 @@ function inCard(running, lead = true) {                                         
   const sendPaths = async () => {                                                   // the paths in the box, one a line
     const lines = String(UI.typed["mk-paths"] || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
     if (!lines.length) return;                                                      // nothing typed
-    // what a run would find there, asked first (GET /api/v1/paths): a path with nothing readable is said under its box
-    // in words, and files only the agent reads with its key, never as a request refused (the 400 was a console error)
-    let found; try { found = await api("/api/v1/paths?paths=" + enc(lines.join("\n"))); } catch (e) { actFailed("/api/v1/paths", e); return; }
+    // what a run would find there, asked first (POST /api/v1/paths, which takes as many paths as a run does): a path with
+    // nothing readable is said under its box in words, and files only the agent reads with its key, never as a request refused
+    let found; try { found = await api("/api/v1/paths?state=0", { paths: lines }); } catch (e) { actFailed("/api/v1/paths", e); return; }
     const box = document.querySelector('[data-key="mk-paths"]');                    // the box as it is drawn now
     if (found.why === "no_files_at_paths") { if (box) fieldNote(box, t("Nothing readable was found at those paths.")); return; }
     if (found.why === "needs_agent_files") { toast(t("The agent is off, so these files cannot be read yet. Turn it on, then drop them again."), { words: t("Turn on the agent"), run: () => openAgentMenu() }, "bad"); return; }   // as dropped files are told

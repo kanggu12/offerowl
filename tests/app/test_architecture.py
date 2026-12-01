@@ -9,7 +9,8 @@
   names for it (another's build_dir(...) / "build.json"): it asks the owner for the file;
 - each service package says in its docstring what it does, what it owns and what it offers, has a routes.py of its own,
   and exports no name that hides one of its own modules (a package's `fit` would hide its module fit.py);
-- no two routes of all the tables match one path, so the order in which the gateway gathers them decides nothing.
+- no two routes of all the tables match one path, so the order in which the gateway gathers them decides nothing;
+- the engine (src/) imports no app, and the API imports none of the apps above it (the panel, the agent's tools, the desktop app).
 
 Run: python3 -m unittest discover -s tests/app -p test_architecture.py
 """
@@ -29,7 +30,7 @@ NAMES = sorted(p.name for p in SERVICES.iterdir() if (p / "__init__.py").is_file
 # .gone/, their files out of the undo steps), and the documents read every edition's record under jobs/.
 OWNS = {  # service: (its starts of ws.path, its names in a job's folder)
     "profile": ({"profile", "sources", "style", "blind.json", "out/_photo"}, set()),  # the person's files and the photo's studio copies; nothing in a job's folder
-    "applications": (set(), {"posting.md", "plan.json", "questions.json", "materials"}),  # a job's posting, plan, questions, materials
+    "applications": ({"out/fits"}, {"posting.md", "plan.json", "questions.json", "materials"}),  # a job's posting, plan, questions, materials, and its fit as last made
     "documents": ({"deck", "jobs", "out/desk_portfolio.json"}, {"draft.json", "draft.record.json", "resume", "own", "submitted", "live", "depth.*", "form.json"}),  # the editions (form.json: its switches)
     "interview": ({"out/interview"}, {"interview"}),  # the kits
     "agent": ({"ask", "out/runs.json"}, set()),  # the command bar and the finished runs
@@ -123,6 +124,58 @@ class Imports(unittest.TestCase):
                     if not (h == "client" and func == "main"):  # the in-process client, for `offerowl edition` and `offerowl depth`
                         bad.append(f"{path.relative_to(ROOT)}:{line}: imports apps.api.{h}" + (f" in {func}()" if func else ""))
         self.assertEqual([], bad)
+
+
+class Layers(unittest.TestCase):
+    def test_the_engine_imports_no_app_and_the_api_none_of_the_apps_above_it(self):
+        # the engine (src/) runs alone, from the command line and in the render container: it never imports the panel, the
+        # API or the agent's tools, which call it; the API never imports the panel, the agent's tools or the desktop app,
+        # which call it (the panel's version was read through the agent's tools, and two commands of the engine called the API)
+        bad = []  # what breaks the rule, with its file and line
+        for folder, above in ((ROOT / "src", ("apps",)), (API, ("apps.mcp", "apps.panel", "apps.desktop"))):  # each layer, and what sits above it
+            for name, path, tree in modules(folder):  # every module of it
+                for line, target, names, _ in imports(name, path, tree):
+                    taken = [target] + [f"{target}.{n}" for n in names if target in ("apps", "apps.api")]  # `from apps import panel` names apps.panel
+                    if any(t == a or t.startswith(a + ".") for t in taken for a in above):
+                        bad.append(f"{path.relative_to(ROOT)}:{line}: imports {target}" + (f" ({', '.join(names)})" if names else ""))
+        self.assertEqual([], bad)
+
+
+class OneRule(unittest.TestCase):
+    """A rule written in two places (the page and the server, the agent's tools and the API) says the same in both."""
+
+    def test_the_agents_tools_name_the_apis_choices(self):
+        # the MCP server only has the standard library and keeps copies: a stage or a round's kind added to the board
+        # would be refused by the tools' schemas, or offered by them and refused by the API
+        from apps.mcp import server as M  # noqa: E402
+        from apps.api.core.routing import LANGS  # noqa: E402  the languages an edition is made in
+        from apps.api.core.workspace import STAGES  # noqa: E402  the board's columns
+        from apps.api.services.applications.tracker import ROUND_KINDS  # noqa: E402  an interview round's kinds
+        from apps.api.services.documents import THEMES  # noqa: E402  the colour packs
+        self.assertEqual((tuple(STAGES), tuple(ROUND_KINDS), tuple(LANGS), tuple(THEMES)), (M.STAGES, M.ROUND_KINDS, M.LANGS, M.THEMES))
+
+    def test_the_pages_caps_are_the_servers(self):
+        # Make took a file up to 60 MiB (62.9 MB) that the server then refused as too large (60,000,000 bytes)
+        import re as _re  # noqa: E402
+        from apps.api import web  # noqa: E402  the server's caps
+        from apps.api.services.applications import materials  # noqa: E402  a job's material's own cap
+        static = ROOT / "apps" / "panel" / "static"
+        make = (static / "make.js").read_text(encoding="utf-8")
+        core = (static / "core.js").read_text(encoding="utf-8")
+        views = (static / "views.js").read_text(encoding="utf-8")
+        num = lambda text: eval(text, {"__builtins__": {}})  # noqa: E731,S307  a JS number literal or a product of them, as Python reads it
+        self.assertEqual(web.MAX_UPLOAD, num(_re.search(r"const MAX_BYTES = ([\d.e* ]+);", make).group(1)))  # Make's filter
+        photo, backup, upload = _re.search(r"\? (\d+e\d+) : /\^\\/api\\/v1\\/workspace\\/restore/\.test\(url\) \? (\d+e\d+) : (\d+e\d+);", core).groups()  # postFile's caps
+        self.assertEqual((web.MAX_PHOTO, web.MAX_BACKUP, web.MAX_UPLOAD), (num(photo), num(backup), num(upload)))
+        self.assertEqual(materials.MAX_BYTES, num(_re.search(r"const MAT_MAX = ([\d.e* ]+);", views).group(1)))  # a job's material
+
+    def test_the_guides_steps_are_the_ones_the_server_keeps(self):
+        # the server kept the guide's old steps (welcome, language, files, preview) and answered "welcome" for ever
+        import re as _re  # noqa: E402
+        from apps.api.services.profile.actions import GUIDE_STEPS  # noqa: E402
+        setup = (ROOT / "apps" / "panel" / "static" / "setup.js").read_text(encoding="utf-8")
+        line = _re.search(r"const SETUP_STEPS = \[(.*)\];", setup).group(1)  # [["agent", "AI agent", "agent"], ...]
+        self.assertEqual(list(GUIDE_STEPS), _re.findall(r'\["([a-z]+)", ', line))
 
 
 def literal(node):
@@ -252,6 +305,21 @@ class Routes(unittest.TestCase):
         for m, _ in R.GET:  # no exact read is matched by a pattern of another read
             for p in ((m,) if isinstance(m, str) else m if isinstance(m, tuple) else ()):  # an exact path, or a few
                 self.assertEqual(1, sum(1 for m2, _ in R.GET if matches(m2, p)), p)  # only its own route
+
+    def test_every_route_is_named_in_the_docs(self):
+        # docs/ARCHITECTURE.md lists the API, a path with <placeholders> for each pattern (one part of the path each, but a
+        # last <name> may hold a slash: files/<lang>/<name> serves preview/r-1.png); a route the docs do not name is a route a
+        # program cannot find
+        import re as _re  # noqa: E402
+        from apps.api import routes as R  # noqa: E402  the gateway's gathered tables
+        doc = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
+        named = []  # each documented path as a pattern
+        for token in set(_re.findall(r"`(/[^`\s]*)`", doc)):  # every path written in code
+            parts = _re.split(r"(<[^>]+>)", token.split("?")[0])  # the words, and the placeholders between them
+            named.append("".join((".+" if p == "<name>" and i == len(parts) - 2 else "[^/]+") if p.startswith("<") else _re.escape(p) for i, p in enumerate(parts)))
+        posts = [p for m, _ in R.POST for p in ((m,) if isinstance(m, str) else m)] + list(R.UPLOADS)  # every write and upload
+        missing = [p for p in [x for x in GET_PATHS if x not in NO_GET] + posts if not any(_re.fullmatch(rx, p) for rx in named)]
+        self.assertEqual([], missing)
 
 
 if __name__ == "__main__":

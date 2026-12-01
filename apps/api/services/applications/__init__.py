@@ -5,7 +5,7 @@ get answers within their limits; and the decks, notes and briefs the person brou
 came (a job's materials).
 
 Owns: jobs/<job>/status.json (the card: the core's job record, whose stage and dates only the board's rules change),
-posting.md, plan.json, questions.json and materials/.
+posting.md, plan.json, questions.json and materials/; and out/fits/<job>.json, each job's fit as last made.
 
     routes.py         its endpoints: each path or pattern with its handler (the gateway gathers them)
     jobs.py           the jobs as the panel's keys change them (added, renamed, moved, a round or a reminder) and as the
@@ -13,7 +13,7 @@ posting.md, plan.json, questions.json and materials/.
     tracker.py        the board's rules: the days of the stages, the timeline, the reminders due, the rounds, the calendar
                       file, a card moved on when its documents went out
     postings.py       a posting from a link, fetched once and checked, and where a job's posting is kept
-    fit.py            how the profile fits a posting, line by line, by words, and the fits cached per posting and profile
+    fit.py            how the profile fits a posting, line by line, by words, and the fits kept per posting and profile
     answers.py        the form's questions read from a paste, a picture or a file, their answers written and checked
     materials.py      a job's own materials: kept byte for byte, listed, previewed, copied out and taken off
     task_analyze.py   Tasks' part: the posting analysis, and the plan it keeps

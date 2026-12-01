@@ -53,7 +53,7 @@ def head_json(a, q, m):
 @cheap_head(head_json)
 def get_library(a, q, m):
     """GET /api/v1/library: every file brought in or made, with what can be done to each."""
-    return 200, library.listing(a), JSON  # listed on demand
+    return 200, a.shared("library", lambda: library.listing(a)), JSON  # listed on demand, once for the requests that come at once (60 took 93 s)
 
 
 @cheap_head(head_json)

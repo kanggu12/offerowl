@@ -62,6 +62,18 @@ class TreeTest(unittest.TestCase):
                                   "DATA), or to DEVELOPMENT_ONLY in tests/packaging/test_version_and_tree.py")
         self.assertFalse(SHIPPED - tops, f"{sorted(SHIPPED - tops)} is listed as shipped but does not exist")
 
+    def test_the_architecture_page_names_every_root_file_and_every_part(self):
+        # docs/ARCHITECTURE.md says what the root holds and what each folder is: a file or a folder added without a word there
+        # (a coding tool's own file at the root, the installers' folder) left the page saying less than the tree holds
+        doc = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
+        root = re.search(r"At the root are only (.*?)\n\n", doc, re.S).group(1)  # the paragraph under the parts table
+        self.assertEqual(sorted(f for f in repo_files() if "/" not in f), sorted(re.findall(r"`([^`]+)`", root)))  # the files git keeps there
+        table = doc[doc.index("| Part | Where |"):doc.index("At the root are only")]  # the parts table
+        where = set(re.findall(r"^\|[^|]+\| `([^`]+)` \|", table, re.M))  # each row's folder
+        folders = {f.split("/")[0] for f in repo_files() if "/" in f} - {"apps"}  # every top-level folder
+        folders |= {"/".join(f.split("/")[:2]) for f in repo_files() if f.startswith("apps/") and f.count("/") > 1}  # and each app
+        self.assertEqual(set(), {f for f in folders if f not in where and not any(w.startswith(f + "/") for w in where)})  # each has its row (core/schema is all of core)
+
     def test_the_image_lets_in_the_engine_and_nothing_else(self):
         ignore = [x.strip() for x in (DOCKER_DIR / "Dockerfile.dockerignore").read_text(encoding="utf-8").splitlines()
                   if x.strip() and not x.startswith("#")]

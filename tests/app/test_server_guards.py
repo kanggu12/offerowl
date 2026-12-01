@@ -8,6 +8,8 @@ typesetting runs.
 
   python3 -m unittest tests/app/test_server_guards.py -v
 """
+import contextlib  # a command's words, caught
+import io  # a backup in memory
 import json  # the records
 import os  # the server's environment
 import pathlib  # paths
@@ -483,6 +485,240 @@ class FirstRun(Base):
         self.assertEqual(("dark", "en"), (api.state()["settings"]["theme"], api.state()["settings"]["lang"]))  # every browser reads it there
         api.set_settings({"theme": "sepia", "lang": "fr"})  # a look the page does not draw
         self.assertEqual(("dark", "en"), (api.settings()["theme"], api.settings()["lang"]))  # ignored, as a stale page's string is
+
+
+class WholeWrites(Folder):
+    """A write reaches the disk whole before the rename makes it the file, and a write that fails leaves nothing beside it."""
+
+    def test_the_bytes_are_on_the_disk_before_the_rename(self):
+        # os.replace with no flush: after a power cut or a PC stopped hard the file could be empty, and read_json then set it
+        # aside and started from nothing
+        seen = []  # what happened, in order
+        real_fsync, real_replace = os.fsync, os.replace
+        with mock.patch("os.fsync", side_effect=lambda fd: (seen.append("fsync"), real_fsync(fd))[1]), \
+                mock.patch("os.replace", side_effect=lambda a, b: (seen.append("replace"), real_replace(a, b))[1]):
+            write_json(self.ws.path("profile", "a.json"), {"v": 1})
+        self.assertEqual(["fsync", "replace"], seen)  # flushed, then renamed
+        self.assertEqual({"v": 1}, read_json(self.ws.path("profile", "a.json"), {}))
+
+    def test_a_failed_write_takes_its_temporary_file_with_it(self):
+        target = self.ws.path("profile", "a.json")
+        write_json(target, {"v": 1})  # as it was
+        with mock.patch("os.replace", side_effect=OSError(28, "No space left on device")), self.assertRaises(OSError):
+            write_json(target, {"v": 2})  # the disk refuses the rename
+        self.assertEqual({"v": 1}, read_json(target, {}))  # the file as it was
+        self.assertEqual(["a.json"], sorted(f.name for f in target.parent.iterdir()))  # and nothing beside it until a start's sweep
+
+class WholeFiles(Base):
+    """A picture or a document the panel keeps is swapped in whole: written in place, a stop half way left half a photo or
+    half a submitted PDF under its own name."""
+
+    def renamed(self, act) -> list:
+        """The names the writes of act() put in place with a rename."""
+        names, real = [], os.replace
+        with mock.patch("os.replace", side_effect=lambda a, b: (names.append(pathlib.Path(b).name), real(a, b))[1]):
+            act()
+        return names
+
+    def test_the_photo_and_a_sent_copy(self):
+        from apps.api.services.profile import photo as P  # noqa: E402
+        api = self.make()
+        png = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+        with mock.patch.object(P, "clean", side_effect=lambda data, kind: data):  # the picture as it came (Pillow not needed)
+            self.assertIn("photo.png", self.renamed(lambda: P.set_photo(api, png)))
+        jid = applications.add_job(api, {"company": "감마", "posting": POSTING}, select=False)
+        pdf = b"%PDF-1.4\n% a fictional page\n%%EOF\n"
+        self.assertIn("resume.pdf", self.renamed(lambda: documents.keep_sent_file(api, jid, "ko", "resume", "감마_낸판.pdf", pdf)))
+        self.settle()
+
+
+class Postings(Base):
+    """A posting as kept: bounded as a replaced one is, read once per version, and a link Python cannot take apart said as
+    a link that cannot be read."""
+
+    def test_a_posting_is_kept_at_its_bound(self):
+        # a 1.9 MB posting was kept whole while a replaced one is cut at 200,000 characters; every poll read and split it
+        api = self.make()
+        jid = applications.add_job(api, {"company": "감마", "posting": POSTING + "가" * 1_900_000}, select=False)
+        self.assertEqual(200_001, len((api.ws.job_dir(jid) / "posting.md").read_text(encoding="utf-8")))  # 200,000 and its line end
+
+    def test_a_poll_reads_no_posting_it_read_before(self):
+        api = self.make()
+        jid = applications.add_job(api, {"company": "감마", "posting": POSTING}, select=False)
+        f = api.ws.job_dir(jid) / "posting.md"
+        t = time.time() - 60  # written a minute ago: past the moment a file's stamp is not trusted
+        os.utime(f, (t, t))
+        api.state()  # read once here
+        self.settle()  # and by the fits made in the background
+        reads = []  # each read of the posting from here on
+        real = pathlib.Path.read_text
+        with mock.patch.object(pathlib.Path, "read_text", lambda p, *a, **k: (reads.append(p.name) if p == f else None, real(p, *a, **k))[1]):
+            for _ in range(3):
+                api.state_dirty()  # a write came: every poll makes a whole state
+                api.state()
+        self.assertEqual([], reads)  # its length and first line remembered while it is unchanged
+
+    def test_a_link_python_cannot_take_apart_is_a_bad_link(self):
+        from apps.api.services.applications import jobs  # noqa: E402
+        for url in ("http://a..b/x", "http://93.184.216.34:99999/", "http://[fe80::1/", "http://exa mple.com/"):  # no lookup leaves this PC for these
+            self.assertEqual({"why": "bad_link"}, jobs.read_link(url), url)  # Python's own words ("encoding with 'idna' codec failed") reached the page
+        api = self.make()
+        status, body, _ = Router(api).handle("POST", "/api/v1/jobs", None, {"url": "http://[fe80::1/"})
+        self.assertEqual((400, "bad_link"), (status, body.get("what")))
+
+
+class OnboardingAndSettings(Base):
+    """What the onboarding and the settings routes refuse, with the field's name, and the guide's own steps."""
+
+    def test_onboarding_refuses_wrong_types_and_keeps_only_the_guides_steps(self):
+        api = self.make()
+        r = Router(api)
+        for body, what in (({"done": "yes"}, "done"), ({"done": 1}, "done"), ({"step": 5}, "step"), ({"step": ["agent"]}, "step"),
+                           ({"step": None, "done": None}, "done")):  # each was answered ok and kept nothing
+            status, out, _ = r.handle("POST", "/api/v1/onboarding", None, body)
+            self.assertEqual((400, what), (status, out.get("what")), body)
+        self.assertIsNone(api.state()["onboarding"]["step"])  # none kept: never "welcome" for ever
+        r.handle("POST", "/api/v1/onboarding", None, {"step": "look"})  # one of the guide's own steps
+        self.assertEqual("look", api.state()["onboarding"]["step"])
+        r.handle("POST", "/api/v1/onboarding", None, {"step": "preview"})  # the guide before its steps changed: left as it was
+        self.assertEqual("look", api.state()["onboarding"]["step"])
+        r.handle("POST", "/api/v1/onboarding", None, {"step": None})  # forgotten
+        self.assertIsNone(api.state()["onboarding"]["step"])
+
+    def test_a_size_out_of_range_and_an_address_that_is_not_http_are_refused(self):
+        api = self.make()
+        r = Router(api)
+        for body, what in (({"deck_max_mb": -5}, "deck_max_mb"), ({"deck_max_mb": 0}, "deck_max_mb"), ({"deck_max_mb": 99999}, "deck_max_mb"),
+                           ({"llm_url": "file:///etc/passwd"}, "llm_url"), ({"llm_url": "x"}, "llm_url")):  # each was answered ok
+            status, out, _ = r.handle("POST", "/api/v1/settings", None, body)
+            self.assertEqual((400, what), (status, out.get("what")), body)
+        self.assertNotIn("deck_max_mb", api.settings())
+        self.assertEqual("", api.settings()["llm_url"])  # nothing kept, nothing shown
+        self.assertEqual(200, r.handle("POST", "/api/v1/settings", None, {"llm_url": "http://127.0.0.1:11434"})[0])  # a local server's address
+        self.assertEqual("http://127.0.0.1:11434", api.settings()["llm_url"])
+        self.assertEqual(200, r.handle("POST", "/api/v1/settings", None, {"llm_url": ""})[0])  # cleared
+        self.assertEqual(200, r.handle("POST", "/api/v1/settings", None, {"deck_max_mb": 1.99})[0])
+
+    def test_the_paths_check_takes_as_many_paths_as_a_run(self):
+        # in a query the list broke near 64 KB (1,200 paths of 70 characters answered 414) while the run takes 2 MB
+        api = self.make()
+        lines = [f"/nowhere/{'x' * 60}/{i:05d}" for i in range(1200)]  # 1,200 paths of 70 characters, none there
+        status, out, _ = Router(api).handle("POST", "/api/v1/paths", {"state": "0"}, {"paths": lines})
+        self.assertEqual((200, "no_files_at_paths"), (status, out.get("why")))  # the verdict, as GET gives it
+        self.assertEqual((400, "paths"), (lambda a: (a[0], a[1].get("what")))(Router(api).handle("POST", "/api/v1/paths", None, {"paths": "/a"})))  # a word is no list
+
+
+class RestoreStoppedHalfWay(Base):
+    """A restore stopped between its two renames (the workspace aside, the backup not yet in its place) is finished at the
+    next start, and a refused backup's copy never takes the workspace's place."""
+
+    def dead_pid(self) -> int:
+        """The id of a process that has ended."""
+        import subprocess  # noqa: E402
+        p = subprocess.Popen([sys.executable, "-c", "pass"])
+        p.wait()
+        return p.pid
+
+    def test_the_unpacked_backup_takes_its_place(self):
+        api = self.make()
+        applications.add_job(api, {"company": "감마", "posting": POSTING}, select=False)  # the workspace before
+        data = backup.write(api.ws)  # a backup of it
+        self.settle()
+        root = api.ws.root
+        aside = root.with_name(f"{root.name}-before-restore-20261201-101010")
+        unpacked = root.with_name(f"{root.name}.restoring-{self.dead_pid()}")
+        import io, zipfile  # noqa: E401,E402
+        with zipfile.ZipFile(io.BytesIO(data)) as z:  # what restore() unpacks
+            z.extractall(unpacked)
+        (unpacked / backup.MARK).unlink()  # checked: its mark taken out, as before the renames
+        Workspace(unpacked)  # and its layout made, as restore() makes it
+        root.rename(aside)  # the first rename, and then the stop
+        again = appmod.Api(self.tmp)  # the next start
+        self.addCleanup(self.settle)
+        self.assertEqual(["gamma"], [j["id"] for j in again.state()["jobs"]])  # the backup in place (an empty workspace was made)
+        self.assertTrue(aside.is_dir())  # the workspace as it was, aside as after any restore
+        self.assertFalse(unpacked.exists())
+
+    def test_a_refused_backup_never_takes_its_place(self):
+        api = self.make()
+        applications.add_job(api, {"company": "감마", "posting": POSTING}, select=False)
+        self.settle()
+        root = api.ws.root
+        aside = root.with_name(f"{root.name}-before-restore-20261201-101010")
+        refused = root.with_name(f"{root.name}.refused-{self.dead_pid()}")
+        (refused / "profile").mkdir(parents=True)  # a backup the panel could not read, on its way out
+        root.rename(aside)  # take_back stopped between its renames
+        again = appmod.Api(self.tmp)
+        self.addCleanup(self.settle)
+        self.assertEqual(["gamma"], [j["id"] for j in again.state()["jobs"]])  # the workspace as it was, back
+        self.assertFalse(aside.exists())
+        self.settle()
+        self.assertFalse(refused.exists())  # swept
+
+    def test_a_workspace_deleted_by_hand_stays_new(self):
+        api = self.make()
+        applications.add_job(api, {"company": "감마", "posting": POSTING}, select=False)
+        self.settle()
+        root = api.ws.root
+        aside = root.with_name(f"{root.name}-before-restore-20261201-101010")
+        shutil.copytree(root, aside)  # an earlier restore's folder
+        shutil.rmtree(root)  # the person started over: no restore was under way
+        again = appmod.Api(self.tmp)
+        self.addCleanup(self.settle)
+        self.assertEqual([], again.state()["jobs"])  # a new workspace, never the old one brought back unasked
+        self.assertTrue(aside.is_dir())
+
+
+class EngineFolder(Base):
+    """What a build copied into the engine's folder and a stop left there goes at the next start: only this workspace's."""
+
+    def test_a_start_sweeps_this_workspaces_copies_and_no_other(self):
+        import hashlib  # noqa: E402
+        api = self.make()
+        jid = applications.add_job(api, {"company": "감마", "posting": POSTING}, select=False)
+        out = ROOT / "output"
+        (out / "_inputs").mkdir(parents=True, exist_ok=True)
+        short = api.tasks.short(jid)
+        staged = hashlib.sha1(str((api.tasks.build_dir(jid, "ko") / "profile.json").resolve()).encode()).hexdigest()[:8]
+        logo = api.ws.path("profile", "logos", "tile_gamma.png")  # a company's logo tile, as a profile names it
+        logo.parent.mkdir(parents=True, exist_ok=True)
+        logo.write_bytes(b"\x89PNG a fictional tile")
+        tile = hashlib.sha1(str(logo.resolve()).encode()).hexdigest()[:8]  # its copy staged by a live page that stopped
+        ours = [out / f"owl_{short}_ko.pdf", out / "_inputs" / f"owl_{short}_ko_other.profile.json", out / "_inputs" / f"{staged}_profile.json",
+                out / "_inputs" / f"{tile}_tile_gamma.png", api.tasks.panel_folder("text")]  # a build's outputs, its staged inputs and pictures, a check's working folder
+        theirs = out / f"owl_{'0' * 8}_ko.pdf"  # another panel's, on the same engine folder
+        for f in ours[:4] + [theirs]:
+            f.write_text("a fictional working copy", encoding="utf-8")
+            self.addCleanup(f.unlink, True)
+        ours[4].mkdir(exist_ok=True)
+        self.addCleanup(shutil.rmtree, ours[4], True)
+        self.settle()
+        appmod.Api(self.tmp)  # the next start
+        self.settle()  # its sweep runs beside it
+        self.assertEqual([], [f.name for f in ours if f.exists()])  # the person's words do not stay in the install folder
+        self.assertTrue(theirs.exists())  # another workspace's are its own to take away
+        self.assertNotEqual(api.tasks.panel_folder("text"), appmod.Api(self.tmp / "other").tasks.panel_folder("text"))  # two workspaces never share one
+        self.settle()
+
+
+class Hosts(unittest.TestCase):
+    """The panel listens on this PC only, outside a container."""
+
+    def test_a_host_other_than_this_pc_is_refused_outside_a_container(self):
+        import ownport  # noqa: E402  src/ownport.py
+        with mock.patch.object(ownport, "in_container", return_value=False):
+            for host in ("0.0.0.0", "192.168.0.10", "::", "example.com"):
+                self.assertIn("no login", ownport.host_refusal(host), host)
+            for host in ("127.0.0.1", "127.0.0.2", "localhost", "::1", "[::1]"):
+                self.assertEqual("", ownport.host_refusal(host), host)
+        with mock.patch.object(ownport, "in_container", return_value=True):
+            self.assertEqual("", ownport.host_refusal("0.0.0.0"))  # a container's own: only its published ports reach it
+        from apps.panel import server as panel  # noqa: E402
+        err = io.StringIO()
+        with mock.patch.object(ownport, "in_container", return_value=False), mock.patch.object(panel, "serve", side_effect=AssertionError("started")), \
+                contextlib.redirect_stderr(err):
+            self.assertEqual(2, panel.main(["--host", "0.0.0.0", "--port", "0"]))  # said, and nothing started
+        self.assertIn("no login", err.getvalue())
 
 
 if __name__ == "__main__":

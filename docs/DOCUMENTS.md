@@ -167,7 +167,8 @@ Offerowl also keeps the documents you made before you used it, so moving to it l
 - **Your own file.** A resume or a cover letter as a PDF or a Word file, or a portfolio as a PDF, kept for one edition and language
   (`POST /api/v1/jobs/own-file`). Making the PDFs then uses it in place of the typeset document: a PDF as it is, a Word file through
   LibreOffice (the container's, or this PC's own with the browser renderer). It suits a form Offerowl does not typeset, such
-  as a two-column resume or a full career record.
+  as a two-column resume or a full career record. A second file of the same kind and language stands in place of the first,
+  which is kept: one Undo brings the first back.
 - **What you sent.** The files that went out with an application (`POST /api/v1/jobs/sent-file`) are kept as its submitted copies,
   byte for byte, the same way "Lock when submitted" keeps them, and the job counts as submitted.
 - **Your own deck source.** A portfolio you wrote as code, slide by slide, lives in the workspace's `deck/` folder with its pictures,

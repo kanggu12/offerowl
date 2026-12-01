@@ -20,6 +20,7 @@ import re  # scenes, ids and names
 from pathlib import Path  # paths
 
 from interview import corpus  # the reader that turns a file into items, as the kit reads it
+from interview.job import write_whole  # each file of the target kit written whole or not at all
 
 DLG = re.compile(r"^(\s*(?:-\s+)?)\*\*(면접관|나)\*\*\s*[:：]?\s*(.*)$")  # a spoken line
 TR = re.compile(r"^\s*(?:-\s+)?\*\*해석\*\*\s*[:：]?\s*(.*)$")  # the line under it
@@ -266,7 +267,7 @@ def carry(src_iv: Path, dst_iv: Path, korean: bool = False, names=(), job_from: 
         n = 2
         while (dst_iv / name).exists():
             name, n = f"{f.stem}-carried-{n}.md", n + 1
-        (dst_iv / name).write_text(text, encoding="utf-8")
+        write_whole(dst_iv / name, text)  # whole, or not there at all
         entry = {"file": name, "role": s.get("role", "scenes")}
         if s.get("label") and not (deny is not None and deny.search(s["label"])):  # its label, unless it names the earlier company ("감마시스 문답")
             entry["label"] = s["label"]
@@ -279,12 +280,12 @@ def carry(src_iv: Path, dst_iv: Path, korean: bool = False, names=(), job_from: 
             alts_dst[key] = vals
             report["alts"] += 1
     if report["alts"]:
-        (dst_iv / "alts.json").write_text(json.dumps(alts_dst, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        write_whole(dst_iv / "alts.json", json.dumps(alts_dst, ensure_ascii=False, indent=1) + "\n")
     names_src = (src_iv / "names.txt").read_text(encoding="utf-8").splitlines() if (src_iv / "names.txt").is_file() else []
     names_dst = (dst_iv / "names.txt").read_text(encoding="utf-8").splitlines() if (dst_iv / "names.txt").is_file() else []
     more = [ln for ln in names_src if ln.strip() and ln not in names_dst]
     if more:  # the Korean and English names of the person's own companies, for the search
-        (dst_iv / "names.txt").write_text("\n".join(names_dst + more) + "\n", encoding="utf-8")
+        write_whole(dst_iv / "names.txt", "\n".join(names_dst + more) + "\n")
     src_sections = src_kit.get("sections") if isinstance(src_kit.get("sections"), dict) else {}
     letters = {m.group(1) for f in report["files"] for m in re.finditer(r"^## ([A-Z])\.", (dst_iv / f["file"]).read_text(encoding="utf-8"), re.M)} if src_sections else set()
     more_sections = {k: v for k, v in src_sections.items() if k in letters and k not in (dst_kit.get("sections") or {}) and k not in own_letters}   # never over a section the target names itself
@@ -292,5 +293,5 @@ def carry(src_iv: Path, dst_iv: Path, korean: bool = False, names=(), job_from: 
         dst_kit["sections"] = {**(dst_kit.get("sections") or {}), **more_sections}
     dst_kit.setdefault("carried", []).append({"from": source, "names": [n for n in deny_names if n],
                                               "korean": bool(korean), "at": datetime.date.today().isoformat()})
-    (dst_iv / "kit.json").write_text(json.dumps(dst_kit, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    write_whole(dst_iv / "kit.json", json.dumps(dst_kit, ensure_ascii=False, indent=1) + "\n")
     return report
