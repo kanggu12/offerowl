@@ -176,9 +176,9 @@ class TestKitUndo(PanelCase):
         before = self.steps()
         many = "## Z. Many\n\n" + "".join(f"### Z{n}. q{n}\n\n**나** a{n}\n\n" for n in range(1, 1002))  # 1,001 scenes
         code, got = self.scenes(self.job, "many.md", many)
-        self.assertEqual((400, "scenes_many"), (code, got.get("error")))
+        self.assertEqual((400, "bad_request", "scenes_many"), (code, got.get("error"), got.get("what")))  # in the shape of every refusal
         code, got = self.scenes(self.job, "long.md", "## Z. Long\n\n### Z1. q\n\n**나** " + "x" * 50_001 + "\n")  # one scene of 50,001 characters
-        self.assertEqual((400, "scene_long"), (code, got.get("error")))
+        self.assertEqual((400, "bad_request", "scene_long"), (code, got.get("error"), got.get("what")))
         self.assertEqual(before, self.steps())  # nothing kept, no step
         code, got = self.scenes(self.job, "most.md", "## Z. Most\n\n" + "".join(f"### Z{n}. r{n}\n\n**나** b{n}\n\n" for n in range(1, 1001)))  # 1,000: taken
         self.assertEqual((200, 1000), (code, got.get("scenes")))
