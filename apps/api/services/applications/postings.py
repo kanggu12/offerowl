@@ -10,6 +10,7 @@ A job's posting is kept as pasted in jobs/<job>/posting.md (posting_file); the w
 """
 from __future__ import annotations
 
+import hashlib  # the key a posting's fit is kept under
 import html.parser  # the page's text
 import http.client  # the connection to the address that was checked
 import ipaddress  # private addresses
@@ -20,7 +21,10 @@ import urllib.parse  # the link's parts
 import urllib.request  # the fetch through a proxy
 from pathlib import Path  # paths
 
+from ...core.stamps import _cached  # a posting's length and first line, worked out once per version of its file
+
 MAX_BYTES = 2_000_000  # a posting page is never larger than this
+CODES = ("bad_link", "unreachable", "too_large", "not_text", "empty")  # the refusals fetch() says; any other ValueError is the link's own fault
 TIMEOUT = 12  # seconds for the whole fetch
 MAX_HOPS = 5  # redirects followed, each one checked like the link
 SKIP = {"script", "style", "noscript", "nav", "footer", "header", "svg", "form", "button", "iframe", "template"}  # never posting text
@@ -77,6 +81,27 @@ class Text(html.parser.HTMLParser):
 def posting_file(ws, jid: str) -> Path:
     """Where a job's posting is kept, as pasted: the Library lists it and opens it (job_dir checks the id first)."""
     return ws.job_dir(jid) / "posting.md"
+
+
+POSTING_MAX = 200_000  # characters of a posting kept, pasted or replaced: a real one is a few thousand; 1.9 MB was kept whole and read at every poll
+
+
+def posting_key(text: str) -> str:
+    """The hash a posting's fit is kept under (fit.Fits): the same words, the same fit."""
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+
+
+def _posting_info(f: Path) -> dict:
+    """posting_info's reading of the file, once per version of it."""
+    text = f.read_text(encoding="utf-8") if f.is_file() else ""  # "" when it is gone, as Workspace.posting reads it
+    return {"chars": len(text), "head": text.strip().splitlines()[0][:120] if text.strip() else "", "key": posting_key(text)}
+
+
+def posting_info(ws, jid: str) -> dict:
+    """{chars, head, key} of a job's posting: its length, its first line as a card names it, and the hash its fit is kept
+    under. Worked out once while the file is unchanged (core/stamps), so the state of 178 applications reads no posting
+    again at each poll (a 1.9 MB one was read and split by every request, 333 MB to 1.7 GB under 64 at once)."""
+    return dict(_cached("posting", posting_file(ws, jid), _posting_info))  # a copy: the memory's own is never changed by a caller
 
 
 def page_text(body: str) -> str:
@@ -188,7 +213,19 @@ def via_proxy(scheme: str, host: str) -> bool:
 
 def fetch(url: str, allow_local: bool = False) -> dict:
     """{"text", "title", "url"} of a posting page. Raises ValueError with a code: bad_link, unreachable, too_large,
-    not_text, empty. `allow_local` lets the tests fetch from a server on this PC."""
+    not_text, empty. `allow_local` lets the tests fetch from a server on this PC. A link Python cannot even take apart
+    (http://a..b/x, a port past 65535, an IPv6 bracket left open) is bad_link: its own words ("encoding with 'idna' codec
+    failed", "Port out of range 0-65535") reached the page, which read them as a fault of this PC."""
+    try:
+        return _fetch(url, allow_local)
+    except ValueError as exc:  # UnicodeError, http.client.InvalidURL and urlsplit's own are ValueErrors too
+        if str(exc) in CODES:  # one of ours
+            raise
+        raise ValueError("bad_link") from exc  # the link's fault, in the one code a link has for it
+
+
+def _fetch(url: str, allow_local: bool = False) -> dict:
+    """fetch(), with Python's own refusals of a link left to fetch to name."""
     u = urllib.parse.urlsplit(str(url or "").strip())  # the link's parts
     if u.scheme not in ("http", "https") or not u.hostname:  # only web links
         raise ValueError("bad_link")  # refused

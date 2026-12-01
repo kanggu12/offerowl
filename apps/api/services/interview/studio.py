@@ -17,7 +17,7 @@ from collections import Counter  # questions by how the scripts cover them
 
 from pathlib import Path  # paths
 
-from ...core.workspace import read_json, write_json  # files
+from ...core.workspace import read_json, write_json, write_text  # files, each written whole
 
 KIT = Path(__file__).resolve().parents[4] / "src" / "interview"  # the interview kit's code
 
@@ -211,12 +211,15 @@ SCENE_ROLES = (("deep", "deep"), ("terms", "terms"), ("english", "reference"), (
 
 
 SCENE_KINDS = (".md", ".txt")  # what scenes come in: the kit's markdown, or the same as plain text
+SCENES_MAX = 1000  # scenes in one file: a file of 2,000 held the upload 17 s and renumbered every one; a large file written for an interview holds a few hundred
+SCENE_CHARS = 50_000  # characters in one scene: one of 2,000,000 held the upload 7 to 20 s; a long deep dive holds about 13,000
 
 
 def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -> dict:
     """Interview scenes written before (the kit's own markdown: "### Q1. question" headings with 핵심, 면접관 and 나 lines) into
     the job's interview folder, beside the ones the agent writes. Refused when the file is no .md or .txt (scenes_kind: a Word
-    file of text was kept as markdown) or holds no scene. join: the step of the pick's earlier file, which this one
+    file of text was kept as markdown), holds no scene, holds more than SCENES_MAX scenes (scenes_many) or a scene longer than
+    SCENE_CHARS characters (scene_long). join: the step of the pick's earlier file, which this one
     joins (one undo step for every file of a pick). The kit names it as the person's own (kit.json "added", which the board
     counts), and a scene whose number another one has already takes the next free one (Z9-2): the answer names every number
     that changed. Returns how many, the file kept, the step and the numbers changed ([[before, now]])."""
@@ -234,6 +237,10 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
     items = corpus.parse_text(text, stem, stem[:1].upper(), role, f"{stem}.md")  # what the search view would read
     if not items:  # no scene in it
         raise ValueError("not_scenes")
+    if len(items) > SCENES_MAX:  # more scenes than a file written for an interview holds: refused before the map is made again
+        raise ValueError("scenes_many")
+    if any(len(it.get("md") or "") > SCENE_CHARS for it in items):  # a scene longer than any said in a room
+        raise ValueError("scene_long")
     iv = api.ws.job_dir(jid) / "interview"  # the job's kit folder
     fold = lambda x: re.sub(r"\s+", " ", x).strip()  # the same words with other spacing are the same file
     for f in sorted(iv.glob("*.md")) if iv.is_dir() else []:  # a file already in the kit with these very words
@@ -257,7 +264,7 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
         was = places()  # the kit's numbers before
         iv.mkdir(parents=True, exist_ok=True)
         dest = iv / free  # the name chosen above
-        dest.write_text(text, encoding="utf-8")  # kept as written
+        write_text(dest, text)  # kept as written, whole or not at all: undo puts things back after an error, never after a stop
         kit = read_json(iv / "kit.json", {}) or {}  # the kit's settings
         lang = kit.get("ui") if kit.get("ui") in ("ko", "en") else "ko"  # the language its map was made in: scenes added never turn an English map Korean (496 questions became 323)
         if kit.get("sources") is not None:  # a kit that names its files: this one joins with its role
@@ -312,11 +319,14 @@ def carry_kit(api, req: dict) -> dict:
 
 
 def kit_stamp(api, job_id: str) -> float:
-    """When the job's interview map was last written (0 when there is no kit): the page reads the board again on a change."""
-    if not (api.ws.job_dir(job_id) / "interview").is_dir():  # no kit folder
+    """When the job's interview map was last written (0 when there is no kit): the page reads the board again on a change, and
+    asks for the scripts only while it is not 0. A kit with no map written yet (its kit.json put there by hand) has its
+    settings' time, so its scripts are read as the board shows them."""
+    kit = api.ws.job_dir(job_id) / "interview" / "kit.json"  # the kit's settings: what makes a folder a kit (has_kit)
+    if not kit.is_file():  # no kit: a talk's brief alone makes the folder, and an undone carry leaves none
         return 0.0  # never made
     f = api.ws.path("out", "interview", job_id, "plan.json")  # where the tailor step writes the map (src/interview's out_dir)
-    return round(f.stat().st_mtime, 3) if f.is_file() else 0.0  # its time, or 0 before the first map
+    return round(f.stat().st_mtime, 3) if f.is_file() else round(kit.stat().st_mtime, 3)  # the map's time, the kit's before its first map
 
 
 def make_map(api, jid: str, lang: str) -> dict:

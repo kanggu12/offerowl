@@ -16,6 +16,7 @@ applyTheme();                                                                   
 AUTO_THEME.addEventListener?.("change", () => { if ((document.documentElement.dataset.themeChoice || "auto") === "auto") applyTheme("auto"); });  // the system turned over: the page's own choice, which the server's may have set with storage refused
 // Motion, before the first paint too: on unless the menu turned it off. "auto" follows the system's request for less;
 // it is not the default, because a system set that way would hide every motion the panel has (Sidenote learned this).
+// The choice is the person's setting, kept by the server; this browser's copy paints the page until the state comes (app.js followLook).
 const LESS_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");          // the system's request
 function motionPicked() {                                                           // on, auto or off, as this browser chose
   try { const m = localStorage.getItem("offerowl-motion"); return m === "off" || m === "auto" ? m : "on"; }

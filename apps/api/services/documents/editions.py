@@ -16,6 +16,7 @@ copied: each one stands for one application's document. The target's own stay wi
 from __future__ import annotations
 
 import argparse  # the command line
+import errno  # a full disk, said in words
 import hashlib  # a file's SHA-256, said with what was kept
 import json  # own.json and the answers printed
 import os  # the staging folder's name, unique to this process
@@ -29,7 +30,8 @@ if __package__ in (None, ""):  # started as a file: make the relative imports wo
 
 from ..profile import FACT_FILES, OwnFacts  # noqa: E402  the fact files, and an edition's own facts (the profile's)
 from ...core.routing import text_field  # noqa: E402  a request's text, or refused
-from ...core.workspace import Workspace, dump_json, today, write_json, write_text  # noqa: E402  files, JSON as the workspace writes it, the day, safe writes
+from ...core.workspace import Workspace, dump_json, today, write_bytes, write_json, write_text  # noqa: E402  files, JSON as the workspace writes it, the day, safe writes
+from .task_own import OWN_FILE, own_versions  # noqa: E402  the documents brought in for an edition, by version
 
 GENERAL = "-general"  # the edition with no job: the profile itself (app.py has the same name)
 # Every file an own edition is made of, relative to its folder (jobs/<job>/own/): what it is and how it is laid out, then
@@ -267,7 +269,10 @@ OWN_KINDS = {"resume": (".pdf", ".docx"), "cover": (".pdf", ".docx"), "deck": ("
 def keep_own_file(api, jid: str, lang: str, kind: str, name: str, data: bytes) -> dict:
     """A document the person made for this edition, kept as it is: a resume or a cover letter (PDF or Word) or a portfolio
     (PDF) in one language. When the edition is made it stands for what Offerowl would typeset (tasks._build); a Word
-    file is turned into a PDF there. A second one of the same kind and language replaces the first."""
+    file is turned into a PDF there. A second one of the same kind and language stands in place of the first, which stays
+    under its name: the upload is one undo step that takes the new one away again (task_own.own_versions). Written whole
+    under the workspace's lock, never over another file: the earlier one was deleted before the new one was written, so a
+    full disk lost both and two uploads at once could delete each other's."""
     jid = api.need_job({"job": jid})  # which job or named edition
     ext = Path(name).suffix.lower()  # its type, by its name
     if lang not in ("ko", "en") or kind not in OWN_KINDS:  # an edition is Korean or English; three kinds of document
@@ -275,11 +280,19 @@ def keep_own_file(api, jid: str, lang: str, kind: str, name: str, data: bytes) -
     if ext not in OWN_KINDS[kind] or not api.ws.sniff_ok(ext, data):  # a type this kind does not take, or bytes that are not it
         raise ValueError("own_file_type")
     d = api.ws.job_dir(jid) / "own" / "files"  # beside the job's own edition
-    d.mkdir(parents=True, exist_ok=True)
-    for old in d.glob(f"{kind}_{lang}.*"):  # the one before, whatever its type
-        old.unlink()
-    dest = d / f"{kind}_{lang}{ext}"  # one per kind and language
-    dest.write_bytes(data)  # kept as it came
+    with api.ws.lock:  # the next name and its file in one go: two uploads at once each get their own
+        had = own_versions(d, kind, lang)  # the ones brought in before, the one in force last
+        n = 1 + max([int(OWN_FILE.fullmatch(f.name).group(3) or 1) for f in had] or [0])  # the next number, never one a file has
+        dest = d / (f"{kind}_{lang}{ext}" if n == 1 else f"{kind}_{lang}~{n}{ext}")  # one per kind and language at a time
+        st = api.ws.job(jid) or {}  # its card, for the undo key's words
+        try:
+            with api.ws.change({"code": "undo_own_file", "company": st.get("company") or st.get("role") or st.get("name") or jid, "kind": kind, "lang": lang},
+                               [dest.relative_to(api.ws.root).as_posix()]):  # undo takes this one away: the one before stands again
+                write_bytes(dest, data)  # kept as it came, whole or not at all
+        except OSError as exc:  # a full disk: the one before is as it was
+            if exc.errno == errno.ENOSPC:
+                raise ValueError("disk_full") from exc
+            raise
     return {"kind": kind, "lang": lang, "file": dest.name, "sha256": hashlib.sha256(data).hexdigest()}
 
 

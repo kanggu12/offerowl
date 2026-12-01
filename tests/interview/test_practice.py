@@ -205,6 +205,15 @@ class SessionTest(unittest.TestCase):  # the practice service with stand-ins for
 
 
 class SpeechTest(unittest.TestCase):  # the optional speech model's protocol, with a stand-in worker
+    def test_the_words_without_a_speech_model_or_a_microphone_say_the_state(self):
+        """Practice with no speech model, or with the microphone refused, says what is so; the box to type in is right under
+        it, so no sentence tells the person to type ("말한 답을 글로도 적어 주세요" was advice in the tool)."""
+        for lang in ("ko", "en"):
+            for key in ("pr_stt_off", "pr_mic_denied"):
+                said = i18n.page(lang)[key]
+                self.assertNotRegex(said, r"주세요|(?i:\bplease\b|\btype\b)", (lang, key))
+                self.assertEqual(1, len([s for s in said.split(". ") if s.strip()]), (lang, key))  # one sentence: the state
+
     def test_without_a_speech_model(self):
         """No faster-whisper: available() says so and transcribe() asks for a typed answer."""
         with unittest.mock.patch.dict(os.environ, {"OFFEROWL_STT_PYTHON": "/nonexistent/python"}), \

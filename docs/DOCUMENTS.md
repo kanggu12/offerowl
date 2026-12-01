@@ -34,7 +34,7 @@ field. An explicit `null` in a pair means the field has no text in that language
 |:---|:---|:---|
 | `detailed` | Detailed | the header, overview, career summary, education, competencies, skills, experience, other lists, about me, motivation |
 | `compact` | One column | the name and one contact line, headline and intro, experience, skills, education and other lists, with no table, figure or logo |
-| `table` | Tables | a personal table, then education, career, other lists, service and skills as tables, then experience, about me and motivation |
+| `table` | Tables | a personal table, education and career as tables, the experience in detail, then other lists, service and skills as tables, about me and motivation |
 
 ### Resume parts (`src/resume_form.js`)
 
@@ -47,11 +47,11 @@ field. An explicit `null` in a pair means the field has no text in that language
 | Career summary with logos, place, department, role and tenure; total tenure in the title | `roles[].logo`, `place`, `dept`, `title`, `note`, `start`, `end` | `tenure: false`, `widths.career` |
 | Education with logos and grey second lines | `education[].logo`, `school`, `sub`, `major`, `majorSub`, `degree`, `note` | `widths.education` |
 | Hierarchy figure | `summary.layers` | |
-| Core competencies with evidence projects | `competencies: [{ name, text, evidence: [project ids] }]` | `competencyWeak`, `competencyDrop` |
+| Core competencies with evidence projects (in brackets, unless the hierarchy figure printed above them says for every layer where its work was done) | `competencies: [{ name, text, evidence: [project ids] }]` | `competencyWeak`, `competencyDrop` |
 | Skills with JD layers | `skills` | `skillsFocus`, `skillsStrong`, `skillsHighlight`, `skillsEdit` |
 | Company bands with logo, badge, tenure, department line and description | `roles[].badge`, `sub`, `desc`, `context` | `projectOrder` |
 | Projects | `projects[].title`, `period`, `summary`; `resume: false` keeps a deck-only project out | |
-| Other sections | `sections[]` with `items`, `lines` (`[main, org, date]`), `rows` and `head` with `align`, styled cells `{ t, bold, accent }`, `note`, `groups` of those, or a ledger `body_md` (tables and plain bullets only) | `sections` (titles to keep, in order) |
+| Other sections | `sections[]` with `items`, `lines` (`[main, org, date]`), `rows` and `head` with `align`, styled cells `{ t, bold, accent }`, `note`, `groups` of those, or a ledger `body_md` (tables and plain bullets only). A table of four rows or fewer keeps with the bullets or the note right after it, so neither starts a page alone | `sections` (titles to keep, in order) |
 | About me with an optional quote box | `about: [[title, text], { quote, text }]` | `about: false` (an edition without it) |
 | Motivation | `motivation` | `motivation` |
 
@@ -167,7 +167,8 @@ Offerowl also keeps the documents you made before you used it, so moving to it l
 - **Your own file.** A resume or a cover letter as a PDF or a Word file, or a portfolio as a PDF, kept for one edition and language
   (`POST /api/v1/jobs/own-file`). Making the PDFs then uses it in place of the typeset document: a PDF as it is, a Word file through
   LibreOffice (the container's, or this PC's own with the browser renderer). It suits a form Offerowl does not typeset, such
-  as a two-column resume or a full career record.
+  as a two-column resume or a full career record. A second file of the same kind and language stands in place of the first,
+  which is kept: one Undo brings the first back.
 - **What you sent.** The files that went out with an application (`POST /api/v1/jobs/sent-file`) are kept as its submitted copies,
   byte for byte, the same way "Lock when submitted" keeps them, and the job counts as submitted.
 - **Your own deck source.** A portfolio you wrote as code, slide by slide, lives in the workspace's `deck/` folder with its pictures,
@@ -257,8 +258,9 @@ A project's figures are `figure` plus `figures` (or, on a spread, each page's ow
 
 | What the project has | Left column | Right column |
 |---|---|---|
-| figures and cards | the main figure, 760 x 570, in a 662 x 497 frame | a side figure, 470 wide, at the height the cards leave, then the cards |
+| figures and cards | the main figure, 760 x 570, in a 662 x 497 frame | a side figure, 470 wide, at the height the cards leave, then the cards, one even gap apart from the top |
 | figures, no cards | what I did (`points`) | the figure, 700 x 488 |
+| figures, and cards that only repeat them | the figures across both columns | |
 | cards only | the cards in a grid | |
 
 - **Packing.** A main figure shorter than about 60% of its frame shares the frame with the next figure, as two panels. A lone strip
@@ -270,6 +272,12 @@ A project's figures are `figure` plus `figures` (or, on a spread, each page's ow
   `metric` and `pipeline`. A `layers` figure that cannot be placed is reported, never dropped without a word.
 - **Card numbers.** A card may carry a number, `[head, text, 1]` or `{ head, text, mark: 1 }`. A panel, a zone, a node or a
   before/after side with the same `mark` shows the same badge, so a reader can match a card to the part of the figure it explains.
+- **A card that only repeats a figure.** A card whose head is the title of one of the page's figures (a panel's title, or the bold
+  head of a figure's caption) and whose text, if it has any, is a label that figure prints says nothing of its own and is not
+  printed. A page left with no card gives its figures the body's whole width, a composite's panels stacked or side by side,
+  whichever their own heights fill best.
+- **The right column.** The side figure and the cards stand one even gap apart from the top. The gap grows with the spare height up
+  to the 51 px between the two columns; what is left stays under the last card.
 
 ### The figure library (`src/deck_figures.js`)
 
@@ -454,7 +462,13 @@ python3 tests/deck/run.py --unit     # node and python only
   - the spread's marks and page range;
   - the research divider and its timeline;
   - at least six project slides with two figures or a composite;
-  - card numbers, and no raw markup.
+  - card numbers, and no raw markup;
+  - the spread's second page, whose cards only repeat its figures, prints none and gives the figures the body's width;
+  - the cards beside a figure stand one even gap apart, never more than 51 px;
+  - the career slide's two columns start at one top, and its highlight cards hold no empty rows.
+
+  `tests/deck/slides_test.js` (node, no browser) holds the same page rules on their own: which cards a page prints, the wide
+  frame's layout, the contents block, a chapter of one or two projects and the chart labels without reading notes.
 
 
 ### What still falls short

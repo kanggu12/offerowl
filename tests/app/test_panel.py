@@ -13,6 +13,7 @@ import json  # requests and answers
 import os  # environment for the stand-in
 import pathlib  # paths
 import re  # the i18n scan
+import select  # a socket's answer waited for, not slept for
 import shutil  # clean temporary folders
 import sys  # the import path
 import tempfile  # a workspace per test class
@@ -41,6 +42,16 @@ SAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional example
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
 NOTES = ROOT / "tests" / "app" / "fixtures" / "notes_ko.txt"  # fictional notes for the stand-in
 STATIC = ROOT / "apps" / "panel" / "static"  # the page's files
+
+
+def until(test, what: str, seconds: float = 10.0) -> None:
+    """Wait until test() holds, at most `seconds`: a server's thread is waited for by what it does, never by a fixed sleep,
+    which was too short on a loaded runner and too long everywhere else."""
+    end = time.monotonic() + seconds
+    while not test():
+        if time.monotonic() > end:
+            raise AssertionError(f"never {what}")
+        time.sleep(0.01)
 
 
 def q(s: str) -> str:
@@ -127,15 +138,15 @@ class TestFirstRun(PanelCase):
 
     def test_1_onboarding_and_example(self):  # numbered: unittest runs them in name order
         st = self.get("/api/v1/state")  # a new workspace
-        self.assertEqual({"done": False, "step": "welcome"}, {k: st["onboarding"][k] for k in ("done", "step")})  # the tour starts at the welcome
-        self.post("/api/v1/onboarding", {"step": "files"})  # the steps are kept with the workspace
-        self.assertEqual("files", self.get("/api/v1/state")["onboarding"]["step"])  # resumed there after a reload
+        self.assertEqual({"done": False, "step": None}, {k: st["onboarding"][k] for k in ("done", "step")})  # the guide has no step kept yet
+        self.post("/api/v1/onboarding", {"step": "start"})  # the guide's steps are kept with the workspace
+        self.assertEqual("start", self.get("/api/v1/state")["onboarding"]["step"])  # resumed there after a reload
         st = self.start_profile()  # the example read
         c = st["facts"]["counts"]  # what was found
         self.assertEqual(31, c["found"])  # every item of the example
         self.assertEqual(31, c["to_confirm"])  # nothing is kept before the person says so
         self.assertNotIn(str(self.tmp), json.dumps(st, ensure_ascii=False))  # no path of this PC in what the page gets
-        self.post("/api/v1/onboarding", {"step": "preview", "done": True})  # the first resume is on screen
+        self.post("/api/v1/onboarding", {"step": "start", "done": True})  # the first resume is on screen
         self.assertTrue(self.get("/api/v1/state")["onboarding"]["done"])  # the workspace opens from now on
 
     def test_2_resume_model_and_evidence(self):  # the canvas's resume
@@ -674,7 +685,7 @@ class TestSafety(PanelCase):
     def test_empty_upload(self):
         status, body = self.raw("POST", "/api/v1/materials", {"Host": f"127.0.0.1:{self.port}", "Content-Type": "application/octet-stream",
                                                               "X-File-Name": "empty.txt", "Content-Length": "0"})  # nothing in it
-        self.assertEqual((400, "empty"), (status, json.loads(body)["error"]))  # said as empty, not as too large
+        self.assertEqual((400, "empty"), (status, json.loads(body)["what"]))  # said as empty, not as too large
 
     def test_unknown_paths(self):
         status, body = self.raw("POST", "/api/v1/nothing", {"Host": f"127.0.0.1:{self.port}", "Content-Type": "application/json"}, b"{}")
@@ -882,13 +893,16 @@ class TestServingLimit(unittest.TestCase):
         url = f"http://127.0.0.1:{srv.server_address[1]}/"
         go = threading.Event()
 
+        ready = []  # the clients at the start line
+
         def one(_):
+            ready.append(1)
             go.wait()
             with urllib.request.urlopen(url, timeout=30) as r:
                 return r.status
         with concurrent.futures.ThreadPoolExecutor(200) as pool:
             futures = [pool.submit(one, i) for i in range(200)]
-            time.sleep(0.5)  # every client waiting at the start line
+            until(lambda: len(ready) == 200, "every client at the start line", 30)
             t0 = time.monotonic()
             go.set()
             codes = [f.result() for f in futures]
@@ -932,11 +946,11 @@ class TestServingLimit(unittest.TestCase):
             s = socket.create_connection(("127.0.0.1", port), timeout=20)
             self.addCleanup(s.close)
             s.sendall(b"GET / HTTP/1.0\r\n\r\n")
-        time.sleep(0.2)  # the first is served, the second waits
+        until(lambda: srv._slots._value == 0 and srv._waiting._value == 0, "the first served and the second waiting")  # noqa: SLF001
         read, reset = 0, 0
         for _ in range(20):
             with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
-                time.sleep(0.1)  # connected, nothing sent: the accept loop has answered by now
+                select.select([s], [], [], 5)  # connected, nothing sent: until the accept loop's answer is there to read
                 try:
                     s.sendall(b"GET /api/v1/state HTTP/1.0\r\n")  # the request comes after the answer, in two parts
                     time.sleep(0.1)
@@ -989,7 +1003,7 @@ class TestServingLimit(unittest.TestCase):
             self.addCleanup(s.close)
             s.sendall(b"GET / HTTP/1.0\r\n\r\n")
             held.append(s)
-        time.sleep(0.3)  # their threads are serving them
+        until(lambda: srv._slots._value == 0, "every slot serving")  # noqa: SLF001  their threads are serving them
         got = []
 
         def one():
@@ -1047,7 +1061,7 @@ class TestServingLimit(unittest.TestCase):
         first = socket.create_connection(("127.0.0.1", port), timeout=10)  # takes the one slot
         self.addCleanup(first.close)
         first.sendall(b"GET / HTTP/1.0\r\n\r\n")
-        time.sleep(0.3)  # its thread is serving it
+        until(lambda: srv._slots._value == 0, "the slot serving it")  # noqa: SLF001  its thread is serving it
         second = socket.create_connection(("127.0.0.1", port), timeout=10)  # one more than the limit
         self.addCleanup(second.close)
         second.sendall(b"GET / HTTP/1.0\r\n\r\n")
@@ -1366,7 +1380,7 @@ class TestBackup(PanelCase):
     def test_a_full_disk_is_said_before_a_backup_or_a_restore_writes_a_byte(self):
         import collections  # the shape disk_usage answers in
         import shutil as sh  # the system's measure of a disk, made small below
-        self.post("/api/v1/onboarding", {"step": "files"})  # something in the workspace
+        self.post("/api/v1/onboarding", {"step": "typeset"})  # something in the workspace
         big = self.tmp / "data" / "workspace" / "profile" / "zz-notes.md"  # and a file that unpacks to far more than it zips to
         big.write_text("회의 메모 " * 200_000, encoding="utf-8")
         self.addCleanup(big.unlink, True)  # gone for the class's other tests
@@ -1381,11 +1395,11 @@ class TestBackup(PanelCase):
                 with self.assertRaises(urllib.error.HTTPError, msg=path) as no:
                     self.raw_get(path)
                 self.assertEqual({"error": "bad_request", "what": "disk_full"}, json.loads(no.exception.read()), path)  # said before the zip was begun
-            self.assertEqual((400, {"error": "disk_full"}), self.send_file(data))  # a restore: refused before its file was written
+            self.assertEqual((400, {"error": "bad_request", "what": "disk_full"}), self.send_file(data))  # a restore: refused before its file was written, in the shape of every refusal
         with mock.patch.object(sh, "disk_usage", return_value=Usage(10 ** 9, 0, len(data) + 64_000_001)):  # room for the file, not for unpacking it
-            self.assertEqual((400, {"error": "disk_full"}), self.send_file(data))
+            self.assertEqual((400, {"error": "bad_request", "what": "disk_full"}), self.send_file(data))
         self.assertEqual(before, here())  # no zip, no piece, no unpacked folder, nothing set aside
-        self.assertEqual("files", self.get("/api/v1/state")["onboarding"]["step"])  # the workspace as it was
+        self.assertEqual("typeset", self.get("/api/v1/state")["onboarding"]["step"])  # the workspace as it was
 
     def test_out_and_in_again(self):
         self.post("/api/v1/example", {"lang": "ko"})  # the fictional person
@@ -1430,7 +1444,7 @@ class TestBackup(PanelCase):
 
         with mock.patch.object(backup, "restore_workspace", side_effect=restore):
             code, out = self.send_file(b"PK-not-a-real-zip")
-        self.assertEqual((400, "not_a_backup"), (code, out.get("error")))
+        self.assertEqual((400, "not_a_backup"), (code, out.get("what")))
         self.assertEqual(1, len(seen))
         path, whole = seen[0]
         self.assertTrue(whole)  # a file, holding the upload
@@ -1442,18 +1456,18 @@ class TestBackup(PanelCase):
     def test_a_file_that_is_not_a_backup_changes_nothing(self):
         before = sorted(p.name for p in (self.tmp / "data").iterdir())  # the data folder as it is
         code, out = self.send_file(b"not a zip at all")  # any file
-        self.assertEqual((400, "not_a_backup"), (code, out.get("error")))  # said so
+        self.assertEqual((400, "not_a_backup"), (code, out.get("what")))  # said so
         plain = io.BytesIO()  # a zip with no mark
         with zipfile.ZipFile(plain, "w") as z:  # as any other zip
             z.writestr("profile/profile.json", "{}")  # looks like one inside
-        self.assertEqual("not_a_backup", self.send_file(plain.getvalue())[1].get("error"))  # still refused
+        self.assertEqual("not_a_backup", self.send_file(plain.getvalue())[1].get("what"))  # still refused
         for name in ("../outside.txt", "/etc/outside.txt", "..\\outside.txt", "C:\\outside.txt"):  # entries that would land elsewhere, on any system
             bad = io.BytesIO()  # a planted file
             with zipfile.ZipFile(bad, "w") as z:  # with the mark
                 z.writestr("offerowl-backup.json", "{}")  # says it is one
                 z.writestr("profile/x.json", "{}")  # has a profile
                 z.writestr(name, "planted")  # and one entry outside
-            self.assertEqual("not_a_backup", self.send_file(bad.getvalue())[1].get("error"), name)  # refused before anything is written
+            self.assertEqual("not_a_backup", self.send_file(bad.getvalue())[1].get("what"), name)  # refused before anything is written
         self.assertEqual(before, sorted(p.name for p in (self.tmp / "data").iterdir()))  # nothing changed
         self.assertFalse((self.tmp / "outside.txt").exists())  # nothing landed outside
 
@@ -1467,7 +1481,7 @@ class TestBackup(PanelCase):
 
     def test_a_name_that_could_break_out_of_a_page_is_refused(self):
         for name in ('jobs/x/"><script>.png', "profile/<b>.json", 'profile/a"b.json'):  # would reach a slide's HTML as a picture's path
-            self.assertEqual("not_a_backup", self.send_file(self.backup_of([("profile/profile.json", "{}"), (name, "x")]))[1].get("error"), name)  # refused
+            self.assertEqual("not_a_backup", self.send_file(self.backup_of([("profile/profile.json", "{}"), (name, "x")]))[1].get("what"), name)  # refused
 
     def test_a_backup_the_panel_cannot_read_leaves_the_files_as_they_were(self):
         self.get("/api/v1/state")  # it answers now
@@ -1476,7 +1490,7 @@ class TestBackup(PanelCase):
                         [("profile/profile.json", "{}"), ("jobs/x/status.json", "{}")]):  # a job with no id: only reading it shows that
             code, out = self.send_file(self.backup_of(entries))  # sent
             self.assertEqual(400, code, out)  # refused
-            self.assertIn(out.get("error"), ("not_a_backup", "restore_failed"))  # said why
+            self.assertIn(out.get("what"), ("not_a_backup", "restore_failed"))  # said why
             self.assertEqual(200, urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/v1/state", timeout=20).status)  # the panel still answers
             self.assertEqual(before, ((self.tmp / "data" / "workspace" / "prefs.json").is_file(), sorted(p.name for p in (self.tmp / "data" / "workspace").iterdir())))  # and its files are back
 

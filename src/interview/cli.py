@@ -51,6 +51,10 @@ def dense_setting():  # the similarity model a person named once for every kit
 def cmd_serve(a):  # the serve subcommand
     """Serve the search view until Ctrl+C."""
     from interview import server  # the HTTP server
+    from ownport import host_refusal  # this PC's own addresses, or a container's: as the panel's own server
+    refused = host_refusal(a.host)  # --host 0.0.0.0 on a PC opened the kit to the whole network
+    if refused:
+        raise SystemExit(f"offerowl interview: {refused}.")  # said in words, nothing started
     job = open_job(a)  # the job, with the message language set
     model, problem = (a.model, "") if a.model else dense_setting()  # --model, else the folder OFFEROWL_SEARCH_MODEL names
     if problem:  # the setting names a folder without the model's files: say so, and serve by keywords

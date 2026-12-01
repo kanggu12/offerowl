@@ -32,6 +32,11 @@ For example, a panel on port 9000 that the agent may only read:
 
 ## The tools
 
+Each tool says what it does to the workspace: a read is `readOnlyHint`, and every write that may replace or remove what the
+person had (the resume written again, an edition replaced, a round or a reminder removed, the PDFs made again, a submission
+locked) is `destructiveHint`, so a client that runs harmless tools unasked asks before these. Only `add_job`, `add_fact`,
+`answer_depth` and `write_interview_scripts` add something new and change nothing.
+
 | Tool | What it does | API |
 |:---|:---|:---|
 | `status` | The AI backend, the job in view, counts, tasks, what the profile lacks, reminders due | `GET /api/v1/state` |

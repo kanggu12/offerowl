@@ -402,7 +402,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path  # without the query
         if self.cross_site(path):  # another site's page asking this one to do work
             return self.refuse(403, {"error": "cross_site"})
-        if path.startswith("/kit/"):  # an application's interview kit, at the panel's own address
+        if path.startswith("/kit/") or path == "/kit":  # an application's interview kit, at the panel's own address
             return self.kit_proxy("GET")
         try:
             if not path.startswith("/api/") and path != "/health" and self.extra_get(path):  # the page and its files
@@ -471,6 +471,14 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         parts = urllib.parse.urlsplit(self.path)
         rest = parts.path[len("/kit/"):]
         job, slash, sub = rest.partition("/")
+        if not urllib.parse.unquote(job).strip():  # /kit, /kit/: an address that names no application
+            if method == "GET" and self.navigating():  # a person typing it: the panel itself (a bare 404 answered, or the panel asked for "job=")
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            return self.refuse(404, {"error": "no_job"})  # a page's request names its application
         if not slash:  # /kit/<job>: the page's relative links need the folder's slash
             self.send_response(301)
             self.send_header("Location", f"/kit/{urllib.parse.quote(urllib.parse.unquote(job), safe='')}/"  # the id and the query escaped again: no
@@ -586,7 +594,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         except OSError:  # a folder the system will not measure: the write itself tells
             free = None  # not known
         if free is not None and free < n + SPOOL_SPARE:  # the file would fill the disk: refused before a byte of it is written
-            self.refuse(400, {"error": "disk_full"})  # said, the body read and dropped
+            self.refuse(400, {"error": "bad_request", "what": "disk_full"})  # said, the body read and dropped
             return None
         for old in folder.glob(".upload-*.part"):  # an earlier upload that never finished
             with contextlib.suppress(OSError):
@@ -627,7 +635,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             self.refuse(400, {"error": "bad_request", "what": "length"})  # said as the length
             return None  # the caller stops
         if n <= 0:  # an empty file has nothing to read
-            self.send(400, {"error": "empty"})  # the page says the file is empty
+            self.send(400, {"error": "bad_request", "what": "empty"})  # the page says the file is empty, in the shape of every refusal
             return None  # the caller stops
         if n > cap:  # over the cap
             self.refuse(413, {"error": "too_large"})  # refused before reading (a body this large is not read: the connection closes)
@@ -637,8 +645,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
     def upload(self, route) -> None:
         """One file for a service's upload route (core/routing.Upload): read under the route's cap with every check of
         file_length, or written to a file of its own in the data folder when the route spools it (a backup, which never sits
-        whole in memory, and goes again before the answer); then the route's handler keeps it. Its fields answer
-        {"ok": true, ...}; its refusal (ValueError) answers 400 {"error": code}."""
+        whole in memory, and goes again before the answer); then the route's handler keeps it, and the gateway frames its
+        answer (Router.upload_answer): {"ok": true, ..., "step"}, or 400 {"error": "bad_request", "what": code}."""
         caps = {"file": MAX_UPLOAD, "photo": MAX_PHOTO, "backup": MAX_BACKUP}  # the caps a route names, as they are now
         cap = route.cap() if callable(route.cap) else caps[route.cap]  # the route's own cap, read at each upload
         api = self.router.api  # the panel's API
@@ -647,15 +655,12 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
             if f is None:  # refused, and answered
                 return  # nothing more
             try:
-                try:
-                    got = route.handler(api, self.query(), None, f)  # the service keeps what the file holds
-                finally:
-                    with contextlib.suppress(OSError):  # held a moment longer on Windows: the hour-old sweep of file_spool takes it then
-                        f.unlink(missing_ok=True)  # the upload's own file, whatever happened, gone before the answer (after it, a
-                        # client that looked at once could still find it: Windows' CI did)
-            except ValueError as exc:  # not a backup, too large, or a task is running
-                return self.send(400, {"error": str(exc)})  # the page says which
-            return self.send(200, {"ok": True, **got})  # the page reloads
+                code, out = self.router.upload_answer(route, self.query(), None, f)  # the service keeps what the file holds
+            finally:
+                with contextlib.suppress(OSError):  # held a moment longer on Windows: the hour-old sweep of file_spool takes it then
+                    f.unlink(missing_ok=True)  # the upload's own file, whatever happened, gone before the answer (after it, a
+                    # client that looked at once could still find it: Windows' CI did)
+            return self.send(code, out)  # the page reloads, or says why not (not a backup, too large, a task running)
         data = self.file_body(cap)  # with every check
         if data is None:  # refused, and answered
             return  # nothing more
@@ -663,11 +668,8 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         name = re.sub(r"[\x00-\x1f\x7f]", "", name)  # no control character in a name any list shows (a NUL stayed in the record's name)
         if not route.whole_name:  # a route that does not shorten it itself
             name = name[:200]
-        try:
-            got = route.handler(api, self.query(), name, data)  # the service keeps it (the job, the language, the kind come in the query)
-        except ValueError as exc:  # a kind it does not take, a file that is not what its name says, no such job
-            return self.send(400, {"error": str(exc)})  # the page says which
-        return self.send(200, {"ok": True, **got})  # what was kept: the page draws it
+        code, out = self.router.upload_answer(route, self.query(), name, data)  # the service keeps it (the job, the language, the kind come in the query)
+        return self.send(code, out)  # what was kept, or why not: the page draws it
 
     def navigating(self) -> bool:
         """A person's own page load (the browser's address bar, a link), not a page's request."""

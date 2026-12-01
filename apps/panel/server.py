@@ -34,7 +34,7 @@ if __package__ in (None, ""):  # started as a file (python3 apps/panel/server.py
     __import__("apps.panel")  # the package itself, so its modules can be found
 
 from apps.api.app import Api, data_dir  # noqa: E402  the API object and the data folder rule
-from apps.api.services.profile import FACT_FILES  # noqa: E402,F401  src/ui/server.py reads it from here
+from apps.api.services.profile import FACT_FILES  # noqa: E402,F401  apps/panel/review.py reads it from here
 from apps.api.routes import Router  # noqa: E402  the API's table
 from apps.api.web import ApiHandler  # noqa: E402  the table behind HTTP
 
@@ -47,7 +47,7 @@ log = logging.getLogger("offerowl.panel")  # the panel's log
 class Handler(ApiHandler):
     """The API's routes plus the page, its files, the fonts, the wordmark and the documents' pictures."""
 
-    panel: Api = None  # set by serve(): the API object (src/ui/server.py reads its facts and workspace)
+    panel: Api = None  # set by serve(): the API object (apps/panel/review.py reads its facts and workspace)
 
     def extra_get(self, path: str) -> bool:
         """The page's own GET paths. True when answered."""
@@ -187,11 +187,16 @@ def main(argv: list | None = None) -> int:  # the command line; argv lets a call
     ap = argparse.ArgumentParser(prog="offerowl panel", description="Open Offerowl's local web panel.")  # named as the launcher calls it
     # the environment may set the port too, for a launcher or a container
     ap.add_argument("--port", type=int, default=int(os.environ.get("OFFEROWL_PANEL_PORT") or PORT), help=f"port on 127.0.0.1 (default {PORT})")
-    ap.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)  # 0.0.0.0 only inside a container
+    ap.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)  # 0.0.0.0 only inside a container: refused elsewhere (host_refusal)
     ap.add_argument("--workspace", type=Path, default=None, help="the workspace folder (default: the data folder's)")  # over the saved one
     ap.add_argument("--data", type=Path, default=None, help=argparse.SUPPRESS)  # tests
     ap.add_argument("--open", action="store_true", help="open the panel in the browser")  # no address to copy by hand
     a = ap.parse_args(argv)  # None reads the real command line
+    from ownport import host_refusal  # src/ownport.py: this PC's own addresses, or a container's
+    refused = host_refusal(a.host)  # --host 0.0.0.0 on a PC opened the panel to the whole network
+    if refused:  # said in words, nothing started
+        print(f"offerowl panel: {refused}.", file=sys.stderr, flush=True)
+        return 2
     # the agent's call log (the figures on its card) goes with the data, which is always writable and stays across starts,
     # not into the engine's folder, which a package install may keep read-only and the one-file app unpacks anew each start
     os.environ.setdefault("OFFEROWL_LLM_LOG", str(Path(a.data or data_dir()) / "logs" / "calls.jsonl"))

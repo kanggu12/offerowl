@@ -89,7 +89,8 @@ def rows(api) -> list[dict]:
     for m, facts in profile.removed_sources(ws):  # brought in for the profile, each with the facts a put-back brings
         name = str(m.get("name") or m.get("file") or "")
         out.append(_row("source:" + m["id"], "source", name, str(m.get("removed_at") or ""), int(m.get("size") or 0),
-                         {"facts": facts, "ext": Path(name).suffix.lower().lstrip("."), "example": bool(m.get("example"))}))
+                         {"facts": facts, "ext": Path(name).suffix.lower().lstrip("."), "example": bool(m.get("example")),
+                          "pdfs": int(m.get("pdfs") or 0)}))  # the example person's editions that come back with it, or go for good
     for pid, ph in profile.kept_photos(ws):  # each photo removed, under its own name
         stamp = pid[6:]  # YYYYmmdd-HHMMSS: the moment it went
         out.append(_row(pid, "photo", "photo" + ph.suffix, f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]} {stamp[9:11]}:{stamp[11:13]}", ph.stat().st_size,  # its day and hour, as every other

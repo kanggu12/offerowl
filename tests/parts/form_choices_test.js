@@ -16,10 +16,10 @@ const OUT = fs.mkdtempSync(path.join(os.tmpdir(), "owl-form-"));         // layo
 process.env.OFFEROWL_OUT = OUT;                                          // never into output/
 
 // one edition in a fresh process state: layout.js keeps its look in module variables, so each build loads it anew
-async function build(cfg) {
+async function build(cfg, profile = PROFILE) {
   for (const k of Object.keys(require.cache)) if (k.includes(path.join("src", ""))) delete require.cache[k];   // a fresh layout
   const form = require("../../src/resume_form");                         // the form under test
-  await form(PROFILE, { lang: "ko", out: cfg.out, ...cfg });             // writes <out>.docx into OUT
+  await form(profile, { lang: "ko", out: cfg.out, ...cfg });             // writes <out>.docx into OUT
   for (let i = 0; i < 50 && !fs.existsSync(path.join(OUT, cfg.out + ".docx")); i++) await new Promise(r => setTimeout(r, 100));   // the file is written when the packer is done
   const zip = await JSZip.loadAsync(fs.readFileSync(path.join(OUT, cfg.out + ".docx")));   // the Word file
   const body = await zip.file("word/document.xml").async("string");      // its body
@@ -75,6 +75,22 @@ async function build(cfg) {
   const side = JSON.parse(fs.readFileSync(path.join(OUT, "choices_no_about.highlights.json"), "utf8"));   // what the checks read beside it
   ok("the checks are told the about-me was left out on purpose", (side.parts.omitted || []).includes("자기소개"), JSON.stringify(side.parts.omitted));
   ok("and the motivation", (side.parts.omitted || []).includes("지원 동기"), JSON.stringify(side.parts.omitted));
+  // The first block under the header has one room above it: without a headline the introduction takes the headline's (150 twips,
+  // with the room of its own line's top), where it stood 2 pt under the name band; with one, the headline brings it and the
+  // introduction under it takes none
+  const bare = JSON.parse(fs.readFileSync(PROFILE, "utf8"));             // the fictional person
+  delete bare.summary.headline;                                          // with no headline
+  const bareFile = path.join(OUT, "no_headline.json");                   // written in this test's own folder
+  fs.writeFileSync(bareFile, JSON.stringify(bare));
+  const noHead = await build({ out: "choices_no_headline" }, bareFile);
+  const intro = String(bare.summary.intro.ko || bare.summary.intro).replace(/==/g, "").slice(0, 12);   // the introduction's first words
+  const spacingOf = (xml, text) => {                                     // the spacing of the paragraph that holds this text
+    const m = new RegExp("<w:p>((?:(?!</w:p>).)*?)" + text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "s").exec(xml);
+    const sp = m && /<w:spacing ([^>]*)\/>/.exec(m[1]);
+    return sp ? sp[1] : "";
+  };
+  ok("without a headline the introduction takes its room under the header", /w:before="150"/.test(spacingOf(noHead.body, intro)), spacingOf(noHead.body, intro));
+  ok("under a headline it takes none", !/w:before=/.test(spacingOf(full.body, intro)), spacingOf(full.body, intro));
   fs.rmSync(OUT, { recursive: true, force: true });                      // nothing left behind
   console.log(`form choices tests: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

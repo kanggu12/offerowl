@@ -267,6 +267,28 @@ class Server(http.server.ThreadingHTTPServer):
             super().server_bind()  # then as usual
 
 
+def in_container() -> bool:
+    """This process runs in a container (Docker, Podman, Kubernetes: Offerowl's image writes /.dockerenv itself, since
+    containerd does not), where only the ports published on the host's 127.0.0.1 reach a server."""
+    return Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
+
+
+def host_refusal(host: str) -> str:
+    """Why a server may not listen on `host`, in words, or "" when it may. Outside a container only this PC's own addresses:
+    a panel has no login, and 0.0.0.0 on a PC let every computer of its network in (the Host check stops a browser that is
+    led there, not a program that names the Host itself). A container's own 0.0.0.0 reaches only the ports it publishes."""
+    import ipaddress  # 127.x and ::1
+    h = str(host or "").strip().strip("[]")  # an IPv6 address may come in brackets
+    try:
+        loopback = h == "localhost" or ipaddress.ip_address(h).is_loopback
+    except ValueError:  # a name: only localhost is this PC for certain
+        loopback = False
+    if loopback or in_container():
+        return ""
+    return (f"{host} would let other computers reach this server, which has no login. Outside a container it listens on this PC "
+            "only: leave --host out, and open it on another computer through an SSH tunnel or a container with a published port")
+
+
 def port_words(port: int, exc: OSError) -> str:
     """Why a port could not be bound, in words for the command line: taken by another program (or a panel already running),
     or kept by the system (a port Windows reserves answers WinError 10013)."""

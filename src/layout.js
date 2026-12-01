@@ -82,7 +82,8 @@ function setPlain(v) { PLAIN = !!v; }
 // Prose paragraph (about me, motivation)
 function prose(text, o = {}) {
   return new Paragraph({
-    spacing: { after: o.after ?? 80, line: o.line ?? 266 },   // a cover letter passes its own gap and line, sized to fill its page
+    // a cover letter passes its own gap and line, sized to fill its page; o.before gives room above (the first block under the header)
+    spacing: { ...(o.before ? { before: o.before } : {}), after: o.after ?? 80, line: o.line ?? 266 },
     alignment: AlignmentType.BOTH,
     // rail draws a thin vertical line on the left, in the theme's rule color, which links the about-me stages like a
     // vertical timeline.
@@ -385,7 +386,8 @@ function tcell(c, width, keep = false, bare = false) {
   });
 }
 // widths are in twips and must add up to CONTENT_W. o.head is the header row; o.key says whether the first column is
-// shaded as the category column
+// shaded as the category column; o.keepNext keeps the whole table with the paragraph after it (a short table and the bullets
+// that follow it under one heading)
 function ftable(widths, rows, o = {}) {
   const total = widths.reduce((a, b) => a + b, 0);
   if (Math.abs(total - CONTENT_W) > 2) throw new Error(`표 폭 ${total} != ${CONTENT_W}`);
@@ -396,8 +398,9 @@ function ftable(widths, rows, o = {}) {
     // No keepNext is set in table cells, whether or not o.split is given. LibreOffice reads a keepNext inside a cell as
     // applying to the whole table, which moves the table to the next page as one block and leaves the bottom of the
     // previous page empty (even a four-row table did this). Rows are cantSplit, so a row never splits, and the header
-    // row is repeated on the next page (tableHeader).
-    const keep = false;
+    // row is repeated on the next page (tableHeader). o.keepNext asks for that block on purpose: a short table with the
+    // bullets after it moves as one, rather than leave its last bullet alone at the top of the next page
+    const keep = !!o.keepNext;
     // A merge can remove cells from a row. The missing ones are the leading columns, so the widths are matched from the
     // back of the row
     const off = widths.length - r.reduce((a, c) => a + ((c && c.cols) || 1), 0);

@@ -202,13 +202,13 @@
    "groups": [
     {"title": "Certifications", "lines": [["Engineer Information Processing", "", "2019.05"]]},
     {"title": "Languages", "lines": [["Korean: native"], ["English: reads and writes work documents"], ["Japanese: basic conversation"]]},
-    {"title": "Talks", "head": ["Talk", "Event", "Date"], "align": ["l", "l", "c"], "rows": [[{"t": "Designing order events", "bold": true, "accent": true}, "A fictional developer meetup", "2021.11"], ["Adopting a deployment platform", "A fictional internal tech seminar", "2024.05"]], "note": "Event names are example values"}
+    {"title": "Talks", "head": ["Talk", "Event", "Date"], "align": ["l", "l", "c"], "rows": [["Designing order events", "A fictional developer meetup", "2021.11"], ["Adopting a deployment platform", "A fictional internal tech seminar", "2024.05"]], "note": "Event names are example values"}
    ]
   }
  ],
  "competencies": [
-  {"name": "Payment backends", "text": "Split authorization and settlement paths and stop double processing with idempotency keys and a retry policy", "evidence": ["alpha-1"]},
-  {"name": "Deployment platforms", "text": "Build a shared Argo CD and Helm deployment path and review per-environment settings in one repository", "evidence": ["alpha-2"]},
+  {"name": "Payment backends", "text": "Split authorization and settlement, and stop double processing with idempotency keys and retries", "evidence": ["alpha-1"]},
+  {"name": "Deployment platforms", "text": "Build a shared Argo CD and Helm path and review per-environment settings in one repository", "evidence": ["alpha-2"]},
   {"name": "Event design", "text": "Publish order state changes as Kafka events to keep consumers apart", "evidence": ["beta-1", "beta-2"]},
   {"name": "Incident response", "text": "Leave runbooks and scripts per incident type for on-call training", "evidence": ["alpha-3", "beta-3"]},
   {"name": "Early product development", "text": "Agree the launch scope with the team and own the API server and operations from the start", "evidence": ["gamma-1"]}

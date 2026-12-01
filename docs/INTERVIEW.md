@@ -98,8 +98,14 @@ into this one (`src/interview/carry.py`):
 
 - every file its kit.json names (scenes, deep dives, terms, notes), its other phrasings (`alts.json`) and its names file;
   the workspace's stories are read by every kit already;
-- a scene that names the earlier company (its kit's and its card's names, the kits it was carried from, and any name
-  given) stays behind: it is about that interview;
+- nothing of the earlier company comes, in any spelling the earlier application holds: its kit's and its card's names,
+  the kits it was carried from, any name given, both sides of each line of its names file that names one of these, and the
+  Korean its files write beside the Latin name (a Korean word on a heading or beside a spoken line that sounds like the
+  Latin name, its consonants and its vowels with their glides). A scene that names it, a section whose heading names it, a
+  bullet that names it, and a scene that points by its id at a scene of that section (`(P2)`, `대본 근거: P2`) stay behind:
+  they are about that interview. A note that names it goes and its scene comes; so do the lines outside scenes (a file's
+  title, its opening notes), its names file's lines, phrasings and tab names. A word a name shares with everyday text
+  (Cloud, Labs, Solutions) never stands for the company alone;
 - nothing of this kit is replaced: a file name already here gets `-carried`, an id this kit uses moves to the hundreds of
   its letter (`K3` becomes `K103`), and a section of bold-labelled bullets gets headed items with ids of their own;
 - a scene this kit holds under the same title is not brought again, and the report counts it once as here already
@@ -199,7 +205,8 @@ model is what finds the card: of the 28 reworded questions about the example kit
 24, and every right card is then among the first three ([DECISIONS.md](DECISIONS.md#the-kits-search)).
 
 The server listens on 127.0.0.1 only and refuses requests whose Host header names another address. In a container,
-use `--host 0.0.0.0` and publish the port to 127.0.0.1 only.
+use `--host 0.0.0.0` and publish the port to 127.0.0.1 only; outside one, a `--host` that is not this PC's own address is
+refused at the start.
 
 On a window 720 pixels wide or less (a phone) the same page changes shape: the question box takes its own row under
 the keys, the tabs scroll sideways, the contents are one column, and the answers are one column that scrolls down
@@ -318,7 +325,8 @@ makes that deck and the script to say over it, from the same profile, edition an
 ```
 
 Every key has a default: without `topics` the talk takes the four topics of the example above, in its language, and
-`minutes` is 30 unless the brief gives 5 to 120. A topic's words say what it asks for (`kinds`, which may also be given):
+`minutes` is 30 unless the brief gives 5 to 120 (whole minutes; the panel's route refuses any other with `talk_minutes`). A
+topic's words say what it asks for (`kinds`, which may also be given):
 `intro`, `experience`, `challenge`, `motivation`, `plan` (motivation and plan together for "why this role, and your plan") or
 `custom`. Each kind's slides come once: a second topic that asks for a kind already taken is a topic of the person's own. A topic
 without `minutes` shares what the others leave, by what it asks for; given minutes that add up to more than the talk are scaled

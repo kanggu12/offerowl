@@ -138,13 +138,53 @@ def _alive(pid: int) -> bool:
     return True
 
 
+def _stopped(p: Path, shape: str) -> bool:
+    """A folder beside the workspace named `shape` (with a process id) whose process no longer runs."""
+    m = re.fullmatch(shape, p.name)
+    return bool(m) and p.is_dir() and not p.is_symlink() and int(m.group(1)) != os.getpid() and not _alive(int(m.group(1)))
+
+
+def recover(root: Path) -> str | None:
+    """At a start, before anything makes the workspace's folder: a restore stopped between its two renames (restore()) left
+    no workspace, the one it replaced aside and the backup's unpacked copy beside it; the next start made an empty workspace
+    and swept the copy, so the person's files sat under the aside name and the panel showed none of them. The unpacked copy,
+    when it is whole (its mark taken out, a profile in it), takes the workspace's place, as the restore was about to do; a
+    refused backup's copy (take_back's) never does, and the newest folder set aside comes back instead. Nothing happens
+    without such a copy: a first start, or a workspace deleted by hand, stays a new workspace. Returns the folder put in
+    place, or None."""
+    if root.exists() or root.is_symlink():  # a workspace is there: no restore stopped half way
+        return None
+    try:
+        found = list(root.parent.iterdir())  # the data folder
+    except OSError:  # not there yet, or not readable: nothing to put back
+        return None
+    name = re.escape(root.name)
+    unpacked = [p for p in found if _stopped(p, name + r"\.restoring-(\d+)")]  # a restore's working copy, its process gone
+    refused = [p for p in found if _stopped(p, name + r"\.refused-(\d+)")]  # a refused backup on its way out (take_back)
+    if not unpacked and not refused:  # no restore was under way
+        return None
+    whole = [p for p in unpacked if (p / "profile").is_dir() and not (p / MARK).exists()] if not refused else []  # unpacked and checked
+    if whole:  # the restore, finished
+        pick = max(whole, key=lambda p: p.stat().st_mtime)
+    else:  # the workspace as it was before, back
+        aside = re.compile(name + r"-before-restore-(\d{8})-(\d{6})(?:-(\d+))?")  # aside_name's names: the time, then a number in the same second
+        asides = [(m.group(1), m.group(2), int(m.group(3) or 1), p) for p in found if (m := aside.fullmatch(p.name)) and p.is_dir() and not p.is_symlink()]
+        if not asides:
+            return None
+        pick = max(asides, key=lambda x: x[:3])[3]  # the newest
+    retried(pick.rename, root)  # in the workspace's place
+    log.warning("a restore stopped half way: %s put in the workspace's place", pick.name)
+    return pick.name
+
+
 def sweep_leftovers(ws: Workspace, old_s: int = 6 * 3600) -> int:
     """At server start: delete what a killed restore or backup download left beside the workspace: the upload's
-    .upload-<pid>-<thread>.part, the unpacking folder <workspace>.restoring-<pid> and a backup's .backup-<pid>-*.zip. One is
-    kept only when its process still runs and it is not old (a pid is reused). Returns how many went."""
+    .upload-<pid>-<thread>.part, the unpacking folder <workspace>.restoring-<pid>, a refused backup's <workspace>.refused-<pid>
+    and a backup's .backup-<pid>-*.zip. One is kept only when its process still runs and it is not old (a pid is reused).
+    recover() runs first, so a restore stopped between its renames is finished, not swept. Returns how many went."""
     parent, n = ws.root.parent, 0  # the data folder, and how many went
     shapes = [re.compile(r"\.upload-(\d+)-\d+\.part"), re.compile(r"\.backup-(\d+)-.*\.zip"),
-              re.compile(re.escape(ws.root.name) + r"\.restoring-(\d+)")]  # the names the three writers give, each with its pid
+              re.compile(re.escape(ws.root.name) + r"\.restoring-(\d+)"), re.compile(re.escape(ws.root.name) + r"\.refused-(\d+)")]  # the names the writers give, each with its pid
     try:
         found = list(parent.iterdir())
     except OSError:  # a folder that cannot be listed: nothing to sweep
@@ -247,11 +287,16 @@ def restore(ws: Workspace, data) -> str:
 
 
 def take_back(ws: Workspace, kept: str) -> None:
-    """The workspace as it was, in place of a restored one the panel cannot read. The restored files go: they came from the backup."""
+    """The workspace as it was, in place of a restored one the panel cannot read. The restored files go: they came from the
+    backup. Moved out of the way first and deleted last: deleted in place, a stop half way left a part of the refused backup
+    as the workspace; now a stop leaves <workspace>.refused-<pid>, which the next start never takes (recover)."""
     aside = ws.root.with_name(kept)  # the folder restore() named
+    out = ws.root.with_name(f"{ws.root.name}.refused-{os.getpid()}")  # the refused backup, on its way out
     with ws.lock:  # no write lands in between
-        shutil.rmtree(ws.root)  # the file the person still has
+        shutil.rmtree(out, ignore_errors=True)  # an earlier one of this process
+        retried(ws.root.rename, out)  # the backup's files out of the way
         retried(aside.rename, ws.root)  # back
+    shutil.rmtree(out, ignore_errors=True)  # the file the person still has
 
 
 def restore_workspace(api, data) -> dict:

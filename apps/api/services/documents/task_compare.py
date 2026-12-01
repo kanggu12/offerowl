@@ -136,7 +136,8 @@ class Comparisons:
         other = "en" if lang == "ko" else "ko"  # the other edition
         od = self.build_dir(job_id, other)  # its folder
         orec = read_json(od / "build.json", {}) or {}  # its record
-        if (od / "profile.json").is_file() and (od / "job.json").is_file() and "own_file" not in (orec.get("notes") or []):
+        from .documents import set_aside  # an edition set aside with the example
+        if (od / "profile.json").is_file() and (od / "job.json").is_file() and "own_file" not in (orec.get("notes") or []) and not set_aside(od, orec):   # the example person's, removed with it: never held against the person's own
             oprof, ojob = self._staged(od / "profile.json", f"{name}_other.profile.json"), self._staged(od / "job.json", f"{name}_other.job.json")
             pair = [prof, job, oprof, ojob] if lang == "ko" else [oprof, ojob, prof, job]  # Korean first
             notes = lang == self.reference_lang(job_id)  # the source's edition: its differences are notes

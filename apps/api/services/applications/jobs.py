@@ -10,7 +10,7 @@ import re  # a role's words read from the posting
 from .. import documents, interview  # a job's editions, and when its interview kit's map was made
 from ...core.routing import text_field  # a request's text, or refused
 from ...core.workspace import STAGES, today, write_json, write_text  # the board's columns, the day, files
-from . import materials, tracker  # a job's own materials, the board's rules
+from . import materials, postings, tracker  # a job's own materials, its posting as kept, the board's rules
 from .answers import questions_of  # its questions as the page shows them
 from .task_analyze import plan_of  # its posting analysis
 
@@ -35,14 +35,14 @@ def job_view(api, st: dict) -> dict:
     """One job as the page draws it: its analysis, its fit's summary and its last editions."""
     plan = plan_of(api.ws, st["id"])  # the posting analysis
     builds = documents.job_builds(api, st["id"])  # per language, each marked when facts, the draft or the job's own edition changed since
-    posting = api.ws.posting(st["id"])  # empty when it is gone
-    f = api.fits.fit_summary(st["id"], posting, st.get("stage") == "result")  # the fit (cached; after a change of the profile, the last one while the new one is made)
+    posting = postings.posting_info(api.ws, st["id"])  # its length, first line and key, read once per version of the file: never the whole text at each poll
+    f = api.fits.fit_summary(st["id"], posting["key"], st.get("stage") == "result")  # the fit's summary as kept (None while it is worked out after a start)
     return {**st, "plan": {k: plan.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder", "at", "by")},  # only what the page shows
             "questions": questions_of(api, st["id"]),  # the application's own questions and their answers
             "materials": materials.listing(api.ws, st["id"]),  # the decks, notes and briefs brought in for its interview
-            "builds": builds, "posting_chars": len(posting),  # its editions and the posting's size
-            "posting_head": posting.strip().splitlines()[0][:120] if posting.strip() else "",  # its first line, for the card
-            "fit": {"score": f["score"], "counts": f["counts"], "gaps": len(f["gaps"])},  # the fit's summary
+            "builds": builds, "posting_chars": posting["chars"],  # its editions and the posting's size
+            "posting_head": posting["head"],  # its first line, for the card
+            "fit": f,  # the fit's summary: {score, counts, gaps}, or None until it is worked out
             "days": tracker.stage_days(st),  # the days of the stages it went through, as the board and the timeline show them
             "kit": interview.kit_stamp(api, st["id"]),  # when the interview kit's map was last made (0: never)
             "own": api.tasks.own_langs(st["id"]),  # the languages of the resume the person brought in for it, if any
@@ -57,7 +57,7 @@ def job_in_view(pick: str | None, jobs: list[dict], editions: list[dict]) -> str
 
 def set_posting(api, jid: str, posting: str) -> None:
     """A job's posting replaced by the text the person pasted (a posting whose duties the reading missed): one undo step."""
-    posting = str(posting or "").strip()[:200000]  # the text, bounded as a posting
+    posting = str(posting or "").strip()[:postings.POSTING_MAX]  # the text, bounded as a posting
     if len(posting) < 20:  # too short to be a posting
         raise ValueError("posting")  # nothing to analyze
     job = api.ws.job(jid) or {}  # its card, for the undo key's words
@@ -97,8 +97,7 @@ def read_link(url: str) -> dict:
     {"why": code} when it cannot be read (bad_link, unreachable, too_large, not_text, empty; "posting" when its text is too
     short to be one). The panel reads a link this way first, so a link that does not open is said under the posting's box
     instead of a refused request; POST /api/v1/jobs then takes the text with its link, and fetches nothing again."""
-    from . import postings  # the fetch, with its guards (no address of this PC, a size and a time limit)
-    try:
+    try:  # the fetch, with its guards (no address of this PC, a size and a time limit)
         got = postings.fetch(str(url or ""), allow_local=os.environ.get("OFFEROWL_ALLOW_LOCAL_LINKS") == "1")  # as add_job fetches
     except ValueError as exc:  # its code
         return {"why": str(exc)}
@@ -110,10 +109,9 @@ def read_link(url: str) -> dict:
 def add_job(api, req: dict, select: bool = True) -> str:
     """A job from a pasted posting or a link: its folder, the posting, its card on the board. Returns its id. With
     select False (a run adds it) the job in view stays as it is."""
-    posting = text_field(req, "posting").strip()  # the posting: text (a posting of 10**30 became an application)
+    posting = text_field(req, "posting").strip()[:postings.POSTING_MAX]  # the posting: text (a posting of 10**30 became an application), bounded as set_posting bounds it (1.9 MB was kept whole)
     url = text_field(req, "url").strip()  # or the link it lives at
     if not posting and url:  # a link alone: fetch the page's text once
-        from . import postings  # the fetch
         got = postings.fetch(url, allow_local=os.environ.get("OFFEROWL_ALLOW_LOCAL_LINKS") == "1")  # raises ValueError with a code
         posting = got["text"]  # the posting's text
     company, role = text_field(req, "company").strip()[:80], text_field(req, "role").strip()[:80]  # both optional, bounded

@@ -487,12 +487,15 @@ def timeline(prof, lang, path, navy, active=None, width=694, active_edu=None):
                     continue
                 left_free = X(bars[k - 1][1][1]) + 6 * S if k else L
                 right_free = X(bars[k + 1][1][0]) - 6 * S if k + 1 < len(bars) else W - R
-                one = label_w(d, label, z)
-                cy = yy + (h - (z + 1)) / 2
+                # Beside the bar the label keeps its sub line, as inside it, on a row two lines tall: one rule in every language
+                # (a degree that fit its bar in Korean kept its major, the longer English one beside the bar lost it)
+                side = sub if two else ""
+                one = max(label_w(d, label, z), d.textlength(side, font=font(zs)) if side else 0)  # the wider of its lines
+                cy = yy + (h - (block_h if side else z + 1)) / 2  # the line, or the two, centred on the bar
                 if right_free - (x1 + 4 * S) >= one:
-                    put_label(d, x1 + 4 * S, cy, label, "", INK, GREY, z, zs)
+                    put_label(d, x1 + 4 * S, cy, label, side, INK, GREY, z, zs)
                 elif (x0 - 4 * S) - left_free >= one:
-                    put_label(d, x0 - 4 * S, cy, label, "", INK, GREY, z, zs, anchor="right")
+                    put_label(d, x0 - 4 * S, cy, label, side, INK, GREY, z, zs, anchor="right")
                 else:  # no room anywhere: shorten into the larger space and say so
                     room2 = max(x1 - x0 - 8 * S, right_free - (x1 + 4 * S))
                     t = label

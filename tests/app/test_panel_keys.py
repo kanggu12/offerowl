@@ -91,6 +91,9 @@ class PanelKeys(unittest.TestCase):
         p.focus(f'.sheet .s[data-sid="{sid}"]')
         p.keyboard.press("Enter")  # its evidence, by the keyboard
         p.wait_for_timeout(800)
+        # a document that lands meanwhile draws the pages again, and the keyboard comes back to the sentence two frames later:
+        # read until it has, for up to two seconds (a read at a fixed moment could fall between the two)
+        p.wait_for_function("(sid) => (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.sid) === sid", arg=sid, timeout=2000)
         self.assertEqual(sid, p.evaluate("document.activeElement.dataset.sid || ''"))  # the keyboard stays on it
 
     def test_2_escape_gives_the_keyboard_back(self):
@@ -384,7 +387,7 @@ class PanelKeys(unittest.TestCase):
         p, sent = self.page, []
         watch = lambda r: r.method == "POST" and "/api/v1/interview/" in r.url and sent.append(r.url.split("/api/v1/interview/")[1].split("?")[0])  # noqa: E731
         steps = lambda: p.evaluate("async () => (await (await fetch('/api/v1/history')).json()).steps.map((s) => s.id)")  # noqa: E731  the undo steps, newest first
-        key = "(sel) => { const k = document.querySelector(sel); return k ? [k.disabled, k.getAttribute('aria-busy'), k.textContent.trim()] : null; }"
+        key = "(sel) => { const k = document.querySelector(sel); return k ? [k.disabled, k.getAttribute('aria-busy'), k.querySelector('.kk-words > .on').textContent.trim()] : null; }"   # the words seen
         first = p.evaluate("S.job")  # the application whose kit tests 7b and 7c made
         other = p.evaluate("S.jobs.find((j) => j.company === 'Delta Payments').id")  # test 7f's, with no kit
         p.on("request", watch)
@@ -393,9 +396,9 @@ class PanelKeys(unittest.TestCase):
             p.wait_for_selector("[data-key=iv-remake]", timeout=30000)
             before = steps()
             p.click("[data-key=iv-remake]")
-            self.assertEqual([True, "true", "Making the question map…"], p.evaluate(key, "[data-key=iv-remake]"))  # at once
+            self.assertEqual([True, "true", "Making…"], p.evaluate(key, "[data-key=iv-remake]"))  # at once
             p.evaluate("render()")  # a poll draws the tab again meanwhile
-            self.assertEqual([True, "true", "Making the question map…"], p.evaluate(key, "[data-key=iv-remake]"))
+            self.assertEqual([True, "true", "Making…"], p.evaluate(key, "[data-key=iv-remake]"))
             self.assertTrue(p.evaluate(key, "[data-key=iv-scenes]")[0])  # the application's other kit keys wait with it
             for _ in range(2):  # more clicks while it works
                 p.click("[data-key=iv-remake]", force=True)
@@ -410,10 +413,13 @@ class PanelKeys(unittest.TestCase):
             p.wait_for_selector("[data-key=iv-carry-from]", state="attached", timeout=30000)
             p.evaluate("(jid) => { const s = document.querySelector('[data-key=iv-carry-from]'); s.value = jid; s.dispatchEvent(new Event('change')); }", first)
             before = steps()
+            row = "() => [...document.querySelectorAll('.ivpart .part-keys button')].map((k) => { const r = k.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; })"
+            idle = p.evaluate(row)  # every key of the row, where it stands and how wide
             p.click("[data-key=iv-carry]")
-            self.assertEqual([True, "true", "Bringing its scripts…"], p.evaluate(key, "[data-key=iv-carry]"))
+            self.assertEqual([True, "true", "Bringing…"], p.evaluate(key, "[data-key=iv-carry]"))
+            self.assertEqual(idle, p.evaluate(row))  # the working key keeps its width: the keys after it stayed (they moved 22 px)
             p.evaluate("render()")
-            self.assertEqual([True, "true", "Bringing its scripts…"], p.evaluate(key, "[data-key=iv-carry]"))
+            self.assertEqual([True, "true", "Bringing…"], p.evaluate(key, "[data-key=iv-carry]"))
             p.click("[data-key=iv-carry]", force=True)
             p.wait_for_function("!kitBusy(S.job)", timeout=120000)
             self.assertEqual(["carry"], sent)
@@ -441,6 +447,56 @@ class PanelKeys(unittest.TestCase):
         p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
         p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
 
+    def test_7ga_an_undone_carry_asks_for_no_scripts_that_are_gone(self):
+        # a kit carried into an application that had none, its scripts on screen, then the carry undone: the page asked for the
+        # scripts' view of a kit that was gone (a 404 and an error in the console)
+        p, bad = self.page, []
+        first = p.evaluate("S.job")  # the application whose kit tests 7b and 7c made
+        other = p.evaluate("S.jobs.find((j) => j.company === 'Delta Payments').id")  # test 7f's, with no kit
+        watch = lambda r: "/interview/view" in r.url and r.status >= 400 and bad.append(r.status)  # noqa: E731
+        p.evaluate("(jid) => { openApplication(jid, 'interview'); UI.ivPart = 'map'; render(); }", other)
+        p.wait_for_selector("[data-key=iv-carry-from]", state="attached", timeout=30000)
+        p.evaluate("(jid) => { const s = document.querySelector('[data-key=iv-carry-from]'); s.value = jid; s.dispatchEvent(new Event('change')); }", first)
+        p.click("[data-key=iv-carry]")
+        p.wait_for_function("!kitBusy(S.job) && !!(S.jobs.find((j) => j.id === S.job) || {}).kit", timeout=120000)
+        step = p.evaluate("async () => (await (await fetch('/api/v1/history')).json()).steps[0].id")  # the carry's own step
+        p.evaluate("UI.ivPart = 'search'; render()")
+        p.wait_for_selector("#canvas .kit .kit-q", timeout=60000)  # its scripts on screen
+        p.on("response", watch)
+        try:
+            p.evaluate("(id) => undoOnly(id)", step)
+            p.wait_for_function("(jid) => !(S.jobs.find((j) => j.id === jid) || {}).kit", arg=other, timeout=30000)
+            p.wait_for_selector("#canvas .ivpart .empty", timeout=30000)  # the tab says there is no kit
+        finally:
+            p.remove_listener("response", watch)
+        self.assertEqual([], bad)
+        p.evaluate("(jid) => openApplication(jid, 'interview')", first)  # as the later tests expect it
+        p.wait_for_function("(jid) => S.job === jid", arg=first, timeout=10000)
+
+    def test_7gb_a_pick_of_scene_files_says_each_reason_apart_and_names_a_few_numbers(self):
+        # the note folded an empty file, a file of too many scenes and one of too long a scene into "held no scenes", and named
+        # every number that changed (2,000 of them filled the screen): each reason now has its own words, three numbers are
+        # named and the rest counted
+        p = self.page
+        first = p.evaluate("S.job")  # the application whose kit tests 7b and 7c made
+        folder = self.tmp / "picked-apart"
+        folder.mkdir(exist_ok=True)
+        (folder / "empty.md").write_text("", encoding="utf-8")
+        (folder / "plain.md").write_text("Words with no scene in them.\n", encoding="utf-8")
+        (folder / "many.md").write_text("## Z. Many\n\n" + "".join(f"### Z{n}. q{n}\n\n**나** a{n}\n\n" for n in range(1, 1002)), encoding="utf-8")
+        (folder / "long.md").write_text("## Z. Long\n\n### Z1. q\n\n**나** " + "x" * 50_001 + "\n", encoding="utf-8")
+        (folder / "dup.md").write_text("## X. Again\n\n" + "".join(f"### X7. 다시 {n} / Again {n}\n\n**면접관** Hi {n}?\n**나** Hello {n}.\n\n" for n in range(1, 7)), encoding="utf-8")   # one number six times: five change
+        p.evaluate("(jid) => { openApplication(jid, 'interview'); UI.ivPart = 'map'; UI.scenesFor = jid; render(); }", first)
+        p.set_input_files("#scenepick", [str(folder / n) for n in ("empty.md", "plain.md", "many.md", "long.md", "dup.md")])
+        p.wait_for_function("!kitBusy(S.job) && document.getElementById('toast').textContent.includes('scenes added')", timeout=120000)
+        said = p.evaluate("document.getElementById('toast').textContent")
+        for words in ("6 scenes added.", "1 file was empty.", "1 file held no scenes.", "1 file holds more than 1,000 scenes.",
+                      "1 file has a scene longer than 50,000 characters."):
+            self.assertIn(words, said)
+        self.assertIn("Numbers changed so that none is used twice: X7 → X7-2, X7 → X7-3, X7 → X7-4 and 2 more.", said)
+        p.click("#toast .toast-key")  # its Undo takes the pick back
+        p.wait_for_function("() => !document.getElementById('toast').textContent.includes('scenes added')", timeout=30000)
+
     def test_7h_a_question_nothing_is_close_to_shows_its_best_three_and_a_row(self):
         # a question no script is close to (one word of three in any script) gets the warning on its best card, its best
         # three cards and one row that opens the rest; the board drew 24 unrelated cards over 13 screens
@@ -463,6 +519,55 @@ class PanelKeys(unittest.TestCase):
         self.assertGreater(p.evaluate("document.querySelectorAll('#canvas .kit-cards .kit-card').length"), 3)  # the rest on the board, as for any question
         self.assertEqual(0, p.locator("#canvas .kit-rank [data-more=weak]").count())
         p.evaluate("document.querySelector('#canvas .kit .kit-home').click()")  # the contents again
+
+    def test_7hb_a_question_nothing_matches_is_said_with_the_key_to_the_contents(self):
+        # a kit with no script for questions without one: a question no word of which is in any script left the board blank
+        # (586 px of nothing at 1440, none at all on a phone); it says so where the answers stand, with the key back to the
+        # contents, and the list beside it, with nothing to list, is not drawn
+        p = self.page
+        p.evaluate("go('interview'); UI.ivPart = 'search'; render()")
+        p.wait_for_selector("#canvas .kit .kit-q", timeout=60000)
+        p.fill("#canvas .kit .kit-q", "zzzxqj qqxzv")
+        p.press("#canvas .kit .kit-q", "Enter")
+        p.wait_for_function("!!document.querySelector('#canvas .kit-cards .kit-none')", timeout=20000)
+        got = p.evaluate("""() => { const none = document.querySelector('#canvas .kit-cards .kit-none'), key = none.querySelector('button');
+            return { words: none.querySelector('h3').textContent, key: key.textContent.trim(), cards: document.querySelectorAll('#canvas .kit-cards .kit-card').length,
+                     list: getComputedStyle(document.querySelector('#canvas .kit-rank')).visibility }; }""")
+        self.assertEqual({"words": "No script fits this question.", "key": "Contents", "cards": 0, "list": "hidden"}, got)
+        p.click("#canvas .kit-cards .kit-none button")
+        p.wait_for_selector("#canvas .kit-toc", timeout=10000)  # the contents again
+        self.assertEqual("", p.evaluate("document.querySelector('#canvas .kit .kit-q').value"))
+
+    def test_7hc_a_korean_letter_typed_on_a_key_goes_to_the_question_box(self):
+        # "type anywhere to ask" took a key whose name is one letter; an input method sends "Process" for a Korean letter, so
+        # Hangul typed with the keyboard on one of the view's keys stayed there
+        p = self.page
+        p.evaluate("go('interview'); UI.ivPart = 'search'; render()")
+        p.wait_for_selector("#canvas .kit .kit-home", timeout=60000)
+        typed = """() => { const k = document.querySelector('#canvas .kit .kit-home'); k.focus();
+            k.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', bubbles: true, cancelable: true }));
+            return document.activeElement === document.querySelector('#canvas .kit .kit-q'); }"""
+        self.assertTrue(p.evaluate(typed))
+
+    def test_7hd_the_cautions_in_english_only_read_at_4_5_to_1(self):
+        # English only: the Korean cautions under a script were dimmed by opacity and read at 2.6:1 (3.4:1 in the dark); in the
+        # quiet ink they read at 4.5:1 or more, the label too
+        p = self.page
+        p.evaluate("go('interview'); UI.ivPart = 'search'; render()")
+        p.wait_for_selector("#canvas .kit .kit-q", timeout=60000)
+        audit = (ROOT / "tests" / "app" / "audit.js").read_text(encoding="utf-8")  # the layout measurer's contrast, as the walk runs it
+        try:
+            p.click("#canvas .kit [data-lang=en]")  # English only
+            p.fill("#canvas .kit .kit-q", "자기소개")  # the example's script with a caution under it
+            p.press("#canvas .kit .kit-q", "Enter")
+            p.wait_for_function("!!document.querySelector('#canvas .kit-cards .kit-card .fld.note')", timeout=20000)
+            p.evaluate("document.querySelector('#canvas .kit-cards .kit-card .fld.note').scrollIntoView({ block: 'center' })")   # in sight: the measurer reads what is drawn
+            p.wait_for_timeout(300)
+            faint = [f for f in p.evaluate(audit, []).get("contrast", []) if any(w in f["el"] for w in ("Caution", "주의", "1분을"))]   # its label and its words
+            self.assertEqual([], faint)
+        finally:
+            p.click("#canvas .kit [data-lang=both]")
+            p.evaluate("document.querySelector('#canvas .kit .kit-home').click()")  # the contents again
 
     def test_7i_a_board_card_s_day_is_never_cut(self):
         # a card's foot holds its day, the "+" of a next step and the move key: from 900 to 1300 px the board's columns are
@@ -614,6 +719,178 @@ class PanelKeys(unittest.TestCase):
         p.wait_for_function("(jid) => S.job === jid", arg=opened, timeout=10000)
         if extra:  # the row this test added goes
             p.evaluate("(jid) => act('/api/v1/jobs/remove', { job: jid })", extra)
+
+    def test_7r_a_talk_s_minutes_go_as_typed(self):
+        # the talk's form sent 30 for a minutes box holding 0, kept without a word while 9999 was refused: it sends what was
+        # typed, and the minutes' own words say why it was not kept; an empty box keeps no minutes (the usual length)
+        p = self.page
+        jid = p.evaluate("S.job")
+        got = p.evaluate("""(jid) => { UI.talkDraft = UI.talkDraft || {}; const kept = UI.talkDraft[jid];
+            const sent = (m) => { UI.talkDraft[jid] = { topics: '소개', minutes: m, when: '', format: '', request: '' }; return talkBrief(jid).minutes; };
+            const out = [sent('0'), sent(''), sent('30.5'), sent('45')];
+            if (kept) UI.talkDraft[jid] = kept; else delete UI.talkDraft[jid];
+            return out; }""", jid)
+        self.assertEqual([0, None, 30.5, 45], got)
+        refused = p.evaluate("(jid) => act('/api/v1/interview/talk/brief', { job: jid, brief: { topics: [{ title: '소개' }], minutes: 0 } })", jid)
+        self.assertIsNone(refused)  # not kept
+        p.wait_for_function("document.getElementById('toast').textContent.includes('A talk lasts 5 to 120 minutes, in whole minutes.')", timeout=10000)
+
+    def test_7r_a_long_name_with_no_space_wraps_in_the_application_s_head(self):
+        # a company of 28 Hangul letters with no space made the head's name 514 px wide on a 390 px phone and the whole page
+        # scrolled 201 px sideways; at 1440 px a 56-letter one scrolled it 10 px
+        p = self.page
+        jid = p.evaluate("S.job")
+        was = p.evaluate("(jid) => { const j = S.jobs.find((x) => x.id === jid); return [j.company || '', j.role || '']; }", jid)
+        wide = "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        try:
+            for company, w, h in (("가나다라마바사" * 4, 390, 844), ("가나다라마바사" * 8, 1440, 900)):
+                p.evaluate("([jid, co]) => act('/api/v1/tracker/edit', { job: jid, company: co, role: 'Supercalifragilisticexpialidocious' + 'Engineer' })", [jid, company])
+                p.set_viewport_size({"width": w, "height": h})
+                for tab in ("fit", "progress"):
+                    p.evaluate("([jid, tab]) => { UI.jobsMode = 'list'; go('jobs'); openApplication(jid, tab); }", [jid, tab])
+                    p.wait_for_timeout(400)
+                    self.assertEqual(0, p.evaluate(wide), (w, tab))  # no sideways scroll
+                    name = p.evaluate("() => { const r = document.querySelector('.jd-title h2').getBoundingClientRect(); return r.right; }")
+                    self.assertLessEqual(name, w)  # the name inside the window
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+            p.evaluate("([jid, co, ro]) => act('/api/v1/tracker/edit', { job: jid, company: co, role: ro })", [jid, was[0], was[1]])
+            p.evaluate("(jid) => openApplication(jid, 'fit')", jid)
+
+    def test_7s_the_documents_head_is_one_height_on_every_tab(self):
+        # on a phone the head was 371 to 508 px on the resume's tab and 213 to 296 on the letter's, the document under the
+        # first screen; on a wide window the letter's tab with no letter kept a row holding only a state at its right end
+        p = self.page
+        jid = p.evaluate("S.job")
+        head = """() => { const d = document.getElementById('dochead');
+            return { h: Math.round(d.getBoundingClientRect().height), keys: [...d.querySelectorAll('.docacts > button, .docacts > .expgrp > button')].filter((k) => k.getBoundingClientRect().width).map((k) => k.dataset.key || k.className),
+                     tabs: Math.round(d.querySelector('.doctools .seg').getBoundingClientRect().top), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }"""
+        try:
+            p.evaluate("(jid) => act('/api/v1/jobs/select', { job: jid }).then(() => { UI.doc = 'resume'; UI.mode = 'live'; go('documents'); })", jid)
+            p.wait_for_timeout(1200)
+            for w, h in ((390, 844), (700, 900), (1000, 900), (1440, 900)):
+                p.set_viewport_size({"width": w, "height": h})
+                got = []
+                for doc in ("resume", "cover", "deck"):
+                    p.evaluate(f"UI.doc = '{doc}'; UI.sel = null; render()")
+                    p.wait_for_timeout(350)
+                    got.append(p.evaluate(head))
+                self.assertEqual(1, len({g["h"] for g in got}), (w, [g["h"] for g in got]))  # one height on every tab
+                self.assertEqual([0, 0, 0], [g["wide"] for g in got], w)
+                self.assertTrue(all("doc-make" in g["keys"] for g in got), (w, got))  # the edition's keys on the letter's tab too
+                if w <= 1100:
+                    self.assertTrue(all(g["keys"][0] == "doc-options" for g in got), (w, got))  # its switches and secondary keys behind one key
+            p.set_viewport_size({"width": 390, "height": 844})
+            p.evaluate("UI.doc = 'resume'; render()")
+            p.wait_for_timeout(350)
+            self.assertLess(p.evaluate(head)["h"], 300)  # the head leaves the first screen to the document
+            tabs = p.evaluate(head)["tabs"]
+            p.click("[data-key=doc-options]")
+            p.wait_for_selector("#docopts", timeout=5000)
+            self.assertEqual(tabs, p.evaluate(head)["tabs"])  # opened under the tabs: they never move
+            self.assertTrue(p.evaluate("!!document.querySelector('#docopts .toggle')"))  # the switches are there
+            p.keyboard.press("Escape")
+            p.wait_for_timeout(300)
+            self.assertFalse(p.evaluate("!!document.getElementById('docopts')"))
+            self.assertEqual("doc-options", p.evaluate("document.activeElement && document.activeElement.dataset.key"))  # the keyboard back on its key
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+            p.evaluate("UI.docOpts = false; UI.doc = 'resume'; go('jobs')")
+
+    def test_7t_a_failed_build_says_its_cause_in_words_with_a_note(self):
+        # the band read "The documents could not be made. Cannot find module 'docx'" (the engine's English after the page's
+        # words), no note came, and the blind edition's switch went back to off by itself
+        p = self.page
+        got = p.evaluate("""() => {
+            const detail = "Cannot find module 'docx'", ed = edition().id, lang = docLang();
+            const b = band('build_failed', { detail }).querySelector('p');
+            const before = { ...S, tasks: { ...S.tasks, ['build:' + ed]: { state: 'running', run: 7 } } };
+            const now = { ...S, tasks: { ...S.tasks, ['build:' + ed]: { state: 'error', run: 7, error: { code: 'build_failed', detail } } } };
+            UI.blindAsk = { key: ed + '|' + lang, on: true };
+            noteEnded(before, now);
+            const n = document.getElementById('toast');
+            return { band: b.textContent, hover: b.title, note: n.classList.contains('show') ? n.innerText.replace(/\\s+/g, ' ') : '', kind: n.dataset.kind, asked: UI.blindAsk }; }""")
+        p.evaluate("clearTimeout(toast.tm); document.getElementById('toast').classList.remove('show', 'keyed')")
+        self.assertEqual("The documents could not be made. A part of the typesetting tools is missing on this PC.", got["band"])  # in words
+        self.assertEqual("Cannot find module 'docx'", got["hover"])  # the engine's own on hover
+        self.assertIn("The blind edition's switch went back", got["note"])  # a note, saying why the switch went back
+        self.assertIn("A part of the typesetting tools is missing on this PC.", got["note"])
+        self.assertNotIn("Cannot find module", got["note"])
+        self.assertEqual("bad", got["kind"])
+        self.assertIsNone(got["asked"])  # said once
+
+    def test_7u_an_application_with_no_company_says_so_and_leads_to_its_field(self):
+        # a posting that named no company gave an application whose role stood as its name in the list, the board and the
+        # head, the Progress tab's company box empty, and nothing that said a name was missing
+        p = self.page
+        jid = p.evaluate("S.job")
+        was = p.evaluate("(jid) => S.jobs.find((x) => x.id === jid).company || ''", jid)
+        try:
+            p.evaluate("(jid) => act('/api/v1/tracker/edit', { job: jid, company: '' })", jid)
+            p.evaluate("(jid) => { UI.jobsMode = 'list'; go('jobs'); openApplication(jid, 'fit'); }", jid)
+            p.wait_for_timeout(500)
+            got = p.evaluate("""(jid) => { const row = document.querySelector(`[data-key="jl-${jid}"] .co`), h2 = document.querySelector('.jd-title h2');
+                return { row: row.textContent, missing: row.classList.contains('missing'), head: h2.textContent, key: !!h2.querySelector('[data-key=jd-company]'),
+                         role: (document.querySelector('.jd-title .ro') || {}).textContent || '' }; }""", jid)
+            self.assertEqual({"row": "No company name", "missing": True, "head": "No company name", "key": True}, {k: got[k] for k in ("row", "missing", "head", "key")})
+            self.assertTrue(got["role"])  # the role on its own line, as any application's
+            p.click("[data-key=jd-company]")  # the missing name opens the field that takes it
+            p.wait_for_timeout(500)
+            self.assertEqual(f"p-{jid}-company", p.evaluate("document.activeElement && document.activeElement.dataset.key"))
+            self.assertEqual("progress", p.evaluate("UI.jobTab"))
+        finally:
+            p.evaluate("([jid, co]) => act('/api/v1/tracker/edit', { job: jid, company: co })", [jid, was])
+            p.evaluate("(jid) => openApplication(jid, 'fit')", jid)
+
+    def test_7v_an_opened_fact_on_a_phone_reads_before_its_keys(self):
+        # on a phone an opened fact showed its keys between its title and its own words, and the tap left its whole
+        # title underlined (a hover stays where a finger last was)
+        p = self.page
+        try:
+            p.set_viewport_size({"width": 390, "height": 844})
+            p.evaluate("UI.filter = 'kept'; UI.factQuery = ''; UI.factKind = ''; UI.factPage = 0; go('profile')")
+            p.wait_for_timeout(800)
+            cid = p.evaluate("""() => { const r = factRows().filter((x) => x.status === 'accepted').find((x) => String(x.statement || '').trim() && String(x.statement).trim() !== String(x.title || '').trim());
+                return r ? r.cid : null; }""")
+            self.assertTrue(cid)
+            p.evaluate("(cid) => { UI.factOpen = cid; render(); }", cid)
+            p.wait_for_timeout(400)
+            row = p.locator(".factlist .fact.open > .fact-row")
+            row.hover()  # the pointer, or a finger's last place, over the open row
+            got = p.evaluate("""() => { const f = document.querySelector('.factlist .fact.open');
+                return { body: Math.round(f.querySelector(':scope > .fact-body').getBoundingClientRect().top), keys: Math.round(f.querySelector(':scope > .acts').getBoundingClientRect().top),
+                         line: getComputedStyle(f.querySelector('.fact-t')).textDecorationLine }; }""")
+            self.assertLess(got["body"], got["keys"])  # its words first, then Keep, Edit and Drop
+            self.assertEqual("none", got["line"])  # an open fact's title is not underlined
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+            p.evaluate("UI.factOpen = null; render()")
+
+    def test_7w_a_phone_s_timeline_day_is_one_step_a_row_one_rhythm_apart(self):
+        # a day of many applications wrapped two to a row here and one there, and 44 px keys around one line or two set
+        # their words 21 and 31 px apart
+        p = self.page
+        opened = p.evaluate("S.job")
+        extra = [p.evaluate("async ([text, co]) => (await act('/api/v1/jobs', { company: co, role: 'SRE', posting: text })).job", [POSTING.read_text(encoding="utf-8"), co])
+                 for co in ("Ab", "Cd", "Epsilon Works International Holdings and Partners of the Northern Region")]   # two short names that shared a row, and one that wraps
+        try:
+            p.set_viewport_size({"width": 390, "height": 844})
+            p.evaluate("UI.jobsMode = 'timeline'; UI.editDays = false; go('jobs')")
+            p.wait_for_selector(".timeline .tl-day", timeout=10000)
+            got = p.evaluate("""() => { const d = [...document.querySelectorAll('.timeline .tl-day')].sort((a, b) => b.querySelectorAll('.tl-ev').length - a.querySelectorAll('.tl-ev').length)[0];
+                const evs = [...d.querySelectorAll('.tl-ev')].map((e) => { const r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e);
+                  const tr = [...g.getClientRects()].filter((x) => x.width > 1); return { top: r.top, h: r.height, a: Math.min(...tr.map((x) => x.top)), b: Math.max(...tr.map((x) => x.bottom)) }; });
+                const gaps = []; for (let i = 1; i < evs.length; i++) gaps.push(Math.round(evs[i].a - evs[i - 1].b));
+                return { n: evs.length, rows: new Set(evs.map((e) => Math.round(e.top))).size, gaps, low: Math.min(...evs.map((e) => e.h)) }; }""")
+            self.assertGreaterEqual(got["n"], 2, got)  # a day with more than one step to set
+            self.assertEqual(got["n"], got["rows"], got)  # one step a row
+            self.assertLessEqual(max(got["gaps"]) - min(got["gaps"]), 2, got)  # their words one rhythm apart
+            self.assertGreaterEqual(got["low"], 44, got)  # each still a thumb's key
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+            for jid in extra:  # the rows this test added go
+                p.evaluate("(jid) => act('/api/v1/jobs/remove', { job: jid })", jid)
+            p.evaluate("(jid) => { UI.jobsMode = 'list'; openApplication(jid, 'fit'); }", opened)
 
     def test_8_no_page_errors(self):
         self.assertEqual([], self.errors)

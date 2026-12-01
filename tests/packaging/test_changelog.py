@@ -71,6 +71,8 @@ class Changelog(unittest.TestCase):
     def test_package_json_names_the_same_version(self):
         pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))  # the engine's own package
         self.assertEqual(package_version(), pkg["version"])  # one number everywhere
+        lock = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))  # npm writes the version twice more there
+        self.assertEqual((package_version(), package_version()), (lock["version"], lock["packages"][""]["version"]))  # a release that forgets it ships a lock of the last one
 
 
 class ReleaseNotes(unittest.TestCase):

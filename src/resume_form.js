@@ -93,7 +93,10 @@ function build(profilePath, cfg = {}) {
     const runs = String(S.headline).split("\n").map((t, i) => L.run(t, { ...ho, br: i ? 1 : 0 }));
     ch.push(L.p(runs.length > 1 ? runs : S.headline, { ...ho, before: 160, after: 60 }));
   }
-  if (S.intro && typeof S.intro === "string") ch.push(L.prose(S.intro, { after: 50 }));   // the next section title brings its own room
+  // The next section title brings its own room. Without a headline the introduction is the first block under the header and takes
+  // the room a headline has there, its first line 9.5 pt under the name band (150 twips above its smaller line where the headline
+  // has 160): right under the band it stood 2 pt from it
+  if (S.intro && typeof S.intro === "string") ch.push(L.prose(S.intro, { after: 50, ...(S.headline ? {} : { before: 150 }) }));
   };
 
   parts.overview = () => {
@@ -139,8 +142,10 @@ function build(profilePath, cfg = {}) {
     const anyDept = roles.some(r => r.dept);
     const cols = [T.period, T.org, ...(anyDept ? [T.dept] : []), T.role, ...(showTenure ? [T.tenure] : [])];
     // Column widths that hold common content (Korean with logos: period 1850, company 2850, department 2600, role 2100;
-    // English: 1700, 3300, 2550, 1650, so a long university name stays on one line). cfg.widths.career overrides
-    const full = lang === "en" ? [1700, 3300, 2550, 1650] : anyRoleLogo ? [1850, 2850, 2600, 2100] : [1850, 2400, 3000, 2100];
+    // English: 1700, 3100, 2550, 1850). An English role of two words takes about 1500 twips at 8.5 pt and the cell's margins
+    // 200 more: at 1650 "Backend Developer" broke onto two lines. The room comes from the company, which still holds a name of
+    // 32 letters beside its logo; a department of 25 letters, "Payment Platform / Senior", keeps its line. cfg.widths.career overrides
+    const full = lang === "en" ? [1700, 3100, 2550, 1850] : anyRoleLogo ? [1850, 2850, 2600, 2100] : [1850, 2400, 3000, 2100];
     const spare = W - full.reduce((a, b) => a + b, 0);                    // the tenure column's width, free when it is hidden
     const preset = anyDept
       ? (showTenure ? full : [full[0], full[1] + spare, full[2]])         // hidden: the department and the role keep their widths (wider, a cell broke before one word, "엔지니어", "(인턴)"); the company takes the rest
@@ -182,11 +187,15 @@ function build(profilePath, cfg = {}) {
   const unknown = [...weak, ...drop].filter(w => !prof.competencies.some(c => c.name === w));
   if (unknown.length) throw new Error("competencyWeak or competencyDrop names a competency the profile does not have: " + unknown.join(", "));
   const stack = cfg.competencyFigure !== false && fs.existsSync(fig("stack"));   // the hierarchy figure, unless the edition leaves it out
+  // A figure whose every layer says where its work was done names the projects already: its competencies then end on their own
+  // words, without their evidence projects in brackets (the same projects stood three times on the page: the selected
+  // projects, the figure's rows and the brackets). Without the figure, or with a layer that names no place, the brackets stay
+  const named = stack && (S.layers || []).length > 0 && (S.layers || []).every(r => Array.isArray(r) && String(r[2] || "").trim());
   if (stack || comps.length) {
     ch.push(sec(T.comp, null, "CORE COMPETENCIES"));
     if (stack) ch.push(L.fimage(fig("stack"), { after: 80 }));
     [...comps.filter(c => !weak.includes(c.name)), ...comps.filter(c => weak.includes(c.name))]
-      .forEach(c => ch.push(L.fbul(c.name, c.text + (c.evidence.length ? ` (${c.evidence.join(", ")})` : ""), { after: 50, weak: weak.includes(c.name) })));
+      .forEach(c => ch.push(L.fbul(c.name, c.text + (c.evidence.length && !named ? ` (${c.evidence.join(", ")})` : ""), { after: 50, weak: weak.includes(c.name) })));
   }
   };
 
@@ -228,10 +237,13 @@ function build(profilePath, cfg = {}) {
   parts.others = () => {
   // Other sections: items (bullets), lines ([main, org, date] dated lines), rows with head (a table), groups of those under
   // captions, or the tables and bullets of a ledger markdown body
-  const block = b => {
+  // A table of four rows or fewer directly followed by bullets keeps with them: a page that ended under the table left the one
+  // bullet after it alone at the top of the next page, under no heading ("가상 강연" on page 2 of a two-page resume)
+  const block = (b, i, all) => {
     if (b.caption) return [L.tcap(b.caption)];
     if (b.item) return [L.fbul("", b.item, { after: 40 })];
-    if (b.table) return b.table.rows.length ? [L.ftable(autoWidths(b.table.head, b.table.rows, b.widths), b.table.rows, { split: true, head: b.table.head })] : [];
+    if (b.table) return b.table.rows.length ? [L.ftable(autoWidths(b.table.head, b.table.rows, b.widths), b.table.rows,
+      { split: true, head: b.table.head, keepNext: b.table.rows.length <= 4 && !!(all[i + 1] && all[i + 1].item) })] : [];
     return [];
   };
   // A table cell is text or { t, bold, accent }: accent draws the text in the theme's accent color (a first-author mark, say)
@@ -241,8 +253,9 @@ function build(profilePath, cfg = {}) {
     ...(s.items || []).map(it => L.fbul("", it, { after: 40 })),
     // Dated lines keep together within a group so one line never drops alone to the next page
     ...(s.lines || []).map((l, i, all) => L.fline(l[0], l[1] || "", l[2] || "", i < all.length - 1)),
+    // a table of four rows or fewer keeps with the grey note under it, as with the bullets after a ledger's table
     ...(s.rows && s.rows.length ? [L.ftable(autoWidths(s.head || s.rows[0].map(() => ""), s.rows.map(r => r.map(text)), s.widths), s.rows.map(r => r.map(cell)),
-      { split: true, ...(s.head ? { head: s.head } : {}), ...(s.align ? { align: s.align } : {}) })] : []),
+      { split: true, ...(s.head ? { head: s.head } : {}), ...(s.align ? { align: s.align } : {}), keepNext: !!s.note && s.rows.length <= 4 && !(s.blocks || []).length })] : []),
     ...(s.blocks || []).flatMap(block),
     ...(s.note ? [L.p(s.note, { size: 16, color: L.GREY, before: 50, after: 40 })] : []),   // a grey note under a table or list
   ];
@@ -349,11 +362,13 @@ function build(profilePath, cfg = {}) {
     ch.push(L.ftable([2000, W - 2000], [[[s.start, s.end].filter(Boolean).join(" ~ "), s.label]], { split: true, head: [T.period, T.kind], align: ["c", "l"] }));   // when, and what
   };
 
-  // The forms. Each lists its parts in print order
+  // The forms. Each lists its parts in print order. The table form tells the work in detail right after the career table: after
+  // the skills table, the first company's band, its line and its first item could not start on page 1 and left the lowest 15% of
+  // that page empty (apps/api/services/documents/documents.py FORM_PARTS keeps the same order for the canvas)
   const FORMS = {
     detailed: ["header", "top", "overview", "career", "education", "competencies", "skills", "experience", "others", "about", "motivation"],
     compact: ["plainHead", "top", "plainWork", "plainSkills", "plainEducation", "plainOthers"],
-    table: ["tableHead", "education", "career", "others", "service", "skills", "experience", "about", "motivation"],
+    table: ["tableHead", "education", "career", "experience", "others", "service", "skills", "about", "motivation"],
   };
   const form = FORMS[cfg.form || "detailed"];        // the job's choice
   if (!form) throw new Error(`unknown resume form '${cfg.form}': use ${Object.keys(FORMS).join(", ")}`);   // a typo must not print the wrong form

@@ -157,7 +157,7 @@ function forget(prefix) {                                                       
 
 // ---------------------------------------------------------------- the API
 
-const NOT_SAVED = /^\/api\/v1\/(interview\/start|jobs\/select|open|ask|agent\/[a-z_-]+|onboarding)$/;   // writes that keep none of the person's work: the kit started, a job in view, a folder opened, an ask begun, the agent checked, the guide closed
+const NOT_SAVED = /^\/api\/v1\/(interview\/start|jobs\/select|open|ask|agent\/[a-z_-]+|onboarding|paths)(\?|$)/;   // writes that keep none of the person's work: the kit started, a job in view, a folder opened, an ask begun, the agent checked, the guide closed, paths looked at
 async function api(path, body, tries = 2) {                                         // one request; writes return the new state
   if (path === "/api/v1/jobs/select") UI.ownJob = null;                            // an application chosen in this window: the one the server keeps, as every window has
   let r;                                                                            // declared outside try so the checks below can read it
@@ -268,6 +268,13 @@ function noteEnded(before, now) {
   const shown = before && before.job ? (before.jobs || []).find((j) => j.id === before.job) : null;   // the application in view before this poll
   if (shown && !(now.jobs || []).some((j) => j.id === shown.id) && ["jobs", "documents"].includes(UI.view))   // gone since, and not by this window (a write here draws its own state first)
     toast(t("{name} was removed in another window. It may be in the Trash.", { name: [shown.company, shown.role].filter(Boolean).join(", ") || shown.id }), null, "info");
+  for (const k of Object.keys((now && now.tasks) || {})) {                          // PDFs that could not be made: said in a note as well as in the band, and a switch that went back says why
+    if (!k.startsWith("build:") || !ended(k) || is(k).state !== "error" || !is(k).error) continue;
+    const e = is(k).error, words = errorInfo(e.code, { detail: e.detail }).msg;     // the band's own words
+    const asked = !!(UI.blindAsk && String(UI.blindAsk.key || "").startsWith(k.slice(6) + "|"));   // the blind edition's switch was pressed for it: it shows the PDFs as they were again
+    toast(asked ? t("The blind edition's switch went back: {why}", { why: words }) : words, null, "bad");
+    if (asked) UI.blindAsk = null;                                                  // said once
+  }
   if (ended("autopilot") && UI.view !== "make") {                                   // the run's result is on Make
     const ok = is("autopilot").state === "done";
     toast(ok ? t("The documents are made.") : t("Making the documents stopped."), { words: t("Open"), run: () => go("make") }, ok ? "done" : "bad");
@@ -384,13 +391,25 @@ function errorInfo(code, ctx = {}) {                                            
     locked: { msg: t("This sentence is locked. Unlock it to change it."), fix: null },
     regen_rejected: { msg: t("The agent's new words said something the evidence does not, so they were not used."), fix: t("Try again"), go: ctx.retry },
     no_evidence: { msg: t("There is no evidence to write from."), fix: null },
-    build_failed: { msg: t("The documents could not be made.") + (ctx.detail ? " " + ctx.detail : ""), fix: t("Try again"), go: ctx.retry },
+    build_failed: { msg: t("The documents could not be made.") + (buildCause(ctx.detail) ? " " + buildCause(ctx.detail) : ""), hover: ctx.detail || null, fix: t("Try again"), go: ctx.retry },   // a known cause in words; the engine's own on hover
     blind_table: { msg: t("Your table for the blind edition cannot be read. Pick it again in the inspector's Style tab."), fix: t("Open the Style tab"),   // a table changed by hand since it was kept
       go: () => { UI.tab = "style"; UI.drawer = true; render(); } },
     setup_failed: { msg: t("The typesetting tools could not be installed."), fix: t("Try again"), go: () => act("/api/v1/engine/setup", {}) },
     unexpected: { msg: t("Something went wrong on this PC's side. It is written in the log."), fix: t("Try again"), go: ctx.retry },
   };
   return E[code] || E.unexpected;                                                   // an unknown code is a general error
+}
+// A failed build's reason in the person's words, for the causes a PC is known to give; the engine's own line stays on the
+// band's hover (the band read "서류를 만들지 못했습니다. Cannot find module 'docx'", English after the Korean sentence)
+const BUILD_CAUSES = [[/Cannot find module|MODULE_NOT_FOUND/i, "A part of the typesetting tools is missing on this PC."],
+  [/Failed to launch|browser process|Target closed|Protocol error|Navigation failed/i, "The browser that typesets the PDFs stopped."],
+  [/timed? ?out|Timeout|ETIMEDOUT/i, "Typesetting took too long and was stopped."],
+  [/heap out of memory|ENOMEM|Allocation failed/i, "This PC ran out of memory while typesetting."],
+  [/ENOSPC|no space left/i, "There is not enough free space on this PC's disk."],
+  [/EACCES|EPERM|permission denied|access is denied/i, "This PC did not let a file of the documents be written."]];
+function buildCause(detail) {                                                       // the cause in words, or "" for one not known
+  const hit = BUILD_CAUSES.find(([re]) => re.test(String(detail || "")));
+  return hit ? t(hit[1]) : "";
 }
 function refusedWords(why) {                                                        // why a Word or PowerPoint file stayed home while its PDF went, in words
   const [code, a, b] = String(why || "").split(":");                                // word_pages:7:6, ppt_slides:12:13, or a code alone
@@ -445,7 +464,7 @@ function errorText(e) {                                                         
     email: t("That is not an email address, so it was not saved."),
     fact_title_long: t("A fact's title holds up to 200 characters, so it was not saved."),
     fact_statement_long: t("What a fact says holds up to 20,000 characters, so it was not saved."),
-    talk_minutes: t("A talk lasts 5 to 120 minutes."),
+    talk_minutes: t("A talk lasts 5 to 120 minutes, in whole minutes."),
     bad_brief: t("Write at least one topic the interviewers asked for."),
     already_carried: t("Its scripts were brought in already. Undo the earlier one first to bring them again."),
     questions_moved: t("The questions changed in another window, so nothing was saved here. Open the application again."),
@@ -460,11 +479,21 @@ function errorText(e) {                                                         
     fields: t("That could not be done. Open the page again and try once more."),
     no_kit: t("That application has no interview kit yet."),
     scenes_kind: t("That file is not .md or .txt."),   // 0.16.2: scenes come as the kit's markdown or plain text
+    scenes_many: t("That file holds more than 1,000 scenes."), scene_long: t("That file has a scene longer than 50,000 characters."),   // 0.16.5: what one file of scenes holds
     no_files_at_paths: t("Nothing readable was found at those paths."),
     needs_agent_files: t("The agent is off, so these files cannot be read yet. Turn it on, then add them again."),
     needs_agent_posting: t("No AI agent is ready, so the posting was not read."),   // 0.16.1: a posting refused before a run made an application of nothing
     agent_off: t("Requests need an AI agent, switched on and signed in."),          // the command bar's refusals (ask.js askNeed): no agent's name stands for all of them
-    needs_tool_agent: t("A local model cannot act through Offerowl's tools, so it cannot answer here.") };
+    needs_tool_agent: t("A local model cannot act through Offerowl's tools, so it cannot answer here."),
+    // 0.16.5: refusals the server says that had no words of their own (each fell to "open the page again")
+    not_kept: t("The file did not read back as it came, so it was not kept. Try again."),   // a material's copy on disk
+    no_file: t("That file is not there any more. Open the Library again."),   // a Library row whose file went
+    no_panel: t("Requests to the agent need the panel running."),             // an ask from a process with no server of its own
+    id_taken: t("Another application has that id. Pick another one."),       // a job renamed to an id in use
+    bad_ids: t("Those questions are not in the question map any more. Open the interview kit again."),   // scripts asked for by the map's ids
+    deck_max_mb: t("A portfolio's size limit is a number of megabytes above 0, up to 1000."),
+    llm_url: t("The local server's address starts with http:// or https://."),
+    too_long: t("That is too long to send at once. Shorten it and try again.") };
   if (words[what]) return words[what];                                              // a known refusal
   if (e.status >= 400 && e.status < 500 && what !== "bad_request") return t("That could not be done. Open the page again and try once more.");   // a refusal with no words of its own: never "a problem on this PC"
   return errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;    // the general words
@@ -736,7 +765,7 @@ function causeHolds(code) {
 }
 function band(code, ctx) {                                                          // an error band with its one fix
   const e = errorInfo(code, ctx);                                                   // the words
-  return h("div", { class: "band", role: "alert" }, h("p", { text: e.msg }), e.sent ? sendNote(e.sent) : null,
+  return h("div", { class: "band", role: "alert" }, h("p", { text: e.msg, title: e.hover || null }), e.sent ? sendNote(e.sent) : null,   // the engine's own words on hover, when it gave some
     e.fix ? (e.href ? h("a", { class: "btn small", href: e.href, target: "_blank", rel: "noopener", text: e.fix })
       : h("button", { class: "btn small" + (e.sent ? " agent" : ""), onclick: () => e.go && e.go(), text: e.fix })) : null);   // a fix that sends to the agent is orange
 }
@@ -823,10 +852,20 @@ function isoTime(text) {                                                        
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 const shortDay = (day) => String(day || "").slice(5, 10);                           // 2026-11-09 as 11-09: a month and a day on a card or an axis
+// An application whose posting named no company says so where its company shows, its role on a line of its own as any
+// other's (the role stood as the name, and nothing said what was missing); the Progress tab's company field is where it is written
+const noCompany = (j) => !String((j && j.company) || "").trim();
+const companyOf = (j) => (noCompany(j) ? t("No company name") : String(j.company).trim());
+function fillCompany(jid) {                                                         // the missing name pressed: the field that takes it, in sight and in hand
+  openApplication(jid, "progress"); UI.view = "jobs";                               // its Progress tab
+  render();
+  requestAnimationFrame(() => { const f = document.querySelector(`[data-key="p-${CSS.escape(jid)}-company"]`); if (f) { f.scrollIntoView({ block: "center" }); f.focus({ preventScroll: true }); } });
+}
 // a job in one line of words: its company, and when another job has the same company (two roles at one firm), its role
 // too, so a timeline, a "next" line or a chart's row says which of the two it is
 function jobName(j) {
   if (!j) return "";                                                                 // nothing to name
+  if (noCompany(j)) return [companyOf(j), j.role].filter(Boolean).join(" · ");     // said as missing, with the role that tells it apart
   const name = j.company || j.role || j.id;                                         // as cards name it
   return j.company && j.role && (S.jobs || []).some((o) => o.id !== j.id && o.company === j.company) ? `${j.company} · ${j.role}` : name;
 }

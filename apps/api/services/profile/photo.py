@@ -23,7 +23,7 @@ import time  # the moment a photo was removed, in its name in the Trash
 import zlib  # a PNG chunk's checksum
 from pathlib import Path  # paths
 
-from ...core.workspace import gone, retried  # a file deleted or refused, and moves waited for on Windows
+from ...core.workspace import gone, retried, write_bytes  # a file deleted or refused, moves waited for on Windows, a picture written whole
 
 JPEG_KEEP = {0xE0, 0xE2, 0xEE}  # APP0 (JFIF), APP2 (the colour profile), APP14 (Adobe's colour transform): what the picture needs
 JPEG_DROP = set(range(0xE1, 0xF0)) - JPEG_KEEP | {0xFE}  # every other APPn (EXIF, XMP, IPTC, makers' blocks) and comments
@@ -239,8 +239,7 @@ def set_photo(api, data: bytes) -> str | None:
     kept_clean = clean(data, kind)  # no place, phone or time; a broken file is refused here like any other
     kept = remove_photo(api, keep=True)  # one photo at a time: the one before goes to the Trash, never lost
     f = api.ws.path("profile", f"photo.{kind}")  # where it is kept
-    f.parent.mkdir(parents=True, exist_ok=True)  # a new workspace has no profile folder yet
-    f.write_bytes(kept_clean)  # the picture alone
+    write_bytes(f, kept_clean)  # the picture alone, whole or not at all (written in place, a stop half way left half a picture)
     api.set_settings({"photo": True})  # on the resume
     return kept  # the old photo's id in the Trash, for the page's Undo
 

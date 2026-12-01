@@ -33,8 +33,7 @@ function viewProfile(host) {                                                    
   const reading = task("ingest").state === "running";                               // a reading runs now
   const rows = factRows().filter((r) => UI.filter === "all" || (UI.filter === "todo" ? !r.status : UI.filter === "kept" ? r.status === "accepted" : r.status === "rejected"));
   fill(host,
-    h("div", { class: "viewhead" }, h("h1", { text: t("Profile") }),
-      h("span", { class: "sub", text: t("{kept} kept, {todo} to confirm, {dropped} dropped", { kept: c.kept, todo: c.to_confirm, dropped: c.dropped }) })),
+    h("div", { class: "viewhead" }, h("h1", { text: t("Profile") })),               // the counts are said once, by the facts' tabs (a line under the title said them again)
     h("div", { class: "split" }, h("div", { class: "split-side" },                    // details and files beside the facts on a wide screen
     detailsSheet(d),
     h("section", { class: "glass viewsheet", "aria-label": t("Your files") },
@@ -101,17 +100,18 @@ function detailsSheet(d) {
         onchange: (e) => { if (bad) mark(e.target, badMail(e.target.value)); } }), bad);   // the mark comes when the person leaves the field with words that are none
   };
   const rich = (key, label, rows) => {                                              // a field that carries highlights: the words, a key, and how they read
-    const view = h("p", { class: "md-preview", "aria-live": "polite" }, marks(d[key] || "", "hl"));   // drawn as the documents draw it
+    const none = !String(d[key] || "").trim();                                      // nothing to read yet: no preview (an empty one was a lone thin rule under its label)
+    const view = h("p", { class: "md-preview", "aria-live": "polite", hidden: none }, marks(d[key] || "", "hl"));   // drawn as the documents draw it
+    const said = h("span", { class: "md-label", text: t("How it reads"), hidden: none });   // its label, with it
     const box = h("textarea", { "data-key": "d-" + key, rows, class: "short", "aria-label": t(label),
-      oninput: (e) => { saveDetails({ [key]: e.target.value }); view.replaceChildren(...marks(e.target.value, "hl")); } }, d[key] || "");
+      oninput: (e) => { saveDetails({ [key]: e.target.value }); view.replaceChildren(...marks(e.target.value, "hl")); view.hidden = said.hidden = !e.target.value.trim(); } }, d[key] || "");
     const mark = h("button", { class: "btn sm quiet", type: "button", title: t("Highlight the chosen words"), onclick: () => {   // marks the chosen words, so no mark is typed
       const a = box.selectionStart, b = box.selectionEnd;                           // the chosen words
       if (a === b) { toast(t("Choose the words to highlight first.")); return; }    // nothing chosen
       box.value = box.value.slice(0, a) + "==" + box.value.slice(a, b) + "==" + box.value.slice(b);   // wrapped as the documents keep it
       box.dispatchEvent(new Event("input")); box.focus();                           // saved and drawn
     } }, t("Highlight"));
-    return h("div", { class: "field wide" }, h("span", { class: "rich-head" }, h("span", { text: t(label) }), mark), box,
-      h("span", { class: "md-label", text: t("How it reads") }), view);
+    return h("div", { class: "field wide" }, h("span", { class: "rich-head" }, h("span", { text: t(label) }), mark), box, said, view);
   };
   const closeOnEsc = (e) => { if (e.key !== "Escape" || !any) return;              // Esc is Done, as in a fact's edit form (with nothing to read yet the fields are the card)
     e.stopPropagation(); closeDetails(); };                                         // each word is saved as it is typed: nothing waits
@@ -153,8 +153,8 @@ function factsSheet(rows, c) {                                                  
       ...(rest > 0 ? [{ n: rest, words: t("The rest"), color: "var(--ink-3)" }] : [])],   // "the rest" as Make and Insights draw it: never the kind "Other" of the list's picker (line-2 was 1.5:1)
       { label: t("Facts by kind"), id: "kinds" })) : null,
     h("div", { class: "facts-tools" },
-      fadeRow(h("div", { class: "seg fact-tabs", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
-        h("button", { "aria-pressed": UI.filter === k ? "true" : "false", onclick: () => { UI.filter = k; UI.factPage = 0; render(); } }, t(w), " ", h("span", { class: "chip count", text: String(n) }))))),   // fadeRow: on a phone the row slides, its fades say so
+      c.found ? fadeRow(h("div", { class: "seg fact-tabs", "aria-label": t("Show") }, [["todo", "To confirm", c.to_confirm], ["kept", "Kept", c.kept], ["dropped", "Dropped", c.dropped], ["all", "All", c.found]].map(([k, w, n]) =>
+        h("button", { "aria-pressed": UI.filter === k ? "true" : "false", onclick: () => { UI.filter = k; UI.factPage = 0; render(); } }, t(w), " ", h("span", { class: "chip count", text: String(n) }))))) : null,   // fadeRow: on a phone the row slides, its fades say so; no fact yet: no four tabs of zeros over an empty list
       h("span", { class: "grow" }),
       h("button", { class: "btn", "data-key": "fact-add", "aria-expanded": UI.factAdd ? "true" : "false", onclick: () => { UI.factAdd = !UI.factAdd; render(); }, text: UI.factAdd ? t("Close the form") : t("Add a fact") }),   // found again after a redraw (Esc in the form)
       c.to_confirm ? h("button", { class: "btn" + (UI.factAdd || UI.factEdit ? "" : " primary"), onclick: () => act("/api/v1/facts/keep-all", {}, t("Kept. Undo takes them back.")), text: t("Keep the remaining {n}", { n: c.to_confirm }) }) : null),
@@ -165,12 +165,12 @@ function factsSheet(rows, c) {                                                  
         h("option", { value: "", text: t("All kinds") }),
         Object.keys(byKind).map((k) => h("option", { value: k, selected: kind === k || null, text: `${t(KIND[k] || "Other")} ${byKind[k]}` }))),
       null) : null,                                                                // where the list is: said once, by the pager under it
-    UI.factAdd ? factForm() : null,
+    UI.factAdd ? factForm(kind) : null,                                              // on the kind the list shows
     h("div", { class: "factlist" }, shown.length ? shown.map(factRow)                 // one page of rows
       : h("p", { class: "empty", text: q || kind ? t("No fact matches.") : UI.filter === "todo" ? t("Nothing left to confirm.") : t("No facts here yet.") })),
     pager(page, pages, turn, found.length ? t("{a}–{b} of {n}", { a: page * FACT_PAGE + 1, b: page * FACT_PAGE + shown.length, n: found.length }) : ""));   // the pages, numbered
 }
-function factForm() {                                                              // a fact typed by the person: its own evidence, kept at once
+function factForm(shown) {                                                         // a fact typed by the person: its own evidence, kept at once (shown: the kind the list is filtered to)
   const kinds = ["role", "project", "education", "skill", "certificate", "award", "paper", "patent", "other"];  // the kinds the profile knows
   const form = h("form", { class: "add-fact", "aria-label": t("Add a fact"), onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); closeFactForm(); } },   // Esc closes it, as its key does (its words wait in the boxes, as they do then)
     onsubmit: (e) => { e.preventDefault(); const f = e.target.elements;
@@ -180,7 +180,7 @@ function factForm() {                                                           
         if (UI.filter !== "all") UI.filter = "kept";                                   // a typed fact is kept at once: shown where it now is
         UI.factQuery = ""; UI.factKind = ""; UI.factJump = r.cid; render(); } }); } },   // no search or kind hides it; factsSheet takes the list to its row
     h("div", { class: "details" },
-      h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": "f-add-kind" }, kinds.map((k) => h("option", { value: k, selected: k === "other" || null, text: t(KIND[k]) })))),   // "Other" until picked: a note never files itself as a job
+      h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": "f-add-kind" }, kinds.map((k) => h("option", { value: k, selected: k === (kinds.includes(shown) ? shown : kinds[0]) || null, text: t(KIND[k]) })))),   // the kind the list shows, else the first: "Other", the last, stood over fields shaped for a job
       h("label", { class: "field" }, h("span", { text: t("Title") }), h("input", { name: "title", "data-key": "f-add-title", maxlength: 200 })),
       h("label", { class: "field" }, h("span", { text: t("Company or place") }), h("input", { name: "org", "data-key": "f-add-org" })),
       h("label", { class: "field" }, h("span", { text: t("Period") }), h("input", { name: "period", "data-key": "f-add-period", placeholder: "2023.01 ~ 2023.09" })),
@@ -334,7 +334,7 @@ function viewJobs(host) {                                                       
     onscroll: () => { UI.jobListTop = list.scrollTop; } },                          // where it is scrolled, kept through a redraw
     rows.map((j, i) => [j.stage === "result" && (i === 0 || rows[i - 1].stage !== "result") ? h("div", { class: "jl-sep", role: "presentation" }, h("span", { text: t("Ended") }), h("span", { class: "chip count", text: String(jobs.filter((x) => x.stage === "result").length) })) : null,
       h("button", { class: "jobrow", "data-stage": j.stage, "data-key": "jl-" + j.id, tabindex: j.id === stop ? "0" : "-1", "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },   // one Tab stop; its key brings the keyboard back to it after a redraw
-      mono(j.company || j.role || j.id, "", j.stage), h("span", { class: "co", text: j.company || j.role || j.id }), j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+      mono(j.company || "", "", j.stage), h("span", { class: "co" + (noCompany(j) ? " missing" : ""), text: companyOf(j) }), j.role ? h("span", { class: "ro", text: j.role }) : null,   // no company: said so, the role under it
       h("span", { class: "fitcount" }, stagePill(j), j.fit && j.fit.score ? h("span", { class: "fitnum", text: t("Fit {n}", { n: j.fit.score }) }) : null))]));
   fill(host,
     alone ? null : h("div", { class: "viewhead" }, h("h1", { text: t("Applications") }),   // a phone's one application starts at its own head (its back key)
@@ -539,17 +539,17 @@ function jobDetail(j, phone) {                                                  
       onclick: () => { UI.jobTab = k; render(); } }, icon(JOB_TAB_ICON[k] || "file"),
       k === "questions" ? [h("span", { class: "w-l", text: t(w) }), h("span", { class: "w-s", text: t("Questions") })] : t(w),   // a phone shows the short name: five tabs on one row
       n ? h("span", { class: "chip count", text: String(n) }) : null)));
-  return h("section", { class: "jobdetail paper", "aria-label": t("Fit to {job}", { job: j.company || j.id }) },
+  return h("section", { class: "jobdetail paper", "aria-label": t("Fit to {job}", { job: jobName(j) }) },
     phone ? h("div", { class: "jd-back" }, h("button", { class: "btn sm quiet", type: "button", onclick: () => { UI.jobPhone = false; UI.ivWide = false; localStore("offerowl-ivwide", ""); render(); } }, icon("back"), t("All applications"))) : null,   // back to the list: a phone's, or the wide view's
     h("header", { class: "jd-head" },
-      mono(j.company || j.role || j.id, "lg", j.stage),                             // the company's mark, in its stage's colour
+      mono(j.company || "", "lg", j.stage),                                          // the company's mark, in its stage's colour ("?" with none)
       h("div", { class: "jd-title" },
-        h("div", { class: "jd-name" }, h("h2", { text: j.company || j.role || j.id }),   // the name, and on its line where it stands and how it fits: never pushed off by a long role
+        h("div", { class: "jd-name" }, h("h2", {}, noCompany(j) ? h("button", { class: "linkish missing", type: "button", "data-key": "jd-company", onclick: () => fillCompany(j.id), text: companyOf(j) }) : companyOf(j)),   // the name, and on its line where it stands and how it fits: never pushed off by a long role; a missing one opens its field
           h("button", { class: "pillkey", type: "button", onclick: () => { UI.jobTab = "progress"; render(); }, title: t("Progress") }, stagePill(j)),   // where it stands, opening its progress
           f && !(f.lines || []).length ? null                                        // no line of the posting could be rated: no score to show (the Fit tab says why)
             : h("div", { class: "jd-score", role: "img", "aria-label": t("Fit {n} of 100", { n: f ? f.score : 0 }) }, h("span", { class: "hint", text: t("Fit") }),
               h("b", { text: String(f ? f.score : "…") }), h("small", { text: "/ 100" }))),
-        j.company && j.role ? h("span", { class: "ro", text: j.role }) : null),
+        j.role ? h("span", { class: "ro", text: j.role }) : null),
       h("span", { class: "grow" }),
       h("div", { class: "jd-acts" },
         // with no job held among the facts the run is refused (it was sent, refused 400 and said in a toast): the key waits,
@@ -650,7 +650,7 @@ const STEP_WORDS = { queued: "Starting", waiting_turn: "Waiting for the task bef
 // (three clicks sent three requests and made three undo steps). Kept in UI, not on the key: a poll draws the
 // tab again meanwhile, and the key drawn anew is still busy.
 const kitBusy = (jid) => (UI.kitBusy || {})[jid] || "";                            // what of the application's kit runs now ("" for nothing)
-const kitBusyWords = (what) => ({ map: t("Making the question map…"), scenes: t("Adding the scenes…"), carry: t("Bringing its scripts…"), scripts: t("Writing…") })[what] || "";   // a busy key's words
+const kitBusyWords = (what) => ({ map: t("Making…"), scenes: t("Adding…"), carry: t("Bringing…"), scripts: t("Writing…") })[what] || "";   // a busy key's words, shorter than its own: the key keeps its width (kitKey)
 async function kitWork(jid, what, run) {                                            // one long kit action of an application at a time; null when one runs already
   UI.kitBusy = UI.kitBusy || {};                                                    // per application
   if (UI.kitBusy[jid]) return null;                                                 // a second click while the first runs: nothing more is sent
@@ -658,8 +658,12 @@ async function kitWork(jid, what, run) {                                        
   try { return await run(); } finally { delete UI.kitBusy[jid]; render(); }        // free again, whatever the answer
 }
 function kitKey(jid, what, attrs, mark, words) {                                    // a kit action's key: its busy words while it runs, held while another of the application's runs
-  const busy = kitBusy(jid);                                                        // what runs now, if anything
-  return h("button", { ...attrs, disabled: busy || attrs.disabled || null, "aria-busy": busy === what ? "true" : null }, icon(mark), busy === what ? kitBusyWords(what) : words);   // its own words, or the working ones
+  const busy = kitBusy(jid), on = busy === what;                                    // what runs now, if anything; whether it is this key's own
+  // its mark with its words, and its mark with the working words, in one cell, the other one unseen: the key keeps its idle
+  // width while it works and the one in sight stays on its middle (the longer working words pushed the keys after it 22 to
+  // 38 px along their row, or onto another row on a phone)
+  return h("button", { ...attrs, disabled: busy || attrs.disabled || null, "aria-busy": on ? "true" : null },
+    h("span", { class: "kk-words" }, h("span", { class: on ? "" : "on" }, icon(mark), words), h("span", { class: on ? "on" : "" }, icon(mark), kitBusyWords(what))));   // its own words, or the working ones
 }
 async function carryKit(jid) {                                                     // another application's kit brought in whole (src/interview/carry.py): one request a click, its Undo on the note
   const from = (UI.carryFrom || {})[jid];                                           // the application picked
@@ -910,7 +914,9 @@ async function addMaterials(jid, files) {                                       
   const refused = (f, why) => said.push(why === "kind" ? t("{name} was not added: this kind of file is not kept.", { name: f.name })
     : why === "empty" ? t("{name} could not be added: the file is empty.", { name: f.name })
       : why === "large" ? t("{name} could not be added: it is larger than 50 MB.", { name: f.name })
-        : why === "twin" ? t("{name}: the same file is in the list already.", { name: f.name }) : t("{name} could not be added.", { name: f.name }));
+        : why === "twin" ? t("{name}: the same file is in the list already.", { name: f.name })
+          : why === "bytes" ? t("{name} was not added: it could not be read as a {kind} file.", { name: f.name, kind: (f.name.split(".").pop() || "").toUpperCase() })   // a corrupt or misnamed file of a kind that is kept
+            : t("{name} could not be added.", { name: f.name }));
   const take = [];                                                                  // what the server keeps
   for (const f of files) {                                                          // checked here first, so nothing is sent for nothing
     if (!MAT_KINDS.test(f.name)) refused(f, "kind"); else if (!f.size) refused(f, "empty"); else if (f.size > MAT_MAX) refused(f, "large"); else take.push(f);
@@ -922,7 +928,8 @@ async function addMaterials(jid, files) {                                       
     try {
       const r = await postFile(`/api/v1/jobs/materials?job=${enc(jid)}`, f);        // the raw file and its own name, asked again while the server is busy
       const j = await r.json().catch(() => ({}));                                   // a refused upload may not answer with JSON
-      if (r.ok) added++; else refused(f, j.error === "material_kind" ? "kind" : j.error === "empty" ? "empty" : j.error === "material_duplicate" ? "twin" : r.status === 413 ? "large" : "");
+      const why = j.what || j.error;                                                // a refusal names it in what, a cap in error
+      if (r.ok) added++; else refused(f, why === "material_kind" ? "kind" : why === "not_that_kind" ? "bytes" : why === "empty" ? "empty" : why === "material_duplicate" ? "twin" : r.status === 413 ? "large" : "");
     } catch (_) { refused(f, ""); }                                                 // the server stopped: the band says so
     UI.matSending.done++;                                                           // one more
     render();
@@ -977,7 +984,8 @@ function talkDraft(jid, st) {                                                   
 }
 function talkBrief(jid) {                                                           // the form as the API keeps it
   const d = UI.talkDraft[jid];
-  return { topics: d.topics.split("\n").map((x) => x.trim()).filter(Boolean).map((title) => ({ title })), minutes: Number(d.minutes) || 30,
+  const typed = String(d.minutes === undefined || d.minutes === null ? "" : d.minutes).trim();   // the minutes as typed: 0 was kept as 30 without a word while 9999 was refused
+  return { topics: d.topics.split("\n").map((x) => x.trim()).filter(Boolean).map((title) => ({ title })), minutes: typed === "" ? null : Number.isFinite(Number(typed)) ? Number(typed) : typed,   // an empty box: the usual length; anything else as typed, for the server's check to say
     when: d.when.trim(), format: d.format.trim(), request: d.request.trim(), lang: docLang() };
 }
 async function talkMake(jid) {                                                      // keep the brief, then make the talk
@@ -1099,13 +1107,13 @@ function trackBoard(jobs) {                                                     
   return fill(board, (S.stages || []).map((st) => {
     const col = h("section", { class: "col glass", "aria-label": t(STAGE[st]), "data-stage": st },
       h("div", { class: "card-h" }, h("h3", { text: t(STAGE[st]) }), h("span", { class: "chip count", text: String(jobs.filter((j) => j.stage === st).length) })),
-      jobs.filter((j) => j.stage === st).map((j) => h("article", { class: "tcard paper", draggable: "true", "data-job": j.id, "data-stage": st, "aria-label": j.company || j.role || j.id,
+      jobs.filter((j) => j.stage === st).map((j) => h("article", { class: "tcard paper", draggable: "true", "data-job": j.id, "data-stage": st, "aria-label": jobName(j),
         ondragstart: (e) => { e.dataTransfer.setData("text/plain", j.id); e.dataTransfer.effectAllowed = "move"; UI.dragging = j.id;   // held: the page stops redrawing until it lands
           requestAnimationFrame(() => e.target.classList && e.target.classList.add("lifted")); },
         ondragend: (e) => { if (e.target.classList) e.target.classList.remove("lifted"); UI.dragging = null; document.querySelectorAll(".col.over").forEach((c) => c.classList.remove("over")); render(); } },
-        h("div", { class: "tc-top" }, mono(j.company || j.role || j.id, "sm", j.stage), h("button", { class: "co tco", type: "button", onclick: () => openApplication(j.id), text: j.company || j.role || j.id }),   // its mark; the name opens the application
+        h("div", { class: "tc-top" }, mono(j.company || "", "sm", j.stage), h("button", { class: "co tco" + (noCompany(j) ? " missing" : ""), type: "button", onclick: () => openApplication(j.id), text: companyOf(j) }),   // its mark; the name opens the application
           st === "result" && j.result ? stagePill(j) : null),   // how it ended, on the name's line: a long role never pushes it down
-        j.company && j.role ? h("span", { class: "ro", text: j.role }) : null,
+        j.role ? h("span", { class: "ro", text: j.role }) : null,
         UI.nextEdit === j.id ? h("input", { class: "tnext", "data-key": `b-${j.id}-next`, "data-job-next": j.id, "data-was": j.next || "", value: j.next || "", placeholder: t("Add a next step"), "aria-label": t("Next step"), draggable: "false",   // a box only while it is typed in; data-was: the words it started from
           oninput: debounce((e) => { j.next = e.target.value; saveNext(e.target, j.id); }, 700),
           onblur: () => setTimeout(() => {                                         // a redraw (its own save coming back, a poll) takes the box away and draws it again with the keyboard in it (drawPane): the typing goes on
@@ -1211,7 +1219,7 @@ function daysTable(jobs) {
     h("div", { class: "dt-row dt-head", role: "row" }, h("span", { role: "columnheader", text: t("Application") }),
       S.stages.map((st) => h("span", { role: "columnheader", text: t(STAGE[st]) }))),
     jobs.slice(page * DT_PAGE, (page + 1) * DT_PAGE).map((j) => h("div", { class: "dt-row", role: "row", "data-stage": j.stage },
-      h("span", { class: "dt-name", role: "cell" }, mono(j.company || j.role || j.id, "sm", j.stage),
+      h("span", { class: "dt-name", role: "cell" }, mono(j.company || "", "sm", j.stage),
         h("button", { class: "linkish", type: "button", onclick: () => openApplication(j.id, "progress"), text: jobName(j) })),
       S.stages.map((st) => {
         if (!reached(j).includes(st)) return h("span", { class: "dt-none", role: "cell", text: "–" });   // a stage it has not reached

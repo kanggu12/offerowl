@@ -18,9 +18,15 @@ MATERIAL = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/materials(?:/(m\d{
 # ------------------------------------------------------------------ reads
 
 
+def cards(a) -> list:
+    """Every job as the page draws it, shared by the reads that come at once (Api.shared): the board, the list, the
+    reminders due and the calendar file each made the whole list anew, 60 at once 45 s. Read only: never changed here."""
+    return a.shared("jobs", lambda: jobs.jobs_view(a))
+
+
 def get_jobs(a, q, m):
     """GET /api/v1/jobs: every job, with fits and editions."""
-    return 200, {"jobs": jobs.jobs_view(a)}, JSON  # with fits and editions
+    return 200, {"jobs": cards(a)}, JSON  # with fits and editions
 
 
 def get_material(a, q, m):
@@ -45,7 +51,7 @@ def get_material(a, q, m):
 def get_job(a, q, m):
     """GET /api/v1/jobs/<job>: one job's card with the summary, and its posting."""
     jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
-    job = next((j for j in jobs.jobs_view(a) if j["id"] == jid), None)  # its card with the summary
+    job = next((j for j in cards(a) if j["id"] == jid), None)  # its card with the summary
     if job is None:  # the general edition or a named one: an edition, not an application with a card
         raise NotFound(m.group(0))
     return 200, {**job, "posting": postings.posting_file(a.ws, jid).read_text(encoding="utf-8")}, JSON  # and the posting
@@ -65,14 +71,14 @@ def get_fit(a, q, m):
 
 def get_tracker(a, q, m):
     """GET /api/v1/tracker: the board, the timeline and what is due."""
-    cards = jobs.jobs_view(a)  # every job
-    return 200, {"stages": ["preparing", "submitted", "interview", "result"], "jobs": cards,  # the columns and cards
-                 "timeline": tracker.timeline(cards), "due": tracker.due(cards)}, JSON  # the timeline and the due reminders
+    every = cards(a)  # every job
+    return 200, {"stages": ["preparing", "submitted", "interview", "result"], "jobs": every,  # the columns and cards
+                 "timeline": tracker.timeline(every), "due": tracker.due(every)}, JSON  # the timeline and the due reminders
 
 
 def get_due(a, q, m):
     """GET /api/v1/reminders/due: the reminders due and not done (the desktop app and the panel ask this)."""
-    return 200, {"due": tracker.due(jobs.jobs_view(a))}, JSON  # due and not done
+    return 200, {"due": tracker.due(cards(a))}, JSON  # due and not done
 
 
 ICS = "text/calendar; charset=utf-8"  # the calendar file's type
@@ -96,12 +102,12 @@ def head_ics(a, q, m):
 def get_ics(a, q, m):
     """GET /api/v1/reminders.ics[?job=<job>&lang=ko|en]: the open reminders and the rounds from today on, for the person's
     calendar: one application's with job, every application's without; the rounds named in lang (the panel's language)."""
-    cards = jobs.jobs_view(a)  # every job
+    every = cards(a)  # every job
     jid = None  # every application's
     if q.get("job"):  # one application's, from its Progress tab
         jid = a.need_job({"job": str(q.get("job"))})  # it exists (an id from before a rename finds it)
-        cards = [c for c in cards if c["id"] == jid]  # that one only
-    return 200, FileAnswer(tracker.ics(cards, lang_of(q.get("lang"))).encode("utf-8"), ics_headers(jid)), ICS  # a file to open, under its name
+        every = [c for c in every if c["id"] == jid]  # that one only
+    return 200, FileAnswer(tracker.ics(every, lang_of(q.get("lang"))).encode("utf-8"), ics_headers(jid)), ICS  # a file to open, under its name
 
 
 # ------------------------------------------------------------------ writes

@@ -11,17 +11,18 @@ cite lead, and the projects that cover the most lines come first.
 """
 from __future__ import annotations
 
-import hashlib  # the cache's keys
 import logging  # a fit that failed, for the log
 import sys  # the engine on the import path
 import threading  # one plan at a time, and the fits made again in the background
-import time  # the fits made again after the answer that changed the profile
+import time  # the fits made between requests
 from pathlib import Path  # paths
 
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
+from ...core.workspace import read_json, write_json  # noqa: E402  each job's fit kept in a file of its own
 from ..profile import text_of  # noqa: E402  plain text (the profile's)
+from .postings import posting_key  # noqa: E402  the key a posting's fit is kept under
 
 WEIGHT = {"strong": 1.0, "weak": 0.5, "none": 0.0}  # what each rating adds to the score
 PLAN_LOCK = threading.Lock()  # src/cover.py's plan is not written for threads: one at a time (each takes milliseconds)
@@ -140,84 +141,199 @@ def plan_by_words(prof: dict, fit: dict) -> dict:
 
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
+YIELD_WAIT_S = 2.0  # seconds the background fits wait for the requests being answered before they make one more anyway
+
+
+def summary_of(fit: dict | None) -> dict | None:
+    """What the lists show of a fit (the cards, the board, the list): its score, its counts and how many gaps."""
+    if not isinstance(fit, dict):
+        return None
+    return {"score": fit.get("score", 0), "counts": fit.get("counts") or {"strong": 0, "weak": 0, "none": 0}, "gaps": len(fit.get("gaps") or [])}
 
 
 class Fits:
-    """The fit of the profile to each job's posting (compute), one cache per panel: made once per posting and profile, and
-    after a change of the profile made again in the background while the lists show the last one."""
+    """The fit of the profile to each job's posting (compute), one per panel. A fit is made once per posting and profile
+    (their hashes are its key) and kept: in memory, and on disk in out/fits/<job>.json, so a start or a restore makes none
+    it made before (with 178 applications the first state took 8 to 33 s while every fit was made in it, the page a bare
+    desk meanwhile). The fits still to make are made by one thread of their own, after a start and after each change of the
+    profile, one at a time and only while no request is being answered: a fit is pure Python, and made beside a poll it
+    held the GIL so the poll took 5 to 10 s. Meanwhile the lists show a job's last fit of the same posting (an older
+    profile's), or none yet; the Fit tab and Insights ask fit(), which makes the one they need at once."""
 
-    def __init__(self, ws, facts):
+    def __init__(self, ws, facts, quiet=None):
         self.ws, self.facts = ws, facts  # the workspace (the postings), the profile's facts
-        self._fit_cache: dict = {}  # (job, posting hash, profile hash) -> fit
-        self._fit_lock = threading.Lock()  # the page's polls and a write may ask for the same fit at once
-        self._fit_pending: dict = {}  # job -> (key, posting): fits to make again in the background after the profile changed
-        self._fit_worker = None  # the one thread that makes them
+        self.quiet = quiet or (lambda: True)  # True while no request is being answered (the composition root counts them)
+        self._lock = threading.Lock()  # the page's polls, a write and the thread ask for the same fit at once
+        self._fits: dict = {}  # job -> (posting key, profile key, fit): the last fit made or read for each job
+        self._read: set = set()  # the jobs whose kept file was read already (missing or not)
+        self._making: dict = {}  # job -> Event: a fit being made now, which another asker waits for instead of making it twice
+        self._todo: dict = {}  # job -> posting key: the fits the thread makes next
+        self._all = False  # every job's, asked for by warm()
+        self._worker = None  # the one thread that makes them
+
+    # ---------------------------------------------------------------- reading
+
+    def _file(self, job_id: str):
+        """Where a job's fit is kept (its id is checked as every job's is)."""
+        self.ws.job_dir(job_id)  # refused for a made-up id: the file's name is the id
+        return self.ws.path("out", "fits", f"{job_id}.json")  # each job's fit as last made: kept so a start makes none it made before
+
+    def _kept(self, job_id: str):
+        """(posting key, profile key, fit) as last made for a job, from memory or once from its file; None when none was."""
+        if job_id not in self._read:  # its file, once per panel (forget_fits reads it again)
+            self._read.add(job_id)
+            rec = read_json(self._file(job_id), None)  # {posting, profile, fit}
+            if isinstance(rec, dict) and isinstance(rec.get("fit"), dict) and isinstance(rec.get("posting"), str) and job_id not in self._fits:
+                self._fits[job_id] = (rec["posting"], str(rec.get("profile") or ""), rec["fit"])
+        return self._fits.get(job_id)
 
     def fit(self, job_id: str, posting: str | None = None) -> dict:
-        """The fit of the profile to a job's posting (fit.compute), cached until the posting or the profile changes. A caller
-        that read the posting already passes it (the state reads each job's once per poll)."""
+        """The fit of the profile to a job's posting (compute), made now when the one kept is for another posting or profile.
+        A caller that read the posting already passes it. The Fit tab, the analysis and Insights ask this."""
         posting = self.ws.posting(job_id) if posting is None else posting  # the posting, read now unless given
-        key = (job_id, hashlib.sha1(posting.encode("utf-8")).hexdigest(), self.facts.profile_hash())  # what the fit depends on
-        with self._fit_lock:  # one computation per key, and the cache never changes while it is read
-            return self._fit_for(key, job_id, posting)  # cached or made now
-
-    def fit_summary(self, job_id: str, posting: str, ended: bool = False) -> dict:
-        """The fit the lists show (the cards, the board, the list): the one for the profile now when it is made, else the last
-        one made for this posting while a thread makes the new one, so a change of one fact answers at once instead of after
-        every application's fit is made again (seconds with a few dozen applications). The fit tab asks fit() itself, made now."""
-        key = (job_id, hashlib.sha1(posting.encode("utf-8")).hexdigest(), self.facts.profile_hash())  # what the fit depends on
-        with self._fit_lock:
-            if key in self._fit_cache:  # made for this profile
-                return self._fit_cache[key]
-            older = next((v for k, v in self._fit_cache.items() if k[0] == job_id and k[1] == key[1]), None)  # the same posting, an older profile
-            if older is None:  # never made for this posting: made now
-                return self._fit_for(key, job_id, posting)
-            if ended:  # an application that ended keeps the fit it had in the lists; its fit tab makes the new one when opened
-                return older
-            self._fit_pending[job_id] = (key, posting)  # made again in the background
-            if self._fit_worker is None:
-                self._fit_worker = threading.Thread(target=self._fit_run, name="fit-again", daemon=True)
-                self._fit_worker.start()
-        return older  # the last fit, until the new one is there (the next poll)
-
-    def _fit_run(self) -> None:
-        """Make the pending fits again, one at a time, then stop. Each is made outside the lock, so a poll that reads the
-        lists meanwhile is never kept waiting."""
-        time.sleep(0.8)  # after the answer that changed the profile has gone: a thread busy with fits slows every read of a file (the GIL)
+        key = (posting_key(posting), self.facts.profile_hash())  # what the fit depends on
         while True:
-            with self._fit_lock:
-                if not self._fit_pending:  # all made
-                    self._fit_worker = None
-                    return
-                job_id, (key, posting) = self._fit_pending.popitem()
-            try:
-                if key[2] != self.facts.profile_hash():  # the profile changed again: the next poll asks for the newer one
+            with self._lock:
+                kept = self._kept(job_id)
+                if kept and kept[:2] == key:  # made for this posting and this profile
+                    return kept[2]
+                busy = self._making.get(job_id)  # the thread, or another request, makes it now
+                if busy is None:  # nobody: made here
+                    self._making[job_id] = busy = threading.Event()
+                    break
+            busy.wait(60)  # then read what it made (or make it, when it was for another profile)
+        try:
+            made = self._make(posting, key[1])  # the slow part, unlocked
+            self._keep(job_id, key, made)  # in memory and on disk
+            return made
+        finally:
+            with self._lock:
+                self._making.pop(job_id, None)
+            busy.set()  # whoever waited reads it now
+
+    def fit_summary(self, job_id: str, pkey: str, ended: bool = False) -> dict | None:
+        """The fit the lists show: the one kept for this posting and profile; else the one kept for this posting with an older
+        profile while the thread makes the new one (an application that ended keeps it); else None while the thread makes
+        the first. Never makes a fit itself, so a poll answers at once, however many applications there are."""
+        prof = self.facts.profile_hash()  # the profile now
+        with self._lock:
+            kept = self._kept(job_id)
+            if kept and kept[0] == pkey and (kept[1] == prof or ended):  # this posting's, and this profile's or an ended one's
+                return summary_of(kept[2])
+            if job_id not in self._making:  # not on its way already
+                self._todo[job_id] = pkey  # made by the thread
+                self._start()
+            return summary_of(kept[2]) if kept and kept[0] == pkey else None  # the same posting's last fit, else none yet
+
+    def warm(self) -> None:
+        """After a start (and a restore): every job's fit kept for this profile is read, and the thread makes the others. The
+        thread lists the jobs itself, so the start never waits for it."""
+        with self._lock:
+            self._all = True  # every job, listed by the thread
+            self._start()
+
+    # ---------------------------------------------------------------- the thread
+
+    def _start(self) -> None:
+        """The thread, when it is not running (the caller holds the lock)."""
+        if self._worker is None and (self._todo or self._all):
+            self._worker = threading.Thread(target=self._run, name="task-fits", daemon=True)  # named as a task's thread is: what waits for the background work waits for it too
+            self._worker.start()
+
+    def _wait_quiet(self) -> None:
+        """Until no request is being answered, or YIELD_WAIT_S at most: a steady stream of requests still lets one fit through."""
+        end = time.monotonic() + YIELD_WAIT_S
+        while not self.quiet() and time.monotonic() < end:
+            time.sleep(0.02)  # a request is answered in tens of milliseconds
+
+    def _run(self) -> None:
+        """Make the fits asked for, one at a time, each between requests, then stop."""
+        while True:
+            with self._lock:
+                every, self._all = self._all, False  # after a start or a restore: every job on the board
+            if every:
+                try:
+                    ids = [st["id"] for st in self.ws.jobs()]  # the oldest first: popitem takes the newest first
+                except OSError:  # a workspace that cannot be listed now: the polls ask for each job again
+                    ids = []
+                with self._lock:
+                    for jid in ids:
+                        self._todo.setdefault(jid, None)  # its posting's key is read when its turn comes
+            self._wait_quiet()  # the requests first
+            with self._lock:
+                if self._all:  # asked again meanwhile (a restore): listed again first
                     continue
-                made = self._fit_make(key, posting)  # the slow part, unlocked
-                with self._fit_lock:
-                    if key not in self._fit_cache and key[2] == self.facts.profile_hash():
-                        self._fit_cache = {k: v for k, v in self._fit_cache.items() if k[0] != job_id}  # older fits of this job go
-                        self._fit_cache[key] = made
+                if not self._todo:  # all made
+                    self._worker = None
+                    return
+                job_id, _ = self._todo.popitem()
+                if job_id in self._making:  # a request makes it now
+                    continue
+                self._making[job_id] = busy = threading.Event()
+            try:
+                self._make_for(job_id)
             except Exception:  # noqa: BLE001  one job's fit failing never stops the others; fit() says it when asked
                 log.exception("fit for %s", job_id)
+            finally:
+                with self._lock:
+                    self._making.pop(job_id, None)
+                busy.set()
+            time.sleep(0)  # the GIL to any thread that waits for it
 
-    def forget_fits(self, jid: str | None = None) -> None:
-        """The fits made for one job (deleted for good), or for every job (a backup restored in the workspace's place)."""
-        with self._fit_lock:  # never while a fit is read or made
-            if jid is None:  # every job's
-                self._fit_cache.clear()
-            else:  # one job's, for every posting and profile
-                self._fit_cache = {k: v for k, v in self._fit_cache.items() if k[0] != jid}
+    def _make_for(self, job_id: str) -> None:
+        """One job's fit, made when the one kept is not for its posting and the profile as they are now."""
+        try:
+            if not self.ws.job_dir(job_id).is_dir():  # renamed meanwhile
+                return
+        except ValueError:  # deleted for good meanwhile: no folder, no fit
+            return
+        posting = self.ws.posting(job_id)  # read once, now
+        key = (posting_key(posting), self.facts.profile_hash())
+        with self._lock:
+            kept = self._kept(job_id)
+        if kept and kept[:2] == key:  # kept already: read, nothing to make
+            return
+        made = self._make(posting, key[1])
+        if key[1] == self.facts.profile_hash():  # the profile did not change meanwhile (then the next poll asks for the newer one)
+            self._keep(job_id, key, made)
 
-    def _fit_make(self, key: tuple, posting: str) -> dict:
-        """A fit made now, for a cache key."""
+    # ---------------------------------------------------------------- making and keeping
+
+    def _make(self, posting: str, prof_key: str) -> dict:
+        """A fit made now."""
         prof = self.facts.profile()  # the profile now
-        return compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates(), profile_key=key[2]) if posting.strip() and prof.get("roles") else \
+        return compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates(), profile_key=prof_key) if posting.strip() and prof.get("roles") else \
             {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [], "reason": "no_profile" if posting.strip() else "no_posting"}
 
-    def _fit_for(self, key: tuple, job_id: str, posting: str) -> dict:
-        """The fit for a cache key (the caller holds the lock)."""
-        if key not in self._fit_cache:  # not computed for this pair yet
-            self._fit_cache = {k: v for k, v in self._fit_cache.items() if k[0] != job_id}  # older fits of this job go
-            self._fit_cache[key] = self._fit_make(key, posting)
-        return self._fit_cache[key]  # the same answer while nothing changed
+    def _keep(self, job_id: str, key: tuple, made: dict) -> None:
+        """A fit made, in memory and in its file. Never into a workspace that is gone (a test's folder removed, a restore
+        that moved it): the write would make its folders again."""
+        with self._lock:
+            self._fits[job_id] = (key[0], key[1], made)
+            self._read.add(job_id)
+        if not self.ws.root.is_dir() or job_id in self.ws.gone:  # no workspace to keep it in, or deleted for good meanwhile
+            return
+        try:
+            write_json(self._file(job_id), {"posting": key[0], "profile": key[1], "fit": made}, sync=False)  # made again from the posting and the profile when lost
+        except (OSError, ValueError) as exc:  # a disk that refuses: kept in memory for this panel's life
+            log.info("fit of %s not kept: %s", job_id, exc)
+
+    def forget_fits(self, jid: str | None = None) -> None:
+        """The fits kept for one job (deleted for good: its file goes, and the files of the ids it had before a rename), or
+        for every job (a backup restored in the workspace's place: its own files are read again)."""
+        with self._lock:
+            if jid is None:  # every job's: the restored workspace's own files are read again, and its missing fits made
+                self._fits.clear()
+                self._read.clear()
+                self._todo.clear()
+                self._all = True
+                self._start()
+                return
+            self._fits.pop(jid, None)
+            self._todo.pop(jid, None)
+        olds = [k for k, v in (self.ws.prefs().get("job_aliases") or {}).items() if v == jid]  # the ids it had: their files name it too
+        for name in [jid, *olds]:
+            try:
+                self.ws.path("out", "fits", f"{name}.json").unlink(missing_ok=True)  # the posting's lines and the evidence it quoted go with it
+            except OSError as exc:  # held open (Windows): said in the log; the next start reads it for no job
+                log.info("kept fit of %s stays: %s", name, exc)

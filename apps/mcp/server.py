@@ -14,7 +14,7 @@ from __future__ import annotations
 import html  # entities in the deck's words
 import json  # the protocol and the API's answers
 import os  # the panel's port and address settings
-import re  # the deck's tags, the version line
+import re  # the deck's tags
 import sys  # stderr for the log
 import time  # waiting for a task
 import urllib.error  # the API's refusals
@@ -41,15 +41,17 @@ def default_url() -> str:
 
 
 def version() -> str:
-    """Offerowl's version, from the one place it is written (src/version.py), or from OFFEROWL_VERSION where the app image
-    sets it (deploy/docker/Dockerfile); "0" when this copy has neither."""
-    if os.environ.get("OFFEROWL_VERSION"):  # the image: its build wrote the version here
-        return os.environ["OFFEROWL_VERSION"]
-    try:  # src/version.py of this copy: a checkout, the desktop app or the image
-        m = re.search(r'__version__\s*=\s*"([^"]+)"', (Path(__file__).resolve().parents[2] / "src" / "version.py").read_text(encoding="utf-8"))
-    except OSError:  # not there: an incomplete copy
+    """Offerowl's version, as src/version.py's read_version says it (OFFEROWL_VERSION where the app image sets it, else the
+    one line that writes it); "0" when this copy has no such file. Read from the file by its place: this server runs with
+    only the standard library on its path."""
+    try:
+        import importlib.util  # a module read from its file
+        spec = importlib.util.spec_from_file_location("offerowl_version", Path(__file__).resolve().parents[2] / "src" / "version.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)  # the one place the version is written
+        return mod.read_version()
+    except (OSError, ImportError, AttributeError, SyntaxError):  # not there, or not that file: an incomplete copy
         return "0"  # unknown, never a guess
-    return m.group(1) if m else "0"  # e.g. 0.6.0
 
 
 class PanelError(Exception):
@@ -248,6 +250,11 @@ THEME = {"type": "string", "enum": list(THEMES), "description": "the colour pack
 
 
 OPEN_WORLD = {"add_job"}  # tools that may reach outside this PC: add_job fetches a posting's link
+# The write tools that only add something new and change nothing the person had: every other write may replace or remove
+# (a resume's sentences written again, an edition replaced, a round or a reminder removed, the PDFs made again, a baseline
+# moved by an export, a submission locked), so it is announced destructive, and a client that asks before such a tool asks.
+# A new write tool is destructive until it is named here.
+ADDITIVE = {"add_job", "add_fact", "answer_depth", "write_interview_scripts"}
 
 
 def link_key(url: str) -> str:
@@ -639,7 +646,8 @@ class Server:
         out = []  # in the table's order: the reads first
         for name, (desc, schema, read, _) in self.tools.items():  # each tool
             out.append({"name": name, "description": desc, "inputSchema": schema,  # what the agent sees
-                        "annotations": {"readOnlyHint": read, "destructiveHint": False, "idempotentHint": read, "openWorldHint": name in OPEN_WORLD}})  # hints only
+                        "annotations": {"readOnlyHint": read, "destructiveHint": not read and name not in ADDITIVE, "idempotentHint": read,
+                                        "openWorldHint": name in OPEN_WORLD}})  # hints only: a write that may replace or remove says so
         return out
 
     def run(self, name: str, args: dict) -> dict:

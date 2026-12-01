@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Rules for merging fact candidates into the profile draft and taking them out again. The review screen
-(src/ui/server.py) and the tests (tests/) call it.
+(apps/panel/review.py) and the tests (tests/) call it.
 
 When a person accepts a candidate (the kept ones from src/ingest.py), it moves to the profile field that fits its kind
 (the fields of docs/DOCUMENTS.md). Every moved item carries the candidate id (cid, a hash made from

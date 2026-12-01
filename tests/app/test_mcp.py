@@ -331,6 +331,22 @@ class TestHarness(McpCase):
         self.assertEqual(("rules", 1), (rule["style"], rule["rows"]))
 
 
+class TestHints(unittest.TestCase):
+    """What the tools say of themselves, with no panel: every write that may replace or remove what the person had is
+    announced destructive, so a client that runs a non-destructive tool unasked asks first for these."""
+
+    def test_writes_that_replace_or_remove_are_destructive(self):
+        listing = {t["name"]: t["annotations"] for t in Server(Panel("http://127.0.0.1:9")).listing()}  # nothing is asked of a panel
+        for name in ("write_resume", "start_edition", "make_documents", "build_pdfs", "export_documents", "lock_submitted", "move_job",
+                     "log_round", "reminder", "apply_depth_rewrite", "leave_depth_finding", "depth_review", "make_interview_kit", "remember_rule"):
+            self.assertTrue(listing[name]["destructiveHint"], name)  # it may write over what the person had
+        for name in ("add_job", "add_fact", "answer_depth", "write_interview_scripts"):  # only something new
+            self.assertFalse(listing[name]["destructiveHint"], name)
+        for name in READS:  # a read changes nothing
+            self.assertFalse(listing[name]["destructiveHint"], name)
+        self.assertEqual(set(READS) | set(WRITES), set(listing))  # every tool is one of the two lists above
+
+
 class TestDepthSummary(unittest.TestCase):
     """What depth_findings hands an agent: thin units first with their verdict and gate, the strong by title (no panel)."""
 

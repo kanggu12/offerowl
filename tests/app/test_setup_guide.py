@@ -240,6 +240,38 @@ class SetupGuide(unittest.TestCase):
         a.click('[data-key="setup-theme-auto"]')  # Auto is a choice too, kept as such
         self.until(lambda st: st["settings"].get("theme") == "auto", "the theme is auto")
 
+    def test_the_motion_picked_is_the_person_s_setting(self):
+        # the theme and the language were the person's, kept by the server, while Motion was this browser's own: turned off
+        # in one browser, it played on in the next
+        a = self.page()
+        try:
+            self.closed_by(a, "esc")
+            a.evaluate("UI.menu = true; render()")
+            a.click('[data-key="m-motion-off"]')
+            self.until(lambda st: st["settings"].get("motion") == "off", "the motion is off")
+            b = self.page(path="")  # another browser, with no choice of its own
+            self.assertEqual(("off", "off"), tuple(b.evaluate("[document.documentElement.dataset.motion, document.documentElement.dataset.motionChoice]")))
+        finally:
+            self.post("/api/v1/settings", {"motion": "on"})  # on, as the panel starts
+        self.post("/api/v1/settings", {"motion": "sideways"})  # a choice the page does not offer: ignored, as a stale page's
+        self.assertEqual("on", self.state()["settings"].get("motion"))
+
+    def test_on_a_phone_back_and_next_stay_where_the_thumb_is(self):
+        # on a phone the sheet stood at the window's top, each step as tall as it is: Back and Next moved by up to 154 px
+        p = self.page()
+        p.set_viewport_size({"width": 390, "height": 844})
+        p.wait_for_timeout(400)
+        spots = []
+        for i in range(4):
+            p.evaluate(f"setupGo({i})")
+            p.wait_for_timeout(300)
+            spots.append(p.evaluate("""() => { const n = document.querySelector('[data-key="setup-next"]').getBoundingClientRect(), b = document.querySelector('[data-key="setup-back"]');
+              return [Math.round(n.top), b ? Math.round(b.getBoundingClientRect().top) : null, Math.round(document.querySelector('#setup > .setup').getBoundingClientRect().height)]; }"""))
+        self.assertEqual(1, len({x[0] for x in spots}), spots)  # Next in one place on every step
+        self.assertEqual(1, len({x[1] for x in spots[1:]}), spots)  # and Back
+        self.assertGreater(len({x[2] for x in spots}), 1, spots)  # each step still as tall as it is: no empty band under a short one
+        self.assertLessEqual(max(x[0] for x in spots), 844)
+
     def test_a_tick_says_the_step_needs_nothing_more(self):
         # "Look" always wore a tick, a choice with no state to be ready
         p = self.page()

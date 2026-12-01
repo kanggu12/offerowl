@@ -558,7 +558,7 @@ CATALOGS.ko = {
   "That application has no interview kit yet.": "그 지원에는 아직 면접 키트가 없습니다.",
   "Brought scripts into {what}": "{what}에 대본 가져옴",
   "Brought scripts in": "대본 가져옴",
-  "A talk lasts 5 to 120 minutes.": "발표 시간은 5분에서 120분 사이입니다.",
+  "A talk lasts 5 to 120 minutes, in whole minutes.": "발표 시간은 5분에서 120분 사이, 1분 단위입니다.",
   "How did it end?": "결과는 어땠나요?",
   "Write the result": "결과 적기",
   "Role": "직무",
@@ -1012,7 +1012,6 @@ CATALOGS.ko = {
   // 0.16.2: the Interview tab and the kit's pages
   "No presentation made yet.": "아직 만든 발표가 없습니다.", "No script to print yet.": "아직 인쇄할 대본이 없습니다.",
   "That file is not .md or .txt.": ".md나 .txt 파일이 아닙니다.",
-  "Making the question map…": "예상 질문을 만드는 중…", "Adding the scenes…": "대본을 넣는 중…", "Bringing its scripts…": "대본을 가져오는 중…",
   "Brought in {n} scene.": "장면 {n}개를 가져왔습니다.", "Brought in {n} scenes.": "장면 {n}개를 가져왔습니다.", "{n} about that company stayed there.": "그 회사 이야기 {n}개는 두고 왔습니다.",
   "{n} was here already.": "{n}개는 이미 있었습니다.", "{n} were here already.": "{n}개는 이미 있었습니다.",
   "{q} likely questions, {u} without a script yet, {s} scripts, {own} scenes you added.": "예상 질문 {q}개, 대본 없는 질문 {u}개, 대본 {s}개, 내가 넣은 대본 {own}개입니다.",
@@ -1033,4 +1032,40 @@ CATALOGS.ko = {
   // 0.16.2: the parts of the resume an edition prints
   "Tenure": "재직 기간", "The resume prints it again.": "이력서에 다시 넣었습니다.", "The resume leaves it out.": "이력서에서 뺐습니다.",
   "Changed the parts the resume prints": "이력서 구성을 바꿈",
+  // 0.16.5: the server's refusals in words, and the first answer of a large workspace
+  "The file did not read back as it came, so it was not kept. Try again.": "파일을 들어온 그대로 다시 읽지 못해 저장하지 않았습니다. 다시 해 보세요.",
+  "That file is not there any more. Open the Library again.": "그 파일이 더는 없습니다. 보관함을 다시 여세요.",
+  "Requests to the agent need the panel running.": "AI 요청은 패널이 켜져 있을 때만 할 수 있습니다.",
+  "Another application has that id. Pick another one.": "다른 지원이 쓰는 ID입니다. 다른 ID를 고르세요.",
+  "Those questions are not in the question map any more. Open the interview kit again.": "그 질문은 질문 지도에 더는 없습니다. 면접 키트를 다시 여세요.",
+  "A portfolio's size limit is a number of megabytes above 0, up to 1000.": "포트폴리오 크기 제한은 0보다 크고 1000 이하인 MB 값입니다.",
+  "The local server's address starts with http:// or https://.": "로컬 서버 주소는 http:// 또는 https://로 시작해야 합니다.",
+  "That is too long to send at once. Shorten it and try again.": "한 번에 보내기에 너무 깁니다. 줄여서 다시 해 보세요.",
+  "Opening your workspace…": "작업 공간을 여는 중…",
+  "Brought in a file for {what}": "{what}의 파일 가져옴", "Brought in a file": "파일 가져옴",
+  // 0.16.5: the interview kit's scenes and its long actions
+  "Adding…": "넣는 중…", "Bringing…": "가져오는 중…",
+  "{n} file was empty.": "파일 {n}개는 비어 있었습니다.", "{n} files were empty.": "파일 {n}개는 비어 있었습니다.",
+  "{n} file is larger than 60 MB.": "파일 {n}개는 60MB보다 큽니다.", "{n} files are larger than 60 MB.": "파일 {n}개는 60MB보다 큽니다.",
+  "{n} file holds more than 1,000 scenes.": "파일 {n}개는 대본이 1,000개를 넘습니다.", "{n} files hold more than 1,000 scenes.": "파일 {n}개는 대본이 1,000개를 넘습니다.",
+  "{n} file has a scene longer than 50,000 characters.": "파일 {n}개에는 50,000자를 넘는 대본이 있습니다.", "{n} files have a scene longer than 50,000 characters.": "파일 {n}개에는 50,000자를 넘는 대본이 있습니다.",
+  "{n} file could not be added.": "파일 {n}개는 넣지 못했습니다.", "{n} files could not be added.": "파일 {n}개는 넣지 못했습니다.",
+  "That file holds more than 1,000 scenes.": "대본이 1,000개를 넘는 파일입니다.", "That file has a scene longer than 50,000 characters.": "50,000자를 넘는 대본이 있는 파일입니다.",
+  // 0.16.5: an application with no company
+  "No company name": "회사 이름 없음",
+  // 0.16.5: an application's materials
+  "{name} was not added: it could not be read as a {kind} file.": "{name}: {kind} 파일로 읽을 수 없어 넣지 못했습니다.",
+  // 0.16.5: the Library and its Trash
+  "Sent {day}": "{day} 제출",
+  "{n} facts and their PDFs": "사실 {n}개와 만든 PDF",
+  "The file, the facts read from it and the PDFs typeset from them are deleted, also from the history, so undo cannot bring them back.": "파일과 거기서 읽은 사실, 그 사실로 만든 PDF가 기록에서도 지워져 되돌리기로도 돌아오지 않습니다.",
+  // 0.16.5: the Documents view
+  "Not checked yet": "아직 검사 전", "Options": "옵션",
+  "A part of the typesetting tools is missing on this PC.": "이 PC에 조판 도구 일부가 없습니다.",
+  "The browser that typesets the PDFs stopped.": "PDF를 만드는 브라우저가 멈췄습니다.",
+  "Typesetting took too long and was stopped.": "조판이 너무 오래 걸려 멈췄습니다.",
+  "This PC ran out of memory while typesetting.": "조판하는 동안 이 PC의 메모리가 모자랐습니다.",
+  "There is not enough free space on this PC's disk.": "이 PC의 디스크에 남은 공간이 모자랍니다.",
+  "This PC did not let a file of the documents be written.": "이 PC가 서류 파일을 쓰지 못하게 막았습니다.",
+  "The blind edition's switch went back: {why}": "블라인드판 스위치를 되돌렸습니다: {why}",
 };

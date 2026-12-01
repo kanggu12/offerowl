@@ -279,28 +279,28 @@ class KeptAsTheyCame(Server):
         before = sorted(p.name for p in self.folder.iterdir()) if self.folder.is_dir() else []  # the folder as it is
         for name in ("setup.exe", "notes", "archive.zip", "page.htm"):  # not on the list (.htm too: the list names .html; a .jpeg is kept as a .jpg, see Names)
             code, out = self.send(name, b"fictional bytes")
-            self.assertEqual((400, "material_kind"), (code, out.get("error")), name)  # said why
+            self.assertEqual((400, "material_kind"), (code, out.get("what")), name)  # said why
         after = sorted(p.name for p in self.folder.iterdir()) if self.folder.is_dir() else []
         self.assertEqual(before, after)  # nothing was written
         for job in ("no-such-job", "-general", "../x"):  # no such job, the general edition (it has no interview), an id no folder has
             code, out = self.send("notes.md", b"x", job=job)
-            self.assertEqual((400, "job"), (code, out.get("error")), job)
+            self.assertEqual((400, "job"), (code, out.get("what")), job)
         code, out = self.send("notes.md", b"")  # nothing in it
-        self.assertEqual((400, "empty"), (code, out.get("error")))
+        self.assertEqual((400, "empty"), (code, out.get("what")))
         with mock.patch.object(M, "MAX_BYTES", 10):  # a small cap, read when the upload comes
             code, out = self.send("big.md", b"x" * 11)  # over it
         self.assertEqual((413, "too_large"), (code, out.get("error")))  # refused before it is read
 
     def test_a_binary_kind_must_start_as_that_kind(self):
         code, out = self.send("random.pdf", b"\x00\x01 not a pdf at all " * 10)  # bytes named .pdf
-        self.assertEqual((400, "material_kind"), (code, out.get("error")))  # refused as the kind it is not
+        self.assertEqual((400, "not_that_kind"), (code, out.get("what")))  # refused as what it is: not a PDF (material_kind read as "PDFs are not kept")
         self.assertEqual("ok.pdf", self.add("ok.pdf", b"%PDF-1.4\n%fictional\n")["name"])  # a PDF's own start is kept
 
     def test_the_same_file_again_is_said_and_a_removed_copy_takes_no_number(self):
         note = "# 3차 면접 메모\n".encode("utf-8")  # a fictional note
         first = self.add("r3_note.md", note)
         code, out = self.send("r3_note.md", note)  # the very same file again
-        self.assertEqual((400, "material_duplicate"), (code, out.get("error")))  # said, never listed twice
+        self.assertEqual((400, "material_duplicate"), (code, out.get("what")))  # said, never listed twice
         self.assertEqual(1, len([r for r in M.records(self.api.ws, self.job) if r.get("name") == "r3_note.md"]))
         self.post("/api/v1/jobs/materials/remove", {"job": self.job, "id": first["id"]})  # taken off the list
         again = self.add("r3_note.md", note)  # brought in again
@@ -358,6 +358,39 @@ class KeptAsTheyCame(Server):
         self.assertIn(f"jobs/{self.job}/materials/백업 확인.pdf", names)  # the person's file
         self.assertIn(f"jobs/{self.job}/materials/index.json", names)  # and its list
         self.assertFalse([n for n in names if "/.preview/" in n])  # the pictures are made again when they are looked at
+
+
+class UploadAnswers(Server):
+    """An upload's answer is framed as a JSON write's: its undo step named, its refusal in the shape of every refusal."""
+
+    def test_an_upload_names_its_undo_step_and_a_refusal_says_what(self):
+        req = urllib.request.Request(self.url(f"/api/v1/jobs/sent-file?job={urllib.parse.quote(self.job)}&lang=ko&kind=resume"), method="POST",
+                                     data=b"%PDF-1.4\n% a fictional copy that went out\n%%EOF\n",
+                                     headers={"Content-Type": "application/octet-stream", "X-File-Name": urllib.parse.quote("감마_이력서.pdf")})
+        with urllib.request.urlopen(req, timeout=60) as r:  # kept as the submitted copy: one undo step (the card moves on)
+            out = json.loads(r.read())
+        self.assertTrue(out.get("step"), out)  # named, so an Undo takes back this upload alone (it was not)
+        self.assertEqual(out["step"], self.get("/api/v1/history")["steps"][0]["id"])  # the newest step is this one
+        code, out = self.send("x.md", b"x", job="no-such-job")  # no such job
+        self.assertEqual((400, {"error": "bad_request", "what": "job"}), (code, out))  # as a JSON write says it ({"error": "job"} had no what)
+        code, out = self.send("x.md", b"x", job="../..")  # a name no job can have
+        self.assertEqual((400, {"error": "bad_request", "what": "job"}), (code, out))  # never "job id"
+
+    def test_a_kept_alive_connection_names_no_step_of_an_earlier_request(self):
+        # the request thread of a kept-alive connection serves the next request too: an upload that made no step of its own
+        # must not answer with the step the write before it made
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)  # one connection for both
+        c.request("POST", "/api/v1/reminders?state=0", body=json.dumps({"job": self.job, "at": "2026-12-31", "text": "follow up"}),
+                  headers={"Content-Type": "application/json"})
+        first = json.loads(c.getresponse().read())
+        self.assertTrue(first.get("step"), first)  # the write made a step
+        c.request("POST", f"/api/v1/jobs/materials?job={urllib.parse.quote(self.job)}", body=b"x",
+                  headers={"Content-Type": "application/octet-stream", "X-File-Name": "setup.exe"})  # refused: no step
+        r = c.getresponse()
+        second = json.loads(r.read())
+        self.assertEqual(400, r.status)
+        self.assertNotIn("step", second)
+        c.close()
 
 
 class Previews(Server):

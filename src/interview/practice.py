@@ -33,7 +33,7 @@ import threading  # one plan build at a time
 
 from interview import check, corpus, i18n  # scenes and grounding helpers; items; messages
 from interview import text as T  # words and synonyms
-from interview.job import read_text  # material files
+from interview.job import read_text, write_whole  # material files; a session written whole
 
 HERE = pathlib.Path(__file__).resolve().parent  # src/interview
 RATE_WPS = 2.3  # words per second of calm interview English (about 140 words a minute): turns a word target into seconds
@@ -388,9 +388,7 @@ class Store:  # one per server
         with self.lock:  # one writer at a time
             self.dir.mkdir(parents=True, exist_ok=True)  # created on first use
             p = self.path(data["id"])  # the session's file
-            tmp = p.with_suffix(".tmp")  # written beside it first
-            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")  # readable UTF-8
-            tmp.replace(p)  # an atomic swap
+            write_whole(p, json.dumps(data, ensure_ascii=False, indent=1) + "\n")  # readable UTF-8, swapped in whole under a name the panel's sweep knows
 
     def prune(self):  # after each new session
         """Remove the oldest session files beyond KEEP."""

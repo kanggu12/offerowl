@@ -16,7 +16,7 @@ function drawBar(el) {                                                          
         h("option", { value: GENERAL, selected: (!job() && !named()) || null, text: t("General edition") }),
         eds.map((e) => h("option", { value: e.id, selected: e.id === S.job || null, text: e.name }))),   // each named one, by its name
       jobs.length ? h("optgroup", { label: t("Applications") },                     // then each application
-        jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, "data-short": j.company && j.role ? j.company : null, text: [j.company, j.role].filter(Boolean).join(", ") || j.id }))) : null)) : null;   // closed, the bar shows the company: the role is in the list and in the page's own heading
+        jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, "data-short": j.company && j.role ? j.company : null, text: [companyOf(j), j.role].filter(Boolean).join(", ") }))) : null)) : null;   // closed, the bar shows the company: the role is in the list and in the page's own heading
   const trashLast = trashUndoNow();                                                  // a removal to the Trash after the last undo step: the key puts it back
   const undoText = trashLast ? trashLast.what : S.undo ? undoLabel(S.undo) : "";     // what undo takes back
   const views = h("nav", { class: "views", "aria-label": t("Navigation") }, VIEWS.map(([k, w]) => {  // the views, as keys of one choice
@@ -88,23 +88,29 @@ function viewCount(k) {                                                         
   if (k === "jobs" && due) return [due, t("{n} due", { n: due }), "pc"];
   return null;                                                                      // nothing to count
 }
-// The theme and the language are the person's settings, kept by the server (settings.theme, settings.lang) as every other
-// setting is: a pick in the menu, the setup guide or the inspector is sent there, and every browser and tab follows it.
-// This browser keeps a copy only to paint the next page in it before the state comes (theme.js, i18n.js). Until a choice is
-// made somewhere, the server holds none and each browser keeps its own
+// The theme, the language and the motion are the person's settings, kept by the server (settings.theme, settings.lang,
+// settings.motion) as every other setting is: a pick in the menu, the setup guide or the inspector is sent there, and every
+// browser and tab follows it. This browser keeps a copy only to paint the next page in it before the state comes (theme.js,
+// i18n.js). Until a choice is made somewhere, the server holds none and each browser keeps its own
 function keepTheme(c) {                                                             // the theme on this page, and its copy for the next first paint
   try { if (c === "auto") localStorage.removeItem("offerowl-theme"); else localStorage.setItem("offerowl-theme", c); } catch (_) { /* blocked: this page only */ }
   applyTheme(c);
 }
 function pickTheme(c) { keepTheme(c); act("/api/v1/settings", { theme: c }); redrawAll(); }   // the theme, as the menu, the setup guide and the inspector pick it
 function pickLanguage(k) { setLang(k); act("/api/v1/settings", { lang: k }); redrawAll(); }   // the language: the choice itself, so Auto stays Auto in the other browsers
+function keepMotion(m) {                                                            // the motion on this page, and its copy for the next first paint
+  try { localStorage.setItem("offerowl-motion", m); } catch (_) { /* blocked: this page only */ }
+  applyMotion(m);
+}
+function pickMotion(m) { keepMotion(m); act("/api/v1/settings", { motion: m }); redrawAll(); }   // the motion: the person's, as the theme (it was this browser's alone)
 let lookHeld = null;                                                                // the theme and language the server held at the last state drawn ("" where none)
 function followLook() {                                                             // a choice made in another browser or tab is taken here
-  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}`;            // as the server holds them now
+  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}|${s.motion || ""}`;   // as the server holds them now
   if (held === lookHeld) return;                                                    // nothing new there: an answer older than this page's own pick, still on its way, never undoes it
   lookHeld = held;
   if (["auto", "light", "dark"].includes(s.theme) && s.theme !== (document.documentElement.dataset.themeChoice || "auto")) keepTheme(s.theme);   // the panes redraw: their keys hold the look
   if (["auto", "ko", "en"].includes(s.lang) && !LANG_ASKED && s.lang !== langPicked()) setLang(s.lang);   // an address's ?lang= wins for its page (i18n.js)
+  if (["auto", "on", "off"].includes(s.motion) && s.motion !== (document.documentElement.dataset.motionChoice || "on")) keepMotion(s.motion);   // the motion, as the theme
 }
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files
   const s = S.settings || {}, found = (S.agent && S.agent.found) || [];             // the settings and the CLIs this PC has
@@ -112,7 +118,6 @@ function drawMenu() {                                                           
   const themeNow = document.documentElement.dataset.themeChoice || "auto";          // the theme's choice
   const langNow = langPicked();                                                     // the language's choice
   const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
-  const pickMotion = (m) => { try { localStorage.setItem("offerowl-motion", m); } catch (_) { /* blocked */ } applyMotion(m); redrawAll(); };
   return h("div", { class: "menu", id: "menu", role: "dialog", "aria-modal": "true", "aria-label": t("Settings") },
     h("div", { class: "menu-head" }, h("h2", { text: t("Settings") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.menu = false; render(); } }, icon("close"))),   // its name, and a key that closes it (Esc and a click outside close it too)
     h("button", { class: "item", type: "button", onclick: () => openSetup(0) }, icon("list"), t("Setup guide")),   // the four steps again (setup.js); a list of steps, not a tick a menu reads as "chosen"
@@ -161,7 +166,7 @@ async function restoreBackup(file) {                                            
     location.reload(); return;
   }
   toast(t({ not_a_backup: "This file is not an Offerowl backup.", busy: "Wait until the work in progress ends, then try again.", too_large: "This file is too large to be a backup.",
-    disk_full: "There is not enough free space on this PC's disk. Free some space and try again." }[j.error] || "The backup could not be restored."), null, "bad");  // why, in words
+    disk_full: "There is not enough free space on this PC's disk. Free some space and try again." }[j.what || j.error] || "The backup could not be restored."), null, "bad");  // why, in words (a refusal names it in what, a cap in error)
 }
 function openAgentMenu() { UI.agentPop = true; UI.menu = false; render(); window.scrollTo({ top: 0 }); focusSheet(".barpop .pop"); }  // the agent's panel opens from the bar, the keyboard in it
 function trashUndoNow() {                                                           // the last removal to the Trash (a photo has no undo step), while no undo step came after it
@@ -254,7 +259,7 @@ function paneKey(name) {                                                        
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel),
     UI.doc, UI.mode, sentAway(), S.agent && S.agent.state]);                       // the cover tab showed the resume's evidence until another change came
   const framed = kitFramed();                                                       // a kit's page is in its frame
-  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, UI.view === "documents" ? "" : UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.settings && S.settings.corners, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.editDays, UI.tlPage, UI.dtPage, todayMarks(), UI.nextEdit, UI.jobTab, UI.ivPart, UI.ivWide, UI.roundEdit, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen, UI.mapAll,
+  return JSON.stringify([...base, UI.view, UI.doc, UI.mode, !!UI.docOpts, UI.view === "documents" ? "" : UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.settings && S.settings.corners, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.editDays, UI.tlPage, UI.dtPage, todayMarks(), UI.nextEdit, UI.jobTab, UI.ivPart, UI.ivWide, UI.roundEdit, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen, UI.mapAll,
     UI.matOpen, UI.matSending, UI.libGroup, UI.libOwner, UI.libQuery, UI.libPage, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),
     (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.next]),                     // a card moved on the board, or its next step changed: drawn at once   // a job's materials: one added or taken off, one opened, an upload going
     // the form's questions: removed, a new limit, an answer edited or checked again. These writes keep no undo step, so the
@@ -322,7 +327,7 @@ function renderNow() {                                                          
   if (!S) return;                                                                   // nothing yet
   followLook();                                                                     // the theme and the language as the server holds them, before anything is drawn
   document.title = "Offerowl";                                                      // the tab's name
-  if (S.open === 2 && !UI.opened) { UI.opened = true; UI.view = "profile"; }       // the fact review screen (src/ui) opens on the profile
+  if (S.open === 2 && !UI.opened) { UI.opened = true; UI.view = "profile"; }       // the fact review screen (apps/panel/review.py) opens on the profile
   if (UI.view === "interview" || UI.view === "tracker") go(UI.view);                // a view remembered from before: now a part of the applications
   if (!VIEWS.some(([k]) => k === UI.view)) UI.view = "make";                       // a view this page no longer has
   setupFirst();                                                                     // the guide by itself while the first run is not done (setup.js): before the panes, so a view remembered from an earlier workspace is never drawn, or fetched for, under it
@@ -331,11 +336,13 @@ function renderNow() {                                                          
   $("canvas").setAttribute("aria-label", t(VIEWS.find(([k]) => k === UI.view)?.[1] || "Make"));  // the main area's name
   $("canvas").dataset.view = UI.view;                                               // the layout reads which view it is
   $("work").dataset.view = UI.view;                                                 // only a document has an inspector beside it
-  $("side").hidden = UI.view !== "documents";                                       // the inspector's column
+  const bare = UI.view === "documents" && !!UI.docsBare;                            // Documents with no document at all (docs.js): one column, no inspector
+  $("work").dataset.bare = bare ? "1" : "";                                         // its one column (skin.css)
+  $("side").hidden = UI.view !== "documents" || bare;                               // the inspector's column
   $("dochead").hidden = UI.view !== "documents";                                    // the documents' head, over both columns
-  if (UI.view === "documents") drawPane($("inspector"), "insp", drawInspector);     // drawn when it shows
+  if (UI.view === "documents" && !bare) drawPane($("inspector"), "insp", drawInspector);   // drawn when it shows
   if (UI.view === "documents") markSelected();                                      // the selected sentence marked where it stands: the canvas is not drawn again for a click
-  $("scrim").classList.toggle("open", UI.drawer && UI.view === "documents");        // the shade behind an open drawer
+  $("scrim").classList.toggle("open", UI.drawer && UI.view === "documents" && !bare);   // the shade behind an open drawer
   $("skip").textContent = t("Skip to the document");                                // the first key on the page
   drawPane($("setup"), "setup", drawSetup);                                         // the setup guide over the page, when open (setup.js)
   keepAddress();                                                                    // /?job=…&show=scripts only while it is what the page shows
@@ -361,6 +368,7 @@ document.addEventListener("keydown", (e) => {                                   
       const k = document.querySelector('[data-key="jobs-add"]'); if (k) k.focus({ preventScroll: true }); return; }
     if (UI.editing) { UI.editing = false; render(); const s = UI.sel && document.querySelector(`[data-sid="${CSS.escape(UI.sel)}"]`); if (s) s.focus({ preventScroll: true }); return; }   // the sentence
     if (UI.drawer) { UI.drawer = false; render(); const k = document.querySelector(".insp-toggle"); if (k) k.focus({ preventScroll: true }); return; }   // the drawer's key
+    if (UI.docOpts && document.getElementById("docopts")) { UI.docOpts = false; render(); const k = document.querySelector("[data-key=doc-options]"); if (k) k.focus({ preventScroll: true }); return; }   // a phone's Options panel, into its key
     if (UI.view === "profile" && !field && UI.editDetails) { closeDetails(); return; }   // the details' fields, Esc pressed on the page rather than in them: closed as from inside, the words kept
     if (UI.view === "profile" && !field && UI.factAdd) { closeFactForm(); return; }   // the add form the same way: its words wait in its boxes (a fact's edit closes from inside only: there Esc is Cancel)
     if (UI.sel) { UI.sel = null; render(); return; }                                // the selection
@@ -378,25 +386,34 @@ $("scrim").addEventListener("click", () => { UI.drawer = false; if (UI.askOpen) 
 $("filepick").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) makeFrom({ files: f }); });  // picked files start a run
 $("scenepick").addEventListener("change", async (e) => {                         // interview scenes written before, into the job in view
   const files = [...e.target.files]; e.target.value = ""; const jid = UI.scenesFor; if (!files.length || !jid) return;
-  let scenes = 0, refused = 0, twice = 0, kind = 0, step = null; const renamed = [];   // what came in, what held no scenes, what was in the kit already, what was no .md or .txt
+  let scenes = 0, step = null; const renamed = [];                                  // what came in, the step its Undo takes back, the numbers that changed
+  const why = { already_there: 0, scenes_kind: 0, empty: 0, too_large: 0, scenes_many: 0, scene_long: 0, not_scenes: 0, other: 0 };   // the files refused, by the server's reason
   const ran = await kitWork(jid, "scenes", async () => {                            // the key busy from the pick until the last answer: a second pick waits
     for (const f of files) {                                                        // one request each, every later one joining the first's step: one Undo takes the pick back
       try {
         const r = await postFile(`/api/v1/interview/scenes?job=${enc(jid)}` + (step ? `&join=${enc(step)}` : ""), f);
         const j = await r.json().catch(() => ({}));                                 // its answer
         if (r.ok) { scenes += j.scenes || 0; step = j.step || step; renamed.push(...(j.renamed || [])); }   // counted; the step the toast's Undo takes back, and a number the kit had already
-        else if (j.error === "already_there") twice++; else if (j.error === "scenes_kind") kind++; else refused++;   // the reason, as the server gives it
-      } catch (_) { refused++; }
+        else { const code = j.what || j.error; why[code in why ? code : "other"]++; }   // the reason, as the server gives it (an upload names it in what): an empty or too large file was said as one with no scenes
+      } catch (_) { why.other++; }
     }
     return true;                                                                    // the pick was sent
   });
   if (!ran) return;                                                                 // another kit action of this application ran: nothing was sent
-  const said = [scenes || !(refused || twice || kind) ? tn(scenes, "{n} scene added.", "{n} scenes added.") : "",
-    renamed.length ? t("Numbers changed so that none is used twice: {list}.", { list: renamed.map(([a, b]) => `${a} → ${b}`).join(", ") }) : "",   // each number that changed, and what it is now
-    twice ? tn(twice, "{n} file was in the kit already.", "{n} files were in the kit already.") : "",
-    kind ? tn(kind, "{n} file is not .md or .txt.", "{n} files are not .md or .txt.") : "",
-    refused ? tn(refused, "{n} file held no scenes.", "{n} files held no scenes.") : ""].filter(Boolean).join(" ");   // each reason on its own
-  toast(said, step ? { words: t("Undo"), run: () => undoOnly(step) } : null, refused || twice || kind ? "warn" : "done");   // every file of the pick in one step: its Undo on the note
+  const refused = Object.values(why).reduce((a, n) => a + n, 0);                   // the files that did not come in
+  const RENAMES_SHOWN = 3;                                                          // the numbers named in the note: 2,000 of them filled the screen
+  const list = renamed.slice(0, RENAMES_SHOWN).map(([a, b]) => `${a} → ${b}`).join(", ") + (renamed.length > RENAMES_SHOWN ? " " + t("and {n} more", { n: renamed.length - RENAMES_SHOWN }) : "");
+  const said = [scenes || !refused ? tn(scenes, "{n} scene added.", "{n} scenes added.") : "",
+    renamed.length ? t("Numbers changed so that none is used twice: {list}.", { list }) : "",   // the first numbers that changed, and how many more
+    why.already_there ? tn(why.already_there, "{n} file was in the kit already.", "{n} files were in the kit already.") : "",
+    why.scenes_kind ? tn(why.scenes_kind, "{n} file is not .md or .txt.", "{n} files are not .md or .txt.") : "",
+    why.empty ? tn(why.empty, "{n} file was empty.", "{n} files were empty.") : "",
+    why.too_large ? tn(why.too_large, "{n} file is larger than 60 MB.", "{n} files are larger than 60 MB.") : "",
+    why.scenes_many ? tn(why.scenes_many, "{n} file holds more than 1,000 scenes.", "{n} files hold more than 1,000 scenes.") : "",
+    why.scene_long ? tn(why.scene_long, "{n} file has a scene longer than 50,000 characters.", "{n} files have a scene longer than 50,000 characters.") : "",
+    why.not_scenes ? tn(why.not_scenes, "{n} file held no scenes.", "{n} files held no scenes.") : "",
+    why.other ? tn(why.other, "{n} file could not be added.", "{n} files could not be added.") : ""].filter(Boolean).join(" ");   // each reason on its own
+  toast(said, step ? { words: t("Undo"), run: () => undoOnly(step) } : null, refused ? "warn" : "done");   // every file of the pick in one step: its Undo on the note
   if (typeof boardReload === "function") boardReload(jid);                          // the board reads them again
   refresh();
 });
@@ -499,4 +516,7 @@ function redrawAll() {                                                          
   for (const id of ["top", "canvas", "inspector"]) if (!(id === "canvas" && kitFramed())) $(id)._key = null;   // but a canvas that holds a kit's frame: the frame's page lays itself out, and a new look still redraws it by its key
   render();
 }
+setTimeout(() => {                                                                  // a first state that takes over a second (a large workspace on a slow disk) is said, never a bare desk
+  if (!S && !$("canvas").firstChild) fill($("canvas"), h("div", { class: "empty glass", role: "status" }, h("p", { text: t("Opening your workspace…") })));   // the first draw replaces it
+}, 1000);
 refresh();                                                                          // the first state, then polling

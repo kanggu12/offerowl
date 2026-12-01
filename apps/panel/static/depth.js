@@ -40,7 +40,7 @@ function depthBusy() {                                                          
 }
 function depthKey() {                                                               // Documents' key: words that say what it does
   const ed = edition();
-  if (!ed || UI.doc === "cover") return null;                                       // a review reads the resume's items and the deck's pages
+  if (!ed) return null;                                                             // a review reads the resume's items and the deck's pages: the edition's key, on every tab of the head
   const on = agentOn();                                                             // whether anything goes to the agent
   return h("button", { class: "btn" + (on ? " agent" : ""), type: "button", "data-key": "depth-open", "aria-haspopup": "dialog", "aria-expanded": UI.depthOpen ? "true" : "false",
     title: on ? t("Reviewing sends each project's words and evidence to the agent.") : t("With no agent on, only the checks that need none run."),

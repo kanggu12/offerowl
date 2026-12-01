@@ -126,6 +126,14 @@ class Router:
     def handle(self, method: str, path: str, query: dict | None = None, body: dict | None = None) -> tuple[int, object, str]:
         """One request. `query` maps names to values (the first of each), `body` is a write's JSON object."""
         query = query or {}  # no query
+        self.api.request_began()  # the fits made in the background wait while a request is answered
+        try:
+            return self._handle(method, path, query, body)
+        finally:
+            self.api.request_ended()
+
+    def _handle(self, method: str, path: str, query: dict, body: dict | None) -> tuple[int, object, str]:
+        """handle(), counted."""
         try:
             if method == "GET":  # reads
                 return self.get(path, query)  # status, answer, type
@@ -185,3 +193,23 @@ class Router:
     def upload(path: str):
         """The upload route of a path (core/routing.Upload), or None: web.py reads such a body itself, under the route's cap."""
         return UPLOADS.get(path)
+
+    def upload_answer(self, route, query: dict, name, data) -> tuple[int, dict]:
+        """An upload's answer, framed as a JSON write's: {"ok": true, ...} with the undo step it made named in "step" (a
+        material, a form's questions, a source, an own or a sent file each made one the page could not take back alone), or
+        400 {"error": "bad_request", "what": <check>}, the shape of every other refusal ({"error": "job"} had no what). A
+        refusal of the system (PermissionError) and a bug go on to web.py, as they do for every write."""
+        self.api.request_began()  # the fits made in the background wait for it too
+        try:
+            self.api.ws.forget_mine()  # a kept-alive connection's thread served an earlier write: its step is not this one's
+            try:
+                got = route.handler(self.api, query, name, data)  # the service keeps it
+            except ValueError as exc:  # a kind it does not take, a file that is not what its name says, no such job
+                return 400, {"error": "bad_request", "what": str(exc)}
+            answer = {"ok": True, **(got or {})}  # what was kept: the page draws it
+            if self.api.ws.mine() and "step" not in answer:  # the undo step this upload made: {"only": step} takes back that one alone
+                answer["step"] = self.api.ws.mine()
+            self.api.state_dirty()  # a write: the next state is made anew
+            return 200, answer
+        finally:
+            self.api.request_ended()

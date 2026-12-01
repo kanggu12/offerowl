@@ -197,15 +197,59 @@ function autoPanels(list) {
 
 const LEFT = [];                                    // figures that found no place on their slide (written to <out>_deck.left.json, printed)
 
-// The canvas height a side figure may take on a project page with cards: the body under the lede (528 px under a one-line lede,
-// measured on rendered slides; less for every further lede line) minus the cards, the gaps, the frame's padding and caption
-function sideRoom(cards, ledeText, lang) {
+// The body's height on a project page: 528 px under a one-line lede (measured on rendered slides), less for every further lede line
+function bodyHeight(ledeText, lang) {
   const { tw } = require("./portfolio/draw");        // the deck's measured text width
   // Lede lines at the slide width (1195 px) in the edition's lede size
   const ledeLines = ledeText ? Math.ceil(tw(String(ledeText).replace(/==|\*\*/g, ""), lang === "en" ? 13 : 14, false) / 1195) : 0;
-  const bodyH = 528 - Math.max(0, ledeLines - 1) * (lang === "en" ? 19.5 : 21.7) + (ledeText ? 0 : 31);   // a one-line lede leaves 528 px; each extra line takes a line, no lede gives 31 back
+  return 528 - Math.max(0, ledeLines - 1) * (lang === "en" ? 19.5 : 21.7) + (ledeText ? 0 : 31);   // a one-line lede leaves 528 px; each extra line takes a line, no lede gives 31 back
+}
+
+// The canvas height a side figure may take on a project page with cards: the body under the lede minus the cards, the gaps, the
+// frame's padding and caption
+function sideRoom(cards, ledeText, lang) {
+  const bodyH = bodyHeight(ledeText, lang);          // the body under this page's lede
   const cardsH = cards.reduce((a, c) => a + cardH(c, lang), 0) + 10 * (cards.length - 1);   // the cards and the 10 px gaps between them
   return (bodyH - cardsH - 10 - 12 - 22 - 14) / 0.985;   // the CSS height left after gaps, padding and caption, divided into canvas units
+}
+
+// The canvas of a figure that takes the body's whole width: the frame's inner width (the body's 1200 px less its 6 px padding a side)
+// and the height the body leaves under the lede less the caption (23 px) and the padding, both at the main figure's scale (its 760 px
+// drawn into the 662 px inside its frame), so its words stand at the size of every other slide's figure
+function fullCanvas(ledeText, lang) {
+  const k = 662 / MAIN[0];                           // the main figure's scale on the page
+  return [Math.round(1188 / k), Math.round((bodyHeight(ledeText, lang) - 23 - 12) / k)];   // as wide as the body, as tall as it leaves
+}
+
+// The layout of a composite that takes a frame as wide as the body: its panels stacked or side by side, whichever their figures'
+// own heights fill best. Each figure is measured at its panel's width, plus the panel's title row and margins (38 px); of the
+// layouts that draw without cutting anything, the one whose rows need the height nearest the frame's wins. Side by side, a tree and
+// a timeline stood in panels nearly twice as tall as they are (they need 326 of 566 px), stacked they need 584 and draw whole
+function wideLayout(one, W, H) {
+  const n = one.panels.length, gap = 10, names = { 2: ["2v", "2"], 3: ["3v", "3"] }[n];   // the two layouts of two or three panels; four keep their grid
+  if (!names) return null;                           // no choice to make
+  const need = (f, w) => naturalH(toLib(f || {}), w) + 38;   // a panel's height at a width
+  const want = { [names[0]]: one.panels.reduce((a, p) => a + need(p.figure, W - 24), 0) + gap * (n - 1),   // one panel a row
+                 [names[1]]: Math.max(...one.panels.map(p => need(p.figure, (W - gap * (n - 1)) / n - 24))) };   // all in one row
+  const whole = names.filter(lay => { const t = []; CH.render({ ...one, layout: lay }, W, H, t, { lang: FIG_LANG }); return !t.length; });   // drawn once each: nothing cut
+  return (whole.length ? whole : names).sort((a, b) => Math.abs(want[a] / H - 1) - Math.abs(want[b] / H - 1))[0];   // the nearest fill
+}
+
+// What a card or a figure says, compared without markup, spacing or case
+const said = s => String(s ?? "").replace(/\*\*|==/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+// Every word a figure prints: each string of its data (titles, labels, notes, a composite's panels and its caption), as said() reads them
+const figureWords = (o, acc = new Set()) => {
+  if (typeof o === "string") acc.add(said(o));     // a label, a title, a note
+  else if (o && typeof o === "object") Object.values(o).forEach(v => figureWords(v, acc));   // lists and objects, all the way down
+  return acc;                                        // the set, shared across the figures of a page
+};
+// A figure's titles on the slide: a composite's panel titles, else the bold head of its caption (what a panel made from it is titled)
+const titlesOf = f => (f.type === "panels" ? (f.panels || []).map(pn => pn && pn.title) : [boldOf(f.caption)]).map(said).filter(Boolean);
+// The cards that say something of their own. A card whose head is one of the page's figure titles and whose text, if any, is words the
+// figure prints itself only repeats that panel: two such cards beside their panels said each title twice, in a column 59% empty
+function ownCards(cards, figs) {
+  const titles = new Set(figs.flatMap(titlesOf)), words = figs.reduce((acc, f) => figureWords(f, acc), new Set());   // the page's figure titles, and every word its figures print
+  return cards.filter(c => !(titles.has(said(c.t)) && [].concat(c.b ?? []).map(said).filter(Boolean).every(x => words.has(x))));   // all but a title over the figure's own words
 }
 
 // Estimated heights in the right column (CSS px), from the theme's card sizes: a card is its top rule and padding, the head lines and
@@ -441,11 +485,12 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     const tlg = figFile("timeline_deck");            // the flat deck timeline drawn by overview_figures.py
     deck.add({ part: W.overview, rail: rail(3) },    // the career slide, page 3
       eyebrow(h.sec(L.ov, "OVERVIEW"), "OVERVIEW"), S.glance ? lede(S.glance) : "",   // title, eyebrow and the glance lede
-      // The flat timeline image, else the drawn one
-      tlg ? `<figure class="fig natural" style="flex:none"><div class="frame bare"><img src="file://${esc(tlg)}" alt="" style="width:100%"></div></figure>` : (tlSvg ? h.fig(tlSvg, { bare: true, natural: true, style: "flex:none" }) : ""),
-      h.grid("split-55", "",                         // layers on the left, highlight cards on the right
-        // The layer figure with its caption, else an empty cell
-        lsvg ? h.fig(lsvg, { bare: true, cap: lang === "en" ? "**Layers** with the projects behind each" : "**계층** 계층마다 그 일을 한 자리" }) : "<div></div>",
+      // The flat timeline image, else the drawn one. The image is drawn 1184 wide with its axis ending 8 short of its right edge
+      // (overview_figures.py timeline), so it reaches that much past the body: the axis then ends on the cards' right edge (9px short before)
+      tlg ? `<figure class="fig natural" style="flex:none; margin-right:calc(-100% * 8 / 1176)"><div class="frame bare"><img src="file://${esc(tlg)}" alt="" style="width:100%"></div></figure>` : (tlSvg ? h.fig(tlSvg, { bare: true, natural: true, style: "flex:none" }) : ""),
+      h.grid("split-55 glance", "",                  // layers on the left, highlight cards on the right, one top, each at its content's height (theme.css .glance)
+        // The layer figure at its own height with its caption under it, else an empty cell
+        lsvg ? h.fig(lsvg, { bare: true, natural: true, cap: lang === "en" ? "**Layers** with the projects behind each" : "**계층** 기술과 그 기술을 쓴 프로젝트" }) : "<div></div>",
         `<div class="stack">${(S.highlights || []).slice(0, 2).map(c => h.hcard(c)).join("")}</div>`));   // two highlight cards at most
 
     // The body of one project page: figures and cards. With cards, the main figure takes the left column (760 x 570) and the right
@@ -455,9 +500,16 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
       const figs = [].concat(pg.figure ? [pg.figure] : [], pg.figures || []).filter(f => f && FIG[f.type]);   // known figure types only
       figs.forEach((f, i) => checkFigure(f, `${where} ${i + 1}`));   // bad data stops the build with the project named
       // Cards as { t, b, no } from lists or objects
-      const cards = (pg.cards || []).map(c => (Array.isArray(c) ? { t: c[0], b: c[1], no: c[2] } : { t: c.head || c.title, b: c.text || c.body, no: c.mark }));
+      const given = (pg.cards || []).map(c => (Array.isArray(c) ? { t: c[0], b: c[1], no: c[2] } : { t: c.head || c.title, b: c.text || c.body, no: c.mark }));
+      const cards = ownCards(given, figs);           // a card that only repeats a panel's title is not printed
       const cardHtml = cards.map(c => h.card(c.t, c.b, c.no ? { no: c.no } : {}));   // a card with its number badge when it has one
       const ledeText = pg.lede || (pg === p ? p.lede || p.summary : "") || "";   // the page's lede, else the project's
+      if (figs.length && given.length && !cards.length) {   // every card was a repeat: the figures take the body's width
+        const size = fullCanvas(ledeText, lang);     // the wide frame's canvas
+        const one = figs.length > 1 ? autoPanels(figs) : figs[0];   // several figures as panels of one
+        const lay = one.type === "panels" && figs.length > 1 ? wideLayout(one, size[0], size[1]) : null;   // stacked or side by side, as they fill it best
+        return h.grid("", "", figureHtml(lay ? { ...one, layout: lay } : one, where, {}, size));   // the one figure across the body
+      }
       if (figs.length && cards.length) {             // figures and cards: the split layout
         const room = sideRoom(cards, ledeText, lang);   // canvas height the side figure may take under the cards' share of the column
         let main = figs[0], side = null;             // the first figure is the main one
@@ -495,7 +547,10 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
           }
         }
         const sideHtml = side ? figureHtml(side, where, { natural: true }, [SIDE_W, Math.max(110, Math.min(300, room))]) : "";   // the side figure at the room the cards leave, between 110 and 300 px
-        return h.grid("split-64", "", figureHtml(main, where, {}, MAIN), `<div class="stack">${sideHtml}${cardHtml.join("")}</div>`);   // main figure left, side figure and cards right
+        // The side figure and the cards one even gap apart from the column's top: the spacers take the spare height up to the split's own
+        // column gap, and the rest goes under the last card (theme.css .stack.even)
+        const blocks = [sideHtml, ...cardHtml].filter(Boolean);   // what stands in the right column, top to bottom
+        return h.grid("split-64", "", figureHtml(main, where, {}, MAIN), `<div class="stack even">${blocks.join('<i class="gap"></i>')}<i class="rest"></i></div>`);   // main figure left, side figure and cards right
       }
       if (figs.length) {                             // a figure without cards: what I did beside it, extra figures as panels
         const main = figs.length > 1 ? autoPanels(figs) : figs[0];   // several figures as panels of one
@@ -563,7 +618,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   return n;                                          // the slide count
 }
 
-module.exports = { build, timeline, flow, compare, layers, FIG, rooms };   // the deck, its simple templates and the room estimate
+module.exports = { build, timeline, flow, compare, layers, FIG, rooms, ownCards, wideLayout, fullCanvas };   // the deck, its simple templates, the room estimate and the rules of a project page
 // The side room of every deck project page (a project id to one height per page), for src/figure_draft.py: its review draws a side
 // figure at the room the cards leave, so a figure it accepts fits where the deck puts it
 function rooms(profilePath, lang) {
@@ -576,7 +631,8 @@ function rooms(profilePath, lang) {
     out[p.id] = pages.map(pg => {                    // one room per page
       // Cards as { t, b, no }, as pageBody reads them, each with a number badge: applying figures numbers the cards their parts show,
       // and a badge narrows the head, so the room is measured as it will be (a card left without a number only leaves more room)
-      const cards = (pg.cards || []).map(c => (Array.isArray(c) ? { t: c[0], b: c[1], no: c[2] || 1 } : { t: c.head || c.title, b: c.text || c.body, no: c.mark || 1 }));
+      const all = (pg.cards || []).map(c => (Array.isArray(c) ? { t: c[0], b: c[1], no: c[2] || 1 } : { t: c.head || c.title, b: c.text || c.body, no: c.mark || 1 }));
+      const cards = ownCards(all, [].concat(pg.figure ? [pg.figure] : [], pg.figures || []).filter(f => f && FIG[f.type]));   // the cards the slide prints, as pageBody keeps them
       return cards.length ? Math.round(sideRoom(cards, pg.lede || (pg === p ? p.lede || p.summary : "") || "", lang)) : null;   // the room the cards leave; null without cards (no side column then)
     });
   }

@@ -24,6 +24,21 @@ OWN_FORM_KEYS = ("competencyFigure", "footerLabel", "skillsFocus", "skillsStrong
 EDITION_SWITCHES = ("about", "tenure")
 
 
+OWN_FILE = re.compile(r"(resume|cover|deck)_(ko|en)(?:~(\d{1,6}))?(\.pdf|\.docx)")  # <kind>_<lang>.<ext>, then the ones that replaced it ~2, ~3
+
+
+def own_versions(folder: Path, kind: str, lang: str) -> list:
+    """The documents brought in for an edition in one kind and language, the one in force last: <kind>_<lang>.<ext> first,
+    then each that replaced it (<kind>_<lang>~2.<ext>, ~3 ...). An upload never writes over an earlier one, so its undo step
+    takes the newest away and the one before stands again (editions.keep_own_file)."""
+    found = []  # (number, file)
+    for f in folder.glob(f"{kind}_{lang}*") if folder.is_dir() else []:  # a write in progress (.tmp) never matches the pattern
+        m = OWN_FILE.fullmatch(f.name)
+        if m and m.group(1) == kind and m.group(2) == lang and f.is_file():
+            found.append((int(m.group(3) or 1), f))
+    return [f for _, f in sorted(found)]
+
+
 class OwnEdition:
     """An application's own edition: a resume or deck the person brought in for one job, kept beside it, typeset from its own
     profile or handed back as it came, and the cover letter's pages as they were sent."""
@@ -60,8 +75,7 @@ class OwnEdition:
         if not job_id or job_id == "-general":  # the general edition keeps its files in the profile
             return []
         d = self.ws.job_dir(job_id) / "own" / "files"  # where they are kept
-        names = {f.stem for f in d.glob("*_*.*") if f.is_file() and f.suffix in (".pdf", ".docx")} if d.is_dir() else set()  # one per kind and language
-        return sorted(n for n in names if re.fullmatch(r"(resume|cover|deck)_(ko|en)", n))  # only the names own_file gives
+        return [f"{k}_{lang}" for k in ("cover", "deck", "resume") for lang in ("en", "ko") if own_versions(d, k, lang)]  # one per kind and language, in name order
 
     def own_info(self, job_id: str | None) -> dict | None:
         """What the panel says of a job's own things before its edition is replaced or started from: the day its own edition's
@@ -109,8 +123,8 @@ class OwnEdition:
         """The document the person made for this edition (editions.keep_own_file): resume, cover or deck, in this language, or None."""
         if not job_id:  # the general edition keeps its files in the profile (deck.pdf)
             return None
-        d = self.ws.job_dir(job_id) / "own" / "files"  # where they are kept
-        return next((f for f in sorted(d.glob(f"{kind}_{lang}.*")) if f.suffix in (".pdf", ".docx")), None) if d.is_dir() else None
+        found = own_versions(self.ws.job_dir(job_id) / "own" / "files", kind, lang)  # every one brought in, the one in force last
+        return found[-1] if found else None
 
     def _own_pdf(self, job_id: str | None, kind: str, lang: str, out_dir: Path) -> Path | None:
         """The PDF of the person's own document for this edition: copied, or made from the Word file by LibreOffice (the
@@ -147,7 +161,7 @@ class OwnEdition:
         if not job_id or job_id == "-general":  # the general edition is the profile itself
             return ""
         d = self.ws.job_dir(job_id) / "own"  # the job's own things
-        files = sorted(f for f in (d / "files").glob("*") if f.is_file()) if (d / "files").is_dir() else []  # its own documents
+        files = [own_versions(d / "files", *name.split("_"))[-1] for name in self.own_files(job_id)]  # its own documents in force (the ones they replaced wait for an undo)
         prof = d / "profile" / "profile.json"  # its own edition's words
         if not files and not prof.is_file():  # neither
             return ""

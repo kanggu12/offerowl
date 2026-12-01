@@ -9,7 +9,7 @@ const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|web
 const SKIP_DIRS = new Set(["node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches",  // folders that hold no career
   "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)", "windows", "$recycle.bin", "system volume information"]);  // and a system's own, as the server skips them
 const MAX_FILES = 80;                                                               // files one run reads, as the server caps it
-const MAX_BYTES = 60 * 1024 * 1024;                                                 // one file's bytes, as an upload is capped
+const MAX_BYTES = 60e6;                                                             // one file's bytes, as an upload is capped (web.py MAX_UPLOAD, core.js postFile)
 const PATHLIKE = /^\s*("?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/)[^\n]*\1\s*$/;              // a line that is a path: C:\..., \\wsl..., /..., ~/...
 
 function wanted(f) {                                                                // a file worth sending: a kind the readers know, not hidden, not in a code folder
@@ -338,7 +338,7 @@ function activeStrip() {                                                        
   return h("section", { class: "active", "aria-label": t("Applications in progress") },
     h("div", { class: "active-h" }, h("h2", {}, t("Applications in progress"), h("span", { class: "chip count", text: String(list.length) })), h("button", { class: "btn ghost sm", type: "button", onclick: () => { UI.jobsMode = "board"; go("jobs"); } }, icon("columns"), t("See the board"))),
     h("div", { class: "active-row" + (list.length > 1 ? " many" : "") }, list.map((j) => h("article", { class: "card active-card", "data-stage": j.stage },   // square notes, as many as fit a row (skin.css); on a phone one row that slides
-      h("div", { class: "ac-name" }, mono(noteName(j), "", j.stage), h("div", {}, h("b", { class: "ac-co", text: noteName(j) }), j.company ? h("span", { class: "ac-role", text: j.role || "" }) : null)),   // no company: the role is the name, said once
+      h("div", { class: "ac-name" }, mono(j.company || "", "", j.stage), h("div", {}, h("b", { class: "ac-co" + (noCompany(j) ? " missing" : ""), text: companyOf(j) }), j.role ? h("span", { class: "ac-role", text: j.role }) : null)),   // no company: said so, the role under it as on every note
       j.next ? h("p", { class: "ac-next" + (nextPast(j.next) ? " past" : ""), title: unlinked(j.next) },   // its next step, its links live; the whole of it on hover (two lines show)
         nextPast(j.next) ? h("span", { class: "past-tag", text: t("Past") }) : null, linked(j.next)) : null,   // a day it names is behind us: said, so a stale step gets rewritten
       stageTrack(j),                                                                   // where it stands, across the card's foot: every card's at one height
@@ -347,7 +347,6 @@ function activeStrip() {                                                        
         h("button", { class: "btn sm", type: "button", onclick: () => goJob(j, "interview") }, icon("chat"), t("Interview")),
         fitRated(j) ? h("span", { class: "ac-fit", title: t("Fit {n}", { n: j.fit.score }) }, h("b", { text: String(j.fit.score) }), h("small", { text: t("Fit") })) : null)))));   // its fit, across from its keys (a real 0 too)
 }
-const noteName = (j) => j.company || j.role || t("Untitled posting");              // a note's name: its company, else its role; never the id made from the posting's first words
 const TRACK = ["preparing", "submitted", "interview", "result"];                    // an application's way, in order
 function stageTrack(j) {                                                            // the stage as four steps across a card: the ones passed, the one it is at, the rest
   const at = Math.max(0, TRACK.indexOf(j.stage));                                   // where it is
@@ -357,7 +356,7 @@ function stageTrack(j) {                                                        
     h("span", { class: "ac-stage", "aria-hidden": "true" }, t(STAGE[j.stage] || "Preparing"), day ? h("small", { text: day }) : null));
 }
 function editionsMade() {                                                           // every edition with PDFs: the jobs, the named editions and the general one
-  const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [j.company, j.role].filter(Boolean).join(", ") || noteName(j), builds: j.builds })),   // a job with no name: as its note says it, never its id
+  const all = [...(S.jobs || []).map((j) => ({ id: j.id, name: [companyOf(j), j.role].filter(Boolean).join(", "), builds: j.builds })),   // a job with no company: said so, never its id
     ...(S.editions || []).map((e) => ({ id: e.id, name: e.name, builds: e.builds })),
     ...(S.general ? [{ id: GENERAL, name: t("General edition"), builds: S.general.builds }] : [])];
   return all.flatMap((e) => Object.entries(e.builds || {}).map(([lang, b]) => ({ ...e, lang, at: b.at || "",   // one row per language made
@@ -391,6 +390,7 @@ function chainCard() {                                                          
   const docs = per.r + per.d + per.c;                                               // the PDFs made so far
   if (!mats.length && !kept && !c.sentences && !docs) return null;                  // four zeros wait until one is not: the drop zone, the first step, comes first
   const open = () => { const want = jid || GENERAL; if (S.job !== want) { S.job = want; act("/api/v1/jobs/select", { job: want }); } go("documents"); };   // that edition, on its canvas
+  const none = () => h("div", { class: "viz segbar compact", "aria-hidden": "true" }, h("div", { class: "vb-track" }, h("span", { class: "vb-empty" })));   // a count of none: its bar, empty, where the tile said where things would show
   const step = (kind, ic, n, label, body, where, bad, of) => h("button", { class: "pipe-step" + (n > 0 ? " has" : "") + (bad ? " bad" : ""), "data-kind": kind, type: "button",
     onclick: () => (typeof where === "function" ? where() : go(where)) },
     h("span", { class: "ps-head" }, h("span", { class: "ps-icon", "aria-hidden": "true" }, icon(ic)),
@@ -404,21 +404,21 @@ function chainCard() {                                                          
     step("sources", "folder", mats.length, tn(mats.length, "Source", "Sources"),   // each file as long as the facts it gave
       mats.length ? segBar([...mats.slice(0, 4).map((x, i) => ({ n: x.facts || 0, words: sameName(mats, i), color: `color-mix(in srgb, var(--blue-bar) ${[100, 70, 48, 32][i]}%, var(--surface))` })),
         ...(mats.length > 4 ? [{ n: mats.slice(4).reduce((s, x) => s + (x.facts || 0), 0), words: t("and {n} more", { n: mats.length - 4 }), color: "var(--ink-3)" }] : [])],
-        { label: t("Facts by source"), id: "chain-files", compact: true, unit: (n) => tn(n, "{n} fact", "{n} facts") }) : h("p", { class: "ps-none", text: t("Drop your files below.") }), "profile"),   // a file's number is its facts: said
+        { label: t("Facts by source"), id: "chain-files", compact: true, unit: (n) => tn(n, "{n} fact", "{n} facts") }) : none(), "profile"),   // a file's number is its facts: said
     step("facts", "check", kept, tn(kept, "Fact", "Facts"),
       // the kinds in the step's own hue, lighter down the list, as its neighbours draw their files and documents: the six
       // colours of the kinds are a legend where a list of facts wears them (Profile), and here they named nothing
       top.length || rest ? segBar([...top.slice(0, 5).map(([k, v], i) => ({ n: v, words: t(KIND[k] || "Other"), color: `color-mix(in srgb, var(--amber-bar) ${[100, 78, 60, 45, 32][i]}%, var(--surface))` })),
         ...(rest ? [{ n: rest, words: t("The rest"), color: "var(--ink-3)" }] : [])], { label: t("Facts by kind"), id: "chain-kinds", compact: true })
-        : h("p", { class: "ps-none", text: t("Kept facts show here by kind.") }), "profile"),
+        : none(), "profile"),
     step("sentences", "edit", c.sentences || 0, tn(c.sentences || 0, "Sentence", "Sentences"),
       // while a run writes, a sentence without evidence yet is one still being checked: grey, not the red of a stopped one
       c.sentences ? segBar([{ n: c.sentences - (c.unsupported || 0), words: t("With evidence"), color: "var(--violet-bar)" }, { n: c.unsupported || 0, words: t("Without evidence"), color: writing ? "var(--ink-3)" : "var(--red-bar)" }],
-        { label: t("Sentences"), id: "chain-ev", compact: true }) : h("p", { class: "ps-none", text: t("Each sentence cites its facts.") }), open, c.unsupported > 0 && !writing, bandName),
+        { label: t("Sentences"), id: "chain-ev", compact: true }) : none(), open, c.unsupported > 0 && !writing, bandName),
     step("documents", "file", docs, tn(docs, "Document", "Documents"),
       docs ? h("div", { class: "ps-docs" }, segBar([["r", t("Resume"), 100], ["d", t("Portfolio deck"), 66], ["c", t("Cover letter"), 40]].map(([k, w, pc]) =>   // the documents by kind
         ({ n: per[k], words: w, color: `color-mix(in srgb, var(--aqua-bar) ${pc}%, var(--surface))` })), { label: t("Documents"), id: "chain-docs", compact: true }),
-        h("span", { class: "ps-langs", text: tn(langs.ko + langs.en, "{n} edition: Korean {k}, English {e}", "{n} editions: Korean {k}, English {e}", { k: langs.ko, e: langs.en }) })) : h("p", { class: "ps-none", text: t("The PDFs show here.") }), "documents"));
+        h("span", { class: "ps-langs", text: tn(langs.ko + langs.en, "{n} edition: Korean {k}, English {e}", "{n} editions: Korean {k}, English {e}", { k: langs.ko, e: langs.en }) })) : none(), "documents"));
 }
 function sameName(mats, i) {                                                        // a file's name, told apart from another file of the same name by its number
   const name = mats[i].name, same = mats.filter((x) => x.name === name);
@@ -454,9 +454,9 @@ function inCard(running, lead = true) {                                         
   const sendPaths = async () => {                                                   // the paths in the box, one a line
     const lines = String(UI.typed["mk-paths"] || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
     if (!lines.length) return;                                                      // nothing typed
-    // what a run would find there, asked first (GET /api/v1/paths): a path with nothing readable is said under its box
-    // in words, and files only the agent reads with its key, never as a request refused (the 400 was a console error)
-    let found; try { found = await api("/api/v1/paths?paths=" + enc(lines.join("\n"))); } catch (e) { actFailed("/api/v1/paths", e); return; }
+    // what a run would find there, asked first (POST /api/v1/paths, which takes as many paths as a run does): a path with
+    // nothing readable is said under its box in words, and files only the agent reads with its key, never as a request refused
+    let found; try { found = await api("/api/v1/paths?state=0", { paths: lines }); } catch (e) { actFailed("/api/v1/paths", e); return; }
     const box = document.querySelector('[data-key="mk-paths"]');                    // the box as it is drawn now
     if (found.why === "no_files_at_paths") { if (box) fieldNote(box, t("Nothing readable was found at those paths.")); return; }
     if (found.why === "needs_agent_files") { toast(t("The agent is off, so these files cannot be read yet. Turn it on, then drop them again."), { words: t("Turn on the agent"), run: () => openAgentMenu() }, "bad"); return; }   // as dropped files are told
@@ -664,7 +664,6 @@ function emptyOut() {                                                           
   const kept = (S.facts && S.facts.counts && S.facts.counts.kept) || 0;             // facts kept: the resume already reads in Documents
   if (kept) return h("section", { class: "card", "aria-label": t("Your documents") },   // the next step, not the example again
     h("h2", {}, t("Nothing made yet")),
-    h("p", { class: "usage-none", text: t("Your resume already reads in Documents, each sentence with its evidence. Make the PDFs there once it reads right.") }),
     h("div", { class: "fill", "aria-hidden": "true" }),
     exampleLine(),                                                                  // the example's facts: said where "Try an example" was, with the key that takes it out
     h("div", { class: "nextkeys" }, h("button", { class: "btn", type: "button", onclick: () => go("documents") }, icon("file"), t("Open the resume"))));

@@ -34,7 +34,7 @@ has changed since the last pass.
 ```bash
 ./offerowl init ~/my-application          # copy the example profile and settings; edit them from here
 ./offerowl ingest ~/my-material/          # (optional) fact candidates from old resumes, reports and slides; uses the AI backend
-python3 src/ui/server.py                  # (optional) the review screen, at the address it prints: accept, drop and edit candidates
+python3 apps/panel/review.py              # (optional) the review screen, at the address it prints: accept, drop and edit candidates
 ./offerowl draft write ~/my-application/profile.json   # (optional) first sentences, written to profile.draft.json
 ./offerowl draft jd ~/my-application/profile.json posting.txt     # (optional) what the posting stresses: skills first, competencies to move back, project order
 ./offerowl draft translate ~/my-application/profile.json          # (optional) the English profile, written to profile.en.json
@@ -171,7 +171,7 @@ anything else English). Put the setting in your shell profile to keep it.
 
 ## The review screen and the assets
 
-`python3 src/ui/server.py` starts the fact review screen and prints its address: the panel's profile view, with the fact
+`python3 apps/panel/review.py` starts the fact review screen and prints its address: the panel's profile view, with the fact
 candidates `offerowl ingest` found added to it. It needs no packages and no container.
 
 A folder of private assets (logos, screenshots) reaches the builds only when you name it: `OFFEROWL_ASSETS=<folder>` mounts

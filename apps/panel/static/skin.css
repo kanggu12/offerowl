@@ -2004,7 +2004,7 @@ body::before { background: radial-gradient(1100px 780px at 3% -12%, var(--lamp-w
 .kit .lang-en .kit-body .ko-note.eng .fld.tr:first-child { margin-top: 0; }
 .kit .lang-en .kit-body .ko-note.eng .fld.tr p { color: var(--ink); font-weight: 500; line-height: 1.62; }
 .kit .lang-en .kit-body .ko-note.eng .fld.tr.iv p { color: var(--ink-3); font-weight: 400; }
-.kit .lang-en .fld.note { opacity: .6; }                                               /* English only: the Korean cautions are cues for follow-ups, so they are only dimmed */
+.kit .lang-en .kit-body .fld.note p { color: var(--ink-3); }                           /* English only: the Korean cautions are cues for follow-ups, in the quiet ink; dimmed by opacity they read at 2.6:1 to 3.4:1 */
 .kit-body .fld { margin: .55em 0; }
 .kit-body .fld:first-child { margin-top: 0; }
 .kit-body .fld p { margin: 0; }
@@ -2895,3 +2895,60 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
 .jd-acts > .docwhy { align-self: center; margin: 0; }
 /* Make's path box with what a refused path is told under it: the field's one line kept (a field's box is otherwise 88 px) */
 .field.mk-pathfield { gap: var(--gap-xs); } .field.mk-pathfield textarea { min-height: 0; }
+
+/* ---- 0.16.5: the interview kit's search and its long actions ---- */
+/* a question no script matches (kit.js noneRow): said at the board's top in the panel's empty pane, the board's room kept so the next keystroke's answers take it without a jump; the list beside it has nothing to list */
+.kit.none .kit-rank { visibility: hidden; }
+.kit-cards.none { align-items: flex-start; }
+.kit-cards > .kit-none { flex: 1 1 auto; margin: 0; }
+/* a long kit action's key (views.js kitKey): its mark with its words and its mark with the working words in one cell, the other unseen, so the key keeps its idle width, the keys after it stay and the one in sight is on the key's middle */
+.kk-words { display: inline-grid; justify-items: center; column-gap: inherit; }
+.kk-words > span { grid-area: 1 / 1; display: inline-flex; align-items: center; column-gap: inherit; }
+.kk-words > span:not(.on) { visibility: hidden; }
+
+/* ---- 0.16.5: an application's head with a long name ---- */
+/* a company or a role written with no space wraps inside the head: keep-all held a 28-letter Korean name whole, and the page scrolled 201 px sideways on a 390 px phone */
+.jd-name > h2, .jd-title .ro { min-width: 0; overflow-wrap: anywhere; }
+/* ---- 0.16.5: Documents with no document ---- */
+/* no fact kept: the page is one state over the whole width, with no inspector beside it (its five tabs spoke of sentences that were not there, and a phone kept a key to open them) */
+.layout[data-view="documents"][data-bare="1"] { grid-template-columns: minmax(0, 1fr); }
+/* ---- 0.16.5: the Documents head, one height on every tab ---- */
+/* on a phone and a narrow window (up to 1100 px, docs.js NARROW) four rows: the edition's words, Options with the keys that make and send, the documents, how they show; the switches, states and keys used now and then in a panel under the tabs */
+.docopts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.docopts > .docstate { margin: 0; padding: 0; border: 0; }                            /* a state among keys: no divider after it */
+.docopts > .seg.zoomseg { flex: 1 1 100%; width: 100%; margin: 0; padding: 0; border: 0; }   /* the page's size across the panel */
+.docopts > .evsum { flex: 1 1 100%; }                                                 /* the evidence's line on its own */
+.docopts > .btn.small { min-height: var(--ctl-h); }                                   /* the start and removal keys as tall as the keys beside them (30 px beside 36 on a 1000 px window) */
+.dochead .viewhead > .sub.sub-2 { min-height: calc(2 * 1lh); }                       /* the resume's tab says one thing more: two lines on every tab, so the rows under it never move */
+.docopts-key[aria-expanded="true"] { border-color: var(--key-edge-hi); background: var(--key-face-hi); }   /* open: pressed, as a pressed key is */
+.doctools .seg.unseen { visibility: hidden; }                                         /* a tab with no page keeps the place of Live and Typeset PDF, so its row wraps as the others do */
+.viewhead .docacts > .why { align-self: center; margin: 0; }                          /* why export waits, beside its key */
+/* ---- 0.16.5: the timeline on a phone ---- */
+/* a day's steps one under another, their words one rhythm apart: two to a row here and one there, 44 px keys around one line or two, set their words 21 and 31 px apart */
+@media (max-width: 640px) {
+  .tl.day .tl-day { display: grid; gap: 0; }                                          /* a step a row */
+  .tl-ev, :root[data-theme] .tl-ev { display: block; min-height: 44px; padding-block: calc((44px - 1lh) / 2); }   /* its words flow as a line of text: a one-line step is 44 px, a longer one grows by its lines, the room around its words the same */
+  .tl-ev::before { display: inline-block; margin: 0 8px 2px 0; vertical-align: middle; }   /* its stage's dot before its words (as a flex item a long name left it alone on a line of its own) */
+  .tl-ev > b, .tl-ev > .chip { margin-right: 6px; }                                   /* the name, then what happened */
+}
+/* ---- 0.16.5: an application with no company ---- */
+/* the posting named no company: the name's place says so, slanted in the second ink, and in the head it is a key to the Progress tab's field */
+:is(.jobrow .co, .tcard .co, .ac-co).missing { font-style: italic; font-weight: 500; color: var(--ink-2); }
+.jd-name h2 > .linkish.missing { font: inherit; font-style: italic; color: var(--ink-2); text-decoration: underline dotted 1px; text-underline-offset: 4px; }
+.jd-name h2 > .linkish.missing:hover { color: var(--ink); }
+/* ---- 0.16.5: the setup guide on a phone ---- */
+/* the sheet stands on the window's foot, each step as tall as it is: Back and Next stay where the thumb is (at the top, a step's own height moved them by up to 154 px); a step taller than the window scrolls from its head */
+@media (max-width: 859px) {
+  #setup { display: flex; flex-direction: column; align-items: center; }
+  #setup > .setup { flex: none; margin-top: auto; }                                   /* to the foot while it is shorter than the window */
+}
+/* ---- 0.16.5: an opened fact on a phone ---- */
+/* its words under its title, then its keys, as a card reads; a touch's hover stays on the row it tapped, so the title's underline (a row that opens, under a pointer) waits for a pointer that hovers */
+@media (max-width: 859px) {
+  .factlist .fact > .fact-body { order: 1; }                                          /* the statement under the title and its source */
+  .factlist .fact > .acts { order: 2; }                                               /* Keep, Edit and Drop at the end */
+}
+@media (hover: none) { .fact-row:hover .fact-t { text-decoration: none; } }       /* a finger's tap leaves no underline behind */
+.fact.open > .fact-row:hover .fact-t { text-decoration: none; }                       /* an open fact's row closes it: its whole title was underlined */
+/* ---- 0.16.5: the applications head's Trash key ---- */
+.viewhead > .trash-line { min-height: var(--ctl-h); }                                 /* as tall as the view switch and the keys beside it: 30 px among 36 px keys read as a slip at 1440 */

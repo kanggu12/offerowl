@@ -10,7 +10,7 @@ import re  # a style pack's name
 from pathlib import Path  # paths
 
 from ...core.stamps import content_hash, file_hash, file_stamp  # what an English profile was made from, and the profile's stamp
-from ...core.workspace import read_json, write_json  # files
+from ...core.workspace import read_json, write_bytes, write_json  # files
 from .facts import FACT_FILES  # the files a reading's undo step covers
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -197,6 +197,12 @@ class FactTasks:
         their staged copies by them)."""
         return self.ws.path("profile", "photo.jpg"), self.ws.path("profile", "photo.png")
 
+    def profile_pictures(self) -> list:
+        """Every picture kept in the profile's folder (the photo, the logo tiles a profile names): a build stages them in the
+        engine's folder by their place, and the documents' start sweeps what a stopped one left there by these."""
+        top = self.ws.path("profile")  # the profile's own folder
+        return [f for f in top.rglob("*") if f.is_file() and f.suffix.lower() in (".png", ".jpg", ".jpeg", ".svg", ".webp")] if top.is_dir() else []
+
     def studio_paths(self) -> tuple:
         """Where a cut-out photo's studio copies are kept, one per colour pack (out/_photo/studio_<theme>.jpg), there or not
         (a build's clean-up names their staged copies by them)."""
@@ -218,10 +224,7 @@ class FactTasks:
             made = P.studio(photo.read_bytes(), fill)  # None: nothing see-through, or no Pillow
             if not made:
                 return photo
-            f.parent.mkdir(parents=True, exist_ok=True)
-            write_bytes = f.with_name(f.name + ".tmp")  # whole or not at all
-            write_bytes.write_bytes(made)
-            write_bytes.replace(f)
+            write_bytes(f, made, sync=False)  # whole or not at all, under a name the start's sweep knows (a <name>.tmp a stop left stayed for good); made again from the photo when lost
             return f
         except OSError:  # a folder that cannot be written: the photo as it is
             return photo

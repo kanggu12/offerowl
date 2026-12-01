@@ -81,6 +81,8 @@ SETTLED = ("() => Promise.race([Promise.all(document.getAnimations().filter((a) 
 # the sheet of editions to start the job in view from (docs.js startFrom), opened anew in the page's language, its first
 # edition picked: a question left open from the last view is closed first, and the sheet waits for its list (a read)
 START_SHEET = ("(async () => { const no = document.querySelector('[data-key=confirm-no]'); if (no) no.click();"
+               " if (!document.querySelector('[data-key=edition-start]')) { const o = document.querySelector('[data-key=doc-options]'); if (o) o.click(); }"   # a narrow window keeps the key behind Options
+               " for (let i = 0; i < 100 && !document.querySelector('[data-key=edition-start]'); i++) await new Promise((ok) => setTimeout(ok, 50));"
                " document.querySelector('[data-key=edition-start]').click();"
                " for (let i = 0; i < 100 && !document.querySelector('.choice'); i++) await new Promise((ok) => setTimeout(ok, 50));"
                " const c = document.querySelector('.choice'); if (c) c.click(); })()")

@@ -113,7 +113,7 @@ class TestKitUndo(PanelCase):
         two = "### X2. 둘째 장면 / Second scene\n\n**면접관** Why?\n**해석** 왜요?\n**나** Because.\n**해석** 그래서요.\n"
         for name in ("notes.docx", "deck.pptx", "scenes"):  # a document, a deck, no kind at all
             code, got = self.scenes(self.job, name, one)
-            self.assertEqual((400, "scenes_kind"), (code, got.get("error")), name)
+            self.assertEqual((400, "scenes_kind"), (code, got.get("what")), name)
         self.assertFalse((iv / "notes.md").exists())  # nothing kept under a made-up name
         before = self.steps()
         code, a = self.scenes(self.job, "first.md", one)
@@ -169,6 +169,21 @@ class TestKitUndo(PanelCase):
         after, _ = self.plan()
         self.assertEqual(len(json.loads(plan)["questions"]), len(json.loads(after)["questions"]))  # the same questions, now with a scene beside them
 
+    def test_g_a_file_of_too_many_scenes_or_too_long_a_scene_is_refused_at_once(self):
+        """A file of 2,000 scenes held the upload 17 s, renumbered every one and named all 2,000 in the note; a scene of 2 MB
+        held it 7 to 20 s. Each is refused with its own reason before the map is made again, and nothing is kept; the
+        largest still taken is kept."""
+        before = self.steps()
+        many = "## Z. Many\n\n" + "".join(f"### Z{n}. q{n}\n\n**나** a{n}\n\n" for n in range(1, 1002))  # 1,001 scenes
+        code, got = self.scenes(self.job, "many.md", many)
+        self.assertEqual((400, "bad_request", "scenes_many"), (code, got.get("error"), got.get("what")))  # in the shape of every refusal
+        code, got = self.scenes(self.job, "long.md", "## Z. Long\n\n### Z1. q\n\n**나** " + "x" * 50_001 + "\n")  # one scene of 50,001 characters
+        self.assertEqual((400, "bad_request", "scene_long"), (code, got.get("error"), got.get("what")))
+        self.assertEqual(before, self.steps())  # nothing kept, no step
+        code, got = self.scenes(self.job, "most.md", "## Z. Most\n\n" + "".join(f"### Z{n}. r{n}\n\n**나** b{n}\n\n" for n in range(1, 1001)))  # 1,000: taken
+        self.assertEqual((200, 1000), (code, got.get("scenes")))
+        self.later(got)
+
     def test_a_map_is_a_step_of_its_own(self):
         """Making the map puts its files in a step; the bar's Undo takes back the map and nothing older."""
         steps = len(self.get("/api/v1/history")["steps"])  # what the history holds before
@@ -193,7 +208,7 @@ class TestKitUndo(PanelCase):
         after, _ = self.plan()
         self.assertGreater(covered(after), covered(before))  # the map sees the scripts
         code, again = self.send(EXAMPLE / "qa.md")  # the same file again
-        self.assertEqual((400, "already_there"), (code, again["error"]))  # refused, with its reason
+        self.assertEqual((400, "already_there"), (code, again["what"]))  # refused, with its reason
         self.assertEqual(1, len(list(iv.glob("qa*.md"))))  # no second copy
         self.assertEqual("undo_scenes", self.get("/api/v1/history")["steps"][0]["label"]["code"])  # the bar's Undo is this step
         self.post("/api/v1/undo", {"only": got["step"]})  # taken back

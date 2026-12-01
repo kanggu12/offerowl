@@ -25,7 +25,7 @@ from pathlib import Path  # paths
 
 from .. import applications, interview  # a job's posting and plan; whether it has an interview kit
 from ...core.stamps import content_hash, file_hash  # noqa: E402  an edition's record of what it was made from
-from ...core.workspace import read_json, retried, write_json  # noqa: E402  files
+from ...core.workspace import read_json, retried, write_bytes, write_json  # noqa: E402  files
 from ..profile import problems  # noqa: E402  what stops a resume (the profile's)
 
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
@@ -316,7 +316,7 @@ class Builds:
         if pdftools.reader():  # either reader here: no container needed
             return pdftools.text(pdf)
         import resume  # the container's tools
-        tmp = ROOT / "output" / "_panel_text"  # inside the repository, which the container sees
+        tmp = self.panel_folder("text")  # inside the repository, which the container sees; this workspace's own
         shutil.rmtree(tmp, ignore_errors=True)  # a clean folder
         tmp.mkdir(parents=True)
         try:
@@ -565,6 +565,8 @@ class Builds:
         if deck and from_source:  # its deck was written from the person's deck source: which one (another makes it stale)
             info["deck_src"] = self.deck_stamp()
         write_json(out_dir / "build.json", info)  # kept with the edition
+        from .documents import ASIDE  # the mark that set the last build aside with the example
+        (out_dir / ASIDE).unlink(missing_ok=True)  # this build is the person's own now, even in bytes the same as the one set aside
         self._clean_engine(job_id, lang, out_dir)  # the edition has its own copies now
         if not blind and interview.has_kit(self.ws, job_id):  # a kit made before these PDFs (a blind deck's bars would hide its words from the kit)
             try:
@@ -592,11 +594,82 @@ class Builds:
         for f in ("profile.json", "job.json"):  # what a build writes before it typesets
             try:
                 if f in kept:  # there before: its old bytes again
-                    (out_dir / f).write_bytes(kept[f])
+                    write_bytes(out_dir / f, kept[f])  # whole or not at all
                 else:  # this build wrote the first one: none again
                     (out_dir / f).unlink(missing_ok=True)
             except OSError as exc:  # a file held open elsewhere: the next build writes it again
                 log.info("edition input not restored: %s", exc)  # for the log only
+
+    def panel_folder(self, what: str) -> Path:
+        """A working folder of this workspace's own in the engine's folder (where the render container sees it): two panels on
+        one engine folder (a test run beside an open panel) shared _panel_text and _panel_preview, and cleared each other's."""
+        return ROOT / "output" / f"_panel_{what}_{hashlib.sha1(str(self.ws.root.resolve()).encode('utf-8')).hexdigest()[:8]}"
+
+    def engine_leftovers(self) -> list:
+        """What this workspace's builds copied into the engine's folder and are still there: each edition's outputs and the
+        inputs staged for it (the profile, the settings, the letter's files, the photo, the person's rules, mask table, own
+        documents and deck source), the folders of the checks across editions and of the baseline, the talk's copies. A
+        build takes its own away when it ends (_clean_engine, the checks' finally); one stopped half way left them in the
+        install folder for good. Only this workspace's names, hashed from its path and its jobs: another panel's stay."""
+        out = ROOT / "output"  # the engine's folder
+        if not out.is_dir():
+            return []
+        h = lambda p: hashlib.sha1(str(Path(p).resolve()).encode("utf-8")).hexdigest()[:8]  # noqa: E731  as resume.rel and the checks name them
+        jobs = self.ws.path("jobs")
+        ids = sorted({d.name for d in jobs.iterdir() if d.is_dir()} | {"-general"}) if jobs.is_dir() else ["-general"]  # every edition, and the general one
+        shorts, paths, folders = set(), set(), set()  # the outputs' name part, the staged files' hashes, the checks' folders
+        for jid in ids:
+            try:
+                shorts.add(self.short(jid))  # owl_<short>_<lang>...
+                paths.add(h(self.ws.job_dir(jid)))  # the talk's page (talk_<hash>_<lang>)
+                for lang in LANGS:
+                    od = self.build_dir(jid, lang)  # the edition's folder
+                    paths.update(h(od / f) for f in ("profile.json", "job.json"))
+                    paths.update(h(od / "cover" / f) for f in ("cover.json", "plan.json", "job.json"))
+                    folders.add(f"parity_{hashlib.sha1(f'{self.ws.root.resolve()}|{jid}|{lang}'.encode()).hexdigest()[:8]}")
+                    folders.update(f"_panel_baseline_{h(self.baseline_dir(jid, lang, blind))}" for blind in (False, True))
+                    paths.update(h(f) for f in (self.ws.job_dir(jid) / "own" / "files").glob("*") if f.is_file())  # own documents turned into PDFs
+            except (OSError, ValueError):  # a folder no job's id names: not one of ours
+                continue
+        for f in (*self.photo_paths(), *self.studio_paths(), self.blind_path()):  # the photo, its studio copies, the mask table
+            paths.add(h(f))
+        spec = self.style_spec()  # the person's own rules
+        if spec != "default":
+            paths.add(h(spec))
+        for d in (self.deck_dir(), self.ws.path("deck")):  # the person's deck source, staged as <hash>_deck and <hash>_talk
+            if d is not None:
+                paths.add(h(d))
+        deck = self.ws.path("deck")  # the person's deck source and its pictures
+        pictures = [*self.profile_pictures(), *([f for f in deck.rglob("*") if f.is_file()] if deck.is_dir() else [])]  # every picture a profile may name
+        paths.update(h(f) for f in pictures)  # (the logo tiles of companies and schools, staged by a live page or a build that stopped)
+        prof = read_json(self.facts.profile_file(), {}) or {}  # a logo kept elsewhere, as the profile names it
+        for holder in [*(prof.get("roles") or []), *(prof.get("education") or [])] if isinstance(prof, dict) else []:
+            lg = holder.get("logo") if isinstance(holder, dict) else None
+            if isinstance(lg, str) and lg and Path(lg).is_absolute():
+                paths.add(h(lg))
+        found = list((out / "_fig").glob("badge_*.png")) if (out / "_fig").is_dir() else []  # a badge's name holds a company's name in hex: a cache, as _clean_engine says
+        owl = re.compile(r"(?:owl|owl_cover)_([0-9a-f]{8})_")  # an edition's outputs, by its short
+        for folder in (out, out / "_figures", out / "_inputs"):
+            for f in folder.iterdir() if folder.is_dir() else []:
+                m = owl.match(f.name)
+                staged = re.match(r"([0-9a-f]{8})_", f.name)  # resume.rel's copies: the hash of the path they came from
+                talk = re.match(r"talk_([0-9a-f]{8})_", f.name)  # the talk's page and settings
+                if (m and m.group(1) in shorts) or (folder.name == "_inputs" and staged and staged.group(1) in paths) \
+                        or (talk and talk.group(1) in paths) or f.name in folders or (folder == out and f.name in (self.panel_folder("text").name, self.panel_folder("preview").name)):
+                    found.append(f)
+        return found
+
+    def sweep_engine(self) -> int:
+        """At a start: engine_leftovers taken away, under the render lock. Returns how many went."""
+        n = 0
+        with self.render_lock:  # never under a build that is running
+            for f in self.engine_leftovers():
+                try:
+                    shutil.rmtree(f) if f.is_dir() and not f.is_symlink() else f.unlink(missing_ok=True)
+                    n += 1
+                except OSError as exc:  # held open elsewhere (Windows): the next start tries again
+                    log.info("working copy stays: %s", exc)
+        return n
 
     def _clean_engine(self, job_id: str, lang: str, out_dir: Path) -> None:
         """A person's words do not stay in the engine's folder: its working copies of an edition go once the edition has its own, or failed."""
@@ -924,7 +997,7 @@ class Builds:
             pages = pdftools.render_png(pdf, folder / prefix, dpi=dpi, last=last)  # named <prefix>-1.png ...
         else:  # the engine's container has poppler
             import resume
-            tmp = ROOT / "output" / "_panel_preview"  # inside the repository, which the container sees
+            tmp = self.panel_folder("preview")  # inside the repository, which the container sees; this workspace's own
             shutil.rmtree(tmp, ignore_errors=True)  # a clean folder the container can see
             tmp.mkdir(parents=True)  # inside the repository
             shutil.copyfile(pdf, tmp / "in.pdf")  # the PDF where the container finds it

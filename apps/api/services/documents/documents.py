@@ -25,7 +25,7 @@ DOC_LANGS = ("ko", "en")  # the editions
 # The canvas's parts for each form, in the order src/resume_form.js prints them (the detailed form takes them all, as they come,
 # but the service record, which only the table form prints)
 FORM_PARTS = {"compact": ("top", "detail", "skills", "edu", "other"),
-              "table": ("edu", "career", "other", "service", "skills", "detail", "about", "motivation")}
+              "table": ("edu", "career", "detail", "other", "service", "skills", "about", "motivation")}
 SID = re.compile(r"^[a-z][a-z0-9_.]{0,80}$")  # a sentence id as the model writes them
 
 
@@ -376,20 +376,88 @@ def printed_file(tasks, job: str, lang: str, name: str) -> Path | None:
 
 def build_record(tasks, job: str, lang: str) -> dict:
     """An edition's record as its last build kept it (build.json), or {} when it is missing or not an object: a reader that
-    only reports on a build (the autopilot's result) never fails for it."""
+    only reports on a build (the autopilot's result) never fails for it. A build set aside with the example reads as none."""
     try:
         got = json.loads((tasks.build_dir(job, lang) / "build.json").read_text(encoding="utf-8"))  # as written
     except (OSError, ValueError):  # missing, or cut short
         return {}
-    return got if isinstance(got, dict) else {}
+    return got if isinstance(got, dict) and not set_aside(tasks.build_dir(job, lang), got) else {}
+
+
+# ---------------------------------------------------------------- the example's PDFs, set aside with it
+# The example person's PDFs stood on Make, in Documents and in the Library after the example was removed, with Open and Export
+# (the fictional resume went to the Desktop). Its removal sets aside every edition whose last build printed the example
+# person: a mark beside the build's record, written in the removal's own undo step, so Undo shows the PDFs again with the
+# facts, the Trash's put-back takes the mark away, and its deletion for good deletes the edition's files. The mark names the
+# build's bytes: a later build of that edition is the person's own, and shows whatever the mark says.
+
+ASIDE = "aside.json"  # beside an edition's record: {"source": the example's id, "hashes": the bytes of the build set aside}
+
+
+def set_aside(out_dir: Path, rec: dict | None) -> dict | None:
+    """The mark that sets this edition's build aside, while it still names that very build (rec, its record); else None."""
+    mark = read_json(out_dir / ASIDE, None) if isinstance(rec, dict) else None  # read only beside a record
+    return mark if isinstance(mark, dict) and mark.get("hashes") == rec.get("hashes") else None  # a later build's bytes differ
+
+
+def aside_marks(api, printed) -> list[str]:
+    """The marks (named from the workspace's root) for every edition, the general one, the named ones and each job's, whose
+    last build printed a person printed(person) says is the example and that is not set aside yet."""
+    t, out = api.tasks, []  # the builder, and the marks
+    for jid in [D.GENERAL] + [st["id"] for st in api.ws.editions()] + [st["id"] for st in api.ws.jobs()]:  # every edition
+        for lang in DOC_LANGS:  # each language
+            d = t.build_dir(jid, lang)  # its folder
+            rec = read_json(d / "build.json", None)  # its record
+            person = (read_json(d / "profile.json", {}) or {}).get("person") if isinstance(rec, dict) else None  # who it printed
+            if isinstance(person, dict) and printed(person) and not set_aside(d, rec):
+                out.append((d / ASIDE).relative_to(api.ws.root).as_posix())  # written inside the caller's undo step
+    return out
+
+
+def put_aside(api, marks: list, source: str) -> list[str]:
+    """Write each mark for the build its edition holds now (the caller's undo step names the marks). Returns those written."""
+    done = []  # the marks written
+    for rel in marks:
+        d = (api.ws.root / rel).parent  # the edition's folder
+        rec = read_json(d / "build.json", None)  # its build
+        if isinstance(rec, dict) and d.resolve().is_relative_to(api.ws.path("jobs").resolve()):  # an edition's folder, and still made
+            write_json(d / ASIDE, {"source": source, "hashes": rec.get("hashes") or {}})
+            done.append(rel)
+    return done
+
+
+def bring_back(api, marks: list, source: str) -> int:
+    """Take away each mark that still sets aside the build it was written for (the Trash's put-back, inside its undo step).
+    Returns how many editions show again."""
+    n = 0  # the editions back
+    for rel in marks:
+        d = (api.ws.root / str(rel)).parent  # the edition's folder
+        mark = set_aside(d, read_json(d / "build.json", None))  # the mark, while it names the build
+        if mark and mark.get("source") == source:  # this example's
+            (d / ASIDE).unlink(missing_ok=True)
+            n += 1
+    return n
+
+
+def drop_aside(api, marks: list, source: str) -> None:
+    """Delete for good the editions still set aside for this example (the Trash's deletion): the edition's folder whole, its
+    PDFs, pictures, record and the profile they printed, so nothing of the example person stays in it."""
+    import shutil  # a folder deleted whole
+    jobs = api.ws.path("jobs").resolve()  # where every edition lives
+    for rel in marks:
+        d = (api.ws.root / str(rel)).parent  # the edition's folder
+        mark = set_aside(d, read_json(d / "build.json", None))
+        if mark and mark.get("source") == source and d.resolve().is_relative_to(jobs) and d.resolve() != jobs:  # this example's, inside jobs/
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def editions(tasks, job: str) -> dict:
-    """The typeset editions of a job per language (build.json), with their page pictures' names."""
+    """The typeset editions of a job per language (build.json), with their page pictures' names. A build set aside with the
+    example (set_aside) is not one."""
     out = {}  # per language
     for lang in DOC_LANGS:  # each edition
         b = read_json(tasks.build_dir(job, lang) / "build.json", None)  # its record
-        if isinstance(b, dict):  # made once
+        if isinstance(b, dict) and not set_aside(tasks.build_dir(job, lang), b):  # made once, and not set aside
             prev = tasks.build_dir(job, lang) / "preview"  # its pictures
             pdfs = {"r": "resume.pdf", "d": "deck.pdf", "c": "cover.pdf"}  # each document's file
             try:  # the folder read once for the three documents (the state asks at every poll, for every job and language)

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .. import documents  # noqa: E402  the Desktop and the names files take there (the documents')
-from ...core.workspace import read_json, write_json  # noqa: E402
+from ...core.workspace import read_json, write_json, write_text  # noqa: E402
 
 
 
@@ -93,5 +93,5 @@ class AnswerTasks:
         dest = documents.desktop_dir()  # the Desktop
         dest.mkdir(parents=True, exist_ok=True)
         name = documents.free_name(dest, base, ".txt")  # never over another file
-        (dest / name).write_text(body + "\n", encoding="utf-8")  # plain text, ready to paste
+        write_text(dest / name, body + "\n")  # plain text, ready to paste: whole or not at all, never half a file under its name
         return [name]

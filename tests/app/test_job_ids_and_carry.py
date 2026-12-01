@@ -290,6 +290,58 @@ class CarryTest(Tmp):
         report = C.carry(src, dst, job_from="gamma")  # the target holds that title itself
         self.assertEqual(1, report["same"])  # once, though the carried kit holds it twice
 
+    def test_a_company_kept_in_latin_letters_leaves_its_korean_spelling_behind_too(self):
+        """The record holds "Delta Cloud" alone, the kit's files write it in Korean as well (델타클라우드, 델타): a carried kit
+        keeps nothing of it. The Korean spelling comes from the lines that hold both languages; a word that only has its
+        consonants ("다르다") is no spelling of it; a word the name shares with everyday text ("Cloud") never stands for it."""
+        src = self.root / "jobs" / "delta-cloud" / "interview"
+        dst = self.root / "jobs" / "epsilon" / "interview"
+        write(src.parent / "status.json", {"company": "Delta Cloud"})
+        write(src / "kit.json", {"company": {"ko": "Delta Cloud", "en": "Delta Cloud"}, "sources": [{"file": "qa.md", "role": "scenes"}],
+                                 "sections": {"A": "소개", "C": "단서", "P": "델타 정보", "M": "영어"}})
+        write(src / "qa.md", "# 델타클라우드 면접 문답\n\n델타 면접에 맞춰 쓴 대본이다.\n\n## A. 소개와 인성\n\n"
+              "### A1. 자기소개 / Tell me about yourself\n\n**면접관** Tell me about yourself.\n**해석** 자기소개 해 주세요.\n"
+              "**나** I build GPU clusters.\n**해석** 저는 GPU 클러스터를 만듭니다.\n\n"
+              "### A2. 왜 델타, 왜 이 자리 / Why Delta, why this role\n\n**면접관** Why Delta Cloud?\n**해석** 왜 델타클라우드인가요?\n"
+              "**나** Delta is different from the rest.\n**해석** 델타는 다른 곳과 다르다고 봅니다.\n\n"
+              "### A3. 다르다는 것 / What makes you different\n\n**면접관** What makes you different?\n**해석** 무엇이 다르다고 보나요?\n"
+              "**나** I measure first.\n**해석** 저는 먼저 잽니다.\n\n"
+              "### A4. 계획이 바뀔 때 / When plans change\n\n**면접관** How do you handle a change of plan?\n**해석** 계획이 바뀌면 어떻게 하나요?\n"
+              "**나** I write it down and tell the team.\n**해석** 적어 두고 팀에 알립니다. 델타의 순번 근무에서도 그렇게 하겠습니다.\n\n"
+              "## C. 짧은 단서\n\n- **Slurm**: 컨트롤러 둘\n- **델타 순번**: 델타는 주간 순번이다\n- **Ansible**: 코드로만\n\n"
+              "## P. 델타클라우드 (공개 자료)\n\n### P1. 무엇을 하는 회사인가 / What does the company do\n\n**면접관** What do we do?\n"
+              "**해석** 저희가 무엇을 하죠?\n**나** You run GPU clouds for banks.\n**해석** 은행을 위해 GPU 클라우드를 운영합니다.\n\n"
+              "## M. 영어 짧은 답\n\n### M1. 우리 플랫폼과 내 경험 / Our platform and your experience (P1)\n\n**면접관** How does your work fit our platform?\n"
+              "**해석** 당신의 일이 저희 플랫폼에 어떻게 맞나요?\n**나** I ran the same kind of clusters.\n**해석** 같은 종류의 클러스터를 운영했습니다.\n\n"
+              "### M2. 클라우드 비용 / Cloud costs\n\n**면접관** How did you cut cloud costs?\n**해석** 클라우드 비용을 어떻게 줄였나요?\n"
+              "**나** I moved batch jobs to spot instances.\n**해석** 배치 작업을 스팟 인스턴스로 옮겼습니다.\n")
+        write(src / "alts.json", {"A1": ["Introduce yourself", "Why should Delta hire you?"], "A4": ["What if plans change?"]})
+        write(src / "names.txt", "- 델타클라우드 = Delta Cloud\n- 감마 = Gamma\n")
+        write(dst / "qa.md", "## A. 소개\n\n### A4. 강점 / Strengths\n\n**면접관** What is your strength?\n**해석** 강점이 뭔가요?\n"
+              "**나** I fix outages fast.\n**해석** 장애를 빨리 고칩니다.\n")
+        write(dst / "kit.json", {"company": {"ko": "엡실론", "en": "Epsilon"}, "sources": [{"file": "qa.md", "role": "scenes"}]})
+        report = C.carry(src, dst, job_from="delta-cloud")
+        carried = (dst / "qa-carried.md").read_text(encoding="utf-8")
+        for name in ("델타", "Delta"):  # nothing of the earlier company in any spelling: its title, its notes, its scenes, its section
+            self.assertNotIn(name, carried)
+            self.assertNotIn(name, (dst / "names.txt").read_text(encoding="utf-8"))
+            self.assertNotIn(name, (dst / "alts.json").read_text(encoding="utf-8"))
+        self.assertNotIn("무엇을 하는 회사인가", carried)  # its section, headed in Korean only, stays behind whole
+        self.assertNotIn("Our platform and your experience", carried)  # built on that section (P1)
+        self.assertNotIn("When plans change", carried)  # named in its Korean only
+        self.assertIn("What makes you different", carried)  # "다르다" has Delta's consonants, not its vowels
+        self.assertIn("Cloud costs", carried)  # a scene on cloud costs is the person's own
+        self.assertIn("Slurm", carried)
+        self.assertNotIn("순번", carried)  # the bullet about that company stays behind, the others come
+        self.assertEqual("- 감마 = Gamma", (dst / "names.txt").read_text(encoding="utf-8").strip())  # the person's own names come
+        alts = json.loads((dst / "alts.json").read_text(encoding="utf-8"))
+        self.assertEqual({"A1": ["Introduce yourself"]}, alts)  # never the target's own A4 given the phrasings of the one left behind
+        sections = json.loads((dst / "kit.json").read_text(encoding="utf-8"))["sections"]
+        self.assertEqual({"C": "단서", "M": "영어"}, sections)  # no tab for the section that stayed behind (A is the target's own)
+        self.assertIn("델타", json.loads((dst / "kit.json").read_text(encoding="utf-8"))["carried"][0]["names"])  # a later carry from here leaves it behind too
+        self.assertEqual(["왜 델타, 왜 이 자리 / Why Delta, why this role", "계획이 바뀔 때 / When plans change", "델타 순번", "무엇을 하는 회사인가 / What does the company do",
+                          "우리 플랫폼과 내 경험 / Our platform and your experience (P1)"], report["left"])  # each said as a count in the note
+
     def test_for_a_korean_interview_an_english_scene_is_turned_round(self):
         """The checked Korean goes on top, spoken; the English goes under it, plain; the kit reads as spoken in Korean."""
         src, dst = self.kits()

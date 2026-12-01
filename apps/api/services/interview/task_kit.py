@@ -6,11 +6,12 @@ from pathlib import Path  # paths
 import hashlib  # a short stamp of the kit's files
 import logging  # the panel's log
 import re  # names and patterns
+import shutil  # the talk's copies in the engine's folder, taken away
 import threading  # threads and locks
 import time  # the day the talk was made, for its file names
 import urllib.parse  # a job's name in an address
 
-from ...core.workspace import read_json, write_json  # noqa: E402
+from ...core.workspace import read_json, write_bytes, write_json, write_text  # noqa: E402  the kit's files, each written whole
 
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -212,20 +213,19 @@ class Kits:
         spelled = {ln.split(" = ", 1)[0].strip("- ").strip() for ln in own if " = " in ln}  # the names the kit spells itself
         made = [f"- {ko} = {en}" for ko, en in names.items() if ko not in spelled]  # the resume's spellings of the rest
         if made or spelled:  # the scenes' English lines take these spellings, and the checks accept them
-            nf.write_text("\n".join(own + ([NAMES_MADE] + made if made else [])) + "\n", encoding="utf-8")
+            write_text(nf, "\n".join(own + ([NAMES_MADE] + made if made else [])) + "\n")  # whole or not at all: a stop half way left the kit's own names cut
             kit["names"] = "interview/names.txt"  # named in the kit
         else:  # no English names known
             kit.pop("names", None)  # a name of an older run must not stay
         deck = documents.printed_file(self, job_id, lang, "deck.pdf")  # the edition's deck, once its PDF is made (the documents')
         pages = self._deck_text(deck) if deck else ""  # its pages; none before the deck is made
         if pages:  # the map asks about each page, as the interviewer would
-            (iv / "portfolio.txt").write_text(pages, encoding="utf-8")  # pages split by form feeds, as the map reads them
+            write_text(iv / "portfolio.txt", pages)  # pages split by form feeds, as the map reads them
             kit["portfolio"] = "interview/portfolio.txt"  # named in the kit
         else:  # no deck yet: no pages to ask about
             kit.pop("portfolio", None)  # a name of an older run must not stay
         write_json(iv / "kit.json", kit)  # saved
-        (iv / "resume.txt").write_text(documents.resume_text(self, lang if lang == "ko" or self.profile_lang() == "en" else "ko", job_id),  # the resume's claims
-                                        encoding="utf-8")  # the kit asks about each line
+        write_text(iv / "resume.txt", documents.resume_text(self, lang if lang == "ko" or self.profile_lang() == "en" else "ko", job_id))  # the resume's claims: the kit asks about each line
         job = Job(jd, confined=True)  # the kit as src/interview reads it, kept inside the workspace
         rows = ivplan.build(job)  # the map: posting lines, resume lines, terms, behavioral, company, opening
         out = job.out_dir()  # <workspace>/out/interview/<job>
@@ -294,7 +294,7 @@ class Kits:
         keep = {k: brief[k] for k in ("lang", "minutes", "qa", "when", "format", "where", "request", "topics", "pages", "challenge", "order", "headline",
                                       "theme", "company") if k in brief}  # only the brief's own keys
         m = keep.get("minutes")  # the talk's length, as the form's field allows it: never kept outside 5 to 120 (talk.normalize read 999 as 30 but the brief kept 999)
-        if m is not None and not (isinstance(m, (int, float)) and not isinstance(m, bool) and 5 <= m <= 120):
+        if m is not None and not (isinstance(m, (int, float)) and not isinstance(m, bool) and 5 <= m <= 120 and float(m).is_integer()):  # whole minutes, as the field steps: 30.5 was kept, and read as 30 when the talk was made
             raise ValueError("talk_minutes")
         try:
             ivtalk.normalize(keep, "en" if keep.get("lang") == "en" else "ko")  # the same checks the talk runs
@@ -366,6 +366,9 @@ class Kits:
             except ivtalk.TalkError as e:  # the brief, the profile or the portfolio stopped it: said on the page
                 self._set(key, state="error", error={"code": "talk", "detail": str(e).splitlines()[0][:200]})
                 return
+            finally:  # the person's deck source and the talk's settings, staged in the engine's folder, do not stay there
+                for left in [f for f in self.engine_leftovers() if f.name.startswith("talk_") or f.name.endswith("_talk")]:
+                    shutil.rmtree(left, ignore_errors=True) if left.is_dir() else left.unlink(missing_ok=True)
         self._set(key, state="done", step="", result={k: v for k, v in summary.items() if k != "folder"})  # no path of this PC on the page
 
     def deliver_talk(self, job_id: str) -> list:
@@ -386,7 +389,7 @@ class Kits:
             base = documents.safe_name(str(made.get("company") or "")[:60], word, day)  # a name any system takes, with the day it was made
             dst = desk / documents.free_name(desk, base, ".pdf")  # never over a file that is there
             data = src.read_bytes()
-            dst.write_bytes(data)
+            write_bytes(dst, data)  # whole or not at all, never half a PDF under its name
             if dst.read_bytes() != data:  # read back: a sync folder or a full disk would leave a wrong copy
                 raise OSError(f"the copy on the Desktop differs: {dst.name}")
             out.append(dst.name)

@@ -593,6 +593,8 @@ class PanelCompareTests(Builds):
 
     @unittest.skipUnless(PIL, "Pillow is not installed here")
     def test_the_command_line_shows_and_accepts_through_the_same_route(self):
+        from apps.api.services.documents import baselines  # `offerowl baseline show|accept`: through the API, beside the documents
+        BL = baselines  # noqa: N806  the command the launcher runs (the engine's src/baseline.py calls no API)
         a = self.person()
         out = self.edition(a, "-general", "ko", example("ko"))
         (out / "preview").mkdir()

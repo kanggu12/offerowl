@@ -13,6 +13,7 @@ import contextlib  # a job read that a deletion may overtake
 import json  # settings.json read as it is, a damaged one included
 import logging  # the panel's log
 import os  # environment
+import re  # the local model server's address
 import sys  # paths
 import threading  # the agent card's first look
 import time  # how old the last state made for a poll is
@@ -35,7 +36,7 @@ GENERAL = "-general"  # the folder of the edition with no job; a company name ne
 START = {"backend": os.environ.get("OFFEROWL_LLM", "").strip(), "llm_url": os.environ.get("OFFEROWL_LLM_URL", "").strip(),
          "llm_model": os.environ.get("OFFEROWL_LLM_MODEL", "").strip()}
 SETTING_KEYS = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "export_extras", "export_pptx",
-                "desk_portfolio", "photo", "corners", "deck_max_mb")  # what POST /api/v1/settings changes: a request names one at least
+                "desk_portfolio", "photo", "corners", "deck_max_mb", "motion")  # what POST /api/v1/settings changes: a request names one at least
 
 
 def data_dir() -> Path:
@@ -60,6 +61,10 @@ class Api:
         self.settings_file = self.data / "settings.json"  # the app's settings
         self.start = {k: v for k, v in START.items() if v and (k != "backend" or v in BACKENDS)}  # a change in the menu takes a value out
         ws_dir = workspace or Path(self.settings().get("workspace") or self.data / "workspace")  # the path setting
+        try:  # a restore stopped between its two renames left no workspace: finished (or undone) before an empty one is made
+            library.backup.recover(Path(ws_dir))
+        except OSError:  # a folder another program holds (Windows): the folders stay as they are for the next start
+            log.exception("a restore stopped half way was not put back")
         self.ws = Workspace(ws_dir)  # the person's files
         try:  # a workspace from before 0.15.0 names jobs in Hangul, so its addresses did too: renamed once, the old names kept as aliases
             moved = self.ws.ascii_job_ids()
@@ -74,15 +79,19 @@ class Api:
         self.facts = Facts(self.ws)  # facts and the profile
         self.card = AgentCard(self.settings)  # the agent card
         self.tasks = Tasks(self.ws, self.facts, self.card)  # long tasks
-        self.fits = applications.Fits(self.ws, self.facts)  # the applications' fits, cached per posting and profile
-        self._state_gen = 0  # bumped by every write: a state made before it is never answered after it
-        self._state_cv = threading.Condition()  # one poll's state made at a time: polls that come meanwhile take its answer
-        self._state_making = False  # a poll's state is being made now
-        self._state_last = None  # (writes seen when it began, state, when it began): the last one made for a poll
+        self._in_flight = 0  # requests being answered now (Router.handle counts them): the fits are made between them
+        self._in_flight_lock = threading.Lock()  # request threads begin and end at the same time
+        self.fits = applications.Fits(self.ws, self.facts, quiet=self.quiet)  # the applications' fits, kept per posting and profile
+        self._state_gen = 0  # bumped by every write: a read made before it is never answered after it
+        self._state_cv = threading.Condition()  # one read of each kind made at a time: the ones that come meanwhile take its answer
+        self._making: set = set()  # the shared reads being made now ("state", "tracker", ...)
+        self._last: dict = {}  # name -> (writes seen when it began, answer, when it began, the tasks then): the last one made
         self._settings_lock = threading.Lock()  # two changes of the settings at once (two quick switches) never lose one
         self.restoring = threading.Lock()  # one restore at a time (the Library's backup, and the Trash's folders kept aside)
         threading.Thread(target=self.card.refresh, kwargs={"force": True}, daemon=True, name="agent").start()  # first look
         threading.Thread(target=self.tasks.letter_pages_all, daemon=True, name="letters").start()  # the pages of letters brought in before the build drew them
+        self.fits.warm()  # every job's fit kept for this profile read, the others made, in the background between requests
+        threading.Thread(target=self.tasks.sweep_engine, daemon=True, name="task-engine-sweep").start()  # what a build stopped half way left in the engine's folder (a task's name: what waits for the background waits for it)
 
     def saved_settings(self) -> dict:
         """settings.json as an object: {} when it is missing, does not parse, or holds anything but an object. A list or a word
@@ -133,7 +142,7 @@ class Api:
         s = self.saved_settings()  # saved choices
         # each setting's type: a value of the wrong type is refused with the setting's name; a string the page no longer
         # offers (a stale page's form) is left as before, ignored, so the rest of that request still applies
-        text = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model")  # strings
+        text = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "motion")  # strings
         flags = ("export_extras", "export_pptx", "desk_portfolio", "photo")  # booleans
         for k in text:
             if k in req and not isinstance(req[k], str):
@@ -143,12 +152,17 @@ class Api:
                 raise ValueError(k)
         if "corners" in req and req["corners"] is not None and not isinstance(req["corners"], str):  # a string, or null to clear
             raise ValueError("corners")
-        if "deck_max_mb" in req and req["deck_max_mb"] is not None and (isinstance(req["deck_max_mb"], bool) or not isinstance(req["deck_max_mb"], (int, float))):  # a number, or null to clear
+        if "deck_max_mb" in req and req["deck_max_mb"] is not None and (isinstance(req["deck_max_mb"], bool) or not isinstance(req["deck_max_mb"], (int, float))
+                                                                   or not 0 < req["deck_max_mb"] <= 1000):  # a size a file can be held to, or null to clear: -5, 0 and 99999 were answered ok and kept nothing
             raise ValueError("deck_max_mb")
+        if isinstance(req.get("llm_url"), str) and req["llm_url"].strip() and not re.fullmatch(r"https?://[^\s/?#]+[^\s]*", req["llm_url"].strip(), re.I):  # a local model server is reached over HTTP:
+            raise ValueError("llm_url")  # file:///etc/passwd and "x" were kept and shown; empty clears it
         if req.get("lang") in ("auto", "ko", "en"):  # only a language the page offers
             s["lang"] = req["lang"]  # kept for the next start
         if req.get("theme") in ("auto", "light", "dark"):  # only a theme the page draws
             s["theme"] = req["theme"]  # kept for the next start
+        if req.get("motion") in ("auto", "on", "off"):  # the page's motion, the person's as the theme is (every browser follows it)
+            s["motion"] = req["motion"]
         choice = req.get("backend") if req.get("backend") in BACKENDS else None  # only a backend the menu offers
         if choice == "none" and self.settings()["backend"] != "none":  # "No agent" picked from the list: remembered as the switch does,
             s["backend_on"] = self.settings()["backend"]  # so "on" brings back the agent just used, not "auto"
@@ -250,39 +264,60 @@ class Api:
         with self.tasks.one_read():  # the deck source's stamp worked out once for every edition, not once per edition
             return self._state()
 
-    POLL_REUSE_S = 1.0  # seconds a state made for a poll answers the next polls, while nothing is written and no task runs
+    POLL_REUSE_S = 1.0  # seconds a read made for a poll answers the next ones, while nothing is written and no task runs
 
     def state_for_poll(self) -> dict:
-        """The state for a page's poll (GET /api/v1/state). Polls that come while one is being made wait for it and take its
-        answer, unless something was written since it began: five tabs polling at once made five states, and with many
-        applications two tabs took several times one tab's time. A poll within POLL_REUSE_S of the last state made takes that
-        very state when nothing was written since, no task runs and none changed (every tab's poll made a whole state,
-        70 ms each with 177 applications, though nothing had changed). Never older than the poll by more than a second and
-        one state's making."""
+        """The state for a page's poll (GET /api/v1/state), as shared() makes it: five tabs polling at once made five states,
+        and every tab's poll made a whole state, 70 ms each with 177 applications, though nothing had changed."""
+        return self.shared("state", self.state)
+
+    def shared(self, name: str, make):
+        """A read that many ask for at once and that is the same for all of them (the state, the board, the jobs, the Library,
+        Insights): one is made at a time, and requests that come while it is made wait for it and take its answer, unless
+        something was written since it began; one that comes within POLL_REUSE_S of the last one made takes that very answer
+        when nothing was written since, no task runs and none changed. 60 requests for the board at once took 45 s and 60 for
+        the Library 93 s, each made anew beside the others; one Library left 64 abandoned requests holding every slot. Never
+        older than the request by more than a second and one making. The answer is shared: a caller never changes it."""
         with self._state_cv:
-            last = self._state_last  # the last state made for a poll
-            if last is not None and last[0] == self._state_gen and time.monotonic() - last[2] < self.POLL_REUSE_S and self._tasks_still(last[1]):  # nothing moved since
+            last = self._last.get(name)  # the last one made
+            if last is not None and last[0] == self._state_gen and time.monotonic() - last[2] < self.POLL_REUSE_S and self._tasks_still(last[3]):  # nothing moved since
                 return last[1]
-            while self._state_making:  # one is being made: wait for it
+            while name in self._making:  # one is being made: wait for it
                 self._state_cv.wait(timeout=30)
-                last = self._state_last
+                last = self._last.get(name)
                 if last is not None and last[0] == self._state_gen:  # made from what is there now
                     return last[1]
-            self._state_making, gen, began = True, self._state_gen, time.monotonic()
-        st = None
+            self._making.add(name)
+            gen, began = self._state_gen, time.monotonic()
+        out, tasks = None, None
         try:
-            st = self.state()
-            return st
-        finally:  # the next poll goes on, with this one's answer or making its own
+            tasks = self.tasks.state()  # first: a task writes its files before it says it ended, so what is read after is as new
+            out = make()
+            return out
+        finally:  # the next one goes on, with this one's answer or making its own
             with self._state_cv:
-                self._state_making = False
-                self._state_last = (gen, st, began) if st is not None else None
+                self._making.discard(name)
+                self._last[name] = (gen, out, began, tasks) if out is not None else None
                 self._state_cv.notify_all()
 
-    def _tasks_still(self, st: dict) -> bool:
-        """No task runs, and the tasks are as that state says: one that ran or ended since wrote files no write counted."""
+    def _tasks_still(self, then: dict | None) -> bool:
+        """No task runs, and the tasks are as they were then: one that ran or ended since wrote files no write counted."""
         now = self.tasks.state()  # every task's record, a copy
-        return now == st.get("tasks") and not any((v or {}).get("state") == "running" for v in now.values())
+        return now == then and not any((v or {}).get("state") == "running" for v in now.values())
+
+    def request_began(self) -> None:
+        """A request is being answered (Router.handle): the fits made in the background wait for it."""
+        with self._in_flight_lock:
+            self._in_flight += 1
+
+    def request_ended(self) -> None:
+        """That request was answered."""
+        with self._in_flight_lock:
+            self._in_flight = max(0, self._in_flight - 1)
+
+    def quiet(self) -> bool:
+        """No request is being answered now."""
+        return self._in_flight == 0
 
     def state_dirty(self) -> None:
         """A write happened: the next state is made anew (never one from before it)."""
@@ -309,15 +344,18 @@ class Api:
             "undo": undo_label, "undo_id": undo_id, "history": self.ws.history_count(),  # the steps counted by their files' names, not read
             "removed": library.removed_counts(self),  # what the Trash holds, by kind: put back or deleted for good there
             "themes": list(THEMES), "stages": list(STAGES),
-            "today": today(), "due": applications.due(jobs), "open": prefs.get("open")}  # the step an entry point asked to open first (src/ui opens the facts)
+            "today": today(), "due": applications.due(jobs), "open": prefs.get("open")}  # the step an entry point asked to open first (apps/panel/review.py opens the facts)
 
 _VERSION = None  # read once: it changes only with a new copy of Offerowl
 
 
 def app_version() -> str:
-    """Offerowl's version for the bar beside the wordmark, from the one place it is written (as the MCP server reads it)."""
+    """Offerowl's version for the bar beside the wordmark, from the one place it is written (src/version.py read_version,
+    which the MCP server reads too): the API never imports the MCP server, which sits above it."""
     global _VERSION
     if _VERSION is None:
-        from apps.mcp.server import version  # src/version.py
-        _VERSION = version()
+        if str(ROOT / "src") not in sys.path:  # the engine's flat modules (the services put them on the path; said here too)
+            sys.path.insert(0, str(ROOT / "src"))
+        from version import read_version  # noqa: E402  src/version.py
+        _VERSION = read_version()
     return _VERSION

@@ -17,6 +17,7 @@ on the Desktop).
     editions.py      own and named editions: started from another edition's words (and `offerowl edition`), brought in
                      whole, a file the person made for one
     depth.py         the depth review and what the person does with each finding (and `offerowl depth`)
+    baselines.py     `offerowl baseline show|accept`: an edition's baseline through the API (the rest is src/baseline.py)
     delivery.py      the Desktop and the file manager, the Word and PowerPoint copies, the portfolio kept on the Desktop
     task_build.py    Tasks' part: the engine, an edition's build, its checks and pictures, the cover letter, the live pages
     task_write.py    Tasks' part: the resume's draft, the figures, the depth review's task, regenerating, tailoring
@@ -28,7 +29,8 @@ Offers: THEMES, FORMS, DECK_STYLES and LIVE (the choices, and the live canvas's 
 (the resume's text the interview kit asks about); load_draft, draft_links and draft_link (a draft and the sentences it
 wrote); desktop_dir, made_day, safe_name, free_name and keep_portfolio (the Desktop and the names files take there);
 general_view, editions_view, job_builds, desk_view and stale (the editions as the state carries them); PRINTED,
-printed_file and build_record (an edition's printed files and its build's record); sent_file and keep_sent_file (a copy
+printed_file and build_record (an edition's printed files and its build's record); aside_marks, put_aside, bring_back and
+drop_aside (the example person's PDFs, set aside with the example); sent_file and keep_sent_file (a copy
 that went out); own_edition, add_edition, keep_own_file and OWN_FORM_KEYS (own and named editions); and the parts of the
 tasks: Builds, Drafting, OwnEdition, Exports and Comparisons, which add build_dir, render_lock, english_for,
 drafted_english, own_dir, own_langs, own_info, forget_own, facts_for, person_name, export_name (the name an edition's file takes
@@ -37,6 +39,7 @@ _write, _figures, _previews, _clean_engine and the rest to the runner.
 """
 from .delivery import desk_view, desktop_dir, free_name, keep_portfolio, made_day, safe_name  # noqa: F401  the Desktop
 from .documents import PRINTED, build_record, editions_view, general_view, job_builds, printed_file, resume_text, stale  # noqa: F401  the editions as the page draws them, their printed files and records, the kit's resume
+from .documents import aside_marks, bring_back, drop_aside, put_aside  # noqa: F401  the example person's PDFs, set aside with the example
 from .drafts import link_for as draft_link, links_of as draft_links, load as load_draft  # noqa: F401  a draft and its sentences
 from .editions import add_edition, keep_own_file, own_edition  # noqa: F401  own and named editions, a file made for one
 from .task_build import DECK_STYLES, FORMS, LIVE, THEMES, Builds  # noqa: F401  the choices, the live folder, the build

@@ -142,7 +142,7 @@ function inspFit() {                                                            
   if (!j) return [h("div", { class: "ins-sec" }, h("h3", { text: t("No job in view") }), h("div", {}, h("button", { class: "btn small", onclick: () => go("jobs"), text: t("Add a job") })))];
   const f = fitOf(j.id);                                                            // its fit
   if (!f || f.error) return [h("p", { class: "hint", text: t("Working out the fit…") })];   // loading, or refused for now
-  return [h("div", { class: "ins-sec" }, h("h3", { text: j.company || j.role || j.id }),
+  return [h("div", { class: "ins-sec" }, h("h3", { text: jobName(j) }),
     h("span", { class: "num", "aria-label": t("Fit {n} of 100", { n: f.score }) }, String(f.score), h("small", { text: " / 100" })),
     segBar(["strong", "weak", "none"].map((k) => ({ n: f.counts[k] || 0, words: t(RATING_WORD[k]), color: RATING_COLOR[k] })), { label: t("The posting's lines"), id: "ifit-" + j.id })),
     f.gaps.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Gaps") }), h("ul", { style: "margin:0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm)" }, f.gaps.slice(0, 6).map((g) => h("li", { text: g })))) : null,
@@ -256,7 +256,8 @@ function undoLabel(l) {                                                         
     undo_carry: ["Brought scripts into {what}", "Brought scripts in"],
     undo_scenes: ["Added scenes to {what}", "Added scenes"], undo_map: ["Made the question map of {what}", "Made a question map"],
     undo_answer: ["Changed an answer of {what}", "Changed an answer"], undo_switch: ["Changed the parts the resume prints"],
-    undo_own_copy: ["Started {what} from another edition", "Started an edition from another"], undo_own_edition: ["Brought in an edition for {what}", "Brought in an edition"] };   // 0.10.0: an own edition started or brought in
+    undo_own_copy: ["Started {what} from another edition", "Started an edition from another"], undo_own_edition: ["Brought in an edition for {what}", "Brought in an edition"],   // 0.10.0: an own edition started or brought in
+    undo_own_file: ["Brought in a file for {what}", "Brought in a file"] };       // a document the person made for an edition (POST /api/v1/jobs/own-file)
   const words = L[x.code] || ["A change"];                                          // an unknown step still reads
   return t(what || words.length === 1 ? words[0] : words[1], { what, n: x.n || 0 });   // with its name when it has one
 }

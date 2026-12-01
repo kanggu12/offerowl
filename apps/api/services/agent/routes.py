@@ -29,6 +29,16 @@ def get_paths(a, q, m):
 # ------------------------------------------------------------------ writes
 
 
+def post_paths(a, req, path):
+    """POST /api/v1/paths {paths: [...]}: GET /api/v1/paths with the paths in the body, which holds as many as a run takes
+    (POST /api/v1/autopilot's 2 MB): in a query they broke near 64 KB, so a list the run accepts was refused here first.
+    It reads and starts nothing either."""
+    paths = req.get("paths")  # one path an item, as the run takes them
+    if not isinstance(paths, list) or not all(isinstance(x, str) for x in paths):  # a word was read letter by letter
+        raise ValueError("paths")
+    return autopilot.paths_check(a, paths)  # the verdict: {files, skipped, why}
+
+
 def post_autopilot(a, req, path):
     """POST /api/v1/autopilot: files or folders in, finished documents out."""
     return autopilot.start(a, req)  # the run's key, the files it found and its estimate
@@ -71,6 +81,7 @@ GET = (  # the reads
 )
 POST = (  # the writes
     ("/api/v1/autopilot", post_autopilot),
+    ("/api/v1/paths", post_paths),
     ("/api/v1/autopilot/stop", post_autopilot_stop),
     ("/api/v1/ask", post_ask),
     ("/api/v1/ask/clear", post_ask_clear),

@@ -482,6 +482,11 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
   }
   const HINT = KIT.weak_hint ? (typeof KIT.weak_hint === "string" ? KIT.weak_hint : KIT.weak_hint[STR.lang] || "") : "";   // the job's advice for questions without a script
   const WEAK_LINE = `<div class="kit-weak"><b>${esc(fmt("weak"))}</b>${HINT ? " " + esc(HINT) : ""}</div>`;   // said under the best card when nothing is close
+  // a question no script matches in a kit with no script for such questions: the board was blank (586 px of nothing at 1440,
+  // none at all on a phone, where the page rose to the person's files under it). Said where the answers stand, with the key
+  // back to the contents
+  const noneRow = () => h("div", { class: "empty glass kit-none", role: "status" }, h("h3", { text: fmt("weak") }), HINT ? h("p", { text: HINT }) : null,
+    h("div", { class: "part-keys" }, h("button", { class: "btn", type: "button", onclick: () => goHome() }, icon("grid"), fmt("home"))));
   let secStarts = new Set();                                                        // board positions whose card starts another section (an item number's board runs on past its section)
   function cardHtml(r, n) {                                                         // one item in full: header, then its script
     const it = ITEMS[r.i]; const best = n === 0 && mode === "search";
@@ -573,6 +578,7 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
   function layoutNarrow(el) {                                                       // a narrow view: every answer in one column, in rank order, and the page scrolls
     el.className = "kit-cards phone lang-" + lang;
     el.innerHTML = board.map((r, k) => cardHtml(r, k)).join("");                    // no measuring: the column grows with the cards
+    if (!board.length) el.append(noneRow());                                        // nothing matched: said, never an empty column
     const more = weakMore();                                                        // a question nothing is close to: the others under the best few, a row away
     if (more) el.append(moreRow(tn(more, "{n} more script", "{n} more scripts"), { run: openWeak }));   // the panel's own "more" row (core.js)
     if (words.length) el.querySelectorAll(".kit-card").forEach((c) => markQuery(c, words));   // the query's words underlined
@@ -595,7 +601,9 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
     }
     secStarts = new Set();                                                          // where a board read in the files' order enters another section, said on that card
     if (!asked) board.forEach((r, k) => { if (k && groupOf(ITEMS[r.i]) !== groupOf(ITEMS[board[k - 1].i])) secStarts.add(k); });
+    root.classList.toggle("none", !board.length);                                   // nothing on the board: the list beside it has nothing to list
     if (narrowNow) { layoutNarrow(el); drawRank(); return; }                        // a narrow view scrolls down instead of sliding sideways
+    if (!board.length) { el.classList.add("none"); el.append(noneRow()); boardOrder = []; drawRank(); screensNow(); return; }   // said where the answers stand, the board's room kept (the next keystroke's answers take it without a jump)
     const W = el.clientWidth, H = el.clientHeight;                                  // the room, measured on an empty board
     if (!W || !H) return;                                                           // not laid out (the view is off the page): drawn when it is back (attached)
     if (measured.size > 4000) measured.clear();                                     // a long session: the oldest sizes go
@@ -761,6 +769,7 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
   function show() {                                                                 // rank (or pick the group), then draw everything on one screen
     narrowNow = narrow();                                                           // first, before anything is written
     clearTimeout(tRest);                                                            // a board's later screens are not placed over the contents
+    root.classList.remove("none");                                                  // a board drawn again says again whether it holds nothing (layout)
     if (mode !== "toc" && elCards.classList.contains("tocv")) elCards.innerHTML = "";   // the contents go before the board's classes come: laid out under them, the contents took 170 ms
     root.classList.toggle("browse", mode === "toc");                                // the contents take the whole width: no side list
     root.classList.toggle("narrow", narrowNow);                                     // one column that scrolls down
@@ -900,7 +909,8 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
       e.preventDefault(); e.stopPropagation(); return;
     }
     if (e.key === "/" && !inBox) { qIn.focus({ preventScroll: true }); qIn.select(); e.preventDefault(); return; }
-    if (!inBox && e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.target.closest("input, textarea, select")) { qIn.focus({ preventScroll: true }); qIn.select(); }   // a new question replaces the old one (Space stays a key's own: it presses the key in focus)
+    const typed = e.key.length === 1 || e.key === "Process" || e.isComposing || e.keyCode === 229;   // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
+    if (!inBox && typed && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.target.closest("input, textarea, select")) { qIn.focus({ preventScroll: true }); qIn.select(); }   // a new question replaces the old one (Space stays a key's own: it presses the key in focus)
   });
   let lastW = 0, lastH = 0, tSize = 0;                                              // the room last fitted, and the wait before fitting again
   const watch = window.ResizeObserver ? new ResizeObserver(() => {                  // the view's own room changed: the window, the panel's list folded away, the settings row
