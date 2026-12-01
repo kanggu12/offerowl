@@ -37,7 +37,7 @@ function bytes(n) {                                                             
 }
 function ownerWords(o) {                                                            // whose a file is, in words
   if (!o) return t("Profile");
-  if (o.job) return o.company + (o.role ? "\u00a0· " + o.role : "");               // the dot stays with the company: a wrapped line never opens with it
+  if (o.job) { const j = (S.jobs || []).find((x) => x.id === o.job); return (j ? companyOf(j) : o.company) + (o.role ? "\u00a0· " + o.role : ""); }   // the dot stays with the company: a wrapped line never opens with it; a missing company said so
   return o.name || t("General edition");
 }
 function rowWords(r) {                                                              // what a row is, beyond its name
@@ -47,7 +47,7 @@ function rowWords(r) {                                                          
   if (r.kind === "posting") return t("{n} characters", { n: (n.chars || 0).toLocaleString() });
   if (r.kind === "questions") return t("{a} of {n} answered", { a: n.answered || 0, n: n.total || 0 });
   if (r.group === "made") return [lang, n.count ? (r.name === "deck.pdf" ? t("{n} slides", { n: n.count }) : t("{n} pages", { n: n.count })) : "", n.stale ? t("older than your facts") : ""].filter(Boolean).join(" · ");
-  if (r.group === "sent") return [lang, "sha256 " + (n.sha256 || "")].filter(Boolean).join(" · ");
+  if (r.group === "sent") return [lang, r.date ? t("Sent {day}", { day: String(r.date).slice(0, 10) }) : ""].filter(Boolean).join(" · ");   // its fingerprint read as a raw string of letters on every row: it is on the cell's hover
   if (r.group === "kit") return n.draft ? t("Scripts drafted by the agent") : n.made ? t("Made from the kit") : r.kind === "md" ? t("Scripts you wrote")   // the scripts first: they are what a kit is
     : r.kind === "json" ? t("The kit's settings") : t("Kit note");                  // a kit's JSON is how it is set up, not a note
   return t(LIB_KIND_WORD[r.kind] || r.kind || "");
@@ -90,6 +90,7 @@ function trashLine(n, words) {                                                  
 }
 function trashName(r) { return r.kind === "photo" ? t("Resume photo") : r.name; }    // a removed thing's name as a person reads it
 function trashWhat(r) {                                                             // what it was, under its name
+  if (r.kind === "photo") return trashKind("source");                               // the photo's name says what it was: under it, whose kind of file it is, as a file of the profile says (it read "Resume photo" twice)
   const kind = trashKind(r.kind);
   if (r.kind === "material" && (r.note || {}).copy) return kind + " · " + t("copy {n}", { n: r.note.copy });   // one of several files of one name: which one
   return r.kind === "job" && (r.note || {}).role ? kind + " · " + r.note.role : kind;   // an application says its role too
@@ -101,12 +102,13 @@ function trashWhose(r) {                                                        
 }
 function trashAbout(r) {                                                            // what comes back with it
   const n = r.note || {};
-  if (r.kind === "source") return n.facts ? t("{n} facts", { n: n.facts }) : t(LIB_KIND_WORD[n.ext] || "File");
+  if (r.kind === "source") return n.facts ? (n.pdfs ? t("{n} facts and their PDFs", { n: n.facts }) : t("{n} facts", { n: n.facts })) : t(LIB_KIND_WORD[n.ext] || "File");   // the example's PDFs come back with it, or go with it
   if (r.kind === "job") return n.stage ? t(STAGE[n.stage] || n.stage) : "";
   if (r.kind === "aside") return n.more ? t("More than this") : "";
   return t(LIB_KIND_WORD[n.ext] || "");
 }
 function goneWords(r) {                                                             // what deleting it for good takes, in one sentence
+  if (r.kind === "source" && (r.note || {}).pdfs) return t("The file, the facts read from it and the PDFs typeset from them are deleted, also from the history, so undo cannot bring them back.");   // the example person's PDFs went to the Trash with it
   return ({ source: t("The file and the facts read from it are deleted, also from the history, so undo cannot bring them back."),
     photo: "", job: t("Its posting, documents, files, interview kit and progress are deleted, also from the history, so undo cannot bring them back."),
     edition: t("Its documents are deleted, also from the history, so undo cannot bring them back."), material: t("The file is deleted, also from the history, so undo cannot bring it back."),
@@ -126,7 +128,7 @@ async function trashDo(r, what) {                                               
     return;
   }
   const ok = await askFirst({ title: t("Delete {name} for good?", { name: trashName(r) }), text: goneWords(r), ok: t("Delete for good"), danger: true,
-    lines: ["photo", "aside"].includes(r.kind) ? null : staysLines(r.kind === "source") });
+    lines: ["photo", "aside"].includes(r.kind) ? null : staysLines(r.kind === "source" && !(r.note || {}).example) });   // the example took its details and its PDFs along: they go with it
   if (!ok) return;
   const j = await act(r.delete.path, r.delete.body);                                // gone, also from the undo steps
   trashForget();                                                                    // read again: a folder kept aside counts nowhere, so no count would say it went
@@ -134,7 +136,7 @@ async function trashDo(r, what) {                                               
 }
 async function emptyTrash(rows) {                                                   // every row of the Trash for good, once the person agrees (the asides one by one)
   const n = rows.length;                                                            // what goes
-  const ok = await askFirst({ title: t("Empty the trash?"), ok: t("Delete all for good"), danger: true, lines: staysLines(rows.some((r) => r.kind === "source")),
+  const ok = await askFirst({ title: t("Empty the trash?"), ok: t("Delete all for good"), danger: true, lines: staysLines(rows.some((r) => r.kind === "source" && !(r.note || {}).example)),
     text: tn(n, "{n} thing is deleted for good, also from the history, so undo cannot bring it back.", "{n} things are deleted for good, also from the history, so undo cannot bring them back.") });
   if (!ok) return;
   const j = await act("/api/v1/removed/delete", { all: true });
@@ -208,8 +210,9 @@ function viewLibrary(host) {
   const setUI = (k, v) => { UI[k] = v; if (k !== "libPage") UI.libPage = 0; render(); };   // a new filter starts at the first page
   const counts = d.counts || {};
   // a Library that never held a file (and whose Trash is empty) is one state and its key: no filters, no table head, no
-  // bar of five zeros over "No file matches"; the backup's keys stay, a restore being one way to start
+  // bar of five zeros over "No file matches"; the restore's key stays, a restore being one way to start
   const never = !rows.length && !trashCount();
+  const blank = never && !((S.facts || {}).counts || {}).found && !(S.jobs || []).length && !["name", "email", "phone", "headline", "intro"].some((k) => String((S.details || {})[k] || "").trim());   // nothing a backup would keep: no file, no fact, no application, no detail
   const goOwner = (o) => { if (o && o.job) { S.job = o.job; UI.jobTab = "fit"; act("/api/v1/jobs/select", { job: o.job }); go("jobs"); } else if (o && o.edition) { act("/api/v1/jobs/select", { job: o.edition }); go("documents"); } else go("profile"); };
   fill(host, h("div", { class: "lib" },
     h("div", { class: "lib-top" },
@@ -217,7 +220,7 @@ function viewLibrary(host) {
         h("div", {}, h("h2", { text: t("Library") }), never ? null : h("p", { text: bytes(d.bytes) ? tn(rows.length, "{n} file, {size}", "{n} files, {size}", { size: bytes(d.bytes) }) : tn(rows.length, "{n} file", "{n} files") }))),   // a size only when there is one: "0 files," hung on a comma; one file is one ("1 files")
       never ? h("span", { "aria-hidden": "true" }) : segBar(LIB_GROUPS.slice(1).map(([k, w]) => ({ n: counts[k] || 0, words: t(w), color: LIB_COLOR[k] })), { label: t("Files by kind"), id: "lib", compact: true }),   // the kinds' bar, once there is a file to count (its column kept)
       h("div", { class: "lib-acts" },
-        h("a", { class: "btn small", href: "/api/v1/workspace/backup", download: "", onclick: saveBackup }, icon("download"), t("Back up my files")),   // the disk's room asked first (app.js)
+        blank ? null : h("a", { class: "btn small", href: "/api/v1/workspace/backup", download: "", onclick: saveBackup }, icon("download"), t("Back up my files")),   // the disk's room asked first (app.js); nothing to back up yet, no key that would save an empty workspace
         h("label", { class: "btn small" }, icon("upload"), t("Restore a backup"), h("input", { type: "file", accept: ".zip", hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); } })),
         h("button", { class: "btn small", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with."), null, "warn"); } }, icon("folder"), t("Open the folder")))),
     never ? h("div", { class: "empty glass lib-empty", role: "status" }, h("h3", { text: t("No files yet") }),   // what is missing, and the key that adds it
@@ -242,7 +245,7 @@ function viewLibrary(host) {
           h("span", { class: "lib-name" }, h("b", { text: fileName(r), title: r.name }), h("small", { text: t(LIB_GROUPS.find((g) => g[0] === r.group)[1]) + (r.name !== fileName(r) ? " · " + r.name : "") }))),
         h("span", { class: "lib-own", role: "cell" }, h("button", { class: "lib-ownkey", type: "button", title: t("Open"), onclick: () => goOwner(r.owner) },
           r.owner && r.owner.job ? mono(r.owner.company, "sm", r.owner.stage) : h("span", { class: "lib-ownic", "aria-hidden": "true" }, icon(r.owner ? "file" : "person")), h("span", { text: ownerWords(r.owner) }))),
-        h("span", { class: "lib-about", role: "cell", text: rowWords(r) }),
+        h("span", { class: "lib-about", role: "cell", text: rowWords(r), title: r.group === "sent" && (r.note || {}).sha256 ? "SHA-256 " + r.note.sha256 : null }),   // a copy that went out: its fingerprint on hover, to tell it from another
         h("span", { class: "lib-size", role: "cell", text: bytes(r.size) }),
         h("span", { class: "lib-date", role: "cell", title: String(r.date || ""), text: shortDay(r.date) }),   // the day as 11-09; the hour shows on a hover
         h("span", { class: "lib-keys", role: "cell" },                               // three fixed places: open, to the Desktop, take off, each in words; a row without one keeps its place empty

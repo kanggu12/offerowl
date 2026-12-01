@@ -169,7 +169,8 @@ def title_of(name: str, n: int) -> str:
 
 def add(ws, jid: str, name: str, data: bytes) -> dict:
     """Keep one file as a job's material, byte for byte, and list it. Returns its record. Raises ValueError with a code: job,
-    material_kind, empty, too_large, not_kept, material_duplicate (the same file under the same name is listed already)."""
+    material_kind, not_that_kind (its bytes are not the kind its name says), empty, too_large, not_kept, material_duplicate (the same
+    file under the same name is listed already)."""
     try:
         card = ws.job(jid)  # the job's card on the board
     except ValueError:  # an id no folder could have
@@ -181,8 +182,8 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
         raise ValueError("empty")
     if len(data) > MAX_BYTES:  # over the cap (the upload's own check stops it sooner)
         raise ValueError("too_large")
-    if ext in MAGIC and not data.startswith(MAGIC[ext]):  # a file whose bytes are not the kind its name says
-        raise ValueError("material_kind")
+    if ext in MAGIC and not data.startswith(MAGIC[ext]):  # a file whose bytes are not the kind its name says (a PDF that is no PDF): said so, as the profile's files are,
+        raise ValueError("not_that_kind")  # never as a kind not kept (it read as if a PDF were refused)
     digest = hashlib.sha256(data).hexdigest()  # what came in
     with ws.lock:  # one writer: two uploads never take the same name or id
         d = folder(ws, jid)  # jobs/<job>/materials/

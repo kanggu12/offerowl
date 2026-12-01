@@ -142,7 +142,7 @@ function inspFit() {                                                            
   if (!j) return [h("div", { class: "ins-sec" }, h("h3", { text: t("No job in view") }), h("div", {}, h("button", { class: "btn small", onclick: () => go("jobs"), text: t("Add a job") })))];
   const f = fitOf(j.id);                                                            // its fit
   if (!f || f.error) return [h("p", { class: "hint", text: t("Working out the fit…") })];   // loading, or refused for now
-  return [h("div", { class: "ins-sec" }, h("h3", { text: j.company || j.role || j.id }),
+  return [h("div", { class: "ins-sec" }, h("h3", { text: jobName(j) }),
     h("span", { class: "num", "aria-label": t("Fit {n} of 100", { n: f.score }) }, String(f.score), h("small", { text: " / 100" })),
     segBar(["strong", "weak", "none"].map((k) => ({ n: f.counts[k] || 0, words: t(RATING_WORD[k]), color: RATING_COLOR[k] })), { label: t("The posting's lines"), id: "ifit-" + j.id })),
     f.gaps.length ? h("div", { class: "ins-sec" }, h("h3", { text: t("Gaps") }), h("ul", { style: "margin:0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm)" }, f.gaps.slice(0, 6).map((g) => h("li", { text: g })))) : null,

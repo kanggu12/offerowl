@@ -10,6 +10,7 @@ const A4 = { w: 793.73, h: 1122.53, top: 22.67, bottom: 72 };                   
 const ROOM = (16838 - 340 - 1080) / 15;                                             // the height a page's text may take, to the twip
 const KEEP_LINES = 2;                                                               // the lines a broken paragraph keeps at a page's foot and at the next one's head (LibreOffice's orphans and widows)
 const PHONE = window.matchMedia("(max-width: 859px)");                              // a phone: the pages are scaled to its width
+const NARROW = window.matchMedia("(max-width: 1100px)");                            // a phone's or a narrow window's Documents head (the inspector a drawer): its switches and secondary keys behind one key
 const MARGIN_NAME = { overview: "Overview", career: "Career", edu: "Education", comp: "Strengths", skills: "Skills",  // the margin's labels, in the app's language
   detail: "Experience", about: "About me", motivation: "Motivation", list: "Lists", head: "Profile" };
 
@@ -623,16 +624,17 @@ function viewDocuments(host) {                                                  
   // what exists to be made. With no fact kept the resume has no block and nothing can be typeset (the build only
   // ended on the missing name); files the person brought in for this edition stand for its documents, and an English
   // edition waiting for its translation has its own band. The letter's tab with no letter (or none known yet) is its body's
-  // own empty state, and the head offers no key for a document that is not there
+  // own empty state; the head's keys are the edition's and stay on it (a row that held only "As you wrote it" was an empty band)
   const ownFiles = ((j || named() || {}).own_info || {}).files || [];               // files brought in for this edition
   const nothing = !!(m && !m.error && !(m.blocks || []).length && !ownFiles.length && !(m.missing || []).includes("needs_translation"));   // no fact kept: nothing to typeset
+  UI.docsBare = nothing;                                                            // and no inspector beside it (app.js render): five tabs about sentences that are not there
   const cm = UI.doc === "cover" && j ? coverModel() : null;                          // the letter, on its tab
   const noLetter = UI.doc === "cover" && !frozen && (!j || !cm || !!cm.error || (cm.state !== "drafted" && !ownFileIn(ed, "cover")));   // its tab with no letter: a submitted application keeps its own words (sentPanel)
-  const bare = !frozen && (noLetter || nothing);                                    // the tab's document does not exist: no blind, part, depth, export or lock key for it
+  const bare = !frozen && nothing;                                                  // no document at all: no blind, part, depth, export or lock key
   // the next step before any PDF, once there is an edition to make them of; a submitted application has none (its lock says so
   // beside it: a key that could not be pressed only said why on a hover a phone cannot show). With nothing to typeset it waits,
   // its reason beside it (pressed, it sent a build that ended on the missing name, and its band outlived the cause)
-  const makeBtn = frozen || noLetter ? null : h("button", { class: "btn" + (b || !ed || nothing ? "" : " primary"), disabled: !ed || building || nothing || null,
+  const makeBtn = frozen ? null : h("button", { class: "btn" + (b || !ed || nothing ? "" : " primary"), disabled: !ed || building || nothing || null,
     "data-key": "doc-make", onclick: () => makePdfs() }, icon("file"), building ? [h("span", { class: "w-l", text: t("Making the PDFs…") }), h("span", { class: "w-s", text: t("Making…") })] : t("Make PDFs"));   // a phone's busy key says it short: its longer words took a row more of the head, and the page moved while the PDFs were made
   const makeWhy = makeBtn && nothing ? h("span", { class: "hint docwhy", text: t("No facts kept yet") }) : null;   // why it waits, beside it: a state, never a hover a phone cannot show
   // The blind edition's switch: on, the PDFs are made again with the names of the person's table under bars. It shows what the
@@ -641,10 +643,11 @@ function viewDocuments(host) {                                                  
   const blindSwitch = !ed || bare ? null : h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: asked === null ? !!(b && b.blind) : asked,   // the pages as they are, or as asked
     disabled: building || !!S.engine || !!(j && j.locked) || null, onchange: (e) => makeBlind(e.target.checked) }), h("span", { class: "track" }), t("Blind edition"));   // a submitted edition stays as it went
   // The parts of the resume this edition prints (POST /api/v1/jobs/form): the about-me and the time at each company. The canvas
-  // follows at once; the PDFs show as made before the change until Make PDFs makes them again. Only on the resume's tab, and never
-  // for a submitted application (its documents stay as they went)
+  // follows at once; the PDFs show as made before the change until Make PDFs makes them again. On every tab, as the edition's other
+  // keys are (on the resume's alone, the keys' row wrapped otherwise than on the other tabs and the head changed its height), and
+  // never for a submitted application (its documents stay as they went)
   const sw = (m && m.switches) || {};                                               // the model says what the edition prints now
-  const partSwitch = (key, words, hint) => !ed || bare || UI.doc !== "resume" || ownFileIn(ed, "resume") ? null : h("label", { class: "toggle", "data-key": "doc-part-" + key, title: hint ? t(hint) : null },
+  const partSwitch = (key, words, hint) => !ed || bare || ownFileIn(ed, "resume") ? null : h("label", { class: "toggle", "data-key": "doc-part-" + key, title: hint ? t(hint) : null },
     h("input", { type: "checkbox", checked: sw[key] !== false, disabled: building || frozen || !m || null, onchange: (e) => setResumePart(key, e.target.checked) }),
     h("span", { class: "track" }), t(words));                                       // a switch with its words, as the blind edition's
   const partSwitches = [partSwitch("about", "About me", "The about-me and the motivation"), partSwitch("tenure", "Tenure")];   // the about-me first: the part most editions choose; it takes the motivation with it
@@ -652,27 +655,45 @@ function viewDocuments(host) {                                                  
   // a state, not a key: words with their sign, never a box the height of the keys beside them
   const ownChip = b && (b.notes || []).includes("own_file") ? h("span", { class: "docstate" }, icon("file", 14), h("span", { text: t("Your own file") }))
     : ed && (ed.own || []).includes(lang) ? h("span", { class: "docstate" }, icon("edit", 14), h("span", { text: t("As you wrote it") })) : null;
-  const lockBtn = !j || bare ? null : j.locked ? h("span", { class: "docstate ok" }, icon("lock", 14), h("span", { text: t("Submitted and locked") })) :  // the general edition is never submitted
+  const lockBtn = !j || bare ? null : j.locked ? h("span", { class: "docstate ok" }, icon("lock", 14), h("span", { class: "w-l", text: t("Submitted and locked") }), h("span", { class: "w-s", text: t("Submitted") })) :  // the general edition is never submitted; a phone's head says it short, beside its lock
     h("button", { class: "btn lockkey", disabled: !b || counts.unsupported > 0 || null, onclick: () => lockJob(j.id), title: t("Lock when submitted"), "aria-label": t("Lock when submitted") },
       icon("lock"), h("span", { class: "w", text: t("Lock when submitted") }));  // the rule of the export; on a phone its sign alone, beside the other two
-  const jobName = j ? [j.company, j.role].filter(Boolean).join(", ") || j.id : "";  // the application in view
+  const jobName = j ? [companyOf(j), j.role].filter(Boolean).join(", ") : "";      // the application in view (a missing company said so)
   // "For {job}" only when this edition was written or brought in for it; a job with none of its own shows the general
   // resume, and says so (a submitted application's own files are its own)
   const ownForJob = !!(j && ((m && m.draft && m.draft.own) || (ed && (ed.own || []).includes(lang)) || ownFileIn(ed) || (j.locked && j.locked.brought)));
   const from = (((j || named()) || {}).own_info || {}).from;                        // the edition its words were started from, when they were
+  const edrm = named() ? h("button", { class: "btn small quiet danger edrm", type: "button", "data-key": "edition-remove", "aria-label": t("Remove the edition {name}", { name: named().name }),   // a named edition: off the list, into the Trash; at the row's end, away from its name and the keys that make it
+    onclick: () => removeAct("/api/v1/jobs/remove", { job: named().id }, t("Removed the edition {name}. It waits in the trash.", { name: named().name })) }, icon("trash"), t("Remove this edition")) : null;
+  const start = startKey(), write = bare ? null : writeKey(), depth = bare ? null : depthKey();   // the keys used now and then: another edition's words, the agent's draft, the depth review
+  const zoom = bare || noLetter ? null : zoomSeg();                                 // a phone's page size, on the live resume
+  // A phone's head, and a narrow window's, is four rows of one height on every tab: the edition's words, the keys that make and
+  // send its PDFs, the documents, how they show (on a phone it was 371 to 508 px, the document under the first screen). Its
+  // switches, its states and the keys used now and then wait behind Options, whose panel opens under the tabs, so the tabs
+  // never move under the finger. A tab with no page to show keeps the place of the choice of how to see one, unseen, so its
+  // row wraps as the others do
+  const narrow = NARROW.matches;
+  const more = narrow ? [ownChip, blindSwitch, ...partSwitches, zoom, evsum, write, depth, start, j && !j.locked ? lockBtn : null, edrm].filter(Boolean) : [];   // what Options holds
+  const optsKey = more.length ? h("button", { class: "btn docopts-key", type: "button", "data-key": "doc-options", "aria-expanded": UI.docOpts ? "true" : "false", "aria-controls": "docopts",
+    onclick: () => { UI.docOpts = !UI.docOpts; render(); } }, icon("sliders"), t("Options")) : null;   // its panel opens and closes in place
+  const two = !!(j && !ownForJob);                                                  // the resume's tab says more than the others ("the general resume as it is"): two lines on every tab
+  const whyHere = why && !counts.unsupported && !bare ? h("span", { class: "hint why", text: why }) : null;   // why export waits: beside its key on a narrow head, at the tools' end on a wide one
+  const unseen = narrow && !bare && (noLetter || !modes) ? h("div", { class: "seg viewseg unseen", "aria-hidden": "true", inert: true },   // the place of Live and Typeset PDF on a tab that has none
+    [["live", "Live"], ["typeset", "Typeset PDF"]].map(([k, w]) => h("button", { type: "button", tabindex: "-1", text: t(w) }))) : null;
   fill($("dochead"),                                                                // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
-      h("span", { class: "sub", text: (j ? (ownForJob || UI.doc !== "resume" ? t("For {job}", { job: jobName }) : t("For {job}: the general resume as it is", { job: jobName })) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it"))   // "the general resume" only on the resume's tab
+      h("span", { class: "sub" + (two ? " sub-2" : ""), text: (j ? (ownForJob || UI.doc !== "resume" ? t("For {job}", { job: jobName }) : t("For {job}: the general resume as it is", { job: jobName })) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it"))   // "the general resume" only on the resume's tab
         + (from ? " · " + t("Started from {name}", { name: from.name || from.job }) : "") }),   // and where its words came from
-      startKey(),                                                                   // beside what the edition prints: start it from another edition's words
-      h("span", { class: "grow" }), h("div", { class: "docacts" }, ownChip, blindSwitch, ...partSwitches, bare ? null : writeKey(), bare ? null : depthKey(), makeWhy, makeBtn,   // the page's actions beside its title, as one group
-        bare ? null : h("span", { class: "expgrp" }, exportBtn, lockBtn)),   // Export and its lock on one row, for a document that exists
-      named() ? h("button", { class: "btn small quiet danger edrm", type: "button", "data-key": "edition-remove", "aria-label": t("Remove the edition {name}", { name: named().name }),   // a named edition: off the list, into the Trash; at the row's end, away from its name and the keys that make it
-        onclick: () => removeAct("/api/v1/jobs/remove", { job: named().id }, t("Removed the edition {name}. It waits in the trash.", { name: named().name })) }, icon("trash"), t("Remove this edition")) : null),
+      narrow ? null : start,                                                        // beside what the edition prints: start it from another edition's words
+      narrow ? null : h("span", { class: "grow" }), narrow ? h("div", { class: "docacts" }, optsKey, makeWhy, makeBtn, bare ? null : h("span", { class: "expgrp" }, exportBtn, j && j.locked ? lockBtn : null), whyHere)   // a narrow head: Options, then the keys that make and send, on a row of their own (no spacer: one wrapped alone after a long subtitle and added a row's gap)
+        : h("div", { class: "docacts" }, ownChip, blindSwitch, ...partSwitches, write, depth, makeWhy, makeBtn,   // the page's actions beside its title, as one group
+          bare ? null : h("span", { class: "expgrp" }, exportBtn, lockBtn)),   // Export and its lock on one row, for a document that exists
+      narrow ? null : edrm),
     // what is shown; why export waits at the row's right (under the keys it came and went, and the head jumped 27 px); the
     // inspector's key at the row's end where it is a drawer
-    h("div", { class: "doctools" }, docTabs, bare ? null : modes, bare ? null : zoomSeg(), evsum, h("span", { class: "grow" }), why && !counts.unsupported && !bare ? h("span", { class: "hint why", text: why }) : null,   // no page, no choice of how to see it; no export key, no word on why it waits
-      h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))));
+    h("div", { class: "doctools" }, docTabs, bare || noLetter ? unseen : modes || unseen, narrow ? null : zoom, narrow ? null : evsum, h("span", { class: "grow" }), narrow ? null : whyHere,   // no page, no choice of how to see it; no export key, no word on why it waits
+      nothing ? null : h("button", { class: "btn insp-toggle", onclick: () => { UI.drawer = true; render(); }, "aria-label": t("Open the inspector") }, icon("panel"), t("Inspector"))),   // no document, no inspector to open
+    UI.docOpts && more.length ? h("div", { class: "docopts", id: "docopts", role: "group", "aria-label": t("Options") }, more) : null);   // under the tabs: opened, it moves the page, never the tabs
   const subline = $("dochead").querySelector(".viewhead > .sub"); if (subline) subline.title = subline.textContent;   // a subtitle the wide head cuts short with an ellipsis keeps its words on hover
   fill(host,
     buildBand(ed),                                                                  // the last PDFs of this edition failed: why, with the key that fixes it
@@ -680,7 +701,7 @@ function viewDocuments(host) {                                                  
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     blindBand(b),                                                                   // a blind edition says what its pages are
     checksBand(b),                                                                  // the checks its typeset pages failed, which keep them home
-    polishBand(b, ed, building),                                                    // and what they would polish, which does not, in a room of its own
+    polishBand(b, ed, building, m),                                                 // and what they would polish, which does not, in a room of its own
     changesBand(b, ed),                                                             // the pages changed since the copy that last went out
     docBody(m, j));
   // one main key in sight: an empty page's own next step, or the Save of a sentence being edited in the inspector, outranks the head's
@@ -764,14 +785,16 @@ function checksBand(b) {                                                        
     lines.length > 8 ? moreRow(t("{n} more", { n: lines.length - 8 })) : null);
 }
 // What the checks would polish has its own room above the page (the box came with the PDFs and pushed the page 125 px
-// down). The room is one line of one height while this edition's PDFs are made or exist: the build's step while it runs,
-// then how many places are worth a look before sending, their list a key away (it opens under the line at the person's own
+// down). The room is one line of one height from the view's first draw: that nothing was checked yet, the build's step while
+// it runs, then how many places are worth a look before sending, their list a key away (it opens under the line at the person's own
 // press), or that there is nothing to polish. So the page never moves when the notes come. Never a reason to keep the PDFs
 // home: a failure says more first, in its own band
-function polishBand(b, ed, building) {
+function polishBand(b, ed, building, m) {
   if (UI.doc !== "resume" || (job() && job().locked) || !ed) return null;           // the resume's lines, on its tab; a submitted application is not made again (it showed on the letter's tab of one)
-  if (!building && !b) return null;                                                 // no PDFs, none on the way: no room to hold
   const room = (...kids) => h("div", { class: "band info docnotes", role: "status", "data-key": "doc-notes" }, ...kids);
+  // before the first PDFs the room is there too, from the view's first draw, saying so: it came with the first build and
+  // moved the page 79 px down at 1440 px. No room over a resume that is not there yet, nor over a file the person made
+  if (!building && !b) return m && (m.blocks || []).length && !ownFileIn(ed, "resume") ? room(h("p", { text: t("Not checked yet") })) : null;
   if (building) { const tk = task("build:" + ed.id); return room(pill("busy", t(STEP_WORDS[tk.step] || "Making the PDFs…"))); }   // the step, in the room the notes take: the key above says it is busy
   const items = Array.isArray(b.polish) && !(b.issues || []).length ? b.polish : [];   // a failure's band says more first
   if (!items.length) return room(h("p", { text: t("Nothing to polish") }));         // checked: no line worth a look
@@ -1035,7 +1058,7 @@ function writeBand(m) {                                                         
     h("button", { class: "btn small", onclick: () => writeResume(ed.id), text: t("Write the resume") }), error);
 }
 function writeKey() {                                                              // the agent writes the resume: a key in the head when no band says so over the page
-  const ed = edition(), m = UI.doc === "resume" || UI.doc === "deck" ? resumeModel() : null;   // the edition and its model; the deck's slides take the resume's sentences, so its tab has the same key
+  const ed = edition(), m = resumeModel();                                         // the edition and its model; the deck's slides take the resume's sentences: the edition's key, on every tab of the head
   if (!ed || !m || m.draft || !agentOn() || (job() && job().locked) || (ed.own || []).includes(docLang()) || ownFileIn(ed)) return null;   // a draft exists, or nothing to write
   const busy = task("write:" + ed.id).state === "running";                         // writing now
   return h("button", { class: "btn agent", disabled: busy || null, title: job() ? t("Writing sends your facts and the posting to the agent.") : t("Writing sends your facts to the agent."),

@@ -293,7 +293,7 @@ class KeptAsTheyCame(Server):
 
     def test_a_binary_kind_must_start_as_that_kind(self):
         code, out = self.send("random.pdf", b"\x00\x01 not a pdf at all " * 10)  # bytes named .pdf
-        self.assertEqual((400, "material_kind"), (code, out.get("what")))  # refused as the kind it is not
+        self.assertEqual((400, "not_that_kind"), (code, out.get("what")))  # refused as what it is: not a PDF (material_kind read as "PDFs are not kept")
         self.assertEqual("ok.pdf", self.add("ok.pdf", b"%PDF-1.4\n%fictional\n")["name"])  # a PDF's own start is kept
 
     def test_the_same_file_again_is_said_and_a_removed_copy_takes_no_number(self):

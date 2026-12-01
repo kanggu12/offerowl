@@ -113,24 +113,28 @@ class EmptyPages(unittest.TestCase):
                        aligned: make && why ? Math.abs(mid(make) - mid(why)) <= 2 : null, views: !!head.querySelector('.viewseg'),
                        empties: body.querySelectorAll('.docempty').length, title: (body.querySelector('.docempty h3') || {}).textContent,
                        bodyKeys: [...body.querySelectorAll('button')].map((b) => b.textContent), paras: body.querySelectorAll('.docempty p').length,
-                       insp: (document.getElementById('ipanel') || {}).innerText || '', height: Math.round(head.getBoundingClientRect().height) }; }""")
+                       side: document.getElementById('side').hidden, toggle: !!head.querySelector('.insp-toggle'),
+                       wide: Math.round(document.getElementById('canvas').getBoundingClientRect().width), work: Math.round(document.getElementById('work').getBoundingClientRect().width),
+                       height: Math.round(head.getBoundingClientRect().height) }; }""")
             heads.append(got["height"])
             self.assertEqual(1, got["empties"], doc)  # one state
             self.assertEqual(0, got["paras"], doc)  # no sentence of how to use the page under it
             self.assertFalse(got["views"], doc)  # no Live or Typeset PDF for a page that is not there
-            self.assertNotIn(got["title"], got["insp"], doc)  # the inspector does not say it again
-            self.assertIn("No sentences yet", got["insp"], doc)  # it says its own state
+            self.assertTrue(got["side"], doc)  # no inspector: its five tabs spoke of sentences that are not there
+            self.assertFalse(got["toggle"], doc)  # nor a key that opens it
+            self.assertGreater(got["wide"], got["work"] - 120, doc)  # the state takes the page's width, not a column beside an empty rail
             if doc == "cover":
                 self.assertEqual("A cover letter is written for one job", got["title"])
                 self.assertEqual(["Add a job"], got["bodyKeys"])  # the key that does it
-                self.assertEqual([], got["keys"])  # no key of the head for a letter that does not exist
             else:
                 self.assertEqual("Your resume starts with your files" if doc == "resume" else "Your portfolio deck starts with your files", got["title"])
                 self.assertEqual(["Add material"], got["bodyKeys"])
-                self.assertEqual(["Make PDFs"], got["keys"])  # no blind edition, parts, depth, export or lock key
-                self.assertTrue(got["make"])  # it waits: nothing to typeset
-                self.assertEqual("No facts kept yet", got["why"])  # with its reason beside it
-                self.assertTrue(got["aligned"])  # on the key's line
+            # the head's keys are the edition's, the same on every tab (a tab with none kept an empty row): no blind edition,
+            # parts, depth, export or lock key while nothing can be made, and Make PDFs waits with its reason beside it
+            self.assertEqual(["Make PDFs"], got["keys"], doc)
+            self.assertTrue(got["make"], doc)  # it waits: nothing to typeset
+            self.assertEqual("No facts kept yet", got["why"], doc)  # with its reason beside it
+            self.assertTrue(got["aligned"], doc)  # on the key's line
         self.assertEqual(1, len(set(heads)), heads)  # the head keeps one height on every tab: the tabs never move under the pointer
 
     def test_2_insights_with_nothing_to_count_is_one_state(self):
@@ -153,7 +157,42 @@ class EmptyPages(unittest.TestCase):
         self.assertFalse(got["head"])
         self.assertTrue(all(not s.rstrip().endswith(",") for s in got["sum"]), got["sum"])  # no count hung on a comma
         self.assertEqual("No files yet\nAdd material", got["empty"].strip())
-        self.assertTrue(got["backup"])  # a restore is one way to start: the backup's keys stay
+        self.assertFalse(got["backup"])  # nothing to back up yet: no key that would save an empty workspace
+        self.assertTrue(p.evaluate("!!document.querySelector('.lib-acts input[type=file][accept=\".zip\"]')"))  # a restore is one way to start: its key stays
+
+    def test_3b_an_empty_profile_says_its_counts_once_and_shows_no_empty_preview(self):
+        # the head's line said "0 kept, 0 to confirm, 0 dropped" over four tabs of zeros that said it again; under each
+        # field that carries highlights, "How it reads" stood over an empty preview drawn as a lone thin rule; the add form
+        # opened on "Other", the last kind, with fields shaped for a job
+        p = self.page
+        self.view("profile", wait=1200)
+        got = p.evaluate("""() => ({ sub: !!document.querySelector('#canvas .viewhead .sub'), tabs: document.querySelectorAll('#canvas .fact-tabs button').length,
+          previews: [...document.querySelectorAll('#canvas .md-preview, #canvas .md-label')].filter((e) => e.getClientRects().length).length,
+          empty: (document.querySelector('#canvas .factlist .empty') || {}).textContent })""")
+        self.assertEqual({"sub": False, "tabs": 0, "previews": 0, "empty": "No facts here yet."}, got)
+        try:
+            p.fill("[data-key=d-headline]", "Builds ==payments==")  # words: how they read, under them
+            p.wait_for_timeout(300)
+            shown = p.evaluate("[...document.querySelectorAll('#canvas .md-preview, #canvas .md-label')].filter((e) => e.getClientRects().length).map((e) => e.textContent)")
+            self.assertEqual(["How it reads", "Builds payments"], shown)
+            p.fill("[data-key=d-headline]", "")  # emptied: gone again
+            p.wait_for_timeout(300)
+            self.assertEqual(0, p.evaluate("[...document.querySelectorAll('#canvas .md-preview, #canvas .md-label')].filter((e) => e.getClientRects().length).length"))
+        finally:
+            p.wait_for_timeout(900)  # the field's pause is saved: empty again
+        p.click("[data-key=fact-add]")
+        p.wait_for_selector("[data-key=f-add-kind]", timeout=5000)
+        self.assertEqual("role", p.evaluate("document.querySelector('[data-key=f-add-kind]').value"))  # the first kind, a job held
+        p.evaluate("UI.factAdd = false; forget('f-add-'); render()")
+
+    def test_3c_the_library_s_rows_say_what_a_person_reads(self):
+        # a sent copy's row printed its fingerprint ("English · sha256 ce274ff009d4"); the Trash's photo row said
+        # "Resume photo" over "Resume photo"
+        p = self.page
+        got = p.evaluate("""() => ({ sent: rowWords({ group: 'sent', lang: 'en', date: '2026-11-07 10:00', note: { sha256: 'ce274ff009d4' } }),
+          photo: [trashName({ kind: 'photo', note: { ext: 'jpg' } }), trashWhat({ kind: 'photo', note: { ext: 'jpg' } })] })""")
+        self.assertEqual("English · Sent 2026-11-07", got["sent"])  # its language and the day it went
+        self.assertNotEqual(got["photo"][0], got["photo"][1])  # the name once
 
     def test_4_a_phone_s_empty_make_starts_with_its_drop_zone(self):
         # four tiles of zeros came first and the drop zone started under the fold (y 715 of 844); the steps were
@@ -229,7 +268,7 @@ class EmptyPages(unittest.TestCase):
             p.evaluate("api('/api/v1/jobs/build', { job: '-general', lang: 'en', theme: 'auto', maxPages: 2, cover: false })")   # as an older page or a program sent it
             p.wait_for_function("refresh().then(() => true) && task('build:-general').state === 'error'", timeout=20000)
             self.view("documents", "resume", 1200)
-            band = "() => [...document.querySelectorAll('#canvas > .band')].map((e) => e.innerText)"
+            band = "() => [...document.querySelectorAll('#canvas > .band:not(.docnotes)')].map((e) => e.innerText)"   # a failure's band; the notes' room has its own
             self.assertTrue(any("name" in b.lower() for b in p.evaluate(band)), p.evaluate(band))  # the cause holds: said
             self.view("make", wait=900)
             p.click("[data-act=example]")  # the example, by its key on Make
@@ -274,6 +313,19 @@ class EmptyPages(unittest.TestCase):
         p.wait_for_function("S.facts.counts.kept > 0", timeout=20000)
         self.view("make", wait=1500)
         self.assertEqual(["These facts are the example's. Remove the example"], p.evaluate(line))
+
+    def test_6b_make_says_states_never_how_to(self):
+        # with the example's facts kept and no PDF, the documents' tile said "The PDFs show here." and the third column
+        # "Your resume already reads in Documents ... Make the PDFs there once it reads right."
+        p = self.page
+        self.view("make", wait=1500)
+        got = p.evaluate("""() => ({ tiles: [...document.querySelectorAll('#canvas .pipe-step')].map((e) => e.innerText),
+          card: [...document.querySelectorAll('#canvas .flow-col:nth-child(3) .card')].map((e) => e.innerText).join(' '),
+          bars: [...document.querySelectorAll('#canvas .pipe-step')].map((e) => !!e.querySelector('.vb-track')) })""")
+        self.assertEqual(4, len(got["tiles"]))
+        for words in ("show here", "Drop your files below", "cites its facts", "already reads in Documents", "Make the PDFs there"):
+            self.assertNotIn(words, " ".join(got["tiles"]) + " " + got["card"])
+        self.assertEqual([True] * 4, got["bars"])  # a count of none is its bar, empty
 
     def test_7_the_example_s_pages_count_only_what_they_have(self):
         # the cards come with their data (the facts' and the career's before any application); a Library with a file
@@ -363,7 +415,8 @@ class ExamplePdfs(unittest.TestCase):
     def test_1_the_korean_example_s_first_pdfs_have_no_notes_and_the_page_never_moves(self):
         # the example's own first PDF came with "Worth a look before you send them:" and two lines that end on one word,
         # and the box pushed the page 125 px down when it came. Its words are fixed by its words (the same meaning in other
-        # words), and the notes have a room above the page that is there from the press of Make PDFs on, one height in every state
+        # words), and the notes have a room above the page that is there from the view's first draw, one height in every
+        # state (it came with the first build and moved the page from 257 to 337 px at 1440 px)
         p = self.page
         p.evaluate("go('make')")
         p.wait_for_timeout(600)
@@ -376,27 +429,23 @@ class ExamplePdfs(unittest.TestCase):
             p.set_viewport_size({"width": width, "height": 900 if width > 600 else 740})
             p.wait_for_timeout(600)
             tops, rooms = seen.setdefault(width, (set(), set()))
-            if run > 1:  # the room is there from the first build on: a later one never moves the page
-                tops.add(p.evaluate(top))
+            tops.add(p.evaluate(top))  # before any PDF too: the room is there from the view's first draw
+            rooms.add(p.evaluate(room))
             p.click("#dochead .docacts button:has-text('PDF')")  # Make PDFs, by its words (the key had no name of its own before)
             p.wait_for_function("task('build:-general').state === 'running'", timeout=20000)
             while p.evaluate("task('build:-general').state") == "running":
-                if run > 1:
-                    tops.add(p.evaluate(top))
-                    rooms.add(p.evaluate(room))
-                    tops.discard(None)  # a redraw's frame before its pages are laid out: no place yet, not a move
+                tops.add(p.evaluate(top))
+                rooms.add(p.evaluate(room))
+                tops.discard(None)  # a redraw's frame before its pages are laid out: no place yet, not a move
                 p.wait_for_timeout(200)
             b = self.built("ko")
             p.wait_for_timeout(800)
-            if run > 1:
-                tops.add(p.evaluate(top))
-                rooms.add(p.evaluate(room))
+            tops.add(p.evaluate(top))
+            rooms.add(p.evaluate(room))
             self.assertEqual([], b["polish"], run)  # nothing worth a look
             self.assertEqual([], b["checks"], run)  # and nothing that keeps them home
         p.set_viewport_size({"width": 1440, "height": 900})
         for width, (tops, rooms) in seen.items():
-            if width == 1440 and not tops:
-                continue
             self.assertEqual(1, len(tops), (width, tops))  # the page stood still
             self.assertEqual(1, len(rooms), (width, rooms))  # the room kept its height, busy and done
         self.assertEqual("다듬을 곳 없음", p.evaluate("document.querySelector('[data-key=doc-notes]').innerText.trim()"))  # the room says so: "Nothing to polish"

@@ -43,6 +43,16 @@ def add_example(api, lang: str | None = None) -> dict:
     return rec  # its record
 
 
+def example_person(person: dict) -> bool:
+    """Is this the person an edition printed the example person: the example's email, under either of its names?"""
+    from .facts import details_from  # the fields a profile file fills in
+    for doc in (EXAMPLE, EXAMPLE_EN):  # either language of the example
+        ex = details_from(json.loads(doc.read_text(encoding="utf-8")))  # its name, its English name and its email
+        if ex["email"] and str(person.get("email") or "").strip() == ex["email"] and str(person.get("name") or "").strip() in {ex["name"], ex["name_en"]}:
+            return True
+    return False
+
+
 def drop_example(api) -> int:
     """Take the fictional example out before a person's own files are read: its file, its facts and the details it
     filled in (remove_material). Returns how many example files went."""
@@ -61,8 +71,14 @@ def remove_material(api, mid: str) -> None:
     if not rec:  # a stale page, or a made-up id
         raise ValueError("material")
     stash = {"candidates": []}  # what it takes along, for the Removed list's put-back
+    marks = []  # the example person's PDFs, set aside with it (documents.aside_marks)
+    if rec.get("example"):  # the PDFs typeset from the example go with it, in this same undo step
+        from .. import documents  # the editions are the documents'
+        marks = documents.aside_marks(api, example_person)
     # one undo brings it all back, the stash included: undone, the stash goes
-    with api.ws.change({"code": "undo_remove_material", "title": str(rec.get("name") or "")[:60]}, FACT_FILES + [f"sources/removed/{mid}.json"]):
+    with api.ws.change({"code": "undo_remove_material", "title": str(rec.get("name") or "")[:60]}, FACT_FILES + [f"sources/removed/{mid}.json"] + marks):
+        if marks:  # set aside first: Make, Documents and the Library no longer count them, Undo shows them again
+            stash["documents"] = documents.put_aside(api, marks, mid)
         api.ws.update_material(mid, removed=True, removed_at=now_minute())  # hidden, with the day and hour the list shows
         if rec.get("example"):  # its name, email and phone leave with it, unless the person changed them since
             from .facts import details_from  # the fields a profile file fills in
@@ -108,12 +124,15 @@ def removed_source(ws, mid: str) -> dict | None:
 
 
 def removed_sources(ws) -> list[tuple[dict, int]]:
-    """Every source taken off and not deleted for good, as the Trash lists them: (its record, the facts a put-back brings)."""
+    """Every source taken off and not deleted for good, as the Trash lists them: (its record, the facts a put-back brings).
+    The example's record carries "pdfs", how many editions of the example person's PDFs were set aside with it."""
     out = []  # in the order they were brought in
     for m in ws.all_materials():  # brought in for the profile
         if not (isinstance(m, dict) and m.get("removed") and SOURCE_ID.fullmatch(str(m.get("id") or ""))):  # on the list, or no record
             continue
         stash = read_json(stash_file(ws, m["id"]), None)  # what it took along
+        if isinstance(stash, dict) and stash.get("documents"):  # a copy of the record: the list's own is not changed
+            m = {**m, "pdfs": len(stash["documents"]) if isinstance(stash["documents"], list) else 0}
         out.append((m, len(stash.get("candidates") or []) if isinstance(stash, dict) else int(m.get("facts") or 0)))  # the facts it gives back
     return out
 
@@ -154,8 +173,12 @@ def source_back(api, mid: str) -> dict:
         base = took.get("base")  # the imported profile it was
         if any(c.get("origin") == "profile" for c in cands) and not (isinstance(base, dict) and facts.base() is None):  # its profile is gone, or another one is in its place
             whole = False
+        marks = [str(x) for x in took.get("documents") or [] if isinstance(x, str)]  # the example person's PDFs set aside with it
         # one undo takes it off again: the stash comes back with it
-        with ws.change({"code": "undo_put_back", "title": str(rec.get("name") or "")[:60]}, FACT_FILES + [f"sources/removed/{mid}.json"]):
+        with ws.change({"code": "undo_put_back", "title": str(rec.get("name") or "")[:60]}, FACT_FILES + [f"sources/removed/{mid}.json"] + marks):
+            if marks:  # shown again, unless a later build of their edition took their place
+                from .. import documents  # the editions are the documents'
+                documents.bring_back(api, marks, mid)
             if whole:
                 now = read_json(ws.path("sources", "candidates.json"), {})  # the list as it is
                 kept = [c for c in now.get("kept") or [] if isinstance(c, dict)]
@@ -218,6 +241,7 @@ def purge_source(api, mid: str) -> tuple[set, object]:
         raise ValueError("removed")
     stored = Path(str(rec.get("file") or "")).name  # its file's name in sources/
     stash = read_json(stash_file(ws, mid), None)  # what it took along
+    marks = [str(x) for x in (stash.get("documents") or [] if isinstance(stash, dict) else []) if isinstance(x, str)]  # the example person's PDFs set aside with it
     mine = {c.get("cid"): c for c in (stash.get("candidates") or [] if isinstance(stash, dict) else []) if isinstance(c, dict)}  # its facts
     for snap in ws.snapshots("sources/candidates.json"):  # and every copy of them the undo steps hold
         for c in (snap.get("kept") or []) if isinstance(snap, dict) else []:
@@ -229,6 +253,9 @@ def purge_source(api, mid: str) -> tuple[set, object]:
     words -= {str(c.get("title") or c.get("statement") or "")[:60] for c in live}  # words another fact still has are not its own
     words.discard("")
     gone(ws.material_path(rec))  # the file itself, first: held open elsewhere, nothing else changes
+    if marks:  # the editions still set aside for it go for good: their PDFs printed the example person
+        from .. import documents  # the editions are the documents'
+        documents.drop_aside(api, marks, mid)
     gone(stash_file(ws, mid))  # and what it took along (its facts' words), before any record changes
     write_json(ws.path("sources", "materials.json"), [m for m in items if not (isinstance(m, dict) and m.get("id") == mid)])  # its record
     high = ws.prefs().get("sources_high")  # its id is never given again (Workspace.add_material)
@@ -249,6 +276,10 @@ def purge_source(api, mid: str) -> tuple[set, object]:
                 hit = True
                 continue
             text = files[rel]
+            if rel in marks and text and f'"{mid}"' in text:  # its mark on an edition deleted with it: no undo writes it into an empty folder
+                del files[rel]
+                hit = True
+                continue
             if not text or rel not in FACT_FILES:  # a file it never was in
                 continue
             try:

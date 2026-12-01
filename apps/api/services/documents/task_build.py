@@ -565,6 +565,8 @@ class Builds:
         if deck and from_source:  # its deck was written from the person's deck source: which one (another makes it stale)
             info["deck_src"] = self.deck_stamp()
         write_json(out_dir / "build.json", info)  # kept with the edition
+        from .documents import ASIDE  # the mark that set the last build aside with the example
+        (out_dir / ASIDE).unlink(missing_ok=True)  # this build is the person's own now, even in bytes the same as the one set aside
         self._clean_engine(job_id, lang, out_dir)  # the edition has its own copies now
         if not blind and interview.has_kit(self.ws, job_id):  # a kit made before these PDFs (a blind deck's bars would hide its words from the kit)
             try:

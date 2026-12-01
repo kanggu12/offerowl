@@ -540,6 +540,74 @@ class TestRemoved(PanelCase):
         self.assertEqual(0, out["state"]["removed"]["all"])
 
 
+class TestTheExamplesPdfs(PanelCase):
+    """The example person's PDFs go with the example: off the state and the Library at its removal, in its own undo step,
+    back with Undo and with the Trash's put-back, and deleted with it for good. A workspace of its own."""
+
+    def build(self, words: bytes = b"") -> pathlib.Path:
+        """The general edition in Korean as a build of the example person leaves it: the profile it printed, its PDFs, a page's
+        picture and its record."""
+        from apps.api.core.stamps import file_hash  # the hashes a build records
+        a = server.Handler.panel
+        out = a.tasks.build_dir("-general", "ko")
+        (out / "preview").mkdir(parents=True, exist_ok=True)
+        (out / "profile.json").write_bytes(a.ws.path("profile", "profile.json").read_bytes())  # the person it printed
+        (out / "job.json").write_text(json.dumps({"lang": "ko", "theme": "navy", "out": "x"}), encoding="utf-8")
+        (out / "resume.pdf").write_bytes(b"%PDF-1.4 resume " + words)
+        (out / "deck.pdf").write_bytes(b"%PDF-1.4 deck " + words)
+        (out / "preview" / "r-1.png").write_bytes(png())
+        rec = {"lang": "ko", "pages": 1, "slides": 1, "issues": [], "notes": [], "at": "2026-12-01 10:00",
+               "hashes": {f: file_hash(out / f) for f in ("resume.pdf", "deck.pdf")}}
+        (out / "build.json").write_text(json.dumps(rec), encoding="utf-8")
+        a.state_dirty()  # as a build's end is: the next poll's state is made anew
+        return out
+
+    def made(self) -> tuple:
+        """The general edition's languages as the state carries them, and the made files the Library lists."""
+        st = self.get("/api/v1/state")
+        return sorted(st["general"]["builds"]), sorted(r["name"] for r in self.get("/api/v1/library")["rows"] if r["group"] == "made")
+
+    def test_the_example_s_pdfs_go_and_come_back_with_it(self):
+        # after "Remove the example" Make counted the example's two PDFs, its third column listed the edition, and the Library
+        # held its resume and deck with Open and Export: the fictional resume could go to the Desktop
+        m = self.post("/api/v1/example", {})["material"]
+        self.wait_task("ingest")
+        self.post("/api/v1/facts/keep-all", {})
+        out = self.build(b"first")
+        both = (["ko"], ["deck.pdf", "resume.pdf"])
+        self.assertEqual(both, self.made())
+        step = self.post("/api/v1/materials/remove", {"id": m["id"]})["step"]  # the example's removal
+        self.assertEqual(([], []), self.made())  # its PDFs went with it
+        refused = self.post("/api/v1/jobs/export", {"job": "-general", "lang": "ko"}, expect=400)
+        self.assertEqual("not_built", refused.get("what"))  # and nothing of them goes to the Desktop
+        self.assertEqual([], list((self.tmp / "Desktop").glob("*")) if (self.tmp / "Desktop").exists() else [])
+        self.assertEqual("undo_remove_material", self.get("/api/v1/state")["undo"]["code"])  # one undo step for all of it
+        self.post("/api/v1/undo", {"only": step})  # the note's Undo
+        self.assertEqual(both, self.made())  # back with the facts
+        self.post("/api/v1/materials/remove", {"id": m["id"]})
+        self.post("/api/v1/facts/add", {"kind": "skill", "title": "Later", "statement": "Typed after the removal"})  # undo reaches this first now
+        row = next(r for r in self.get("/api/v1/removed")["rows"] if r["id"] == "source:" + m["id"])
+        self.assertEqual(1, row["note"]["pdfs"])  # the Trash says its PDFs come back with it
+        self.post("/api/v1/removed/restore", {"id": "source:" + m["id"]})  # put back
+        self.assertEqual(both, self.made())
+        self.post("/api/v1/materials/remove", {"id": m["id"]})
+        self.post("/api/v1/removed/delete", {"id": "source:" + m["id"]})  # deleted for good
+        self.assertFalse(out.exists())  # the edition whole: its PDFs, its pictures and the person it printed
+        self.post("/api/v1/history/undo", {"steps": 50})  # no step brings them back
+        self.assertEqual(([], []), self.made())
+
+    def test_a_later_build_of_its_edition_is_the_person_s_own(self):
+        # the mark names the build it set aside: a build made after the removal shows, whatever the mark says
+        m = self.post("/api/v1/example", {})["material"]
+        self.wait_task("ingest")
+        self.post("/api/v1/facts/keep-all", {})
+        self.build()
+        self.post("/api/v1/materials/remove", {"id": m["id"]})
+        self.assertEqual(([], []), self.made())
+        self.build(b"made again")  # new bytes, a new record
+        self.assertEqual((["ko"], ["deck.pdf", "resume.pdf"]), self.made())
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
