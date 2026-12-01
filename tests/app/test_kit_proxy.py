@@ -161,6 +161,21 @@ class TestKitProxy(PanelCase):
         self.assertEqual((302, f"/?job={q(jid)}&show=scripts&q={q('자기소개 해 주세요')}"), (r.status, r.getheader("Location")))
         conn.close()
 
+    def test_the_kit_s_address_with_no_application_opens_the_panel(self):
+        """/kit and /kit/ name no application: a person opening either lands in the panel (/kit answered a bare 404 of JSON, /kit/
+        sent the panel looking for "job="); a page's request is told no application was named."""
+        nav = {"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}  # what a browser sends when a person opens an address
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        for path in ("/kit", "/kit/", "/kit//"):
+            conn.request("GET", path, headers=nav)
+            r = conn.getresponse()
+            r.read()
+            self.assertEqual((302, "/"), (r.status, r.getheader("Location")), path)
+            conn.request("GET", path)  # not a navigation
+            r = conn.getresponse()
+            self.assertEqual((404, {"error": "no_job"}), (r.status, json.loads(r.read())), path)
+        conn.close()
+
     def test_a_kit_page_that_is_not_there_is_a_page_of_the_panel(self):
         """A person opening a page of the kit that is not there (the talk's slides before the talk is made, an old link) gets a
         page of the panel's own: its theme, its face, its stylesheets and its words in the language chosen in the panel, the

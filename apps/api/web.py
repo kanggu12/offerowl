@@ -402,7 +402,7 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path  # without the query
         if self.cross_site(path):  # another site's page asking this one to do work
             return self.refuse(403, {"error": "cross_site"})
-        if path.startswith("/kit/"):  # an application's interview kit, at the panel's own address
+        if path.startswith("/kit/") or path == "/kit":  # an application's interview kit, at the panel's own address
             return self.kit_proxy("GET")
         try:
             if not path.startswith("/api/") and path != "/health" and self.extra_get(path):  # the page and its files
@@ -471,6 +471,14 @@ class ApiHandler(http.server.BaseHTTPRequestHandler):
         parts = urllib.parse.urlsplit(self.path)
         rest = parts.path[len("/kit/"):]
         job, slash, sub = rest.partition("/")
+        if not urllib.parse.unquote(job).strip():  # /kit, /kit/: an address that names no application
+            if method == "GET" and self.navigating():  # a person typing it: the panel itself (a bare 404 answered, or the panel asked for "job=")
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            return self.refuse(404, {"error": "no_job"})  # a page's request names its application
         if not slash:  # /kit/<job>: the page's relative links need the folder's slash
             self.send_response(301)
             self.send_header("Location", f"/kit/{urllib.parse.quote(urllib.parse.unquote(job), safe='')}/"  # the id and the query escaped again: no
