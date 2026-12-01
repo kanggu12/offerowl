@@ -1027,9 +1027,9 @@ CATALOGS.ko = {
   "No facts to write a cover letter from yet": "자기소개서를 쓸 사실이 아직 없습니다", "No sentences yet": "아직 문장이 없습니다",
   "No facts or applications yet": "아직 사실도 지원도 없습니다", "No files yet": "아직 파일이 없습니다",
   "{n} file, {size}": "파일 {n}개, {size}", "Nothing to polish": "다듬을 곳 없음", "Hide": "닫기",
-  "Worth a look before you send them: {n} place": "보내기 전에 볼 만한 곳 {n}개", "Worth a look before you send them: {n} places": "보내기 전에 볼 만한 곳 {n}개",
+  "{n} place worth a look": "볼 만한 곳 {n}개", "{n} places worth a look": "볼 만한 곳 {n}개",
   "Printing the portfolio deck": "포트폴리오 덱 PDF 만드는 중", "Checking the pages": "쪽을 검사하는 중", "Drawing the pages' pictures": "쪽 그림을 그리는 중",
-  "No job you held is kept yet": "남긴 경력이 아직 없습니다", "Reading the link…": "링크를 읽는 중…", "These facts are the example's.": "예시 인물의 사실입니다.", "Remove the example": "예시 삭제", "Removed the example.": "예시를 삭제했습니다.",
+  "No job you held is kept yet": "남긴 경력이 아직 없습니다", "Reading the link…": "링크를 읽는 중…", "Making…": "만드는 중…", "These facts are the example's.": "예시 인물의 사실입니다.", "Remove the example": "예시 삭제", "Removed the example.": "예시를 삭제했습니다.",
   // 0.16.2: the parts of the resume an edition prints
   "Tenure": "재직 기간", "The resume prints it again.": "이력서에 다시 넣었습니다.", "The resume leaves it out.": "이력서에서 뺐습니다.",
   "Changed the parts the resume prints": "이력서 구성을 바꿈",

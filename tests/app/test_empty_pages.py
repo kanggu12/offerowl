@@ -371,24 +371,34 @@ class ExamplePdfs(unittest.TestCase):
         p.wait_for_function("document.getElementById('canvas').dataset.ready === 'resume'", timeout=60000)
         top = "(() => { const e = document.querySelector('#docbody .pages'); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null })()"
         room = "(() => { const e = document.querySelector('[data-key=doc-notes]'); return e ? Math.round(e.getBoundingClientRect().height) : null })()"
-        tops, rooms = set(), set()
-        for run in (1, 2):
+        seen = {}  # per width: the page's tops and the room's heights while the PDFs are made and once they are
+        for run, width in ((1, 1440), (2, 1440), (3, 360)):  # a wide window, then a narrow phone, where the head's keys wrap
+            p.set_viewport_size({"width": width, "height": 900 if width > 600 else 740})
+            p.wait_for_timeout(600)
+            tops, rooms = seen.setdefault(width, (set(), set()))
+            if run > 1:  # the room is there from the first build on: a later one never moves the page
+                tops.add(p.evaluate(top))
             p.click("#dochead .docacts button:has-text('PDF')")  # Make PDFs, by its words (the key had no name of its own before)
             p.wait_for_function("task('build:-general').state === 'running'", timeout=20000)
             while p.evaluate("task('build:-general').state") == "running":
-                if run == 2:  # the room is there from the first build on: the second never moves the page
+                if run > 1:
                     tops.add(p.evaluate(top))
                     rooms.add(p.evaluate(room))
                     tops.discard(None)  # a redraw's frame before its pages are laid out: no place yet, not a move
                 p.wait_for_timeout(200)
             b = self.built("ko")
             p.wait_for_timeout(800)
-            tops.add(p.evaluate(top))
-            rooms.add(p.evaluate(room))
+            if run > 1:
+                tops.add(p.evaluate(top))
+                rooms.add(p.evaluate(room))
             self.assertEqual([], b["polish"], run)  # nothing worth a look
             self.assertEqual([], b["checks"], run)  # and nothing that keeps them home
-        self.assertEqual(1, len(tops), tops)  # the page stood still
-        self.assertEqual(1, len(rooms), rooms)  # the room kept its height, busy and done
+        p.set_viewport_size({"width": 1440, "height": 900})
+        for width, (tops, rooms) in seen.items():
+            if width == 1440 and not tops:
+                continue
+            self.assertEqual(1, len(tops), (width, tops))  # the page stood still
+            self.assertEqual(1, len(rooms), (width, rooms))  # the room kept its height, busy and done
         self.assertEqual("다듬을 곳 없음", p.evaluate("document.querySelector('[data-key=doc-notes]').innerText.trim()"))  # the room says so: "Nothing to polish"
         self.assertEqual([], self.errors)
 

@@ -633,7 +633,7 @@ function viewDocuments(host) {                                                  
   // beside it: a key that could not be pressed only said why on a hover a phone cannot show). With nothing to typeset it waits,
   // its reason beside it (pressed, it sent a build that ended on the missing name, and its band outlived the cause)
   const makeBtn = frozen || noLetter ? null : h("button", { class: "btn" + (b || !ed || nothing ? "" : " primary"), disabled: !ed || building || nothing || null,
-    "data-key": "doc-make", onclick: () => makePdfs() }, icon("file"), building ? t("Making the PDFs…") : t("Make PDFs"));
+    "data-key": "doc-make", onclick: () => makePdfs() }, icon("file"), building ? [h("span", { class: "w-l", text: t("Making the PDFs…") }), h("span", { class: "w-s", text: t("Making…") })] : t("Make PDFs"));   // a phone's busy key says it short: its longer words took a row more of the head, and the page moved while the PDFs were made
   const makeWhy = makeBtn && nothing ? h("span", { class: "hint docwhy", text: t("No facts kept yet") }) : null;   // why it waits, beside it: a state, never a hover a phone cannot show
   // The blind edition's switch: on, the PDFs are made again with the names of the person's table under bars. It shows what the
   // pages are, or while they are made, what was asked for them
@@ -776,7 +776,7 @@ function polishBand(b, ed, building) {
   const items = Array.isArray(b.polish) && !(b.issues || []).length ? b.polish : [];   // a failure's band says more first
   if (!items.length) return room(h("p", { text: t("Nothing to polish") }));         // checked: no line worth a look
   const key = ed.id + "|" + docLang(), open = UI.notesOpen === key;                 // the list is shown for this edition and language
-  return room(h("p", { text: tn(items.length, "Worth a look before you send them: {n} place", "Worth a look before you send them: {n} places") }),
+  return room(h("p", { text: tn(items.length, "{n} place worth a look", "{n} places worth a look") }),   // short enough for one line on a 320 px phone: the room keeps its height
     h("button", { class: "btn small", type: "button", "aria-expanded": open ? "true" : "false", onclick: () => { UI.notesOpen = open ? null : key; $("canvas")._key = null; render(); }, text: open ? t("Hide") : t("Show") }),   // drawn again at once: the list is no part of the canvas's key
     open ? h("ul", { class: "checklist" }, items.slice(0, 5).map((x) => h("li", { text: checkWords(x) }))) : null,
     open && items.length > 5 ? moreRow(t("{n} more", { n: items.length - 5 })) : null);
