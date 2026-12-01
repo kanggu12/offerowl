@@ -6,6 +6,14 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.16.6] - 2026-12-01
+
+A maintenance release: the installer test asks for a release this repository holds.
+
+### Changed
+
+- The installer test's manual run takes a release from v0.16.4 on, the first one published here (it named v0.15.0).
+
 ## [0.16.5] - 2026-12-01
 
 Fixes across the panel, the interview kit, the server and the documents: a large workspace opens at once and stays quick
@@ -1327,6 +1335,7 @@ Offerowl in one release: your files in, the whole application out, every sentenc
 - Links: an address in a next step, a round's notes, a reminder or a file you added (a meeting's, a booking page's)
   opens in a new tab, named for its service (Google Meet, Zoom, Teams, Calendly) or its site.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.5...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.6...HEAD
+[0.16.6]: https://github.com/kanggu12/offerowl/compare/v0.16.5...v0.16.6
 [0.16.5]: https://github.com/kanggu12/offerowl/compare/v0.16.4...v0.16.5
 [0.16.4]: https://github.com/kanggu12/offerowl/releases/tag/v0.16.4
