@@ -257,8 +257,9 @@ A project's figures are `figure` plus `figures` (or, on a spread, each page's ow
 
 | What the project has | Left column | Right column |
 |---|---|---|
-| figures and cards | the main figure, 760 x 570, in a 662 x 497 frame | a side figure, 470 wide, at the height the cards leave, then the cards |
+| figures and cards | the main figure, 760 x 570, in a 662 x 497 frame | a side figure, 470 wide, at the height the cards leave, then the cards, one even gap apart from the top |
 | figures, no cards | what I did (`points`) | the figure, 700 x 488 |
+| figures, and cards that only repeat them | the figures across both columns | |
 | cards only | the cards in a grid | |
 
 - **Packing.** A main figure shorter than about 60% of its frame shares the frame with the next figure, as two panels. A lone strip
@@ -270,6 +271,12 @@ A project's figures are `figure` plus `figures` (or, on a spread, each page's ow
   `metric` and `pipeline`. A `layers` figure that cannot be placed is reported, never dropped without a word.
 - **Card numbers.** A card may carry a number, `[head, text, 1]` or `{ head, text, mark: 1 }`. A panel, a zone, a node or a
   before/after side with the same `mark` shows the same badge, so a reader can match a card to the part of the figure it explains.
+- **A card that only repeats a figure.** A card whose head is the title of one of the page's figures (a panel's title, or the bold
+  head of a figure's caption) and whose text, if it has any, is a label that figure prints says nothing of its own and is not
+  printed. A page left with no card gives its figures the body's whole width, a composite's panels stacked or side by side,
+  whichever their own heights fill best.
+- **The right column.** The side figure and the cards stand one even gap apart from the top. The gap grows with the spare height up
+  to the 51 px between the two columns; what is left stays under the last card.
 
 ### The figure library (`src/deck_figures.js`)
 
