@@ -204,7 +204,8 @@ class Fits:
             busy.wait(60)  # then read what it made (or make it, when it was for another profile)
         try:
             made = self._make(posting, key[1])  # the slow part, unlocked
-            self._keep(job_id, key, made)  # in memory and on disk
+            if key[1] == self.facts.profile_hash():  # the profile did not change meanwhile: a fit of the profile before never stays
+                self._keep(job_id, key, made)  # in memory and on disk
             return made
         finally:
             with self._lock:
@@ -317,6 +318,27 @@ class Fits:
             write_json(self._file(job_id), {"posting": key[0], "profile": key[1], "fit": made}, sync=False)  # made again from the posting and the profile when lost
         except (OSError, ValueError) as exc:  # a disk that refuses: kept in memory for this panel's life
             log.info("fit of %s not kept: %s", job_id, exc)
+
+    def forget_stale(self) -> None:
+        """Every fit kept for a profile other than the profile as it is now, on disk and in memory: a source deleted for good
+        leaves none of its words behind, and a fit made while its facts were in the profile quotes them as evidence (the
+        thread makes such a fit again only when it gets to it, and a stop before that kept the words on disk). The thread
+        makes every job's fit again for the profile as it is."""
+        now = self.facts.profile_hash()  # the profile as it is now
+        folder = self.ws.path("out", "fits")
+        with self._lock:  # no fit is read or kept meanwhile
+            for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+                rec = read_json(f, None)  # {posting, profile, fit}
+                if not (isinstance(rec, dict) and rec.get("profile") == now):  # made for another profile, or unreadable
+                    try:
+                        f.unlink(missing_ok=True)  # the evidence it quoted goes with it
+                    except OSError as exc:  # held open (Windows): said in the log; the thread writes over it next
+                        log.info("kept fit %s stays: %s", f.name, exc)
+            for jid in [j for j, v in self._fits.items() if v[1] != now]:  # the same fits in memory
+                self._fits.pop(jid, None)
+            self._read.clear()  # the files that stay are read again
+            self._all = True  # and every job's missing fit is made
+            self._start()
 
     def forget_fits(self, jid: str | None = None) -> None:
         """The fits kept for one job (deleted for good: its file goes, and the files of the ids it had before a rename), or

@@ -28,6 +28,7 @@ SAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person
 SOURCE_WORDS = "ZQXJ7731"  # words only the fictional profile file of the first test carries
 JOB_WORDS = "ZQXJ4410"  # words only the fictional job carries
 MATERIAL_WORDS = "ZQXJ5521"  # words only the fictional job material carries
+FIT_WORDS = "ZQXJ6632"  # words only the profile file whose facts a fit quotes carries
 
 
 def png(rgb=(230, 120, 30), w=3, h=4) -> bytes:
@@ -114,6 +115,33 @@ class TestRemoved(PanelCase):
         again = self.upload(self.profile_file("PLAIN0000"))  # a new file
         self.assertGreater(int(again["id"][1:]), int(rec["id"][1:]))  # never the id of the one deleted
 
+    def test_a_source_deleted_for_good_takes_the_fits_that_quoted_it(self):
+        """A fit made while a source's facts were in the profile quotes them as evidence. Deleted for good, the source takes
+        such a fit with it, even when the fits' thread has not made it again yet: the thread is held off here, and on a
+        runner it lost that race now and then, the words staying in out/fits/<job>.json."""
+        jid = self.post("/api/v1/jobs", {"posting": POSTING.read_text(encoding="utf-8"), "company": "Fit Quotes", "role": "Backend"})["job"]
+        fits = self.api.fits  # the panel's fits
+        for _ in range(400):  # the thread idle first, so nothing makes a fit behind the test
+            if fits._worker is None:
+                break
+            time.sleep(0.05)
+        fits._start = lambda: None  # no thread from here on: a fit on disk stays as it was made
+        try:
+            rec = self.upload(self.profile_file(FIT_WORDS))  # brought in and read
+            self.post("/api/v1/materials/read", {"ids": [rec["id"]]})
+            self.wait_task("ingest")
+            self.post("/api/v1/facts/keep-all", {})  # its facts in the profile
+            fits.fit(jid)  # made now, as the Fit tab asks for it
+            kept = self.api.ws.path("out", "fits", f"{jid}.json")
+            self.assertIn(FIT_WORDS, kept.read_text(encoding="utf-8"))  # it quotes them
+            self.post("/api/v1/materials/remove", {"id": rec["id"]})  # off the profile, the fit on disk still the one made before
+            self.assertIn(FIT_WORDS, kept.read_text(encoding="utf-8"))
+            self.post("/api/v1/removed/delete", {"id": "source:" + rec["id"]})  # deleted for good
+            self.assertEqual([], self.traces(FIT_WORDS))  # no fit holds its words
+        finally:
+            del fits._start  # the thread again
+            fits.warm()  # and the fits it did not make meanwhile
+
     def test_a_source_comes_back_whole_after_later_changes(self):
         m = self.post("/api/v1/example", {})["material"]  # the fictional example
         self.wait_task("ingest")
@@ -175,8 +203,16 @@ class TestRemoved(PanelCase):
 
     def test_a_job_on_the_board_and_a_source_on_the_list_are_never_deleted(self):
         jid = self.post("/api/v1/jobs", {"posting": POSTING.read_text(encoding="utf-8"), "company": "Board Stays", "role": "Backend"})["job"]
-        r = self.post("/api/v1/removed/delete", {"id": "job:" + jid}, expect=400)
-        self.assertEqual("removed", r["what"])  # only what was taken off
+        t = self.api.tasks
+        with t.state_lock:
+            t.tasks["build:other"] = {"state": "running", "t": time.time()}  # a task in progress, as the job's own analysis is now and then
+        try:
+            r = self.post("/api/v1/removed/delete", {"id": "job:" + jid}, expect=400)
+            self.assertEqual("removed", r["what"])  # only what was taken off, said as such while a task runs
+            self.assertEqual("removed", self.post("/api/v1/removed/delete", {"id": "source:m1"}, expect=400)["what"])  # a source on the list too
+        finally:
+            with t.state_lock:
+                t.tasks.pop("build:other", None)
         self.assertTrue((self.api.ws.root / "jobs" / jid / "status.json").is_file())
         for rid in ("source:m1", "material:" + jid + ":m1", "photo", "nothing", "aside:../x", "job:../../x"):  # not taken off, or made up
             self.post("/api/v1/removed/delete", {"id": rid}, expect=400)

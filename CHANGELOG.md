@@ -8,11 +8,19 @@ fixes come first in a release.
 
 ## [0.16.6] - 2026-12-01
 
-A maintenance release: the installer test asks for a release this repository holds.
+Deleting for good, made whole: a source's words leave the kept fits with it, and a request for something that is not in
+the Trash is said as such while a task runs.
 
 ### Changed
 
 - The installer test's manual run takes a release from v0.16.4 on, the first one published here (it named v0.15.0).
+
+### Fixed
+
+- A source deleted for good left its words in a kept fit made while its facts were in the profile, until the fits were
+  made again: the fits of an earlier profile go with it now, and a fit made while the profile changed is never kept.
+- Deleting a job on the board or a source on the list answered "busy" while a task ran (a job just added starts its
+  analysis at once); it says that only what was taken off can be deleted.
 
 ## [0.16.5] - 2026-12-01
 
