@@ -175,6 +175,51 @@ class EmptyPages(unittest.TestCase):
         finally:
             p.set_viewport_size({"width": 1440, "height": 900})
 
+    def test_4b_a_first_try_that_cannot_run_is_said_in_words_and_nothing_is_refused(self):
+        # "Make this job's documents" with no fact, a path with nothing readable and a link that does not open were each
+        # sent, refused with a 400 and logged as a console error; an empty posting was a toast, a short one a note under
+        # the box, a link that did not open a toast gone in 4 s: now the note under the box says each, and no request is refused
+        p = self.page
+        refused = []
+        listen = lambda r: refused.append(f"{r.status} {r.url}") if r.status >= 400 else None
+        p.on("response", listen)
+        self.console.clear()
+        try:
+            p.evaluate("UI.adding = true; UI.jobsMode = 'list'; go('jobs')")
+            p.wait_for_selector("[data-key=j-posting]", timeout=10000)
+            note = "() => { const b = document.querySelector('[data-key=j-posting]'), n = b && b.closest('.field').querySelector('.fnote'); return n ? n.textContent : ''; }"
+            shown = "() => document.getElementById('toast').classList.contains('show') ? document.getElementById('toast').innerText : ''"
+            for typed, words in (("", "Paste the posting, or a link to it."), ("Too short.", "Too short for a posting: paste its whole text, or a link to it."),
+                                 ("http://127.0.0.1:9/posting", "That link cannot be read. Paste the posting's text instead.")):   # a link to this PC is never read
+                p.evaluate("document.getElementById('toast').classList.remove('show')")
+                p.fill("[data-key=j-posting]", typed)
+                p.click("form[aria-label] button[type=submit]")
+                p.wait_for_function(f"({note})() !== ''", timeout=10000)
+                self.assertEqual(words, p.evaluate(note), typed)  # said under the box
+                self.assertEqual("", p.evaluate(shown), typed)  # and nowhere else
+            p.fill("[data-key=j-posting]", (ROOT / "tests" / "app" / "fixtures" / "posting_ko.md").read_text(encoding="utf-8"))
+            p.click("form[aria-label] button[type=submit]")
+            p.wait_for_function("S.jobs.length === 1", timeout=20000)
+            jid = p.evaluate("S.jobs[0].id")
+            p.evaluate("(jid) => openApplication(jid, 'fit')", jid)
+            p.wait_for_timeout(900)
+            key = p.evaluate("""() => { const k = document.querySelector('[data-act=job-make]'), w = document.querySelector('[data-key=job-make-why]');
+              return { disabled: k.disabled, why: w ? w.textContent : null }; }""")
+            self.assertEqual({"disabled": True, "why": "No facts kept yet"}, key)  # it waits, its reason beside it: nothing to send
+            p.evaluate("UI.pathOpen = true; go('make')")
+            p.wait_for_selector("[data-key=mk-paths]", timeout=10000)
+            p.fill("[data-key=mk-paths]", "/no/such/folder/for/offerowl")
+            p.press("[data-key=mk-paths]", "Enter")
+            path_note = "() => { const n = document.querySelector('.mk-pathfield .fnote'); return n ? n.textContent : ''; }"
+            p.wait_for_function(f"({path_note})() !== ''", timeout=10000)
+            self.assertEqual("Nothing readable was found at those paths.", p.evaluate(path_note))
+            self.assertEqual([], refused)  # no request was refused
+            self.assertEqual([], [c for c in self.console if "Failed to load resource" in c])  # so none logged a console error
+        finally:
+            p.remove_listener("response", listen)
+            p.evaluate("UI.pathOpen = false; forget('mk-'); S.jobs.length && api('/api/v1/jobs/remove', { job: S.jobs[0].id })")   # the job leaves: the next checks count none
+            p.wait_for_timeout(600)
+
     def test_5_a_band_goes_with_its_cause_and_a_phone_s_note_with_a_tap(self):
         # a build that ended on the missing name kept its band after the example filled the name in, and on a phone the
         # example's note (two lines under the bar) hid the page's title for 8 s and more, and a tap went through it
@@ -268,6 +313,113 @@ class EmptyPages(unittest.TestCase):
 
     def test_9_the_page_raised_nothing(self):
         self.assertEqual([], self.errors)
+
+
+@unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+@unittest.skipIf(not shutil.which("node"), "Node.js is not installed")
+class ExamplePdfs(unittest.TestCase):
+    """The example person's first PDFs, typeset by this PC's browser (OFFEROWL_RENDERER=html), as a new person makes them: the
+    general edition, three pages at most, the navy look."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-expdf-"))
+        cls.srv = start_panel(cls.tmp, {"OFFEROWL_RENDERER": "html"})  # the PC's browser typesets: no container is started
+        cls.base = cls.srv.stdout.readline().strip()
+        cls.pw = sync_playwright().start()
+        try:
+            cls.browser = cls.pw.chromium.launch()
+        except Exception as exc:  # noqa: BLE001  Playwright without its browser
+            cls.pw.stop()
+            cls.srv.terminate()
+            cls.srv.wait(timeout=20)
+            cls.srv.stdout.close()
+            raise unittest.SkipTest(f"no Chromium for Playwright: {exc}")
+        cls.errors = []
+        try:
+            cls.page = open_page(cls.browser, cls.base, "ko", errors=cls.errors)
+            if cls.page.evaluate("S.engine"):  # this PC cannot typeset with its browser: nothing to measure
+                raise unittest.SkipTest("the browser renderer is not ready here: " + str(cls.page.evaluate("S.engine")))
+        except BaseException:
+            cls.tearDownClass()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.srv.terminate()
+        cls.srv.wait(timeout=20)
+        cls.srv.stdout.close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def built(self, lang: str) -> dict:
+        """The general edition's PDFs in a language once its build has ended: their record, notes and checks."""
+        p = self.page
+        p.wait_for_function("refresh().then(() => true) && task('build:-general').state !== 'running'", timeout=240000, polling=1000)
+        self.assertEqual("done", p.evaluate("task('build:-general').state"), p.evaluate("task('build:-general')"))
+        return p.evaluate("(lang) => S.general.builds[lang]", lang)
+
+    def test_1_the_korean_example_s_first_pdfs_have_no_notes_and_the_page_never_moves(self):
+        # the example's own first PDF came with "Worth a look before you send them:" and two lines that end on one word,
+        # and the box pushed the page 125 px down when it came. Its words are fixed by its words (the same meaning in other
+        # words), and the notes have a room above the page that is there from the press of Make PDFs on, one height in every state
+        p = self.page
+        p.evaluate("go('make')")
+        p.wait_for_timeout(600)
+        p.click("[data-act=example]")
+        p.wait_for_function("document.getElementById('canvas').dataset.ready === 'resume'", timeout=60000)
+        top = "(() => { const e = document.querySelector('#docbody .pages'); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null })()"
+        room = "(() => { const e = document.querySelector('[data-key=doc-notes]'); return e ? Math.round(e.getBoundingClientRect().height) : null })()"
+        tops, rooms = set(), set()
+        for run in (1, 2):
+            p.click("#dochead .docacts button:has-text('PDF')")  # Make PDFs, by its words (the key had no name of its own before)
+            p.wait_for_function("task('build:-general').state === 'running'", timeout=20000)
+            while p.evaluate("task('build:-general').state") == "running":
+                if run == 2:  # the room is there from the first build on: the second never moves the page
+                    tops.add(p.evaluate(top))
+                    rooms.add(p.evaluate(room))
+                    tops.discard(None)  # a redraw's frame before its pages are laid out: no place yet, not a move
+                p.wait_for_timeout(200)
+            b = self.built("ko")
+            p.wait_for_timeout(800)
+            tops.add(p.evaluate(top))
+            rooms.add(p.evaluate(room))
+            self.assertEqual([], b["polish"], run)  # nothing worth a look
+            self.assertEqual([], b["checks"], run)  # and nothing that keeps them home
+        self.assertEqual(1, len(tops), tops)  # the page stood still
+        self.assertEqual(1, len(rooms), rooms)  # the room kept its height, busy and done
+        self.assertEqual("다듬을 곳 없음", p.evaluate("document.querySelector('[data-key=doc-notes]').innerText.trim()"))  # the room says so: "Nothing to polish"
+        self.assertEqual([], self.errors)
+
+    def test_2_the_english_example_s_first_pdfs_have_no_notes(self):
+        # the English example's first PDFs had thirteen notes (four highlights broken over two lines, five paragraphs ending on one word, a paragraph
+        # the check could not find, three slides with a one-word last line). A workspace of its own: a person using the panel in
+        # English starts from the English example alone (beside the Korean example's PDFs the checks would compare two people)
+        page = open_page(self.browser, self.other(), "en", errors=self.errors)
+        try:
+            page.evaluate("go('make')")
+            page.wait_for_timeout(600)
+            page.click("[data-act=example]")
+            page.wait_for_function("document.getElementById('canvas').dataset.ready === 'resume'", timeout=60000)
+            page.click("#dochead .docacts button:has-text('PDF')")   # Make PDFs, as a new person presses it
+            page.wait_for_function("task('build:-general').state === 'running'", timeout=20000)
+            page.wait_for_function("refresh().then(() => true) && task('build:-general').state !== 'running'", timeout=240000, polling=1000)
+            self.assertEqual("done", page.evaluate("task('build:-general').state"), page.evaluate("task('build:-general')"))
+            b = page.evaluate("S.general.builds.en")
+            self.assertEqual([], b["polish"])
+            self.assertEqual([], b["checks"])
+            self.assertEqual([], self.errors)
+        finally:
+            page.context.close()
+
+    def other(self) -> str:
+        """A second panel on an empty folder of its own, stopped with the class."""
+        tmp = self.tmp / "en"
+        tmp.mkdir()
+        srv = start_panel(tmp, {"OFFEROWL_RENDERER": "html"})
+        self.addCleanup(lambda: (srv.terminate(), srv.wait(timeout=20), srv.stdout.close()))
+        return srv.stdout.readline().strip()
 
 
 if __name__ == "__main__":

@@ -20,9 +20,9 @@
    ["INDUSTRIES", "Payments, e-commerce, early-stage startup"]
   ],
   "highlights": [
-   {"title": "Order event pipeline", "where": "Beta Commerce  2020 - 2021", "rows": [["CHALLENGE", "Settlement and notifications called the order service directly, so failures spread"], ["ACTION", "Published order state changes as Kafka events to decouple consumers"], ["RESULT", "==Settlement and notifications read one stream on their own=="]]},
-   {"title": "Payment authorization redesign", "where": "Alpha Pay  2023", "rows": [["CHALLENGE", "Every deployment stopped the authorization path"], ["ACTION", "Split authorization out and set idempotency keys and a retry policy"], ["RESULT", "==Authorization deploys and rolls back on its own=="]]},
-   {"title": "In-house deployment platform", "where": "Alpha Pay  2023 - 2024", "rows": [["CHALLENGE", "Each team had its own deployment scripts"], ["ACTION", "Built one shared path with Argo CD and Helm"], ["RESULT", "==Per-environment settings live in one repository=="]]}
+   {"title": "Order event pipeline", "where": "Beta Commerce  2020 - 2021", "rows": [["CHALLENGE", "Settlement and notifications called the order service directly, so failures spread"], ["ACTION", "Published order state changes as Kafka events to decouple consumers"], ["RESULT", "==Consumers read one stream on their own=="]]},
+   {"title": "Payment authorization redesign", "where": "Alpha Pay  2023", "rows": [["CHALLENGE", "Deploys stopped the authorization path"], ["ACTION", "Split out authorization and set idempotency keys and a retry policy"], ["RESULT", "==Authorization deploys and rolls back alone=="]]},
+   {"title": "In-house deployment platform", "where": "Alpha Pay  2023 - 2024", "rows": [["CHALLENGE", "Each team had its own deployment scripts"], ["ACTION", "Built one shared Argo CD and Helm path"], ["RESULT", "==Per-environment settings in one repository=="]]}
   ],
   "layers": [
    ["Service", "Authorization, order and settlement APIs", "Alpha Pay authorization redesign, Beta Commerce order events"],
@@ -58,7 +58,7 @@
      "title": "Payment authorization service redesign",
      "short": "Authorization redesign",
      "period": "2023.01 - 2023.09",
-     "summary": "Split authorization out of a single application so ==the authorization path deploys on its own==, and set idempotency keys and a retry policy.",
+     "summary": "Split authorization out of a single application and set idempotency keys and a retry policy, so ==the authorization path deploys on its own==.",
      "tagline": "Authorization split, idempotency keys and retries",
      "role": "Design and development",
      "context": "Payment authorization service",
@@ -88,7 +88,7 @@
      "title": "Incident response automation",
      "short": "Incident response",
      "period": "2024.07 - 2024.12",
-     "summary": "Set the checks and steps for each frequent incident type and moved repeated fixes into scripts.",
+     "summary": "Set the checks and steps for each frequent incident type, and moved the fixes that kept repeating into scripts.",
      "tagline": "Steps per incident type, repeated fixes scripted",
      "role": "Operations",
      "context": "Payment on-call",
@@ -120,7 +120,7 @@
      "title": "Order event pipeline development",
      "short": "Order events",
      "period": "2020.03 - 2021.04",
-     "summary": "Published order state changes as Kafka events so settlement and notifications read one stream.",
+     "summary": "Published order state changes as Kafka events, which settlement and notifications read as one stream.",
      "tagline": "Order state changes as Kafka events",
      "role": "Design and development",
      "context": "Order service",
@@ -210,7 +210,7 @@
   {"name": "Payment backends", "text": "Split authorization and settlement paths and stop double processing with idempotency keys and a retry policy", "evidence": ["alpha-1"]},
   {"name": "Deployment platforms", "text": "Build a shared Argo CD and Helm deployment path and review per-environment settings in one repository", "evidence": ["alpha-2"]},
   {"name": "Event design", "text": "Publish order state changes as Kafka events to keep consumers apart", "evidence": ["beta-1", "beta-2"]},
-  {"name": "Incident response", "text": "Leave runbooks and scripts per incident type and use them in on-call training", "evidence": ["alpha-3", "beta-3"]},
+  {"name": "Incident response", "text": "Leave runbooks and scripts per incident type for on-call training", "evidence": ["alpha-3", "beta-3"]},
   {"name": "Early product development", "text": "Agree the launch scope with the team and own the API server and operations from the start", "evidence": ["gamma-1"]}
  ],
  "about": [

@@ -20,6 +20,12 @@ def get_ask(a, q, m):
     return 200, {"history": ask.history(a), "running": a.tasks.busy("ask")}, JSON
 
 
+def get_paths(a, q, m):
+    """GET /api/v1/paths?paths=<one a line>: what a run would read at the paths typed, and the refusal a run would answer for
+    them alone (autopilot.paths_check); nothing is read or started. Always 200: the answer is the verdict."""
+    return 200, autopilot.paths_check(a, str(q.get("paths") or "").splitlines()), JSON
+
+
 # ------------------------------------------------------------------ writes
 
 
@@ -61,6 +67,7 @@ def post_refresh(a, req, path):
 GET = (  # the reads
     ("/api/v1/agent", get_agent),
     ("/api/v1/ask", get_ask),
+    ("/api/v1/paths", get_paths),
 )
 POST = (  # the writes
     ("/api/v1/autopilot", post_autopilot),

@@ -85,7 +85,8 @@ one. Under the band, every application still going (a dozen at most) stands as a
    `\\wsl.localhost\...` path, or a Linux one; under WSL the server maps them). A folder is walked with its subfolders, past
    hidden folders, code folders such as `node_modules`, the system's own folders (`AppData`, `Library`, `Program Files` and the
    like), Office lock files and kinds the readers do not know. It reads up to 80 files of 60 MB each, documents first, then
-   notes, then pictures, and stops looking after 4,000 files. A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
+   notes, then pictures, and stops looking after 4,000 files (a path with nothing readable is said under its box, asked
+   first with `GET /api/v1/paths`). A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
 2. **Grounded writing**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
    contact, read the posting, write the resume, make the English edition, draw the figures, answer the form's questions when the
    posting lists them, make the PDFs, write interview scripts and save to the Desktop; without a posting, the steps that need one
@@ -155,6 +156,8 @@ scaled down to the width (a pinch enlarges them).
   Undo). They stay on this PC.
 - **Your files**: drop them or choose them, or try the example person. Each file shows its reading state and how many
   facts it gave, and "Remove" takes it and its facts out at once; its note holds Undo, and the Trash puts both back later.
+  While every kept fact is the example's, Make and Profile say so in one line where "Try an example" was offered, with
+  "Remove the example" (the same removal, its note holding Undo).
   A key under the list says how many files wait in the Trash. The panel says that the text of each file goes to the
   agent, and that a profile file is read without it.
 - **Facts**, on a sheet with the kind of each fact in a column of its own: To confirm, Kept, Dropped or All; per fact
@@ -258,9 +261,15 @@ scaled down to the width (a pinch enlarges them).
 - "Typeset PDF" lays the PDF's pages where the live pages stand, at the same size and with the same spread, so switching
   between the two keeps the page in place. "Make PDFs" makes them with the Style tab's page limit when one was picked in this
   browser, else with the limit the edition was made with; the blind switch keeps that limit and changes only the bars.
-- A build that fails says why over the page with its one fix: an English edition whose profile lacks a field's English
-  offers the translation. The checks' findings are worded in the app's language; the defects keep the PDFs home, the notes to
-  polish ([Printed words](WRITING.md#printed-words)) stand in a quieter band.
+- A build that fails says why over the page with its one fix, only while its cause holds (a missing name filled in since
+  takes the band away): an English edition whose profile lacks a field's English offers the translation. The checks'
+  findings are worded in the app's language; the defects keep the PDFs home, the notes to polish
+  ([Printed words](WRITING.md#printed-words)) have a room of their own above the page: one line while the PDFs are made
+  (the step), and once they are, "Nothing to polish" or how many places are worth a look with the key that shows them, so
+  the page never moves when they come.
+- With nothing kept yet each tab is one state and the key that adds what is missing ("Add material", or "Add a job" for
+  the letter of the general edition), "Make PDFs" waits with its reason beside it, and the head offers no key for a
+  document that is not there; it keeps one height on every tab.
 - The English edition's sentences still in Korean are marked with a dotted amber line and "In Korean" in the margin, and a
   band counts them with the key that translates them.
 - A submitted and locked application keeps its documents as they went: no key offers to edit, regenerate, rewrite, write or
@@ -298,14 +307,16 @@ An application is one job with everything it asks for, in tabs: Fit, Documents, 
 Progress. The list of applications stands beside the one open; **Board** shows every application by stage and **Timeline**
 every dated step.
 
-- One box takes the posting's text or its link (the page is fetched once and only its text is kept). The company, the role
-  and any application questions the posting lists are read from it.
+- One box takes the posting's text or its link (the page is fetched once, by `GET /api/v1/posting`, and only its text is
+  kept). The company, the role and any application questions the posting lists are read from it. A posting that cannot be
+  added is said under the box: nothing typed, too short to be one, or a link that does not open.
 - **Fit**, worked out on this PC by words with src/cover.py's plan: a score out of 100 beside the application's name, the
   ratings as a choice that shows one kind at a time, then each line of the posting as a row under its section, with its
   rating and how many sources cover it. A row opens on that evidence (quote, project, file) and the tools the line names
   that the profile never shows. The gaps are listed under the lines.
 - **Make this job's documents**, beside its name, and **Documents**, the tab of its parts: the run of Make for this job (no posting step): the resume written and ordered for it, the
   English edition, the figures, the cover letter, the PDFs on the Desktop and the first interview scripts. Each part shows its own state.
+  With no job held among the facts the key waits, its reason beside it.
 - **Application questions** (`apps/api/services/applications/answers.py`): the form's questions with their limits (characters with spaces, or
   words), read from the posting, pasted as the form shows them, or read from a screenshot, a PDF or a saved page; a limit is
   picked from a list. Each answer is written by the agent from the kept facts ranked for that question (BM25) and the posting, with the facts
@@ -441,7 +452,9 @@ that sort the facts; the profile's skill groups add their tools to the area thei
 about the hiring itself (how to apply, the rounds) is left out. Colour carries one meaning each: a stage's colour, or
 met (teal), in part (neutral) and not met (red), checked with the dataviz palette validator in both themes; every mark
 answers a hover with its numbers. Four figures to a row on a wide screen, three on a laptop, two on a tablet, one on a
-phone, and the figures are drawn for the width they get.
+phone, and the figures are drawn for the width they get. Each part comes with its data: with no fact and no application
+the view is one line and the key that adds material; the persona, the facts, the career and its spans come with the
+first fact, the applications' numbers and figures with the first application.
 
 ### The command bar
 
@@ -468,7 +481,8 @@ photo; each application's posting, materials and form questions; the PDFs of eve
 that went out; the interview kits. Filter by kind, by owner or by name; 14 rows to a page. Each row opens its file,
 copies it to the Desktop or removes it through the routes the list names for it (`POST /api/v1/library/export` for most
 copies), in three fixed places so a key stands in the same column on every row. Backup,
-restore and the workspace folder are at the top.
+restore and the workspace folder are at the top. A Library that never held a file is one line and the key that adds
+material, with no filters or table head.
 
 **Removing and the Trash.** Removing never asks first. A file of the profile, the photo, an application, a named edition or
 an application's file waits in the Trash, and the note that says it was removed holds **Undo**, which takes back that change

@@ -305,6 +305,56 @@ class TestJobs(PanelCase):
         self.assertEqual("bad_link", r["what"])  # refused by name
 
 
+class TestFirstTries(PanelCase):
+    """What the page asks before a first try that may be refused: a posting's link read, the paths typed looked
+    at. Each answers 200 with its verdict, so the page says why in words where the person typed, and no request is refused."""
+
+    def test_a_link_is_read_before_a_job_is_made_of_it(self):
+        site = {"/job": "<html><head><title>채용</title></head><body><h1>감마클라우드 백엔드 엔지니어</h1><ul><li>결제 승인과 정산 백엔드를 설계하고 운영한다</li>"
+                        "<li>Kubernetes 위에서 서비스를 배포하고 운영한 경험</li></ul></body></html>", "/short": "<html><body><p>채용</p></body></html>"}
+
+        class Page(http.server.BaseHTTPRequestHandler):  # two pages of a fictional site
+            def do_GET(self):  # noqa: N802
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(site.get(self.path, "").encode("utf-8"))
+
+            def log_message(self, *_):  # quiet
+                pass
+
+        web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        link = f"http://127.0.0.1:{web.server_address[1]}/job"
+        read = lambda url: self.get("/api/v1/posting?url=" + urllib.parse.quote(url, safe=""))   # noqa: E731  the page's read
+        try:
+            self.assertEqual({"why": "bad_link"}, read("file:///etc/passwd"))  # not a web link: said, never a 400
+            self.assertEqual({"why": "bad_link"}, read(link))  # this PC is never fetched outside the tests
+            os.environ["OFFEROWL_ALLOW_LOCAL_LINKS"] = "1"  # a test may fetch from this PC
+            got = read(link)
+            self.assertIn("결제 승인과 정산 백엔드를 설계하고 운영한다", got["text"])  # the page as text
+            self.assertEqual(link, got["url"])
+            self.assertEqual({"why": "empty"}, read(link.replace("/job", "/short")))  # a page with no posting's text on it: said, never a 400
+        finally:
+            os.environ.pop("OFFEROWL_ALLOW_LOCAL_LINKS", None)
+            web.shutdown()
+            web.server_close()
+        r = self.post("/api/v1/jobs", {"url": link, "posting": got["text"]})  # the text with its link: the site is gone, nothing is fetched again
+        self.assertEqual(link, next(j for j in r["state"]["jobs"] if j["id"] == r["job"])["url"])  # the link is kept with it
+        self.post("/api/v1/jobs/remove", {"job": r["job"]})  # the next tests start with none
+
+    def test_paths_are_looked_at_before_a_run(self):
+        look = lambda *paths: self.get("/api/v1/paths?paths=" + urllib.parse.quote("\n".join(paths)))   # noqa: E731  the page's question
+        folder = self.tmp / "typed"
+        (folder / "notes").mkdir(parents=True)
+        self.assertEqual({"files": 0, "why": "no_files_at_paths"}, {k: v for k, v in look(str(folder / "none")).items() if k != "skipped"})   # nothing there
+        (folder / "notes" / "work.md").write_text("결제 승인 경로를 따로 배포하게 했다.\n", encoding="utf-8")   # a note only the agent reads
+        self.assertEqual({"files": 1, "why": "needs_agent_files"}, {k: v for k, v in look(str(folder / "notes")).items() if k != "skipped"})   # the agent is off here
+        shutil.copy(ROOT / "examples" / "sample_ko.json", folder / "profile.json")   # an Offerowl profile file reads with no agent
+        self.assertEqual({"files": 1, "why": ""}, {k: v for k, v in look(str(folder / "profile.json")).items() if k != "skipped"})   # a run would start
+        self.assertNotIn("autopilot", self.get("/api/v1/state")["tasks"])  # and none was
+
+
 class TestExampleLanguage(PanelCase):
     def test_the_example_person_writes_in_the_pages_language(self):
         name = self.post("/api/v1/example", {"lang": "en"})["material"]["name"]  # a person using the panel in English

@@ -680,7 +680,7 @@ function viewDocuments(host) {                                                  
       h("button", { class: "btn small", onclick: () => selectNextBad(), text: t("Show the first one") })) : null,
     blindBand(b),                                                                   // a blind edition says what its pages are
     checksBand(b),                                                                  // the checks its typeset pages failed, which keep them home
-    polishBand(b),                                                                  // and what they would polish, which does not
+    polishBand(b, ed, building),                                                    // and what they would polish, which does not, in a room of its own
     changesBand(b, ed),                                                             // the pages changed since the copy that last went out
     docBody(m, j));
   // one main key in sight: an empty page's own next step, or the Save of a sentence being edited in the inspector, outranks the head's
@@ -763,13 +763,23 @@ function checksBand(b) {                                                        
     h("ul", { class: "checklist" }, lines.slice(0, 8).map((x) => h("li", { text: checkWords(x) }))),
     lines.length > 8 ? moreRow(t("{n} more", { n: lines.length - 8 })) : null);
 }
-function polishBand(b) {                                                            // what the checks would polish: said beside the pages, never a reason to keep them home
-  const items = b && Array.isArray(b.polish) ? b.polish : [];
-  if (!items.length || (b.issues || []).length) return null;                        // nothing to polish, or a failure says more first
-  if (UI.doc !== "resume" || (job() && job().locked)) return null;                  // the resume's lines, on its tab; a submitted application is not made again (it showed on the letter's tab of one)
-  return h("div", { class: "band info", role: "status" }, h("p", { text: t("Worth a look before you send them:") }),
-    h("ul", { class: "checklist" }, items.slice(0, 5).map((x) => h("li", { text: checkWords(x) }))),
-    items.length > 5 ? moreRow(t("{n} more", { n: items.length - 5 })) : null);
+// What the checks would polish has its own room above the page (the box came with the PDFs and pushed the page 125 px
+// down). The room is one line of one height while this edition's PDFs are made or exist: the build's step while it runs,
+// then how many places are worth a look before sending, their list a key away (it opens under the line at the person's own
+// press), or that there is nothing to polish. So the page never moves when the notes come. Never a reason to keep the PDFs
+// home: a failure says more first, in its own band
+function polishBand(b, ed, building) {
+  if (UI.doc !== "resume" || (job() && job().locked) || !ed) return null;           // the resume's lines, on its tab; a submitted application is not made again (it showed on the letter's tab of one)
+  if (!building && !b) return null;                                                 // no PDFs, none on the way: no room to hold
+  const room = (...kids) => h("div", { class: "band info docnotes", role: "status", "data-key": "doc-notes" }, ...kids);
+  if (building) { const tk = task("build:" + ed.id); return room(pill("busy", t(STEP_WORDS[tk.step] || "Making the PDFs…"))); }   // the step, in the room the notes take: the key above says it is busy
+  const items = Array.isArray(b.polish) && !(b.issues || []).length ? b.polish : [];   // a failure's band says more first
+  if (!items.length) return room(h("p", { text: t("Nothing to polish") }));         // checked: no line worth a look
+  const key = ed.id + "|" + docLang(), open = UI.notesOpen === key;                 // the list is shown for this edition and language
+  return room(h("p", { text: tn(items.length, "Worth a look before you send them: {n} place", "Worth a look before you send them: {n} places") }),
+    h("button", { class: "btn small", type: "button", "aria-expanded": open ? "true" : "false", onclick: () => { UI.notesOpen = open ? null : key; $("canvas")._key = null; render(); }, text: open ? t("Hide") : t("Show") }),   // drawn again at once: the list is no part of the canvas's key
+    open ? h("ul", { class: "checklist" }, items.slice(0, 5).map((x) => h("li", { text: checkWords(x) }))) : null,
+    open && items.length > 5 ? moreRow(t("{n} more", { n: items.length - 5 })) : null);
 }
 // The pages an edition changed since the copy that last went out (its baseline: apps/api/services/documents/task_compare.py), above the pages:
 // which pages of which document, the picture of the changed bands on a click, and the key that keeps these pages as the baseline

@@ -2884,3 +2884,11 @@ svg[data-i] { overflow: visible; }                                              
 .ins-svg .ax { font-size: 11px; }
 /* a Korean label's space is seen: Pretendard's 3 px space between two syllable blocks read as none ("내가고침") */
 html:lang(ko) .kv dt { word-spacing: .2em; }
+/* the notes' room above the page (docs.js polishBand): one line of one height while the PDFs are made, once made and with its list closed (a key's height, its words on the key's middle), so the page never moves when the notes come; open, the list goes under the line */
+.band.docnotes { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--gap-m); row-gap: var(--gap-s); min-height: calc(var(--ctl-h-sm) + 2 * var(--pad-s) + 2px); }   /* a small key, the band's padding and its rim */
+.band.docnotes > p { flex: 1 1 auto; margin: 0; }
+.band.docnotes > .checklist { flex: 1 1 100%; margin: 0; }
+/* a first action that cannot run waits with its reason beside it: the application's main key, as Make PDFs in Documents */
+.jd-acts > .docwhy { align-self: center; margin: 0; }
+/* Make's path box with what a refused path is told under it: the field's one line kept (a field's box is otherwise 88 px) */
+.field.mk-pathfield { gap: var(--gap-xs); } .field.mk-pathfield textarea { min-height: 0; }

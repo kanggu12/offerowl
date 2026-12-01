@@ -451,9 +451,16 @@ function inCard(running, lead = true) {                                         
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });   // a file held over it
   zone.addEventListener("dragleave", () => zone.classList.remove("over"));          // moved away
   zone.addEventListener("drop", async (e) => { e.preventDefault(); zone.classList.remove("over"); makeFrom({ files: await droppedFiles(e.dataTransfer) }); });  // dropped
-  const sendPaths = () => {                                                         // the paths in the box, one a line
+  const sendPaths = async () => {                                                   // the paths in the box, one a line
     const lines = String(UI.typed["mk-paths"] || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-    if (lines.length) makeFrom({ paths: lines });                                    // a run from them
+    if (!lines.length) return;                                                      // nothing typed
+    // what a run would find there, asked first (GET /api/v1/paths): a path with nothing readable is said under its box
+    // in words, and files only the agent reads with its key, never as a request refused (the 400 was a console error)
+    let found; try { found = await api("/api/v1/paths?paths=" + enc(lines.join("\n"))); } catch (e) { actFailed("/api/v1/paths", e); return; }
+    const box = document.querySelector('[data-key="mk-paths"]');                    // the box as it is drawn now
+    if (found.why === "no_files_at_paths") { if (box) fieldNote(box, t("Nothing readable was found at those paths.")); return; }
+    if (found.why === "needs_agent_files") { toast(t("The agent is off, so these files cannot be read yet. Turn it on, then drop them again."), { words: t("Turn on the agent"), run: () => openAgentMenu() }, "bad"); return; }   // as dropped files are told
+    makeFrom({ paths: lines });                                                     // a run from them
   };
   const paths = field("mk-paths", t("Or paste the path of a folder or a file"), sendPaths, (text) => {  // a pasted path starts at once
     const lines = text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);         // the pasted lines
@@ -472,7 +479,7 @@ function inCard(running, lead = true) {                                         
   const pathKey = h("button", { class: "btn sm quiet mk-pathkey", type: "button", "aria-expanded": "false",   // a key that opens it: most people drop files
     onclick: () => { UI.pathOpen = true; render(); requestAnimationFrame(() => { const b = document.querySelector('[data-key="mk-paths"]'); if (b) b.focus(); }); } }, icon("folder"), t("Paste a path instead"));
   return h("section", { class: "card make-in", "aria-label": t("Add files or folders") }, zone,
-    pathOpen ? [h("label", { class: "mk-label", text: t("Path") }), paths] : pathKey,
+    pathOpen ? [h("label", { class: "mk-label", text: t("Path") }), h("div", { class: "field mk-pathfield" }, paths, noteOf(paths.querySelector("textarea")))] : pathKey,   // the box, and under it what a refused path is told (it stays through a redraw)
     posting,
     h("div", { class: "sentrow" }, sentLine(agentOn(), agentOn() ? t("The text of your files and the posting go to your AI agent.") : t("With no agent on, only an Offerowl profile file is read."))));
 }
