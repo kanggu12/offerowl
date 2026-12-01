@@ -141,6 +141,9 @@ class Exports:
         reason the page words: checks_failed, changed, parity:<n>, parity_unchecked, blind_unread or blind_leak:<n>."""
         out_dir = self.build_dir(job_id, lang)  # the edition
         rec = read_json(out_dir / "build.json", {})  # what the build checked
+        from .documents import set_aside  # an edition set aside with the example
+        if set_aside(out_dir, rec):  # the example person's PDFs, removed with the example: never sent, nor frozen as sent
+            raise ValueError("not_built")  # the page says to make the PDFs first
         cover = rec.get("cover") if isinstance(rec.get("cover"), dict) else {}  # the letter's own result
         if rec.get("issues") or cover.get("issues"):  # a document that failed its checks is never sent, the letter included
             raise ValueError("checks_failed")  # the page points at the problems

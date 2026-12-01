@@ -168,7 +168,8 @@ scaled down to the width (a pinch enlarges them).
 - **Your files**: drop them or choose them, or try the example person. Each file shows its reading state and how many
   facts it gave, and "Remove" takes it and its facts out at once; its note holds Undo, and the Trash puts both back later.
   While every kept fact is the example's, Make and Profile say so in one line where "Try an example" was offered, with
-  "Remove the example" (the same removal, its note holding Undo).
+  "Remove the example" (the same removal, its note holding Undo). The PDFs typeset from the example person leave with it,
+  in the same undo step: Undo and the Trash's Put back bring them back, its deletion for good deletes them.
   A key under the list says how many files wait in the Trash. The panel says that the text of each file goes to the
   agent, and that a profile file is read without it.
 - **Facts**, on a sheet with the kind of each fact in a column of its own: To confirm, Kept, Dropped or All; per fact
@@ -506,7 +507,8 @@ its facts as they were decided, or, when they cannot come back whole (another im
 with a key in its note to read it again. **Delete for good** and **Empty the trash** ask first on the panel's own sheet,
 which says what goes and what stays: the thing's files and records, the facts read from it and its copies in the undo
 history go, so no undo can bring them back; documents and drafts already made from a file's facts, the details it filled
-in, copies on the Desktop, backups saved before and the command bar's history stay. Deleting a file of the profile or an
+in, copies on the Desktop, backups saved before and the command bar's history stay (the example's details and the PDFs
+typeset from the example person went with it, and go with it). Deleting a file of the profile or an
 application waits while a task runs (a reading could bring facts back, a build write into its folder), and an application or
 an edition in the Trash takes no work at all (no analysis, build or edit) until it is put back. Every removed photo is kept
 under a name of its own, so removing a second one never deletes the first. The folders a

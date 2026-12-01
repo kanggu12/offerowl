@@ -101,12 +101,13 @@ function trashWhose(r) {                                                        
 }
 function trashAbout(r) {                                                            // what comes back with it
   const n = r.note || {};
-  if (r.kind === "source") return n.facts ? t("{n} facts", { n: n.facts }) : t(LIB_KIND_WORD[n.ext] || "File");
+  if (r.kind === "source") return n.facts ? (n.pdfs ? t("{n} facts and their PDFs", { n: n.facts }) : t("{n} facts", { n: n.facts })) : t(LIB_KIND_WORD[n.ext] || "File");   // the example's PDFs come back with it, or go with it
   if (r.kind === "job") return n.stage ? t(STAGE[n.stage] || n.stage) : "";
   if (r.kind === "aside") return n.more ? t("More than this") : "";
   return t(LIB_KIND_WORD[n.ext] || "");
 }
 function goneWords(r) {                                                             // what deleting it for good takes, in one sentence
+  if (r.kind === "source" && (r.note || {}).pdfs) return t("The file, the facts read from it and the PDFs typeset from them are deleted, also from the history, so undo cannot bring them back.");   // the example person's PDFs went to the Trash with it
   return ({ source: t("The file and the facts read from it are deleted, also from the history, so undo cannot bring them back."),
     photo: "", job: t("Its posting, documents, files, interview kit and progress are deleted, also from the history, so undo cannot bring them back."),
     edition: t("Its documents are deleted, also from the history, so undo cannot bring them back."), material: t("The file is deleted, also from the history, so undo cannot bring it back."),
@@ -126,7 +127,7 @@ async function trashDo(r, what) {                                               
     return;
   }
   const ok = await askFirst({ title: t("Delete {name} for good?", { name: trashName(r) }), text: goneWords(r), ok: t("Delete for good"), danger: true,
-    lines: ["photo", "aside"].includes(r.kind) ? null : staysLines(r.kind === "source") });
+    lines: ["photo", "aside"].includes(r.kind) ? null : staysLines(r.kind === "source" && !(r.note || {}).example) });   // the example took its details and its PDFs along: they go with it
   if (!ok) return;
   const j = await act(r.delete.path, r.delete.body);                                // gone, also from the undo steps
   trashForget();                                                                    // read again: a folder kept aside counts nowhere, so no count would say it went
@@ -134,7 +135,7 @@ async function trashDo(r, what) {                                               
 }
 async function emptyTrash(rows) {                                                   // every row of the Trash for good, once the person agrees (the asides one by one)
   const n = rows.length;                                                            // what goes
-  const ok = await askFirst({ title: t("Empty the trash?"), ok: t("Delete all for good"), danger: true, lines: staysLines(rows.some((r) => r.kind === "source")),
+  const ok = await askFirst({ title: t("Empty the trash?"), ok: t("Delete all for good"), danger: true, lines: staysLines(rows.some((r) => r.kind === "source" && !(r.note || {}).example)),
     text: tn(n, "{n} thing is deleted for good, also from the history, so undo cannot bring it back.", "{n} things are deleted for good, also from the history, so undo cannot bring them back.") });
   if (!ok) return;
   const j = await act("/api/v1/removed/delete", { all: true });
