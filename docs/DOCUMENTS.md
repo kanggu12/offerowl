@@ -461,7 +461,13 @@ python3 tests/deck/run.py --unit     # node and python only
   - the spread's marks and page range;
   - the research divider and its timeline;
   - at least six project slides with two figures or a composite;
-  - card numbers, and no raw markup.
+  - card numbers, and no raw markup;
+  - the spread's second page, whose cards only repeat its figures, prints none and gives the figures the body's width;
+  - the cards beside a figure stand one even gap apart, never more than 51 px;
+  - the career slide's two columns start at one top, and its highlight cards hold no empty rows.
+
+  `tests/deck/slides_test.js` (node, no browser) holds the same page rules on their own: which cards a page prints, the wide
+  frame's layout, the contents block, a chapter of one or two projects and the chart labels without reading notes.
 
 
 ### What still falls short
