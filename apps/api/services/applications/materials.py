@@ -37,7 +37,7 @@ import unicodedata  # one spelling of a name that a Mac sends decomposed
 import urllib.parse  # a file's own name in a header, as RFC 6266 writes it
 from pathlib import Path  # paths
 
-from ...core.workspace import dump_json, now_minute, read_json, retried, sha256, today, tmp_name, write_json  # files, their one spelling, and their hashes
+from ...core.workspace import drop_broken, dump_json, now_minute, read_json, retried, sha256, tmp_name, today, write_json  # files, their one spelling, and their hashes
 
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 log = logging.getLogger("offerowl.panel")  # the panel's log
@@ -255,6 +255,7 @@ def purge(ws, jid: str, mid: str) -> dict:
             retried(lambda: path_of(ws, jid, rec).unlink(missing_ok=True))  # the file itself, first, waited for a moment while it is held
         except OSError as exc:  # another program has it open (Windows): nothing else changes
             raise ValueError("delete_failed") from exc
+        drop_broken(d)  # a copy of a list that once did not parse may name it: it cannot be cleaned, so it goes
         shutil.rmtree(preview_dir(ws, jid, mid), ignore_errors=True)  # its page pictures and the PDF made of it
         raw = read_json(d / "index.json", [])  # the index as written
         write_json(d / "index.json", [{"id": mid, "gone": True} if isinstance(r, dict) and r.get("id") == mid else r

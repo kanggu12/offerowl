@@ -20,7 +20,7 @@ from pathlib import Path  # paths
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
-from ...core.workspace import read_json, write_json  # noqa: E402  each job's fit kept in a file of its own
+from ...core.workspace import read_json, retried, write_json  # noqa: E402  each job's fit kept in a file of its own
 from ..profile import text_of  # noqa: E402  plain text (the profile's)
 from .postings import posting_key  # noqa: E402  the key a posting's fit is kept under
 
@@ -331,7 +331,7 @@ class Fits:
                 rec = read_json(f, None)  # {posting, profile, fit}
                 if not (isinstance(rec, dict) and rec.get("profile") == now):  # made for another profile, or unreadable
                     try:
-                        f.unlink(missing_ok=True)  # the evidence it quoted goes with it
+                        retried(lambda f=f: f.unlink(missing_ok=True), tries=20)  # the evidence it quoted goes with it
                     except OSError as exc:  # held open (Windows): said in the log; the thread writes over it next
                         log.info("kept fit %s stays: %s", f.name, exc)
             for jid in [j for j, v in self._fits.items() if v[1] != now]:  # the same fits in memory
@@ -356,6 +356,6 @@ class Fits:
         olds = [k for k, v in (self.ws.prefs().get("job_aliases") or {}).items() if v == jid]  # the ids it had: their files name it too
         for name in [jid, *olds]:
             try:
-                self.ws.path("out", "fits", f"{name}.json").unlink(missing_ok=True)  # the posting's lines and the evidence it quoted go with it
+                retried(lambda name=name: self.ws.path("out", "fits", f"{name}.json").unlink(missing_ok=True), tries=20)  # the posting's lines and the evidence it quoted go with it
             except OSError as exc:  # held open (Windows): said in the log; the next start reads it for no job
                 log.info("kept fit of %s stays: %s", name, exc)

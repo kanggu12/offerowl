@@ -28,6 +28,7 @@ SAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person
 SOURCE_WORDS = "ZQXJ7731"  # words only the fictional profile file of the first test carries
 JOB_WORDS = "ZQXJ4410"  # words only the fictional job carries
 MATERIAL_WORDS = "ZQXJ5521"  # words only the fictional job material carries
+COPY_WORDS = "ZQXJ8843"  # words only the profile file named in a kept copy of a list carries
 FIT_WORDS = "ZQXJ6632"  # words only the profile file whose facts a fit quotes carries
 
 
@@ -114,6 +115,31 @@ class TestRemoved(PanelCase):
         self.assertNotIn(SOURCE_WORDS, json.dumps(self.fact_rows(), ensure_ascii=False))
         again = self.upload(self.profile_file("PLAIN0000"))  # a new file
         self.assertGreater(int(again["id"][1:]), int(rec["id"][1:]))  # never the id of the one deleted
+
+    def test_a_copy_of_a_list_that_did_not_parse_goes_with_what_it_names(self):
+        """A list that did not parse is kept aside as <name>.broken-<size>-<sum>, whole: nothing can take one record out of it. A
+        source, a material or a job deleted for good takes such a copy with it; those of other folders stay."""
+        ws = self.api.ws
+        left = lambda: sorted(p.relative_to(ws.root).as_posix() for p in ws.root.rglob("*.broken-*"))  # noqa: E731
+        aside = lambda folder, name, words: (ws.path(*folder.split("/")) if folder else ws.root).joinpath(f"{name}.broken-9-0badc0de").write_text(f'[{{"name": "{words}"', encoding="utf-8")  # noqa: E731
+        jid = self.post("/api/v1/jobs", {"posting": POSTING.read_text(encoding="utf-8"), "company": "Copies Kept", "role": "Backend"})["job"]
+        self.wait_task("analyze:" + jid)
+        rec = self.upload(self.profile_file(COPY_WORDS))
+        mat = self.send(f"/api/v1/jobs/materials?job={q(jid)}", "copy.md", b"# copy\n")["material"]
+        aside("sources", "materials.json", COPY_WORDS)
+        aside("profile", "details.json", COPY_WORDS)
+        aside(f"jobs/{jid}/materials", "index.json", "copy.md")
+        aside("", "prefs.json", "Copies Kept")
+        self.post("/api/v1/materials/remove", {"id": rec["id"]})
+        self.post("/api/v1/removed/delete", {"id": "source:" + rec["id"]})
+        self.assertEqual([], self.traces(COPY_WORDS))  # the source's two lists
+        self.assertEqual([f"jobs/{jid}/materials/index.json.broken-9-0badc0de", "prefs.json.broken-9-0badc0de"], left())  # the others stay
+        self.post("/api/v1/jobs/materials/remove", {"job": jid, "id": mat["id"]})
+        self.post("/api/v1/removed/delete", {"id": f"material:{jid}:{mat['id']}"})
+        self.assertEqual(["prefs.json.broken-9-0badc0de"], left())
+        self.post("/api/v1/jobs/remove", {"job": jid})
+        self.post("/api/v1/removed/delete", {"id": "job:" + jid})
+        self.assertEqual([], left())
 
     def test_a_source_deleted_for_good_takes_the_fits_that_quoted_it(self):
         """A fit made while a source's facts were in the profile quotes them as evidence. Deleted for good, the source takes

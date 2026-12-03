@@ -13,7 +13,7 @@ A step that fails does not stop the ones that do not need it: the figures may fa
 Without an agent only a profile file can be read, and the run says so before it starts. A posting is the agent's to read
 (its application, the letter, the scripts): with no agent ready it is refused before anything is made of it.
 """
-import json  # the list of runs
+import contextlib  # a copy held open
 import logging  # the panel's log
 import os  # the home folder
 import re  # paths written the Windows way
@@ -166,10 +166,8 @@ RUNS_KEPT = 12  # finished runs the page lists, newest first
 
 def runs(ws) -> list[dict]:
     """The runs that finished, newest first: when, the job, the files on the Desktop, or why it stopped."""
-    try:
-        got = json.loads(ws.path("out", "runs.json").read_text(encoding="utf-8"))  # kept with the workspace
-    except (OSError, ValueError):  # none yet, or a file that is not JSON
-        return []
+    from ...core.workspace import read_json  # waited for while Windows refuses it, and a broken list kept aside
+    got = read_json(ws.path("out", "runs.json"), [])  # kept with the workspace; none yet: an empty list
     return [r for r in got if isinstance(r, dict)][:RUNS_KEPT] if isinstance(got, list) else []  # the list, bounded
 
 
@@ -184,8 +182,10 @@ def keep_run(ws, end: dict) -> None:
 
 def forget_job(ws, jid: str) -> None:
     """A job deleted for good (the Trash): the finished runs that made its documents leave the list, so none names it."""
-    from ...core.workspace import read_json, write_json  # the list as kept, and written whole again
+    from ...core.workspace import drop_broken, read_json, write_json  # the list as kept, and written whole again
     f = ws.path("out", "runs.json")  # the autopilot's finished runs
+    with contextlib.suppress(ValueError):  # a copy of a list that once did not parse may name it too (one held open stays)
+        drop_broken(f.parent)
     kept = [r for r in read_json(f, []) if isinstance(r, dict) and r.get("job") != jid] if f.is_file() else None
     if kept is not None:  # a list to write again
         write_json(f, kept)

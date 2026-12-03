@@ -20,7 +20,7 @@ import time  # when an answer was written
 from pathlib import Path  # paths
 
 from ...core.routing import text_field  # a request's text, or refused
-from ...core.workspace import read_json, write_json  # the questions file
+from ...core.workspace import read_json, read_words, write_json  # the questions file
 
 UNITS = ("chars", "words")  # a limit in characters (Korean forms count them with spaces) or in words
 MAX_QUESTIONS = 12  # questions one job keeps: a form rarely has more
@@ -41,7 +41,7 @@ def questions_file(ws, jid: str) -> Path:
 def kept_questions(ws, jid: str) -> list[dict]:
     """A job's application questions as kept, none when it has none (the autopilot asks here before it answers them)."""
     f = questions_file(ws, jid)  # jobs/<job>/questions.json
-    return (json.loads(f.read_text(encoding="utf-8")).get("questions") or []) if f.is_file() else []
+    return (json.loads(read_words(f)).get("questions") or []) if f.is_file() else []
 
 
 def placeholders(answer: str) -> list[str]:

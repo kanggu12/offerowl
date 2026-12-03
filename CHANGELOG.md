@@ -8,10 +8,17 @@ fixes come first in a release.
 
 ## [0.16.7] - 2026-12-03
 
-A fix to Make's first lines: an interview that is written down no longer asks for its result.
+On Windows a list read at the moment it was being written no longer comes back empty, and an interview that is written down
+no longer asks for its result.
 
 ### Fixed
 
+- On Windows a file being replaced, or looked at by a virus scanner, refuses to be read for a moment. The panel took that
+  for a damaged file: your files, applications or facts showed as none for that moment, and a change saved right then could
+  write its one record over the whole list (a copy of the list was kept beside it). The same moment could put the defaults
+  over the settings. Such a read is waited for now, as a write already was, and so is a write of the interview kit's files.
+- The copy kept of a damaged list is deleted with a source, a material or an application deleted for good: it could still
+  name what was deleted.
 - The Next line kept "Passed, write the result" for as long as an application stood in its interview stage, beside a step
   such as "waiting for the offer" and with how the interview went already on its round. It asks only while the last
   interview behind you has nothing written about it, and again when a later one passes with nothing written.

@@ -292,10 +292,11 @@ def kit_sources(iv: Path) -> list:
 
 
 def read_json(path: Path, default=None):
-    """A JSON file's data, or the default ({}) when it is missing or broken."""
+    """A JSON file's data, or the default ({}) when it is missing or broken. One the system refuses to read stops the carry:
+    read as empty, the kit's own settings were written over with the carried ones."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (FileNotFoundError, NotADirectoryError, ValueError):
         return {} if default is None else default
 
 
