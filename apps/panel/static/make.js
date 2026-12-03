@@ -225,11 +225,11 @@ function heroCard() {                                                           
       made ? h("b", { text: t("Latest documents") }) : null,
       made ? h("span", {}, `${String(made.name).replace(/[\s.。]+$/, "")}, ${made.lang === "en" ? t("English") : t("Korean")}, `, h("span", { class: "nowrap", text: made.at })) : null));   // its day and time never broken; a role written as a sentence loses its stop before the comma
 }
-function isPast(j) {                                                                // the interview's day is behind us
-  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(((j && (j.days || j.dates)) || {}).interview || "");   // a day left from a move taken back is not one
-  if (!m) return false;
-  const now = new Date();
-  return new Date(+m[1], +m[2] - 1, +m[3]) < new Date(now.getFullYear(), now.getMonth(), now.getDate());
+function isPast(j) {                                                                // the last interview is behind us and nothing is written about it yet
+  const today = (S && S.today) || "", dayOf = (at) => String(at || "").slice(0, 10), rounds = (j && j.rounds) || [];
+  const last = [dayOf(((j && (j.days || j.dates)) || {}).interview), ...rounds.map((r) => dayOf(r.at))]   // the stage's day (one left from a move taken back is not one) and each round's
+    .filter((d) => d && d < today).sort().pop();
+  return !!last && !rounds.some((r) => dayOf(r.at) >= last && (r.notes || r.asked));  // its questions or how it went kept on a round: written (the key stood for good beside a step that waits for the offer)
 }
 function untilWords(j) {                                                            // how long until an application's interview, or "" when none is ahead
   const d = ((j && (j.days || j.dates)) || {}).interview || "";                     // the interview's day, as the board counts it (tracker.stage_days)

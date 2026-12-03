@@ -5,6 +5,7 @@ application, and a file dropped on the board. On the fictional example only; ski
 
     python3 -m unittest tests/app/test_panel_keys.py -v
 """
+import datetime  # days before today
 import json  # the settings file
 import os  # environment
 import pathlib  # paths
@@ -890,6 +891,31 @@ class PanelKeys(unittest.TestCase):
             p.set_viewport_size({"width": 1440, "height": 900})
             for jid in extra:  # the rows this test added go
                 p.evaluate("(jid) => act('/api/v1/jobs/remove', { job: jid })", jid)
+            p.evaluate("(jid) => { UI.jobsMode = 'list'; openApplication(jid, 'fit'); }", opened)
+
+    def test_7x_a_passed_interview_asks_for_its_result_until_something_is_written_about_it(self):
+        # Make's Next line kept "Passed, write the result" beside a step that waits for the offer, for as long as the
+        # application stood in its interview stage, with how the interview went already written on its round
+        p = self.page
+        opened = p.evaluate("S.job")
+        jid = p.evaluate("async (text) => (await act('/api/v1/jobs', { company: 'Waits For Offer', role: 'SRE', posting: text })).job", POSTING.read_text(encoding="utf-8"))
+        day = lambda back: (datetime.date.today() - datetime.timedelta(days=back)).isoformat()  # noqa: E731  a day before today
+        asks = lambda: p.evaluate("""(jid) => { const all = S.jobs; S.jobs = all.filter((x) => x.id === jid);   // this application alone in the head
+            try { return !!heroCard().querySelector('.until.past'); } finally { S.jobs = all; } }""", jid)  # noqa: E731
+        round_ = lambda **kw: p.evaluate("(b) => act('/api/v1/tracker/round', b)", {"job": jid, **kw})["round"]["id"]  # noqa: E731
+        try:
+            p.evaluate("(b) => act('/api/v1/tracker/edit', b)", {"job": jid, "stage": "interview", "date": day(9), "next": "Waiting for the written offer"})
+            self.assertTrue(asks())  # its day passed and nothing is written
+            first = round_(kind="first", at=day(9) + "T14:00")
+            self.assertTrue(asks())  # a round with no words says nothing yet
+            round_(id=first, notes="Went well")
+            self.assertFalse(asks())  # written: the line says the next step only
+            second = round_(kind="second", at=day(2) + "T10:00")
+            self.assertTrue(asks())  # a later one passed with nothing written: asked again
+            round_(id=second, asked="When can you start?")
+            self.assertFalse(asks())
+        finally:
+            p.evaluate("(jid) => act('/api/v1/jobs/remove', { job: jid })", jid)
             p.evaluate("(jid) => { UI.jobsMode = 'list'; openApplication(jid, 'fit'); }", opened)
 
     def test_8_no_page_errors(self):
