@@ -11,7 +11,7 @@ import json  # the undo steps' copies of files, and the example's details
 import re  # ids
 from pathlib import Path  # paths
 
-from ...core.workspace import dump_json, gone, now_minute, read_json, write_json  # files, their one spelling, a file deleted or refused, the minute
+from ...core.workspace import drop_broken, dump_json, gone, now_minute, read_json, write_json  # files, their one spelling, a file deleted or refused, the minute
 from .facts import FACT_FILES  # the files a fact change touches
 
 SOURCE_ID = re.compile(r"m\d{1,9}")  # a source's id, as Workspace.add_material makes them
@@ -257,6 +257,8 @@ def purge_source(api, mid: str) -> tuple[set, object]:
         from .. import documents  # the editions are the documents'
         documents.drop_aside(api, marks, mid)
     gone(stash_file(ws, mid))  # and what it took along (its facts' words), before any record changes
+    for folder in ("sources", "profile"):  # a copy of a list that once did not parse may name it: it cannot be cleaned, so it goes
+        drop_broken(ws.path(folder))
     write_json(ws.path("sources", "materials.json"), [m for m in items if not (isinstance(m, dict) and m.get("id") == mid)])  # its record
     high = ws.prefs().get("sources_high")  # its id is never given again (Workspace.add_material)
     ws.set_prefs(sources_high=max(int(mid[1:]), high if isinstance(high, int) else 0))

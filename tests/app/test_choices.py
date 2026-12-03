@@ -119,6 +119,63 @@ class MoveTests(unittest.TestCase):
             self.assertEqual({"kept": 1}, read_json(target, None))  # the new content is there
             self.assertEqual(3, len(tries))  # after two refusals
 
+    def test_on_windows_a_read_refused_for_a_moment_is_no_broken_file(self):
+        # a list of files read while it was being replaced came back empty, as if it did not parse: the page lost its rows, a
+        # change made at that moment wrote its one record over all of them, and a copy of the good list stood beside it
+        from apps.api.core import workspace as W
+        with tempfile.TemporaryDirectory() as d:
+            f, real, tries = pathlib.Path(d) / "materials.json", pathlib.Path.read_text, []
+            write_json(f, [{"id": "m1"}, {"id": "m2"}])
+
+            def held_twice(self, *a, **kw):  # the file is being replaced for the first two tries
+                tries.append(self.name)
+                if len(tries) <= 2:
+                    raise PermissionError(13, "Permission denied")
+                return real(self, *a, **kw)
+            with mock.patch.object(W.sys, "platform", "win32"), mock.patch.object(pathlib.Path, "read_text", held_twice), mock.patch.object(W.time, "sleep"):
+                self.assertEqual([{"id": "m1"}, {"id": "m2"}], read_json(f, []))  # the list, not the default
+            self.assertEqual(3, len(tries))
+            self.assertEqual(["materials.json"], sorted(p.name for p in pathlib.Path(d).iterdir()))  # no copy of a good file
+            f.write_text("[{", encoding="utf-8")  # one that does not parse
+            self.assertEqual([], read_json(f, []))
+            self.assertEqual(1, len(list(pathlib.Path(d).glob("materials.json.broken-*"))))  # kept aside, as before
+
+    def test_on_windows_the_settings_held_for_a_moment_are_read_again(self):
+        # settings.json refused for a moment read as no settings, and the next change wrote the defaults over every choice
+        from apps.api.core import workspace as W
+        with tempfile.TemporaryDirectory() as d:
+            a, real, tries = appmod.Api.__new__(appmod.Api), pathlib.Path.read_text, []  # the reading alone: no panel is started
+            a.settings_file = pathlib.Path(d) / "settings.json"
+            write_json(a.settings_file, {"lang": "ko", "corners": "square"})
+
+            def held_once(self, *args, **kw):
+                if self == a.settings_file:
+                    tries.append(1)
+                    if len(tries) == 1:
+                        raise PermissionError(13, "Permission denied")
+                return real(self, *args, **kw)
+            with mock.patch.object(W.sys, "platform", "win32"), mock.patch.object(pathlib.Path, "read_text", held_once), mock.patch.object(W.time, "sleep"):
+                self.assertEqual({"lang": "ko", "corners": "square"}, a.saved_settings())
+
+    def test_on_windows_the_kit_s_own_writer_waits_too(self):
+        # the interview kit's files have a writer of their own (src/interview/job.py): a page reading one refused its rename
+        from interview import job as J
+        with tempfile.TemporaryDirectory() as d:
+            f, real, tries = pathlib.Path(d) / "kit.json", os.replace, []
+
+            def held_twice(a, b):
+                tries.append(b)
+                if len(tries) <= 2:
+                    raise PermissionError(13, "Access is denied")
+                return real(a, b)
+            with mock.patch("sys.platform", "win32"), mock.patch("os.replace", held_twice), mock.patch("time.sleep"):
+                J.write_whole(f, "{}\n")
+            self.assertEqual("{}\n", f.read_text(encoding="utf-8"))
+            tries.clear()
+            with mock.patch("sys.platform", "linux"), mock.patch("os.replace", held_twice), self.assertRaises(PermissionError):
+                J.write_whole(f, "[]\n")  # elsewhere it stands at once
+            self.assertEqual(["kit.json"], [p.name for p in pathlib.Path(d).iterdir()])  # and its temporary file went
+
     def test_elsewhere_a_refusal_stands_at_once(self):
         from apps.api.core import workspace as W
         with tempfile.TemporaryDirectory() as d:

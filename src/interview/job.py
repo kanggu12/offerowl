@@ -244,7 +244,9 @@ def write_whole(path, text: str) -> None:
     sweeps when a stop left one), flushed to the disk, then renamed over it. Written in place, a stop half way left a scene
     file, kit.json or a practice session cut short; a <name>.tmp of its own stayed for good."""
     import os  # the rename, and the flush to the disk
+    import sys  # Windows, where an open file stops the rename for a moment
     import threading  # this writer's own name
+    import time  # waited for there
     p = pathlib.Path(path)
     tmp = p.with_name(f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp")  # beside it: the rename stays on one disk
     try:
@@ -252,7 +254,14 @@ def write_whole(path, text: str) -> None:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())  # on the disk before the rename makes it the file
-        os.replace(tmp, p)
+        for left in range(39, -1, -1):  # on Windows a page reading the file, or a virus scanner, refuses the rename for a moment: two seconds at most
+            try:
+                os.replace(tmp, p)
+                break
+            except PermissionError:
+                if sys.platform != "win32" or not left:  # nowhere else does an open file stop it
+                    raise
+                time.sleep(0.05)
     except BaseException:  # a full disk, a stop: the temporary file goes with it
         try:
             tmp.unlink()

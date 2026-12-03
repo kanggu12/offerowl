@@ -8,6 +8,8 @@ import threading  # threads and locks
 import time  # clocks
 from pathlib import Path  # paths
 
+from .workspace import read_words  # a file Windows refuses for a moment is read again
+
 
 RACY_NS = 2_000_000_000  # a file changed less than this long ago is read again: a second write in the same clock tick (or a FAT disk's two seconds) keeps the stamp
 HASH_CACHE_MAX = 4096  # remembered hashes before the memory starts over: a workspace's decks and builds stay far below it
@@ -57,7 +59,7 @@ def file_hash(path: Path) -> str:
 
 def _content_hash(path: Path) -> str:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))  # its content
+        data = json.loads(read_words(path))  # its content
     except (OSError, ValueError):  # missing or broken
         return ""
     return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]  # one spelling of it

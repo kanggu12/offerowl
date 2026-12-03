@@ -48,15 +48,25 @@ def now_minute() -> str:
 
 def read_json(path: Path, default):
     """A JSON file, or `default` when it is missing or unreadable (a half-written file must not stop the panel). A file
-    that is there but does not parse is copied aside first (<name>.broken-<time>) and said in the log: the next write
-    would put the default's few records over the real list, which then lives on in that copy."""
+    that is there but does not parse is copied aside first (<name>.broken-<size>-<sum>) and said in the log: the next write
+    would put the default's few records over the real list, which then lives on in that copy. A file Windows refuses for a
+    moment is no broken one: it is read again (read_words), or the list of files would read as empty while it was written."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))  # the file as data
+        return json.loads(read_words(path))  # the file as data
     except FileNotFoundError:
         return default  # missing: start from the default
-    except (OSError, ValueError, RecursionError):
+    except (ValueError, RecursionError):
         keep_broken(path)
         return default  # broken: start from the default, the file itself kept
+    except OSError as exc:  # held for good, or a disk that fails: there is nothing to copy
+        logging.getLogger("offerowl.workspace").warning("could not read %s: %s", path.name, exc)
+        return default
+
+
+def read_words(path: Path) -> str:
+    """A file's text. On Windows an open is refused with PermissionError while the file is being replaced or a virus scanner
+    looks at it: waited for, as a move is (retried), for a second at most."""
+    return retried(lambda: path.read_text(encoding="utf-8"), tries=20)
 
 
 def keep_broken(path: Path) -> None:
@@ -73,16 +83,23 @@ def keep_broken(path: Path) -> None:
         pass
 
 
+def drop_broken(folder: Path) -> None:
+    """The copies keep_broken left in a folder, deleted: something kept in those files is deleted for good, and a copy that
+    does not parse cannot be cleaned of it (as Workspace.scrub drops a step it cannot read). Raises ValueError("delete_failed")."""
+    for f in sorted(folder.glob("*.broken-*")) if folder.is_dir() else []:
+        gone(f)
+
+
 def tmp_name(path: Path) -> Path:
     """A temporary file beside the target, unique to this process and thread (two writers never share one)."""
     return path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")  # same disk, so the rename is atomic
 
 
-def retried(op, *args):
-    """op(*args), a move (os.replace, Path.rename), waited for on Windows: there a file someone has open, as the page's next
-    read of the state or a virus scanner looking at a new file, refuses the move with PermissionError for a moment (pip waits
-    the same way). Elsewhere the error stands at once; on Windows after about two seconds."""
-    for _ in range(40):  # 40 tries, 50 ms apart
+def retried(op, *args, tries: int = 40):
+    """op(*args), a move (os.replace, Path.rename) or a read, waited for on Windows: there a file someone has open, as the
+    page's next read of the state or a virus scanner looking at a new file, refuses the move with PermissionError for a moment
+    (pip waits the same way). Elsewhere the error stands at once; on Windows after about two seconds (tries, 50 ms apart)."""
+    for _ in range(tries):
         try:
             return op(*args)  # moved
         except PermissionError:  # held open for the moment, or refused for good
@@ -223,7 +240,7 @@ class Workspace:
     def posting(self, job_id: str) -> str:
         """A job's posting as pasted, "" when it is gone: the one reader of posting.md the state, the fit and the answers share."""
         f = self.job_dir(job_id) / "posting.md"
-        return f.read_text(encoding="utf-8") if f.is_file() else ""
+        return read_words(f) if f.is_file() else ""
 
     def job_dir(self, job_id: str) -> Path:
         """A job's folder. The id is checked against the folder-name rule so it can never leave jobs/ (Hangul is still read:
@@ -295,7 +312,7 @@ class Workspace:
 
         for f in self._history():  # each step, oldest first
             try:
-                d = json.loads(f.read_text(encoding="utf-8"))
+                d = json.loads(read_words(f))
             except ValueError:  # a broken step is left to the undo's own handling
                 continue
             dirs = d.get("dirs") if isinstance(d.get("dirs"), list) else []  # the folders it made
@@ -363,7 +380,7 @@ class Workspace:
         for rel in rels:  # each file the change will touch
             p = self.root / rel  # absolute path
             try:
-                out[rel] = p.read_text(encoding="utf-8") if p.is_file() else None  # None means 'did not exist'
+                out[rel] = read_words(p) if p.is_file() else None  # None means 'did not exist'
             except UnicodeDecodeError:  # a PDF or a Word file: never put back as text
                 st = p.stat()
                 out[rel] = f"{self.BINARY}{st.st_size}:{st.st_mtime_ns}"
@@ -483,7 +500,7 @@ class Workspace:
                             p.parent.rmdir()  # only when nothing else is in it
                         except OSError:  # other files stay, and the folder with them
                             pass
-                elif not p.is_file() or p.read_text(encoding="utf-8") != text:  # written meanwhile
+                elif not p.is_file() or read_words(p) != text:  # written meanwhile
                     write_text(p, text)  # its old text back
             except OSError as exc:  # a file that cannot be put back: the others still are, and the log says which
                 log.warning("could not put back %s after a failed change: %s", rel, exc)

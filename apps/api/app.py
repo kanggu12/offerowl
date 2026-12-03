@@ -20,7 +20,7 @@ import time  # how old the last state made for a poll is
 from pathlib import Path  # paths
 
 from .core.routing import text_field  # a request's text, or refused
-from .core.workspace import STAGES, Workspace, today, write_json  # files, undo, the board's columns, the day
+from .core.workspace import STAGES, Workspace, read_words, today, write_json  # files, undo, the board's columns, the day
 from .services import applications, documents, library, profile  # the services the state is made of
 from .services.agent import BACKENDS, AgentCard, finished_runs  # the agent card, and the finished runs the page lists
 from .services.documents import DECK_STYLES, FORMS, THEMES  # the choices a document offers
@@ -98,7 +98,7 @@ class Api:
         there stopped the panel at every start (TypeError in settings()); the file itself is left as it is until a change of
         the settings, which keeps it beside as settings.json.bad first (keep_bad_settings)."""
         try:
-            s = json.loads(self.settings_file.read_text(encoding="utf-8"))  # the saved choices
+            s = json.loads(read_words(self.settings_file))  # the saved choices (a moment's refusal on Windows read as none, and the next change wrote the defaults over them)
         except (OSError, ValueError, RecursionError):  # missing, unreadable, not JSON, not UTF-8
             return {}
         return s if isinstance(s, dict) else {}  # [1, 2], "text", null: no choices

@@ -28,7 +28,7 @@ import time  # the name of a folder on its way out
 from pathlib import Path  # paths
 
 from .. import agent, applications, interview, profile  # the finished runs, a job's materials, a kit's outputs, the sources and the photo
-from ...core.workspace import retried  # moves waited for on Windows
+from ...core.workspace import drop_broken, retried  # moves waited for on Windows
 
 ASIDE_FILES = 100_000  # files counted for an aside's size: a folder larger than any workspace stops the count there
 
@@ -222,6 +222,7 @@ def _job(api, jid: str, plan: list, after: list) -> dict:
     for other in ws.jobs(removed=True) + ws.jobs(removed=True, kind="edition"):  # a name another job still has is not its own
         if other["id"] != jid:
             names -= {str(x) for x in (other.get("company"), other.get("role"), other.get("name")) if x}
+    drop_broken(ws.root)  # a copy of the workspace's own lists that once did not parse may name it (those in its folder go with it)
     path = ws.job_dir(jid)  # its folder, named before its id is refused
     dest = ws.path(".gone", f"{jid}-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}")  # out of jobs/ in one move
     if path.is_dir():
