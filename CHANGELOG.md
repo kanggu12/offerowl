@@ -6,6 +6,18 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.16.8] - 2026-12-09
+
+A fix to typesetting: a resume with a photo no longer fails when it is built right after the panel starts or beside
+another build.
+
+### Fixed
+
+- A resume with a photo could fail to typeset with "no such file" for the photo when it was built right after the panel
+  started, or while another edition was being typeset. Its copy of the photo was made before it waited its turn, and the
+  tidy-up at the start, or the other build's clean-up, took that copy away meanwhile. The copy is made again once it is the
+  build's turn.
+
 ## [0.16.7] - 2026-12-03
 
 On Windows a list read at the moment it was being written no longer comes back empty, and an interview that is written down
@@ -1360,7 +1372,8 @@ Offerowl in one release: your files in, the whole application out, every sentenc
 - Links: an address in a next step, a round's notes, a reminder or a file you added (a meeting's, a booking page's)
   opens in a new tab, named for its service (Google Meet, Zoom, Teams, Calendly) or its site.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.7...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.8...HEAD
+[0.16.8]: https://github.com/kanggu12/offerowl/compare/v0.16.7...v0.16.8
 [0.16.7]: https://github.com/kanggu12/offerowl/compare/v0.16.6...v0.16.7
 [0.16.6]: https://github.com/kanggu12/offerowl/compare/v0.16.5...v0.16.6
 [0.16.5]: https://github.com/kanggu12/offerowl/compare/v0.16.4...v0.16.5
