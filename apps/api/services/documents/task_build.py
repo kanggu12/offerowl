@@ -448,6 +448,8 @@ class Builds:
             deck_src = self._stage_deck()  # the person's own slides, when they keep them in the workspace
             if deck_src:  # every edition's deck is written from them (the job's own deck file still comes first)
                 env["OFFEROWL_DECK_SOURCE"] = deck_src
+            if photo:  # the photo staged again, now under the lock: the start's sweep and another edition's clean-up take staged
+                resume.rel(str(photo))  # photos under it, and either may have run while this build waited (same name, same place)
             try:
                 self._set(key, step="typesetting_resume")  # the step the page shows
                 # the person's own resume file stands for the typeset one; a blind edition typesets the edition's words, which it can cover

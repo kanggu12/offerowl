@@ -6,6 +6,7 @@ rules and the line checks (src/check_documents.py, src/check_lines.py); a deck s
 left in an application answer; a finding's words as the sentence writes them. Fictional people and companies only.
   python3 -m unittest tests/app/test_documents_checks.py -v
 """
+import contextlib  # a turn that lets a clean-up run first
 import json  # records and reports
 import os  # the renderer for a deck tool run here
 import pathlib  # paths
@@ -19,7 +20,7 @@ for p in (ROOT, ROOT / "src", ROOT / "tests" / "app", ROOT / "tests" / "render")
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 from test_blind import Builds, Person  # noqa: E402  a fictional person, and builds with the typesetting stood in for
-from apps.api.services import applications  # noqa: E402  the services whose actions the tests call
+from apps.api.services import applications, profile  # noqa: E402  the services whose actions the tests call
 from apps.api.services.applications import answers as A  # noqa: E402  the application answers' checks
 from apps.api.services.documents import documents  # noqa: E402  the canvas's resume model
 from apps.api.services.profile.evidence import as_written  # noqa: E402  a finding's words as written
@@ -125,6 +126,34 @@ class BuildFailureTests(Builds):
         self.assertIn("summary.intro has no en text", build_error(text, "en")["detail"])
         self.assertEqual("build_failed", build_error(text, "ko")["code"])  # a Korean edition has no English to miss
         self.assertNotIn("/very", build_error(text, "en")["detail"])  # paths out
+
+
+class StagedPhotoTests(Builds):
+    """The photo a build stages for the engine is there when the engine reads it, though a clean-up ran while the build
+    waited for its turn: the start's sweep and another edition's clean-up take staged photos under the render lock."""
+
+    def test_a_clean_up_while_a_build_waits_its_turn_leaves_its_photo(self):
+        from test_autopilot import JPEG  # a small grey picture
+        a = self.person()
+        self.stand_in(a)
+        profile.set_photo(a, JPEG)  # on the resume
+        real_turn, stood = a.tasks.turn, resume.build  # the lock as it is, the typesetting as stood in for
+        seen = []  # whether the staged photo was there each time the engine ran
+
+        @contextlib.contextmanager
+        def turn(key, *locks):  # another task's clean-up gets the render lock first, as the start's sweep did on 12-09
+            a.tasks.sweep_engine()
+            with real_turn(key, *locks):
+                yield
+
+        def build(prof, cfg=None, env=None):  # what the engine reads: the photo its settings name
+            f = ((read_json(pathlib.Path(cfg), {}) or {}).get("photo") or {}).get("file")
+            seen.append(bool(f) and (ROOT / f).is_file())
+            return stood(prof, cfg, env)
+        with mock.patch.object(a.tasks, "turn", new=turn), mock.patch.object(resume, "build", side_effect=build):
+            a.tasks._build("-general", "ko", "navy", 3, False, False)
+        self.assertEqual("done", a.tasks.state()["build:-general"]["state"], a.tasks.state()["build:-general"])
+        self.assertTrue(seen and all(seen), seen)  # staged again under the lock, so the engine found it
 
 
 class CheckReportTests(Builds):
