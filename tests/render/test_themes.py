@@ -224,8 +224,9 @@ class DeckTests(unittest.TestCase):
             self.assertIn(f"--{var}:#{CRIMSON[k]};", html, var)  # the deck's variables, as the set names them
 
     def test_navy_keeps_its_colours(self):
-        plain, navy = self.page(), self.page("navy")
-        self.assertEqual(plain, navy)  # the built-in navy is the default, byte for byte
+        plain, mono, navy = self.page(), self.page("mono"), self.page("navy")
+        self.assertEqual(plain, mono)  # a deck with no colour set named is the grey one, byte for byte
+        self.assertNotEqual(plain, navy)  # navy is a choice
         self.assertTrue(all(v in navy.upper() for v in ("1B2E4B", "2F6EBA", "14233A")))  # its own tones
         self.assertNotIn("BE123C", navy.upper())  # and nothing of crimson
         for sel, prop, key in DARK_PARTS:  # its dark panels in theme.css's own b2 and b3

@@ -333,10 +333,11 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   // Names: the English edition puts the English name first, the Korean edition the Korean name
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
   const deck = new Deck({ title: P.name + " Portfolio", footer: N1 + "  " + (lang === "en" ? "Portfolio" : "포트폴리오"),   // the browser tab title and the footer line
-    theme: cfg.theme, lang, look: cfg.deckStyle,     // a theme file can recolor the deck, and the light deck changes its dark panels
+    theme: cfg.theme || "mono", lang, look: cfg.deckStyle,     // a theme file can recolor the deck, and the light deck changes its dark panels
     // The browser balances line ends, so a person's text leaves no one-word last lines.
     // A card head that wraps keeps its number badge on the first line (centered on the whole head it sat 9 px low, the probe's badge check)
-    css: "p, li, .lede, .card p { text-wrap: pretty; } .card h3 { align-items: flex-start; } .card h3 .mk { margin-top: 1px; }" });
+    css: "p, li, .lede, .card p { text-wrap: pretty; } .card h3 { align-items: flex-start; } .card h3 .mk { margin-top: 1px; }" +
+      ({ bold: " mark { background: none; font-weight: 700; }", none: " mark { background: none; }" }[cfg.highlight] || "") });   // a marked phrase as the edition prints it (job.json highlight), as the resume does
   const eyebrow = (html, label) => html.replace("<!--EYEBROW-->", `<div class="eyebrow"><span>${esc(label)}</span></div>`);   // fills the eyebrow slot h.sec leaves in a title
   const order = cfg.projectOrder || [];             // the job's project order (the resume uses the same)
   const ordered = ps => [...(ps || [])].map((p, i) => [p, i]).sort((x, y) => {   // projects in the job's order, the rest after them in their own order
@@ -413,7 +414,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     if (lines(cap) > 18) said = () => "";            // still too long: the titles alone
     const items = r => {                             // the lines of one company's card
       const ps = listed(r);                          // its deck projects in the job's order
-      const shown = ps.slice(0, cap).map(p => `**${p.title}** ${said(p)}`.trim());   // each a bold title and what fits of its summary, highlight marks removed
+      const shown = ps.slice(0, cap).map(p => `${p.title ? `**${p.title}** ` : ""}${said(p)}`.trim());   // each a bold title and what fits of its summary, highlight marks removed (an item with no title, a role's own description, its words alone)
       return ps.length > cap ? [...shown, lang === "en" ? `+${ps.length - cap} ${L.more}` : `그 밖의 ${ps.length - cap}${L.more}`] : shown;   // a count of the rest in the edition's words
     };
     // The skills table keeps its first nine categories (the JD's focus first) with at most eight names each; the resume has them all

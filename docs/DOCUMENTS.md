@@ -32,9 +32,34 @@ field. An explicit `null` in a pair means the field has no text in that language
 
 | Form | In the panel | Prints |
 |:---|:---|:---|
-| `detailed` | Detailed | the header, overview, career summary, education, competencies, skills, experience, other lists, about me, motivation |
-| `compact` | One column | the name and one contact line, headline and intro, experience, skills, education and other lists, with no table, figure or logo |
-| `table` | Tables | a personal table, education and career as tables, the experience in detail, then other lists, service and skills as tables, about me and motivation |
+| `detailed` | Detailed | the header, overview, career summary, education, competencies, skills, experience, projects, other lists, about me, motivation |
+| `compact` | One column | the name and one contact line, headline and intro, experience, projects, skills, education and other lists, with no table, figure or logo |
+| `table` | Tables | a personal table (with the photo in a cell on its right), education and career as tables, the experience in detail, projects, then other lists, service and skills as tables, about me and motivation |
+
+A person with no full-time role (`roles[].type` other than `full-time`, or no role) gets a resume that opens with the
+education, then the internships and other work, the projects, the activities, licences and certificates, and languages,
+with no career summary and no total; in the compact form the education comes first too. Roles print under a heading of
+their kind: 인턴 경험 / Internships, 프리랜스 / Freelance, 봉사활동 / Volunteering.
+
+### Each edition's defaults (`src/market.py`)
+
+What an edition prints when nobody chose otherwise follows the market its language writes for. Every place that decides one
+of these keys asks `edition_defaults(lang, profile, settings)`: the person's choice for that edition (settings `editions`)
+wins, then an older setting a workspace already had (`form`, and `photo` turned off), then this table.
+
+| Key | Korean edition | English edition |
+|---|---|---|
+| `form` | `table` with no full-time role, else `detailed` | `compact` |
+| `photo` | on, once a photo is uploaded | off |
+| `about`, `motivation` | on | off |
+| `service` | on | off |
+| `highlight` | `bold` | `none` |
+| `max_pages` | 2 with no full-time role, else 3 | 1 with no full-time role, else 2 |
+| `date_style` | `2022.03` | `Mar 2022` |
+| `heads_en` (the faint English heading over a Korean one) | off | (none) |
+| `paper` | `a4` | `a4` |
+
+The documents' colour set is `mono` (grey) unless the person picked another (settings `doc_theme`).
 
 ### Resume parts (`src/resume_form.js`)
 
@@ -879,14 +904,16 @@ These are the fields that `src/resume_form.js` (the resume) and `src/deck_slides
 
 | Key | Shape |
 |---|---|
-| `person` | `name` and `email` are required. `name_en`, `phone`, `tagline`, `links[]` ([name, visible text, address]) |
+| `person` | `name` and `email` are required. `name_en`, `phone`, `location`, `tagline`, `links[]` ([name, visible text, address]) |
 | `summary` | `headline` (one line), `intro.{ko,en}` (paragraph) |
-| `roles[]` | `org`, `title`, `dept`, `place`, `start`, `end` (null while still employed, an empty string or no field when unknown), `projects[]` |
-| `roles[].projects[]` | `id`, `title`, `period`, `summary` (one or two sentences; `==phrase==` is the yellow highlight), `evidence` (optional: the ids of the ledger projects or blocks the item rests on, which the canvas reads with it; a depth review's rewrite adds them). For the portfolio: `points[]` (bullets on the left of the slide), `figure` (`{type:"flow", steps:[[title, description]]}`, `{type:"compare", unit, beforeLabel, afterLabel, rows:[[metric, before, after]]}`, `{type:"layers", rows:[[layer, content]]}`, each with an optional `caption`). A project with a figure takes one slide in the deck |
-| `education[]` | `school`, `major`, `degree`, `start`, `end` (null while still enrolled, an empty string or no field when unknown) |
+| `roles[]` | `org`, `title`, `type` (`full-time` when absent, `part-time`, `contract`, `intern`, `freelance` or `volunteer`), `dept`, `place`, `start`, `end` (null while still employed, an empty string or no field when unknown), `projects[]`. Full-time, part-time and contract work count toward the total and the time at each company, with overlapping spells counted once; a role with no dates of its own prints the span of its projects |
+| `projects[]` | Work outside employment (a course's capstone, a club's project, a personal one): `title`, `context` (where it was done), `kind` (`study`, `activity`, `personal` or `freelance`), `start`, `end`, `link`, `summary`, `points[]`. Printed as its own section, never as a job |
+| `roles[].projects[]` | `id`, `title`, `period`, `signature` (optional, true: the person's signature work), `summary` (one or two sentences; `==phrase==` is a marked phrase, printed as the edition's `highlight` says), `evidence` (optional: the ids of the ledger projects or blocks the item rests on, which the canvas reads with it; a depth review's rewrite adds them). For the portfolio: `points[]` (bullets on the left of the slide), `figure` (`{type:"flow", steps:[[title, description]]}`, `{type:"compare", unit, beforeLabel, afterLabel, rows:[[metric, before, after]]}`, `{type:"layers", rows:[[layer, content]]}`, each with an optional `caption`). A project with a figure takes one slide in the deck |
+| `education[]` | `school`, `major`, `degree`, `gpa`, `honors`, `start`, `end` (null while still enrolled, an empty string or no field when unknown) |
 | `skills[]` | `category`, `items[]` |
-| `sections[]` | `title`, `title_en`, `items[]` (lists such as certificates and awards) |
-| `service` | (optional) `{label, start, end}`, one period such as military service. The third line of the overview timeline |
+| `sections[]` | `title`, `title_en`, `kind` (optional: `licence`, `certificate`, `language`, `activity`, `training`, `award`, `paper`, `patent`; a new graduate's lists are ordered by it), `items[]` (lists such as certificates and awards) |
+| `service` | (optional) `{label, start, end}`, one period such as military service. The third line of the overview timeline. An edition whose `service` is off (an English one by default) prints none |
+| `preferences` | (optional) `{salary: {min, max, currency, basis}, start, notice, work_authorization, locations[], remote}`: what the person wants from an offer, typed in Your details. The interview's logistics questions and the offer check read it; no resume prints it |
 | `summary.cards` | (optional) `[[title, text], ...]`, an even number. The two-column cards of the overview (for example target roles, main fields, strengths, industry domains) |
 | `summary.highlights` | (optional) `[{title, where, rows: [[row name, text], ...]}, ...]`, up to four. The representative project cards (problem, what was done, result). The portfolio cover card uses them too |
 | `summary.layers` | (optional) `[[layer, skills, where used], ...]`. The hierarchy figure of the core competencies |
@@ -899,7 +926,7 @@ The translation writes what a reader abroad expects: a Korean job rank becomes t
 English form (B.S., M.A., Ph.D.), and a grade keeps its own scale (3.8/4.5).
 The overview figures (timeline, hierarchy) are drawn by `src/overview_figures.py` before the build, at a fixed size, in the deck's font and colours.
 
-Settings (job.json): `out`, `lang` (ko, en), `theme` (the name of a colour set), `form` (`detailed`, `compact` or `table`), `deckStyle` (`classic` or `clean`), `deck` (`"chapters"`: [Deck parts](#deck-parts-srcdeck_slidesjs-srcdeck_structurejs-srcdeck_figuresjs)), `skillsFocus` (the list of skill categories to put in the front layer), `skillsStrong` and `skillsHighlight` (skill names set in bold, and the few of them marked), `skillsEdit` (`{order, text, only}`: the skills table's rows reordered, rewritten or kept for this job), `competencyWeak`, `competencyDrop`, `projectOrder` (the order of project ids), `tenure`, `about`, `sections` and `widths` ([Resume parts](#resume-parts-srcresume_formjs)), `motivation`, `photo` (`{file, layout, w}`), `plain` (true: section titles with a rule only, no accent bar, no English section name, no rail or outer card border), `footerLabel` (the older footer: the name, then this word for the document kind), `competencyFigure` (false leaves the hierarchy figure out), `titleView` (`full` puts a role's long label on the timeline), `style` (the style pack `src/style/<name>.json`, default `default`), `maxPages` (the page limit of the resume, default 3). `python3 src/resume.py draft jd` proposes `skillsFocus`, `competencyWeak` and `projectOrder` from a job posting.
+Settings (job.json): `out`, `lang` (ko, en), `theme` (the name of a colour set), `form` (`detailed`, `compact` or `table`), `deckStyle` (`classic` or `clean`), `deck` (`"chapters"`: [Deck parts](#deck-parts-srcdeck_slidesjs-srcdeck_structurejs-srcdeck_figuresjs)), `skillsFocus` (the list of skill categories to put in the front layer), `skillsStrong` and `skillsHighlight` (skill names set in bold, and the few of them marked), `skillsEdit` (`{order, text, only}`: the skills table's rows reordered, rewritten or kept for this job), `competencyWeak`, `competencyDrop`, `projectOrder` (the order of project ids), `tenure`, `about`, `sections` and `widths` ([Resume parts](#resume-parts-srcresume_formjs)), `motivation`, `photo` (`{file, layout, w}`), `plain` (true: section titles with a rule only, no accent bar, no English section name, no rail or outer card border), `footerLabel` (the older footer: the name, then this word for the document kind), `competencyFigure` (false leaves the hierarchy figure out), `titleView` (`full` puts a role's long label on the timeline), `style` (the style pack `src/style/<name>.json`, default `default`), `maxPages` (the page limit of the resume), `highlight` (`yellow`, `bold` or `none`: how a marked phrase prints), `headsEn` (false leaves the faint English heading out), `dateStyle` (`2022.03` or `Mar 2022`), `paper` (`a4` or `letter`), `service` (false leaves military service out), `motivationPart` (false leaves the motivation out while the about-me stays). A key the job file leaves out takes the edition's default ([Each edition's defaults](#each-editions-defaults-srcmarketpy)); the panel writes every one. `python3 src/resume.py draft jd` proposes `skillsFocus`, `competencyWeak` and `projectOrder` from a job posting.
 A profile in the ledger form holds evidence text (`body_md`) instead of sentences. The loader reads it too (see [Resume and deck parts](#resume-and-deck-parts)), but without the drafting step (`python3 src/draft.py write`, see [WRITING.md](WRITING.md)) the resume lists the ledger's project titles only.
 
 Year and month are read as `2022.03`, `2022-03`, `2022/3`, `2022년 3월` or `2022`. An entry that cannot be read for a figure is left out of it and reported (the build continues).

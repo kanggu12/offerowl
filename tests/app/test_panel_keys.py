@@ -35,7 +35,7 @@ class PanelKeys(unittest.TestCase):
         (cls.tmp / "home").mkdir()
         data = cls.tmp / "data"
         data.mkdir()
-        (data / "settings.json").write_text(json.dumps({"backend": "none"}), encoding="utf-8")  # no agent
+        (data / "settings.json").write_text(json.dumps({"backend": "none", "form": "detailed"}), encoding="utf-8")  # no agent; the long detailed form (an English edition's own is one column), so the pages scroll
         env = {**os.environ, "HOME": str(cls.tmp / "home"), "OFFEROWL_DESKTOP": str(cls.tmp / "Desktop"),
                "OFFEROWL_LLM_LOG": str(cls.tmp / "calls.jsonl"), "PYTHONDONTWRITEBYTECODE": "1"}  # nothing of this PC's
         for k in ("OFFEROWL_PANEL_AGENT", "OFFEROWL_PANEL_BACKEND", "OFFEROWL_LLM"):

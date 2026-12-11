@@ -116,8 +116,8 @@ const UI = {                                                                    
   doc: "resume",                                                                    // the canvas's document: resume, cover, deck
   mode: "live",                                                                     // live (the canvas) or typeset (the PDF's pages)
   docLang: localStore("offerowl-doclang") || null,                                   // the document's language (null: the profile's own)
-  theme: localStore("offerowl-doctheme") || "navy",                                 // the resume's colour pack
-  maxPages: Number(localStore("offerowl-maxpages") || 3),                           // the page limit
+  theme: localStore("offerowl-doctheme") || "mono",                                 // the resume's colour pack, until the server's (settings doc_theme) arrives
+  maxPages: Number(localStore("offerowl-maxpages")) || null,                        // the page limit picked in this browser; none: each edition's own
   maxPagesChosen: localStore("offerowl-maxpages") !== null,                          // picked in this browser; else an edition made before keeps its own limit
   changesOpen: null,                                                                // the edition whose picture of changed pages is open ("<id>|<lang>", docs.js changesBand)
   cover: localStore("offerowl-cover") !== "0",                                      // tailoring writes the cover letter too
@@ -360,6 +360,9 @@ const edition = () => job() || named() || S.general || null;                    
 const sentAway = () => !!(job() && job().locked);                                   // the job in view was submitted and locked: its documents stay as they went
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
 const docLang = () => UI.docLang || (typeof job === "function" && job() && job().locked && job().locked.lang) || S.profile_lang || "ko";   // the document's language: chosen, else what a submitted application went out in
+const pagesAsked = () => (UI.maxPagesChosen && UI.maxPages) || null;               // the page limit sent with a build: the one picked in this browser, else none (each edition's own, src/market.py)
+const lookOf = (lang) => (S.looks && S.looks[lang]) || {};                          // what an edition prints now: the market's defaults with the person's choices (state "looks")
+const markCls = () => ({ none: "hl hl-none", bold: "hl hl-bold" })[lookOf(S.profile_lang || "ko").highlight] || "hl";   // marked words drawn as the profile's edition prints them
 const taskMarks = () => Object.entries(S.tasks || {}).map(([k, v]) => [k, Object.entries(v || {}).filter(([f]) => f !== "t")]);   // the tasks without their clocks
 const rev = () => [S.history, S.undo_id, (S.facts || {}).counts && JSON.stringify(S.facts.counts), (S.facts || {}).rev,  // what changes when the profile changes (rev: any fact's rows; undo_id: a new or rewritten step)
   JSON.stringify((S.jobs || []).map((j) => [j.id, j.plan && j.plan.at, j.plan && (j.plan.projectOrder || []).join(), j.kit])),
@@ -384,6 +387,7 @@ function errorInfo(code, ctx = {}) {                                            
     name_missing: { msg: t("Your name is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     email_missing: { msg: t("Your email address is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     no_roles: { msg: t("Keep at least one job you held."), fix: t("Open your profile"), go: () => go("profile") },
+    no_record: { msg: t("Add a resume, a transcript, project or activity notes."), fix: t("Open your profile"), go: () => go("profile") },   // no role, school, project or activity kept yet
     engine_not_ready: { msg: t("The typesetting tools are not installed yet."), fix: t("Install them"), go: () => act("/api/v1/engine/setup", {}) },
     renderer_missing: { msg: (S.engine_needs || []).length ? t("Making PDFs needs Docker on this PC. Without it they need: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) })
       : t("Making PDFs needs Docker on this PC for now. The live canvas shows the same document."), fix: t("Get Docker"), href: "https://docs.docker.com/get-docker/" },
@@ -771,7 +775,7 @@ function focusSheet(sel) {                                                      
 // agent), the band shows only while it holds; any other code is the last try's own reason and stays until the next try
 function causeHolds(code) {
   if (["name_missing", "email_missing"].includes(code)) return (S.problems || []).includes(code);   // the person's details, one for every edition, as they are now
-  if (code === "no_roles") { const ed = typeof edition === "function" ? edition() : null;   // the roles: the profile's, unless the edition in view has words of its own
+  if (code === "no_roles" || code === "no_record") { const ed = typeof edition === "function" ? edition() : null;   // the record: the profile's, unless the edition in view has words of its own
     return ed && (ed.own || []).length ? true : (S.problems || []).includes(code); }
   if (["engine_not_ready", "renderer_missing", "browser_missing"].includes(code)) return !!S.engine;   // the typesetting tools as they are now
   if (["agent_unavailable", "needs_agent"].includes(code)) return !agentOn();       // the agent as it is now

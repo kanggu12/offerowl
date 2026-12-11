@@ -108,9 +108,11 @@ The run is `apps/api/services/agent/autopilot.py`, one task (`autopilot`) whose 
 what the buttons would. Files or a posting sent while a run goes wait and run right after it, from the facts already kept;
 several sent meanwhile are read together, and Stop drops what waited. A job a run adds is not put in view, so an edit in
 progress stays on its own job. Each
-finished run is kept in `out/runs.json` and listed. The name, email and phone go to "Your details" only where it is
+finished run is kept in `out/runs.json` and listed. The name, email, phone and links go to "Your details" only where it is
 empty: the email and phone by their shape, the one the starts of the files write most (never a clone address, a robot's
-address or a picture's name), the name from one small question to the agent, kept only when the files write it. "Try an
+address or a picture's name), the links by theirs (a LinkedIn, GitHub, Behance or Dribbble address in a file's start, any
+other address only on the line with the email or phone), the name from one small question to the agent, kept only when the
+files write it. "Try an
 example" leaves first when the person's own files come, with its facts and the details it filled in.
 
 "Try an example" stands beside a list of the fictional people in `examples/people.json` (`GET /api/v1/examples`): each
@@ -143,8 +145,11 @@ panel stands in the middle of Make, and the agent's lamp in the bar opens it fro
 
 - **The bar**: the wordmark with Offerowl's version beside it, the views (Make, Profile, Applications, Documents, Insights,
   Library, with a count where one asks for attention), the job in view on Documents, the run's lamp while a run goes, the
-  agent's lamp, Undo and Settings (the setup guide, theme, motion, language, the agent, the workspace folder, backup and restore,
-  and the version again at its foot).
+  agent's lamp, Undo and Settings (the setup guide, theme, motion, language, the agent, the editions, the workspace folder,
+  backup and restore, and the version again at its foot). The editions block shows one edition at a time, Korean or English:
+  the photo, the about-me and motivation, military service, how a marked phrase prints, the page limit, the date style and
+  the paper, each starting at the edition's default ([Each edition's defaults](DOCUMENTS.md#each-editions-defaults-srcmarketpy)),
+  saved as settings `editions` (`offerowl api post /api/v1/settings '{"editions": {"en": {"photo": true}}}'`).
 - **Setup guide** (`setup.js`): five steps over the page, the AI agent, the typesetting, the look, the documents (the
   languages a run makes, written as the setting `langs` with the page's language shown and kept until the person picks
   another, and the portfolio deck on or off, the setting `deck`) and a first start. Step 1 says what each agent needs to
@@ -173,7 +178,10 @@ scaled down to the width (a pinch enlarges them).
 
 ### Profile
 
-- **Your details**: name, email, the English name, phone, the headline and the introduction, saved as you type (one
+- **Your details**: name, email, the English name (asked when an English edition is made from a profile in another
+  language), phone, location, links (one a line), the headline and the introduction, and what you want from an offer (the
+  salary's range, currency and basis, when you can start, the notice period, work authorization, places and way of
+  working), saved as you type (one
   undo step per field and pause), and the resume's photo in a 3:4 cell (a JPEG or a PNG by its bytes, kept as
   `profile/photo.*`, a PNG's transparency kept, so the theme's header colour shows behind a cut-out photo; "On the resume" takes it off without removing it, and "Remove" puts it in the Trash, its note holding
   Undo). They stay on this PC.

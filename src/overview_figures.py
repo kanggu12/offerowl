@@ -65,7 +65,7 @@ def theme_set():
     """The colour set the figures are drawn in: OFFEROWL_THEME, else OFFEROWL_FIG_THEME (the edition's, which the build names),
     else navy, from src/themes.json with the sets of OFFEROWL_THEME_FILE over it. None for the built-in navy, whose figures keep
     the colours above exactly."""
-    name = os.environ.get("OFFEROWL_THEME") or os.environ.get("OFFEROWL_FIG_THEME") or "navy"  # the theme the build uses
+    name = os.environ.get("OFFEROWL_THEME") or os.environ.get("OFFEROWL_FIG_THEME") or "mono"  # the theme the build uses
     themes = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8"))  # built-in themes
     if os.environ.get("OFFEROWL_THEME_FILE"):  # a user's theme file adds to or overrides the built-in ones
         themes.update(json.loads(pathlib.Path(os.environ["OFFEROWL_THEME_FILE"]).read_text(encoding="utf-8")))

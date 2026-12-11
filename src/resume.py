@@ -361,6 +361,18 @@ def load_cfg(cfg: str | None) -> dict:
     return json.loads(pathlib.Path(cfg).read_text(encoding="utf-8")) if cfg else {}
 
 
+def edition_defaults(profile: str, c: dict) -> dict:
+    """The edition's defaults as job.json names them, for the job file's language and the profile's record (the panel
+    writes every one of them itself): the form, highlight, headings, date style, paper, parts and page limit."""
+    import market  # src/market.py
+    try:
+        prof = json.loads(pathlib.Path(profile).read_text(encoding="utf-8"))  # whether the person has held a full-time job
+    except (OSError, ValueError):  # a profile the build will refuse with its own words
+        prof = {}
+    look = market.edition_defaults(c.get("lang") or "ko", prof if isinstance(prof, dict) else {}, {})  # the market's table
+    return {**market.job_cfg(look), "maxPages": look["max_pages"]}
+
+
 def job_file(profile: str, cfg: str | None) -> tuple:
     """(output name, settings path inside the repository). The output name is always written into the settings it hands over:
     a profile outside the repository is copied under a new name, and without this the typesetter would write files under a
@@ -368,6 +380,8 @@ def job_file(profile: str, cfg: str | None) -> tuple:
     c = load_cfg(cfg)
     out = out_name(profile, c)
     c["out"] = out
+    for k, v in edition_defaults(profile, c).items():  # what the job file leaves unsaid prints as its edition's market does (src/market.py)
+        c.setdefault(k, v)
     f = ROOT / "output" / "_inputs" / f"{out}.job.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
@@ -401,7 +415,7 @@ def build(profile: str, cfg: str | None = None, env: dict | None = None) -> path
     # Draw the overview figures (timeline, hierarchy) first (src/overview_figures.py); the theme name goes in as OFFEROWL_FIG_THEME.
     script = (FONTS + 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null && '
               'node src/resume_form.js "$1" "$2" && soffice --headless --convert-to "$6" --outdir output "output/$3.docx" >/dev/null')
-    r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy", PDF_EXPORT], env)  # run.sh hands the blind switches on
+    r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "mono", PDF_EXPORT], env)  # run.sh hands the blind switches on
     if r.returncode != 0 or not pdf.exists():
         raise SystemExit(t("build_failed") + "\n" + failed_output(r))
     stamp_meta(pdf, profile, cfg, "resume", env)  # its title and author
@@ -545,7 +559,7 @@ def build_html(profile: str, cfg: str | None = None, env: dict | None = None) ->
     c = load_cfg(cfg)
     run_steps([[sys.executable, "src/overview_figures.py", rel(profile), out, c.get("lang") or "ko", job],  # timeline and hierarchy, with the edition's choices
                [node(), "src/resume_form.js", rel(profile), job]],                                 # the DOCX
-              html_env(env, OFFEROWL_FIG_THEME=c.get("theme") or "navy"), "build_failed")
+              html_env(env, OFFEROWL_FIG_THEME=c.get("theme") or "mono"), "build_failed")
     R = html_renderer()
     try:
         R.docx_to_pdf(docx, pdf)
@@ -685,7 +699,7 @@ def deck_page(profile: str, cfg: str | None = None, env: dict | None = None) -> 
     c = load_cfg(cfg)
     page = ROOT / "output" / f"{out}_deck.html"
     page.unlink(missing_ok=True)  # an old page must not pass for a new one
-    lang, theme = c.get("lang") or "ko", c.get("theme") or "navy"
+    lang, theme = c.get("lang") or "ko", c.get("theme") or "mono"
     if shutil.which("node"):  # the usual case
         # The timeline and the logo tiles first; without them the deck draws its plain timeline and no logos, so a failure stops nothing
         subprocess.run([sys.executable, "src/overview_figures.py", rel(profile), out, lang, job], cwd=ROOT, capture_output=True,
@@ -709,7 +723,7 @@ def check(profile: str, cfg: str | None, pdf: pathlib.Path, deck: pathlib.Path |
     if "/" in style or "\\" in style or style.endswith(".json"):  # a file: staged where the container sees it, as the panel does
         style = rel(style)
     cmd = ["python3", "src/check_documents.py", rel(profile), rel(str(pdf))] + ([rel(str(deck))] if deck else []) + \
-          ["--style", style, "--max-pages", str(c.get("maxPages") or 3)]
+          ["--style", style, "--max-pages", str(c.get("maxPages") or edition_defaults(profile, c)["maxPages"])]   # the edition's own limit when the job file names none
     if c.get("ledger"):  # the profile the edition is held to (docs/WRITING.md "The edition against the profile"), staged as the panel does
         cmd += ["--ledger", rel(str(c["ledger"]))]
     if c.get("edition") in ("general", "job"):  # a general edition, or one application's

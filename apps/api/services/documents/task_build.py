@@ -223,7 +223,7 @@ class Builds:
         ok = r.returncode == 0 and (ROOT / "node_modules" / "docx").is_dir()  # really there
         self._set("setup", state="done" if ok else "error", step="", error=None if ok else {"code": "setup_failed"})  # done only when the library is really there
 
-    def build(self, job_id: str, lang: str, theme: str, max_pages: int, cover: bool = True, blind: bool | None = None) -> bool:
+    def build(self, job_id: str, lang: str, theme: str, max_pages: int | None, cover: bool = True, blind: bool | None = None) -> bool:
         """Make the resume, the deck and (when asked and available) the cover letter for a job (task "build:<job>"). blind: True
         or False makes it a blind edition or an ordinary one; None keeps what the edition was (blind_choice)."""
         return self.start(f"build:{job_id}", self._build, job_id, lang, theme, max_pages, cover, False, blind)  # one build per job at a time
@@ -356,15 +356,30 @@ class Builds:
         s = self.card.settings_fn()  # the saved choices
         return {"form": s.get("form") if s.get("form") in FORMS else FORMS[0], "deckStyle": s.get("deck_style") if s.get("deck_style") in DECK_STYLES else DECK_STYLES[0]}  # the first of each is the default
 
+    def edition_look(self, job_id: str | None, lang: str) -> dict:
+        """How an edition prints by default (src/market.py edition_defaults): its form, photo, parts, highlight, page limit,
+        dates and paper, from the market's table for the record it tells, under the person's settings."""
+        import market  # src/market.py: the editions' defaults
+        return market.edition_defaults(lang, self.facts_for(job_id).profile(), self.card.settings_fn())
+
+    def doc_theme(self) -> str:
+        """The documents' colour pack when a request names none: the one the person picked, else mono (src/market.py)."""
+        import market  # src/market.py: the pick or the default
+        return market.doc_theme(self.card.settings_fn())
+
     def edition_cfg(self, job_id: str | None, lang: str, theme: str) -> dict:
         """What resume_form.js and deck_slides.js read for an edition (its job.json, without the output name, the page limit
         and the photo). A job drafted from the profile takes the posting analysis's order and focus; a job's own edition
-        keeps its own order and adds the layout choices it was made with."""
+        keeps its own order and adds the layout choices it was made with. The edition's look (edition_look) comes first."""
+        import market  # src/market.py: the look as job.json names it
         own = self.own_dir(job_id) is not None  # the person's own edition prints as made
         plan = {} if own or not job_id else applications.plan_of(self.ws, job_id)  # the posting analysis, if any (the applications service's plan)
-        cfg = {"lang": lang, "theme": theme if theme in THEMES else "navy", "style": self.style_spec(), **self.look(),
+        look = market.job_cfg(self.edition_look(job_id, lang))  # its form, highlight, headings, dates, paper and the parts it leaves out
+        look.pop("about", None)  # the about-me is a switch of its own (edition_switches folds this default in)
+        cfg = {"lang": lang, "theme": theme if theme in THEMES else self.doc_theme(), "style": self.style_spec(), **self.look(), **look,
                **{k: plan[k] for k in ("skillsFocus", "competencyWeak", "projectOrder") if plan.get(k)}}
         cfg.update({k: v for k, v in self.own_form(job_id, lang).items() if k != "photo"})  # the photo is the build's to stage
+        cfg.setdefault("about", True)  # printed unless the edition leaves it out: said, so nothing downstream fills it with a default
         cfg.update(self.edition_switches(job_id, lang))  # the parts it leaves out, for any edition (an own edition's are in its form too)
         return cfg
 
@@ -386,23 +401,28 @@ class Builds:
                     done[f"{st['id']}|{lang}"] = n
         return done
 
-    def _build(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, write_cover: bool = False,
-               blind: bool | None = None) -> None:
+    def _build(self, job_id: str, lang: str, theme: str, max_pages: int | None, with_cover: bool = True, write_cover: bool = False,
+               blind: bool | None = None, deck: bool = True) -> None:
         """The PDFs of an edition. It typesets what is there: only tailoring (write_cover) asks the agent for a new letter.
         blind: a blind edition (blind_choice): the resume and a deck Offerowl draws, with the person's table's bars, the
         page-1 band and the footer label. What no bar can cover stays out of it, and its notes say so: a file the person
         made (their resume is typeset from the edition's words instead; their portfolio, the profile's deck.pdf included, is
-        left out), the cover letter (written to one company), and the plain words for job sites."""
+        left out), the cover letter (written to one company), and the plain words for job sites. deck False: no portfolio is
+        drawn (a run made with the setting "deck" off); one the person brought in for the edition still goes."""
         import resume  # src/resume.py: the existing pipeline
+        want_deck = deck  # the parameter's name is taken by the deck file below
         key = f"build:{job_id}"  # this task
         if lang not in LANGS or theme not in THEMES:  # the panel only offers these
             self._set(key, state="error", error={"code": "bad_request"})  # the page never sends these; a stale page might
             return  # nothing else to do
         prof = self.facts_for(job_id).profile()  # the profile now: the job's own edition when it has one
         bad = problems(prof)  # what stops a resume
-        if bad:  # a name, an email or a job is missing
+        if bad:  # a name, an email or a record is missing
             self._set(key, state="error", error={"code": bad[0]})  # the band names the first one
             return  # nothing else to do
+        look = self.edition_look(job_id, lang)  # how this edition prints by default
+        if max_pages is None:  # no limit asked for: the edition's own (src/market.py)
+            max_pages = look["max_pages"]
         why = self.engine_ready()  # can it typeset here
         if why:  # no typesetting tools here
             self._set(key, state="error", error={"code": why})  # the band offers the fix
@@ -436,7 +456,7 @@ class Builds:
         if blind:  # kept with the edition: this one was made blind
             cfg["blind"] = True
         form = self.own_form(job_id, lang)  # a job's own edition: how it was made
-        photo = self.photo_for_build() if form.get("photo") is not False and not blind else None  # the resume's photo, unless the edition was made without one; a blind edition has none (a face is not covered by a bar)
+        photo = self.photo_for_build(look) if form.get("photo") is not False and not blind else None  # the resume's photo where this edition prints one, unless it was made without one; a blind edition has none (a face is not covered by a bar)
         if photo:  # staged where the engine reads it, in the container too (resume.rel copies it into output/_inputs)
             photo = self.photo_in(photo, theme)  # a cut-out photo on this pack's studio backdrop (a flat band colour behind it read as pasted on)
             cfg["photo"] = {"file": resume.rel(str(photo)), "layout": "flush",  # the photo fills its 3:4 cell
@@ -477,9 +497,9 @@ class Builds:
                     left.append("blind_no_deck")
                 else:  # 16:9 deck PDF: the person's own, or one drawn (a blind one with its bars)
                     own_deck = None if blind else self._own_pdf(job_id, "deck", lang, out_dir)  # the job's own deck file, if any
-                    drawn = self.deck_wanted()  # the person may want the resume alone: a portfolio they brought still goes with it
+                    drawn = want_deck and self.deck_wanted()  # a run that makes no deck, or the setting off: the resume alone (a portfolio they brought still goes with it)
                     deck = own_deck or (resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"), env) if drawn else None)
-                    from_source = bool(deck_src) and own_deck is None  # written from the person's deck source
+                    from_source = bool(deck_src) and own_deck is None and deck is not None  # written from the person's deck source
                 twin = None  # a blind edition's ordinary twin, for its layout check (task_compare.py)
                 if blind and not mine:  # the resume Offerowl typeset with bars, and the deck it drew with them
                     twin_env = {**self.blind_env(lang, False), **({"OFFEROWL_DECK_SOURCE": deck_src} if deck_src else {})}  # no bars, the same deck source
@@ -714,7 +734,7 @@ class Builds:
                 except OSError as exc:  # a file held open elsewhere: the next build tries again
                     log.info("working copy stays: %s", exc)  # for the log only
 
-    def deck_live(self, job_id: str, lang: str, theme: str = "navy") -> dict:
+    def deck_live(self, job_id: str, lang: str, theme: str = "mono") -> dict:
         """The deck as it will print, as one page for the canvas's frame: {"html", "slides"}, or {"missing": code} when it cannot be
         drawn yet. It reads the same profile the PDFs read, writes nothing to the edition (a locked job stays as submitted), and
         leaves nothing in the engine's folder. The answer is kept until the profile, the draft, the colours or the corners change."""
@@ -794,7 +814,7 @@ class Builds:
             if d is not None:
                 shutil.rmtree(engine / "_inputs" / (hashlib.sha1(str(d.resolve()).encode()).hexdigest()[:8] + "_deck_live"), ignore_errors=True)
 
-    def resume_figures(self, job_id: str, lang: str, theme: str = "navy") -> dict:
+    def resume_figures(self, job_id: str, lang: str, theme: str = "mono") -> dict:
         """The pictures the printed resume carries, for the live canvas: the overview timeline, the hierarchy figure and the
         logo tiles of the companies and schools, drawn by src/overview_figures.py from the same edition profile the PDFs read,
         so the canvas shows the figures the PDF prints. {"stamp": short hash, "files": {name: PNG bytes}} with names "timeline",
@@ -839,7 +859,7 @@ class Builds:
         try:
             prof, job = resume.rel(str(work / "profile.json")), resume.rel(str(work / "job.json"))  # repository-relative, as the build passes them
             staged = [ROOT / prof, ROOT / job]
-            env = resume.html_env(self.blind_env(lang, False), OFFEROWL_FIG_THEME=cfg.get("theme") or "navy")  # words as they are, in the edition's colours
+            env = resume.html_env(self.blind_env(lang, False), OFFEROWL_FIG_THEME=cfg.get("theme") or "mono")  # words as they are, in the edition's colours
             r = subprocess.run([sys.executable, "src/overview_figures.py", prof, name, lang, job], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
             if r.returncode != 0:  # the canvas goes without its figures; the PDF build reports the same failure
                 log.warning("resume figures of %s failed: %s", job_id, (r.stdout + r.stderr)[-2000:])
@@ -1053,7 +1073,7 @@ class Builds:
             if backend == "none" and not written:  # nothing to typeset and nobody to write it
                 return {"state": "needs_agent" if self.card.chosen() == "none" else "not_written"}  # the page offers the agent, or tailoring
             job = {"out": "owl_cover_" + self.short(job_id) + "_" + lang, "lang": lang,  # its own output name, apart from the resume's
-                   "theme": read_json(out_dir / "job.json", {}).get("theme", "navy")}  # the letter's render settings, this edition's theme
+                   "theme": read_json(out_dir / "job.json", {}).get("theme", "mono")}  # the letter's render settings, this edition's theme
             if backend != "none":  # a new letter, written beside the old one
                 work = out_dir / "cover.new"  # where the new letter is written
                 shutil.rmtree(work, ignore_errors=True)  # a try that stopped before leaves nothing to mix in
@@ -1106,12 +1126,15 @@ class Builds:
             log.exception("cover %s %s failed", job_id, argv[0])  # the trace for the log
             return 2  # treated as a stop
 
-    def edition_inputs(self, job_id: str, lang: str, theme: str = "navy", max_pages: int = 3) -> Path | str:
+    def edition_inputs(self, job_id: str, lang: str, theme: str | None = None, max_pages: int | None = None) -> Path | str:
         """Write an edition's profile.json and job.json (what the typesetting and the cover letter read). Returns the
-        edition's folder, or an error code: a name or email missing, or the English profile not made."""
+        edition's folder, or an error code: a name or email missing, or the English profile not made. No colour or page
+        limit named: the person's colour pack and the edition's own limit."""
         bad = problems(self.facts_for(job_id).profile())  # what stops a resume
-        if bad:  # a name, an email or a job is missing
+        if bad:  # a name, an email or a record is missing
             return bad[0]  # the band names the first one
+        theme = theme if theme in THEMES else self.doc_theme()  # the pick, else mono
+        max_pages = max_pages or self.edition_look(job_id, lang)["max_pages"]  # the edition's own limit when none was asked for
         own = self.own_src(job_id, lang)  # the job's own edition, when the person brought one in
         if own == "own_lang":  # brought in without this language
             return "own_lang"

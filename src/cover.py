@@ -44,6 +44,7 @@ import factcheck as F  # number, name and organisation primitives
 import llm  # the one backend
 import wordpacks  # src/wordpacks.py: the word lists of every field, kept as data in src/words
 import pdftools  # the text, size and line boxes of a finished PDF, with poppler or PDFium
+import record  # every place work is listed: the roles, then the projects done outside employment
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 PROMPTS = ROOT / "src" / "prompts"  # prompt templates (cover_*.md)
@@ -567,7 +568,7 @@ def units_of(profile: dict, lang: str = "ko") -> dict:
     for i, m in enumerate(as_list(mot), 1):  # a single string or a list of them
         add(f"motivation#{i}", m if isinstance(m, str) else "", kind="statement", resume=True)  # a non-text entry becomes empty text, which add() ignores
 
-    for ri, r in enumerate(as_list(profile.get("roles")), 1):  # ri numbers a role that has neither key nor org
+    for ri, r in enumerate(as_list(profile.get("roles")) + as_list(record.projects_role(profile)), 1):  # ri numbers a role that has neither key nor org; work outside employment comes last
         rk = clean_text(r.get("key") or r.get("org") or f"role{ri}").replace(" ", "_")  # role key
         head = role_head(r)  # the words that identify the role, attached to each of its units
         add(f"role:{rk}", head, kind="role", head=head)  # the role is a unit itself, so a sentence can cite who the person worked for
@@ -577,10 +578,11 @@ def units_of(profile: dict, lang: str = "ko") -> dict:
         for pi, p in enumerate(as_list(r.get("projects")), 1):  # a project without an id gets role key plus position
             pid = str(p.get("id") or f"{rk}-{pi}")  # project id
             ptitle, pperiod = D.pick(p.get("title"), lang), D.pick(p.get("period"), lang)  # a drafted profile holds {ko, en} pairs; the letter's language is read
-            phead = head + " | " + clean_text(ptitle) + (" | " + clean_text(pperiod) if pperiod else "")  # role head, project title and period: what the model sees above the blocks of a project
+            where = clean_text(D.pick(p.get("context"), lang)) if record.is_projects_role(r) else ""  # a project outside employment: where it was done stands for the company
+            phead = (where or head) + " | " + clean_text(ptitle) + (" | " + clean_text(pperiod) if pperiod else "")  # role head, project title and period: what the model sees above the blocks of a project
             heads[pid] = phead  # kept for prompts and for unit_text()
             # company, title and period of each project, for the candidate list shown to the model
-            meta[pid] = {"org": clean_text(r.get("org") or (r.get("career") or {}).get("en", {}).get("name") or r.get("heading") or rk),
+            meta[pid] = {"org": where or clean_text(r.get("org") or (r.get("career") or {}).get("en", {}).get("name") or r.get("heading") or rk),
                          "title": clean_text(ptitle), "period": clean_text(pperiod)}
             n = 0  # block counter
             # adds the next numbered block of this project

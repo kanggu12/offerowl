@@ -12,7 +12,8 @@ const KEEP_LINES = 2;                                                           
 const PHONE = window.matchMedia("(max-width: 859px)");                              // a phone: the pages are scaled to its width
 const NARROW = window.matchMedia("(max-width: 1100px)");                            // a phone's or a narrow window's Documents head (the inspector a drawer): its switches and secondary keys behind one key
 const MARGIN_NAME = { overview: "Overview", career: "Career", edu: "Education", comp: "Strengths", skills: "Skills",  // the margin's labels, in the app's language
-  detail: "Experience", about: "About me", motivation: "Motivation", list: "Lists", head: "Profile" };
+  detail: "Experience", about: "About me", motivation: "Motivation", list: "Lists", head: "Profile",
+  intern: "Internships", freelance: "Freelance", volunteer: "Volunteering", projects: "Projects" };
 
 function resumeKey(lang, theme, jid) { return `res|${lang}|${theme}|${(S.settings || {}).form || ""}|${(S.settings || {}).corners || ""}|${jid || ""}|${rev()}`; }   // one cached model per revision; the corners name new pictures
 function resumeModel() {                                                            // the model for the canvas now, or null while it loads
@@ -143,8 +144,11 @@ function resumeUnits(m) {                                                       
     add(h("p", { class: "r-pcon", text: (P.contacts || []).map((c) => c[1]).filter(Boolean).join("   |   ") }));   // the values only, as a reader's eye and a program both find them
   } else if (form === "table") {                                                    // the table form (resume_form.js tableHead): the document's name, then who and how to reach them in a key table
     add(h("p", { class: "r-title", text: L.resume || "" }), { label: "head" });     // 18 pt bold, centred
-    add(rtable([2000, TWIPS_W - 2000], null, [[{ kids: [L.name || ""], cls: "k" }, { kids: [[P.name || t("Your name"), P.name_en].filter(Boolean).join("  ")], cls: "pre" }],   // the name row: both spellings two spaces apart
-      ...(P.contacts || []).map(([k, v]) => [{ kids: [k], cls: "k" }, { kids: [v] }])]), { split: "rows" });   // a label and its value per row
+    const idw = P.photo ? 1415 : 0;                                                 // the photo cell's twips (layout.js fidtable: the 3:4 box and its margins)
+    const id = rtable([2000, TWIPS_W - 2000 - idw], null, [[{ kids: [L.name || ""], cls: "k" }, { kids: [[P.name || t("Your name"), P.name_en].filter(Boolean).join("  ")], cls: "pre" }],   // the name row: both spellings two spaces apart
+      ...(P.contacts || []).map(([k, v]) => [{ kids: [k], cls: "k" }, { kids: [v] }])]);   // a label and its value per row
+    add(P.photo ? h("div", { class: "r-idrow" }, id, h("div", { class: "r-idph" }, h("img", { class: "r-photo", src: P.photo, alt: "" }))) : id,   // the photo beside every row, as printed
+      { split: P.photo ? null : "rows" });
   } else add(h("div", { class: "r-head" + (P.photo ? " photo" : "") },             // the photo, the name band and the contacts, as printed
     P.photo ? h("div", { class: "r-ph" }, h("img", { class: "r-photo", src: P.photo, alt: "" })) : null,
     h("div", { class: "r-name" + (two ? " two" : "") }, h("p", { class: "n" }, h("b", { text: P.name || t("Your name") }), P.name_en ? h("span", { text: "  " + P.name_en }) : null),
@@ -171,7 +175,7 @@ function resumeUnits(m) {                                                       
         b.items.slice(0, n).map((c, i) => h("div", { class: "r-hlb", style: `--o:${2 * i + 1}` }, c.rows.map((r) => [h("b", { text: r.label }), h("p", {}, sent(m, r.sid))])))),   // the bodies in the next
         { sids: b.items.flatMap((c) => c.rows.map((r) => r.sid)) });
     } else if (b.type === "career") add(careerTable(m, b, L), { sids: b.rows.map((r) => r.sid), split: "rows" });
-    else if (b.type === "education" && plain) for (const r of b.rows) add(frow(sent(m, r.sid), [r.major, r.degree, r.note].filter(Boolean).join(", "), r.period),   // a line per school (plainEducation)
+    else if (b.type === "education" && plain) for (const r of b.rows) add(frow(sent(m, r.sid), [r.major, r.degree, r.note, r.more].filter(Boolean).join(", "), r.period),   // a line per school (plainEducation)
       { sids: [r.sid], keep: true });
     else if (b.type === "education") add(educationTable(m, b, L), { sids: b.rows.map((r) => r.sid), split: "rows" });
     else if (b.type === "competencies") for (const c of b.items) add(h("p", { class: "r-bul" }, bullet(), c.head ? h("b", { text: c.head + ": " }) : null,   // a strength: its name, its text
@@ -186,7 +190,7 @@ function resumeUnits(m) {                                                       
       if (b.desc) add(h("p", { class: "r-desc a40", text: b.desc }), { keep: true });   // the company in a line, kept with the first project
       for (const p of b.projects) {                                                 // each project as in the detailed form, 70 twips after
         const head = p.title + (p.period ? ` (${p.period})` : "");                 // its name and dates
-        add(p.sids.length ? h("p", { class: "r-bul after70" }, bullet(), h("b", { text: head + ": " }), words(p.sids))
+        add(p.sids.length ? h("p", { class: "r-bul after70" }, bullet(), head ? h("b", { text: head + ": " }) : null, words(p.sids))
           : h("p", { class: "r-bul after40" }, bullet(), head), { sids: p.sids, split: "lines" });   // one with no summary yet shows its title alone
       }
     } else if (b.type === "role") {                                                 // a company: its band, the line under it, a grey line, then its projects
@@ -199,9 +203,14 @@ function resumeUnits(m) {                                                       
       if (b.desc) add(h("p", { class: "r-desc", text: b.desc }), { keep: true });   // the grey line about the company, kept with the first project
       for (const p of b.projects) {                                                 // each project as a bullet: 'Title (period): summary'
         const head = p.title + (p.period ? ` (${p.period})` : "");                 // its name and dates
-        add(p.sids.length ? h("p", { class: "r-bul after90" }, bullet(), h("b", { text: head + ": " }), words(p.sids))
+        add(p.sids.length ? h("p", { class: "r-bul after90" }, bullet(), head ? h("b", { text: head + ": " }) : null, words(p.sids))
           : h("p", { class: "r-bul" }, bullet(), head), { sids: p.sids, split: "lines" });   // one with no summary yet shows its title alone
       }
+    } else if (b.type === "projects") for (const p of b.projects) {                 // work outside employment: 'Title (where, period): summary', as resume_form.js projects
+      const where = [p.context, p.period].filter(Boolean).join(", ");               // where it was done and when
+      const head = p.title + (where ? ` (${where})` : "");                          // its name, place and dates
+      add(p.sids.length ? h("p", { class: "r-bul " + (plain ? "after70" : "after90") }, bullet(), head ? h("b", { text: head + ": " }) : null, words(p.sids))
+        : h("p", { class: "r-bul after40" }, bullet(), head), { sids: p.sids, split: "lines" });   // one with no summary yet shows its title alone
     } else if (b.type === "list") for (const g of b.groups || [{ items: b.items, lines: [] }]) {   // a list: under each caption, its bullets, dated lines, table and note
       if (g.caption) add(h("p", { class: "r-cap", text: g.caption }), { keep: true }); // a group's caption, kept with its first line
       for (const it of g.items || []) add(h("p", { class: "r-bul after40" }, bullet(), sent(m, it.sid)), { sids: [it.sid], split: "lines" });
@@ -250,7 +259,7 @@ function educationTable(m, b, L) {                                              
   const logos = b.rows.some((r) => r.logo);                                         // a logo column needs a wider school column
   const preset = m.lang === "en" ? [1630, 3530, 2715] : logos ? [1650, 3200, 3000] : [1650, 2850, 3300]; // period, school, major; the degree takes the rest
   return rtable([...preset, TWIPS_W - preset.reduce((a, x) => a + x, 0)], [L.period, L.school, L.major, L.degree],
-    b.rows.map((r) => [{ kids: [r.period] }, nameCell(r.logo, lines(sent(m, r.sid), r.sub)), { kids: lines(r.major, r.majorSub) }, { kids: lines(r.degree, r.note) }]), ["c", "l", "l", "l"]);
+    b.rows.map((r) => [{ kids: [r.period] }, nameCell(r.logo, lines(sent(m, r.sid), r.sub)), { kids: lines(r.major, r.majorSub) }, { kids: lines(r.degree, r.note, r.more) }]), ["c", "l", "l", "l"]);   // the grade and honours under the degree, when filled
 }
 function dated(m, ln) {                                                             // a dated line: one sentence, its parts drawn as printed (the date at the right tab)
   const rec = m.sentences[ln.sid];                                                  // its record
@@ -270,16 +279,18 @@ function frow(main, sub, right) {                                               
   return h("p", { class: "r-row" }, main, sub ? h("span", { class: "sub" }, "   ", sub) : null, right ? h("span", { class: "date", text: right }) : null);
 }
 function sectionKey(b) {                                                            // which margin label a section heading gets
-  const byEn = { OVERVIEW: "overview", "CAREER SUMMARY": "career", EDUCATION: "edu", "CORE COMPETENCIES": "comp", "TECHNICAL SKILLS": "skills",
+  const byEn = { OVERVIEW: "overview", "CAREER SUMMARY": "career", EDUCATION: "edu", "CORE COMPETENCIES": "comp", "TECHNICAL SKILLS": "skills", SKILLS: "skills",
     "PROFESSIONAL EXPERIENCE": "detail", "ABOUT ME": "about", MOTIVATION: "motivation" };
-  return { overview: "overview", career: "career", edu: "edu", comp: "comp", skills: "skills", detail: "detail", about: "about", motivation: "motivation" }[b.key]
+  return { overview: "overview", career: "career", edu: "edu", comp: "comp", skills: "skills", detail: "detail", about: "about", motivation: "motivation",
+    intern: "intern", freelance: "freelance", volunteer: "volunteer", projects: "projects" }[b.key]
     || byEn[b.en] || (b.title ? "list:" + b.title : "list");                        // any other list is named by its own heading (Certificates over certificates, not "Lists")
 }
 function themeVars(m) {                                                             // the theme's colours as the sheet's custom properties
   const c = m.colors || {}, hex = (k, d) => "#" + (c[k] || d);                      // a colour or its default
   return `--c-name:${hex("nameFill", "1B2E4B")};--c-name-ink:${hex("nameText", "FFFFFF")};--c-sec:${hex("sec", "1B2E4B")};--c-rule:${hex("rule", "C9D4E3")};` +
     `--c-band:${hex("band", "EEF3F9")};--c-band-ink:${hex("bandText", "1B2E4B")};--c-head:${hex("head", "1B2E4B")};--c-head-ink:${hex("headText", "FFFFFF")};` +
-    `--c-key:${hex("key", "F5F8FC")};--c-acc:${hex("acc", "1B2E4B")};--c-acc2:${hex("acc2", c.acc || "2F6EBA")};--c-label:${hex("label", "8A94A3")}`;   // every colour the resume prints with
+    `--c-key:${hex("key", "F5F8FC")};--c-acc:${hex("acc", "1B2E4B")};--c-acc2:${hex("acc2", c.acc || "2F6EBA")};--c-label:${hex("label", "8A94A3")}` +   // every colour the resume prints with
+    (m.highlight === "none" ? ";--c-hl:transparent;--c-hl-w:inherit" : m.highlight === "bold" ? ";--c-hl:transparent;--c-hl-w:700" : "");   // a marked phrase as the edition prints it: on the pale yellow, in bold, or as the words around it
 }
 
 // ---------------------------------------------------------------- the pager
@@ -965,7 +976,7 @@ async function makePdfs(blind) {                                                
   // decides (a resume brought in as a blind edition is made blind)
   const keep = blind === undefined ? (b ? !!b.blind : undefined) : blind;
   const own = b && Number(b.maxPages);                                              // the limit the PDFs on screen were made with
-  const pages = blind !== undefined && own ? own : UI.maxPagesChosen || !own ? UI.maxPages : own;   // the switch keeps it; the key uses the one picked in the Style tab, else keeps it
+  const pages = blind !== undefined && own ? own : pagesAsked() || own || null;     // the switch keeps it; the key uses the one picked in the Style tab, else keeps it, else the edition's own
   await act("/api/v1/jobs/build", { job: ed.id, lang: docLang(), theme: UI.theme, maxPages: pages, cover: UI.cover && !!job(), blind: keep });  // started; a letter needs a job
 }
 function setResumePart(key, on) {                                                   // one part of the resume printed or left out (the head's switches)

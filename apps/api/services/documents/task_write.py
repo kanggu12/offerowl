@@ -139,14 +139,16 @@ class Drafting:
         posting = applications.posting_file(self.ws, job_id)  # where the applications keep it; the general edition has none
         text = posting.read_text(encoding="utf-8") if posting.is_file() else None  # what it writes for
         prof = D.with_ids(self.facts.profile())  # every project with an id
-        langs = ("en",) if self.profile_lang() == "en" else ("ko", "en")  # a profile in Korean gets both, written side by side
+        import market  # src/market.py: the editions the person makes
+        langs = ("en",) if self.profile_lang() == "en" else tuple(market.edition_langs(self.card.settings_fn()))  # a profile in Korean gets the editions picked (both when none was), written side by side
+        skip = () if any("about" not in self.edition_switches(job_id, l) for l in langs) else ("about",)  # the about-me and motivation only where an edition prints them
         with self.model_lock:  # one model task at a time
             backend = self.backend()  # which agent
             if backend == "none":  # no agent: the facts stay on the canvas
                 return {"state": "needs_agent"}  # the page offers to turn it on
             try:
                 parts = list(W.PARTS) if text or every else None  # a job, or the person asking, rewrites every part; a run's general edition keeps the resume text a profile already holds and writes only what is missing
-                new, rec = W.draft(prof, posting_text=text, style=W.load_style(self.style_spec()), langs=langs, parts=parts, backend=backend, ask=self.write_ask)  # by the person's own rules when they chose a pack
+                new, rec = W.draft(prof, posting_text=text, style=W.load_style(self.style_spec()), langs=langs, parts=parts, backend=backend, ask=self.write_ask, skip=skip)  # by the person's own rules when they chose a pack
             except W.Stopped as exc:  # the model never answered
                 log.info("draft %s stopped: %s", job_id, exc)  # for the log only
                 return {"state": "failed"}  # the page offers to try again
@@ -163,7 +165,7 @@ class Drafting:
         with self.ws.change({"code": "undo_draft"}, D.files(job_id)):  # one undo step takes the whole draft back
             write_json(job_path / "draft.json", new)  # the drafted profile
             write_json(job_path / "draft.record.json", record)  # what the page shows
-        DOC.resume(self, lang, "navy", job_id)  # a draft the canvas cannot read must fail here, inside the task
+        DOC.resume(self, lang, self.doc_theme(), job_id)  # a draft the canvas cannot read must fail here, inside the task
         return {"state": "done", **record["counts"]}  # the task's result
 
     def drafted_english(self, job_id: str | None) -> bool:
@@ -189,12 +191,12 @@ class Drafting:
         owner = D.owner(self, job_id)  # the job's own, else the general edition's (decided without parsing them again)
         return file_hash(self.ws.job_dir(owner) / "draft.json") if owner else ""  # the file as it is now
 
-    def tailor(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool = True, typeset: bool = False) -> bool:
+    def tailor(self, job_id: str, lang: str, theme: str, max_pages: int | None, with_cover: bool = True, typeset: bool = False) -> bool:
         """One action for a job: the resume ordered for it, the cover letter drafted from the same plan, and the
         interview kit's question map (task "tailor:<job>"). `typeset` also makes the PDFs when the typesetting can run."""
         return self.start(f"tailor:{job_id}", self._tailor, job_id, lang, theme, max_pages, with_cover, typeset)  # one per job at a time
 
-    def _tailor(self, job_id: str, lang: str, theme: str, max_pages: int, with_cover: bool, typeset: bool) -> None:
+    def _tailor(self, job_id: str, lang: str, theme: str, max_pages: int | None, with_cover: bool, typeset: bool) -> None:
         key = f"tailor:{job_id}"  # this task
         parts = {"resume": "running", "cover": "waiting" if with_cover else "skipped", "interview": "waiting"}  # each document's state
         self._set(key, step="analysis", parts=dict(parts))  # the page shows the three parts

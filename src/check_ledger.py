@@ -60,7 +60,7 @@ MSG = {  # what these checks say, in both languages with the same keys
         "title_lead": "직함 앞머리가 다른 직함처럼 영문이 아니다: '{title}'",
         "title_mixed": "직함 앞머리가 두 가지 글자로 쓰였다: {titles}",
         "title_rank": "직함에 같은 급이 두 번 있다: '{title}'",
-        "not_skill": "보유기술에 기술 스택이 아닌 경험이 있다: '{what}'",
+        "not_skill": "보유 역량에 기술 스택이 아닌 경험이 있다: '{what}'",
     },
 }
 # the rank words of a job title, and the English words a Korean rank translates to. A title says a rank twice when the same
@@ -264,6 +264,9 @@ def min_items_issues(prof: dict, mins: dict, lang: str) -> list:
     return out
 
 
+RENAMED = {"보유기술": "보유 역량", "Technical Skills": "Skills"}  # section titles a pack may still name as the form printed them before
+
+
 def section_issues(printed: list, order, lang: str, omitted=()) -> list:
     """The section titles the pack keeps, in its order: each one printed, and the printed ones in that order. A section the
     edition leaves out on purpose (omitted: its title, as the typesetting names it; the about-me switched off) is not missing."""
@@ -272,6 +275,7 @@ def section_issues(printed: list, order, lang: str, omitted=()) -> list:
     if not want:  # none: nothing to read
         return []
     alts = [[e] if isinstance(e, str) else [x for x in e if isinstance(x, str)] for e in want]  # each entry's titles
+    alts = [names + [RENAMED[x] for x in names if x in RENAMED] for names in alts]  # a pack written before a section was renamed still finds it
     at = []  # (where it was printed, its title as the pack names it)
     out = []  # the findings
     for names in alts:  # each section kept

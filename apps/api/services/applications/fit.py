@@ -36,9 +36,11 @@ RULES = hashlib.sha256(b"".join(f.read_bytes() for f in [ROOT / "src" / "cover.p
 def files_of_projects(prof: dict, evmap: dict, by_cid: dict) -> dict:
     """Project id -> the name of the file its fact was read from, so a fit line can say where its evidence lives."""
     out = {}  # project id -> file name
-    for ri, r in enumerate(prof.get("roles") or []):  # employers
-        for pi, p in enumerate((r.get("projects") or []) if isinstance(r, dict) else []):  # their projects
-            for c in evmap.get(f"roles.{ri}.projects.{pi}") or []:  # the facts behind the project
+    places = [(f"roles.{ri}.projects.{pi}", p) for ri, r in enumerate(prof.get("roles") or []) if isinstance(r, dict) for pi, p in enumerate(r.get("projects") or [])]  # employers' projects
+    places += [(f"projects.{pi}", p) for pi, p in enumerate(prof.get("projects") or [])]  # and the work outside employment
+    for place, p in places:  # each project
+        if isinstance(p, dict):  # a real entry
+            for c in evmap.get(place) or []:  # the facts behind the project
                 f = by_cid.get(c)  # the fact
                 if f and (f.get("source") or {}).get("name"):  # read from a named file
                     out[str(p.get("id") or "")] = text_of(f["source"]["name"])  # its file's name
@@ -326,8 +328,9 @@ class Fits:
     def _make(self, posting: str, prof_key: str, job_id: str | None = None) -> dict:
         """A fit made now: on the agent's lines of the posting when the parser cannot read it and the agent read it once."""
         prof = self.facts.profile()  # the profile now
+        import record  # src/record.py: a school, a project or an activity make a record as a job does
         lines = kept_lines(self.ws, job_id, posting) if job_id else None  # the agent's lines of this very posting, if any
-        return compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates(), profile_key=prof_key, lines=lines) if posting.strip() and prof.get("roles") else \
+        return compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates(), profile_key=prof_key, lines=lines) if posting.strip() and record.has_record(prof) else \
             {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [], "reason": "no_profile" if posting.strip() else "no_posting"}
 
     def _keep(self, job_id: str, key: tuple, made: dict) -> None:

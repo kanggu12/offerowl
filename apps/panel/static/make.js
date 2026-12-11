@@ -88,7 +88,7 @@ async function makeFrom({ files = [], paths = [], posting } = {}) {             
   if (UI.view !== "make") go("make");                                               // the run is followed here
   closeSetup();                                                                     // files dropped over the setup guide start the run it leads to: the run in sight
   const ids = take.length ? await sendFiles(take) : [];                             // sent first
-  const r = await act("/api/v1/autopilot", { ids, paths, ...postingParts(given), theme: UI.theme, max_pages: UI.maxPages });  // then the run, in the colour and length picked on the canvas
+  const r = await act("/api/v1/autopilot", { ids, paths, ...postingParts(given), theme: UI.theme, max_pages: pagesAsked() });  // then the run, in the colour and length picked on the canvas
   if (!r) return;                                                                   // refused: the toast said why
   const typing = document.activeElement;                                            // a box still holding what was sent
   if (typing && typing.dataset && /^mk-/.test(typing.dataset.key || "")) typing.blur();   // or its words would come back with the redraw
@@ -99,7 +99,7 @@ async function makeFrom({ files = [], paths = [], posting } = {}) {             
 }
 function problemWords(code) {                                                       // one step's reason in words (an error code, or a count)
   if (!code || /^\d+$/.test(code)) return "";                                      // nothing to say
-  if (["no_files", "agent_unavailable", "no_roles"].includes(code)) return runError(code).short;   // the run's own reasons
+  if (["no_files", "agent_unavailable", "no_roles", "no_record"].includes(code)) return runError(code).short;   // the run's own reasons
   const STEP = { failed: t("The agent stopped part way."), agent_stopped: t("The agent stopped part way."), needs_agent: t("No AI agent"),   // the steps' own codes
     needs_draft: t("Needs the resume first"), not_written: t("Not written"), bad_link: t("The link did not open"), unreachable: t("The link did not open"),
     not_text: t("The link did not open"), too_large: t("The link did not open"), empty: t("The posting is too short"), posting: t("The posting is too short"),
@@ -130,7 +130,7 @@ function problemWhy(p) {                                                        
   const SAID = { checks_failed: t("They did not pass their checks. Documents shows which."), changed: t("They changed after their checks."),
     copy_unreadable: t("The copy did not read back."), blind_unread: t("The blind edition's text could not be read."), answers_need_attention: t("An answer still needs your fix."),
     failed: t("The agent stopped part way."), agent_stopped: t("The agent stopped part way."), needs_agent: errorInfo("agent_unavailable").msg, agent_unavailable: errorInfo("agent_unavailable").msg,
-    needs_draft: t("The slides use the resume's sentences."), not_written: t("No agent wrote it."), no_files: runError("no_files").msg, no_roles: runError("no_roles").msg };
+    needs_draft: t("The slides use the resume's sentences."), not_written: t("No agent wrote it."), no_files: runError("no_files").msg, no_roles: runError("no_roles").msg, no_record: runError("no_record").msg };
   if (SAID[code]) return SAID[code];                                                // the run's own codes
   const info = errorInfo(code, { detail: p.detail });                               // the panel's reasons (needs_translation, name_missing, renderer_missing ...)
   return info.msg === errorInfo("unexpected").msg && code !== "unexpected" ? problemWords(code) : info.msg;   // a known one in words, else its short words
@@ -171,6 +171,7 @@ function runError(code) {                                                       
     no_files: { short: t("No file to read"), msg: t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") },
     agent_unavailable: { short: t("No AI agent"), msg: t("The AI agent is off, so the files could not be read."), fix: t("Turn on the agent"), go: () => openAgentMenu() },   // the agent's own panel, as every other "turn on" key
     no_roles: { short: t("No job found"), msg: t("No job you held was found in these files. Add an old resume or notes about your work.") },
+    no_record: { short: t("Nothing to tell yet"), msg: t("No job, school, project or activity was found in these files. Add a resume, a transcript, project or activity notes.") },
   };
   return E[code] || { short: t("Stopped"), msg: errorInfo("unexpected").msg };       // anything else: the general words
 }
@@ -652,7 +653,7 @@ function resultCard(run) {                                                      
     if (fields.email && !isMail(fields.email)) { if (mail) fieldNote(mail, t("Not an email address")); return; }   // no address: said under the box, nothing sent
     if (!(await act("/api/v1/details", { fields }))) return;                        // refused: its toast says why, and the PDFs are not made again without them
     forget("mk-fix-");                                                              // kept: the boxes' words go
-    await act("/api/v1/autopilot", { again: run.job, theme: UI.theme, max_pages: UI.maxPages }, t("Making the PDFs again."), "info");   // started, not done
+    await act("/api/v1/autopilot", { again: run.job, theme: UI.theme, max_pages: pagesAsked() }, t("Making the PDFs again."), "info");   // started, not done
   } },
     h("p", { class: "hint", style: "grid-column:1/-1", text: t("Your files do not give these. Fill them in and the PDFs are made again.") }),
     needs.includes("name_missing") ? h("label", { class: "field" }, h("span", { text: t("Your name") }), h("input", { "data-key": "mk-fix-name_missing", value: det.name || "", autocomplete: "name",
@@ -703,6 +704,14 @@ function madeWords() {                                                          
     "both|0": "A resume in Korean and English; with a posting, a cover letter and interview scripts too.",
     "ko|0": "A resume in Korean; with a posting, a cover letter and interview scripts too.",
     "en|0": "A resume in English; with a posting, a cover letter and interview scripts too." }[`${lang}|${deck ? 1 : 0}`]);
+}
+function madeWords() {                                                              // what a run makes, as the person set it up
+  const s = S.settings || {}, langs = (s.langs && s.langs.length ? s.langs : ["ko", "en"]), deck = s.deck !== false;   // both editions and a deck unless said otherwise
+  const both = langs.length > 1, en = !both && langs[0] === "en";                  // the editions
+  if (deck) return both ? t("A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.")
+    : en ? t("A resume and a portfolio in English; with a posting, a cover letter and interview scripts too.") : t("A resume and a portfolio in Korean; with a posting, a cover letter and interview scripts too.");
+  return both ? t("A resume in Korean and English; with a posting, a cover letter and interview scripts too.")   // no portfolio asked for
+    : en ? t("A resume in English; with a posting, a cover letter and interview scripts too.") : t("A resume in Korean; with a posting, a cover letter and interview scripts too.");
 }
 function olderRuns(runs) {                                                          // the runs before, one line each
   return h("section", { class: "card", "aria-label": t("Earlier runs") },

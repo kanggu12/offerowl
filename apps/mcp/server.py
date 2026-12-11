@@ -250,7 +250,7 @@ def S(props: dict, required: tuple = ()) -> dict:
 
 JOB = {"type": "string", "description": "the job's id, as list_jobs shows it ('-general' for the general edition)"}  # every job tool takes it
 LANG = {"type": "string", "enum": list(LANGS), "description": "the document language (default ko)"}  # Korean or English
-THEME = {"type": "string", "enum": list(THEMES), "description": "the colour pack (default navy)"}  # the seven packs
+THEME = {"type": "string", "enum": list(THEMES), "description": "the colour pack (default: the one picked in the panel, else mono)"}  # the seven packs
 
 
 OPEN_WORLD = {"add_job"}  # tools that may reach outside this PC: add_job fetches a posting's link
