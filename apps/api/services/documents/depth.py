@@ -94,7 +94,8 @@ def with_acts(rec: dict, acts: dict) -> dict:
 def place_of(prof: dict, pid: str) -> tuple[int, int] | None:
     """Where a project stands in a profile: (role number, project number), from 1, or None."""
     import write_resume as W  # the id rule
-    for ri, r in enumerate(prof.get("roles") or [], 1):  # numbered from 1 as the draft numbers them
+    import record  # src/record.py: the projects outside employment, one more place of work after the roles
+    for ri, r in enumerate(record.work_roles(prof), 1):  # numbered from 1 as the draft numbers them
         for pi, q in enumerate((r.get("projects") or []) if isinstance(r, dict) else [], 1):
             if isinstance(q, dict) and W.project_id(q, W.role_key(r, ri), pi) == pid:  # the one
                 return ri, pi
@@ -114,7 +115,8 @@ def source_project(tasks, job: str, lang: str, pid: str) -> tuple[str | None, di
     if at is None:  # not in the edition either: gone
         return None, None, None
     ri, pi = at
-    roles = src.get("roles") or []
+    import record  # the same places as place_of counts them
+    roles = record.work_roles(src)
     r = roles[ri - 1] if ri - 1 < len(roles) and isinstance(roles[ri - 1], dict) else None  # the role at that place
     q = (r.get("projects") or [])[pi - 1] if r and pi - 1 < len(r.get("projects") or []) else None  # the project at that place
     if not isinstance(q, dict):  # the facts changed since
@@ -253,7 +255,8 @@ def fact_rels(tasks, job: str) -> list:
 def project_of(prof: dict, pid: str) -> tuple[dict | None, dict | None]:
     """(the role, the project) of a project id in a profile, by the draft's own id rule, or (None, None)."""
     import write_resume as W  # the id rule
-    for ri, r in enumerate(prof.get("roles") or [], 1):  # every role, numbered from 1 as the draft numbers them
+    import record  # src/record.py: the projects outside employment
+    for ri, r in enumerate(record.work_roles(prof), 1):  # every role, numbered from 1 as the draft numbers them, then the projects outside employment
         if not isinstance(r, dict):
             continue
         for pi, p in enumerate(r.get("projects") or [], 1):  # every project
@@ -312,11 +315,12 @@ def sentence_id(R, prof: dict, pid: str, replaces: str) -> tuple[str, int, str]:
     longer prints it."""
     import depth_review as DR  # the same comparison of words
     import write_resume as W  # the id rule
-    for ri, r in enumerate(prof.get("roles") or []):  # the canvas numbers roles and projects from 0
+    import record  # src/record.py: the projects outside employment
+    for ri, r in enumerate(record.work_roles(prof)):  # the canvas numbers roles and projects from 0
         for pi, p in enumerate((r.get("projects") or []) if isinstance(r, dict) else []):
             if not isinstance(p, dict) or W.project_id(p, W.role_key(r, ri + 1), pi + 1) != pid:  # not this project
                 continue
-            base = f"roles.{ri}.projects.{pi}.summary"  # its sentences are base.s0, base.s1 ...
+            base = f"projects.{pi}.summary" if record.is_projects_role(r) else f"roles.{ri}.projects.{pi}.summary"  # its sentences are base.s0, base.s1 ...; the canvas keeps the work outside employment under projects
             sids = sorted((s for s in R.sent if s.startswith(base + ".s")), key=lambda s: int(s.rsplit(".s", 1)[1]))  # in order
             if not sids:  # it prints no sentence now
                 break

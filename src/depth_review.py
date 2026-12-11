@@ -59,6 +59,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # the engine's
 import cover as C  # evidence units, word matching, the plain-text helpers
 import factcheck as F  # Latin words and organisation names, for what a unit lost
 import llm  # the one door to a model
+import record  # src/record.py: the projects outside employment, listed as one more place of work
 import write_resume as W  # the ledger view, the ids, the draft's own checks and its shared rules
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
@@ -242,7 +243,7 @@ def items_of(profile: dict, lang: str) -> list:
     written for this language or for both (`lang`), with words of their own. A project with a title alone prints no
     sentences and has nothing to weigh."""
     out = []  # one unit per item
-    for ri, r in enumerate(C.as_list(profile.get("roles")), 1):  # numbered from 1, as the draft numbers them
+    for ri, r in enumerate(record.work_roles(profile), 1):  # numbered from 1, as the draft numbers them; the projects outside employment last, as cover.units_of has them
         if not isinstance(r, dict):  # a broken entry is skipped by every reader
             continue  # nothing printed
         rk = W.role_key(r, ri)  # the role's key: its context blocks start with it
@@ -255,9 +256,9 @@ def items_of(profile: dict, lang: str) -> list:
             if not isinstance(text, str) or not text.strip():  # a title alone
                 continue  # nothing to weigh
             pid = W.project_id(p, rk, pi)  # the id the evidence uses
-            period = C.clean_text(W.pick(p.get("period"), lang))  # when, for the line that says where it belongs
+            period = C.clean_text(W.pick(p.get("period"), lang)) or " ~ ".join(str(x) for x in (p.get("start"), p.get("end")) if x)  # when, for the line that says where it belongs; a project outside employment has its own dates
             out.append({"id": f"item:{pid}", "kind": "item", "pid": pid, "role": rk, "title": C.clean_text(W.pick(p.get("title"), lang)),  # the unit
-                        "where": " | ".join(x for x in (role_head(r, lang), period) if x), "text": C.clean_text(text) if "==" not in text else " ".join(text.split()),  # its words as printed, marks kept
+                        "where": " | ".join(x for x in (C.clean_text(W.pick(p.get("context"), lang)) if record.is_projects_role(r) else role_head(r, lang), period) if x), "text": C.clean_text(text) if "==" not in text else " ".join(text.split()),  # its words as printed, marks kept
                         "sentences": sentences(" ".join(text.split()))})  # cut as the canvas cuts them
     return out
 
@@ -309,7 +310,7 @@ class Pools:
         self.named = {}  # project id -> the entries it names as its evidence
         self.titles = {}  # project id -> its titles (the ledger's, and the one the edition prints), to pair a deck page with its project
         self.elsewhere = set()  # the other language's own items: never a unit's evidence
-        for ri, r in enumerate(C.as_list(self.base.get("roles")), 1):  # every project of every role
+        for ri, r in enumerate(record.work_roles(self.base), 1):  # every project of every role, and the projects outside employment
             rk = W.role_key(r, ri)  # the role's key
             for pi, p in enumerate(C.as_list(r.get("projects")) if isinstance(r, dict) else [], 1):  # its projects
                 if not isinstance(p, dict):  # a broken entry
@@ -322,7 +323,7 @@ class Pools:
                     self.printed.add(pid)  # its blocks are its own words, never another item's evidence
                 elif p.get("resume") is not False and p.get("lang"):  # the other language's own item: the same words translated, no ledger
                     self.elsewhere.add(pid)
-        for ri, r in enumerate(C.as_list(profile.get("roles")), 1):  # the titles the edition prints (a draft may word them otherwise)
+        for ri, r in enumerate(record.work_roles(profile), 1):  # the titles the edition prints (a draft may word them otherwise)
             rk = W.role_key(r, ri) if isinstance(r, dict) else ""
             for pi, p in enumerate(C.as_list(r.get("projects")) if isinstance(r, dict) else [], 1):
                 if isinstance(p, dict):
