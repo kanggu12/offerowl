@@ -2952,3 +2952,10 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
 .fact.open > .fact-row:hover .fact-t { text-decoration: none; }                       /* an open fact's row closes it: its whole title was underlined */
 /* ---- 0.16.5: the applications head's Trash key ---- */
 .viewhead > .trash-line { min-height: var(--ctl-h); }                                 /* as tall as the view switch and the keys beside it: 30 px among 36 px keys read as a slip at 1440 */
+/* ---- 0.17.0: an interview round's form with how it is held ---- */
+.round-top { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, .8fr); }   /* kind, how, day, time on one row */
+@media (max-width: 640px) {
+  .round-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "kind kind" "day day" "how time"; }   /* on a phone the kind and the day take the width, how and the time share a row */
+  .round-top > :nth-child(1) { grid-area: kind; } .round-top > :nth-child(2) { grid-area: how; }   /* the form's order: kind, how, day, time */
+  .round-top > :nth-child(3) { grid-area: day; } .round-top > :nth-child(4) { grid-area: time; }
+}

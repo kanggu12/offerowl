@@ -803,7 +803,7 @@ function interviewPart(j) {                                                     
       segBar([["strong", "var(--green)"], ["draft", "var(--orange)"], ["weak", "var(--amber)"], ["none", "var(--rule-2)"]].map(([k, color]) =>   // how many of its questions a script answers
         ({ n: c.questions.filter((q) => (q.coverage || "none") === k).length, words: t(COVERAGE[k]), color })).filter((x) => x.n), { label: t(CATEGORY[c.kind] || c.kind), id: "cov-" + c.kind, compact: true }),   // the kinds this column has: a legend of "0"s said nothing and wrapped one entry alone
       h("ol", {}, c.questions.slice(0, (UI.mapAll || {})[j.id + "|" + c.kind] || c.questions.length <= 6 ? c.questions.length : 5).map((q) => h("li", {}, h("span", { class: "lit " + (COVERAGE_CLS[q.coverage] || "off"), title: t(COVERAGE[q.coverage] || COVERAGE.none) }, h("span", { class: "sr", text: t(COVERAGE[q.coverage] || COVERAGE.none) })),
-        h("span", { text: (docLang() === "en" ? q.ask_en : q.ask_ko) || q.text })))),
+        h("span", { text: (b.languages && b.languages.note === "none" ? q.text : docLang() === "en" ? q.ask_en : q.ask_ko) || q.text })))),   // in the interview's language when it is the person's own
       // the rest of the column's questions, here: the key opened the search with an empty box, which lists no questions
       c.questions.length > 6 ? moreRow((UI.mapAll || {})[j.id + "|" + c.kind] ? t("Show fewer") : t("{n} more", { n: c.questions.length - 5 }),
         { run: () => { UI.mapAll = { ...(UI.mapAll || {}), [j.id + "|" + c.kind]: !(UI.mapAll || {})[j.id + "|" + c.kind] }; render(); } }) : null))),
@@ -1267,7 +1267,7 @@ function roundsPart(j) {                                                        
 }
 function roundRow(r, j) {                                                           // one round, read
   return h("li", { class: "round" },
-    h("div", { class: "round-h" }, h("b", { text: t(ROUND_KIND[r.kind] || "Other round") }), h("span", { class: "when", text: whenWords(r.at) }), h("span", { class: "grow" }),
+    h("div", { class: "round-h" }, h("b", { text: t(ROUND_KIND[r.kind] || "Other round") + (r.format && ROUND_FORMAT[r.format] ? ", " + t(ROUND_FORMAT[r.format]) : "") }), h("span", { class: "when", text: whenWords(r.at) }), h("span", { class: "grow" }),
       h("button", { class: "btn small quiet", type: "button", onclick: () => { UI.roundEdit = { job: j.id, id: r.id, was: roundWas(r) }; render(); } }, icon("edit"), t("Edit"))),   // the form, with the round as it opened on it
     roundAsked(r, j),
     r.notes ? h("div", { class: "round-said" }, h("span", { class: "k", text: t("How it went") }), h("p", { class: "round-notes" }, linked(r.notes))) : null);   // named as the form names them, as the questions above are (they read as the map key's)

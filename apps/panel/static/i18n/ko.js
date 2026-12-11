@@ -783,7 +783,7 @@ CATALOGS.ko = {
   "{n} question asked": "받은 질문 {n}개",
   "{n} questions asked": "받은 질문 {n}개",
   "Questions asked, one a line": "받은 질문(한 줄에 하나)",
-  "Tell me about a time you…": "예: 가장 어려웠던 장애와 그때 한 일",
+  "Tell me about a time you…": "예: 가장 어려웠던 일과 그때 한 일",
   "How it went": "어땠는지",
   "What landed, where you got stuck, what to prepare next": "잘 된 것, 막힌 것, 다음에 준비할 것",
   "Keep the round": "면접 기록 저장",
