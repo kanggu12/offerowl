@@ -121,6 +121,8 @@ class ExamplesTest(unittest.TestCase):
         self.assertNotIn("screen share", sections(theta, "opening"))  # no portfolio sent
         self.assertNotIn("last words", sections(iota, "behavioral"))  # a Korean interview's closing
         self.assertIn("right to work", sections(iota, "logistics"))  # an English-speaking market
+        self.assertIn("personal life", sections(iota, "logistics"))  # a question one need not answer, in that market
+        self.assertNotIn("personal life", sections(theta, "logistics"))
 
     def test_a_phone_round_has_no_camera(self):
         tmp, job = a_job(CHANGER, "# Data analyst\n\n- Build weekly reports\n",

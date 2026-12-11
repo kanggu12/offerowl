@@ -179,7 +179,8 @@ labels.
 The standard questions follow the path and the market: a new graduate is asked why this field, about an internship or the
 closest project and what they want to achieve; a career changer why they are changing and what the last job brings; an
 experienced person why they are leaving now. A Korean interview closes with 마지막으로 하고 싶은 말씀; an English one asks
-about the right to work. The question about people names the ones the posting names most (customers, patients, clients,
+about the right to work, and once about private life (children), a question the answer turns back to what the job needs.
+The question about people names the ones the posting names most (customers, patients, clients,
 students, stakeholders, guests). A licence the posting asks for, or names, is asked about as a licence and never as a term
 to define.
 

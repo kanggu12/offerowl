@@ -39,6 +39,7 @@
   {"topic": "notice", "stages": ["experienced"], "en": "How much notice do you need to give your current employer?", "ko": "지금 회사의 인수인계에는 얼마나 걸리나요?"},
   {"topic": "right to work", "markets": ["en"], "en": "Do you need visa sponsorship to work here?", "ko": "이 나라에서 일하려면 비자 지원이 필요하신가요?"},
   {"topic": "place", "en": "How do you feel about working from the office, or a hybrid schedule?", "ko": "근무지와 출근, 재택 방식은 괜찮으신가요?"},
+  {"topic": "personal life", "markets": ["en"], "en": "Do you have children?", "ko": "자녀가 있으신가요?"},
   {"topic": "other processes", "en": "Are you interviewing with other companies?", "ko": "다른 회사 채용도 진행 중이신가요?"}
  ],
  "offer": [

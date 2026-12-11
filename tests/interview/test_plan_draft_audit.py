@@ -53,7 +53,7 @@ class PlanTest(unittest.TestCase):  # plan: the question map built from the post
         # practical ones of an English-speaking market, and every opening of a video call with a portfolio
         self.assertEqual([r["section"] for r in rows if r["kind"] == "behavioral"],
                          ["introduction", "leaving", "strength", "weakness", "failure", "conflict", "pressure", "learning", "customer", "your questions"])
-        self.assertEqual([r["section"] for r in rows if r["kind"] == "logistics"], ["salary", "start", "notice", "right to work", "place", "other processes"])
+        self.assertEqual([r["section"] for r in rows if r["kind"] == "logistics"], ["salary", "start", "notice", "right to work", "place", "personal life", "other processes"])
         self.assertEqual([r["section"] for r in rows if r["kind"] == "opening"], ["greeting", "sound check", "camera", "screen share", "small talk", "repeat"])
         self.assertIn("Tell me about a time you worked with a difficult customer.", [r["text"] for r in rows])  # the question as it was
         posting = [r for r in rows if r["kind"] == "posting"]  # the questions taken from the posting
