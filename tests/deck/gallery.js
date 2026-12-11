@@ -10,7 +10,7 @@ const G = require("./fixtures/gallery.json");                     // fictional f
 
 const [lang = "ko", out = `deckw_gallery_${lang}`] = process.argv.slice(2);   // the edition and the output name
 const figs = G[lang], cut = [];                                   // this edition's figures, the cut notes of every drawing
-const SIDE = new Set(["pipeline", "bars", "metric", "columns", "trend", "phases", "cluster"]);   // templates that also fit the side column
+const SIDE = new Set(["pipeline", "bars", "metric", "columns", "trend", "phases", "cluster", "image", "funnel"]);   // templates that also fit the side column
 // The deck's frame and line balancing, so the probe measures the same layout
 const deck = new Deck({ title: "Figure gallery", footer: lang === "en" ? "Figure gallery" : "그림 모음", lang, css: "p, li, .lede, .card p { text-wrap: pretty; }" });
 const words = lang === "en" ? { main: "Main figure", side: "Side figure", note: "The same data drawn for the right column" }   // slide captions in the edition's language

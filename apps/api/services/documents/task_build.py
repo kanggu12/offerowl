@@ -649,6 +649,10 @@ class Builds:
             lg = holder.get("logo") if isinstance(holder, dict) else None
             if isinstance(lg, str) and lg and Path(lg).is_absolute():
                 paths.add(h(lg))
+        import resume  # src/resume.py: where a deck figure names its pictures
+        for pic in resume.figure_pictures(prof):  # a picture a deck figure shows, kept elsewhere
+            if Path(pic).is_absolute():
+                paths.add(h(pic))
         found = list((out / "_fig").glob("badge_*.png")) if (out / "_fig").is_dir() else []  # a badge's name holds a company's name in hex: a cache, as _clean_engine says
         owl = re.compile(r"(?:owl|owl_cover)_([0-9a-f]{8})_")  # an edition's outputs, by its short
         for folder in (out, out / "_figures", out / "_inputs"):
@@ -686,8 +690,9 @@ class Builds:
         for f in (*self.photo_paths(), *self.studio_paths()):  # the photo's staged copy, and its studio copy's: a face does not stay in the engine's folder
             found.append(out / "_inputs" / (hashlib.sha1(str(f.resolve()).encode()).hexdigest()[:8] + "_" + f.name))  # named as resume.rel names it
         prof = read_json(out_dir / "profile.json", {})  # the logo pictures the profile names were staged beside it (resume.stage_logos)
-        for h in [*(prof.get("roles") or []), *(prof.get("education") or []), *[p for r in prof.get("roles") or [] if isinstance(r, dict) for p in r.get("projects") or []]]:
-            lg = h.get("logo") if isinstance(h, dict) else None
+        import resume  # src/resume.py: where a deck figure names its pictures
+        logos = [h.get("logo") if isinstance(h, dict) else None for h in [*(prof.get("roles") or []), *(prof.get("education") or []), *[p for r in prof.get("roles") or [] if isinstance(r, dict) for p in r.get("projects") or []]]]
+        for lg in logos + resume.figure_pictures(prof):  # the logos, and the pictures the deck's figures show (staged the same way)
             if isinstance(lg, str) and lg and Path(lg).is_absolute():  # a picture outside the engine's folder: its staged copy goes
                 found.append(out / "_inputs" / (hashlib.sha1(str(Path(lg).resolve()).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", Path(lg).name)))
         for src in (out_dir / "profile.json", out_dir / "job.json", out_dir / "cover" / "cover.json", out_dir / "cover" / "plan.json", out_dir / "cover" / "job.json",  # the inputs staged for the container

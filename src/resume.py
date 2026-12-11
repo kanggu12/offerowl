@@ -269,9 +269,43 @@ def rel(p: str) -> str:
         return dst.relative_to(ROOT).as_posix()
 
 
+def figure_pictures(v, fn=None) -> list:
+    """The pictures the deck's figures inside v name (an image's file, a gallery's items, at any depth: a project's pages, a
+    composite's panels, the chapters), as written. With fn, each is replaced in place by fn(path) unless that returns None"""
+    out = []  # the paths as written
+    if isinstance(v, list):  # list items, each on its own
+        for x in v:
+            out += figure_pictures(x, fn)
+        return out
+    if not isinstance(v, dict):  # text and numbers name no picture
+        return out
+    kind = v.get("type")  # a figure's template, when v is a figure
+    if kind == "image" and isinstance(v.get("file"), str):  # one picture
+        out.append(v["file"])
+        new = fn(v["file"]) if fn else None  # its new path, if any
+        if new is not None:
+            v["file"] = new
+    if kind == "gallery" and isinstance(v.get("items"), list):  # pictures side by side: [file, label, crop] or {file, label, crop}
+        for i, it in enumerate(v["items"]):
+            f = it[0] if isinstance(it, list) and it else it.get("file") if isinstance(it, dict) else None  # its file
+            if not isinstance(f, str):  # a broken item: the figure's own check says so
+                continue
+            out.append(f)
+            new = fn(f) if fn else None  # its new path, if any
+            if new is not None and isinstance(it, list):
+                v["items"][i] = [new, *it[1:]]  # the label and crop kept
+            elif new is not None:
+                it["file"] = new
+    for k, x in v.items():  # deeper: pages, figures, panels
+        if not (kind in ("image", "gallery") and k in ("file", "items")):  # the parts read above
+            out += figure_pictures(x, fn)
+    return out
+
+
 def stage_logos(src: pathlib.Path, dst: pathlib.Path) -> None:
-    """A staged profile's logo pictures (companies, schools, projects), copied into output/_inputs/ beside it with their paths
-    rewritten, so the typesetting finds them wherever it runs. A path is read as written, then from the profile's own folder."""
+    """A staged profile's logo pictures (companies, schools, projects) and the pictures its deck figures show, copied into
+    output/_inputs/ beside it with their paths rewritten, so the typesetting finds them wherever it runs. A path is read as
+    written, then from the profile's own folder."""
     try:
         prof = json.loads(dst.read_text(encoding="utf-8"))  # the staged copy
     except (OSError, ValueError):  # not JSON: nothing to do
@@ -289,6 +323,13 @@ def stage_logos(src: pathlib.Path, dst: pathlib.Path) -> None:
         if f is None:  # nothing to copy: the typesetting leaves that row without a logo, as before
             continue
         h["logo"] = rel(str(f))  # repository-relative, inside output/_inputs/ when it lives elsewhere
+        changed = True
+
+    def staged(pic):  # one figure picture: its repository-relative path, None when it is not there (the deck says so)
+        f = next((x for x in (pathlib.Path(pic), src.parent / pic) if x.is_file()), None)  # as written, else beside the profile
+        return rel(str(f)) if f is not None else None
+    if figure_pictures(prof):  # the deck shows the person's own pictures
+        figure_pictures(prof, staged)  # each one where the deck reads it
         changed = True
     if changed:
         dst.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")

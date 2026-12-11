@@ -78,5 +78,43 @@ for (const lang of ["ko", "en"]) {
   ok("the chapter timeline's caption is its label alone", div(1).includes(`<figcaption><b>${ST.WORDS.ko.timeline}</b></figcaption>`), (div(1).match(/<figcaption>.*?<\/figcaption>/) || [""])[0]);
 }
 
+// Pictures: a figure's pictures are found beside the profile and drawn from absolute paths; one deleted since the figure was drawn
+// takes its part out with a note the document check reports, and the deck still builds
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "offerowl-pics-"));   // a profile's folder of its own
+  try {
+    fs.copyFileSync(path.join(__dirname, "fixtures", "screen_phone.png"), path.join(dir, "checkout.png"));   // a designer's picture beside the profile
+    const img = DS.placed({ type: "image", file: "checkout.png" }, "p", dir);
+    ok("a picture beside the profile is found", img && img.file === path.join(dir, "checkout.png"), JSON.stringify(img));
+    const before = DS.CUT.length;                                 // the cut notes so far
+    ok("a missing picture leaves its figure out", DS.placed({ type: "image", file: "gone.png" }, "project 'Checkout' figure", dir) === null);
+    const note = DS.CUT.slice(before).join("; ");                 // what it said
+    ok("a missing picture is said by its name alone", /'gone\.png' is not there/.test(note) && !note.includes(dir), note);
+    // A gallery keeps the pictures that are there; with one left it becomes that picture, its label as the note
+    const two = DS.placed({ type: "gallery", items: [["checkout.png", "Mobile"], ["gone.png", "Desktop"], ["tests/deck/fixtures/screen_home.png", "Web"]] }, "p", dir);
+    ok("a gallery keeps the pictures that are there", two && two.type === "gallery" && two.items.length === 2 && two.items.every(it => path.isAbsolute(it.file)), JSON.stringify(two));
+    const one = DS.placed({ type: "gallery", caption: "**Checkout**", items: [["checkout.png", "Mobile"], ["gone.png", "Desktop"]] }, "p", dir);
+    ok("a gallery of one picture is that picture", one && one.type === "image" && one.note === "Mobile" && !("items" in one), JSON.stringify(one));
+    const pn = DS.placed({ type: "panels", panels: [{ title: "a", figure: { type: "image", file: "gone.png" } }, { title: "b", figure: G.en.bars }] }, "p", dir);
+    ok("a panel whose picture is gone goes", pn && pn.panels.length === 1 && pn.panels[0].title === "b", JSON.stringify(pn && pn.panels.map(x => x.title)));
+    ok("a figure without pictures is untouched", DS.placed(G.en.bars, "p", dir) === G.en.bars);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });             // nothing left behind
+  }
+}
+
+// A figure that becomes a panel hands its note to the panel's closing line, so a chart's note is printed once, not twice
+for (const lang of ["ko", "en"]) {
+  const pk = DS.autoPanels([G[lang].funnel, G[lang].bars]);       // two figures with notes of their own as one main figure
+  const fun = pk.panels[0];                                       // the funnel's panel
+  ok(`${lang}: a figure's note closes its panel`, fun.note === G[lang].funnel.note && !fun.figure.note, JSON.stringify({ note: fun.note, own: fun.figure.note }));
+  ok(`${lang}: the figure keeps its data`, JSON.stringify(fun.figure.rows) === JSON.stringify(G[lang].funnel.rows));
+}
+
+// The deck's own labels read for any field: a nurse's equipment or a designer's tools under the project's tools and the chapter's
+// key skills, never a software stack
+ok("the project's tools label", ST.WORDS.en.pStack === "Tools" && ST.WORDS.ko.pStack === "도구");
+ok("the chapter's skills label", ST.WORDS.en.stack === "Key skills" && !/stack/i.test(ST.WORDS.en.stack));
+
 console.log(`slide tests: ${pass} passed, ${fail} failed`);      // the summary line run.py reads
 process.exit(fail ? 1 : 0);                                       // a failure fails the run

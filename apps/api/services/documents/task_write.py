@@ -99,15 +99,15 @@ class Drafting:
         with self.model_lock:  # one model task at a time
             if self.backend() == "none":  # no agent: the slides keep their cards
                 return {"state": "needs_agent"}  # the page offers to turn it on
-            now, gone = FD.prune(now, langs, only=printed)  # figures today's checks turn down go first, so their places are asked for again
-            doc = FD.propose(now, only=printed, langs=langs, max_calls=FIGURE_CALLS, ask=self.figure_ask, measured_calls=MEASURED_CALLS)  # the proposals, each checked
+            now, gone = FD.prune(now, langs, only=printed, base=src.parent)  # figures today's checks turn down go first, so their places are asked for again
+            doc = FD.propose(now, only=printed, langs=langs, max_calls=FIGURE_CALLS, ask=self.figure_ask, measured_calls=MEASURED_CALLS, base=src.parent)  # the proposals, each checked; pictures beside the profile
             if any(f["status"] != "ok" for e in doc["projects"] for f in e["figures"]):  # one came back with a finding
-                doc = FD.repair(doc, now, ask=self.figure_ask)  # one more call with the findings
+                doc = FD.repair(doc, now, ask=self.figure_ask, base=src.parent)  # one more call with the findings
         if doc.get("errors") and not doc["projects"]:  # the model never answered
             log.info("figures %s stopped: %s", job_id, doc["errors"][:2])  # for the log only
             return {"state": "failed"}  # the page offers to try again
         FD.review(doc, accept=["all"])  # what passed every check is taken; the rest stays out
-        new, added, notes = FD.apply(doc, now)  # the figures on the projects
+        new, added, notes = FD.apply(doc, now, base=src.parent)  # the figures on the projects
         by_id = {p.get("id"): p for r in new.get("roles") or [] for p in r.get("projects") or [] if isinstance(p, dict)}  # the projects with their figures
         for r in d.get("roles") or []:  # the stored draft's roles
             for p in r.get("projects") or [] if isinstance(r, dict) else []:  # and projects
