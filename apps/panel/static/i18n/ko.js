@@ -1069,7 +1069,7 @@ CATALOGS.ko = {
   "This PC did not let a file of the documents be written.": "이 PC가 서류 파일을 쓰지 못하게 막았습니다.",
   "The blind edition's switch went back: {why}": "블라인드판 스위치를 되돌렸습니다: {why}",
   // 0.17.0: the setup's documents step, the people to try and what a run makes
-  "Languages to make": "만들 언어", "Both": "둘 다", "Every run makes": "실행할 때마다 만들 것", "The portfolio deck": "포트폴리오 덱", "Example person": "예시 인물", "Details": "자세히",
+  "Languages to make": "만들 언어", "Both": "둘 다", "Every run makes": "실행할 때마다 만들 것", "The portfolio deck": "포트폴리오 덱", "Example person": "예시 인물", "The documents are made in Korean, English or both.": "서류는 한국어나 영어, 또는 둘 다로 만듭니다.", "That example person is not in the list any more. Open the page again.": "그 예시 인물은 이제 목록에 없습니다. 페이지를 다시 여세요.", "Details": "자세히",
   "The documents a run makes. The Style tab in Documents changes them any time.": "실행하면 만들 서류입니다. 서류 화면의 서류 설정 탭에서 언제든 바꿀 수 있습니다.",
   "Claude Code needs a paid Claude plan or a Claude Console account, and Codex a ChatGPT sign-in or an OpenAI API key. A local model needs neither.": "Claude Code는 Claude 유료 요금제나 Claude Console 계정이, Codex는 ChatGPT 로그인이나 OpenAI API 키가 있어야 합니다. 로컬 모델은 둘 다 필요 없습니다.",
   "A resume and a portfolio in Korean; with a posting, a cover letter and interview scripts too.": "한국어 이력서와 포트폴리오를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
