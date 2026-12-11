@@ -42,11 +42,11 @@ class Model:
         llm.run = self.real  # restore, even when the test failed
 
 
-def run_draft(style=None, posting=POSTING, **over):
+def run_draft(style=None, posting=POSTING, ledger=None, **over):
     """One drafting run with the stand-in; returns (new profile, record, stand-in)."""
     st = style or W.load_style(PRIVATE)  # the private pack forbids numbers, so the planted "half" must go
     with Model(**over) as m:  # llm.run answers from the table
-        new, rec = W.draft(copy.deepcopy(LEDGER), posting_text=posting, style=st)  # a copy, so no test changes the fixture
+        new, rec = W.draft(copy.deepcopy(ledger or LEDGER), posting_text=posting, style=st)  # a copy, so no test changes the fixture
     return new, rec, m
 
 
@@ -343,7 +343,7 @@ class RubricTests(unittest.TestCase):  # 0.11.0: the drafting rubric and the per
         items = m.calls[0][1]  # the items prompt
         self.assertIn("what made the work hard: a constraint, the scale, a failure and its cost", items)  # the scope's difficulty
         self.assertIn("with the alternative set aside", items)  # the decision's alternative
-        self.assertIn("why it worked, the mechanism in technical terms", items)  # the result's mechanism
+        self.assertIn("why it worked, the mechanism in the field's own terms", items)  # the result's mechanism, in any field
         self.assertIn("Prefer projects whose evidence holds a difficulty", items)  # which projects lead
         self.assertIn("Each part says only what its evidence states", items)  # never invented
         self.assertIn("difficulties, alternatives, mechanisms or numbers that it does not state", items)  # the shared rule
@@ -357,14 +357,47 @@ class RubricTests(unittest.TestCase):  # 0.11.0: the drafting rubric and the per
         _, _, m = run_draft()  # one run
         asked = dict(m.calls)  # each stage's prompt by its task
         items, summary, deck = asked["write-items"], asked["write-summary"], asked["write-deck"]
-        self.assertIn("a system the person both ran and improved takes both", items)  # a title says the whole scope
+        self.assertIn("work the person both ran and improved takes both", items)  # a title says the whole scope
         self.assertIn("leading with what the target cares about most", summary)  # the headline
         self.assertIn("then the scope of that role in the posting's own words", summary)  # the target card: the role, then its scope, as an aim
         self.assertIn("the depth of the person's own hands-on scope", summary)  # the strengths card: breadth and depth, not two narrow skills
         self.assertIn("never a bare constraint", deck)  # a proof tile: a result, a scale or an outside validation
         for p in (items, summary, deck):  # the rules every prompt shares
             self.assertIn("gives each part it names at least one fact of its own", p)  # a named family shows each part
-            self.assertIn("leads only when the facility is the work", p)  # the result of the system before a facility detail
+            self.assertIn("leads only when the setting is the work", p)  # what the work achieved before its setting
+
+    def test_the_prompts_hold_in_any_field_and_keep_software_as_one_example(self):  # a nurse, a marketer and an engineer read the same rubric
+        _, _, m = run_draft()  # one run
+        asked = dict(m.calls)  # each stage's prompt by its task
+        items, summary, comps, deck = asked["write-items"], asked["write-summary"], asked["write-competencies"], asked["write-deck"]
+        self.assertIn("software 구축, 설계, 개발, 운영, 이관, 고도화", items)  # the engineer's title nouns stay, as one field's example
+        self.assertIn("nursing 간호, 교육, 개선", items)  # beside the other fields'
+        self.assertNotIn("builds and runs", summary)  # the headline is what the person does
+        self.assertIn("assessment to discharge in nursing", summary)  # the strengths card's breadth, one example per field
+        self.assertIn("research to production in software", summary)
+        self.assertIn("methods, tools and settings the evidence names", comps)  # a competency names methods and settings too
+        self.assertIn("users, patients, a budget, an audience", deck)  # a tile's scale in any field
+        for p in (items, summary, comps, deck):  # the rules every prompt shares
+            self.assertIn("No definitions of standard terms", p)  # no textbook basics
+            self.assertIn("never join facts of two projects in one sentence", p)  # one project at a time, one fact in one place
+            self.assertIn("Parallel parts share one form", p)  # parallel rows alike
+            self.assertIn("Never name a patient, a student, a customer", p)  # a private person stays unnamed
+            self.assertIn("read by a hiring manager for ", p)  # the posting's role names the reader
+
+    def test_the_signature_work_is_marked_and_comes_first(self):  # the person's signature work leads unless the posting points elsewhere
+        led = copy.deepcopy(LEDGER)  # the fictional ledger
+        led["roles"][0]["projects"][1]["signature"] = True  # its second project is the person's signature work
+        _, _, m = run_draft(ledger=led)
+        asked = dict(m.calls)
+        self.assertIn("(signature work)", asked["write-items"])  # marked where its head stands
+        self.assertIn("a project marked (signature work) comes first", asked["write-items"])
+        self.assertIn("Put the person's signature work (marked (signature work)) first", asked["write-summary"])
+        self.assertEqual(1, asked["write-items"].count(" (signature work)\n"))  # one project carries the mark, at the end of its head
+
+    def test_the_reader_is_the_hiring_manager_for_the_job(self):  # the posting's role, else the person's own headline
+        self.assertIn("read by a hiring manager for Backend Platform Engineer", W.target_text({"role": "Backend Platform Engineer", "company": "Orion", "lines": []}))
+        self.assertIn("read by a hiring manager for Junior marketer", W.target_text(None, profile={"person": {"tagline": "Junior marketer"}}))
+        self.assertIn("read by a hiring manager for 병동 간호사", W.target_text(None, profile={"summary": {"headline": {"ko": "병동 간호사"}}}))  # the other language when English is missing
 
     def pack(self, claims: dict) -> dict:
         """The private pack with a claims object of the test's own."""

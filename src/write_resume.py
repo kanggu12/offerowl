@@ -257,6 +257,8 @@ class Ctx:
         self.vocab = C.tool_vocab(self.U["ko"])  # tool names of the profile: a text may not use one its evidence lacks
         self.where = C.name_locations(self.U["ko"])  # where each name lives, for the hint under a rejected name
         self.glossary = F.glossary_of(base)  # names across languages (factcheck.py)
+        self.signature = {pid for x in roles_of(base) for _, pid, p in x["projects"] if p.get("signature") is True} \
+            | {str(p.get("id")) for p in C.as_list(base.get("projects")) if isinstance(p, dict) and p.get("signature") is True and p.get("id")}  # the person's signature work: first unless the posting points elsewhere
         self.style = style  # the style pack with the resume options
         self.posting = posting or {}  # company, role, overview, lines
         P = base.get("person") or {}  # the person's own names may stand anywhere
@@ -351,7 +353,7 @@ def style_issues(text: str, lang: str, kind: str, style: dict) -> list:
         if wrong and wrong in plain:  # a coined term stands in the text
             bad.append(issue("coined", detail=f"{wrong} -> {right}"))  # the right term goes into the message
     if lang == "ko" and R["ko_ending"] == "nominal" and kind in ("item", "competency", "desc", "card", "target", "row") and re.search(r"(?:다|요)\.?$", plain.strip()):  # item-like texts only; the about me and the motivation are prose
-        bad.append(issue("ending", detail=plain.strip()[-6:]))  # resume bullet style ends in a noun (~구축, ~설계, ~함)
+        bad.append(issue("ending", detail=plain.strip()[-6:]))  # resume bullet style ends in a noun (~구축, ~기획, ~함)
     return bad
 
 
@@ -582,13 +584,18 @@ def rules_text(style: dict) -> str:
 def ko_style(style: dict) -> str:
     """The Korean sentence style the pack asks for, in words."""
     if style["resume"]["ko_ending"] == "nominal":  # the usual Korean resume style
-        return "resume bullet style: end each sentence with a noun or a nominal form (~구축, ~설계, ~함), never with ~했다 or ~습니다."
+        return "resume bullet style: end each sentence with a noun or a nominal form (~구축, ~기획, ~개선, ~함), never with ~했다 or ~습니다."
     return "plain past tense (~했다)."
 
 
 def unit_line(U: dict, uid: str) -> str:
     """One evidence line of a prompt."""
     return f"[{uid}] {U['index'][uid]['text']}"
+
+
+def head_line(ctx: Ctx, pid: str) -> str:
+    """A project's head as a prompt shows it: its id, its head, and a mark when it is the person's signature work."""
+    return f"{pid}: {ctx.U['ko']['heads'].get(pid, pid)}" + (" (signature work)" if pid in ctx.signature else "")  # the mark the prompts name
 
 
 def role_listing(ctx: Ctx, roles: list) -> str:
@@ -601,7 +608,7 @@ def role_listing(ctx: Ctx, roles: list) -> str:
             out.append(f"\n## {rk}\n[{head}] {U['index'][head]['text']}")  # the head names the organisation and the role
         out += [unit_line(U, u["id"]) for u in U["units"] if u["kind"] == "context" and u["id"].startswith(rk + "#c")]  # its context blocks
         for _, pid, _p in x["projects"]:  # each project with its blocks
-            out.append(f"\n{pid}: {U['heads'].get(pid, pid)}")  # the project head: role, title and period
+            out.append("\n" + head_line(ctx, pid))  # the project head: role, title and period
             out += ["  " + unit_line(U, b) for b in U["proj"].get(pid, [])]  # one line per block, with its id
     return "\n".join(out).strip()
 
@@ -640,10 +647,10 @@ def cited_listing(ctx: Ctx, view: list, extra=()) -> str:
             u = U["index"][uid]  # the unit behind the id
             if u["pid"] and u["pid"] not in heads:  # the project's head first, once
                 heads.add(u["pid"])  # printed once
-                out.append(f"{u['pid']}: {U['heads'].get(u['pid'], '')}")  # the project's head
+                out.append(head_line(ctx, u["pid"]))  # the project's head
             out.append(("  " if u["pid"] else "") + unit_line(U, uid))  # blocks of a project are indented under its head
         elif uid in U["proj"]:  # a whole project: its blocks
-            out.append(f"{uid}: {U['heads'].get(uid, '')}")  # the head of a whole project
+            out.append(head_line(ctx, uid))  # the head of a whole project
             out += ["  " + unit_line(U, b) for b in U["proj"][uid]]  # all of its blocks
     return "\n".join(out)
 

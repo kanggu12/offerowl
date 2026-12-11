@@ -25,14 +25,14 @@ them, and JSON Resume import and export.
 |---|---|---|
 | Headline | `summary.headline` | one line that leads with what the target cares about most, no highlight |
 | Introduction | `summary.intro` | one or two sentences with one `==highlight==` |
-| Overview cards | `summary.cards` | target role (the role first, then its scope in the posting's words: an aim, not a claim of past work), focus, strengths (the breadth of the record across its field and the depth of the person's own hands-on scope, not two narrow skills), industries; the target card may use the posting's words |
+| Overview cards | `summary.cards` | target role (the role first, then its scope in the posting's words: an aim, not a claim of past work), focus (the methods, tools and settings central to the target), strengths (the breadth of the record across its field and the depth of the person's own hands-on scope, not two narrow skills), industries; the target card may use the posting's words |
 | Selected projects | `summary.highlights` | challenge, action and result rows; the result row has one highlight; the place line ("Nara Cloud  2024 ~ 2025") is computed, not written |
 | Core competencies | `competencies` | four to six (the pack decides), each `{name, text, evidence}`; `evidence` is the projects its cited blocks belong to |
 | Company line | `roles[].desc` | one sentence per role, from the role's head and context blocks |
 | Work-history items | `roles[].projects[].title`, `short`, `summary` | one item is one project; sentences in the order scope, decision, result ([The rubric](#the-rubric)); exactly one highlight per item |
 | About me | `about` | the pack's number of sections (three by default), an optional quote box |
 | Motivation | `motivation` | two or three sentences; a sentence about the company may only use the posting's own text |
-| Deck cover and overview | `summary.stats`, `summary.focus`, `roles[].journey`, `summary.contents`, `summary.glance` | four proof tiles `[value, note]` (each a result, the scale of a system or an outside validation, never a bare constraint or a count of facilities or parts), four focus columns `[title, line]` and a career path station per printed role `{phase, line, key}` for the deck's cover, one line over the contents and one over the career at a glance; no highlight |
+| Deck cover and overview | `summary.stats`, `summary.focus`, `roles[].journey`, `summary.contents`, `summary.glance` | four proof tiles `[value, note]` (each a result, the scale of what the person ran or served (users, patients, a budget, an audience, a system's load) or an outside validation, never a bare constraint or a count of facilities or parts), four focus columns `[title, line]` and a career path station per printed role `{phase, line, key}` for the deck's cover, one line over the contents and one over the career at a glance; no highlight |
 
 Every text is written in Korean and in English (`--langs ko,en`), as a language pair (`{"ko": ..., "en": ...}`), which the
 profile loader (`src/profile_loader.js`) reads for each edition. Projects the draft does not choose stay in the profile with
@@ -48,21 +48,31 @@ What the prompts ask of each part, in `src/prompts/write_items.md` and the rules
 - **Scope** says what the person was responsible for and the situation, and what made the work hard when the evidence says:
   a constraint, the scale, a failure and its cost, requirements that pulled against each other, or what did not work first.
 - **Decision** says what the person decided and how, with the alternative set aside when the evidence holds one.
-- **Result** says what came of it and why it worked: the mechanism in technical terms. The selected-project cards' result
+- **Result** says what came of it and why it worked: the mechanism in the field's own terms. The selected-project cards' result
   row and the deck's proof tiles say it too when the evidence does.
-- **Which projects lead**: those whose evidence holds a difficulty, a decision and a result with its mechanism.
+- **Which projects lead**: those whose evidence holds a difficulty, a decision and a result with its mechanism. A project
+  marked `signature: true` (the person's signature work) comes first in its role and among the selected projects, unless the
+  posting asks most for other work.
+- **Who reads it**: the manager hiring for the posting's role, else for the person's own headline (`person.tagline`, then
+  `summary.headline`), else one in the person's own field. No field is assumed: where a field's terms help, the prompts give
+  one short example per field (software, marketing, nursing, finance, design, data).
 - **Never invented**: a difficulty, a reason, an alternative or a mechanism the evidence does not state is never written.
   When the evidence holds none, the item says less, and the depth review asks the person.
-- **Circumstances are not achievements**: the only, first or sole developer, working alone, a team's size, the day the
+- **Circumstances are not achievements**: the only, first or sole one in a role, working alone, a team's size, the day the
   person joined. The work stands in their place.
+- **No filler**: no definition of a standard term or explanation of a standard method; a thin record writes less. One
+  project at a time, and each fact in one part of the document. Parallel parts (a role's items, the cards, a card's rows)
+  share one form. A patient, a student, a customer or another private person is never named.
 - **The person's own forms stand**: a job title with two positions or a gloss in parentheses is written whole, and a
   phrase the person's rules keep is never rewritten (below).
-- **A title says the whole scope**: a system the person both ran and improved is titled for both (운영 및 고도화, operation
-  and upgrade), and a design names what was designed, never one bare verb for wider work.
+- **A title says the whole scope**: work the person both ran and improved is titled for both (운영 및 고도화, operation
+  and upgrade), and a design names what was designed (온보딩 화면 설계, onboarding flow design), never one bare verb for wider
+  work. A title ends with the field's own noun for the work (구축 or 이관 in software, 기획 or 집행 in marketing, 간호 or 교육 in
+  nursing, 결산 or 감사 in finance).
 - **A named family shows each part**: a title, card or opening line that names a family, a suite or a set of parts gives
   each part it names a fact of its own, or names only the parts the evidence covers.
-- **The system leads**: where the work has a result of a system or a model, it comes first; a facility or hardware detail
-  (rooms, racks, power, a count of machines) leads only when the facility is the work.
+- **The result leads**: what the work achieved comes first; its setting (a place, its equipment, its size: rooms, racks, a
+  ward, a count of machines) leads only when the setting is the work.
 
 A part added to a prompt can make the fields it already wrote worse, so each addition is one clause. One real draft of the
 fictional example before and after the rubric (the six calls of a draft): 184 and 182 texts, 20 and 14 sent to repair on
@@ -307,7 +317,8 @@ answer and document check uses it (`Tasks.style_spec`). The interview scenes and
 
 The rules every pack shares are in the prompts (`src/prompts/write_rules.md`): only facts of the cited evidence, the
 person's part as the evidence states it (scope words kept), no dressed-up routine work, each part of a named family shown,
-the result of a system before a facility detail, names kept, the industry's terms.
+the result before its setting, no definitions of standard terms, one form for parallel parts, names kept, the field's own
+terms, and the marks of machine-written prose avoided.
 
 ### Printed words
 
