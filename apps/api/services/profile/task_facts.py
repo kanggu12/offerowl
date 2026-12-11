@@ -244,9 +244,9 @@ class FactTasks:
 
     def _place_pictures(self, prof: dict) -> dict:
         """A profile's pictures named relative to the workspace's profile/ folder (a company's, a school's or a project's logo,
-        the portfolio PDF, the pictures a project attaches and its deck figures show), made absolute in the edition's copy: the typesetting finds them wherever the edition's folder is, and
-        the workspace stays whole when it is moved (its pictures live inside it). A path that is absolute, or names no file
-        there, is left as it is."""
+        the portfolio PDF, the pictures a project attaches and its deck figures show), made absolute in the edition's copy: the
+        typesetting finds them wherever the edition's folder is, and the workspace stays whole when it is moved (its pictures
+        live inside it). A path that is absolute, or names no file there, is left as it is."""
         base = self.ws.path("profile")  # where a relative picture path starts
         place = lambda p: str((base / p).resolve()) if isinstance(p, str) and p and not Path(p).is_absolute() and (base / p).is_file() else p  # noqa: E731
         holders = list(prof.get("roles") or []) + list(prof.get("education") or [])  # companies and schools

@@ -104,9 +104,10 @@ The default layout is a cover, a career overview, one slide per project with a f
 - career at a glance: flat timeline, hierarchy layers and two selected projects (`summary.glance`);
 - a chapter divider per company: logo, number, name (`roles[].chapterName` for long names), role, period, location, clients
   (`roles[].clients`), lead (`roles[].lead`), the projects with pages, the key skills (`roles[].stack`) and the chapter timeline;
-- project slides with a breadcrumb, a tagline, a client logo plate (`projects[].logo`), a role, context and stack line with scale
+- project slides with a breadcrumb, a tagline, a client logo plate (`projects[].logo`), a role, context and tools line with scale
   chips (`projects[].role`, `context`, `stack`, `chips`), a lede (`lede`, else `summary`), and a body of figures and cards
-  (`figure`, `figures`, `cards`); `deck: false` keeps a project off the deck;
+  (`figure`, `figures`, `cards`); the pictures the person attached to a project (`files`) are the ones its figures may show;
+  `deck: false` keeps a project off the deck;
 - a side rail on every inner slide.
 
 Figures come from a library of templates, listed in [The portfolio deck](#the-portfolio-deck). They are drawn with the deck's own drawing parts, so the deck

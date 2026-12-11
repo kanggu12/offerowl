@@ -464,6 +464,9 @@ class Draft(unittest.TestCase):
         (self.tmp / "workspace" / "jobs" / GENERAL / "draft.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         got = self.c.wait(self.c.post("/api/v1/jobs/figures", {"job": GENERAL, "lang": "ko"})["task"])  # the figure step
         self.assertEqual("done", got["state"], got)
+        live = self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")["html"]  # the canvas's deck, as it will print
+        self.assertIn('href="data:image/png;base64,', live)  # the picture is in the page itself
+        self.assertNotIn("file://", live)  # and no path of this PC
         out = tasks.edition_inputs(GENERAL, "ko")  # what the deck reads
         full = str((src.parent / "shots" / "checkout.png").resolve())  # the picture's full path
         self.assertEqual([full], resume.figure_pictures(json.loads((out / "profile.json").read_text(encoding="utf-8"))))  # shown, named in full
