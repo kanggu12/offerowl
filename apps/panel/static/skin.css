@@ -2966,8 +2966,7 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
 .r-idph .r-photo { width: 81px; height: 108px; }                                      /* 60.75 x 81 pt, as printed */
 /* Your details: what the person wants from an offer, under its own name across both columns */
 .details .details-sub { grid-column: 1 / -1; margin: var(--gap-s) 0 0; font-size: var(--fs-sm); font-weight: 650; color: var(--ink-2); }
-/* marked words in Your details as the profile's edition prints them: in bold, or as the words around them with a dotted line
-   under them, so the person still sees what they marked */
+/* marked words in Your details as the profile's edition prints them: in bold, or plain with a dotted line under them */
 mark.hl.hl-bold, :root[data-theme="dark"] mark.hl.hl-bold { background: none; font-weight: 700; }
 mark.hl.hl-none, :root[data-theme="dark"] mark.hl.hl-none { background: none; text-decoration: underline dotted; text-underline-offset: 3px; }
 /* the settings' editions: the three parts as switches, one a row */
