@@ -153,6 +153,12 @@ class Collect(unittest.TestCase):
         self.assertEqual("010-1234-5678", AP.pick_contact([readme, letter, resume], AP.PHONE, "phone"))  # written most, wherever it came first
         self.assertEqual("", AP.pick_contact([readme], AP.EMAIL, "email"))  # nothing that is a person's
 
+    def test_the_persons_pages_by_their_shape(self):
+        resume = ("Jiwoo Han\njiwoo.han@example.com | 010-1234-5678 | https://jiwoo-han.example.org\n"   # a personal page on the contact line
+                  "linkedin.com/in/jiwoo-han-example · github.com/jiwoo-example\nSkills: Node.js 18, report.pdf, www.client-company.example\n")
+        self.assertEqual(["https://jiwoo-han.example.org", "linkedin.com/in/jiwoo-han-example", "github.com/jiwoo-example"], AP.pick_links([resume, resume]))
+        self.assertEqual([], AP.pick_links(["See https://news.example.com/story for the launch\n"]))  # an address away from the contact line is no page of hers
+
     def test_paths_written_the_windows_way(self):
         self.assertEqual(pathlib.Path("/root/x/y"), AP.local_path(r"\\wsl.localhost\Ubuntu-22.04\root\x\y"))  # into the Linux side
         if pathlib.Path("/mnt/c").is_dir() and sys.platform != "win32":  # under WSL
@@ -181,12 +187,14 @@ class Run(unittest.TestCase):
         os.environ["OFFEROWL_DESKTOP"] = str(self.tmp / "Desktop")  # the exports land here
         self.c = Client(self.tmp / "data")  # the API
         self.built = []  # (job, language) of each typesetting
+        self.decks = []  # the deck switch each typesetting was given
 
-        def build(job_id, lang, theme, max_pages, with_cover=True, write_cover=False):  # the typesetting stand-in: one PDF per document
+        def build(job_id, lang, theme, max_pages, with_cover=True, write_cover=False, deck=True):  # the typesetting stand-in: one PDF per document
             self.built.append((job_id, lang))  # in order
+            self.decks.append(deck)  # whether the run asked for the portfolio
             d = self.c.api.tasks.build_dir(job_id, lang)  # the edition's folder
             d.mkdir(parents=True, exist_ok=True)
-            for f in ("resume.pdf", "deck.pdf") + (("cover.pdf",) if with_cover else ()):  # what the run would make
+            for f in ("resume.pdf",) + (("deck.pdf",) if deck else ()) + (("cover.pdf",) if with_cover else ()):  # what the run would make
                 write_pdf(d / f, [[(72, 72, 12, "Gildong Hong")]])  # one page
                 pdfmeta.stamp(d / f, f"Gildong Hong {f}", "Gildong Hong")  # with its title and author, as the engine writes them
             from apps.api.core.stamps import file_hash  # the bytes the checks passed, as the real build records them
@@ -287,6 +295,17 @@ class Run(unittest.TestCase):
         self.assertNotIn("interview", self.steps(rec))  # and no kit
         self.assertEqual("-general", rec["result"]["job"])  # the general edition
         self.assertEqual([("-general", "ko"), ("-general", "en")], self.built)  # both languages
+
+    def test_a_run_makes_only_the_editions_and_the_deck_picked(self):
+        """The person picked the Korean edition alone and no portfolio: no English step, no figures, no deck."""
+        self.c.post("/api/v1/settings", {"langs": ["ko"], "deck": False})  # as the Settings' Editions block saves them
+        self.c.post("/api/v1/autopilot", {"paths": [str(career_folder(self.tmp))]})
+        rec = self.c.wait("autopilot", 600)
+        self.assertEqual("done", rec["state"], rec)
+        self.assertEqual(([("-general", "ko")], [False]), (self.built, self.decks))  # one edition, told to leave the deck out
+        self.assertNotIn("english", self.steps(rec))  # nothing to translate: not listed
+        self.assertNotIn("figures", self.steps(rec))  # no deck, no figures for it
+        self.assertFalse((self.c.api.tasks.build_dir("-general", "ko") / "deck.pdf").exists())  # and no portfolio
 
     def test_a_posting_alone_tailors_what_is_kept(self):
         """Once a career is kept, a posting alone makes its documents and kit without reading the files again."""

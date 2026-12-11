@@ -305,14 +305,15 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   const P = prof.person, S = prof.summary || {};     // the person and the summary block
   // The deck's fixed words in English
   const L = lang === "en" ? { ov: "Career at a glance", sk: "Skills", ph: "Phone", em: "Email", end: "END OF DOCUMENT", did: "What I did", contents: "Contents", more: "more in the resume" }
-                          : { ov: "경력 한눈에", sk: "보유기술", ph: "연락처", em: "이메일", end: "END OF DOCUMENT", did: "한 일", contents: "목차", more: "개는 이력서에" };   // and in Korean
+                          : { ov: "경력 한눈에", sk: "보유 역량", ph: "연락처", em: "이메일", end: "END OF DOCUMENT", did: "한 일", contents: "목차", more: "개는 이력서에" };   // and in Korean
   // Names: the English edition puts the English name first, the Korean edition the Korean name
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
   const deck = new Deck({ title: P.name + " Portfolio", footer: N1 + "  " + (lang === "en" ? "Portfolio" : "포트폴리오"),   // the browser tab title and the footer line
-    theme: cfg.theme, lang, look: cfg.deckStyle,     // a theme file can recolor the deck, and the light deck changes its dark panels
+    theme: cfg.theme || "mono", lang, look: cfg.deckStyle,     // a theme file can recolor the deck, and the light deck changes its dark panels
     // The browser balances line ends, so a person's text leaves no one-word last lines.
     // A card head that wraps keeps its number badge on the first line (centered on the whole head it sat 9 px low, the probe's badge check)
-    css: "p, li, .lede, .card p { text-wrap: pretty; } .card h3 { align-items: flex-start; } .card h3 .mk { margin-top: 1px; }" });
+    css: "p, li, .lede, .card p { text-wrap: pretty; } .card h3 { align-items: flex-start; } .card h3 .mk { margin-top: 1px; }" +
+      ({ bold: " mark { background: none; font-weight: 700; }", none: " mark { background: none; }" }[cfg.highlight] || "") });   // a marked phrase as the edition prints it (job.json highlight), as the resume does
   const eyebrow = (html, label) => html.replace("<!--EYEBROW-->", `<div class="eyebrow"><span>${esc(label)}</span></div>`);   // fills the eyebrow slot h.sec leaves in a title
   const order = cfg.projectOrder || [];             // the job's project order (the resume uses the same)
   const ordered = ps => [...(ps || [])].map((p, i) => [p, i]).sort((x, y) => {   // projects in the job's order, the rest after them in their own order

@@ -1,0 +1,67 @@
+{
+  "schema": "resume-profile/0.1",
+  "lang": "ko",
+  "person": {
+    "name": "한지우",
+    "name_en": "Jiwoo Han",
+    "email": "jiwoo@example.com",
+    "phone": "010-0000-0000",
+    "location": "서울",
+    "links": [["포트폴리오", "jiwoo.design", "https://jiwoo.design"]],
+    "tagline": "브랜드 마케팅 신입"
+  },
+  "summary": {
+    "headline": "작은 브랜드의 이야기를 콘텐츠로 풀어내는 마케터",
+    "intro": "인턴과 캡스톤에서 ==SNS 캠페인 기획==을 맡았습니다."
+  },
+  "roles": [
+    {
+      "org": "누리식품",
+      "type": "intern",
+      "title": "마케팅 인턴",
+      "start": "2025.07",
+      "end": "2025.08",
+      "projects": [
+        { "title": "", "summary": "브랜드 인스타그램 게시물 기획과 운영을 맡음" }
+      ]
+    },
+    {
+      "org": "다온출판",
+      "type": "intern",
+      "title": "콘텐츠 인턴",
+      "projects": [
+        { "title": "신간 카드뉴스", "period": "2024.12 ~ 2025.01", "summary": "신간 소개 카드뉴스 열두 편을 만듦" }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "title": "지역 카페 SNS 캠페인 캡스톤",
+      "context": "한빛대학교",
+      "kind": "study",
+      "period": "2025.09 ~ 2025.12",
+      "summary": "네 명이 한 팀으로 지역 카페의 인스타그램 캠페인을 기획함"
+    }
+  ],
+  "education": [
+    {
+      "school": "한빛대학교",
+      "major": "경영학",
+      "degree": "학사",
+      "start": "2020.03",
+      "end": "2026.02",
+      "gpa": "3.8/4.5",
+      "honors": "우등 졸업"
+    }
+  ],
+  "skills": [
+    { "category": "도구", "items": ["Figma", "Canva", "Google Analytics"] }
+  ],
+  "sections": [
+    { "title": "어학", "title_en": "Languages", "kind": "language", "resume": true, "items": ["TOEIC 900 (ETS, 2025.05)"] },
+    { "title": "대외활동", "title_en": "Activities", "kind": "activity", "resume": true, "items": ["마케팅 동아리 회장 (마케팅 동아리 브랜더스, 2023.03 ~ 2024.02)"] }
+  ],
+  "service": { "label": "육군 병장 만기전역", "start": "2020.03", "end": "2021.09" },
+  "about": [["콘텐츠를 만드는 이유", "작은 가게의 이야기를 더 많은 사람에게 전하고 싶습니다."]],
+  "motivation": ["브랜드와 고객을 잇는 일을 하고 싶어 지원합니다."]
+}

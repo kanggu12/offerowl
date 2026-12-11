@@ -105,12 +105,29 @@ function keepMotion(m) {                                                        
 function pickMotion(m) { keepMotion(m); act("/api/v1/settings", { motion: m }); redrawAll(); }   // the motion: the person's, as the theme (it was this browser's alone)
 let lookHeld = null;                                                                // the theme and language the server held at the last state drawn ("" where none)
 function followLook() {                                                             // a choice made in another browser or tab is taken here
-  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}|${s.motion || ""}`;   // as the server holds them now
+  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}|${s.motion || ""}|${s.doc_theme || ""}`;   // as the server holds them now
   if (held === lookHeld) return;                                                    // nothing new there: an answer older than this page's own pick, still on its way, never undoes it
   lookHeld = held;
   if (["auto", "light", "dark"].includes(s.theme) && s.theme !== (document.documentElement.dataset.themeChoice || "auto")) keepTheme(s.theme);   // the panes redraw: their keys hold the look
   if (["auto", "ko", "en"].includes(s.lang) && !LANG_ASKED && s.lang !== langPicked()) setLang(s.lang);   // an address's ?lang= wins for its page (i18n.js)
   if (["auto", "on", "off"].includes(s.motion) && s.motion !== (document.documentElement.dataset.motionChoice || "on")) keepMotion(s.motion);   // the motion, as the theme
+  if (s.doc_theme && (S.themes || []).includes(s.doc_theme) && s.doc_theme !== UI.theme) { UI.theme = s.doc_theme; localStore("offerowl-doctheme", s.doc_theme); }   // the documents' colour picked in another browser
+}
+function editionsBlock() {                                                          // what each edition prints: the market's defaults (state "looks"), the person's choice per edition saved in settings "editions"
+  const lang = UI.edLang || (S.profile_lang === "en" ? "en" : "ko"), look = lookOf(lang);   // the edition shown: picked here, else the profile's own
+  const save = (key, v) => act("/api/v1/settings", { editions: { [lang]: { [key]: v } } }).then(typesetFollows);   // one key of one edition; the typeset PDFs are said to follow when made again
+  const flag = (key, label) => h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": `m-ed-${lang}-${key}`, checked: !!look[key], onchange: (e) => save(key, e.target.checked) }),
+    h("span", { class: "track" }), t(label));                                        // printed or left out
+  const pick = (key, label, list) => [h("h3", { text: t(label) }), h("div", { class: "seg" }, list.map(([v, w]) =>
+    h("button", { type: "button", "data-key": `m-ed-${lang}-${key}-${v}`, "aria-pressed": look[key] === v ? "true" : "false", onclick: () => save(key, v), text: t(w) })))];   // one of a few
+  return [h("h3", {}, icon("file"), t("Editions")),
+    h("div", { class: "seg" }, [["ko", "Korean edition"], ["en", "English edition"]].map(([k, w]) =>
+      h("button", { type: "button", "data-key": "m-ed-" + k, "aria-pressed": lang === k ? "true" : "false", onclick: () => { UI.edLang = k; render(); }, text: t(w) }))),   // which edition the keys below change
+    h("div", { class: "ed-flags" }, flag("photo", "Photo"), flag("about", "About me and motivation"), flag("service", "Military service")),
+    pick("highlight", "Marked words", [["none", "Plain"], ["bold", "Bold"], ["yellow", "Yellow"]]),
+    pick("max_pages", "Pages at most", [[1, "1 page"], [2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"]]),
+    pick("date_style", "Dates", [["2022.03", "2022.03"], ["Mar 2022", "Mar 2022"]]),
+    pick("paper", "Paper size", [["a4", "A4"], ["letter", "Letter"]])];
 }
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files
   const s = S.settings || {}, found = (S.agent && S.agent.found) || [];             // the settings and the CLIs this PC has
@@ -138,6 +155,8 @@ function drawMenu() {                                                           
     s.backend === "openai-compat" ? [h("label", { class: "field" }, h("span", { text: t("Local server address") }), h("input", { "data-key": "m-url", value: s.llm_url || "", placeholder: "http://127.0.0.1:11434",
       onchange: (e) => act("/api/v1/settings", { llm_url: e.target.value }) })), h("label", { class: "field" }, h("span", { text: t("Model name") }), h("input", { "data-key": "m-model", value: s.llm_model || "",
         onchange: (e) => act("/api/v1/settings", { llm_model: e.target.value }) }))] : null,
+    h("hr"),
+    editionsBlock(),                                                                 // what each edition prints
     h("hr"),
     h("button", { class: "item", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with."), null, "warn"); } }, icon("folder"), t("Open the workspace folder")),
     h("a", { class: "item", href: "/api/v1/workspace/backup", download: "", onclick: saveBackup }, icon("download"), t("Back up my files")),  // the browser saves it, in every way Offerowl runs

@@ -8,8 +8,15 @@ const { Document, HeadingLevel, Packer, Paragraph, TextRun } = require("docx"); 
 const G = require("./profile_loader");             // one profile loader for every document
 
 // The headings in the edition's language
-const WORDS = { ko: { overview: "개요", highlights: "대표 프로젝트", competencies: "핵심 역량", work: "경력", education: "학력", service: "병역", skills: "보유 기술", about: "자기소개", motivation: "지원 동기" },
-                en: { overview: "Overview", highlights: "Selected projects", competencies: "Core competencies", work: "Experience", education: "Education", service: "Military service", skills: "Skills", about: "About me", motivation: "Motivation" } };
+const WORDS = { ko: { overview: "개요", highlights: "대표 프로젝트", competencies: "핵심 역량", work: "경력", education: "학력", service: "병역", skills: "보유 역량", about: "자기소개", motivation: "지원 동기",
+                      intern: "인턴 경험", freelance: "프리랜스", volunteer: "봉사활동", projects: "프로젝트", gpa: "학점" },
+                en: { overview: "Overview", highlights: "Selected projects", competencies: "Core competencies", work: "Experience", education: "Education", service: "Military service", skills: "Skills", about: "About me", motivation: "Motivation",
+                      intern: "Internships", freelance: "Freelance", volunteer: "Volunteering", projects: "Projects", gpa: "GPA" } };
+// The work a role is, as its heading names it: employment under the experience heading, the rest under their own, in this order
+const GROUPS = ["work", "intern", "freelance", "volunteer"];
+const groupOf = r => (["intern", "freelance", "volunteer"].includes(r.type) ? r.type : "work");
+// The order of the lists in a resume with no full-time job: what a new graduate's reader looks for first
+const KIND_ORDER = ["activity", "licence", "certificate", "language", "training", "award", "volunteer", "paper", "patent", "other"];
 const plain = s => (Array.isArray(s) ? s.map(plain).filter(Boolean).join(" ") : String(s == null ? "" : s).replace(/==|\*\*/g, "").replace(/\s+/g, " ").trim());   // a text, or its paragraphs, without marks, on one line
 const cell = c => plain(c && typeof c === "object" ? c.t : c);     // a table cell is a text, or an object that holds one
 const joined = (...parts) => parts.map(plain).filter(Boolean).join(" | ");   // what is there, on one line
@@ -64,19 +71,33 @@ function linesOf(prof, cfg = {}) {
     for (const c of [...comps.filter(x => !weak.includes(x.name)), ...comps.filter(x => weak.includes(x.name))])   // the ones the job asks for first
       out.push(["bullet", `${plain(c.name)}: ${plain(c.text)}${(c.evidence || []).length ? ` (${c.evidence.map(plain).join(", ")})` : ""}`]);   // name, text and the projects it rests on
   }
-  out.push(["head", W.work]);                      // the work history, newest first
-  for (const r of prof.roles) {                    // each job
-    out.push(["sub", joined(r.org, r.titleLong || r.title, r.dept, r.place, r.period + (r.tenure ? ` (${r.tenure})` : ""))]);   // what, where and when
-    if (r.desc) out.push(["text", plain(r.desc)]);   // the company in a line
-    for (const p of ordered((r.projects || []).filter(x => x.resume !== false))) {   // the projects the resume prints
-      out.push(["text", joined(p.title, p.period)]);   // its name and dates
-      for (const x of sentences(p.summary)) out.push(["bullet", x]);   // what was done
+  const work = [];                                 // the work history, newest first, each kind under its own heading
+  for (const g of GROUPS) {                        // employment first, then internships, freelance work, volunteering
+    const group = prof.roles.filter(r => groupOf(r) === g);   // the roles of this kind
+    if (group.length) work.push(["head", W[g]]);   // a heading only over roles: with none there is no empty one
+    for (const r of group) {                       // each job
+      work.push(["sub", joined(r.org, r.titleLong || r.title, r.dept, r.place, r.period + (r.tenure ? ` (${r.tenure})` : ""))]);   // what, where and when
+      if (r.desc) work.push(["text", plain(r.desc)]);   // the company in a line
+      for (const p of ordered((r.projects || []).filter(x => x.resume !== false))) {   // the projects the resume prints
+        work.push(["text", joined(p.title, p.period)]);   // its name and dates
+        for (const x of sentences(p.summary)) work.push(["bullet", x]);   // what was done
+      }
     }
   }
-  if ((prof.education || []).length) {             // education
-    out.push(["head", W.education]);               // its heading
-    for (const e of prof.education) out.push(["bullet", joined(e.school, e.sub, e.major, e.majorSub, e.degree, e.period, e.note)]);   // a line per school
+  const projects = ordered((prof.projects || []).filter(x => x.resume !== false));   // work outside employment
+  if (projects.length) work.push(["head", W.projects]);   // its heading
+  for (const p of projects) {                      // each project
+    work.push(["sub", joined(p.title, p.context, p.period)]);   // its name, where and when
+    for (const x of sentences(p.summary)) work.push(["bullet", x]);   // what was done
   }
+  const school = [];                               // education
+  if ((prof.education || []).length) {
+    school.push(["head", W.education]);            // its heading
+    for (const e of prof.education) school.push(["bullet", joined(e.school, e.sub, e.major, e.majorSub, e.degree, e.period, e.note,
+      e.gpa ? `${W.gpa} ${e.gpa}` : "", e.honors)]);   // a line per school, its grade and honours when filled
+  }
+  if (prof.fullTime) out.push(...work, ...school);   // the work first
+  else out.push(...school, ...work);               // no full-time job: the education opens
   if (prof.service && prof.service.label) {        // military service, where it counts
     out.push(["head", W.service]);                 // its heading
     const s = prof.service;                        // its label and dates
@@ -88,7 +109,9 @@ function linesOf(prof, cfg = {}) {
     const rows = [...focus.map(f => prof.skills.find(s => s.category === f)).filter(Boolean), ...prof.skills.filter(s => !focus.includes(s.category))];   // then the rest
     for (const s of rows) out.push(["bullet", `${plain(s.category)}: ${(s.items || []).map(plain).join(", ")}`]);   // a category and its names
   }
-  for (const s of prof.sections || []) {           // the other sections
+  const lists = prof.fullTime ? prof.sections || [] : (prof.sections || []).map((s, i) => [s, i])   // the profile's order, or a new graduate's
+    .sort((a, b) => KIND_ORDER.indexOf(a[0].kind) - KIND_ORDER.indexOf(b[0].kind) || a[1] - b[1]).map(x => x[0]);
+  for (const s of lists) {                         // the other sections
     if (!s.resume) continue;                       // the profile marks those that stay out of resumes
     out.push(["head", plain(s.title)]);            // its own heading
     for (const g of s.groups || []) {              // groups under it
@@ -105,7 +128,7 @@ function linesOf(prof, cfg = {}) {
     }
   }
   const motive = cfg.motivation || prof.motivation;   // the job's own first: it differs per application
-  if (motive && cfg.about !== false) {             // motivation, part of the about-me: an edition without the about-me has neither
+  if (motive && cfg.about !== false && cfg.motivationPart !== false) {   // motivation, part of the about-me: an edition without the about-me has neither
     out.push(["head", W.motivation]);              // its heading
     for (const b of [].concat(motive)) out.push(["text", plain(b)]);   // each paragraph
   }

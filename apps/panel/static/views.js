@@ -54,7 +54,7 @@ function closeDetails() {                                                       
 // your details, read as they will print, so nothing waits to be typed; the fields open only on Edit. What is kept with marks
 // (==highlight==) is shown drawn, never as typed marks, and the editor shows how it reads
 function detailsSheet(d) {
-  const any = ["name", "email", "name_en", "phone", "headline", "intro"].some((k) => String(d[k] || "").trim());   // anything to read yet
+  const any = ["name", "email", "name_en", "phone", "location", "links", "headline", "intro"].some((k) => String(d[k] || "").trim());   // anything to read yet
   const editing = UI.editDetails || !any;                                           // nothing yet: the fields at once
   const head = h("div", { class: "card-h" }, h("h3", { text: t("Your details") }), sentLine(false), h("span", { class: "grow" }),
     any ? h("button", { class: "btn sm", type: "button", "data-key": "details-edit", "aria-pressed": editing ? "true" : "false", onclick: () => { UI.editDetails = !editing; render(); } },
@@ -64,7 +64,7 @@ function detailsSheet(d) {
   const src = (d._src && typeof d._src === "object") ? d._src : {};                // field -> its source
   const keyOf = (w) => w.typed ? "\u0000typed" : String(w.file || "");             // a file, or the person's own typing
   const files = [];                                                                 // the sources, in the order the fields show them
-  for (const k of ["name", "name_en", "email", "phone", "headline", "intro"]) {     // the order they are read in
+  for (const k of ["name", "name_en", "email", "phone", "location", "links", "headline", "intro"]) {   // the order they are read in
     const w = src[k];
     if (w && String(d[k] || "").trim() && !files.some((f) => f.key === keyOf(w))) files.push({ key: keyOf(w), file: w.file, typed: !!w.typed });
   }
@@ -77,9 +77,11 @@ function detailsSheet(d) {
   };
   if (!editing) {
     const name = h("div", { class: "dr-name" }, h("b", {}, d.name || "", cite("name")), d.name_en ? h("span", {}, d.name_en, cite("name_en")) : null);   // the name, and its English beside it
-    const contact = h("div", { class: "dr-contact" }, d.email ? h("span", {}, icon("mail", 15), d.email, cite("email")) : null, d.phone ? h("span", {}, icon("phone", 15), d.phone, cite("phone")) : null);
-    const headline = d.headline ? h("p", { class: "dr-headline" }, marks(d.headline, "hl"), cite("headline")) : null;   // the headline, its highlights drawn
-    const intro = d.intro ? h("p", { class: "dr-intro" }, marks(d.intro, "hl"), cite("intro")) : null;   // the introduction, its highlights drawn
+    const contact = h("div", { class: "dr-contact" }, d.email ? h("span", {}, icon("mail", 15), d.email, cite("email")) : null, d.phone ? h("span", {}, icon("phone", 15), d.phone, cite("phone")) : null,
+      d.location ? h("span", {}, icon("map", 15), d.location, cite("location")) : null,   // where the person lives or works
+      ...String(d.links || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 4).map((x, i) => h("span", {}, icon("link", 15), x, i ? null : cite("links"))));   // each link as typed, the header's four at most
+    const headline = d.headline ? h("p", { class: "dr-headline" }, marks(d.headline, markCls()), cite("headline")) : null;   // the headline, its highlights drawn
+    const intro = d.intro ? h("p", { class: "dr-intro" }, marks(d.intro, markCls()), cite("intro")) : null;   // the introduction, its highlights drawn
     return h("section", { class: "paper viewsheet", "aria-label": t("Your details") }, head,
       h("div", { class: "details-wrap" }, photoCell(),                              // the photo beside them, as the resume's header puts it
         h("div", { class: "details-read" }, name, contact, headline, intro,
@@ -92,25 +94,32 @@ function detailsSheet(d) {
     const bad = key === "email" ? h("span", { class: "field-bad", id: "d-email-bad", hidden: !badMail(value) || null, text: t("Not an email address") }) : null;   // the email's state in words, under it
     const mark = (box, on) => { if (on) box.setAttribute("aria-invalid", "true"); else box.removeAttribute("aria-invalid"); bad.hidden = !on; };   // the rim and the words together
     return h("label", { class: "field" }, h("span", { text: t(label) }),
-      h("input", { "data-key": "d-" + key, type: opt.type || "text", value: value || "", autocomplete: opt.auto || "off", "aria-invalid": bad && badMail(value) ? "true" : null, "aria-describedby": bad ? "d-email-bad" : null,
+      h("input", { "data-key": "d-" + key, type: opt.type || "text", inputmode: opt.mode || null, value: value || "", autocomplete: opt.auto || "off", "aria-invalid": bad && badMail(value) ? "true" : null, "aria-describedby": bad ? "d-email-bad" : null,
         oninput: (e) => { const v = e.target.value;                                 // saved as typed, the email only once it reads as an address or is emptied
           if (bad && badMail(v)) { UI.typed["d-email"] = v; delete pendingDetails.email; return; }   // kept here through a redraw, and an address typed a moment before is not sent in its place
           if (bad) { delete UI.typed["d-email"]; mark(e.target, false); }           // an address again: the mark goes
           saveDetails({ [key]: v }); },
         onchange: (e) => { if (bad) mark(e.target, badMail(e.target.value)); } }), bad);   // the mark comes when the person leaves the field with words that are none
   };
+  const lines = (key, label) => h("label", { class: "field wide" }, h("span", { text: t(label) }),   // a few lines of plain words, saved as typed
+    h("textarea", { "data-key": "d-" + key, rows: 3, class: "short", oninput: (e) => saveDetails({ [key]: e.target.value }) }, d[key] || ""));
+  const choose = (key, label, list) => h("label", { class: "field" }, h("span", { text: t(label) }),   // one of a few, or none said
+    h("select", { "data-key": "d-" + key, onchange: (e) => saveDetails({ [key]: e.target.value }) },
+      [["", "Not said"], ...list].map(([v, w]) => h("option", { value: v, selected: (d[key] || "") === v || null, text: t(w) }))));
+  const langs = (S.settings && S.settings.langs) || ["ko", "en"];                  // the editions made (settings langs, both when none was picked)
+  const nameEn = !!String(d.name_en || "").trim() || (langs.includes("en") && S.profile_lang !== "en");   // asked only where an English edition prints it beside a name in another script
   const rich = (key, label, rows) => {                                              // a field that carries highlights: the words, a key, and how they read
     const none = !String(d[key] || "").trim();                                      // nothing to read yet: no preview (an empty one was a lone thin rule under its label)
-    const view = h("p", { class: "md-preview", "aria-live": "polite", hidden: none }, marks(d[key] || "", "hl"));   // drawn as the documents draw it
+    const view = h("p", { class: "md-preview", "aria-live": "polite", hidden: none }, marks(d[key] || "", markCls()));   // drawn as the documents draw it
     const said = h("span", { class: "md-label", text: t("How it reads"), hidden: none });   // its label, with it
     const box = h("textarea", { "data-key": "d-" + key, rows, class: "short", "aria-label": t(label),
-      oninput: (e) => { saveDetails({ [key]: e.target.value }); view.replaceChildren(...marks(e.target.value, "hl")); view.hidden = said.hidden = !e.target.value.trim(); } }, d[key] || "");
-    const mark = h("button", { class: "btn sm quiet", type: "button", title: t("Highlight the chosen words"), onclick: () => {   // marks the chosen words, so no mark is typed
+      oninput: (e) => { saveDetails({ [key]: e.target.value }); view.replaceChildren(...marks(e.target.value, markCls())); view.hidden = said.hidden = !e.target.value.trim(); } }, d[key] || "");
+    const mark = h("button", { class: "btn sm quiet", type: "button", title: t("Emphasize the chosen words"), onclick: () => {   // marks the chosen words, so no mark is typed
       const a = box.selectionStart, b = box.selectionEnd;                           // the chosen words
-      if (a === b) { toast(t("Choose the words to highlight first.")); return; }    // nothing chosen
+      if (a === b) { toast(t("Choose the words to emphasize first.")); return; }    // nothing chosen
       box.value = box.value.slice(0, a) + "==" + box.value.slice(a, b) + "==" + box.value.slice(b);   // wrapped as the documents keep it
       box.dispatchEvent(new Event("input")); box.focus();                           // saved and drawn
-    } }, t("Highlight"));
+    } }, t("Emphasize"));
     return h("div", { class: "field wide" }, h("span", { class: "rich-head" }, h("span", { text: t(label) }), mark), box, said, view);
   };
   const closeOnEsc = (e) => { if (e.key !== "Escape" || !any) return;              // Esc is Done, as in a fact's edit form (with nothing to read yet the fields are the card)
@@ -118,8 +127,15 @@ function detailsSheet(d) {
   return h("section", { class: "paper viewsheet", "aria-label": t("Your details"), onkeydown: closeOnEsc }, head,
     h("div", { class: "details-wrap" }, photoCell(),
       h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
-        field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
-        rich("headline", "Headline: one line on what you build and run", 2), rich("intro", "Introduction", 4))));
+        nameEn ? field("name_en", "Name in English") : null, field("phone", "Phone", { type: "tel", auto: "tel" }),
+        field("location", "Location", { auto: "address-level2" }), lines("links", "Links, one a line"),
+        rich("headline", "Headline: one line on what you build and run", 2), rich("intro", "Introduction", 4),
+        h("h3", { class: "details-sub", text: t("What you want from an offer") }),   // the interview's logistics questions and the offer check read these
+        field("pref_salary_min", "Salary from", { mode: "decimal" }), field("pref_salary_max", "Salary up to", { mode: "decimal" }),
+        field("pref_currency", "Currency"), choose("pref_basis", "Salary per", [["year", "Year"], ["month", "Month"], ["hour", "Hour"]]),
+        field("pref_start", "Can start"), field("pref_notice", "Notice period"),
+        field("pref_work_authorization", "Work authorization"), field("pref_locations", "Places to work"),
+        choose("pref_remote", "Way of working", [["onsite", "On site"], ["hybrid", "Hybrid"], ["remote", "Remote"]]))));
 }
 const KIND_COLOR = { role: "var(--band-ink, var(--ink))", project: "var(--blue-bar)", education: "var(--green-bar)", skill: "var(--violet-bar)", layer: "var(--rose-bar)", competency: "var(--teal-bar)",   // a kind's colour, as its chip: the big kinds each their own
   paper: "var(--amber-bar)", patent: "var(--amber-bar)", award: "var(--amber-bar)", certificate: "var(--amber-bar)", card: "var(--orange-bar)", highlight: "var(--orange-bar)", about: "var(--orange-bar)",
@@ -421,7 +437,7 @@ async function makeForJob(jid) {                                                
   if (UI.makingFor) return;                                                         // a second press while the first is on its way queues nothing
   UI.makingFor = jid;                                                               // asked once
   try {
-    const r = await act("/api/v1/autopilot", { job: jid, theme: UI.theme, max_pages: UI.maxPages });   // its documents from the facts kept
+    const r = await act("/api/v1/autopilot", { job: jid, theme: UI.theme, max_pages: pagesAsked() });   // its documents from the facts kept
     if (!r) return;                                                                 // refused: act said why
     toast(r.queued ? t("It starts when the run in progress ends.") : r.started ? t("Started. About {m} min, nothing to click until it ends.", { m: r.estimate.minutes }) : t("It did not start. Try again."), null, r.queued || r.started ? "info" : "bad");   // as Make says it
     if (r.queued || r.started) go("make");                                          // where the run shows
@@ -686,7 +702,7 @@ async function makeMap(jid, go) {                                               
   render();
 }
 function tailorJob(jid) {                                                           // one action for all three documents
-  return act("/api/v1/jobs/tailor", { job: jid, lang: docLang(), theme: UI.theme, maxPages: UI.maxPages, cover: UI.cover, typeset: UI.typeset && !S.engine });
+  return act("/api/v1/jobs/tailor", { job: jid, lang: docLang(), theme: UI.theme, maxPages: pagesAsked(), cover: UI.cover, typeset: UI.typeset && !S.engine });
 }
 
 // ---------------------------------------------------------------- the interview studio's entry

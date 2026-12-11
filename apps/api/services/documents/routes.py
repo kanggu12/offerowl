@@ -25,14 +25,16 @@ def unlocked(a, jid: str | None) -> str | None:
     return jid  # free to change
 
 
-def theme_of(v) -> str:
-    """A colour pack from a request: one of src/themes.json's (task_build.THEMES), navy when unknown."""
-    return v if v in THEMES else "navy"  # only the packs there are
+def theme_of(v, a=None) -> str:
+    """A colour pack from a request: one of src/themes.json's (task_build.THEMES); none named, the one the person picked
+    (settings "doc_theme"), else mono."""
+    return v if v in THEMES else a.tasks.doc_theme() if a is not None else "mono"  # only the packs there are
 
 
-def pages_of(v) -> int:
-    """A page limit from a request: 1 to 7, three when unreadable. A long career's English description runs to seven."""
-    return max(1, min(int(v), 7)) if str(v or "").isdigit() else 3  # digits only
+def pages_of(v) -> int | None:
+    """A page limit from a request: 1 to 7, or None when none was asked for (the edition's own: src/market.py). A long
+    career's English description runs to seven."""
+    return max(1, min(int(v), 7)) if str(v or "").isdigit() else None  # digits only
 
 
 # ------------------------------------------------------------------ reads
@@ -43,7 +45,7 @@ def get_resume(a, q, m):
     job = q.get("job") or None  # the job in view, if any
     if job:  # a job's order applies
         a.need_job({"job": job})  # it exists
-    return 200, documents.resume(a.tasks, lang_of(q.get("lang")), theme_of(q.get("theme")), job), JSON  # blocks and sentences
+    return 200, documents.resume(a.tasks, lang_of(q.get("lang")), theme_of(q.get("theme"), a), job), JSON  # blocks and sentences
 
 
 def get_cover(a, q, m):
@@ -62,7 +64,7 @@ def get_figure(a, q, m):
     """GET /api/v1/jobs/<job>/figures/<lang>/<name>.png: one of the resume's pictures (its timeline, its hierarchy figure, a
     logo tile), drawn from the edition's profile, as the PDF has it."""
     jid = a.need_job({"job": urllib.parse.unquote(m.group(1))})  # it exists
-    f = a.tasks.resume_figures(jid, m.group(2), theme_of(q.get("theme")))["files"].get(m.group(3))  # kept until the profile changes
+    f = a.tasks.resume_figures(jid, m.group(2), theme_of(q.get("theme"), a))["files"].get(m.group(3))  # kept until the profile changes
     if not f:  # this resume has no such picture
         raise NotFound(m.group(0))  # 404
     return 200, f, "image/png"  # the picture
@@ -70,7 +72,7 @@ def get_figure(a, q, m):
 
 def get_deck(a, q, m):
     """GET /api/v1/jobs/<job>/deck/<lang>: the live deck of the job in view, or of the general edition."""
-    return 200, a.tasks.deck_live(a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2), theme_of(q.get("theme"))), JSON  # a page, or why there is none yet
+    return 200, a.tasks.deck_live(a.need_job({"job": urllib.parse.unquote(m.group(1))}), m.group(2), theme_of(q.get("theme"), a)), JSON  # a page, or why there is none yet
 
 
 def get_depth(a, q, m):
@@ -130,7 +132,7 @@ def post_tailor(a, req, path):
     jid = a.need_job(req)  # which job
     if (a.ws.job(jid) or {}).get("locked"):  # submitted copies are frozen
         raise ValueError("locked")  # a submitted application is not made again
-    return {"started": a.tasks.tailor(jid, lang_of(req.get("lang")), theme_of(req.get("theme")), pages_of(req.get("maxPages")),  # the task
+    return {"started": a.tasks.tailor(jid, lang_of(req.get("lang")), theme_of(req.get("theme"), a), pages_of(req.get("maxPages")),  # the task
                                       req.get("cover") is not False, req.get("typeset") is True), "task": f"tailor:{jid}"}  # its key
 
 
@@ -139,7 +141,7 @@ def post_build(a, req, path):
     jid = a.need_job(req)  # which job
     if (a.ws.job(jid) or {}).get("locked"):  # its submitted copies are frozen
         raise ValueError("locked")  # a submitted application is not made again
-    return {"started": a.tasks.build(jid, lang_of(req.get("lang")), theme_of(req.get("theme")), pages_of(req.get("maxPages")),  # 1 to 7 pages
+    return {"started": a.tasks.build(jid, lang_of(req.get("lang")), theme_of(req.get("theme"), a), pages_of(req.get("maxPages")),  # 1 to 7 pages, or the edition's own
                                      req.get("cover") is not False,  # the letter too unless asked not to; the agent is not asked
                                      req["blind"] if isinstance(req.get("blind"), bool) else None)}  # a blind edition or an ordinary one; unsaid, as it was
 
@@ -153,7 +155,7 @@ def post_export_or_lock(a, req, path):
         return {"exported": t.export(jid, lang)}  # the names written
     if path.endswith("/lock") and sent:  # locked already: a second lock (a double click, another tab) made another frozen copy each time
         raise ValueError("locked")
-    model = documents.resume(t, lang, "navy", jid)  # its sentences
+    model = documents.resume(t, lang, "mono", jid)  # its sentences
     letter = documents.cover(t, jid, lang)  # the cover letter's, when one was drafted
     bad = (model.get("counts") or {}).get("unsupported", 0) + (letter.get("counts") or {}).get("unsupported", 0)  # sentences without evidence in either
     if bad:  # a sentence without evidence is never exported

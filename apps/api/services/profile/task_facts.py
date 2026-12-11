@@ -229,9 +229,13 @@ class FactTasks:
         except OSError:  # a folder that cannot be written: the photo as it is
             return photo
 
-    def photo_for_build(self):
-        """The resume's photo (the workspace's profile/photo.jpg or .png) when the setting puts it on the resume, else None."""
-        if self.card.settings_fn().get("photo", True) is False:  # taken off the resume
+    def photo_for_build(self, look: dict | None = None):
+        """The resume's photo (the workspace's profile/photo.jpg or .png) when it goes on the resume, else None: as the
+        edition's look says (src/market.py edition_defaults, which reads the photo setting and the edition's own switch),
+        or, with no edition named, as the photo setting says."""
+        if look is not None and not look.get("photo"):  # this edition prints none (an English one, unless the person turned it on)
+            return None
+        if look is None and self.card.settings_fn().get("photo", True) is False:  # taken off the resume
             return None
         return next((f for f in self.photo_paths() if f.is_file()), None)
 

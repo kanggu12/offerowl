@@ -10,9 +10,14 @@
 //   the about-me out),
 //   titleView ("full" reads a role's long title), competencyFigure (false leaves the hierarchy figure out),
 //   footerLabel (the older footer: the name and this word for the document kind, as an edition the person made had it),
-//   plain (true: section titles with a rule only, no accent bars, English names, rails or outer card borders)
+//   plain (true: section titles with a rule only, no accent bars, English names, rails or outer card borders),
+//   highlight ("yellow", "bold" or "none": how a ==marked== phrase prints), headsEn (false: no faint English name beside a Korean
+//   section title), dateStyle ("2022.03" or "Mar 2022"), paper ("a4" or "letter"), service (false leaves the military service
+//   out), motivationPart (false leaves the motivation out while the about-me stays)
 // The detailed form's order: header, headline and intro, overview, career summary, education,
-// core competencies, skills, professional experience, other sections, about me, motivation. FORMS below lists the others.
+// core competencies, skills, professional experience, projects, other sections, about me, motivation. FORMS below lists the
+// others. A record with no full-time job opens with the education, then the internships and other work, projects, activities,
+// licences and languages, with no career summary and no total.
 const fs = require("fs");               // file checks
 const path = require("path");           // paths
 const L = require("./layout");          // the layout engine
@@ -20,15 +25,26 @@ const G = require("./profile_loader"); // one profile loader for the resume, dec
 
 // Section names per language. The faint right-hand label is English in both editions
 const LABEL = {
-  ko: { resume: "이 력 서", name: "성명", service: "병역사항", kind: "구분", career: "경력요약", skills: "보유기술", detail: "상세경력사항", edu: "학력사항", cat: "분류", tech: "기술",
+  ko: { resume: "이 력 서", name: "성명", service: "병역사항", kind: "구분", career: "경력요약", skills: "보유 역량", detail: "상세경력사항", edu: "학력사항", cat: "분류", tech: "기술",
         org: "회사(소재)", period: "기간", dept: "부서 / 직급", role: "직무(포지션)", tenure: "재직", school: "학교", major: "전공",
         degree: "학위와 비고", overview: "개요", highlights: "대표 프로젝트", comp: "핵심역량", about: "자기소개",
-        motivation: "지원 동기", total: "총경력", phone: "연락처", email: "이메일", location: "거주지", info: "인적사항" },
-  en: { resume: "Resume", name: "Name", service: "Military Service", kind: "Type", career: "Career Summary", skills: "Technical Skills", detail: "Professional Experience", edu: "Education", cat: "Category", tech: "Skills",
+        motivation: "지원 동기", total: "총경력", phone: "연락처", email: "이메일", location: "거주지", info: "인적사항",
+        intern: "인턴 경험", freelance: "프리랜스", volunteer: "봉사활동", projects: "프로젝트", gpa: "학점" },
+  en: { resume: "Resume", name: "Name", service: "Military Service", kind: "Type", career: "Career Summary", skills: "Skills", detail: "Professional Experience", edu: "Education", cat: "Category", tech: "Skills",
         org: "Company (Location)", period: "Period", dept: "Department / Title", role: "Role", tenure: "Tenure", school: "School", major: "Major",
         degree: "Degree", overview: "Overview", highlights: "Selected Projects", comp: "Core Competencies", about: "About Me",
-        motivation: "Motivation", total: "total", phone: "Phone", email: "Email", location: "Location", info: "Personal" },
+        motivation: "Motivation", total: "total", phone: "Phone", email: "Email", location: "Location", info: "Personal",
+        intern: "Internships", freelance: "Freelance", volunteer: "Volunteering", projects: "Projects", gpa: "GPA" },
 };
+// The work a role is, as its section names it: employment (full-time, part-time, contract) under the experience heading, the rest
+// under their own. In print order, with the faint English name each has
+const ROLE_GROUPS = [["work", "detail", "PROFESSIONAL EXPERIENCE"], ["intern", "intern", "INTERNSHIPS"], ["freelance", "freelance", "FREELANCE"],
+  ["volunteer", "volunteer", "VOLUNTEERING"]];
+const groupOf = r => (["intern", "freelance", "volunteer"].includes(r.type) ? r.type : "work");   // a role's group
+// The order of the lists after the work in a resume with no full-time job: what a new graduate's reader looks for first
+const KIND_ORDER = ["activity", "licence", "certificate", "language", "training", "award", "volunteer", "paper", "patent", "other"];
+// A school's line beyond its degree: the grade and the honours, printed only when filled
+const eduMore = (e, T) => [e.gpa ? `${T.gpa} ${e.gpa}` : "", e.honors || ""].filter(Boolean).join(", ");
 
 // Column widths for a table from its content: wider columns for longer text, every column at least a minimum,
 // the sum equal to the body width (layout.js stops on any other sum)
@@ -58,9 +74,11 @@ function build(profilePath, cfg = {}) {
   const P = prof.person, S = prof.summary || {};
   const W = L.CONTENT_W, ch = [];                                        // body width, the document's paragraphs
   L.setFont("Pretendard");                                               // the resume's body font
-  L.setTheme(cfg.theme || "navy");                                       // theme (OFFEROWL_THEME, OFFEROWL_THEME_FILE win)
+  L.setTheme(cfg.theme || "mono");                                       // theme (OFFEROWL_THEME, OFFEROWL_THEME_FILE win); black and grey unless one was picked
   L.setLangKo(lang === "ko");
   L.setPlain(!!cfg.plain);                                               // the plain look, when the edition was made in it
+  L.setHighlight(cfg.highlight);                                         // how a marked phrase prints; yellow when the job says nothing
+  L.setPaper(cfg.paper);                                                 // the sheet; A4 when the job says nothing
   // Names: the English edition puts the English name first, the Korean edition the Korean name
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en_ko || P.name_en || ""];   // name_en_ko: how the Korean edition writes the English name ("Hong, Gildong")
   // Footer: name and page number only (a document-kind word is not repeated on every page).
@@ -73,8 +91,13 @@ function build(profilePath, cfg = {}) {
   const figDir = path.join(__dirname, "..", "output", "_figures");   // overview_figures.py writes here before the build
   const fig = kind => path.join(figDir, `${out}_${kind}${lang === "en" ? "_en" : ""}.png`);
   const tile = id => { const f = path.join(figDir, `${out}_logo_${id}.png`); return id && fs.existsSync(f) ? f : null; };   // logo tiles are language-free
-  // Section heading. The faint English label on the right is for the Korean edition only; an English title needs no echo
-  const sec = (title, note, en) => L.fsec(title, note, lang === "ko" ? en : null);
+  // Section heading. The faint English label on the right is for the Korean edition only, and only when the edition keeps it
+  // (headsEn); an English title needs no echo
+  const sec = (title, note, en) => L.fsec(title, note, lang === "ko" && cfg.headsEn !== false ? en : null);
+  // The lists after the work: as the profile orders them, and in a resume with no full-time job by what a new graduate's reader
+  // looks for first (activities, licences, languages, training, awards)
+  const sections = prof.fullTime ? prof.sections : prof.sections.map((s, i) => [s, i])
+    .sort((a, b) => KIND_ORDER.indexOf(a[0].kind) - KIND_ORDER.indexOf(b[0].kind) || a[1] - b[1]).map(x => x[0]);
 
   // Header: name, English name, tagline, contact rows (personal info and location first)
   const contacts = [];
@@ -135,7 +158,9 @@ function build(profilePath, cfg = {}) {
   const anyRoleLogo = roles.some(r => tile(r.logoId));                   // logo columns need a wider name column
 
   parts.career = () => {
-  // Career summary: period, company with place (and note), department / title, role, tenure. Total tenure next to the title
+  // Career summary: period, company with place (and note), department / title, role, tenure. Total tenure next to the title.
+  // Only a record with a full-time job has one; volunteering stays in its own list
+  const roles = prof.fullTime ? prof.roles.filter(r => r.type !== "volunteer") : [];   // the rows
   if (roles.length) {
     const showTenure = roles.some(r => r.tenure);
     ch.push(sec(T.career, prof.total && showTenure ? `  (${T.total} ${prof.total})` : null, "CAREER SUMMARY"));
@@ -174,7 +199,7 @@ function build(profilePath, cfg = {}) {
       e.period,
       logoCell([e.school, e.sub].filter(Boolean).join("\n"), e.logoId),
       [e.major, e.majorSub].filter(Boolean).join("\n"),
-      [e.degree, e.note].filter(Boolean).join("\n"),
+      [e.degree, e.note, eduMore(e, T)].filter(Boolean).join("\n"),     // the grade and honours under the degree, when filled
     ]), { split: true, head: [T.period, T.school, T.major, T.degree], align: ["c", "l", "l", "l"] }));
   }
   };
@@ -202,7 +227,7 @@ function build(profilePath, cfg = {}) {
   parts.skills = () => {
   // Skills table (JD layers: skillsFocus orders categories, skillsStrong bolds names, skillsHighlight marks a few of those)
   if (prof.skills.length) {
-    ch.push(sec(T.skills, null, "TECHNICAL SKILLS"));
+    ch.push(sec(T.skills, null, "SKILLS"));
     const rows = prof.skills.map(s => [s.category, (s.items || []).join(", ")]);
     ch.push(L.ftable([2000, W - 2000], L.focusRows(rows, cfg.skillsFocus, cfg.skillsStrong, cfg.skillsHighlight, cfg.skillsEdit),
       { key: true, split: true, head: [T.cat, T.tech] }));
@@ -212,10 +237,12 @@ function build(profilePath, cfg = {}) {
   parts.experience = () => {
   // Professional experience: company band (logo, name, badge, place, period and tenure), department line, grey description,
   // project bullets 'Title (period): summary' where ==phrase== is the yellow highlight
-  if (roles.length) ch.push(sec(T.detail, null, "PROFESSIONAL EXPERIENCE"));
   // layout.js draws a badge next to a logo with src/badge.py; without that file the badge stays off rather than crashing
   const badgeOk = fs.existsSync(path.join(__dirname, "badge.py"));
-  for (const r of roles) {
+  for (const [g, word, en] of ROLE_GROUPS) {                             // employment first, then internships, freelance work, volunteering
+  const group = roles.filter(r => groupOf(r) === g);                     // the roles of this kind, newest first
+  if (group.length) ch.push(sec(T[word], null, en));                     // a heading only over roles
+  for (const r of group) {
     const logo = tile(r.logoId);
     // the job title the line under the band prints (after the department and its " / "): what the title checks read. The long
     // title (titleLong) is printed by the one-column form only, so it is never the one held to them here
@@ -232,6 +259,20 @@ function build(profilePath, cfg = {}) {
       ch.push(x.summary ? L.fbul(head, x.summary, { after: 90 }) : L.fbul("", head, { after: 50 }));
     }
   }
+  }
+  };
+
+  // Projects done outside employment (in a course, a club, a bootcamp, on one's own or freelance): 'Title (where, period): summary',
+  // in the job's order. They never enter the career table or its total
+  parts.projects = () => {
+    const ps = ordered((prof.projects || []).filter(x => x.resume !== false));   // the ones the resume prints
+    if (!ps.length) return;                                              // none
+    ch.push(sec(T.projects, null, "PROJECTS"));
+    for (const x of ps) {
+      const where = [x.context, x.period].filter(Boolean).join(", ");   // where it was done and when
+      const head = x.title + (where ? ` (${where})` : "");
+      ch.push(x.summary ? L.fbul(head, x.summary, { after: 90 }) : L.fbul("", head, { after: 50 }));   // as a role's projects print
+    }
   };
 
   parts.others = () => {
@@ -259,7 +300,7 @@ function build(profilePath, cfg = {}) {
     ...(s.blocks || []).flatMap(block),
     ...(s.note ? [L.p(s.note, { size: 16, color: L.GREY, before: 50, after: 40 })] : []),   // a grey note under a table or list
   ];
-  for (const s of prof.sections) {
+  for (const s of sections) {                                            // in the record's order
     if (!s.resume) continue;                                             // the profile marks sections that stay out of resumes
     const body = s.groups ? s.groups.flatMap(g => [L.tcap(g.title), ...bodyOf(g)]) : bodyOf(s);
     if (!body.length) continue;                                          // an empty section gets no heading
@@ -291,7 +332,7 @@ function build(profilePath, cfg = {}) {
   const motive = cfg.motivation || prof.motivation;
   if (motive) {
     const own = !cfg.motivation && prof.motivationTitle;                             // the person's own name for it, in a general edition
-    if (cfg.about === false) { L.omit(own ? prof.motivationTitle : T.motivation); return; }   // left out with the about-me, and the checks are told
+    if (cfg.about === false || cfg.motivationPart === false) { L.omit(own ? prof.motivationTitle : T.motivation); return; }   // left out with the about-me or on its own, and the checks are told
     ch.push(sec(own ? prof.motivationTitle : T.motivation, null, own ? String(prof.motivationTitleEn || prof.motivationTitle).toUpperCase() : "MOTIVATION"));   // a job's motivation keeps the usual title
     [].concat(motive).forEach(b => ch.push(L.prose(b)));
   }
@@ -305,8 +346,10 @@ function build(profilePath, cfg = {}) {
     ch.push(L.p(contacts.map(c => c[1]).filter(Boolean).join("   |   "), { size: 17, color: L.GREY, after: 40 }));   // one line a reader's eye and a program both find
   };
   parts.plainWork = () => {
-    if (roles.length) ch.push(sec(T.detail, null, "PROFESSIONAL EXPERIENCE"));   // the same heading as the detailed form
-    for (const r of roles) {                         // newest first
+    for (const [g, word, en] of ROLE_GROUPS) {       // employment first, then internships, freelance work, volunteering
+    const group = roles.filter(r => groupOf(r) === g);   // the roles of this kind
+    if (group.length) ch.push(sec(T[word], null, en));   // the same headings as the detailed form, only over roles
+    for (const r of group) {                         // newest first
       const role = lang === "en" ? r.titleLong || r.title : r.title || r.titleLong;   // the edition's own word for the role
       ch.push(L.frow(r.org, [role, r.place].filter(Boolean).join(", "), r.period));   // company, role and place, dates on the right
       if (r.desc) ch.push(L.p(r.desc, { size: 16, color: L.GREY, after: 40, keepNext: true }));   // the company in a line
@@ -315,10 +358,11 @@ function build(profilePath, cfg = {}) {
         ch.push(x.summary ? L.fbul(head, x.summary, { after: 70 }) : L.fbul("", head, { after: 40 }));   // as in the detailed form
       }
     }
+    }
   };
   parts.plainSkills = () => {
     if (!prof.skills.length) return;                 // none to list
-    ch.push(sec(T.skills, null, "TECHNICAL SKILLS"));   // its heading
+    ch.push(sec(T.skills, null, "SKILLS"));          // its heading
     const focus = cfg.skillsFocus || [];             // the categories the job asks for come first, in its order
     const rows = [...focus.map(f => prof.skills.find(x => x.category === f)).filter(Boolean), ...prof.skills.filter(x => !focus.includes(x.category))];   // then the rest
     for (const x of rows) ch.push(L.fbul(x.category, (x.items || []).join(", "), { after: 30 }));   // a line per category
@@ -326,7 +370,7 @@ function build(profilePath, cfg = {}) {
   parts.plainEducation = () => {
     if (!prof.education.length) return;              // none to list
     ch.push(sec(T.edu, null, "EDUCATION"));          // its heading
-    for (const e of prof.education) ch.push(L.frow(e.school, [e.major, e.degree, e.note].filter(Boolean).join(", "), e.period));   // a line per school
+    for (const e of prof.education) ch.push(L.frow(e.school, [e.major, e.degree, e.note, eduMore(e, T)].filter(Boolean).join(", "), e.period));   // a line per school, its grade and honours when filled
   };
   // The other lists of the profile, with no table: a row becomes a dated line, as a program reads it in order
   parts.plainOthers = () => {
@@ -342,7 +386,7 @@ function build(profilePath, cfg = {}) {
         else if (b.table) for (const r of b.table.rows) ch.push(row(r));   // a table's rows
       }
     };
-    for (const s of prof.sections) {                 // each section the resume takes
+    for (const s of sections) {                      // each section the resume takes, in the record's order
       if (!s.resume) continue;                       // the profile marks those that stay out
       ch.push(sec(s.title, null, s.title_en));       // its heading
       if (s.groups) for (const g of s.groups) { ch.push(L.tcap(g.title)); body(g); }   // its groups
@@ -353,7 +397,7 @@ function build(profilePath, cfg = {}) {
   parts.tableHead = () => {
     ch.push(L.p(T.resume, { size: 36, bold: true, color: L.INK, align: "center", before: 0, after: 120 }));   // the document's name
     const rows = [[T.name, [N1, N2].filter(Boolean).join("  ")], ...contacts.map(c => [c[0], c[1]])];   // who, and how to reach them
-    ch.push(L.ftable([2000, W - 2000], rows, { key: true, split: true }));   // a label and its value
+    ch.push(L.fidtable(rows, cfg.photo || null));    // a label and its value, the photo beside them when the edition has one
   };
   parts.service = () => {
     const s = prof.service;                          // the record, where it counts
@@ -365,10 +409,15 @@ function build(profilePath, cfg = {}) {
   // The forms. Each lists its parts in print order. The table form tells the work in detail right after the career table: after
   // the skills table, the first company's band, its line and its first item could not start on page 1 and left the lowest 15% of
   // that page empty (apps/api/services/documents/documents.py FORM_PARTS keeps the same order for the canvas)
-  const FORMS = {
-    detailed: ["header", "top", "overview", "career", "education", "competencies", "skills", "experience", "others", "about", "motivation"],
-    compact: ["plainHead", "top", "plainWork", "plainSkills", "plainEducation", "plainOthers"],
-    table: ["tableHead", "education", "career", "experience", "others", "service", "skills", "about", "motivation"],
+  // A record with no full-time job opens with the education, then the work it has and the projects, the lists and the skills
+  const FORMS = prof.fullTime ? {
+    detailed: ["header", "top", "overview", "career", "education", "competencies", "skills", "experience", "projects", "others", "about", "motivation"],
+    compact: ["plainHead", "top", "plainWork", "projects", "plainSkills", "plainEducation", "plainOthers"],
+    table: ["tableHead", "education", "career", "experience", "projects", "others", "service", "skills", "about", "motivation"],
+  } : {
+    detailed: ["header", "top", "overview", "education", "experience", "projects", "others", "competencies", "skills", "about", "motivation"],
+    compact: ["plainHead", "top", "plainEducation", "plainWork", "projects", "plainOthers", "plainSkills"],
+    table: ["tableHead", "education", "experience", "projects", "others", "service", "skills", "about", "motivation"],
   };
   const form = FORMS[cfg.form || "detailed"];        // the job's choice
   if (!form) throw new Error(`unknown resume form '${cfg.form}': use ${Object.keys(FORMS).join(", ")}`);   // a typo must not print the wrong form

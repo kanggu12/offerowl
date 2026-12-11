@@ -23,7 +23,7 @@ import resume  # noqa: E402  the typesetting
 
 EXAMPLE = ROOT / "examples" / "sample_full_ko.json"  # the fictional full example: logos, a badge, figures, about me, other sections
 JOB = json.loads((ROOT / "examples" / "job_full_ko.json").read_text(encoding="utf-8"))  # its settings
-ORDER = ["개요", "경력요약", "학력사항", "핵심역량", "보유기술", "상세경력사항", "기타사항", "자기소개", ["지원 동기", "커리어 목표"]]
+ORDER = ["개요", "경력요약", "학력사항", "핵심역량", "보유 역량", "상세경력사항", "기타사항", "자기소개", ["지원 동기", "커리어 목표"]]
 # every new rule on, at values the example meets
 STRICT = {
     "claims": {"retired": {"ko": [["결제 표준을 홀로 세워", "결제 표준을 팀과 정리", "the standard was the team's", "승인 경로를 독립 배포 단위로"]]},
@@ -108,7 +108,7 @@ class DocumentRulesTests(unittest.TestCase):
         tight = copy.deepcopy(STRICT)  # rules the example meets by a margin, held tighter so its pages fail them
         tight["claims"]["retired"]["ko"].append(["이 문구는 쓰지 않는다", "", "a rule on words the facts never held", "프로필에 없는 구절"])  # a stale rule
         tight["ledger"]["ids"][0]["all"] = False
-        tight["structure"]["sections"]["ko"] = ORDER[:3] + ["보유기술", "핵심역량"] + ORDER[5:]  # an order the form does not print
+        tight["structure"]["sections"]["ko"] = ORDER[:3] + ["보유 역량", "핵심역량"] + ORDER[5:]  # an order the form does not print
         tight["pages"].update({"fill_last": 12, "mid_gap": 5, "summary_first": ["자기소개"], "bands": 0.05})
         tight["structure"]["title_lead"] = "latin"  # the titles printed under the bands are Korean: held to Latin leads, they fail
         tight_f = self.put("tight.json", tight)

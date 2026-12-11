@@ -88,7 +88,7 @@ async function makeFrom({ files = [], paths = [], posting } = {}) {             
   if (UI.view !== "make") go("make");                                               // the run is followed here
   closeSetup();                                                                     // files dropped over the setup guide start the run it leads to: the run in sight
   const ids = take.length ? await sendFiles(take) : [];                             // sent first
-  const r = await act("/api/v1/autopilot", { ids, paths, ...postingParts(given), theme: UI.theme, max_pages: UI.maxPages });  // then the run, in the colour and length picked on the canvas
+  const r = await act("/api/v1/autopilot", { ids, paths, ...postingParts(given), theme: UI.theme, max_pages: pagesAsked() });  // then the run, in the colour and length picked on the canvas
   if (!r) return;                                                                   // refused: the toast said why
   const typing = document.activeElement;                                            // a box still holding what was sent
   if (typing && typing.dataset && /^mk-/.test(typing.dataset.key || "")) typing.blur();   // or its words would come back with the redraw
@@ -632,7 +632,7 @@ function resultCard(run) {                                                      
     if (fields.email && !isMail(fields.email)) { if (mail) fieldNote(mail, t("Not an email address")); return; }   // no address: said under the box, nothing sent
     if (!(await act("/api/v1/details", { fields }))) return;                        // refused: its toast says why, and the PDFs are not made again without them
     forget("mk-fix-");                                                              // kept: the boxes' words go
-    await act("/api/v1/autopilot", { again: run.job, theme: UI.theme, max_pages: UI.maxPages }, t("Making the PDFs again."), "info");   // started, not done
+    await act("/api/v1/autopilot", { again: run.job, theme: UI.theme, max_pages: pagesAsked() }, t("Making the PDFs again."), "info");   // started, not done
   } },
     h("p", { class: "hint", style: "grid-column:1/-1", text: t("Your files do not give these. Fill them in and the PDFs are made again.") }),
     needs.includes("name_missing") ? h("label", { class: "field" }, h("span", { text: t("Your name") }), h("input", { "data-key": "mk-fix-name_missing", value: det.name || "", autocomplete: "name",
@@ -670,9 +670,17 @@ function emptyOut() {                                                           
     h("div", { class: "nextkeys" }, h("button", { class: "btn", type: "button", onclick: () => go("documents") }, icon("file"), t("Open the resume"))));
   return h("section", { class: "card", "aria-label": t("Your documents") },
     h("h2", {}, t("Nothing made yet")),
-    h("p", { class: "usage-none", text: t("A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.") }),
+    h("p", { class: "usage-none", text: madeWords() }),   // the editions and the deck picked (settings langs and deck), not a fixed pair
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the key sits on the card's foot
     ownFacts() ? null : h("div", { class: "nextkeys" }, h("button", { class: "btn", "data-act": "example", disabled: task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // what comes out, before any file of one's own; not while a run reads the person's own
+}
+function madeWords() {                                                              // what a run makes, as the person set it up
+  const s = S.settings || {}, langs = (s.langs && s.langs.length ? s.langs : ["ko", "en"]), deck = s.deck !== false;   // both editions and a deck unless said otherwise
+  const both = langs.length > 1, en = !both && langs[0] === "en";                  // the editions
+  if (deck) return both ? t("A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.")
+    : en ? t("A resume and a portfolio in English; with a posting, a cover letter and interview scripts too.") : t("A resume and a portfolio in Korean; with a posting, a cover letter and interview scripts too.");
+  return both ? t("A resume in Korean and English; with a posting, a cover letter and interview scripts too.")   // no portfolio asked for
+    : en ? t("A resume in English; with a posting, a cover letter and interview scripts too.") : t("A resume in Korean; with a posting, a cover letter and interview scripts too.");
 }
 function olderRuns(runs) {                                                          // the runs before, one line each
   return h("section", { class: "card", "aria-label": t("Earlier runs") },

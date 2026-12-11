@@ -397,7 +397,7 @@ shape the person keeps (`src/check_ledger.py`).
  "min_items": {"알파페이": 3, "Alpha Pay": 3}
 },
 "structure": {
- "sections": {"ko": ["개요", "경력요약", "학력사항", "핵심역량", "보유기술", "상세경력사항", "기타사항", "자기소개", ["지원 동기", "커리어 목표"]]},
+ "sections": {"ko": ["개요", "경력요약", "학력사항", "핵심역량", "보유 역량", "상세경력사항", "기타사항", "자기소개", ["지원 동기", "커리어 목표"]]},
  "figures": ["timeline", "stack"], "about_max": 3, "title_lead": "latin", "title_ranks": true,
  "not_skills": ["Soft Skills", "Statistics", "Experiment(?:ation|s)?\\b", "A/B Test"]
 }
@@ -489,11 +489,12 @@ python3 src/write_jsonresume.py export profile.json [--lang en|ko] [-o resume.js
 |---|---|
 | `basics` | `person` (name, `tagline` from label, email, phone, links from url and profiles, location, image), `summary.intro` |
 | `work` | `roles` (org, title, place, start, end; no end date means ongoing); `summary` becomes `desc`; `highlights` become one project per role whose points are the highlights (the drafting step reads them as evidence) |
+| `volunteer` | `roles` of `type` `volunteer` (org from organization), printed under their own heading and never counted as employment; on export they go back to `volunteer` |
 | `projects` | a project of the role it names (`entity`) or whose dates hold it; the rest go to a "Projects" section |
 | `education` | `education` (school, major, degree, note from score, courses, start, end) |
 | `skills` | `skills` (category, items from keywords, level) |
 | `awards`, `certificates`, `publications`, `languages` | sections of dated lines or items, marked with `_jr` |
-| anything else (`volunteer`, `interests`, `references`, `meta`, unknown keys) | kept under `_jsonresume` and given back on export |
+| anything else (`interests`, `references`, `meta`, unknown keys) | kept under `_jsonresume` and given back on export |
 
 On export a role's resume items become its highlights ("Title (period): summary", highlight marks removed); a role whose
 only project came from imported highlights gives them back as they were. Dates go out as `YYYY-MM`; a day is not kept,

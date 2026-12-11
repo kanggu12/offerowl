@@ -116,8 +116,8 @@ const UI = {                                                                    
   doc: "resume",                                                                    // the canvas's document: resume, cover, deck
   mode: "live",                                                                     // live (the canvas) or typeset (the PDF's pages)
   docLang: localStore("offerowl-doclang") || null,                                   // the document's language (null: the profile's own)
-  theme: localStore("offerowl-doctheme") || "navy",                                 // the resume's colour pack
-  maxPages: Number(localStore("offerowl-maxpages") || 3),                           // the page limit
+  theme: localStore("offerowl-doctheme") || "mono",                                 // the resume's colour pack, until the server's (settings doc_theme) arrives
+  maxPages: Number(localStore("offerowl-maxpages")) || null,                        // the page limit picked in this browser; none: each edition's own
   maxPagesChosen: localStore("offerowl-maxpages") !== null,                          // picked in this browser; else an edition made before keeps its own limit
   changesOpen: null,                                                                // the edition whose picture of changed pages is open ("<id>|<lang>", docs.js changesBand)
   cover: localStore("offerowl-cover") !== "0",                                      // tailoring writes the cover letter too
@@ -360,6 +360,9 @@ const edition = () => job() || named() || S.general || null;                    
 const sentAway = () => !!(job() && job().locked);                                   // the job in view was submitted and locked: its documents stay as they went
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
 const docLang = () => UI.docLang || (typeof job === "function" && job() && job().locked && job().locked.lang) || S.profile_lang || "ko";   // the document's language: chosen, else what a submitted application went out in
+const pagesAsked = () => (UI.maxPagesChosen && UI.maxPages) || null;               // the page limit sent with a build: the one picked in this browser, else none (each edition's own, src/market.py)
+const lookOf = (lang) => (S.looks && S.looks[lang]) || {};                          // what an edition prints now: the market's defaults with the person's choices (state "looks")
+const markCls = () => ({ none: "hl hl-none", bold: "hl hl-bold" })[lookOf(S.profile_lang || "ko").highlight] || "hl";   // marked words drawn as the profile's edition prints them
 const taskMarks = () => Object.entries(S.tasks || {}).map(([k, v]) => [k, Object.entries(v || {}).filter(([f]) => f !== "t")]);   // the tasks without their clocks
 const rev = () => [S.history, S.undo_id, (S.facts || {}).counts && JSON.stringify(S.facts.counts), (S.facts || {}).rev,  // what changes when the profile changes (rev: any fact's rows; undo_id: a new or rewritten step)
   JSON.stringify((S.jobs || []).map((j) => [j.id, j.plan && j.plan.at, j.plan && (j.plan.projectOrder || []).join(), j.kit])),

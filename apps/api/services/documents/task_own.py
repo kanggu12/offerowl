@@ -105,11 +105,14 @@ class OwnEdition:
         return own / "form.json" if own is not None else self.ws.job_dir(jid) / "form.json"  # with its layout choices, or beside its posting
 
     def edition_switches(self, job_id: str | None, lang: str) -> dict:
-        """The parts this edition leaves out in this language, {switch: False}; {} prints every part. Only false turns a part
-        off: a missing file, a missing key or any other value prints it."""
+        """The parts this edition leaves out in this language, {switch: False}; {} prints every part. False turns a part off,
+        true turns it on; a switch the edition never set follows the edition's look (src/market.py: an English edition has
+        no about-me unless the person turns it on)."""
         form = read_json(self.edition_form_file(job_id), {})  # its switches, by language
         mine = form.get(lang) if isinstance(form, dict) else None  # this language's
-        return {k: False for k in EDITION_SWITCHES if isinstance(mine, dict) and mine.get(k) is False}  # the parts it leaves out
+        mine = mine if isinstance(mine, dict) else {}  # none set
+        look = self.edition_look(job_id, lang)  # the edition's defaults
+        return {k: False for k in EDITION_SWITCHES if mine.get(k) is False or (mine.get(k) is not True and look.get(k) is False)}  # the parts it leaves out
 
     def own_src(self, job_id: str | None, lang: str) -> Path | str | None:
         """The profile a job's own edition prints in this language, "own_lang" when it was brought in without that language,

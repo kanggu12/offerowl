@@ -2952,3 +2952,23 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
 .fact.open > .fact-row:hover .fact-t { text-decoration: none; }                       /* an open fact's row closes it: its whole title was underlined */
 /* ---- 0.16.5: the applications head's Trash key ---- */
 .viewhead > .trash-line { min-height: var(--ctl-h); }                                 /* as tall as the view switch and the keys beside it: 30 px among 36 px keys read as a slip at 1440 */
+/* ---- 0.17.0: the record and the editions on the canvas ---- */
+/* a company band with no place keeps its dates at the right edge, as the printed band's right tab sets them (they ran into the name) */
+.r-band .when { margin-left: auto; }
+.r-band .place + .when { margin-left: 0; }                                            /* with a place, the place takes the room */
+/* a marked phrase as the edition prints it (docs.js themeVars): the pale yellow, in bold, or as the words around it */
+.sheet mark.dochl { background: var(--c-hl, #fff0a0); font-weight: var(--c-hl-w, inherit); }
+/* the table form's personal table with its photo cell on the right, beside every row (layout.js fidtable) */
+.r-idrow { display: flex; align-items: stretch; width: 694.4px; }
+.r-idrow > .r-table { flex: none; width: 600.07px; }                                  /* its columns' 8991 twips and the grid's first line */
+.r-idph { flex: none; width: 94.33px; display: flex; align-items: center; justify-content: center; padding: 4px 0;   /* 1415 twips: the 3:4 box and its margins */
+  box-shadow: inset 0 .67px 0 #c8c8c8, inset -.67px -.67px 0 #c8c8c8; }               /* the grid's lines around it */
+.r-idph .r-photo { width: 81px; height: 108px; }                                      /* 60.75 x 81 pt, as printed */
+/* Your details: what the person wants from an offer, under its own name across both columns */
+.details .details-sub { grid-column: 1 / -1; margin: var(--gap-s) 0 0; font-size: var(--fs-sm); font-weight: 650; color: var(--ink-2); }
+/* marked words in Your details as the profile's edition prints them: in bold, or as the words around them with a dotted line
+   under them, so the person still sees what they marked */
+mark.hl.hl-bold, :root[data-theme="dark"] mark.hl.hl-bold { background: none; font-weight: 700; }
+mark.hl.hl-none, :root[data-theme="dark"] mark.hl.hl-none { background: none; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* the settings' editions: the three parts as switches, one a row */
+.menu .ed-flags { display: grid; gap: var(--gap-s); padding: var(--gap-xs) var(--gap-s) var(--gap-s); }

@@ -87,10 +87,14 @@ class MarketTests(unittest.TestCase):
         self.assertEqual(("compact", 2), tuple(market.edition_defaults("en", NURSE, {})[k] for k in ("form", "max_pages")))
 
     def test_an_older_setting_prints_as_before_in_both_editions(self):
-        s = {"photo": True, "form": "detailed"}  # a workspace from before: the photo on, the detailed form
+        s = {"photo": False, "form": "detailed"}  # a workspace from before: the photo off, the detailed form
         for lang in ("ko", "en"):
             d = market.edition_defaults(lang, ENGINEER, s)
-            self.assertEqual((True, "detailed"), (d["photo"], d["form"]), lang)
+            self.assertEqual((False, "detailed"), (d["photo"], d["form"]), lang)
+
+    def test_an_uploaded_photo_goes_where_the_edition_prints_one(self):
+        s = {"photo": True}  # set by every upload
+        self.assertEqual((True, False), (market.edition_defaults("ko", ENGINEER, s)["photo"], market.edition_defaults("en", ENGINEER, s)["photo"]))
 
     def test_the_persons_choice_for_an_edition_wins(self):
         s = {"photo": True, "editions": {"en": {"photo": False, "highlight": "yellow", "max_pages": 3, "paper": "letter", "date_style": "2022.03"}}}
@@ -102,11 +106,12 @@ class MarketTests(unittest.TestCase):
         s = {"editions": {"ko": {"highlight": "pink", "max_pages": 40, "photo": "yes", "form": "poster", "unknown": 1}}}
         self.assertEqual(market.table("ko", NURSE), market.edition_defaults("ko", NURSE, s))
 
-    def test_job_cfg_names_the_parts_left_out(self):
+    def test_job_cfg_says_every_part(self):
         cfg = market.job_cfg(market.edition_defaults("en", NEW_GRAD, {}))
         self.assertEqual({"form": "compact", "highlight": "none", "headsEn": False, "dateStyle": "Mar 2022", "paper": "a4",
-                          "about": False, "motivation": False, "service": False}, cfg)
-        self.assertNotIn("about", market.job_cfg(market.edition_defaults("ko", NEW_GRAD, {})))  # printed: nothing said
+                          "about": False, "motivationPart": False, "service": False}, cfg)
+        ko = market.job_cfg(market.edition_defaults("ko", NEW_GRAD, {}))  # printed parts are said too
+        self.assertEqual((True, True, True), (ko["about"], ko["motivationPart"], ko["service"]))
 
     def test_the_documents_colour_is_mono_until_one_is_picked(self):
         self.assertEqual("mono", market.doc_theme({}))

@@ -308,6 +308,7 @@ class EditionTests(unittest.TestCase):
         self.assertEqual((["deck_period"], 1), self.codes(deck))  # a spaced period that differs is still a finding
 
     def test_colours_and_fonts_apart(self):
+        self.cfg = {**self.cfg, "theme": "navy"}  # an edition in the navy set (setUp makes the next test's cfg anew)
         deck = self.deck([("project", "Alpha Pay", "Payment authorization service redesign", "2023.01 - 2023.09")], font="Times-Roman",
                          html="<style>:root { --navy: #123456 }</style>")
         self.assertEqual((["deck_font", "deck_theme"], 1), self.codes(deck))
@@ -315,6 +316,21 @@ class EditionTests(unittest.TestCase):
         page_ = "<style>" + "".join(f".x{i} {{ color: #{colours[k]} }}" for i, k in enumerate(CP.THEME_KEYS)) + f" mark {{ background: #{CP.HILITE} }}</style>"
         deck = self.deck([("project", "Alpha Pay", "Payment authorization service redesign", "2023.01 - 2023.09")], html=page_)
         self.assertEqual(([], 1), self.codes(deck))  # the resume's colours, and its face
+
+    def test_a_light_name_cell_and_no_yellow_are_the_decks_colours_too(self):
+        # the grey set's name cell is light: the deck draws its panels in the set's first dark colour (src/portfolio/deck.js palette);
+        # an edition that marks phrases in bold prints no yellow on either
+        mono = CP.theme_colours("mono")
+        page_ = "<style>" + f".a {{ color: #{mono['sec']} }} .b {{ color: #{mono['band']} }} .c {{ color: #{mono['rule']} }}" + "</style>"
+        deck = self.deck([("project", "Alpha Pay", "Payment authorization service redesign", "2023.01 - 2023.09")], html=page_)
+        cfg = self.cfg
+        try:
+            self.cfg = {**cfg, "theme": "mono", "highlight": "bold"}
+            self.assertEqual(([], 1), self.codes(deck))
+            self.cfg = {**cfg, "theme": "mono"}  # a job file that says nothing marks in yellow
+            self.assertEqual((["deck_theme"], 1), self.codes(deck))
+        finally:
+            self.cfg = cfg
 
     def test_a_portfolio_the_person_made_is_not_measured(self):
         deck = self.deck([("", "", "", "My own pages")], font="Times-Roman")
