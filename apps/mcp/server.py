@@ -24,7 +24,9 @@ from pathlib import Path  # the version file
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")  # the MCP revisions this server speaks, newest first
 STAGES = ("preparing", "submitted", "interview", "result")  # the board's columns (apps/api/core/workspace.py)
-ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "other")  # an interview round's kind (apps/api/services/applications/tracker.py)
+ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "aptitude", "presentation", "group",
+               "portfolio", "case", "reference", "health", "other")  # an interview round's kind (apps/api/services/applications/tracker.py)
+ROUND_FORMATS = ("video", "phone", "in_person")  # how a round is held (the same file)
 LANGS = ("ko", "en")  # the document languages
 THEMES = ("navy", "teal", "mono", "wine", "forest", "slate", "crimson")  # the colour packs: src/themes.json's seven, as apps/api/services/documents/task_build.py takes them
 FILES = ("resume.txt", "resume.pdf", "deck.pdf", "cover.pdf")  # an edition's files the API serves by name
@@ -573,14 +575,15 @@ class Server:
                 raise PanelError("nothing to change: pass `stage`, `date`, `dates`, `next`, `result` or `advance`")
             return card(next(j for j in p.get("/api/v1/jobs")["jobs"] if j["id"] == jid))  # the card as it is now
 
-        @tool("log_round", "Keep an interview round on an application: its kind, its day (`at` YYYY-MM-DD or YYYY-MM-DDTHH:MM), "
+        @tool("log_round", "Keep an interview round on an application: its kind, its day (`at` YYYY-MM-DD or YYYY-MM-DDTHH:MM), how it is held (`format`), "
                            "the questions asked (`asked`, one a line) and how it went (`notes`, with any link it came with "
                            "written whole). With `id`, change that round; "
                            "with `id` and `remove`, take it off. A recorded round counts as an interview reached. One undo step.",
-              S({"job": JOB, "kind": {"type": "string", "enum": list(ROUND_KINDS)}, "at": {"type": "string"}, "asked": {"type": "string"},
+              S({"job": JOB, "kind": {"type": "string", "enum": list(ROUND_KINDS)}, "format": {"type": "string", "enum": list(ROUND_FORMATS) + [""]},
+                 "at": {"type": "string"}, "asked": {"type": "string"},
                  "notes": {"type": "string"}, "id": {"type": "string"}, "remove": {"type": "boolean"}}, ("job",)), read=False)
         def log_round(a):
-            body = {k: a[k] for k in ("job", "kind", "at", "asked", "notes", "id", "remove") if k in a}  # as sent
+            body = {k: a[k] for k in ("job", "kind", "format", "at", "asked", "notes", "id", "remove") if k in a}  # as sent
             return {"round": p.post("/api/v1/tracker/round", body).get("round")}  # the round as kept
 
         @tool("depth_review", "Review an edition's depth now with the AI backend (task depth:<job>; with no backend, only the checks "

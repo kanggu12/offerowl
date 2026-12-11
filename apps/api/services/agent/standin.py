@@ -217,7 +217,7 @@ def scene(prompt: str) -> dict:
     """An interview scene (src/interview/draft.py): a general way of working in the present tense, which claims nothing of the person."""
     m = re.search(r"^Planned question: (.+)$", prompt, re.M)  # the question it answers
     q = m.group(1).strip() if m else "What do you do first?"  # as asked
-    return {"title_ko": "질문", "title_en": q[:90], "key": "기록부터 봅니다", "caution": "",  # the card's head
+    return {"title": "질문", "title_note": q[:90], "key": "기록부터 봅니다", "caution": "",  # the card's head: the title, and the question as asked
             "lines": [["면접관", q], ["해석", "이 질문에 어떻게 답하시겠어요?"],  # the question and its translation
                       ["나", "In general, / I read the **logs** first, / and then I check ==what changed last==."], ["해석", "일반적으로 저는 기록을 먼저 읽고, 그다음 마지막으로 바뀐 것을 확인합니다."]]}  # the answer and its translation
 

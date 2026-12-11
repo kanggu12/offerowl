@@ -28,37 +28,43 @@ if str(SRC) not in sys.path:  # resume.py and cover.py import as top-level modul
     sys.path.insert(0, str(SRC))
 
 TOPIC_KINDS = ("intro", "experience", "challenge", "motivation", "plan", "custom")  # what a topic of the brief can ask for
+# A portfolio review walks through the work and how the person went about it: its topics in each language, with their kinds,
+# and the talk follows the portfolio's order. The brief's "preset" chooses it; without one, a next round of kind "portfolio" does.
+PRESETS = {"portfolio_review": {
+    "ko": [("소개", ["intro"]), ("대표 작업과 진행 방식", ["experience"]), ("가장 어려웠던 결정", ["challenge"]), ("이 자리에서 하고 싶은 일", ["motivation", "plan"])],
+    "en": [("About me", ["intro"]), ("My work and how I went about it", ["experience"]), ("The hardest decision in it", ["challenge"]),
+           ("What I want to do in this role", ["motivation", "plan"])]}}
 # A topic's kinds from its words, first match wins for the first three; motivation and plan may both match ("why us, and your plan")
 GUESS = [("challenge", r"도전|어려웠|어려운|문제|돌파|극복|실패|갈등|위기|challeng|difficult|hardest|problem|overc|conflict|failure"),
          ("intro", r"소개|역량|강점|자기\s*자신|자신을|introduc|about you|yourself|strength|competenc"),
-         ("experience", r"경험|기술|프로젝트|업무|과제|성과|경력|experience|project|work|skill|learn|career so far|walk us through|walk me through"),
-         ("motivation", r"지원\s*동기|지원\s*계기|동기|계기|왜\s|motivation|why\b"),
+         ("experience", r"경험|기술|프로젝트|업무|과제|성과|경력|작업|experience|project|work|skill|learn|career so far|walk us through|walk me through"),
+         ("motivation", r"지원\s*동기|지원\s*계기|동기|계기|왜\s|하고\s*싶은|motivation|why\b|want to do"),
          ("plan", r"계획|포부|비전|커리어|목표|입사\s*후|향후|plan|vision|career|goal|future|next")]
 WEIGHT = {"cover": 0.5, "agenda": 0.8, "chapter": 0.35, "about": 1.8, "strengths": 1.8, "page": 1.7, "lessons": 2.0,  # minutes a slide takes, as a share of its part
           "problem": 2.6, "approach": 3.0, "result": 2.6, "story": 2.6, "why": 1.8, "plan": 2.2, "points": 2.0, "end": 0.3}
 SHARE = {"intro": 0.17, "experience": 0.45, "challenge": 0.27, "motivation": 0.06, "plan": 0.08, "custom": 0.2}  # a topic's share of the talk when the brief gives no minutes
 PACE = {"ko": (165, 270), "en": (110, 160)}  # spoken pace: Korean characters without spaces a minute, English words a minute
 WORDS = {  # the talk's fixed words in each language
-    "ko": {"topics": ["소개와 핵심 역량", "업무로 배운 경험과 기술", "가장 도전적이었던 문제", "지원 계기와 커리어 계획"],
-           "short": {"intro": "소개", "experience": "경험과 기술", "challenge": "도전 문제", "motivation": "지원 계기", "plan": "계획", "custom": "주제"},
+    "ko": {"topics": ["소개와 핵심 역량", "경험과 역량", "가장 도전적이었던 문제", "지원 계기와 커리어 계획"],
+           "short": {"intro": "소개", "experience": "경험과 역량", "challenge": "도전 문제", "motivation": "지원 계기", "plan": "계획", "custom": "주제"},
            "en": {"intro": "INTRODUCTION", "experience": "EXPERIENCE", "challenge": "CHALLENGE", "motivation": "MOTIVATION", "plan": "PLAN", "custom": "TOPIC"},
            "agenda": "발표 순서", "messages": "이 발표의 메시지", "agenda_lede": "요청하신 {n}개 항목의 순서로 약 {m}분 동안 말씀드린 뒤 질문을 받겠습니다.",
            "agenda_one": "요청하신 항목을 약 {m}분 동안 말씀드린 뒤 질문을 받겠습니다.", "both": "지원 계기와 계획", "story_rules": "{a}",
            "about": "자기소개", "about_sub": "이력서 요약", "career": "경력 요약", "education": "학력", "skills": "보유 기술",
            "strengths": "핵심 역량", "strengths_sub": "역량과 그 근거", "overview": "개요",
-           "lessons": "업무에서 배운 것", "why": "지원 계기", "plan": "커리어 계획",
+           "lessons": "경험에서 배운 것", "why": "지원 계기", "plan": "커리어 계획",
            "problem": "문제", "approach": "돌파", "result": "결과와 배운 것", "points": "요점", "end": "감사합니다", "end_tag": "질문을 듣겠습니다",
            "when": "일정", "format": "형식", "length": "분량", "structure": "구성", "length_v": "{n}장, 발표 약 {m}분", "request": "요청 항목",
            "part_len": "{n}장, 약 {m}분", "flow": "흐름", "time_order": "시간 순서", "note": "요점", "mine": "제 몫", "phone": "전화", "email": "이메일",
            "rule_script": "슬라이드의 글로 만든 초안입니다. 자기 말로 바꿔 쓰세요.", "top": "{company} 인터뷰 발표"},
-    "en": {"topics": ["About me and my strengths", "What my work taught me", "The hardest problem I solved", "Why this role, and my plan"],
+    "en": {"topics": ["About me and my strengths", "My experience and what I can do", "The hardest problem I solved", "Why this role, and my plan"],
            "short": {"intro": "About", "experience": "Experience", "challenge": "Challenge", "motivation": "Why", "plan": "Plan", "custom": "Topic"},
            "en": {"intro": "INTRODUCTION", "experience": "EXPERIENCE", "challenge": "CHALLENGE", "motivation": "MOTIVATION", "plan": "PLAN", "custom": "TOPIC"},
            "agenda": "Agenda", "messages": "What this talk shows", "agenda_lede": "The {n} topics you asked for, in your order, in about {m} minutes, then your questions.",
            "agenda_one": "The topic you asked for, in about {m} minutes, then your questions.", "both": "Why and plan", "story_rules": "{a}",
            "about": "About me", "about_sub": "From my resume", "career": "Career", "education": "Education", "skills": "Skills",
            "strengths": "Strengths", "strengths_sub": "What I am good at, and where it shows", "overview": "Overview",
-           "lessons": "What my work taught me", "why": "Why this role", "plan": "My plan",
+           "lessons": "What I learned", "why": "Why this role", "plan": "My plan",
            "problem": "The problem", "approach": "The way through", "result": "What came of it", "points": "Points", "end": "Thank you", "end_tag": "Your questions are welcome",
            "when": "When", "format": "Format", "length": "Length", "structure": "Structure", "length_v": "{n} slides, about {m} minutes", "request": "Asked for",
            "part_len": "{n} slides, about {m} min", "flow": "Order", "time_order": "Oldest first", "note": "Point", "mine": "My part", "phone": "Phone", "email": "Email",
@@ -85,6 +91,8 @@ def kinds_of(title: str) -> list:
     if "motivation" in hit and "plan" in hit:  # "why us, and your plan"
         return ["motivation", "plan"]
     if "experience" in hit and "plan" in hit and not re.search(r"계획|포부|비전|plan|vision|goal", low):  # "the project you are proudest of in your career" is work, not a plan
+        return ["experience"]
+    if "experience" in hit and "intro" in hit and re.match(r"\s*(?:경험|experience|my experience)", low):  # "경험과 역량" leads with the experience
         return ["experience"]
     for k in ("intro", "motivation", "plan", "experience"):  # the first one that names it
         if k in hit:
@@ -117,8 +125,10 @@ def normalize(raw: dict, lang: str) -> dict:
     minutes = int(minutes) if isinstance(minutes, (int, float)) and 5 <= minutes <= 120 else 30  # a sane length, else half an hour
     topics = []  # the topics in the interviewers' order
     raw_topics = raw.get("topics") if isinstance(raw.get("topics"), list) else None  # a list, or the defaults
+    preset = raw.get("preset") if raw.get("preset") in PRESETS else None  # a talk of a known shape
+    usual = [{"title": x, "kinds": k} for x, k in PRESETS[preset][lang]] if preset else [{"title": x} for x in W["topics"]]  # its topics, else the usual four
     used = set()  # the kinds earlier topics took: a second topic of a kind becomes a topic of the person's own
-    for i, t in enumerate(raw_topics or [{"title": x} for x in W["topics"]]):  # the brief's, else the usual four
+    for i, t in enumerate(raw_topics or usual):  # the brief's, else the defaults
         if not isinstance(t, (str, dict)):  # a number or a list is no topic
             continue
         t = {"title": t} if isinstance(t, str) else dict(t)  # a bare title is a topic
@@ -152,7 +162,8 @@ def normalize(raw: dict, lang: str) -> dict:
     return {"lang": lang, "minutes": minutes, "qa": raw.get("qa") if isinstance(raw.get("qa"), (int, float)) else None,
             "when": str(raw.get("when") or "").strip(), "format": str(raw.get("format") or "").strip(), "where": str(raw.get("where") or "").strip(),
             "request": str(raw.get("request") or "").strip()[:4000], "topics": topics, "pages": pages, "challenge": ch,
-            "order": "portfolio" if raw.get("order") == "portfolio" else "time", "headline": str(raw.get("headline") or "").strip(),
+            "order": "portfolio" if raw.get("order") == "portfolio" or (preset and not raw.get("order")) else "time", "preset": preset,  # a portfolio review follows the portfolio
+            "headline": str(raw.get("headline") or "").strip(),
             "theme": {"frame": frame, "accent": accent} if frame and accent else None, "company": str(raw.get("company") or "").strip(),
             "swaps": [[str(x[0]), str(x[1])] for x in raw["swaps"] if isinstance(x, list) and len(x) == 2 and x[0]] if isinstance(raw.get("swaps"), list) else []}
 
@@ -206,7 +217,7 @@ def figures(ed: dict, env: dict, lang: str) -> str:
     cfg = json.loads(ed["job"].read_text(encoding="utf-8")) if ed["job"] else {}  # the edition's settings
     out, jf = R.job_file(str(ed["profile"]), str(ed["job"]) if ed["job"] else None)  # its output name, and its settings inside the repository
     subprocess.run([sys.executable, "src/overview_figures.py", R.rel(str(ed["profile"])), out, lang, jf], cwd=ROOT, capture_output=True,
-                   env=R.html_env(env, OFFEROWL_FIG_THEME=cfg.get("theme") or "navy"), timeout=600)  # a failure only leaves the tiles out
+                   env=R.html_env(env, OFFEROWL_FIG_THEME=cfg.get("theme") or "mono"), timeout=600)  # black on white unless the edition names colours; a failure only leaves the tiles out
     return out
 
 
@@ -723,6 +734,10 @@ def make(job, *, lang: str | None = None, backend: str | None = None, out=None, 
     import cover as C  # noqa: E402
     from interview import talk_page  # noqa: E402  the script's page
     raw = read_brief(job)  # the person's brief, or none
+    if "preset" not in raw:  # not said: the round being prepared says what kind of talk it is
+        from interview import plan as ivplan  # noqa: E402  the board's rounds
+        if (ivplan.next_round(job) or {}).get("kind") == "portfolio":
+            raw = {**raw, "preset": "portfolio_review"}
     lang = lang or (raw.get("lang") if raw.get("lang") in ("ko", "en") else None) or ("en" if (job.dir / "resume" / "en").is_dir() and not (job.dir / "resume" / "ko").is_dir() else "ko")
     brief = normalize(raw, lang)  # every default filled
     folder = job.out_dir(out) / "talk"  # where everything goes

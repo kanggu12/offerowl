@@ -24,7 +24,7 @@ import sys  # the console's encoding, for the summary line
 import tempfile  # one scene at a time for the check
 import threading  # the scenes finish in any order
 
-from interview import check, corpus, i18n  # the checker, items, messages
+from interview import check, corpus, i18n, lang, logistics  # the checker, items, messages, the kit's languages, the practical questions' facts
 from interview import plan as planmod  # the question map
 
 
@@ -42,6 +42,7 @@ from interview.job import read_json  # files
 
 HERE = pathlib.Path(__file__).resolve().parent  # src/interview
 PROMPT = (HERE / "prompts" / "draft_scene.md").read_text(encoding="utf-8")  # the writing rules
+LANG = json.loads((HERE / "prompts" / "draft_lang.json").read_text(encoding="utf-8"))  # the parts of the rules that follow the kit's languages
 VERIFY = (HERE / "prompts" / "verify_scene.md").read_text(encoding="utf-8")  # the second reading
 VERIFY_SYSTEM = "You check what a job candidate says against the evidence about them. Quote exactly. Return only JSON."  # the quotes are checked
 DEPTH = json.loads((HERE / "prompts" / "draft_depth.json").read_text(encoding="utf-8"))  # how deep each kind goes
@@ -50,37 +51,69 @@ SYSTEM = "You write interview scenes. Facts about the candidate come only from t
 REPAIR = ("\n\n## Your last answer was rejected\nThe checks found: {reasons}\nWrite the whole scene again and fix these, keeping what was good. A name that is "
           "not in the evidence cannot be in a sentence about what the candidate did; say how it works in the present tense instead, or leave it out.")
 # Default sections of each kind of question
-LETTERS = {"asked": "L", "posting": "P", "resume": "R", "portfolio": "F", "term": "Q", "behavioral": "D", "company": "C", "opening": "O", "scenario": "E", "technical": "T"}
+LETTERS = {"asked": "L", "posting": "P", "resume": "R", "portfolio": "F", "term": "Q", "behavioral": "D", "company": "C", "opening": "O", "scenario": "E",
+           "technical": "T", "case": "V", "logistics": "W", "offer": "Y"}  # letters late in the alphabet: an asked question's own section takes the first free early one
 # Names of the kinds, for the heading of a section the kit does not have yet
 KIND_NAMES = {"ko": {"asked": "지난 면접에서 받은 질문", "posting": "공고 줄마다", "resume": "이력서 줄마다", "portfolio": "포트폴리오 장마다", "term": "용어",
-                     "behavioral": "인성", "company": "회사", "opening": "첫 인사", "scenario": "상황 대응", "technical": "기술 질문"},
+                     "behavioral": "인성", "company": "회사", "opening": "첫 인사", "scenario": "상황 질문", "technical": "직무 지식", "case": "케이스 질문",
+                     "logistics": "처우와 일정", "offer": "합격 뒤 조건 확인"},
               "en": {"asked": "Asked in earlier rounds", "posting": "Posting lines", "resume": "Resume lines", "portfolio": "Portfolio pages", "term": "Terms",
-                     "behavioral": "Behavioral", "company": "Company", "opening": "Opening", "scenario": "Scenarios", "technical": "Technical"}}  # headings of new sections
+                     "behavioral": "Behavioral", "company": "Company", "opening": "Opening", "scenario": "Situations", "technical": "Job knowledge", "case": "Case questions",
+                     "logistics": "Pay and timing", "offer": "After the offer"}}  # headings of new sections
 # The likeliest questions first, so a few scenes already cover what nearly every interview asks; terms come last, there are many.
 # What an earlier round really asked comes before all of them: the next round may ask it again or go deeper.
-ORDER = ("asked", "behavioral", "company", "scenario", "technical", "posting", "resume", "portfolio", "opening", "term")
+ORDER = ("asked", "behavioral", "company", "logistics", "offer", "scenario", "case", "technical", "posting", "resume", "portfolio", "opening", "term")
 # Kinds about how things work: a sentence that explains may name what the person's documents never mention. Every other
 # kind is about the person's own work or about the company, so everything in it stays grounded.
-EXPLAINING = ("scenario", "technical", "term", "asked")  # a question really asked may be about how a thing works
-# The JSON shape of one drafted scene: two titles, the key line, the caution, and the dialogue as [label, text] pairs
-SCHEMA = {"type": "object", "additionalProperties": False, "required": ["title_ko", "title_en", "key", "lines", "caution"],
-          "properties": {"title_ko": {"type": "string"}, "title_en": {"type": "string"}, "key": {"type": "string"},
+EXPLAINING = ("scenario", "technical", "term", "asked", "case")  # a question really asked may be about how a thing works
+PRACTICAL = ("logistics", "offer")  # questions of pay, dates and place: their amounts and dates come from the person's preferences alone
+# The JSON shape of one drafted scene: the title in the person's language (and the question in the interview's, when it is held in
+# another), the key line, the caution, and the dialogue as [label, text] pairs
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["title", "key", "lines", "caution"],
+          "properties": {"title": {"type": "string"}, "title_note": {"type": "string"}, "key": {"type": "string"},
                          "caution": {"type": "string"},
                          "lines": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}}}  # for backends that take one
+# The stages whose path changes what a scene about the person says (lang.stage), with the kinds it applies to
+STAGE_KINDS = ("asked", "behavioral", "company", "posting", "resume", "portfolio")
 
 
-def depth_of(kind):
-    """How deep a scene of this kind goes: its own rules, and the length of a detailed answer except in small talk."""
-    rules = DEPTH.get(kind) or DEPTH["technical"]  # a kind from a kit's own map reads like a technical question
-    return rules if kind == "opening" else rules + "\n" + DEPTH["long"]  # small talk stays short
+def depth_of(kind, stage="experienced"):
+    """How deep a scene of this kind goes: its own rules, a line for the person's path where it changes the answer, and the
+    length of a detailed answer except in small talk and practical questions."""
+    rules = DEPTH.get(kind) or DEPTH["technical"]  # a kind from a kit's own map reads like a job-knowledge question
+    if kind in STAGE_KINDS and DEPTH.get("stage_" + str(stage)):  # a new graduate's or a career changer's own line
+        rules += "\n" + DEPTH["stage_" + stage]
+    return rules if kind in ("opening",) + PRACTICAL else rules + "\n" + DEPTH["long"]  # small talk and practical answers stay short
 
 
-def ranked(rows):
-    """The questions in the order they should be written: by kind, and among the terms those the documents use most."""
+def prompt_parts(langs, pack=None):
+    """The parts of the writing rules that follow the kit's languages (draft_lang.json), as slots of draft_scene.md: the
+    interview's and the person's languages by name, the pair rule when a note goes under each line, the speech marks and the
+    words for plain or natural speech, the Korean rules for a Korean side, the style pack's own lines, and the answer's shape."""
+    speak, own, note = langs["speak"], langs["own"], langs["note"]  # what is spoken, the person's own, the line under each line
+    names = {"speak": lang.NAMES[speak], "own": lang.NAMES[own], "note": lang.NAMES.get(note, ""),  # each by name
+             "iv": lang.label("iv", own), "me": lang.label("me", own), "tr": lang.label("tr", own)}  # the labels the lines carry
+    noted = note != "none"  # a line under each spoken line
+    fill = lambda k: LANG[k].format(**names)  # noqa: E731  one part with its names
+    pair = f'["{names["iv"]}", "..."], ' + (f'["{names["tr"]}", "..."], ' if noted else "") + f'["{names["me"]}", "..."]' + (f', ["{names["tr"]}", "..."]' if noted else "")
+    answer = LANG["answer"].format(own=names["own"], title_note=fill("title_note") if speak != own else "", lines="[" + pair + "]",
+                                   after=fill("after_note") if noted else "")  # the JSON the scene comes back as
+    korean = (fill("note_ko") if note == "ko" else "") + (fill("speak_ko") if speak == "ko" else "")  # the Korean side's own rules
+    extra = [str(x) for x in ((pack or {}).get("interview") or {}).get("prompt_rules") or [] if str(x).strip()]  # a style pack's own lines for the writer
+    return {"speak": names["speak"], "own": names["own"], "iv": names["iv"], "pairs": fill("pairs") if noted else "",
+            "marks": fill("marks_plain") if langs["plain"] else fill("marks"), "stage": fill("stage_ko") if own == "ko" else "",
+            "words": fill("words_plain") if langs["plain"] else fill("words"), "korean": korean,
+            "rules": "".join(f"- {x.strip()}\n" for x in extra), "answer": answer}
+
+
+def ranked(rows, first=()):
+    """The questions in the order they should be written: the kinds the next round is about first (plan.FIRST), then by
+    kind, and among the terms those the documents use most."""
+    order = tuple(first) + tuple(k for k in ORDER if k not in first)  # the round's own kinds lead
     def uses(r):  # how often a term appears, from its "3x" source
         m = re.match(r"(\d+)x$", str(r.get("source", "")))  # only terms have this source
         return int(m.group(1)) if m else 0  # the others keep their map order
-    return sorted(rows, key=lambda r: (ORDER.index(r["kind"]) if r["kind"] in ORDER else len(ORDER), -uses(r)))  # stable: the map's order within a kind
+    return sorted(rows, key=lambda r: (order.index(r["kind"]) if r["kind"] in order else len(order), -uses(r)))  # stable: the map's order within a kind
 
 
 def answered(folder):
@@ -126,24 +159,33 @@ def categories(items):
     return out
 
 
-def scene_md(sid, res):
-    """A drafted scene in the kit's format (heading, key line, dialogue, caution, hidden evidence note)."""
-    title_ko = re.sub(r"\s*/\s*", ", ", str(res.get("title_ko", "")).strip()) or sid  # the separator " / " belongs to the heading
-    title_en = re.sub(r"\s+/\s+", ", ", str(res.get("title_en", "")).strip())  # the same for the English title, which may be empty
-    out = [f"### {sid}. {title_ko}" + (f" / {title_en}" if title_en else ""), ""]  # the heading, the English title only when given
+def scene_md(sid, res, own="ko"):
+    """A drafted scene in the kit's format (heading, key line, dialogue, caution, hidden evidence note), its labels in the
+    person's own language (lang.LABELS): a Korean speaker's files keep the Korean ones."""
+    title = res.get("title") or res.get("title_ko") or ""  # the title in the person's language (title_ko: the shape before languages were the kit's)
+    note = res.get("title_note") or res.get("title_en") or ""  # the question in the interview's language, when it differs
+    title = re.sub(r"\s*/\s*", ", ", str(title).strip()) or sid  # the separator " / " belongs to the heading
+    note = re.sub(r"\s+/\s+", ", ", str(note).strip())  # the same for the second title, which may be empty
+    out = [f"### {sid}. {title}" + (f" / {note}" if note and note != title else ""), ""]  # the heading, the second title only when given
     if res.get("key"):  # the key line is optional
-        out += [f"**핵심** {str(res['key']).strip()}", ""]  # the 핵심 line under the heading
+        out += [f"**{lang.label('key', own)}** {str(res['key']).strip()}", ""]  # the key line under the heading
     for pair in res.get("lines") or []:  # the dialogue, one [label, text] pair per line
         if not isinstance(pair, (list, tuple)) or len(pair) != 2:  # a malformed line is left out (the check then sees the gap)
             continue
-        who, txt = pair  # the speaker label and what is said
-        if who in ("면접관", "나", "해석"):  # only the three labels of the format
+        who, txt = lang.canonical(str(pair[0])), pair[1]  # the speaker label as the readers know it, and what is said
+        code = {"면접관": "iv", "나": "me", "해석": "tr"}.get(who)  # only the three labels of the format
+        if code:
             line = " ".join(str(txt).split())  # one line: newlines and runs of spaces collapse
-            out.append(f"**{who}** {line}")  # the label in bold, as the scene format writes it
+            out.append(f"**{lang.label(code, own)}** {line}")  # the label in bold, in the person's language
     out.append("")  # a blank line closes the dialogue
     if str(res.get("caution", "")).strip():  # the caution is optional too
-        out += [f"**주의** {str(res['caution']).strip()}", ""]  # the 주의 line after the dialogue
+        out += [f"**{lang.label('caution', own)}** {str(res['caution']).strip()}", ""]  # the caution after the dialogue
     return "\n".join(out)  # the scene as one markdown text
+
+
+def my_lines(res):
+    """What I would say in a drafted answer: its lines labelled 나 or Me."""
+    return [str(txt) for who, txt in (res.get("lines") or []) if lang.canonical(str(who)) == "나"]  # either label
 
 
 def model_ask(backend):
@@ -152,7 +194,7 @@ def model_ask(backend):
 
     def ask(prompt, entry):  # the same signature as a test stand-in; the entry is not needed here
         # one JSON scene; a missing required key makes llm.run ask again
-        return llm.run("interview-draft", prompt, system=SYSTEM, want_json=True, required=("title_ko", "title_en", "key", "lines"),
+        return llm.run("interview-draft", prompt, system=SYSTEM, want_json=True, required=("title", "key", "lines"),
                        backend=backend, timeout=300, schema=SCHEMA)  # a whole scene takes longer than a short call
     return ask  # main() calls it once per scene
 
@@ -165,21 +207,26 @@ def free_path(d, stem):
     return d / f"{stem}-{n}.md", d / f"{stem}-{n}.rejected.md"  # the drafts file and its rejected twin share the number
 
 
-def judge(job, letter, md, res, ev_text, kind, orgs, own):
-    """Every reason a drafted scene is not kept; an empty list when it passes."""
+def judge(job, letter, md, res, ev_text, kind, orgs, own, note=None, practical=""):
+    """Every reason a drafted scene is not kept; an empty list when it passes. note: the kit's note language; practical: the
+    person's preferences (logistics.block), the only source of a practical answer's amounts and dates."""
     with tempfile.TemporaryDirectory() as tmp:  # check this one scene on its own, strictly
         f = pathlib.Path(tmp) / "scene.md"  # a scratch file for the checker
         f.write_text(f"## {letter}. check\n\n" + md, encoding="utf-8")  # under a section heading, as the checker expects
-        scenes, bad = check.check_path(job, f, strict=True, orgs=orgs if kind in EXPLAINING else None)  # the parsed scenes and the problems found
+        scenes, bad = check.check_path(job, f, strict=True, orgs=orgs if kind in EXPLAINING else None, note=note)  # the parsed scenes and the problems found
     # every problem as a readable reason; no parsed scene at all means the dialogue was missing
     reasons = [i18n.reason(c, **s) for _, probs in bad for c, s in probs] if scenes else ["no dialogue"]
     if scenes:  # a parsed scene: also hold my lines to the evidence
         import factcheck  # the shared claim-strength check, the one resume and cover letter drafts use
-        mine = [str(txt) for who, txt in (res.get("lines") or []) if who == "나"]  # only what I would say
+        mine = my_lines(res)  # only what I would say
         reasons += [factcheck.claim_text(c) for c in factcheck.claim_issues(" ".join(mine), ev_text.splitlines())]  # one reason per overclaim ("led" against "helped")
         gone = check.denials(mine, own)  # a scene must not deny what the person's own documents show
         if gone:  # it does
             reasons.append(i18n.reason("denial", list=", ".join(gone[:8])))  # the names it denies
+        if kind in PRACTICAL:  # pay, dates, notice: every figure is the person's own, never the model's
+            made = sorted(n for n in check.nums(" ".join(mine)) if n not in check.nums(practical))  # a figure the preferences do not hold
+            if made:
+                reasons.append(i18n.reason("practical", list=", ".join(made)))
     return reasons
 
 
@@ -194,7 +241,7 @@ def model_verify(backend):
 
 def wrong_claims(verify, source, res):
     """What the second reading found in a scene, each with a quote that is really in it: [{quote, why, fix}]."""
-    mine = [str(txt) for who, txt in (res.get("lines") or []) if who == "나"]  # what I would say
+    mine = my_lines(res)  # what I would say
     plain = " ".join(" ".join(check.sentences(x)) for x in mine)  # without its speech marks
     around = source.around(plain)  # the evidence around it, as the scene says it
     found = (verify(VERIFY.format(scene=plain, evidence=around)) or {}).get("problems") or []  # the second reading's list
@@ -217,16 +264,22 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
     dd = d / "drafts"  # drafts live in the output folder
     done = answered(dd) if dd.is_dir() and not want else set()  # a second run goes on with the questions the first did not reach
     # by default, what no scene or draft covers, the likeliest first
-    chosen = [r for r in rows if r["id"] in want] if want else ranked([r for r in rows if r["coverage"] == "none" and r["id"] not in done])
+    first = planmod.FIRST.get((planmod.next_round(job) or {}).get("kind"), ())  # what the next round is about is written first
+    chosen = [r for r in rows if r["id"] in want] if want else ranked([r for r in rows if r["coverage"] == "none" and r["id"] not in done], first)
     if limit:  # --limit keeps only the first few
         chosen = chosen[:limit]
     if not chosen:  # nothing to draft
         say(i18n.t("draft_nothing"))  # say so
         return 0  # not an error
     ask = ask or model_ask(backend)  # the model, or a stand-in from a test
+    langs = check.languages(job)  # the interview's language, the person's own, the line under each line, plain words, the path
     pack = check.style_pack(job)  # the wording rules go into the prompt
+    parts = prompt_parts(langs, pack)  # the rules' parts that follow the languages
+    practical = logistics.block(job, langs["own"], langs)  # the person's preferences, and the offer when there is one
     # the banned words as plain words: the regex endings are cut so the model can read them
     banned = ", ".join(w.replace("\\w*", "").replace("(?:e|es|ed|ing)", "e") for w in pack["interview"].get("banned_words", []))
+    if langs["speak"] == "ko":  # an interview held in Korean: its own banned words too
+        banned = ", ".join(x for x in [banned] + list(pack["interview"].get("banned_words_ko", [])) if x)
     # the forbidden patterns with their reasons, or "none"
     forbidden = "; ".join(f'{f["pattern"]} ({f.get("why", "")})' for f in pack["interview"].get("forbidden", [])) or "none"
     stories = [it for it in items if it.get("role") == "reference"]  # stories and notes
@@ -236,7 +289,7 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
     nxt, cats = next_ids(items), categories(items)  # new ids and the headings they join
     kit_letters = {**LETTERS, **(job.kit.get("draft_sections") or {})}  # the kit may move kinds to other letters
     kit_letters["asked"] = asked_letter(job, cats, kit_letters, nxt)  # a section of their own, never another one's letter
-    lang = i18n.lang()  # headings of new sections in the message language
+    heads = langs["own"]  # headings of new sections in the person's language, as the scenes' labels
     planned = []  # (entry, letter, id) in writing order
     for entry in chosen:  # ids are given out first, so they do not depend on which scene finishes first
         letter = kit_letters.get(entry["kind"], "X")  # the section the scene joins
@@ -250,7 +303,7 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
     finished = [0]  # scenes finished, for the progress callback
 
     def heading(letter):  # the kit's own heading for the letter, else a new one named after the kind that maps to it
-        return cats.get(letter) or f"{letter}. {KIND_NAMES[lang].get(next((k for k, v in kit_letters.items() if v == letter), ''), letter)}"
+        return cats.get(letter) or f"{letter}. {KIND_NAMES[heads].get(next((k for k, v in kit_letters.items() if v == letter), ''), letter)}"
 
     def save():  # the passing scenes so far, in writing order, so a run that stops part way keeps them
         groups = {}  # letter -> its scenes
@@ -267,17 +320,20 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
         if stop.is_set() or (cancel and cancel()):  # the model stopped for another scene, or the person stopped the run
             return  # not asked again
         ev_text = source.collect(entry)  # computed once: the prompt and the claim check both use it
+        if entry["kind"] in PRACTICAL:  # pay, dates and place: the person's own preferences first, with what to write where one is missing
+            ev_text = practical + "\n\n" + ev_text
+        asked = (entry.get("ask") or {}).get(langs["speak"]) or (entry.get("ask") or {}).get("en") or [entry.get("text", "")]  # the question as it is asked in the interview's language
         # the writing rules with this entry's question, source, evidence and wording rules filled in
-        prompt = PROMPT.format(kind=entry["kind"], question=entry["ask"]["en"][0], source=entry["source"], evidence=ev_text, depth=depth_of(entry["kind"]),
-                               banned=banned or "none", forbidden=forbidden)  # "none" so no slot is left empty
+        prompt = PROMPT.format(kind=entry["kind"], question=asked[0], source=entry["source"], evidence=ev_text, depth=depth_of(entry["kind"], langs["stage"]),
+                               banned=banned or "none", forbidden=forbidden, **parts)  # "none" so no slot is left empty
         md, reasons, tell = f"### {sid}. (no scene)\n", ["no answer"], []  # until the model answers; what the second try is told
         try:
             for attempt in (1, 2):  # a scene that fails is written once more with the reasons in hand
                 res = ask(prompt if attempt == 1 else prompt + REPAIR.format(reasons="; ".join(tell)), entry)  # one model call for this scene
-                md = scene_md(sid, res) + f"- **근거**: {entry['id']} ({entry['source']})\n"  # the source of the question, hidden on the page
-                reasons = judge(job, letter, md, res, ev_text, entry["kind"], orgs, own)  # what the checks say
+                md = scene_md(sid, res, langs["own"]) + f"- **근거**: {entry['id']} ({entry['source']})\n"  # the source of the question, hidden on the page
+                reasons = judge(job, letter, md, res, ev_text, entry["kind"], orgs, own, langs["note"], practical)  # what the checks say
                 # hard to say aloud: worth one more try, but no reason to throw away a true scene
-                hard = check.hard_to_say([str(txt) for who, txt in (res.get("lines") or []) if who == "나"]) if attempt == 1 else []
+                hard = check.hard_to_say(my_lines(res), langs["plain"]) if attempt == 1 else []
                 if not reasons and not hard:  # it passed
                     break
                 if attempt == 1:  # the second try is told all of it
@@ -287,8 +343,8 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
                 if wrong:  # something to put right
                     told = "; ".join(f'"{x.get("quote")}": {x.get("why", "")} {x.get("fix", "")}'.strip() for x in wrong)  # each with what the evidence backs
                     fixed = ask(prompt + "\n\n## More evidence\n" + around + REPAIR.format(reasons=told), entry)  # the whole scene again, with the wider evidence
-                    fixed_md = scene_md(sid, fixed) + f"- **근거**: {entry['id']} ({entry['source']})\n"  # in the kit's format
-                    if not judge(job, letter, fixed_md, fixed, ev_text + "\n" + around, entry["kind"], orgs, own):  # it still passes the checks
+                    fixed_md = scene_md(sid, fixed, langs["own"]) + f"- **근거**: {entry['id']} ({entry['source']})\n"  # in the kit's format
+                    if not judge(job, letter, fixed_md, fixed, ev_text + "\n" + around, entry["kind"], orgs, own, langs["note"], practical):  # it still passes the checks
                         md = fixed_md  # the corrected scene stands
         except llm.LLMUnavailable as e:  # no model or it stopped: keep what was written
             with lock:  # one reason is enough
@@ -318,7 +374,7 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
     problems = 0  # the final check of the written file
     if written:  # a drafts file only when something passed
         # the whole file checked once more for its form and wording, as it will be read; grounding was judged scene by scene
-        _, bad = check.check_path(job, path, strict=True, orgs=orgs)
+        _, bad = check.check_path(job, path, strict=True, orgs=orgs, note=langs["note"])
         problems = len(bad)  # scenes with problems in the combined file
     if rejected:  # a rejected file only when something failed
         # each rejected scene with its reasons in an HTML comment above it

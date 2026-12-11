@@ -124,7 +124,9 @@ function bm25(qm) {  // score of every item for a query term map
 // <<< engine:words
 // >>> engine:script
 // ---------- markdown for the cards ----------
-const FIELD = /^(?:-\s+)?\*\*(핵심|KO|EN|국문|주의|꼬리 대비|면접관|나|해석)(?:\(([^)]*)\))?\*\*\s*[:：]?\s*(.*)$/;  // labelled field line
+const FIELD = /^(?:-\s+)?\*\*(핵심|KO|EN|국문|주의|꼬리 대비|면접관|나|해석|Key|Caution|Follow-up|Interviewer|Me|Translation)(?:\(([^)]*)\))?\*\*\s*[:：]?\s*(.*)$/;  // labelled field line
+const FIELD_ALIAS = { Key: "핵심", Caution: "주의", "Follow-up": "꼬리 대비", Interviewer: "면접관", Me: "나", Translation: "해석" };  // a file written in English labels its fields in English
+const fieldOf = (s) => { const f = s.match(FIELD); if (f) f[1] = FIELD_ALIAS[f[1]] || f[1]; return f; };  // a labelled line, its label read as the Korean one the page knows
 const FIELD_CLASS = { "핵심": "key", KO: "ko", "국문": "ko", EN: "en", "주의": "note", "꼬리 대비": "note", "면접관": "en iv", "나": "en me", "해석": "ko tr" };  // dialogue: the interviewer's and my English lines, each with its 해석 under it
 const LABELS = STR.labels || {};  // how each field label is shown in the page's language (the files always use the Korean labels)
 const labelOf = (k) => (k ? LABELS[k] || k : "");  // a shown label; an empty speaker stays empty
@@ -152,7 +154,7 @@ const HANGUL = /[가-힣]/;  // a Korean letter
 function koreanSpoken(L) {
   const spoken = [], under = [];  // the first line of each spoken field, and of each 해석 field
   for (const ln of L) {
-    const f = ln.trim().match(FIELD);
+    const f = fieldOf(ln.trim());
     if (!f) continue;
     if (f[1] === "면접관" || f[1] === "나") spoken.push(f[3]); else if (f[1] === "해석") under.push(f[3]);
   }
@@ -170,7 +172,7 @@ function render(md, lead) {  // a small block parser: fields, tables, lists, cod
       while (i < L.length && !L[i].startsWith("```")) buf.push(L[i++]);
       i++; out.push(`<pre>${esc(buf.join("\n"))}</pre>`); continue;
     }
-    const f = ln.trim().match(FIELD);
+    const f = fieldOf(ln.trim());
     if (f) {  // a labelled field and its continuation lines
       const buf = [f[3]]; i++;
       while (i < L.length && L[i].trim() && !FIELD.test(L[i].trim()) && !(isList(L[i]) && !/^\s{2,}/.test(L[i]))) buf.push(L[i++].trim());

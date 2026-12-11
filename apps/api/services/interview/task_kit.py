@@ -292,7 +292,7 @@ class Kits:
         if not isinstance(brief, dict):
             raise ValueError("bad_brief")
         keep = {k: brief[k] for k in ("lang", "minutes", "qa", "when", "format", "where", "request", "topics", "pages", "challenge", "order", "headline",
-                                      "theme", "company") if k in brief}  # only the brief's own keys
+                                      "theme", "company", "preset") if k in brief}  # only the brief's own keys
         m = keep.get("minutes")  # the talk's length, as the form's field allows it: never kept outside 5 to 120 (talk.normalize read 999 as 30 but the brief kept 999)
         if m is not None and not (isinstance(m, (int, float)) and not isinstance(m, bool) and 5 <= m <= 120 and float(m).is_integer()):  # whole minutes, as the field steps: 30.5 was kept, and read as 30 when the talk was made
             raise ValueError("talk_minutes")
@@ -318,6 +318,9 @@ class Kits:
         f = self.talk_folder(job_id) / "talk.json"
         made = read_json(f, None)
         out = {"brief": self.talk_brief(job_id), "made": bool(made), "task": f"talk:{job_id}"}
+        from interview import plan as ivplan  # noqa: E402  the board's rounds
+        portfolio = (ivplan.next_round(self.ws.job_dir(job_id)) or {}).get("kind") == "portfolio"  # a portfolio review is coming
+        out["preset"] = out["brief"].get("preset") or ("portfolio_review" if portfolio else None)  # the talk's shape: its usual topics follow it
         if made:  # the summary the panel shows beside the pages
             ch = made.get("checks") or {}
             out.update(slides=len(made.get("slides") or []), seconds=made.get("seconds", 0), minutes=(made.get("brief") or {}).get("minutes"),
@@ -420,7 +423,7 @@ class Kits:
         with self.model_lock:  # one model task at a time
             backend = self.backend()  # which agent
             try:
-                _, why = ivplan.anticipate(job, backend=backend)  # the scenario and technical questions, asked once per job
+                _, why = ivplan.anticipate(job, backend=backend)  # the situations and job knowledge questions, asked once per job
                 if why:  # the agent could not answer: the rest of the map still stands
                     log.info("expected questions for %s: %s", job_id, why)  # for the log
                 write_json(job.out_dir() / "plan.json", {"job": job.name, "questions": ivplan.build(job)})  # the map with them

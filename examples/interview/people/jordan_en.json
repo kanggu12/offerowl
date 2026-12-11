@@ -1,0 +1,31 @@
+{
+ "_comment": "A fictional product designer for the interview kit example (jobs/iota-product-design), written in English. Every name, company and figure is made up.",
+ "schema": "resume-profile/0.1",
+ "person": {"name": "Jordan Avery", "email": "jordan@example.com", "phone": "+1 555 0100", "location": "Toronto"},
+ "summary": {"headline": "Product designer who runs small usability tests early and turns what people stumble on into simpler flows."},
+ "roles": [
+  {"org": "Kestrel Books", "title": "Product Designer", "type": "full-time", "start": "2021.04", "end": "",
+   "projects": [
+    {"id": "kestrel-checkout", "title": "Checkout redesign", "period": "2022.02 - 2022.07",
+     "summary": "Redesigned the book store checkout after usability tests with 8 readers showed where people gave up.",
+     "points": ["Ran usability tests with 8 readers before and after the redesign", "Cut the checkout from 5 steps to 3",
+                "Worked with two engineers and the payments lead on what could change in the first release"]},
+    {"id": "kestrel-system", "title": "Shared design system", "period": "2023.01 - 2023.10",
+     "summary": "Built a shared component library in Figma with the front-end team, so screens and code use the same parts.",
+     "points": ["Wrote usage notes for each of 40 components", "Held a monthly review with the front-end team"]}]},
+  {"org": "Lumen Studio", "title": "Designer", "type": "contract", "start": "2019.09", "end": "2021.03",
+   "projects": [
+    {"id": "lumen-clinic", "title": "Clinic booking site", "period": "2020.05 - 2020.11",
+     "summary": "Designed the booking flow of a small clinic's website with the studio's developer.",
+     "points": ["Interviewed 5 front-desk staff about the calls they get", "Put opening hours and cancellations on the first screen"]}]}
+ ],
+ "projects": [
+  {"id": "reading-habit", "title": "Reading habit tracker", "start": "2024.03", "end": "2024.06",
+   "summary": "A small app prototype to log reading time, tested with 6 friends over two weeks.",
+   "points": ["Made the log one tap from the home screen after the first week's test"]}
+ ],
+ "education": [{"school": "Northfield College", "major": "Interaction Design", "degree": "B.Des.", "start": "2015.09", "end": "2019.06"}],
+ "skills": [{"category": "Tools", "items": ["Figma", "FigJam", "Maze", "HTML", "CSS"]}],
+ "preferences": {"salary": {"min": 95000, "max": 110000, "currency": "CAD", "basis": "year"}, "notice": "four weeks",
+                 "work_authorization": "Canadian citizen", "locations": ["Toronto"], "remote": "hybrid"}
+}

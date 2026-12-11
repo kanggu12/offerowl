@@ -14,12 +14,14 @@ import re  # heading, field and token patterns
 ITEM_ID = re.compile(r"^(S\d+b?|[A-Z]\d+)\.\s+(.*)$")
 # "A. title" or "0. title": a category heading.
 CAT_ID = re.compile(r"^([A-Z0-9])\.\s+(.*)$")
-# A labelled field line in either file style: "**나** text", "**KO(짧게)** text", "- **면접관**: text".
-FIELD = re.compile(r"^(?:-\s+)?\*\*(핵심|KO|EN|국문|주의|꼬리 대비|면접관|나|해석)(?:\(([^)]*)\))?\*\*\s*[:：]?\s*(.*)$")
+# A labelled field line in either file style: "**나** text", "**KO(짧게)** text", "- **면접관**: text"; a file written in English
+# labels its fields in English ("**Me** text", "**Key** text")
+FIELD = re.compile(r"^(?:-\s+)?\*\*(핵심|KO|EN|국문|주의|꼬리 대비|면접관|나|해석|Key|Caution|Follow-up|Interviewer|Me|Translation)(?:\(([^)]*)\))?\*\*\s*[:：]?\s*(.*)$")
 # A top-level bullet that starts with a bold label: "- **약점**: text".
 LABEL_BULLET = re.compile(r"^-\s+\*\*(.+?)\*\*\s*[:：]?\s*(.*)$")
 # Field names in the files mapped to item keys (the dialogue labels fill the same keys as the older KO and EN fields).
-FIELD_KEY = {"핵심": "key", "KO": "ko", "국문": "ko", "EN": "en", "주의": "note", "꼬리 대비": "note", "면접관": "en", "나": "en", "해석": "ko"}
+FIELD_KEY = {"핵심": "key", "KO": "ko", "국문": "ko", "EN": "en", "주의": "note", "꼬리 대비": "note", "면접관": "en", "나": "en", "해석": "ko",
+             "Key": "key", "Caution": "note", "Follow-up": "note", "Interviewer": "en", "Me": "en", "Translation": "ko"}  # the English labels fill the same keys
 
 
 def plain(md):

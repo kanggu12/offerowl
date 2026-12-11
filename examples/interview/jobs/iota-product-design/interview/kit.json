@@ -1,0 +1,14 @@
+{
+ "_comment": "Kit settings for a fictional product designer interviewed in English, their own language (docs/INTERVIEW.md lists every key). With no key naming them, the interview's language, the missing line under each line and plain-off follow from the posting and the profile.",
+ "ui": "en",
+ "sections": {"O": "Opening", "A": "Introduction", "W": "Portfolio", "D": "Behavioral", "K": "Closing"},
+ "synonyms": [["checkout", "check out", "purchase flow"], ["usability test", "user test", "testing with users"]],
+ "fallback": "K1",
+ "weak_hint": {"en": "Use the K1 frame: \"I haven't done that myself. The closest thing I've done is ..., and I'd start by ...\"",
+               "ko": "K1 틀로 답하세요: \"직접 해 본 적은 없습니다. 가장 가까운 경험은 ...이고, 시작한다면 ...부터 보겠습니다.\""},
+ "examples": {"en": "tell me about yourself, checkout redesign, why Iota, W1", "ko": "자기소개, checkout redesign, why Iota, W1"},
+ "company": {"en": "Iota Learning", "ko": "이오타러닝"},
+ "profile": "people/jordan_en.json",
+ "stories": "people/jordan_stories.md",
+ "grow_skip": ["O", "K"]
+}

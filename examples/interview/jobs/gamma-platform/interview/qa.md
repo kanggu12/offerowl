@@ -35,7 +35,7 @@
 **나** I'm a **backend platform engineer**, / and I've worked on **payments** / and the **deploy platform** / that teams share. // At **Beta Commerce** / I published order status changes / as **Kafka** events, / so settlement and notifications / stopped depending on the order service. // At **Alpha Pay** / I split payment approval / into its **own deploy unit**, / and then I moved every team / to ==one shared deploy path== / on **Argo CD** and **Helm**. // I'd like to bring that work / to your **payment platform**.
 **해석** 저는 백엔드 플랫폼 엔지니어이고, 결제와 팀들이 함께 쓰는 배포 플랫폼을 맡아 왔습니다. 베타커머스에서는 주문 상태 변경을 Kafka 이벤트로 내보내 정산과 알림이 주문 서비스에 기대지 않게 했습니다. 알파페이에서는 결제 승인을 독립 배포 단위로 나눈 뒤, 모든 팀을 Argo CD와 Helm 위의 공용 배포 경로 하나로 옮겼습니다. 그 경험을 감마클라우드의 결제 플랫폼에 가져오고 싶습니다.
 
-**주의** 1분을 넘기지 않는다. 숫자는 묻기 전에는 꺼내지 않는다.
+**주의** 1분을 넘기지 않는다.
 
 ### A2. 왜 감마클라우드인가 / Why Gamma Cloud?
 

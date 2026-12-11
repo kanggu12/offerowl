@@ -84,6 +84,13 @@ class TestInterviewViews(PanelCase):
         self.assertFalse(view["model"])  # no similarity model on this PC's setting
         self.assertIn("text", view["items"][0])  # the script itself, for the cards
 
+    def test_the_board_says_the_kit_s_languages(self):
+        board = json.loads(self.read(f"/api/v1/jobs/{q(self.job)}/interview")[2])  # the interview studio's board
+        langs = board["languages"]  # what the map's questions and the scenes are written in
+        self.assertEqual({"speak", "own", "note", "plain", "stage"}, set(langs))
+        self.assertIn(langs["speak"], ("ko", "en"))  # the interview's language
+        self.assertEqual(langs["note"] == "none", langs["speak"] == langs["own"])  # a note only in another language
+
     def test_an_unchanged_view_and_deck_are_a_304(self):
         for part in ("view", "deck"):
             path = f"/api/v1/jobs/{q(self.job)}/interview/{part}?lang=ko"

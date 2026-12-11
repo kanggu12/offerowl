@@ -39,6 +39,18 @@ class BriefTest(unittest.TestCase):
         self.assertEqual(talk.kinds_of("The hardest problem you solved"), ["challenge"])
         self.assertEqual(talk.kinds_of("Why this company?"), ["motivation"])
         self.assertEqual(talk.kinds_of("A system you would design for us"), ["custom"])
+        self.assertEqual(talk.kinds_of("경험과 역량"), ["experience"])  # the usual second topic, for any path
+        self.assertEqual(talk.kinds_of("대표 작업과 진행 방식"), ["experience"])  # a designer's or a writer's work
+
+    def test_a_portfolio_review_walks_through_the_work(self):
+        """The portfolio review preset: the person, the work and how they went about it, the hardest decision, what they
+        want to do, in the portfolio's order; the topics the brief names still win."""
+        b = talk.normalize({"preset": "portfolio_review"}, "en")
+        self.assertEqual(["About me", "My work and how I went about it", "The hardest decision in it", "What I want to do in this role"], [t["title"] for t in b["topics"]])
+        self.assertEqual([["intro"], ["experience"], ["challenge"], ["motivation", "plan"]], [t["kinds"] for t in b["topics"]])
+        self.assertEqual(("portfolio", "portfolio_review"), (b["order"], b["preset"]))
+        self.assertEqual(["작업 소개"], [t["title"] for t in talk.normalize({"preset": "portfolio_review", "topics": ["작업 소개"]}, "ko")["topics"]])
+        self.assertEqual(("time", None), (talk.normalize({}, "ko")["order"], talk.normalize({"preset": "nonsense"}, "ko")["preset"]))  # the usual talk
 
     def test_defaults_and_minutes(self):
         """No brief: the usual four topics share the half hour; given minutes stay, the rest is shared by what each asks."""

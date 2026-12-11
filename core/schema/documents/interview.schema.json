@@ -11,6 +11,17 @@
     "counts"
   ],
   "properties": {
+    "languages": {
+      "type": "object",
+      "description": "The kit's languages and the person's path (src/interview/lang.py): the interview's language, the person's own, the note under each spoken line, plain words, the path.",
+      "properties": {
+        "speak": {"enum": ["ko", "en"]},
+        "own": {"enum": ["ko", "en"]},
+        "note": {"enum": ["ko", "en", "none"]},
+        "plain": {"type": "boolean"},
+        "stage": {"enum": ["new_grad", "changer", "experienced"]}
+      }
+    },
     "ready": {
       "type": "boolean",
       "description": "The job has an interview kit folder."
@@ -33,7 +44,10 @@
               "term",
               "behavioral",
               "company",
+              "logistics",
+              "offer",
               "scenario",
+              "case",
               "technical",
               "opening"
             ]

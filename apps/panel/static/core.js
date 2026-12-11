@@ -345,7 +345,7 @@ function newestFirst(list) {                                                    
 const RATING = { strong: "Met", weak: "In part", none: "Not met" };                 // how well a posting line is covered: the words Insights uses
 const RATING_CLS = { strong: "rate strong", weak: "rate weak", none: "rate none", draft: "ai" };   // its lamp: met, in part, not met, as the figures colour them
 const CATEGORY = { asked: "Asked before", posting: "Posting lines", resume: "Resume lines", portfolio: "Portfolio pages", term: "Terms", behavioral: "Behavioral",  // the question map's kinds
-  company: "Company", opening: "Opening", scenario: "Scenarios", technical: "Technical questions" };
+  company: "Company", opening: "Opening", scenario: "Situations", case: "Case questions", technical: "Job knowledge", logistics: "Pay and timing", offer: "After the offer" };
 const AGENT_NAME = { "claude-code": "Claude Code", codex: "Codex", "openai-compat": "Local model", none: "No agent", standin: "Stand-in", auto: "AI agent" };  // names a person knows; "auto" is the card while "Find it automatically" has found none
 const AGENT_CHOICES = [["auto", "Find it automatically"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "Off"]];   // the settings menu's and the guide's list; no agent reads as the state it leaves, the card's own word
 const VIEWS = [["make", "Make"], ["profile", "Profile"], ["jobs", "Applications"], ["documents", "Documents"], ["insights", "Insights"], ["library", "Library"]];   // an application holds its fit, questions, interview and progress  // the navigation, in order: making first

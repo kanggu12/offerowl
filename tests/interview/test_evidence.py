@@ -9,6 +9,7 @@ import unittest  # the test runner
 import helpers  # the import path and the example
 from interview import check, corpus, draft, plan  # the commands
 from interview.evidence import Evidence, clean, pieces, role_head  # the reader
+from interview.job import Job  # a kit
 
 
 def workspace(profile, posting="# Job\n\n- Run the clusters\n", resume=None):
@@ -148,7 +149,27 @@ class ClaimTest(unittest.TestCase):
     def test_orgs_come_from_either_form_of_a_role(self):
         tmp, job = workspace({"roles": [{"heading": "감마랩스 (Gamma Labs)", "career": {"en": {"name": "Gamma Labs"}, "ko": {"name": "베타커머스(Beta Commerce)"}}}, {"org": "Acme Pay"}]})  # both forms
         self.addCleanup(shutil.rmtree, tmp)  # removed afterwards
-        self.assertEqual({"Gamma Labs", "Beta Commerce", "Acme Pay"}, check.person_orgs(job))  # the Latin names
+        self.assertEqual({"Gamma Labs", "Beta Commerce", "Acme Pay", "감마랩스", "베타커머스"}, check.person_orgs(job))  # the Latin names and the Korean ones
+
+    def test_korean_lines_have_claims_and_denials(self):
+        # what a Korean answer says happened is grounded, an explanation of how things work is not
+        said = ["카파뷰티에서는 문의를 세 유형으로 나눴습니다. // 저는 먼저 지표를 봅니다. // 재방문율이 27%로 올랐습니다."]
+        self.assertEqual(["카파뷰티에서는 문의를 세 유형으로 나눴습니다.", "재방문율이 27%로 올랐습니다."], check.claim_sentences(said, ["카파뷰티"]))
+        self.assertEqual([], check.claim_sentences(["이런 경우에는 먼저 지난 기록이 있는지 봅니다. // 그다음 담당자에게 묻겠습니다."]))  # there is, will: no claim
+        own = check.latin_tokens("Figma, Excel")  # the words of the person's own documents
+        self.assertEqual(["Figma"], check.denials(["Figma는 써 본 적이 없습니다."], own))  # a Korean denial of the person's own tool
+        self.assertEqual([], check.denials(["Figma는 디자이너와 같이 씁니다."], own))  # no denial
+
+    def test_korean_spoken_scene_has_its_own_wording_rules(self):
+        job = Job(helpers.JOB)  # the fictional example, read only
+        rules = check.compiled(check.style_pack(job))  # the built-in rules and the example's pack
+        rules["note"] = "none"  # an interview held in the person's own language: no line under the spoken ones
+        dialogue = [("면접관", "자기소개 부탁드립니다.", 1), ("나", "좋은 질문입니다. 저는 혁신적인 캠페인을 좋아합니다.", 2)]
+        pool = check.Pool(job, False, set())  # numbers and names
+        codes = [c for c, _ in check.check_scene({"id": "A1"}, dialogue, [], rules, pool, None, 0, [])]
+        self.assertIn("banned", codes)  # 혁신적, said in Korean
+        self.assertIn("padding", codes)  # 좋은 질문입니다
+        self.assertNotIn("no_tr", codes)  # no line under each line is asked for
 
 
 class DraftRulesTest(unittest.TestCase):
