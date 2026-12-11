@@ -523,7 +523,7 @@ function jobDetail(j, phone) {                                                  
   const f = fitOf(j.id);                                                            // its fit
   const tk = task("tailor:" + j.id);                                                // the tailor task
   const run = task("autopilot").state === "running";                                // a whole run goes now
-  const noCareer = (S.problems || []).includes("no_roles");                          // no job held among the facts: a run for this job is refused (autopilot.start)
+  const noCareer = (S.problems || []).includes("no_record");                         // no role, school, project or activity among the facts: a run for this job is refused (autopilot.start)
   const tab = ["fit", "docs", "questions", "interview", "progress"].includes(UI.jobTab) ? UI.jobTab : "fit";  // the part shown
   const parts = [["fit", "Fit", 0], ["docs", "Documents", 0], ["questions", "Application questions", (j.questions || []).length], ["interview", "Interview", 0],
     ["progress", "Progress", (j.reminders || []).filter((r) => !r.done).length]];   // the job's parts, with a count where one asks for attention

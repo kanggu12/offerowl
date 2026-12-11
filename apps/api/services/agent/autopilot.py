@@ -24,6 +24,8 @@ from pathlib import Path  # paths
 
 from .. import applications, documents, profile  # a job added, a build's record, the facts kept and the details filled in, as the panel's keys do
 from ...core.routing import text_field  # a request's text, or refused
+import market  # noqa: E402  src/market.py (on the path the services set): the editions a run makes, their defaults and colour
+import record  # noqa: E402  src/record.py: a role, a school, a project or an activity make a record
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 GENERAL_EDITION = "-general"  # the edition with no job (the documents' drafts.GENERAL has the same name)
@@ -259,14 +261,14 @@ def start(api, req: dict) -> dict:
     with_job = bool(posting.strip() or url.strip())  # a posting turns on the job's steps
     again = api.need_job({"job": req["again"]}) if req.get("again") else ""  # one edition's PDFs once more
     job = api.need_job({"job": req["job"]}) if req.get("job") else ""  # a job already added: its documents from the facts kept
-    if job and not api.facts.profile().get("roles"):  # nothing to tailor yet
+    if job and not record.has_record(api.facts.profile()):  # nothing to tailor yet
         raise ValueError("no_files")
     theme = req.get("theme") if req.get("theme") in documents.THEMES else "navy"  # the colour the person picked on the canvas
     pages = max(1, min(7, int(req.get("max_pages") or 3))) if str(req.get("max_pages") or "3").isdigit() else 3  # the page limit, 1 to 7 as /jobs/build takes it (routes.pages_of) and the panel offers
-    if not again and not job and not mids and not paths and not (with_job and api.facts.profile().get("roles")):  # nothing to read, and no career kept to tailor
+    if not again and not job and not mids and not paths and not (with_job and record.has_record(api.facts.profile())):  # nothing to read, and no record kept to tailor
         raise ValueError("no_files")
     files, skipped = collect(paths)  # what the paths hold (walked once: the run reads this list)
-    if paths and not files and not mids and not again and not job and not (with_job and api.facts.profile().get("roles")):
+    if paths and not files and not mids and not again and not job and not (with_job and record.has_record(api.facts.profile())):
         raise ValueError("no_files_at_paths")  # nothing readable where the person pointed: said now, not by a run that stops at once
     if (api.card.chosen() or "none") == "none":  # no agent: only Offerowl's own profile files can be read
         names = [Path(str(f)).name for f in files] + [m.get("name") or "" for m in api.ws.materials() if m["id"] in mids]
@@ -417,9 +419,9 @@ class Run:
         # 3. keeping: every fact whose quote checked out
         self.step("keep", "running")
         kept = profile.keep_all(api)  # the panel's own "keep all"
-        if not api.facts.profile().get("roles"):  # no job held in what was read: a resume needs one
-            self.step("keep", "failed", "no_roles")
-            return {"state": "error", "error": {"code": "no_roles"}}
+        if not record.has_record(api.facts.profile()):  # no role, school, project or activity in what was read: nothing to tell
+            self.step("keep", "failed", "no_record")
+            return {"state": "error", "error": {"code": "no_record"}}
         self.step("keep", "done", str(kept))
         return None
 
@@ -446,8 +448,8 @@ class Run:
                 except Exception as exc:  # noqa: BLE001  a missing name is said at the PDFs, with a field to fill
                     log.exception("autopilot contact failed")
                     self.step("contact", "failed", type(exc).__name__)
-        elif not api.facts.profile().get("roles"):  # a posting alone, and no job kept yet to tailor
-            return {"state": "error", "error": {"code": "no_roles"}}
+        elif not record.has_record(api.facts.profile()):  # a posting alone, and no record kept yet to tailor
+            return {"state": "error", "error": {"code": "no_record"}}
         jid = job or GENERAL_EDITION  # the job asked for, else the edition with no job, unless a posting came
         if with_job and not job and not self.stopped():  # 4. the posting: its card, then the agent's reading of it
             self.step("analyze", "running")

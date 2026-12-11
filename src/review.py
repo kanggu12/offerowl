@@ -13,23 +13,39 @@ import hashlib  # candidate id
 import re  # reading periods, grouping company names
 
 import llm  # the message helper and the language setting
+import record  # the record's rules: what makes one, the top-level projects
 
 SCHEMA = "resume-profile/0.1"  # profile schema
 # kinds that go to a list section, with the section names (Korean, English)
 SECTION = {"paper": ("논문", "Publications"), "patent": ("특허", "Patents"), "award": ("수상", "Awards"),
-           "certificate": ("자격증", "Certificates"), "other": ("기타", "Other")}
+           "certificate": ("자격증", "Certificates"), "licence": ("자격·면허", "Licenses & Certifications"),
+           "language": ("어학", "Languages"), "activity": ("대외활동", "Activities"), "training": ("교육 이수", "Training"),
+           "volunteer": ("봉사활동", "Volunteering"), "other": ("기타", "Other")}
+DATED = ("licence", "language", "activity", "training", "volunteer")  # list kinds whose line names where and when, as a resume lists them
 ROLE_FIELDS = ("title", "start", "end")  # fields a role candidate fills
+# where a project was done, by the words of its organisation: a course or a school, a club or a society, the person's own
+# client work. A project at an organisation these words do not name is work done at a job, as before
+STUDY = re.compile(r"대학교|대학원|대학|학교|학원|아카데미|부트캠프|캠프|교육과정|과정|강좌|수업|캡스톤|university|college|school|academy|bootcamp|"
+                   r"course|class|capstone|program(?:me)?\b", re.I)
+CLUB = re.compile(r"동아리|학회|소모임|서포터즈|연합|공모전|해커톤|club|society|hackathon|competition|community", re.I)
+FREELANCE = re.compile(r"프리랜서|외주|freelance|client", re.I)
+# the shape of a link to the person's own page, and the name a resume prints beside it
+LINK_NAMES = (("linkedin.com", "LinkedIn"), ("github.com", "GitHub"), ("behance.net", "Behance"), ("dribbble.com", "Dribbble"),
+              ("gitlab.com", "GitLab"), ("medium.com", "Medium"), ("notion.site", "Portfolio"))
+URL = re.compile(r"(?:https?://)?(?:www\.)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?:/[^\s)>\]\"']*)?")  # an address as written
 
 
 MSG = {  # what this step says, in both languages with the same keys
     "en": {"bad_profile": "this is not a profile in the expected form", "bad_field": "{field} is not in the expected form",
            "no_org": "Company not set", "role_kept": "This role already has a title and dates, so they were left as they are. If they differ, change them in the draft",
            "project_gone": "The project this fact belongs to is not in the profile any more, so it was kept as evidence only and prints nowhere",
-           "need_name": "Please fill in your name", "need_email": "Please fill in your email", "need_role": "Please add at least one role"},
+           "need_name": "Please fill in your name", "need_email": "Please fill in your email",
+           "need_record": "Add a resume, a transcript, project or activity notes", "web": "Web"},
     "ko": {"bad_profile": "프로필 꼴이 다르다", "bad_field": "{field} 꼴이 다르다",
            "no_org": "소속 미정", "role_kept": "이미 직무와 기간이 있어 바꾸지 않았다. 다르면 초안에서 고친다",
            "project_gone": "이 사실이 속한 프로젝트가 프로필에 없어 근거로만 남기고 어디에도 인쇄하지 않았다",
-           "need_name": "이름을 채워 주세요", "need_email": "이메일을 채워 주세요", "need_role": "경력을 하나 넣어 주세요"},
+           "need_name": "이름을 채워 주세요", "need_email": "이메일을 채워 주세요",
+           "need_record": "이력서, 성적증명서, 프로젝트나 활동 메모를 넣어 주세요", "web": "웹"},
 }
 
 
@@ -59,6 +75,8 @@ def normalize(draft) -> dict:
     for k in ("roles", "education", "skills", "sections"):
         if not isinstance(draft[k], list) or not all(isinstance(x, dict) for x in draft[k]):
             raise ValueError(t("bad_field", field=k))
+    if "projects" in draft and (not isinstance(draft["projects"], list) or not all(isinstance(x, dict) for x in draft["projects"])):  # work outside employment, when there is any
+        raise ValueError(t("bad_field", field="projects"))
     for r in draft["roles"]:
         r.setdefault("projects", [])
         if not isinstance(r["projects"], list) or not all(isinstance(p, dict) for p in r["projects"]):
@@ -125,12 +143,79 @@ def _project(draft: dict, pid) -> dict | None:
     """The project of a draft with this id: its own id, else the place id the drafts give a project without one
     (role key and position, as src/write_resume.py project_id writes it)."""
     pid = str(pid or "")
-    for ri, r in enumerate(draft.get("roles") or [], 1):  # numbered from 1, as the drafts number roles
+    for ri, r in enumerate(record.work_roles(draft), 1):  # numbered from 1, as the drafts number roles; the top-level projects last
         rk = re.sub(r"\s+", " ", re.sub(r"==|\*\*", "", str(r.get("key") or r.get("org") or f"role{ri}"))).strip().replace(" ", "_")  # its key, as cover.units_of makes it
         for pi, p in enumerate(r.get("projects") or [], 1):  # its projects
             if isinstance(p, dict) and str(p.get("id") or f"{rk}-{pi}") == pid:  # the one named
                 return p
     return None
+
+
+def project_setting(draft: dict, cand: dict) -> str | None:
+    """Where a project fact's work was done: None for work at a job (it goes under that company, as before), else the kind
+    of a top-level project (record.PROJECT_KINDS): a course or school's is study, a club's an activity, one's own personal,
+    a client's freelance. A company the draft already lists always holds its own projects."""
+    org = str(cand.get("org") or "").strip()  # where it was done, as the fact says
+    key = org_key(org)  # the name's key
+    if key and any((r.get("key") or org_key(r.get("org"))) == key for r in draft["roles"]):  # a company already listed
+        return None
+    if not org:  # no organisation: the person's own work
+        return "personal"
+    if any(isinstance(e, dict) and key and org_key(text_of(e.get("school"))) == key for e in draft.get("education") or []) or STUDY.search(org):  # a school's
+        return "study"
+    if CLUB.search(org):  # a club's or a society's
+        return "activity"
+    if FREELANCE.search(org):  # a client's, as a freelancer
+        return "freelance"
+    return None  # a company: a job held
+
+
+def text_of(v) -> str:
+    """A field written once or per language, as one line (its Korean, else its English)."""
+    if isinstance(v, dict):  # {ko, en}
+        v = v.get("ko") or v.get("en")
+    return str(v or "")
+
+
+def dated(cand: dict) -> str:
+    """A list line that says where and when, as a resume lists a licence or an activity: '간호사 면허 (보건복지부, 2019.02)'.
+    The title, else the statement; the organisation and the period only when the words do not hold them already."""
+    words = " ".join(str(cand.get("title") or cand.get("statement") or "").split())  # what it is
+    more = [x for x in (" ".join(str(cand.get(k) or "").split()) for k in ("org", "period")) if x and x not in words]  # where, when
+    return words + (f" ({', '.join(more)})" if more and words else ", ".join(more) if more else "")
+
+
+def link_of(text: str) -> list | None:
+    """[name, shown text, address] for a link to the person's own page, by its shape: LinkedIn, GitHub, Behance, Dribbble
+    and the like by name, any other site as the person's web page. None when the words hold no address."""
+    m = URL.search(str(text or ""))  # the first address
+    if not m:
+        return None
+    url = m.group(0).rstrip(".,;")  # without a sentence's stop
+    full = url if re.match(r"https?://", url, re.I) else "https://" + url  # an address a reader can open
+    shown = re.sub(r"^https?://(www\.)?", "", full, flags=re.I).rstrip("/")  # as printed
+    name = next((n for host, n in LINK_NAMES if host in shown.lower()), t("web"))  # by its site
+    return [name, shown, full]
+
+
+def section_for(draft: dict, kind: str) -> dict:
+    """The list a kind of fact goes to, made when missing. A certificate joins a licence list already there, and a licence
+    turns a certificate list into one for both, so a person keeps one list of what they are qualified for."""
+    def found(k):  # a list of this kind: by its kind, or by the title review gives it
+        ko = SECTION.get(k, SECTION["other"])[0]
+        return next((s for s in draft["sections"] if s.get("kind") == k or (not s.get("kind") and s.get("title") == ko)), None)
+    if kind == "certificate" and found("licence"):  # licences and certificates in one list
+        return found("licence")
+    if kind == "licence" and not found("licence") and found("certificate"):  # a certificate list becomes the qualifications list
+        sec = found("certificate")
+        sec.update(title=SECTION["licence"][0], title_en=SECTION["licence"][1], kind="licence")
+        return sec
+    sec = found(kind)  # its own list
+    if sec is None:  # the first of its kind
+        ko, en = SECTION.get(kind, SECTION["other"])
+        sec = {"title": ko, "title_en": en, "kind": kind if kind in SECTION else "other", "items": []}
+        draft["sections"].append(sec)
+    return sec
 
 
 def accept(draft: dict, cand: dict, c: str = None) -> str:
@@ -140,7 +225,7 @@ def accept(draft: dict, cand: dict, c: str = None) -> str:
     reject(draft, c)  # remove first, then add again (pressing twice still gives one)
     kind = cand.get("kind")
     start, end = period(cand.get("period", ""))
-    if kind == "role":  # company and role: only the empty fields of the career entry are filled
+    if kind in ("role", "internship"):  # company and role: only the empty fields of the career entry are filled
         r = _role(draft, cand, c)
         filled = {}
         for f, v in (("title", cand.get("title", "")), ("start", start), ("end", end)):
@@ -148,7 +233,13 @@ def accept(draft: dict, cand: dict, c: str = None) -> str:
                 if r.get(f) in ("", None) and not (f == "end" and r.get("end") is None and r.get("start")):
                     r[f] = v
                     filled[f] = v
+        if kind == "internship" and not r.get("type"):  # an internship prints under its own heading and never counts as a career
+            r["type"] = filled["type"] = "intern"
         r.setdefault("filled", {})[c] = filled  # fields this candidate filled and their values (on removal only the fields nobody changed are reset)
+        desc = " ".join(str(cand.get("statement") or "").split())  # what the person did there, in the fact's words
+        if desc and desc != " ".join(str(cand.get("title") or "").split()) and not any(p.get("summary") == desc for p in r["projects"]):  # words of its own
+            r["projects"].insert(0, {"id": "c" + c, "title": "", "period": "", "summary": desc, "cand": c})  # the role's first item: what the work was
+            return ""
         if not filled:
             return t("role_kept")
     elif kind == "project":  # project: a bullet under that company
@@ -164,6 +255,12 @@ def accept(draft: dict, cand: dict, c: str = None) -> str:
             return ""
         if cand.get("project"):  # it names a project that is not there (gone, or an id of another edition): an answer never prints by itself
             return t("project_gone")
+        where = project_setting(draft, cand)  # a course's, a club's or one's own work: never a job held
+        if where:  # a top-level project, printed as Projects and never in the career table
+            draft.setdefault("projects", []).append({"id": "c" + c, "title": cand.get("title", ""), "context": str(cand.get("org") or ""), "kind": where,
+                                                     "period": cand.get("period", ""), "start": start, "end": end or "",
+                                                     "summary": cand.get("statement", ""), "cand": c})
+            return ""
         r = _role(draft, cand, c)
         p = {"id": "c" + c, "title": cand.get("title", ""), "period": cand.get("period", ""), "summary": cand.get("statement", ""), "cand": c}
         if isinstance(cand.get("evidence"), list) and cand["evidence"]:  # the entries an edited item rests on
@@ -183,13 +280,23 @@ def accept(draft: dict, cand: dict, c: str = None) -> str:
             owners = row.setdefault("cand_items", {}).setdefault(it, [])  # every candidate that added the same skill
             if c not in owners:
                 owners.append(c)
-    else:  # papers, patents, awards, certificates, other: list sections
-        ko, en = SECTION.get(kind, SECTION["other"])
-        sec = next((s for s in draft["sections"] if s.get("title") == ko), None)
-        if sec is None:
-            sec = {"title": ko, "title_en": en, "items": []}
-            draft["sections"].append(sec)
-        text = cand.get("statement") or cand.get("title", "")
+    elif kind == "service":  # military or alternative service: the record the Korean edition prints
+        sv = draft.get("service") if isinstance(draft.get("service"), dict) else None  # one record a person has
+        if sv and not sv.get("cand"):  # the person's own record stays
+            return ""
+        draft["service"] = {"label": " ".join(str(cand.get("title") or cand.get("statement") or "").split()), "start": start, "end": end or "", "cand": c}
+    elif kind == "link":  # the person's own page: one more line of the header's links
+        got = link_of(" ".join(str(cand.get(k) or "") for k in ("statement", "title", "quote")))  # by its shape
+        if not got:  # no address in its words
+            return ""
+        person = draft.setdefault("person", {})
+        links = person.setdefault("links", [])
+        if not any(isinstance(x, list) and len(x) > 2 and x[2] == got[2] for x in links):  # once
+            links.append(got)
+            person.setdefault("cand_links", {})[c] = got[2]  # what this fact added (on removal only that one goes)
+    else:  # papers, patents, awards, certificates, licences, languages, activities, training, other: list sections
+        sec = section_for(draft, kind)  # its list, by kind
+        text = dated(cand) if kind in DATED else cand.get("statement") or cand.get("title", "")  # a licence or an activity says where and when
         sec["items"].append(text)
         sec.setdefault("cand_text", {})[c] = text  # the text this candidate added (on removal only that one text is deleted)
     return ""
@@ -218,6 +325,18 @@ def reject(draft: dict, c: str) -> None:
             continue
         keep_roles.append(r)
     draft["roles"] = keep_roles
+    if isinstance(draft.get("projects"), list):  # the work outside employment this fact added
+        draft["projects"] = [p for p in draft["projects"] if p.get("cand") != c]
+        for p in draft["projects"]:  # a line an answer added to one of their ledgers
+            line = (p.get("cand_lines") or {}).pop(c, None)
+            if line is not None:
+                p["body_md"] = "\n".join(x for x in str(p.get("body_md") or "").split("\n") if x != line).strip()
+    if isinstance(draft.get("service"), dict) and draft["service"].get("cand") == c:  # the service record this fact made
+        draft.pop("service")
+    person = draft.get("person") if isinstance(draft.get("person"), dict) else {}
+    url = (person.get("cand_links") or {}).pop(c, None)  # the link this fact added
+    if url is not None:
+        person["links"] = [x for x in person.get("links") or [] if not (isinstance(x, list) and len(x) > 2 and x[2] == url)]
     draft["education"] = [e for e in draft["education"] if e.get("cand") != c]
     for s in draft["skills"]:
         before = len(s.get("items", []))
@@ -269,6 +388,6 @@ def problems(draft: dict) -> list:
         out.append(t("need_name"))
     if not p.get("email"):
         out.append(t("need_email"))
-    if not draft.get("roles"):
-        out.append(t("need_role"))
+    if not record.has_record(draft):  # a role, a school, a project or an activity
+        out.append(t("need_record"))
     return out

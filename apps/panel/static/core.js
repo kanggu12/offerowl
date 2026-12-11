@@ -384,6 +384,7 @@ function errorInfo(code, ctx = {}) {                                            
     name_missing: { msg: t("Your name is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     email_missing: { msg: t("Your email address is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     no_roles: { msg: t("Keep at least one job you held."), fix: t("Open your profile"), go: () => go("profile") },
+    no_record: { msg: t("Add a resume, a transcript, project or activity notes."), fix: t("Open your profile"), go: () => go("profile") },   // no role, school, project or activity kept yet
     engine_not_ready: { msg: t("The typesetting tools are not installed yet."), fix: t("Install them"), go: () => act("/api/v1/engine/setup", {}) },
     renderer_missing: { msg: (S.engine_needs || []).length ? t("Making PDFs needs Docker on this PC. Without it they need: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) })
       : t("Making PDFs needs Docker on this PC for now. The live canvas shows the same document."), fix: t("Get Docker"), href: "https://docs.docker.com/get-docker/" },
@@ -757,7 +758,7 @@ function focusSheet(sel) {                                                      
 // agent), the band shows only while it holds; any other code is the last try's own reason and stays until the next try
 function causeHolds(code) {
   if (["name_missing", "email_missing"].includes(code)) return (S.problems || []).includes(code);   // the person's details, one for every edition, as they are now
-  if (code === "no_roles") { const ed = typeof edition === "function" ? edition() : null;   // the roles: the profile's, unless the edition in view has words of its own
+  if (code === "no_roles" || code === "no_record") { const ed = typeof edition === "function" ? edition() : null;   // the record: the profile's, unless the edition in view has words of its own
     return ed && (ed.own || []).length ? true : (S.problems || []).includes(code); }
   if (["engine_not_ready", "renderer_missing", "browser_missing"].includes(code)) return !!S.engine;   // the typesetting tools as they are now
   if (["agent_unavailable", "needs_agent"].includes(code)) return !agentOn();       // the agent as it is now

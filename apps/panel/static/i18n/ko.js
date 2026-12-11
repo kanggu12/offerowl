@@ -1032,6 +1032,10 @@ CATALOGS.ko = {
   // 0.16.2: the parts of the resume an edition prints
   "Tenure": "재직 기간", "The resume prints it again.": "이력서에 다시 넣었습니다.", "The resume leaves it out.": "이력서에서 뺐습니다.",
   "Changed the parts the resume prints": "이력서 구성을 바꿈",
+  // 0.17.0: the record and the editions
+  "Add a resume, a transcript, project or activity notes.": "이력서, 성적증명서, 프로젝트나 활동 메모를 넣어 주세요.",
+  "Nothing to tell yet": "아직 쓸 내용 없음",
+  "No job, school, project or activity was found in these files. Add a resume, a transcript, project or activity notes.": "넣은 자료에서 경력, 학력, 프로젝트, 활동을 찾지 못했습니다. 이력서, 성적증명서, 프로젝트나 활동 메모를 넣어 주세요.",
   // 0.16.5: the server's refusals in words, and the first answer of a large workspace
   "The file did not read back as it came, so it was not kept. Try again.": "파일을 들어온 그대로 다시 읽지 못해 저장하지 않았습니다. 다시 해 보세요.",
   "That file is not there any more. Open the Library again.": "그 파일이 더는 없습니다. 보관함을 다시 여세요.",
