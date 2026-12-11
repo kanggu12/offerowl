@@ -127,7 +127,7 @@ Every key is optional.
 | Key | Default | Meaning |
 |---|---|---|
 | `ui` | `ko` | language of the page and the messages |
-| `speak` | read from the scenes, else the posting | the language the interview is held in, `ko` or `en`: the drafts, the deck and practice use it. Without it, a kit whose scenes are mostly spoken in Korean is a Korean interview; a kit with no scene yet follows the posting's language (Hangul counted three to a Latin letter, past a 0.3 share), else the person's own |
+| `speak` | read from the scenes, else the posting | the language the interview is held in, `ko` or `en`: the drafts, the deck and practice use it. Without it, a kit whose scenes are mostly spoken in Korean is a Korean interview; a kit with no scene yet is English when the posting is in English (Hangul counted three to a Latin letter, up to a 0.3 share) or the kit was made in English (`ui`, the language the person applied in), Korean when either is Korean, else the person's own |
 | `own` | read from the profile | the person's own language, `ko` or `en`: a scene's labels, title, key line and caution are written in it |
 | `note` | `own` when it differs from `speak`, else `none` | the language of the line under each spoken line, `ko`, `en` or `none` |
 | `plain` | on when `speak` is not `own` | plain words for a speaker of another language: breath marks, short sentences, about 110 words an answer instead of 160, and the deck's lines that ask to hear a question again more slowly |
@@ -166,7 +166,7 @@ Nothing about the person is assumed. The kit reads four things from its files, a
 
 | | Read from | Changes |
 |---|---|---|
-| The interview's language (`speak`) | the scenes, else the posting, else the person's own | the language the drafts are written and the questions asked in, the deck's lines that buy time, practice |
+| The interview's language (`speak`) | the scenes, else the posting and `ui` (English when either is), else the person's own | the language the drafts are written and the questions asked in, the deck's lines that buy time, practice |
 | The person's own language (`own`) | the profile (as the panel reads it), else `ui` | the scenes' labels, titles, key lines and cautions, the headings of new sections |
 | The line under each line (`note`) | `own` when it differs from `speak` | whether a scene pairs every spoken line with its translation, and whether the checks ask for one |
 | The person's path (`stage`) | the profile's roles and projects | the standard questions about the path |
