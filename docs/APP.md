@@ -83,20 +83,21 @@ view with the count of those without evidence in red, and the PDFs made across t
 one. Under the band, every application still going (a dozen at most) stands as a note with "Docs" and "Interview", beside
 "See the board". Under them, three columns read from left to right.
 
-1. **Add your sources**: drop files or a folder anywhere on the page, choose them, or paste a path in the box **Paste a path instead** opens (Windows' `C:\...`, a
+1. **Your files**: drop files or a folder anywhere on the page, choose them, or paste a path in the box **Paste a path instead** opens (Windows' `C:\...`, a
    `\\wsl.localhost\...` path, or a Linux one; under WSL the server maps them). A folder is walked with its subfolders, past
    hidden folders, code folders such as `node_modules`, the system's own folders (`AppData`, `Library`, `Program Files` and the
    like), Office lock files and kinds the readers do not know. It reads up to 80 files of 60 MB each, documents first, then
    notes, then pictures, and stops looking after 4,000 files (a path with nothing readable is said under its box, asked
    first with `POST /api/v1/paths`). A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
-2. **Grounded writing**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
-   contact, read the posting, write the resume, make the English edition, draw the figures, answer the form's questions when the
+2. **Writing from your files**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
+   contact, read the posting, write the resume, make the English edition, draw the deck's figures (only when the deck is on), answer the form's questions when the
    posting lists them, make the PDFs, write interview scripts and save to the Desktop; without a posting, the steps that need one
    are left out. A step that fails leaves the
    others to run; **Stop** ends the run after the step in progress, checked between every step and between the pieces the agent
    reads, and the run then says Stopped. What was read waits in the profile, unkept.
-3. **Finished documents**: a tile per PDF with its first page, in Korean and English, and for a posting the cover letter and the
-   interview scripts; the files copied to the Desktop and a key to open that folder; a line for anything that went wrong.
+3. **Finished documents**: a tile per PDF with its first page, in the languages the setting `langs` names (Korean, English or
+   both; both while it is unset) and with the deck unless the setting `deck` is off, and for a posting the cover letter and the
+   interview scripts; with nothing made yet, one sentence says what a run makes under those settings; the files copied to the Desktop and a key to open that folder; a line for anything that went wrong.
    Only the editions this run made are copied and shown: an English edition that failed this time never stands in with an
    older one.
    When a PDF waits for a name or an email the files do not write, the result asks for it and makes the PDFs again.
@@ -111,6 +112,13 @@ finished run is kept in `out/runs.json` and listed. The name, email and phone go
 empty: the email and phone by their shape, the one the starts of the files write most (never a clone address, a robot's
 address or a picture's name), the name from one small question to the agent, kept only when the files write it. "Try an
 example" leaves first when the person's own files come, with its facts and the details it filled in.
+
+"Try an example" stands beside a list of the fictional people in `examples/people.json` (`GET /api/v1/examples`): each
+person's name, who they are in the page's language, and the person closest to the editions first (the setting `langs`, else
+the page's language: those who write in one of those languages, then those with a profile in each). The key sends the one
+picked to `POST /api/v1/example` with the page's language; a person with a profile in that language is read in it, else in
+their own. Each person's profile follows the record's schema; their folder also holds the files such a person brings
+(`sources/`) and a fictional posting for them (`posting.md`), for trying a real run.
 Under WSL the Desktop is the Windows one, and the folder opens in Explorer.
 
 The scripted first look, "Try an example" with the agent off, reaches the example's resume in about two seconds
@@ -121,9 +129,10 @@ The scripted first look, "Try an example" with the agent off, reaches the exampl
 
 The agent in use with a lamp and one switch ("AI agent" and "Not found" while "Find it automatically" has found none on
 this PC, with a key to each agent's own install page side by side, no one agent's name standing for all of them); its sign-in, with the account and the plan as the CLI reports them; the model
-the last call ran on and the effort named; and the day's requests: how many, their median time, the mean wait for the first
-token and the tokens a second, the tokens they read and wrote, a bar per recent request with its first-token wait marked inside
-it, the dollar sum the CLI reports and the failures with the last one's code, each as
+the last call ran on and the effort named; and the day's requests: how many, their median time and the failures with the
+last one's code in view, and under a closed **Details** (open across redraws once opened) the mean wait for the first token
+and the tokens a second, the tokens they read and wrote, a bar per recent request with its first-token wait marked inside
+it and the dollar sum the CLI reports, each as
 [the agent card](ARCHITECTURE.md#the-agent-card-and-the-days-calls) defines it. The figures are read from `src/llm.py`'s call
 log, which the panel and the app keep with the data (`logs/calls.jsonl` in the data folder; the command line's is
 `output/_llm/calls.jsonl`, and `OFFEROWL_LLM_LOG` names another). It keeps sizes, times, tokens and the model of each call
@@ -136,10 +145,13 @@ panel stands in the middle of Make, and the agent's lamp in the bar opens it fro
   Library, with a count where one asks for attention), the job in view on Documents, the run's lamp while a run goes, the
   agent's lamp, Undo and Settings (the setup guide, theme, motion, language, the agent, the workspace folder, backup and restore,
   and the version again at its foot).
-- **Setup guide** (`setup.js`): four steps over the page, the AI agent, the typesetting, the look and a first start. Each
+- **Setup guide** (`setup.js`): five steps over the page, the AI agent, the typesetting, the look, the documents (the
+  languages a run makes, written as the setting `langs` with the page's language shown and kept until the person picks
+  another, and the portfolio deck on or off, the setting `deck`) and a first start. Step 1 says what each agent needs to
+  sign in (a paid Claude plan or a Claude Console account; a ChatGPT sign-in or an OpenAI API key). Each
   step draws its state as the panel draws it elsewhere (the agent's lamp and keys, the typesetting's error and its fix, the
   menu's language and theme), so a state the panel learns to say is said here with it. A step that needs nothing more
-  wears a tick (the agent ready, the typesetting ready, files in); the look, a choice with no state, keeps its number. With
+  wears a tick (the agent ready, the typesetting ready, files in); the look and the documents, choices with no state, keep their numbers. With
   "Find it automatically" and no agent on this PC, step 1 offers each agent's own install page side by side, of one weight
   (a local model is a choice in its list). It
   opens by itself, on Make, while the workspace's first run is not done (the state's `onboarding.done`, kept with the
@@ -203,7 +215,7 @@ scaled down to the width (a pinch enlarges them).
   of another edition: the panel's own sheet lists the editions with words of their own, the named editions first, and the one you pick is
   copied as it is now; the head then says "Started from" it. A job with words of its own already is replaced only after the sheet has said
   what it has, and one undo takes the copy back ([Starting from another edition](DOCUMENTS.md#starting-from-another-edition)).
-- **Review each project's depth**, a key in the head, opens a sheet at the window's right edge (on a phone, from the foot) with
+- **Review each item's depth**, a key in the head, opens a sheet at the window's right edge (on a phone, from the foot) with
   the edition's depth review: each project item and deck page with what it leaves out, said by its code in the panel's
   language and in the agent's words under it ([The depth review](WRITING.md#the-depth-review)). Items the agent rated come in
   groups by their verdict, with the fit's lamps: **Thin: fill these first** (two or more of what made it hard, the decision
@@ -533,7 +545,8 @@ removed, a quiet key says how many wait in the Trash: under the profile's files,
 - **Style**: the writing rules (Offerowl's own, or a style pack the person added), the blind edition's table (yours or
   Offerowl's, which covers nothing; how many patterns it covers, covers whole and never lets show; "Use your own table" picks a
   JSON file, which is checked and kept in the workspace, and "Use Offerowl's own" takes it away), the document language, the page
-  limit (two to seven), the corners, what tailoring makes (the cover letter, the PDFs), whether the Desktop gets Word and text files
+  limit (two to seven), the corners, what every run makes (the languages, Korean, English or both, the setting `langs`, and the
+  portfolio deck on or off, the setting `deck`), what tailoring makes (the cover letter, the PDFs), whether the Desktop gets Word and text files
   too and the portfolio as a PowerPoint file too, and whether the latest portfolio is kept on the Desktop, with the names it keeps there.
 
   **Square corners on the figures, logos and portfolio** ("그림·로고·포트폴리오 모서리를 직각으로", the setting `corners`, off by
@@ -701,7 +714,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   the tracker's board and timeline, the Library and its Trash with the question before deleting for good and a removal's
   note with its Undo key (then one put back and one deleted through the keys), each inspector tab, the menu, the agent on
   through the stand-in, the agent's panel, the
-  setup guide's four steps the first time and its agent step from the menu, and a
+  setup guide's five steps the first time and its agent step from the menu, and a
   whole run from a dropped file: Make while it runs and when it is done) at 2560x1440,
   1440x900 and 390x844, light and dark, Korean and English, with `tests/app/audit.js`:
   - overflow: text outside its box, text cut by a box that does not scroll, a word broken across lines (a compound word

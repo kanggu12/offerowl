@@ -218,7 +218,7 @@ unit has a verdict. A quote that did not count is kept on the unit (`refused`, a
   the findings still open and the thin units whose gate is still open, as the person acts on them.
 
 It runs as the last stage of a drafting run (the panel's write and tailor tasks, `draft write` unless `--no-depth`), on
-demand from Documents (**Review each project's depth**, whose sheet opens at the window's right edge), through the API
+demand from Documents (**Review each item's depth**, whose sheet opens at the window's right edge), through the API
 (`POST /api/v1/jobs/depth` and the finding's `answer`, `apply` and `leave`), the command line and the MCP tools:
 
 ```bash

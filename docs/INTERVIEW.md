@@ -488,8 +488,8 @@ go under a section of their own: L, or when the kit already uses L for a section
 a later run finds that section by its name.
 
 For each question, the evidence is collected without the model (`src/interview/evidence.py`). Every source is cut into
-passages, and the passages are ranked by the rare words they share with the question (BM25), so "Slurm" counts for much
-more than "job". Each source has its own share of the room: the lines of the resume that was sent, the confirmed facts,
+passages, and the passages are ranked by the rare words they share with the question (BM25), so "CRRT" or "WCAG" counts
+for much more than "job". Each source has its own share of the room: the lines of the resume that was sent, the confirmed facts,
 the passages of the profile's projects and notes, the skill groups, the stories, the portfolio, the posting and the
 research. A question about a portfolio page also has that page whole, and a question that names no topic ("what are you
 most proud of?") has the person's summary and representative work in view. If no project shares a word with the

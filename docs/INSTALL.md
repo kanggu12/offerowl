@@ -33,7 +33,8 @@ it also needs Node.js 22 or newer, Pillow, and poppler or `python3 -m pip instal
 pages ([how they compare](ARCHITECTURE.md#the-renderer)).
 
 **The AI.** One backend at a time ([The AI backend](USAGE.md#the-ai-backend)): Claude Code or Codex you are signed in to, on
-the PC that runs the app or the source; a model server with an OpenAI-compatible address (Ollama, vLLM, LM Studio), for any
+the PC that runs the app or the source ([Claude Code](https://code.claude.com/docs/en/setup) needs a paid Claude plan or a
+Claude Console account, [Codex](https://developers.openai.com/codex/cli) a ChatGPT sign-in or an OpenAI API key); a model server with an OpenAI-compatible address (Ollama, vLLM, LM Studio), for any
 way; or none, where you confirm the facts yourself and the documents are still made and checked. The container and the
 chart carry no Claude Code or Codex, so they use a model server or none.
 

@@ -21,6 +21,7 @@ from apps.api.client import Client  # noqa: E402  the API in this process
 from apps.api.services import applications  # noqa: E402  adding a job
 from apps.api.services.profile import sources  # noqa: E402  the people and their files
 from core.schema import validate  # noqa: E402  the profile's schema
+import cover  # noqa: E402  src/cover.py: the posting parser
 from test_blind import Builds  # noqa: E402  the example kept whole, with the typesetting stood in for
 from test_choices import Base  # noqa: E402  one data folder per test, nothing real called
 from test_pdftools import write_pdf  # noqa: E402  a one-page PDF
@@ -74,6 +75,8 @@ class People(Base):
             if p["id"] != "engineer":
                 src = sources.ROOT / "examples" / p["sources"]  # the files such a person brings
                 self.assertTrue(src.is_dir() and any(src.iterdir()), p["id"])
+                kinds = {i["kind"] for i in cover.parse_posting((src.parent / "posting.md").read_text(encoding="utf-8"))["items"]}  # a posting to try
+                self.assertEqual({"duty", "requirement", "preferred"}, kinds, p["id"])  # its sections read as the parser reads any posting
 
     def test_an_english_person_has_no_photo_and_a_local_phone(self):
         for p in sources.people():

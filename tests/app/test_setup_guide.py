@@ -292,7 +292,7 @@ class SetupGuide(unittest.TestCase):
           [...document.querySelectorAll('#setup .setup-act .btn')].map((e) => e.textContent)]""")
         self.assertEqual(["Off", "Off", ["Turn it on"]], card)  # one word for the state, and the key that changes it
 
-        pages = {"claude-code": "https://code.claude.com/docs/en/setup", "codex": "https://github.com/openai/codex"}  # each agent's own page, as the card carries them
+        pages = {"claude-code": "https://code.claude.com/docs/en/setup", "codex": "https://developers.openai.com/codex/cli"}  # each agent's own page, as the card carries them
 
         def none_found(st):  # "Find it automatically" with nothing on this PC, as the server's card says it (test_choices)
             st["agent"] = {"backend": "auto", "state": "missing", "email": "", "plan": "", "found": [], "install": "", "signing_in": False,
