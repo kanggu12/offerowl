@@ -65,6 +65,7 @@ an English-speaking employer.
 - A company name of two words ("Acme Labs") was not read as a company when an application was added.
 - The English Insights page named the person by their Korean name.
 - A deck item with no title printed four asterisks, and a figure's note could print twice.
+- When a depth review ended, the keyboard fell off the Documents head's key, and off the review's sheet when it was open.
 
 ## [0.16.8] - 2026-12-09
 
