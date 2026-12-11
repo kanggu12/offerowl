@@ -509,7 +509,7 @@ function questionsCard(j) {                                                     
     h("div", { class: "qa-keys" }, h("button", { class: "btn", type: "submit" }, icon("check"), t("Read the questions")),
       h("button", { class: "btn", type: "button", onclick: () => { UI.formFor = j.id; $("formpick").click(); } }, icon("upload"), t("Read from a screenshot or a file")),
       !qs.length && /[가-힣]/.test(`${j.posting_head || ""}${j.role || ""}`) ? h("button", { class: "btn", type: "button",   // a Korean posting that lists no questions: the ones a Korean form asks most
-        onclick: async () => { const r = await act("/api/v1/jobs/questions/paste", { job: j.id, usual: true }); if (r) questionsSaid(r); } }, icon("plus"), t("Add the usual questions")) : null));
+        onclick: async () => { const r = await act("/api/v1/jobs/questions/paste", { job: j.id, usual: true }); if (r) questionsSaid(r); } }, icon("plus"), t("Add the usual questions")) : null));   // its API twin: questions/paste with usual
   return h("section", { class: "qcard", "aria-label": t("Application questions") },   // inside the job's tab: no box of its own
     h("div", { class: "card-h" }, h("h3", { text: qs.length ? tn(qs.length, "{n} question", "{n} questions") : t("No questions yet") }), sentLine(agentOn()),   // a name before the chip that says where they go
       busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),

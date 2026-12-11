@@ -147,8 +147,8 @@ def prompt_for(q: dict, posting: str, facts: list[dict], style: dict, fix: list[
     listing = "\n".join(f"[{f['id']}] {f['text']}" for f in facts)  # the facts with their ids
     length = ("No limit is written on the form: write two to four sentences." if q.get("assumed") else  # no limit to aim at: a short answer
               f"Limit: {q['limit']} {unit_words}. Aim for {int(q['limit'] * AIM[0])} to {int(q['limit'] * AIM[1])}: a short answer is read whole.")  # the lower half of the room
-    return PROMPT.format(language="Korean" if lang == "ko" else "English", question=q["text"], length=length,
-                         posting=(posting or "(none)")[:3000], facts=listing, rules="\n".join(rules))
+    return PROMPT.format(language="Korean" if lang == "ko" else "English", question=q["text"], length=length,  # the question and its length
+                         posting=(posting or "(none)")[:3000], facts=listing, rules="\n".join(rules))  # what it is written from
 
 
 LOCK = threading.Lock()  # questions.json is read, changed and written by the page and by the answering task: one at a time
@@ -166,11 +166,11 @@ def problems(q: dict, answer: str, cites: list[str], facts: dict, style: dict, p
     if n > q["limit"]:  # over the limit
         out.append(f"too_long:{n}/{q['limit']}")
     elif q.get("assumed"):  # no limit on the form: two to four sentences, never measured against the usual limit
-        pass
+        pass  # short is what was asked
     elif n < q["limit"] * SHORT:  # far under it
         out.append(f"too_short:{n}/{q['limit']}")
     elif n > q["limit"] * NEAR:  # close to it: a note, the person may want room of their own
-        out.append(f"near_limit:{n}/{q['limit']}")
+        out.append(f"near_limit:{n}/{q['limit']}")  # said, never written again for (NOTES)
     evidence = "\n".join(facts[c] for c in cites if c in facts) or "\n".join(facts.values())  # what it may say
     # a number, name or tool the facts do not hold; in an English answer every word is Latin, so its words are not each held
     # against the facts (as for a translated sentence, apps/api/services/profile/evidence.py): its numbers and organisations still are

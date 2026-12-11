@@ -1260,14 +1260,14 @@ def with_defaults(pack: dict) -> dict:
     try:  # the default pack ships with the code; a copy without it still runs on the pack alone
         base = json.loads(DEFAULT_PACK.read_text(encoding="utf-8"))  # the default pack as written
     except (OSError, ValueError):  # missing or unreadable: nothing lies under the pack
-        base = {}
+        base = {}  # the pack alone
     if not isinstance(pack, dict) or not isinstance(base, dict):  # a pack that is no object is the caller's to refuse
-        return pack
+        return pack  # as it came
     out = {**base, **pack}  # top-level keys: the pack's win
     for k in ("resume", "cover"):  # the two option objects merge one level down
         if isinstance(base.get(k), dict) and isinstance(pack.get(k), dict):  # both have it
             out[k] = {**base[k], **pack[k]}  # the pack's options over the default's
-    return out
+    return out  # the pack with the default under it
 
 
 def load_style(spec: str | None = None, hints=()) -> dict:
