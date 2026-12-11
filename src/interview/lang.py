@@ -1,9 +1,9 @@
 """The languages of an interview kit, and the market and the stage of the person it is made for.
 
 kit.json may say each of them outright; without a key, it follows from the job's own files:
-  - speak: the language the interview is held in (ko or en): a kit's scenes as most of them are spoken (check.speaks),
-    else the posting's language (Hangul syllables counted three to a Latin letter, more than POSTING_SHARE of them),
-    else the person's own;
+  - speak: the language the interview is held in (ko or en): a kit's scenes as most of them are spoken (check.speaks);
+    with no scene yet, English when the posting is (Hangul syllables counted three to a Latin letter, at most
+    POSTING_SHARE of them) or the kit was made in English, Korean when either is Korean, else the person's own;
   - own: the person's own language (ko or en): the profile's (as the panel reads it), else the kit's "ui";
   - note: the language of the line under each spoken line (ko, en or none): the person's own when the interview is held
     in another, else none;
@@ -56,6 +56,17 @@ def posting_lang(job):
     """The posting's language, or None when the job has no posting text."""
     p = job.in_job(job.kit.get("posting"))  # posting.md unless the kit names another file
     return text_lang(read_text(p)) if p and p.is_file() else None  # read as the plan reads it
+
+
+def empty_kit_speak(job):
+    """The interview's language for a kit with no scene yet: English when the posting is in English or the kit was made in
+    English (its "ui", the language the person applied in: a Korean posting answered with an English resume keeps an
+    English interview), Korean when the posting or the kit is Korean, else the person's own."""
+    posted = posting_lang(job)  # where the job is advertised
+    made = job.kit.get("ui") if job.kit.get("ui") in NAMES else None  # the language the kit was asked for in
+    if "en" in (posted, made):  # either says English
+        return "en"
+    return posted or made or own_lang(job)  # both Korean, one of them Korean, or neither said
 
 
 def own_lang(job):

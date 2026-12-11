@@ -384,14 +384,15 @@ def korean_spoken(dialogue):
 
 def speaks(job) -> str:
     """The language a kit is spoken in: kit.json "speak" ("ko" or "en") says it outright; else "ko" when most of its scenes
-    are spoken in Korean (a Korean interview) and "en" when most are not; a kit with no scene yet follows the posting's
-    language, else the person's own (lang.py)."""
+    are spoken in Korean (a Korean interview) and "en" when most are not; a kit with no scene yet is English when its
+    posting is or when it was made in English (its "ui": the language the person applied in), else Korean when the
+    posting or the kit is, else the person's own (lang.empty_kit_speak)."""
     said = job.kit.get("speak")
     if said in ("ko", "en"):
         return said
     _, scenes = load_scenes(job)  # every scene with its dialogue
     if not scenes:  # nothing written yet: the posting says where the interview is held
-        return lang.posting_lang(job) or lang.own_lang(job)
+        return lang.empty_kit_speak(job)  # the posting and the language the kit was made in
     ko = sum(1 for _, d, _ in scenes if korean_spoken(d))
     return "ko" if ko * 2 > len(scenes) else "en"
 
