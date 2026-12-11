@@ -846,7 +846,7 @@ A profile comes in two forms, and the loader (`src/profile_loader.js`) reads bot
 | `person` | object | `name` and `email` are required. `birth`, `phone`, `linkedin`, `scholar` are optional |
 | `summary` | object | `intro`, `highlights`, `layers` (the summary paragraph, the representative cards, the layers of the overview figure) |
 | `roles[]` | list | One company. `key`, `heading`, `period`, `career` (the period and the Korean and English names; null for a short career), `context[]` (context sections such as a business overview), `projects[]` |
-| `roles[].projects[]` | list | One project. `id` (company key plus a number), `title`, `period`, `body_md` (the evidence text), `source` (the source file and line) |
+| `roles[].projects[]` | list | One project. `id` (company key plus a number), `title`, `period`, `body_md` (the evidence text), `source` (the source file and line), `signature` (optional `true`: the person's signature work, which the drafting puts first in its role and among the selected projects unless the posting asks most for other work) |
 | `education[]`, `service[]` | list | Education and military service (the period and the Korean and English names) |
 | `skills[]` | list | `category`, `items[]`. The `skillsFocus` of an application edition uses these category names |
 | `sections[]` | list | The remaining sections: papers, patents, awards, certificates, training, press, outside activities (`title`, `body_md`, `source`) |

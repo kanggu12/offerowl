@@ -377,6 +377,7 @@ class RubricTests(unittest.TestCase):  # 0.11.0: the drafting rubric and the per
         self.assertIn("research to production in software", summary)
         self.assertIn("methods, tools and settings the evidence names", comps)  # a competency names methods and settings too
         self.assertIn("users, patients, a budget, an audience", deck)  # a tile's scale in any field
+        self.assertIn("The top agrees with the items already written", summary)  # the summary says what the items say
         for p in (items, summary, comps, deck):  # the rules every prompt shares
             self.assertIn("No definitions of standard terms", p)  # no textbook basics
             self.assertIn("never join facts of two projects in one sentence", p)  # one project at a time, one fact in one place

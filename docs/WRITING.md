@@ -62,7 +62,8 @@ What the prompts ask of each part, in `src/prompts/write_items.md` and the rules
   person joined. The work stands in their place.
 - **No filler**: no definition of a standard term or explanation of a standard method; a thin record writes less. One
   project at a time, and each fact in one part of the document. Parallel parts (a role's items, the cards, a card's rows)
-  share one form. A patient, a student, a customer or another private person is never named.
+  share one form. A patient, a student, a customer or another private person is never named. The top of the resume
+  (headline, intro, cards, selected projects) gives a project the same scope, part and result as its items.
 - **The person's own forms stand**: a job title with two positions or a gloss in parentheses is written whole, and a
   phrase the person's rules keep is never rewritten (below).
 - **A title says the whole scope**: work the person both ran and improved is titled for both (운영 및 고도화, operation
@@ -123,7 +124,7 @@ Each language of each text is held against the text of the ids it cites:
 | facts | `unknown_id`, `no_ev`, `frame_where`, `number`, `number_word`, `name`, `org`, `name_src`, `empty` | dropped after the repair round |
 | style | `banned_char`, `banned_pattern`, `banned_word`, `coined`, `too_long`, `highlight`, `retired` (a phrase the person's pack retired) | dropped after the repair round |
 | claims | `claim`, `proposal` (work the pack says ended as a proposal, written as done) | sent to repair; dropped when still too strong |
-| polish | `ending` (a Korean item ending like prose), `routine` (a highlight that reads as a routine duty), `title_end`, `circumstance` (the only developer, alone, a team's size, a join date) | reported only |
+| polish | `ending` (a Korean item ending like prose), `routine` (a highlight that reads as a routine duty), `title_end`, `circumstance` (the only, first or sole one in a role, alone, a team's size, a join date) | reported only |
 
 - **Numbers** follow the pack: `evidence` (the default) allows a number the cited evidence states; `forbid` allows none
   in the prose. A product name that starts with digits (`389DS`) is a name; a figure with a unit (`400Gbps`) is a number.
@@ -407,7 +408,8 @@ there), else the PDF's text. Every finding is a defect.
 An edition brought in, or edited by hand, may print a period, a number or a title the facts never had, and an edition rewritten for
 one posting may lose an item, a section, a figure or a required line. The pack's `ledger` object holds an edition to the person's
 profile (the ledger: `profile/profile.json` and its English translation, which the build stages for the check), and `structure` to the
-shape the person keeps (`src/check_ledger.py`).
+shape the person keeps (`src/check_ledger.py`). The example below is a fictional engineer's; a nurse would require a licence's
+name (`간호사 면허`) and list other headings.
 
 ```json
 "ledger": {
