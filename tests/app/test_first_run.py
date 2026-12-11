@@ -180,6 +180,22 @@ class NoDeck(Builds):
         self.assertNotIn("deck", [c[0] for c in self.calls])  # none drawn
         self.assertIn("deck.pdf", self.record(a, jid).get("hashes") or {})  # theirs goes with the resume
 
+    def test_the_draft_asks_for_no_deck_words_when_it_is_off(self):
+        import write_resume as W  # src/write_resume.py: the call a draft makes
+        a = self.person()
+        seen = []  # the parts each draft was told to leave out
+
+        def draft(prof, **kw):  # the drafting stand-in: no model, the profile as it was
+            seen.append(tuple(kw.get("skip") or ()))
+            raise W.Stopped("stand-in")  # the task reports it failed, and nothing is written
+        with mock.patch.object(a.tasks, "backend", return_value="claude-code"), mock.patch.object(W, "draft", side_effect=draft):
+            a.set_settings({"deck": False})  # the resume sent alone
+            a.tasks._write("-general", "ko")
+            a.set_settings({"deck": True})  # a deck made again
+            a.tasks._write("-general", "ko")
+        self.assertIn("deck", seen[0])  # the deck's opening words are never asked for
+        self.assertNotIn("deck", seen[1])  # and asked for again with a deck
+
 
 class RunWithoutDeck(unittest.TestCase):
     """The automatic run takes no figures step when no deck is made."""

@@ -142,6 +142,7 @@ class Drafting:
         import market  # src/market.py: the editions the person makes
         langs = ("en",) if self.profile_lang() == "en" else tuple(market.edition_langs(self.card.settings_fn()))  # a profile in Korean gets the editions picked (both when none was), written side by side
         skip = () if any("about" not in self.edition_switches(job_id, l) for l in langs) else ("about",)  # the about-me and motivation only where an edition prints them
+        skip += () if self.deck_wanted() else ("deck",)  # the deck's opening words only when a deck is made: one call fewer for a resume sent alone
         with self.model_lock:  # one model task at a time
             backend = self.backend()  # which agent
             if backend == "none":  # no agent: the facts stay on the canvas
