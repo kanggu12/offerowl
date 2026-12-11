@@ -30,7 +30,7 @@ NAMES = sorted(p.name for p in SERVICES.iterdir() if (p / "__init__.py").is_file
 # .gone/, their files out of the undo steps), and the documents read every edition's record under jobs/.
 OWNS = {  # service: (its starts of ws.path, its names in a job's folder)
     "profile": ({"profile", "sources", "style", "blind.json", "out/_photo"}, set()),  # the person's files and the photo's studio copies; nothing in a job's folder
-    "applications": ({"out/fits"}, {"posting.md", "plan.json", "questions.json", "materials"}),  # a job's posting, plan, questions, materials, and its fit as last made
+    "applications": ({"out/fits"}, {"posting.md", "posting_lines.json", "plan.json", "questions.json", "materials", "mail.json", "offer"}),  # a job's posting (and the agent's lines of it), plan, questions, materials, mails, offer, and its fit as last made
     "documents": ({"deck", "jobs", "out/desk_portfolio.json"}, {"draft.json", "draft.record.json", "resume", "own", "submitted", "live", "depth.*", "form.json"}),  # the editions (form.json: its switches)
     "interview": ({"out/interview"}, {"interview"}),  # the kits
     "agent": ({"ask", "out/runs.json"}, set()),  # the command bar and the finished runs

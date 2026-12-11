@@ -266,6 +266,63 @@ def talk(prompt: str) -> dict:
     return {}
 
 
+def posting_lines(prompt: str) -> dict:
+    """A posting's lines as the model lists them: each line of the posting with words, a requirement when it asks for
+    experience or a licence, else a duty; the words copied, so the text check keeps them."""
+    text = prompt.partition("<<<")[2].partition(">>>")[0]  # the posting
+    items = []  # its lines
+    for line in text.splitlines():
+        line = line.strip(" -•·*\t")  # without a bullet
+        if len(line) < 8:  # a heading or a blank
+            continue
+        need = re.search(r"경험|경력|자격|면허|우대|required|experience|licen[cs]e|years", line, re.I)  # what a requirement says
+        items.append({"kind": "requirement" if need else "duty", "text": line})
+    return {"company": "", "role": "", "items": items[:20]}
+
+
+def mail(prompt: str) -> dict:
+    """A mail as the model writes one: a greeting, the role, the first fact's words, the name; grounded by construction and
+    within the limit the prompt gives."""
+    m = re.search(r"^From (.+?), to (.+?), about the role (.+?)\.$", prompt, re.M)  # who, to whom, which role
+    name, company, role = (m.group(1), m.group(2), m.group(3)) if m else ("", "", "")
+    ko = "in Korean" in prompt  # the mail's language
+    lim = re.search(r"at most (\d+) ", prompt)  # its bound
+    limit = int(lim.group(1)) if lim else 150
+    rows = re.findall(r"^\[([^\]]+)\] (.+)$", prompt.partition("each after its id in brackets:")[2], re.M)  # the facts
+    first = (rows[0][1].partition(": ")[2] or rows[0][1]) if rows else ""  # the first fact's own words
+    open_ = f"{company} {role} 포지션에 지원합니다." if ko else f"I am applying for the {role} role at {company}."
+    body = f"{'안녕하세요.' if ko else 'Hello,'}\n\n{open_}\n{first}\n\n{name}"
+    while (len(body) if ko else len(body.split())) > limit and first:  # within the bound: the fact shortened
+        first = first[: max(0, len(first) - 20)].rstrip()
+        body = f"{'안녕하세요.' if ko else 'Hello,'}\n\n{open_}\n{first}\n\n{name}"
+    subject = f"[지원] {role} - {name}" if ko else f"Application: {role} - {name}"
+    return {"subject": subject, "body": body, "cites": [rows[0][0]] if rows else []}
+
+
+def offer_check(prompt: str) -> dict:
+    """A letter's check as the model makes one: each line that names a term or a binding clause, quoted whole; a term
+    marked as differing when the agreed words do not occur in its line; a blank line to fill as a defect."""
+    agreed = dict(re.findall(r"^- (salary|start|place|probation|bonus): (.*)$", prompt.partition("agreed")[2].partition("What the person wants")[0], re.M))  # the agreed terms
+    letter = prompt.partition("The letter:\n<<<")[2].partition(">>>")[0]  # the letter's words
+    words = {"salary": r"연봉|급여|salary", "start": r"입사일|start date", "place": r"근무\s*장소|place of work", "probation": r"수습|probation", "bonus": r"상여|성과급|bonus"}
+    kinds = {"side_jobs": r"겸업|겸직|outside employment", "non_compete": r"경업|경쟁|non-compet", "ip_assignment": r"직무발명|지식재산|intellectual property|invention",
+             "on_call": r"당직|대기|on-call"}
+    terms, clauses, defects = [], [], []
+    for line in (x.strip() for x in letter.splitlines()):
+        if not line:
+            continue
+        for key, rx in words.items():  # a term the line names
+            if re.search(rx, line, re.I) and key not in [t["key"] for t in terms]:
+                said = agreed.get(key, "").strip()
+                terms.append({"key": key, "letter": line, "quote": line, "same": (re.sub(r"\s+", "", said) in re.sub(r"\s+", "", line)) if said else None})
+        for kind, rx in kinds.items():  # a clause that binds
+            if re.search(rx, line, re.I):
+                clauses.append({"kind": kind, "quote": line, "note": "Read this clause before signing."})
+        if "____" in line:  # a space left to fill
+            defects.append({"kind": "blanks", "quote": line, "note": "A blank is left to fill."})
+    return {"terms": terms, "clauses": clauses, "defects": defects}
+
+
 def answer(prompt: str) -> str:
     """The stand-in's reply to one of Offerowl's prompts, as the text a model would write."""
     if "job-interview talk" in prompt or "a talk one person gives in a job interview" in prompt or "a talk in a job interview" in prompt:  # src/interview/talk_write.py
@@ -313,6 +370,12 @@ def answer(prompt: str) -> str:
                 break
             words, cites = (words + " " + body).strip(), cites + [fid]
         return json.dumps({"answer": words, "cites": cites}, ensure_ascii=False)  # grounded by construction
+    if "You read one job posting and list what it asks for" in prompt:  # src/cover.py llm_posting, for a posting its parser cannot read
+        return json.dumps(posting_lines(prompt), ensure_ascii=False)
+    if "You write one email for a person's job application" in prompt:  # apps/api/services/applications/mail.py
+        return json.dumps(mail(prompt), ensure_ascii=False)
+    if "You check a job offer letter or employment contract" in prompt:  # apps/api/services/applications/offer.py
+        return json.dumps(offer_check(prompt), ensure_ascii=False)
     if "Rewrite this resume sentence" in prompt:  # the canvas's regenerate (apps/api/services/documents/task_write.py _regen)
         ev = re.search(r"Evidence:\n<<<\n(.*?)\n>>>", prompt, re.S)  # the evidence block
         first = re.split(r"(?<=[.!?다])\s+", (ev.group(1) if ev else "").strip().splitlines()[0] if ev and ev.group(1).strip() else "")[0]  # its first sentence

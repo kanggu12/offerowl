@@ -210,27 +210,88 @@ def prompt_text(name: str, **kw) -> str:
 # the posting
 
 BULLET = re.compile(r"^\s*(?:[-*•·ㆍ▪◦○●■□▶▷✓✔]|\d{1,2}[.)])\s+")  # list markers in English and Korean postings
-# Heading words, checked in this order: "Preferred Qualifications" must win over "Qualifications".
+# Heading words, checked in this order: "Preferred Qualifications" must win over "Qualifications". A licence or a certificate
+# heading lists what the person must hold, so it reads as a requirement; a public posting's NCS headings (직무수행내용,
+# 필요지식, 필요기술, 직무수행태도, 필요자격) read as its duties and requirements.
 HEADINGS = [
-    ("preferred", r"preferred(?: qualifications?| skills?| experience| requirements?)?|nice[- ]to[- ]haves?|bonus(?: points)?|a plus|desired(?: skills| qualifications)?|우대(?: ?사항| ?조건| ?요건)?|이런 (?:분|경험)(?:이면|이라면) 더 좋"),
-    ("requirement", r"(?:minimum |basic |required |key )?(?:qualifications?|requirements?)|required skills|what (?:you(?:'|’)ll|you will) (?:need|bring)|what we(?:'|’)re looking for|who we(?:'|’)re looking for|must[- ]haves?|who you are|about you|your profile|you have|what you bring|(?:the )?ideal candidate|skills (?:and|&) experience|experience (?:and|&) skills|자격 ?요건|지원 ?자격|필수(?: ?요건| ?자격| ?사항)?|이런 분을 찾"),
-    ("duty", r"(?:key |main |primary )?(?:responsibilities|duties)|what (?:you(?:'|’)ll|you will) do|the role|about the role|day[- ]to[- ]day|주요 ?업무|담당 ?업무|하는 일|업무 ?내용|업무 ?소개|합류하면 함께 할 일"),
-    ("other", r"job overview|overview|about (?:us|the company|the team|the job)|company(?: overview)?|benefits|perks|compensation|location|how to apply|hiring process|process|전형(?: ?절차)?|복지|혜택|근무 ?(?:조건|지|환경)|회사(?: ?소개| ?정보)?|기업 ?(?:소개|정보)|팀 ?소개|공고 ?개요"),
+    ("preferred", r"preferred(?: qualifications?| skills?| experience| requirements?| licen[cs]es?| certifications?| education)?|nice[- ]to[- ]haves?|bonus(?: points)?|a plus|desired(?: skills| qualifications| experience)?|"
+                  r"우대(?: ?사항| ?조건| ?요건| ?역량| ?경험| ?기술| ?자격(?:증)?| ?전공)?|이런 (?:분|경험)(?:이면|이라면) 더 좋"),
+    ("requirement", r"(?:job |position |minimum |basic |required |key |essential )?(?:qualifications?|requirements?)|required (?:skills|experience|education|licen[cs]es?|certifications?)|"
+                    r"what (?:you(?:'|’)ll|you will) (?:need|bring)|what we(?:'|’)re looking for|who we(?:'|’)re looking for|must[- ]haves?|who you are|about you|your profile|you have|what you bring|(?:the )?ideal candidate|"
+                    r"(?:key |core |essential |required )?skills|skills (?:and|&) (?:experience|abilities|competencies|qualifications)|experience (?:and|&) (?:skills|education|qualifications)|"
+                    r"qualifications? (?:and|&) experience|knowledge,? skills,? (?:and|&) abilities|(?:core )?competencies|experience|education(?: (?:and|&) (?:experience|training|qualifications))?|"
+                    r"licen[cs]es?(?: (?:and|&) certifications?)?|certifications?(?: (?:and|&) licen[cs]es?)?|licensure(?: (?:and|&) certifications?)?|"
+                    r"자격 ?요건|자격 ?사항|지원 ?자격|응시 ?자격|필수(?: ?요건| ?자격(?:증)?| ?사항| ?역량| ?경험)?|자격증|면허(?:증)?|필요 ?(?:역량|지식|기술|자격(?:증)?|경험)|직무 ?수행 ?태도|요구 ?(?:역량|사항|경험|기술|자격)|이런 분을 찾"),
+    ("duty", r"(?:job |key |main |primary |essential |core )?(?:responsibilities|duties)(?: (?:and|&) (?:responsibilities|duties))?|what (?:you(?:'|’)ll|you will) (?:be doing|do|work on|own)|"
+             r"your (?:responsibilities|role|duties)|in this role(?:,? you will)?|the role|about the role|day[- ]to[- ]day|"
+             r"주요 ?(?:업무|역할|직무)|담당 ?(?:업무|역할|직무)|하는 일|업무 ?(?:내용|소개|범위)|직무 ?(?:내용|소개)|수행 ?(?:업무|직무)|직무 ?수행 ?내용|합류하면 함께 할 일|이런 일을 해요"),
+    ("other", r"job overview|overview|about (?:us|the company|the team|the job)|company(?: overview)?|benefits|perks|(?:what )?we offer|compensation(?: (?:and|&) benefits)?|salary|pay|location|"
+              r"(?:work )?schedule|employment type|how to apply|(?:hiring|application|interview) process|process|equal (?:employment )?opportunity|"
+              r"전형(?: ?절차| ?방법| ?일정)?|채용 ?(?:절차|과정|일정|전형)|복리 ?후생|복지|혜택|근무 ?(?:조건|지|환경|형태|시간|장소|기간)|급여(?: ?조건)?|연봉|처우|모집 ?(?:분야|부문|인원|개요|직무)|"
+              r"제출 ?서류|접수 ?(?:기간|방법)|지원 ?방법|기타 ?사항|유의 ?사항|문의(?:처)?|회사(?: ?소개| ?정보)?|기업 ?(?:소개|정보)|팀 ?소개|공고 ?개요"),
 ]
 META = re.compile(r"^(?:date posted|requisition id|job id|posted|location|team|department|company|role|title|type|근무지|부서|직무|회사)\s*[:：]\s*(.+)$", re.I)  # "Key: value" lines
+HEAD_DECOR = re.compile(r"^[■□▶▷◆◇●○▪•※★☆▣]+\s*")  # a square or star in front of a Korean heading is decoration
+JOINER = re.compile(r"^(?:and\b|or\b|&|/|및|또는|과\s|와\s|·|,|[(（])", re.I)  # what joins a heading's words to more of them: "주요 업무 및 역할", "Qualifications & Experience"
+
+
+def heading_words(line: str) -> str:
+    """A line as its heading words: no decoration, brackets, colon or note in brackets after it."""
+    s = HEAD_DECOR.sub("", strip_md(line).strip())  # the decoration
+    s = s.strip(" \t:：[]【】<>-")  # brackets and the trailing colon
+    return re.sub(r"\s*[(（][^()（）]*[)）]$", "", s).strip(" \t:：")  # a note after the heading words: "회사 (헤드헌터 소개와 기사)" is the heading "회사"
 
 
 def heading_kind(line: str) -> str | None:
-    """The section kind a line introduces (duty, requirement, preferred, other), or None when it is not a heading."""
-    s = re.sub(r"^[■□▶▷◆◇●○▪•※★☆▣]+\s*", "", strip_md(line).strip())  # a square or star in front of a Korean heading is decoration
-    s = s.strip(" \t:：[]【】<>-")  # drop brackets and the trailing colon
-    s = re.sub(r"\s*[(（][^()（）]*[)）]$", "", s).strip(" \t:：")  # a note after the heading words: "회사 (헤드헌터 소개와 기사)" is the heading "회사"
+    """The section kind a line introduces (duty, requirement, preferred, other), or None when it is not a heading. The whole
+    line is the heading words, or it starts with them and goes on with a few more joined to them ("주요 업무 및 역할",
+    "Qualifications & Experience", "Responsibilities of the role:" with its colon); a list item is never read so, since
+    "- Requirements gathering with stakeholders" is a duty."""
+    s = heading_words(line)  # the words alone
     if not s or len(s) > 50 or len(s.split()) > 8:  # headings are short; a long line is text
         return None
     for kind, pat in HEADINGS:  # in priority order, so that "Preferred Qualifications" is not read as "Qualifications"
-        if re.fullmatch(pat, s, re.I):  # the whole line must be the heading words
+        if re.fullmatch(pat, s, re.I):  # the whole line is the heading words
             return kind  # the first matching kind wins, so the order of HEADINGS decides
+    if BULLET.match(line or ""):  # a list item starts with heading words only by chance
+        return None
+    colon = bool(re.search(r"[:：]\s*$", strip_md(line or "")))  # a line that ends with a colon says it is a heading
+    for kind, pat in HEADINGS:  # the heading words at its start, then a few more
+        m = re.match(f"(?:{pat})(?=$|[\\s:：/&,·(（]|및)", s, re.I)
+        if not m:
+            continue
+        rest = s[m.end():].strip()  # what follows them
+        if rest and len(rest) <= 30 and len(rest.split()) <= 4 and (colon or JOINER.match(rest)):  # joined to them, or closed by a colon
+            return kind
     return None  # an ordinary line of text
+
+
+def heading_style(line: str) -> str:
+    """How a line is set as a heading: a Markdown level ("#2"), bold, in brackets, behind a decoration mark, closed by a
+    colon, or plain. A short line set as the section's own heading was, whose words are none of HEADINGS', still closes
+    that section ("■ 근무조건 안내" after "■ 담당업무"): its lines are not duties."""
+    raw = (line or "").strip()
+    m = re.match(r"^(#{1,6})\s", raw)  # a Markdown heading, by its level
+    if m:
+        return "#" + str(len(m.group(1)))
+    if re.fullmatch(r"\*\*[^*]+\*\*[:：]?|__[^_]+__[:：]?", raw):  # a bold line
+        return "bold"
+    if re.fullmatch(r"[\[【〈<][^\]】〉>]{1,40}[\]】〉>][:：]?", raw):  # in brackets
+        return "bracket"
+    m = HEAD_DECOR.match(raw)  # a decoration mark, by its own mark: "■ 담당업무" and an item "○ 서비스 개발" under it are set apart
+    if m and not re.match(r"^[•·]\s", raw):  # a bullet's dot is a list item
+        return "decor" + m.group(0).strip()
+    if re.search(r"[:：]$", raw) and not BULLET.match(raw):  # closed by a colon
+        return "colon"
+    return "plain"
+
+
+def unread_heading(line: str, style: str) -> bool:
+    """A short line set as a heading in the given style (heading_style, never plain) whose words HEADINGS does not know."""
+    if style == "plain" or heading_style(line) != style:  # a plain line is text; another style is a sub-heading inside the section
+        return False
+    s = heading_words(line)
+    return bool(s) and len(s) <= 40 and len(s.split()) <= 6 and not META.match(strip_md(line))  # short, and no "Key: value" line
 
 
 def fenced_body(text: str) -> str:
@@ -281,7 +342,7 @@ def parse_posting(text: str) -> dict:
     body = fenced_body(text)  # then the fenced block, when there is one
     lines = [ln.rstrip() for ln in body.splitlines()]  # trailing spaces are noise; leading ones stay because BULLET reads them
     pre, other, items, where = [], [], [], []  # text before the first heading, overview sections, list lines, place of work
-    kind, section = None, ""  # current section kind and its heading text
+    kind, section, style = None, "", "plain"  # current section kind, its heading text and how that heading was set
     chunk = []  # lines of the current list section
     def flush():  # turn the collected lines of one list section into items
         if not chunk:  # nothing was collected since the last heading
@@ -309,11 +370,15 @@ def parse_posting(text: str) -> dict:
         k = heading_kind(s)  # a kind name, or None for an ordinary line
         if k:  # a heading closes the section before it
             flush()  # store the items of the section that just ended before the kind changes
-            kind, section = k, strip_md(s).strip(" :：[]【】<>")  # later lines belong to this section; its heading text is kept for the location test
+            kind, section, style = k, strip_md(s).strip(" :：[]【】<>"), heading_style(s)  # later lines belong to this section; its heading text is kept for the location test
+            continue
+        if kind and unread_heading(s, style):  # a heading set as this section's was, in words not read here ("■ 근무조건 안내"): its lines are no duties
+            flush()  # the section before it ends
+            kind, section = "other", heading_words(s)  # what follows describes the company or the terms
             continue
         if kind in ("duty", "requirement", "preferred"):  # list sections only collect lines here; flush() turns them into items
             chunk.append(raw)  # collected now, split into items when the section ends
-        elif kind == "other" and re.search(r"location|근무", section, re.I):  # a place-of-work section feeds the location field, not the overview
+        elif kind == "other" and re.search(r"location|근무 ?(?:지|장소)|근무처", section, re.I):  # a place-of-work section feeds the location field, not the overview ("근무조건" is the terms)
             where.append(clean_item(raw))  # the place of work
         elif kind == "other":  # any other section is company or team description
             other.append(clean_item(raw))  # goes into the overview that the letter reads for context
@@ -1125,22 +1190,32 @@ def candidates(lex: Lex, lines: list[dict], limit: int = 120) -> dict:
     return {"projects": [p for p in keep if p in U["proj"]], "loose": loose[:40]}  # keep only real projects; loose units are capped as well
 
 
+class NoLines(SystemExit):
+    """The posting holds no duty or requirement line a plan could answer. A SystemExit, so the command line prints its words
+    without a traceback; a caller that must tell it from another stop (the panel's fit says no_lines) catches it by name,
+    never by its words, which follow the person's language."""
+
+
 def plan(profile: dict, posting_text: str, *, lang: str | None = None, company: str | None = None, role: str | None = None,
          backend: str | None = None, allow: list | None = None, motivation: bool = True, max_lines: int = 12,
-         prepared: tuple | None = None) -> dict:
+         prepared: tuple | None = None, items: list | None = None) -> dict:
     """Turn a posting into the cover plan: its lines in order, the evidence for each, honest strengths and gaps, paragraph groups.
     `prepared` is (units_of(profile, lang), Lex of them), already worked out for this very profile and `lang` (which the
     caller then names): the panel's fit plans one posting after another against the same profile, and neither depends on
-    the posting. Nothing here changes either one."""
+    the posting. Nothing here changes either one. `items` are this posting's lines as the model read them once before
+    (llm_posting, kept with the job): they stand in for the parser's when it finds fewer than two, and no model is asked."""
     parsed = parse_posting(posting_text)  # the lines of the posting, parsed without a model first
     notes = []  # things the user should know about how the plan was made
-    if len(parsed["items"]) < 2 and backend != "none":  # an unusual layout: ask the model for the lines
+    if items and len(parsed["items"]) < 2:  # the model's lines, read once and kept: a posting the parser cannot read is planned from them
+        parsed = {**parsed, "items": [{"kind": x["kind"], "section": x.get("section") or x["kind"], "text": x["text"]} for x in items]}
+        notes.append("posting lines were read by the model and checked against the text")  # where the lines came from
+    elif len(parsed["items"]) < 2 and backend != "none":  # an unusual layout: ask the model for the lines
         got = llm_posting(posting_text, backend)  # the model only copies lines, and those are checked against the text
         if got and len(got["items"]) >= 2:  # an answer with fewer than two lines is no better than the parser
             parsed = {**parsed, **{k: got[k] or parsed.get(k, "") for k in ("company", "title")}, "items": got["items"]}  # the items always come from the model; company and title only when it gave one
             notes.append("posting lines were read by the model and checked against the text")  # tells the user where the lines came from
     if not parsed["items"]:  # no duty or requirement at all: stop with a clear message
-        raise SystemExit(t("no_lines"))  # the command line shows this text, without a traceback
+        raise NoLines(t("no_lines"))  # the command line shows this text, without a traceback
     lang = lang or guess_lang(posting_text)  # the letter follows the posting's language unless told otherwise
     company = (company if company is not None else parsed["company"]).strip()  # an explicit empty value is respected; None falls back to the posting
     role = (role if role is not None else parsed["title"]).strip()  # same rule as for the company

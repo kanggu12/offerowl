@@ -225,6 +225,18 @@ def to_text(path: pathlib.Path) -> str:
                 xml = re.sub(r"<w:tab/>", "\t", xml)  # tabs (without them the dates in table cells ran together)
                 parts.append(html.unescape(re.sub(r"<[^>]+>", "", xml)))  # strip the tags and turn entities such as &amp; into characters
             return "\n".join(parts)
+    if suf == ".hwpx":  # Hangul's open format: a zip of OWPML sections, the text of each paragraph in its <hp:t> runs
+        with zipfile.ZipFile(path) as z:
+            names = sorted((n for n in z.namelist() if re.match(r"Contents/section\d+\.xml$", n)), key=lambda n: int(re.search(r"(\d+)\.xml$", n).group(1)))  # the sections in order
+            parts = []
+            for n in names:
+                if z.getinfo(n).file_size > MAX_PART:  # far larger than any document's: left out, never inflated
+                    continue
+                xml = z.read(n).decode("utf-8", errors="replace")
+                xml = re.sub(r"</hp:p>|<hp:lineBreak\s*/>", "\n", xml)  # paragraph ends and line breaks
+                xml = re.sub(r"<hp:tab[^>]*/>", "\t", xml)  # tabs
+                parts.append(html.unescape(re.sub(r"<[^>]+>", "", xml)))  # the text without the tags
+            return "\n".join(parts)
     return ""
 
 
