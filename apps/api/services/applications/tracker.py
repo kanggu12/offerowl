@@ -130,18 +130,25 @@ def add_reminder(st: dict, at: str, text: str) -> dict:
     return rec  # for the answer
 
 
-ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "other")  # an interview round's kind
+# an interview round's kind; "coding" keeps its id and stands for any skills test (a coding test, a nursing skills check, a
+# writing test)
+ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "aptitude", "presentation", "group",
+               "portfolio", "case", "reference", "health", "other")
+ROUND_FORMATS = ("video", "phone", "in_person")  # how a round is held, when the person says
 ROUND_WORDS = {  # a round's kind as a calendar entry names it: the panel's own words (views.js ROUND_KIND and i18n/ko.js)
     "en": {"call": "Recruiter call", "first": "First interview", "second": "Second interview", "third": "Third interview",
-           "final": "Final interview", "coding": "Coding test", "assignment": "Assignment", "culture": "Culture fit", "other": "Other round"},
+           "final": "Final interview", "coding": "Skills test", "assignment": "Assignment", "culture": "Culture fit",
+           "aptitude": "Aptitude or written test", "presentation": "Presentation interview", "group": "Group discussion", "portfolio": "Portfolio review",
+           "case": "Case interview", "reference": "Reference check", "health": "Health check", "other": "Other round"},
     "ko": {"call": "채용 담당 통화", "first": "1차 면접", "second": "2차 면접", "third": "3차 면접", "final": "최종 면접",
-           "coding": "코딩 테스트", "assignment": "과제", "culture": "컬처핏 면접", "other": "기타 면접"},
+           "coding": "실무 테스트", "assignment": "과제", "culture": "컬처핏 면접", "aptitude": "인적성 검사, 필기 시험", "presentation": "발표 면접",
+           "group": "토론 면접", "portfolio": "포트폴리오 리뷰", "case": "케이스 면접", "reference": "평판 조회", "health": "건강검진", "other": "기타 면접"},
 }
 MAX_ROUNDS = 20  # rounds one card keeps: more than any hiring has
 ROUND_TEXT = 4000  # the questions asked, or the notes, of one round: a long debrief fits
 
 
-ROUND_FIELDS = ("kind", "at", "asked", "notes")  # what a round's form shows and sends back
+ROUND_FIELDS = ("kind", "format", "at", "asked", "notes")  # what a round's form shows and sends back
 
 
 def _round_kept(k: str, v) -> str:
@@ -171,19 +178,20 @@ def check_round_start(st: dict, req: dict) -> None:
 
 def set_round(st: dict, req: dict) -> dict | None:
     """Add, change or remove one interview round on a job's status (changed in place). A new round needs a kind and a day
-    (YYYY-MM-DD, or with its time YYYY-MM-DDTHH:MM); `asked` holds the questions asked, one a line, and `notes` how it went.
+    (YYYY-MM-DD, or with its time YYYY-MM-DDTHH:MM); `format` how it is held (video, phone, in_person, or "" for not said);
+    `asked` holds the questions asked, one a line, and `notes` how it went.
     Returns the round added or changed (None once removed). Raises ValueError for a bad field or an unknown id."""
     rs = st.setdefault("rounds", [])  # the card's rounds, oldest first as added
     rid = text_field(req, "id")  # which round, as text
     hit = next((r for r in rs if r.get("id") == rid), None) if rid else None  # the round asked for
     if rid and hit is None:  # an id that is not there
         raise ValueError("id")
-    for k in ("at", "asked", "notes"):  # its words: text, or refused with the field's name (a list of notes was dropped without a word)
+    for k in ("at", "asked", "notes", "format"):  # its words: text, or refused with the field's name (a list of notes was dropped without a word)
         text_field(req, k)  # refused when sent and not text
     if hit is not None and req.get("remove") is True:  # taken off the card (undo brings it back)
         rs.remove(hit)
         return None
-    if hit is not None and not any(k in req for k in ("kind", "at", "asked", "notes")):  # a change that names nothing to change
+    if hit is not None and not any(k in req for k in ("kind", "format", "at", "asked", "notes")):  # a change that names nothing to change
         raise ValueError("fields")
     rec = dict(hit) if hit is not None else {}  # what is changed, or a new one
     if hit is None or "kind" in req:  # a new round names its kind
@@ -194,6 +202,13 @@ def set_round(st: dict, req: dict) -> dict | None:
         if parse_at(req.get("at")) is None:
             raise ValueError("at")
         rec["at"] = str(req["at"])
+    if "format" in req:  # how it is held; "" takes it back to not said
+        if req["format"] not in ROUND_FORMATS + ("",):
+            raise ValueError("format")
+        if req["format"]:
+            rec["format"] = req["format"]
+        else:
+            rec.pop("format", None)
     for k in ("asked", "notes"):  # its words, as typed
         if isinstance(req.get(k), str):
             rec[k] = req[k].strip()[:ROUND_TEXT]

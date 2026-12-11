@@ -32,7 +32,8 @@ STD = json.loads((HERE / "questions.json").read_text(encoding="utf-8"))  # stand
 KINDS = ("asked", "posting", "resume", "portfolio", "term", "behavioral", "company", "logistics", "offer", "scenario", "case", "technical", "opening")  # the kinds of the map, in its order
 FORMATS = ("video", "phone", "in_person")  # how a round is held (the board's round "format"); a round without one is a video call
 LICENCE_HEAD = re.compile(r"certif|licen|자격|면허", re.I)  # a profile section or group of licences and certificates, by its title
-LICENCE_ASK = re.compile(r"licen|certif|registered|면허|자격증|자격\s*(?:소지|보유|요건)", re.I)  # a posting that asks for a licence
+LICENCE_ASK = re.compile(r"licen|certif|registered|면허|자격증|자격\s*(?:소지|보유)", re.I)  # a posting that asks for a licence ("자격 요건" is only the requirements' heading)
+LICENCE_WORDS = re.compile(r"\s*(?:인증|자격증|자격|면허(?:증)?|certificate|certification|certified|licen[cs]e)\s*", re.I)  # the generic part of a licence's name
 META = re.compile(r"^[\w ./-]{1,24}:\s")  # "Location: ..." style metadata lines of a posting
 # Words that name a duty or requirement section, in English and Korean; a posting without lists is read only there
 DUTY = re.compile(r"responsib|qualif|requir|prefer|what you|you will|you'll|duties|skills|about the role|자격|우대|업무|담당|요건|역할|필수", re.I)
@@ -349,8 +350,9 @@ def fill(template, **kw):
 
 
 def rounds(job):
-    """The job's interview rounds as the board keeps them (status.json beside the kit), in the order they happen."""
-    st = read_json(job.dir / "status.json", {}) or {}  # the panel's record; a kit outside the panel has none
+    """The job's interview rounds as the board keeps them (status.json beside the kit), in the order they happen. job: a
+    kit, or the job's folder."""
+    st = read_json(pathlib.Path(getattr(job, "dir", job)) / "status.json", {}) or {}  # the panel's record; a kit outside the panel has none
     rs = [r for r in st.get("rounds") or [] if isinstance(r, dict)] if isinstance(st, dict) else []
     return sorted(rs, key=lambda r: str(r.get("at") or ""))
 
@@ -427,6 +429,7 @@ def build(job, out=None):
     langs = check.languages(job)  # the interview's language (its market), the person's path
     fmt = round_format(job)  # video, phone or in person
     who_en, who_ko = people(posting)  # the people the job serves, in the posting's words
+    said = lambda en, ko: ko if langs["speak"] == "ko" else en  # noqa: E731  a standard question as the interviewer asks it, its coverage read on it
     rows = []  # the map
 
     def add(kind, pid, source, txt, ask, section=""):  # one map entry, rated for coverage on its own text
@@ -453,9 +456,11 @@ def build(job, out=None):
     for k, (term, count) in enumerate(own_terms(job, resume, portfolio), 1):  # one entry per term, ids t1, t2, ...
         # the source column shows how often the term appears in the documents
         add("term", f"t{k}", f"{count}x", term, {"en": fill(STD["term"]["en"], term=term), "ko": fill(STD["term"]["ko"], term=term)})
-    if LICENCE_ASK.search(posting):  # the posting asks for a licence: each the person holds is asked about, ids lic1, lic2, ...
-        for k, name in enumerate(licences(prof)[:4], 1):
-            add("resume", f"lic{k}", "profile", name, {"en": fill(STD["licence"]["en"], name=name), "ko": fill(STD["licence"]["ko"], name=name)}, "licence")
+    # a licence the posting asks for, or names ("Google Analytics" for a Google Analytics certificate), is asked about, ids lic1, lic2, ...
+    held = [n for n in licences(prof) if LICENCE_ASK.search(posting) or (LICENCE_WORDS.sub(" ", n).strip() and LICENCE_WORDS.sub(" ", n).strip().lower() in posting.lower())]
+    for k, name in enumerate(held[:4], 1):
+        en, ko = fill(STD["licence"]["en"], name=name), fill(STD["licence"]["ko"], name=name)  # the questions about it
+        add("resume", f"lic{k}", "profile", said(name, name), {"en": en, "ko": ko}, "licence")
     k = 0  # the standard behavioral questions that fit, ids b1, b2, ...
     for q in STD["behavioral"]:
         if not fits(q, langs, fmt, bool(portfolio)):  # another path's, another market's
@@ -463,20 +468,20 @@ def build(job, out=None):
         k += 1
         en, ko = q["en"].format(people=who_en), q["ko"].format(people=who_ko)  # the people the posting names
         # already written in both languages; the topic goes in the section column
-        add("behavioral", f"b{k}", "questions.json", en, {"en": [en], "ko": [ko]}, q["topic"])
+        add("behavioral", f"b{k}", "questions.json", said(en, ko), {"en": [en], "ko": [ko]}, q["topic"])
     k = 0  # pay, the start, notice, the right to work, the place, other applications, ids g1, g2, ...
     for q in STD["logistics"]:
         if fits(q, langs, fmt, bool(portfolio)):
             k += 1
-            add("logistics", f"g{k}", "questions.json", q["en"], {"en": [q["en"]], "ko": [q["ko"]]}, q["topic"])
+            add("logistics", f"g{k}", "questions.json", said(q["en"], q["ko"]), {"en": [q["en"]], "ko": [q["ko"]]}, q["topic"])
     if logistics.has_offer(job):  # after an offer: its terms, ids j1, j2
         for k, q in enumerate(STD["offer"], 1):
-            add("offer", f"j{k}", "questions.json", q["en"], {"en": [q["en"]], "ko": [q["ko"]]}, q["topic"])
+            add("offer", f"j{k}", "questions.json", said(q["en"], q["ko"]), {"en": [q["en"]], "ko": [q["ko"]]}, q["topic"])
     k = 0  # company questions: the standard ones, then one per research heading
     for q in STD["company"]:  # the standard company questions
         k += 1  # one id counter across both groups
         en, ko = q["en"].format(company=company["en"]), q["ko"].format(company=company["ko"])  # the name in each language
-        add("company", f"c{k}", "questions.json", en, {"en": [en], "ko": [ko]}, q["topic"])  # the topic as the section
+        add("company", f"c{k}", "questions.json", said(en, ko), {"en": [en], "ko": [ko]}, q["topic"])  # the topic as the section
     for f, n, head in research_headings(job):  # one more company question per research heading
         k += 1  # the next company id
         # the questions ask about the heading's topic; the source is the research file and line
@@ -487,13 +492,13 @@ def build(job, out=None):
             continue
         counts[q["kind"]] += 1  # the next id of this kind
         # ids s1, s2, ... for scenarios, k1, k2, ... for job knowledge and x1, x2, ... for cases
-        add(q["kind"], f"{ {'scenario': 's', 'technical': 'k', 'case': 'x'}[q['kind']] }{counts[q['kind']]}", ANTICIPATED, q["en"], {"en": [q["en"]], "ko": [q["ko"]]})
+        add(q["kind"], f"{ {'scenario': 's', 'technical': 'k', 'case': 'x'}[q['kind']] }{counts[q['kind']]}", ANTICIPATED, said(q["en"], q["ko"]), {"en": [q["en"]], "ko": [q["ko"]]})
     k = 0  # greeting, sound check and the other opening steps that fit the round's format, ids o1, o2, ...
     for q in STD["opening"]:
         if fits(q, langs, fmt, bool(portfolio)):
             k += 1
             # already written in both languages; the topic goes in the section column
-            add("opening", f"o{k}", "questions.json", q["en"], {"en": [q["en"]], "ko": [q["ko"]]}, q["topic"])
+            add("opening", f"o{k}", "questions.json", said(q["en"], q["ko"]), {"en": [q["en"]], "ko": [q["ko"]]}, q["topic"])
     return rows
 
 

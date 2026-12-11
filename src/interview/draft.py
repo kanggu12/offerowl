@@ -275,9 +275,11 @@ def main(job, out=None, ids=None, limit=0, backend=None, plan_file=None, ask=Non
     langs = check.languages(job)  # the interview's language, the person's own, the line under each line, plain words, the path
     pack = check.style_pack(job)  # the wording rules go into the prompt
     parts = prompt_parts(langs, pack)  # the rules' parts that follow the languages
-    practical = logistics.block(job, langs["own"])  # the person's preferences, and the offer when there is one
+    practical = logistics.block(job, langs["own"], langs)  # the person's preferences, and the offer when there is one
     # the banned words as plain words: the regex endings are cut so the model can read them
     banned = ", ".join(w.replace("\\w*", "").replace("(?:e|es|ed|ing)", "e") for w in pack["interview"].get("banned_words", []))
+    if langs["speak"] == "ko":  # an interview held in Korean: its own banned words too
+        banned = ", ".join(x for x in [banned] + list(pack["interview"].get("banned_words_ko", [])) if x)
     # the forbidden patterns with their reasons, or "none"
     forbidden = "; ".join(f'{f["pattern"]} ({f.get("why", "")})' for f in pack["interview"].get("forbidden", [])) or "none"
     stories = [it for it in items if it.get("role") == "reference"]  # stories and notes

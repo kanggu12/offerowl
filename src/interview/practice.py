@@ -542,7 +542,7 @@ class Practice:  # one per server
         """Let the agent phrase the questions in one call; returns why it did not, or ''."""
         lines = "\n".join(f'{q["qid"]}\t{q["kind"]}\t{q["topic"][:200]}\t{q["fixed"][:300]}' for q in qs)  # id, kind, topic, the scene's line
         company = self.job.kit.get("company") or ""  # the company's name, when the kit gives one
-        company = company.get("en", "") if isinstance(company, dict) else str(company)  # its English name
+        company = (company.get(self.lang()) or company.get("en", "")) if isinstance(company, dict) else str(company)  # its name in the interview's language
         prompt = ("Each line is a question id, its kind, the topic from the candidate's documents or the job posting, and the "
                   f"candidate's own version of the question, separated by tabs.{' The company is ' + company + '.' if company else ''} "
                   "Rephrase each question as you would ask it in the interview. Return {\"<id>\": \"<question>\", ...} for every id.\n\n" + lines)

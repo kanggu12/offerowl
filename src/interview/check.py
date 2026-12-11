@@ -75,6 +75,9 @@ def compiled(pack):  # the checks run per scene, so compile the patterns once pe
         # whole words only; None turns the check off
         "banned": re.compile(r"\b(?:" + "|".join(words) + r")\b", re.I) if words else None,
         "padding": re.compile("|".join(iv["padding"])) if iv.get("padding") else None,  # case kept: these are exact phrases
+        # the same for Korean: a Korean word takes its particle, so these match inside a longer word ("혁신적인")
+        "banned_ko": re.compile("|".join(iv["banned_words_ko"])) if iv.get("banned_words_ko") else None,
+        "padding_ko": re.compile("|".join(iv["padding_ko"])) if iv.get("padding_ko") else None,
         # each forbidden form: its pattern, the reason shown, its side (en, ko, both) and the ids exempt from it
         "forbidden": [(re.compile(f["pattern"], re.I), f.get("why", ""), f.get("in", "both"), set(f.get("except", [])))
                       for f in iv.get("forbidden") or []],  # an absent list means no forbidden forms
@@ -203,7 +206,8 @@ def strict_names(s):  # used by Pool in strict mode
         tok = m.group(0).strip(".'")  # the word without a trailing period or quote
         if not tok:  # a lone period or quote
             continue
-        opener = m.start() == 0 or re.search(r"(?:[.?!:;\"“]|//)\s*$", s[max(0, m.start() - 8):m.start()])  # starts a sentence
+        # starts a sentence; in a Korean sentence a Latin word is a name wherever it stands ("Figma는 ...")
+        opener = (m.start() == 0 or re.search(r"(?:[.?!:;\"“]|//)\s*$", s[max(0, m.start() - 8):m.start()])) and not re.search(r"[가-힣]", s)
         if not NAME_LIKE.search(tok):  # a plain capitalised word
             # lowercase, a sentence opener, sentence glue, a month or a weekday: not a name
             if not tok[0].isupper() or opener or tok.lower() in COMMON or tok.lower() in DATE_WORDS:
@@ -277,7 +281,18 @@ CLAIM = re.compile(r"\b(?:I|we|We)\s+" + ADVERB + PAST_VERB + r"\b"  # "I built"
 YEAR = re.compile(r"\b(?:19|20)\d\d\b")  # a year ties a sentence to something that happened
 # Saying that the person has not done something: the person is the subject of the denial, or says there is no experience
 DENY = re.compile(r"\b(?:I|[Ww]e)\s+(?:have\s+not|haven't|never|did\s+not|didn't|do\s+not\s+have|don't\s+have|have\s+no)\b"
-                  r"|\bno\s+(?:hands-on\s+|direct\s+|real\s+)?experience\b")
+                  r"|\bno\s+(?:hands-on\s+|direct\s+|real\s+)?experience\b"
+                  # the same in Korean: "써 본 적이 없습니다", "경험은 없습니다", "다루지 못했습니다", "안 해 봤습니다"
+                  r"|적이?\s*없|경험(?:이|은)\s*없|(?:하|쓰|다루|맡)지\s*(?:않았|못했)|(?:안|못)\s*(?:해|써)\s*봤")
+KO_RESULT = re.compile(r"(?:줄|늘|올랐|내렸|걸렸|끝냈|마쳤|이뤘|거뒀)")  # a result in Korean, whoever says it ("27%로 올랐습니다")
+KO_HAD = re.compile(r"경험이\s*있|적이\s*있|맡고\s*있|쓰고\s*있")  # "I have done", "I am in charge of" in Korean
+
+
+def ko_claim(s):
+    """True for a Korean sentence that states what happened: a past ending (a syllable closing on ss, as in 했, 만들었,
+    and never 있 "there is" or 겠 "will"), a result, or a have-done form. A present explanation ("먼저 지표를 봅니다") is none."""
+    past = any((ord(c) - 0xAC00) % 28 == 20 and c not in "있겠" for c in s if "가" <= c <= "힣")  # ㅆ as the closing sound
+    return past or bool(KO_RESULT.search(s) or KO_HAD.search(s))
 
 
 def sentences(line):
@@ -289,7 +304,8 @@ def sentences(line):
 def claim_sentences(lines, orgs=()):
     """The sentences of my lines that state what the person did, or that tie the work to a company or a year."""
     orgs = [o for o in orgs if o]  # the person's companies
-    return [s for line in lines for s in sentences(line) if CLAIM.search(s) or YEAR.search(s) or any(o in s for o in orgs)]  # the rest explains how things work
+    return [s for line in lines for s in sentences(line)
+            if CLAIM.search(s) or ko_claim(s) or YEAR.search(s) or any(o in s for o in orgs)]  # the rest explains how things work
 
 
 def denials(lines, own):
@@ -343,8 +359,9 @@ def person_orgs(job):
             if isinstance(block, dict):  # written
                 out.update(str(block[k]) for k in ("name", "short") if block.get(k))  # the full and the short name
         out.update(str(role[k]) for k in ("org", "heading") if role.get(k))  # the plain form
-    # only the Latin part of a name: an English line never holds the Korean one ("감마랩스(Gamma Labs)" gives "Gamma Labs")
-    return {m for name in out for m in re.findall(r"[A-Za-z][A-Za-z0-9&.\-]+(?:\s+[A-Z][A-Za-z0-9&.\-]+)*", name)}
+    # the Latin part of a name and its Korean part, each alone: "감마랩스(Gamma Labs)" gives "Gamma Labs" and "감마랩스"
+    latin = {m for name in out for m in re.findall(r"[A-Za-z][A-Za-z0-9&.\-]+(?:\s+[A-Z][A-Za-z0-9&.\-]+)*", name)}
+    return latin | {m for name in out for m in re.findall(r"[가-힣]{2,}", name)}  # a Korean line names the company in Korean
 
 
 def own_tokens(job):
@@ -431,7 +448,9 @@ def check_scene(it, dialogue, notes, rules, pool, base_words, grow, grow_skip, o
         # --grow: the scene must reach the factor, unless its id or its section letter is in grow_skip
         if grow and it["id"] not in grow_skip and it["id"][:1] not in grow_skip and now < grow * base_words:
             probs.append(("grow", {"now": now, "need": int(grow * base_words)}))  # need: the target word count
-    m = rules["banned"].search(en) if rules["banned"] else None  # wording: AI-sounding words
+    m = rules["banned"].search(en) if rules["banned"] else None  # wording: AI-sounding words, on the English side
+    # and the Korean ones on what is said in Korean: a Korean interview's own lines (the Korean notes of an English one keep their rules)
+    m = m or (rules["banned_ko"].search(said) if kos and rules.get("banned_ko") else None)
     if m:  # a banned word was found
         probs.append(("banned", {"word": m.group(0)}))  # the first one is enough to report
     for rx, why, where, skip in rules["forbidden"]:  # wording: the pack's forbidden forms
@@ -443,6 +462,7 @@ def check_scene(it, dialogue, notes, rules, pool, base_words, grow, grow_skip, o
             # the matched text, and the pack's reason in brackets when it gives one
             probs.append(("forbidden", {"word": f.group(0), "why": f" ({why})" if why else ""}))
     m = rules["padding"].search(en) if rules["padding"] else None  # wording: filler phrases
+    m = m or (rules["padding_ko"].search(said) if kos and rules.get("padding_ko") else None)  # and the Korean ones said in Korean
     if m:  # a filler phrase was found
         probs.append(("padding", {"word": m.group(0)}))  # the first one is enough to report
     # spelling: particles attach to Latin words. A Korean stage note goes first: "(잠깐 쉬고) 이 결과가" is "this result", and the

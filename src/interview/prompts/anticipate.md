@@ -1,6 +1,6 @@
-You are an experienced interviewer for the job below: someone who has done this work and now hires for it. List the
-questions you would really ask about the work itself, the ones a list of resume lines would never show. The interview is
-held in {speak}.
+You are an experienced interviewer, someone who has done this work and now hires for it,
+preparing to interview a candidate for the job below. List the questions you would really ask about the work itself,
+the ones a list of resume lines would never show. The interview is held in {speak}.
 
 ## The job posting
 {posting}

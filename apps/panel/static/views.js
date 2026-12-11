@@ -722,9 +722,17 @@ const RATING_WORD = { strong: "Met", weak: "In part", none: "Not met" };        
 const RATING_COLOR = { strong: "var(--met-strong)", weak: "var(--met-weak)", none: "var(--met-none)" };   // its colour, as its lamp
 const COVERAGE = { strong: "A script answers it", weak: "A script answers part of it", none: "No script yet", draft: "A draft by the agent answers it" };  // a question's lamp, in words
 const COVERAGE_CLS = { strong: "ok", weak: "warn", none: "off", draft: "ai" };     // its lamp: a question with no script yet is still to do, not stopped
+function roundSoon(j) {                                                             // a round less than a day away, or under way (src/interview/plan.py within_day): what is left is to practise
+  const now = Date.now();
+  return (j.rounds || []).some((r) => {
+    const at = String(r.at || ""), when = Date.parse(at.includes("T") ? at : at + "T09:00");   // a day alone: a morning round
+    return Number.isFinite(when) && when >= now - 3 * 36e5 && when <= now + 24 * 36e5;
+  });
+}
 function interviewPart(j) {                                                         // an application's interview: its question board, then its scripts beside the one read, then the person's own materials
   const b = boardOf(j.id);                                                          // its board
   const practice = !!(b && b.ready && b.practice && b.practice.available);       // practice can start: the tab's main key
+  const soon = roundSoon(j);                                                        // the round is within a day: practice leads, writing more steps back
   // the keys of the part in view only: the wide view and a window beside the search, the deck's print beside the deck, the
   // cue cards and scenes beside the scripts; Practice, the tab's main key, on every part but the practice and the talk.
   // Every part is drawn in the panel (kit.js, interview.js); only the print keys open the kit's printable pages
@@ -736,6 +744,8 @@ function interviewPart(j) {                                                     
       b && b.ready && part === "deck" && b.deck && b.deck.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "deck?lang=" + LANG) }, icon("slides"), t("Interview deck to print")) : null,   // the deck's printable pages in the panel's language
       b && b.ready && part === "map" && b.cue && b.cue.available ? h("button", { class: "btn", onclick: () => openKit(j.id, "cue") }, icon("copy"), t("Cue cards to print")) : null,
       b && b.ready && part === "map" ? kitKey(j.id, "map", { class: "btn", type: "button", "data-key": "iv-remake", onclick: () => makeMap(j.id, false) }, "map", t("Make the question map again")) : null,   // a map made before a fix keeps its old questions: made again from the documents
+      b && b.ready && part === "map" && soon && S.agent.state === "ready" && b.counts.uncovered > 0 && task("scripts:" + j.id).state !== "running"   // within a day of the round: one plain key among the others
+        ? kitKey(j.id, "scripts", { class: "btn", type: "button", "data-key": "iv-more", onclick: () => kitWork(j.id, "scripts", () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() })) }, "agent", t("Write 10 more scripts")) : null,
       b && b.ready && part === "map" ? addScenes() : null,                           // scripts written before, in the kit's markdown, beside the map they join (practice is a tab of its own: no second key for it)
       b && b.ready && part === "map" ? carryKeys() : null].flat().filter(Boolean);   // or everything another application's kit holds
     return ks.length ? h("div", { class: "part-keys" }, ks) : null;                // the row only with a key in it
@@ -766,7 +776,7 @@ function interviewPart(j) {                                                     
   const writing = tk.state === "running";                                           // writing now
   const parts = [["search", t("Search the scripts"), "search", t("Search")], ["deck", t("Interview deck"), "slides", t("Deck")], practice ? ["practice", t("Practice"), "mic", t("Practice")] : null,
     ["map", t("Question map and scripts"), "map", t("Map")], ["talk", t("Presentation"), "chart", t("Presentation")]].filter(Boolean);   // practice when the kit has it; each with a phone's short name
-  const part = parts.some(([k]) => k === UI.ivPart) ? UI.ivPart : "search";         // what the tab shows: the search view, the deck, practice, the map and its scripts, or the talk
+  const part = parts.some(([k]) => k === UI.ivPart) ? UI.ivPart : soon && practice ? "practice" : "search";   // what the tab shows: the search view (practice within a day of the round), the deck, practice, the map and its scripts, or the talk
   const switcher = h("div", { class: "seg ivseg", role: "tablist", "aria-label": t("Interview") },
     parts.map(([k, w, ic, ws]) => h("button", { type: "button", role: "tab", "aria-selected": part === k ? "true" : "false", "aria-label": w, onclick: () => { UI.ivPart = k; render(); } },
       icon(ic), h("span", { class: "w-l", text: w }), h("span", { class: "w-s", text: ws }))));   // the whole name, or on a phone the short one: five parts on one row
@@ -778,7 +788,7 @@ function interviewPart(j) {                                                     
     h("p", { class: "hint", text: (b.counts.own ? t("{q} likely questions, {u} without a script yet, {s} scripts, {own} scenes you added.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts, own: b.counts.own })   // the scenes the person added, counted where the note that took them said so
       : t("{q} likely questions, {u} without a script yet, {s} scripts.", { q: b.counts.questions, u: b.counts.uncovered, s: b.counts.scripts })) +
       (b.counts.drafted ? " " + t("{n} of them are drafts by the agent.", { n: b.counts.drafted }) : "") }),
-    S.agent.state === "ready" && b.counts.uncovered > 0 ? h("div", { class: "band info" },   // a submitted application still gets ready for its interview
+    S.agent.state === "ready" && b.counts.uncovered > 0 && (!soon || writing) ? h("div", { class: "band info" },   // a submitted application still gets ready for its interview; within a day of the round the key sits with the others
       writing ? h("button", { class: "btn" + (practice ? " agent" : " primary"), type: "button", disabled: true }, icon("agent"), t("Writing…"))   // the agent writes: the task's own state holds the key
         : kitKey(j.id, "scripts", { class: "btn" + (practice ? " agent" : " primary"), type: "button", onclick: () => kitWork(j.id, "scripts", () => act("/api/v1/interview/scripts", { job: j.id, lang: docLang() })) }, "agent", t("Write 10 more scripts")),   // busy from the click until the task runs
       writing ? h("span", { class: "hint", role: "status", text: t("{done} of {total} written. The search view shows each one as it is finished.", { done: tk.done || 0, total: tk.total || 0 }) })
@@ -1005,7 +1015,9 @@ function talkPart(j) {
   const field = (label, k, attrs) => h("label", { class: "field" }, h("span", { text: label }),
     h(attrs.rows ? "textarea" : "input", { ...attrs, value: d[k], "data-key": `talk-${k}-${j.id}`, oninput: (e) => { d[k] = e.target.value; } }));
   const form = h("div", { class: "talk-brief card" }, h("h3", { text: t("What the interviewers asked for") }),
-    field(t("Topics, one a line, in their order"), "topics", { rows: 4, placeholder: t("e.g. {x}", { x: t("About me and my strengths\nWhat my work taught me\nThe hardest problem I solved\nWhy this role, and my plan") }) }),   // an example, marked as one: never read as filled in
+    field(t("Topics, one a line, in their order"), "topics", { rows: 4, placeholder: t("e.g. {x}", { x: st.preset === "portfolio_review"   // an example, marked as one: never read as filled in
+      ? t("About me\nMy work and how I went about it\nThe hardest decision in it\nWhat I want to do in this role")   // a portfolio review's own
+      : t("About me and my strengths\nMy experience and what I can do\nThe hardest problem I solved\nWhy this role, and my plan") }) }),
     h("div", { class: "talk-row" }, field(t("Minutes"), "minutes", { type: "number", min: 5, max: 120 }), field(t("Day and time"), "when", { placeholder: t("e.g. {x}", { x: isoWeekAhead() + " 14:00" }) }),   // a day a week from today: an example never in the past
       field(t("Format"), "format", { placeholder: t("e.g. {x}", { x: t("Presentation + Q&A, video call") }) })),
     field(t("Their words, pasted (optional)"), "request", { rows: 3 }),
@@ -1233,9 +1245,11 @@ function daysTable(jobs) {
 }
 // ---------------------------------------------------------------- the interview rounds of one application (tracker.set_round)
 const ROUND_KIND = { call: "Recruiter call", first: "First interview", second: "Second interview", third: "Third interview", final: "Final interview",
-  coding: "Coding test", assignment: "Assignment", culture: "Culture fit", other: "Other round" };
+  coding: "Skills test", assignment: "Assignment", culture: "Culture fit", aptitude: "Aptitude or written test", presentation: "Presentation interview",   // the tracker's ROUND_WORDS
+  group: "Group discussion", portfolio: "Portfolio review", case: "Case interview", reference: "Reference check", health: "Health check", other: "Other round" };
+const ROUND_FORMAT = { "": "Not said", video: "Video call", phone: "Phone call", in_person: "In person" };   // how a round is held (tracker ROUND_FORMATS)
 const ROUND_NEXT = { call: "first", first: "second", second: "third", third: "final" };   // the round that usually follows
-const roundWas = (r) => ({ kind: r.kind || "", at: r.at || "", asked: r.asked || "", notes: r.notes || "" });   // a round as its form opens on it: sent back with the change, so another window's change since is never written over
+const roundWas = (r) => ({ kind: r.kind || "", format: r.format || "", at: r.at || "", asked: r.asked || "", notes: r.notes || "" });   // a round as its form opens on it: sent back with the change, so another window's change since is never written over
 const weekdayOf = (day) => {                                                        // 2026-11-12 as 목 or Thu
   const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(day || "")); if (!m) return "";
   const d = new Date(+m[1], +m[2] - 1, +m[3]).getDay();
@@ -1294,7 +1308,7 @@ function roundForm(j, r) {                                                      
       const day = isoDay(f.elements.day.value), time = isoTime(f.elements.time.value);   // read the way the fields read them
       if (!day) { fieldNote(f.elements.day, t("Write the day as 2026-11-09.")); return; }   // said under the field, in the panel's words
       if (time === null) { fieldNote(f.elements.time, t("Write the time as 19:00.")); return; }
-      const body = { job: j.id, kind: f.elements.kind.value, at: day + (time ? "T" + time : ""), asked: f.elements.asked.value, notes: f.elements.notes.value };
+      const body = { job: j.id, kind: f.elements.kind.value, format: f.elements.format.value, at: day + (time ? "T" + time : ""), asked: f.elements.asked.value, notes: f.elements.notes.value };
       if (r) { body.id = r.id; body.was = (UI.roundEdit && UI.roundEdit.id === r.id && UI.roundEdit.was) || roundWas(r); }   // the round as this form opened on it, not as the last poll redrew it
       try {
         const out = await api("/api/v1/tracker/round", body);
@@ -1309,6 +1323,8 @@ function roundForm(j, r) {                                                      
     h("div", { class: "round-top" },
       h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { name: "kind", "data-key": key + "kind" },
         Object.keys(ROUND_KIND).map((k) => h("option", { value: k, selected: k === kind || null, text: t(ROUND_KIND[k]) })))),
+      h("label", { class: "field" }, h("span", { text: t("How") }), h("select", { name: "format", "data-key": key + "format" },   // video, phone or in person: the kit's opening follows it
+        Object.keys(ROUND_FORMAT).map((k) => h("option", { value: k, selected: k === ((r && r.format) || "") || null, text: t(ROUND_FORMAT[k]) })))),
       h("label", { class: "field" }, h("span", { text: t("Day") }), dayField({ name: "day", "data-key": key + "day" }, d || S.today)),
       h("label", { class: "field" }, h("span", { text: t("Time") }), timeField({ name: "time", "data-key": key + "time" }, tm || ""))),
     h("label", { class: "field" }, h("span", { text: t("Questions asked, one a line") }), h("textarea", { name: "asked", "data-key": key + "asked", rows: 3, class: "short",

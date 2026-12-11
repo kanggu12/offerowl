@@ -30,10 +30,15 @@ def preferences(job):
 
 
 def salary_text(sal, own):
-    """A salary preference in words: "50,000,000-60,000,000 KRW, 연", or "" when it holds no amount."""
+    """A salary preference in words: "95,000-110,000 CAD, a year", in Korean won "연 5,000만~6,000만 원" as a Korean says
+    it, or "" when it holds no amount."""
     if not isinstance(sal, dict):  # a plain text the person wrote
         return str(sal or "").strip()
     lo, hi = sal.get("min"), sal.get("max")  # the range
+    whole = [v for v in (lo, hi) if isinstance(v, int) and not isinstance(v, bool)]  # the amounts given as numbers
+    if own == "ko" and str(sal.get("currency") or "").upper() == "KRW" and whole and all(v % 10000 == 0 for v in whole):  # won in round 만
+        basis = BASIS["ko"].get(str(sal.get("basis") or ""), "")  # 연, 월
+        return (f"{basis} " if basis else "") + "~".join(f"{v // 10000:,}만" for v in whole) + " 원"  # 연 3,400만~3,800만 원
     amount = lambda v: f"{v:,}" if isinstance(v, int) and not isinstance(v, bool) else str(v or "").strip()  # noqa: E731  12,000,000 as written with its commas
     span = "-".join(x for x in (amount(lo), amount(hi)) if x)  # one end alone is a range too
     if not span:
@@ -61,13 +66,21 @@ def has_offer(job):
     return isinstance(st, dict) and (st.get("result") == "offer" or st.get("stage") == "offer" or bool(offer(job)))
 
 
-def block(job, own="ko"):
+def block(job, own="ko", langs=None):
     """The [preferences] block a practical scene is written from, and the [offer] block when an offer came: each preference
-    by name with its value, or its placeholder when the person gave none."""
+    by name with its value, or its placeholder when the person gave none. langs (check.languages): only what this person
+    is asked about, so notice only for someone in a job and the right to work only in an English-speaking market."""
     prefs = preferences(job)  # what the person wants
+    skip = set()  # the preferences nobody asks this person about
+    if langs and langs.get("stage") != "experienced":  # no employer to give notice to
+        skip.add("notice")
+    if langs and langs.get("speak") != "en":  # the question of a visa belongs to an English-speaking market's interview
+        skip.add("work_authorization")
     out = ["[preferences] Every amount, date and place of a practical answer comes from here. Where a value is a bracketed "
            "placeholder, the answer says the placeholder word for word, and the caution says the candidate fills it in."]
     for key, words in FIELDS:  # in the order an interviewer asks
+        if key in skip:  # not asked of this person
+            continue
         name, hole = words.get(own, words["en"])  # its name and placeholder in the person's language
         v = prefs.get(key)
         if key == "salary":

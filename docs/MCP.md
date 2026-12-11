@@ -67,7 +67,7 @@ locked) is `destructiveHint`, so a client that runs harmless tools unasked asks 
 | `make_interview_kit` | The interview question map now | `POST /api/v1/interview/kit` |
 | `write_interview_scripts` | More scripts by the AI backend, the likeliest questions first, or the map's entries named in `ids` (an earlier round's questions without a script) | `POST /api/v1/interview/scripts` |
 | `move_job` | A stage, its date or any stage's day (`dates`), the next step (a link it comes with kept whole) or the result; `advance` moves one column right | `POST /api/v1/tracker/edit`, `next` |
-| `log_round` | Keep an interview round: its kind, day, the questions asked and notes; change or remove one | `POST /api/v1/tracker/round` |
+| `log_round` | Keep an interview round: its kind, how it is held, day, the questions asked and notes; change or remove one | `POST /api/v1/tracker/round` |
 | `depth_review` | The depth review of an edition now (task `depth:<job>`), with the AI backend or the checks that need none | `POST /api/v1/jobs/depth` |
 | `answer_depth` | The person's answer to a finding's question, kept as a fact of that project, never printed by itself; a deck page that names no project takes `project` (one of `depth_findings`' `projects`, as the person says) | `POST /api/v1/jobs/depth/answer` |
 | `apply_depth_rewrite` | A finding's rewrite in place of the sentence it replaces | `POST /api/v1/jobs/depth/apply` |

@@ -55,8 +55,8 @@ It comes from: {source}
 {words}- An answer names at most two commands, codes or form names, in their short form; say the rest in words ("then I
   check the link counters", "then I chart the dose"). Never read out a long command, a code with its digits or a list of
   field names: nobody says those aloud.
-- Keep one maker's tools and products together, as they are really used together (NVIDIA's tools with NVIDIA GPUs, one
-  record system's own screens and terms).
+- Keep one maker's tools and products together, as they are really used together: NCCL and nvidia-smi with NVIDIA GPUs,
+  RCCL and rocm-smi with AMD ones, one record system's own screens and terms with that system.
 - Terms of the field and proper nouns exactly as the evidence writes them, or as the tool or the rule itself writes
   them; never coin a word-for-word translation of a term. In an English line, a company, school or team name takes its
   spelling from the [English names] block when it is there; otherwise keep the evidence's own spelling. Never make up a

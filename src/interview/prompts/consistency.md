@@ -7,7 +7,7 @@ scene:
 - a different number, count, date, month, year or period for the same thing ("early 2024" and "2024.05" disagree;
   "September 2021" and "2021.08" disagree), or work placed outside the period the document gives it (a plan written in
   2023 for a project the document ends in 2022);
-- a different title or role ("development lead" and "Team Lead" disagree);
+- a different title or role ("development lead" and "Team Lead" disagree, as do "charge nurse" and "staff nurse");
 - a different scope: the answer says "I" built, founded, led or ported it where the document or another scene gives
   it to the team or a colleague, or the answer says it already existed, was a colleague's, was only touched or stayed a
   proposal where the document or another scene claims the candidate designed, built, ran or did it;
