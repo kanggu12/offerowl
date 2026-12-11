@@ -390,7 +390,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     if (lines(cap) > 18) said = () => "";            // still too long: the titles alone
     const items = r => {                             // the lines of one company's card
       const ps = listed(r);                          // its deck projects in the job's order
-      const shown = ps.slice(0, cap).map(p => `**${p.title}** ${said(p)}`.trim());   // each a bold title and what fits of its summary, highlight marks removed
+      const shown = ps.slice(0, cap).map(p => `${p.title ? `**${p.title}** ` : ""}${said(p)}`.trim());   // each a bold title and what fits of its summary, highlight marks removed (an item with no title, a role's own description, its words alone)
       return ps.length > cap ? [...shown, lang === "en" ? `+${ps.length - cap} ${L.more}` : `그 밖의 ${ps.length - cap}${L.more}`] : shown;   // a count of the rest in the edition's words
     };
     // The skills table keeps its first nine categories (the JD's focus first) with at most eight names each; the resume has them all
