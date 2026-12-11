@@ -316,8 +316,8 @@ function viewJobs(host) {                                                       
     h("button", { "aria-pressed": mode === k ? "true" : "false", onclick: () => { UI.jobsMode = k; UI.jobPhone = false; render(); } }, icon(ic), t(w)))) : null;
   const order = { interview: 0, submitted: 1, preparing: 2 };                       // what needs the person first, as Make lists them
   const newest = newestFirst(jobs);                                                 // the newest first, a day's own too
-  const rows = [...jobs].sort((a, b) => (a.stage === "result") - (b.stage === "result") || (order[a.stage] ?? 3) - (order[b.stage] ?? 3)
-    || newest(a, b));                                                               // the open ones on top, the newest first; the ended ones under their line
+  const rows = [...jobs].sort((a, b) => jobEnded(a) - jobEnded(b) || (order[a.stage] ?? 3) - (order[b.stage] ?? 3)
+    || newest(a, b));                                                               // the open ones on top (an offer not yet answered with them), the newest first; the ended ones under their line
   // the list is one Tab stop, as the application's tabs are: the open application's row (else the first) takes Tab, the
   // arrows, Home and End move along the rows, Enter opens one (29 Tab stops stood before the open application's tabs)
   const stop = open && rows.some((j) => j.id === open.id) ? open.id : (rows[0] || {}).id;   // the row Tab lands on
@@ -332,7 +332,7 @@ function viewJobs(host) {                                                       
   };
   const list = !jobs.length || mode !== "list" || alone ? null : h("nav", { class: "joblist paper", "aria-label": t("Applications"), onkeydown: rove,   // the list beside the open one
     onscroll: () => { UI.jobListTop = list.scrollTop; } },                          // where it is scrolled, kept through a redraw
-    rows.map((j, i) => [j.stage === "result" && (i === 0 || rows[i - 1].stage !== "result") ? h("div", { class: "jl-sep", role: "presentation" }, h("span", { text: t("Ended") }), h("span", { class: "chip count", text: String(jobs.filter((x) => x.stage === "result").length) })) : null,
+    rows.map((j, i) => [jobEnded(j) && (i === 0 || !jobEnded(rows[i - 1])) ? h("div", { class: "jl-sep", role: "presentation" }, h("span", { text: t("Ended") }), h("span", { class: "chip count", text: String(jobs.filter(jobEnded).length) })) : null,
       h("button", { class: "jobrow", "data-stage": j.stage, "data-key": "jl-" + j.id, tabindex: j.id === stop ? "0" : "-1", "aria-current": open && open.id === j.id ? "true" : "false", onclick: () => openApplication(j.id) },   // one Tab stop; its key brings the keyboard back to it after a redraw
       mono(j.company || "", "", j.stage), h("span", { class: "co" + (noCompany(j) ? " missing" : ""), text: companyOf(j) }), j.role ? h("span", { class: "ro", text: j.role }) : null,   // no company: said so, the role under it
       h("span", { class: "fitcount" }, stagePill(j), j.fit && j.fit.score ? h("span", { class: "fitnum", text: t("Fit {n}", { n: j.fit.score }) }) : null))]));
@@ -360,7 +360,7 @@ function dueBand() {                                                            
   // the name and what to do on the left, its key at the row's end, rows under the band's title
   return h("div", { class: "band info due" }, h("b", { class: "due-h", text: t("Due now") }),
     h("ul", { class: "due-rows" }, due.slice(0, DUE_SHOWN).map((d) => h("li", {},
-      h("span", { class: "due-what" }, h("button", { class: "due-name", type: "button", title: t("Open the application"), onclick: () => { openApplication(d.job, "progress"); go("jobs"); }, text: d.name }), " ", linked(d.text)),   // whose, then what: the name opens the application
+      h("span", { class: "due-what" }, h("button", { class: "due-name", type: "button", title: t("Open the application"), onclick: () => { openApplication(d.job, "progress"); go("jobs"); }, text: d.name }), " ", linked(remText(d))),   // whose, then what: the name opens the application
       h("button", { class: "btn small due-done", type: "button", onclick: () => act("/api/v1/reminders", { job: d.job, id: d.id, done: true }, t("Marked done. Undo takes it back.")) }, t("Mark done"))))),   // dealt with, from here
     more > 0 ? h("button", { class: "btn small due-more", type: "button", onclick: () => { UI.jobsMode = "timeline"; UI.editDays = false; render(); } },   // every reminder is on the timeline, by day
       tn(more, "{n} more on the timeline", "{n} more on the timeline")) : null);
@@ -379,8 +379,12 @@ function keepListPlace(list, open) {                                            
   });
 }
 const WHERE = { skills: "Skills", summary: "Overview", strengths: "Strengths", education: "Education", lists: "Lists" };  // the profile's parts a fit line may cite
-const RESULT = { offer: "Offer", rejected: "Rejected", withdrawn: "Withdrawn", closed: "Closed" };   // how an application ended, once it reached its result: every word its badge can say
-const RESULT_CLS = { offer: "ok", rejected: "on", withdrawn: "on", closed: "on" };   // its lamp once chosen: an offer lights green, an ended one a filled grey dot (an unchosen key keeps the hollow ring)
+const RESULT = { offer: "Offer", accepted: "Accepted", declined: "Declined", rejected: "Rejected", withdrawn: "Withdrawn", closed: "Closed" };   // how an application ended, once it reached its result: every word its badge can say
+const RESULT_CLS = { offer: "ok", accepted: "ok", declined: "on", rejected: "on", withdrawn: "on", closed: "on" };   // its lamp once chosen: an offer and its acceptance light green, an ended one a filled grey dot (an unchosen key keeps the hollow ring)
+const OFFER_RESULTS = ["offer", "accepted", "declined"];                            // a card whose offer came: its terms and its letter are kept on it
+const jobEnded = (j) => j.stage === "result" && j.result !== "offer";                  // an application that asks nothing more: an offer is no end until it is accepted or declined (tracker.ended)
+const DAY_WORDS = { closes: "Applications close on {day}", reply_by: "Reply to the offer by {day}" };   // a reminder a card's own day made, worded by the page (tracker.DAY_WORDS)
+const remText = (r) => (r.for && DAY_WORDS[r.for] ? t(DAY_WORDS[r.for], { day: r.day || String(r.at).slice(0, 10) }) : r.text);   // its words in the page's language
 function ownResult(j) { return j.stage === "result" && j.result && !RESULT[j.result] ? j.result : ""; }   // a result written in the person's own words
 function resultDay(j) {                                                             // the day a result in words starts with, when the card says another
   const m = /^(\d{4}-\d{2}-\d{2})/.exec(ownResult(j));
@@ -393,6 +397,8 @@ function resultOn(j, k) {                                                       
 }
 function resultKind(words) {                                                       // how an application ended, read from the person's words as the Insights read them (apps/api/services/insights/insights.py)
   const w = String(words || "");
+  if (/오퍼\s*수락|입사\s*(?:확정|결정)|accepted (?:the |their )?offer/i.test(w)) return "accepted";   // the person took the offer (Insights counts it as an offer reached)
+  if (/오퍼\s*(?:거절|고사|사양)|입사\s*포기|(?:declined|turned down) (?:the |their )?offer/i.test(w)) return "declined";   // the person turned it down
   if (/탈락|불합격|미합격|불합|합격\s*(?:하지\s*)?(?:못|안\s*됨|아님)|오퍼\s*(?:없|무산|취소)|reject|declin|not selected|no offer|not (?:moving|proceed)|hired (?:someone|another)/i.test(w)) return "rejected";
   if (/철회|포기|withdr/i.test(w)) return "withdrawn";                              // the person stepped back (Insights counts it with the closed ones)
   if (/종료|정리|마감|취소|closed|ended|cancel/i.test(w)) return "closed";             // the opening ended with no decision
@@ -401,7 +407,7 @@ function resultKind(words) {                                                    
 }
 function stageWords(j) {                                                            // where it stands, in one word the same on every screen
   if (j.stage === "result" && RESULT[j.result]) return t(RESULT[j.result]);         // one of the three
-  if (j.stage === "result") return t({ rejected: "Rejected", withdrawn: "Withdrawn", closed: "Closed", offer: "Offer", none: "No result written" }[resultKind(ownResult(j))]);   // the person's own words stay on the hover
+  if (j.stage === "result") return t({ rejected: "Rejected", withdrawn: "Withdrawn", closed: "Closed", offer: "Offer", accepted: "Accepted", declined: "Declined", none: "No result written" }[resultKind(ownResult(j))]);   // the person's own words stay on the hover
   return t(STAGE[j.stage] || "Preparing");
 }
 function stagePill(j) {                                                            // where it stands: the stage's dot and its word (an offer in green), all of the person's words on hover
@@ -410,11 +416,13 @@ function stagePill(j) {                                                         
 function jobForm() {                                                                // paste a posting or a link
   // a place to paste, not a page to type in: two rows, and a pasted link adds the job at once
   const box = h("textarea", { name: "posting", "data-key": "j-posting", rows: 2, class: "short", placeholder: t("Paste the posting's text or its link"),
+    ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); postingFromFile(f); } },   // a file dropped here is a posting, and only here: the page's own drop would start a run with it
     onpaste: (e) => { const v = (e.clipboardData || window.clipboardData).getData("text").trim(); if (/^https?:\/\/\S+$/i.test(v)) { e.preventDefault(); e.target.value = v; form.requestSubmit(); } } });
   const form = h("form", { class: "paper viewsheet", "aria-label": t("Add a job"), onsubmit: (e) => { e.preventDefault(); addJob(form); } },
     h("div", { class: "card-h" }, h("h3", { text: t("Add a job") }), sentLine(false)),   // what goes where is the line's own chip and its hover (B-17)
     h("label", { class: "field" }, h("span", { text: t("The posting, or a link to it") }), box, noteOf(box)),   // and under it the note its words still have through a redraw
-    h("div", {}, h("button", { class: "btn primary", type: "submit", text: t("Add the job") })));
+    h("div", { class: "part-keys" }, h("button", { class: "btn primary", type: "submit", text: t("Add the job") }),
+      h("button", { class: "btn", type: "button", disabled: UI.postingSending || null, onclick: () => $("postingpick").click() }, icon("upload"), UI.postingSending ? t("Reading the file…") : t("Add from a file"))));   // a picture, a PDF, a Word, HWP or HWPX file
   return form;                                                                      // in the view
 }
 async function makeForJob(jid) {                                                    // the automatic run for a job already added, followed on Make
@@ -446,6 +454,18 @@ async function addJob(form) {                                                   
   const r = await act("/api/v1/jobs", body, t("Added. Its fit is open."));
   if (r && r.job) { UI.adding = false; forget("j-"); openApplication(r.job, "fit"); }   // the new job opens on its fit (the server put it in view)
 }
+async function postingFromFile(f) {                                                 // a posting that came as a file: read on the server (OCR for a picture), added as a paste is
+  if (UI.postingSending) return;                                                    // one at a time
+  UI.postingSending = true; render();                                               // the key says it is reading
+  try {
+    const r = await postFile(`/api/v1/jobs/upload?lang=${LANG}`, f);                // the raw file and its own name
+    const j = await r.json().catch(() => ({}));                                     // a refusal names its reason in what
+    if (!r.ok) { const box = document.querySelector('[data-key="j-posting"]'), why = errorText({ message: j.what || j.error || "unexpected", info: j, status: r.status });
+      if (box) fieldNote(box, why); else toast(why, null, "bad"); return; }         // said under the box, as a paste's refusal is
+    UI.adding = false; forget("j-"); toast(t("Added. Its fit is open."), null, "done"); openApplication(j.job, "fit");   // the new job opens on its fit
+  } catch (_) { toast(t("The file could not be sent. Try again."), null, "bad"); }
+  finally { UI.postingSending = false; refresh(); }
+}
 // ---------------------------------------------------------------- the application's own questions (apps/api/services/applications/answers.py)
 const qCount = (text, unit) => (unit === "words" ? String(text || "").trim().split(/\s+/).filter(Boolean).length : [...String(text || "").trim()].length);   // as the form counts, and as the server does (apps/api/services/applications/answers.py count): characters, not UTF-16 halves
 const qUnit = (q) => (q.unit === "words" ? t("words") : t("characters"));       // the limit's unit
@@ -462,7 +482,7 @@ function issueWords(code) {                                                     
   return { too_long: t("Over the limit: {n} of {limit}", { n, limit: lim }), too_short: t("Under a third of the limit: {n} of {limit}", { n, limit: lim }),
     near_limit: t("Close to the limit: {n} of {limit}", { n, limit: lim }),         // a note: the person may want room of their own
     unsupported: factWords(rest), style: rest || t("Against your rules"), empty: t("Empty"), markup: t("Marks such as ** or # show as they are in a form's box."), agent_stopped: t("The agent stopped part way."),
-    placeholder: t("Still a blank to fill in: {what}", { what: rest }) }[k] || code;   // a slot left in the answer (<link>, TODO, ○○): a form would send it as it is
+    placeholder: t("Still a blank to fill in: {what}", { what: rest }), name_twice: t("Your name is written a second way: {what}", { what: rest }) }[k] || code;   // a mail names the person one way   // a slot left in the answer (<link>, TODO, ○○): a form would send it as it is
 }
 async function saveQuestions(j, list, done) {                                       // the job's questions, in order (done: the words of the note, with its Undo)
   return act("/api/v1/jobs/questions", { job: j.id, seen: (j.questions || []).map((q) => q.id), questions: list.map((q) => ({ text: q.text, limit: q.limit, unit: q.unit })) }, done);   // seen: the list this page had, so another window's question is never written over
@@ -1074,6 +1094,79 @@ function stageDaysBack(j, reached) {                                            
   const i = days.findIndex(([, d], k) => k && d < days[k - 1][1]);
   return i < 0 ? null : h("p", { class: "hint warn", role: "note", text: t("The {a} day comes before the {b} day, so the {b} day is left out of the timeline and the charts.", { a: t(STAGE[days[i][0]]), b: t(STAGE[days[i - 1][0]]) }) });
 }
+// ---------------------------------------------------------------- an offer and its letter (apps/api/services/applications/offer.py)
+const OFFER_DAYS = [["received", "Received"], ["reply_by", "Reply by"], ["start", "Start date"]];   // the offer's days
+const OFFER_WORDS = [["salary", "Salary"], ["place", "Place of work"], ["probation", "Probation"], ["bonus", "Bonus"]];   // its terms in the person's words
+const OFFER_POINT = { salary: "Salary", start: "Start date", place: "Place of work", probation: "Probation", bonus: "Bonus", side_jobs: "Side jobs", non_compete: "Non-compete",
+  ip_assignment: "Inventions and IP", prior_ip: "Work made before", on_call: "On-call", signing: "Signing" };   // every point a letter is checked on (offer.checklist)
+const OFFER_DEFECT = { names: "Names", dates: "Dates", amounts: "Amounts", blanks: "Blanks", signature: "Signature", pages: "Pages" };   // what makes the signing wrong
+function saveOffer(j, k, v) { return act("/api/v1/jobs/offer", { job: j.id, offer: { [k]: v }, lang: LANG }); }   // one term kept: one undo step
+function offerPart(j) {                                                             // the offer's terms, its letter and the letter's check
+  const o = j.offer || {}, file = j.offer_file || {}, chk = file.check, tk = task("offer:" + j.id), busy = tk.state === "running";
+  const check = () => act("/api/v1/jobs/offer/check", { job: j.id, lang: LANG });   // the letter against the terms and the person's wishes
+  const quote = (x) => (x ? h("q", { class: "oq", text: x }) : null);              // the letter's own words
+  const found = chk && chk.by === "agent" ? [                                       // what the agent found, each with the letter's words
+    ...(chk.terms || []).filter((x) => x.same === false).map((x) => h("li", {}, h("b", { text: t(OFFER_POINT[x.key]) }), " ", t("The letter says {letter}; agreed {agreed}.", { letter: x.letter, agreed: x.agreed }), quote(x.quote))),
+    ...(chk.clauses || []).map((x) => h("li", {}, h("b", { text: t(OFFER_POINT[x.kind]) }), " ", x.note, quote(x.quote))),
+    ...(chk.defects || []).map((x) => h("li", {}, h("b", { text: t(OFFER_DEFECT[x.kind]) }), " ", x.note, quote(x.quote)))] : [];
+  return h("section", { class: "offer", "aria-label": t("Offer") },
+    h("div", { class: "card-h" }, h("h3", { text: t("Offer terms") }), busy ? pill("busy", t("Checking the letter")) : null),
+    h("div", { class: "ofields" },
+      OFFER_DAYS.map(([k, w]) => h("label", { class: "field" }, h("span", { text: t(w) }), dayField({ "data-key": `o-${j.id}-${k}` }, o[k] || "", (v) => saveOffer(j, k, v)))),
+      OFFER_WORDS.map(([k, w]) => h("label", { class: "field" }, h("span", { text: t(w) }), h("input", { "data-key": `o-${j.id}-${k}`, value: o[k] || "", maxlength: 300,
+        onchange: (e) => saveOffer(j, k, e.target.value.trim()) }))),               // kept when the box is left
+      h("label", { class: "field wide" }, h("span", { text: t("Notes") }), h("textarea", { "data-key": `o-${j.id}-notes`, rows: 2, maxlength: 2000,
+        onchange: (e) => saveOffer(j, "notes", e.target.value.trim()) }, o.notes || ""))),
+    h("div", { class: "part-keys oletter" },
+      h("span", { class: "hint", text: file.letter ? t("Letter: {name}, {day}", { name: file.letter.name, day: file.letter.at }) : t("No letter yet") }),
+      h("span", { class: "grow" }),
+      h("button", { class: "btn small", type: "button", onclick: () => { UI.letterFor = j.id; $("letterpick").click(); } }, icon("upload"), file.letter ? t("Another letter") : t("Add the letter")),
+      h("button", { class: "btn small", type: "button", disabled: busy || null, onclick: check }, icon("check"), t("Check the offer"))),
+    tk.state === "error" ? band(tk.error.code, { retry: check }) : null,
+    found.length ? h("ul", { class: "ofound" }, found) : null,                      // differences, binding clauses, signing defects
+    chk && chk.stopped ? h("p", { class: "hint", text: t("The agent stopped part way. The checklist below is from the letter's words.") }) : null,
+    chk ? h("table", { class: "otable" },                                            // every point, with what was agreed, what the person wants and where the letter speaks of it
+      h("thead", {}, h("tr", {}, [t("Point"), t("Agreed"), t("You want"), t("In the letter")].map((x) => h("th", { scope: "col", text: x })))),
+      h("tbody", {}, (chk.checklist || []).map((r) => h("tr", {}, h("th", { scope: "row", text: t(OFFER_POINT[r.key] || r.key) }), h("td", { "data-label": t("Agreed"), text: r.agreed || "" }), h("td", { "data-label": t("You want"), text: r.wanted || "" }),
+        h("td", { "data-label": t("In the letter") }, (r.lines || []).map((x) => h("span", { class: "oline", text: x }))))))) : null);   // each cell names its column where a phone stacks them
+}
+async function letterFromFile(jid, f) {                                             // the offer letter or contract, kept and read as text on the server
+  toast(t("Reading the letter..."));
+  try {
+    const r = await postFile(`/api/v1/jobs/offer/letter?job=${enc(jid)}`, f);      // the raw file and its own name
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) toast(t("Letter kept: {name}", { name: f.name }), null, "done");
+    else toast(errorText({ message: j.what || j.error || "unexpected", info: j, status: r.status }), null, "bad");   // why, in the words a refusal has
+  } catch (_) { toast(t("The file could not be sent. Try again."), null, "bad"); }
+  refresh();                                                                        // the block shows it
+}
+// ---------------------------------------------------------------- the mails around an application (apps/api/services/applications/mail.py)
+const MAIL_KIND = { application: "Application", follow_up: "Follow-up", thank_you: "Thank-you", answers: "Answers" };   // what a mail is for
+function mailPart(j) {                                                              // one mail of a kind: drafted, edited, copied, saved to the Desktop
+  const kind = MAIL_KIND[(UI.mailKind || {})[j.id]] ? UI.mailKind[j.id] : Object.keys(MAIL_KIND).find((k) => (j.mails || {})[k]) || "application";   // the kind in view: the one picked, else the first drafted
+  const m = (j.mails || {})[kind], tk = task("mail:" + j.id), busy = tk.state === "running";
+  const draft = () => { forget(`m-${j.id}-${kind}-`); return act("/api/v1/jobs/mail", { job: j.id, kind }); };   // the words typed give way to the new draft; its language is the posting's
+  const edit = debounce(() => {                                                     // the person's own words, checked as a drafted mail is
+    const sub = document.querySelector(`[data-key="m-${CSS.escape(j.id)}-${kind}-subject"]`), body = document.querySelector(`[data-key="m-${CSS.escape(j.id)}-${kind}-body"]`);
+    if (sub && body) act("/api/v1/jobs/mail/edit", { job: j.id, kind, subject: sub.value, body: body.value });
+  }, 900);
+  const held = m ? (m.issues || []).filter((i) => !String(i).startsWith("too_long")) : [];   // what the Desktop's copy waits for
+  return h("section", { class: "mail", "aria-label": t("Mail") },
+    h("div", { class: "card-h" }, h("h3", { text: t("Mail") }), busy ? pill("busy", t("Drafting")) : null),
+    h("div", { class: "seg mailkinds", role: "group", "aria-label": t("Mail") }, Object.keys(MAIL_KIND).map((k) =>
+      h("button", { type: "button", "aria-pressed": k === kind ? "true" : "false", onclick: () => { UI.mailKind = { ...(UI.mailKind || {}), [j.id]: k }; render(); } }, t(MAIL_KIND[k]),
+        (j.mails || {})[k] ? h("span", { class: "lit ok", "aria-hidden": "true" }) : null))),   // a kind drafted already
+    m ? [h("label", { class: "field wide" }, h("span", { text: t("Subject") }), h("input", { "data-key": `m-${j.id}-${kind}-subject`, value: m.subject || "", maxlength: 200, oninput: edit })),
+      h("label", { class: "field wide" }, h("span", { text: t("Body") }), h("textarea", { "data-key": `m-${j.id}-${kind}-body`, rows: 9, maxlength: 12000, oninput: edit }, m.body || "")),
+      (m.issues || []).length ? h("ul", { class: "problist" }, m.issues.map((i) => h("li", { class: "lit " + (String(i).startsWith("too_long") ? "warn" : "bad"), text: issueWords(i) }))) : null] : null,   // what keeps it home in red; its length, a note
+    h("div", { class: "part-keys" },
+      h("button", { class: "btn small", type: "button", disabled: busy || null, onclick: draft }, icon("mail"), m ? t("Draft it again") : t("Draft the mail")),
+      m ? h("button", { class: "btn small", type: "button", onclick: () => navigator.clipboard.writeText(m.body || "").then(() => toast(t("Copied."))) }, icon("copy"), t("Copy the body")) : null,
+      m ? h("button", { class: "btn small", type: "button", disabled: held.length || null, title: held.length ? t("The mail still needs your fix. Its problems are under it.") : null,
+        onclick: async () => { const r = await act("/api/v1/jobs/mail/export", { job: j.id, kind }); if (r && r.exported && r.exported.length) toast(t("Saved to the Desktop: {name}", { name: r.exported[0] }), null, "done"); } },
+      icon("download"), t("Save to the Desktop")) : null),
+    tk.state === "error" ? band(tk.error.code, { retry: draft }) : null);
+}
 function progressPart(j) {                                                          // where one application stands, what is next, how it ended
   const stages = S.stages || [];                                                    // the four stages, in order
   const reached = stages.slice(0, stages.indexOf(j.stage) + 1);                     // the stages it went through, the one it is in last
@@ -1095,12 +1188,16 @@ function progressPart(j) {                                                      
       h("label", { class: "field" }, h("span", { text: t("Company") }), h("input", { "data-key": `p-${j.id}-company`, value: j.company || "", placeholder: t("Company"),
         onchange: (e) => act("/api/v1/tracker/edit", { job: j.id, company: e.target.value.trim() }, t("Saved. Undo takes it back.")) })),   // saved when the box is left: one undo step
       h("label", { class: "field" }, h("span", { text: t("Role") }), h("input", { "data-key": `p-${j.id}-role`, value: j.role || "", placeholder: t("Role"),
-        onchange: (e) => act("/api/v1/tracker/edit", { job: j.id, role: e.target.value.trim() }, t("Saved. Undo takes it back.")) }))),
+        onchange: (e) => act("/api/v1/tracker/edit", { job: j.id, role: e.target.value.trim() }, t("Saved. Undo takes it back.")) })),
+      j.stage === "preparing" || j.closes ? h("label", { class: "field" }, h("span", { text: t("Applications close") }), dayField({ "data-key": `p-${j.id}-closes` }, j.closes || "",   // the posting's closing day, reminded the day before
+        (v) => act("/api/v1/tracker/edit", { job: j.id, closes: v, lang: LANG }))) : null),
     linksIn(j.next).length ? h("p", { class: "next-links" }, linkKeys(j.next)) : null,   // the next step's links, to open from here
     ownResult(j) ? h("p", { class: "hint own-result" }, t("Result") + ": " + ownResult(j),   // a result the person wrote in words: a key above replaces it, undo brings it back
       resultDay(j) ? h("button", { class: "btn small", type: "button", onclick: () => act("/api/v1/tracker/edit", { job: j.id, dates: { result: resultDay(j) } }),
         text: t("Set the result's day to {d}", { d: resultDay(j) }) }) : null) : null,   // its words start with the day it ended, the card says another
     roundsPart(j),
+    j.offer || (j.stage === "result" && OFFER_RESULTS.includes(j.result)) ? offerPart(j) : null,   // an offer came: its terms, its letter and the letter's check
+    mailPart(j),
     reminders([j], j),
     h("div", { class: "jd-foot" }, h("button", { class: "btn small quiet danger", onclick: () => removeAct("/api/v1/jobs/remove", { job: j.id }, t("Removed the job {name}. It waits in the trash.", { name: j.company || j.role || j.id })), text: t("Remove this job") })));   // what takes it away, apart from the rest
 }
@@ -1169,7 +1266,7 @@ function trackTimeline() {                                                      
     for (const r of j.rounds || []) tl.push({ at: r.at, kind: "round", st: "interview", job: j.id, name: jobName(j), text: t(ROUND_KIND[r.kind] || "Other round") });   // each interview round, on its day
     for (const st of S.stages) if (days[st]) tl.push({ at: days[st], kind: "stage", st, job: j.id, name: jobName(j),
       text: st === "result" && j.result ? (RESULT[j.result] ? t(RESULT[j.result]) : ownWords(j.result, days[st])) : t(STAGE[st]) });   // the result says how it ended, in the person's words when they wrote them
-    for (const r of j.reminders || []) tl.push({ at: r.at, kind: "reminder", job: j.id, name: jobName(j), text: r.text, done: r.done,
+    for (const r of j.reminders || []) tl.push({ at: r.at, kind: "reminder", job: j.id, name: jobName(j), text: remText(r), done: r.done,
       due: S.due.some((d) => d.job === j.id && d.id === r.id) });
   }
   const order = (e) => (e.kind === "round" ? S.stages.indexOf("interview") : e.st ? S.stages.indexOf(e.st) : -1);   // within a day: the later step first, as the days go
@@ -1339,10 +1436,10 @@ function roundForm(j, r) {                                                      
       r ? h("button", { class: "btn small quiet danger", type: "button", onclick: async () => { if (await removeAct("/api/v1/tracker/round", { job: j.id, id: r.id, remove: true }, t("Round removed."))) close(); }, text: t("Remove") }) : null));
 }
 function reminders(jobs, one) {                                                     // add a reminder; let the PC show them (one: the application they belong to)
-  if (one && one.stage === "result" && !(one.reminders || []).length) return null;  // an ended application with none: no section holding a lone calendar key
+  if (one && jobEnded(one) && !(one.reminders || []).length) return null;  // an ended application with none: no section holding a lone calendar key
   const rk = `r-${one ? one.id : "all"}-`;                                          // its fields' keys: words half typed for one application never follow to the next
   const what = h("input", { name: "text", "data-key": rk + "text", placeholder: t("Reply to the invitation") });   // what to be reminded of
-  const form = one && one.stage === "result" ? null : h("form", { novalidate: true, onsubmit: (e) => { e.preventDefault(); const f = e.target;   // an ended application asks nothing more (tracker.due): no new reminder offered there
+  const form = one && jobEnded(one) ? null : h("form", { novalidate: true, onsubmit: (e) => { e.preventDefault(); const f = e.target;   // an ended application asks nothing more (tracker.due): no new reminder offered there
     if (!f.elements.text.value.trim()) { fieldNote(f.elements.text, t("Write what to be reminded of.")); return; }   // said under the field, never a request refused (the browser's bubble stayed on it and kept the form from being sent again)
     const day = isoDay(f.elements.day.value), time = isoTime(f.elements.time.value);   // read the way the fields read them
     if (!day) { fieldNote(f.elements.day, t("Write the day as 2026-11-09.")); return; }   // a reminder needs its day
@@ -1353,7 +1450,7 @@ function reminders(jobs, one) {                                                 
     one ? null : h("label", { class: "field" }, h("span", { text: t("Job") }), h("select", { name: "job", "data-key": "r-job" }, jobs.map((j) => h("option", { value: j.id, selected: j.id === S.job || null, text: jobName(j) })))),
     h("label", { class: "field" }, h("span", { text: t("Day") }), dayField({ name: "day", "data-key": rk + "day" }, S.today)),
     h("label", { class: "field" }, h("span", { text: t("Time") }), timeField({ name: "time", "data-key": rk + "time" }, "")),
-    h("button", { class: one && one.stage === "result" ? "btn" : "btn primary", type: "submit", text: t("Remind me") }));   // an ended application's reminder is a plain key: nothing is due on it
+    h("button", { class: one && jobEnded(one) ? "btn" : "btn primary", type: "submit", text: t("Remind me") }));   // an ended application's reminder is a plain key: nothing is due on it
   const perm = typeof Notification === "undefined" ? "unsupported" : Notification.permission;  // can this browser show notifications
   return h("section", { class: "remind" + (one ? " one" : " glass"), "aria-label": t("Reminders") },
     h("div", { class: "card-h" }, h("h3", { text: t("Reminders") }), sentLine(false)),
@@ -1364,7 +1461,7 @@ function reminders(jobs, one) {                                                 
       h("a", { class: "btn small", href: `/api/v1/reminders.ics?${one ? "job=" + enc(one.id) + "&" : ""}lang=${LANG}`,   // this application's reminders and rounds, its rounds in the page's words
         download: `offerowl_${one ? one.id + "_" : ""}calendar_${String(S.today || "").replace(/-/g, "")}.ics`, text: t("Add them to your calendar") })),   // underscores and the day it was made, as every file Offerowl hands over
     jobs.some((j) => (j.reminders || []).length) ? h("div", { class: "rows" }, jobs.flatMap((j) => (j.reminders || []).map((r) => h("div", { class: "remrow" },
-      h("span", {}, one ? null : h("b", { text: jobName(j) + " " }), linked(r.text), " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
+      h("span", {}, one ? null : h("b", { text: jobName(j) + " " }), linked(remText(r)), " ", h("span", { class: "when", text: String(r.at).replace("T", " ") })),
       h("span", { class: "part-keys" }, h("button", { class: "btn small", "data-key": "rem-done-" + r.id, "aria-pressed": r.done ? "true" : "false", onclick: () => act("/api/v1/reminders", { job: j.id, id: r.id, done: !r.done }), text: r.done ? t("Done") : t("Mark done") }),
         h("button", { class: "btn small quiet danger", "data-key": "rem-remove-" + r.id, onclick: () => removeAct("/api/v1/reminders", { job: j.id, id: r.id, remove: true }, t("Reminder removed.")), text: t("Remove") })))))) : null);
 }
@@ -1374,6 +1471,6 @@ function notifyDue() {                                                          
     const key = `${d.job}:${d.id}`;                                                 // its identity
     if (UI.notified[key]) continue;                                                 // shown already
     UI.notified[key] = true;                                                        // once
-    try { new Notification("Offerowl", { body: `${d.name}: ${d.text}`, tag: key }); } catch (_) { /* a browser without the constructor */ }
+    try { new Notification("Offerowl", { body: `${d.name}: ${remText(d)}`, tag: key }); } catch (_) { /* a browser without the constructor */ }
   }
 }

@@ -42,6 +42,7 @@ import sys  # exit codes
 import draft as D  # pick() for {ko, en} fields
 import factcheck as F  # number, name and organisation primitives
 import llm  # the one backend
+import wordpacks  # src/wordpacks.py: the word lists of every field, kept as data in src/words
 import pdftools  # the text, size and line boxes of a finished PDF, with poppler or PDFium
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
@@ -211,27 +212,91 @@ def prompt_text(name: str, **kw) -> str:
 # the posting
 
 BULLET = re.compile(r"^\s*(?:[-*•·ㆍ▪◦○●■□▶▷✓✔]|\d{1,2}[.)])\s+")  # list markers in English and Korean postings
-# Heading words, checked in this order: "Preferred Qualifications" must win over "Qualifications".
+# Heading words, checked in this order: "Preferred Qualifications" must win over "Qualifications". A licence or a certificate
+# heading lists what the person must hold, so it reads as a requirement; a public posting's NCS headings (직무수행내용,
+# 필요지식, 필요기술, 직무수행태도, 필요자격) read as its duties and requirements.
 HEADINGS = [
-    ("preferred", r"preferred(?: qualifications?| skills?| experience| requirements?)?|nice[- ]to[- ]haves?|bonus(?: points)?|a plus|desired(?: skills| qualifications)?|우대(?: ?사항| ?조건| ?요건)?|이런 (?:분|경험)(?:이면|이라면) 더 좋"),
-    ("requirement", r"(?:minimum |basic |required |key )?(?:qualifications?|requirements?)|required skills|what (?:you(?:'|’)ll|you will) (?:need|bring)|what we(?:'|’)re looking for|who we(?:'|’)re looking for|must[- ]haves?|who you are|about you|your profile|you have|what you bring|(?:the )?ideal candidate|skills (?:and|&) experience|experience (?:and|&) skills|자격 ?요건|지원 ?자격|필수(?: ?요건| ?자격| ?사항)?|이런 분을 찾"),
-    ("duty", r"(?:key |main |primary )?(?:responsibilities|duties)|what (?:you(?:'|’)ll|you will) do|the role|about the role|day[- ]to[- ]day|주요 ?업무|담당 ?업무|하는 일|업무 ?내용|업무 ?소개|합류하면 함께 할 일"),
-    ("other", r"job overview|overview|about (?:us|the company|the team|the job)|company(?: overview)?|benefits|perks|compensation|location|how to apply|hiring process|process|전형(?: ?절차)?|복지|혜택|근무 ?(?:조건|지|환경)|회사(?: ?소개| ?정보)?|기업 ?(?:소개|정보)|팀 ?소개|공고 ?개요"),
+    ("preferred", r"preferred(?: qualifications?| skills?| experience| requirements?| licen[cs]es?| certifications?| education)?|nice[- ]to[- ]haves?|bonus(?: points)?|a plus|desired(?: skills| qualifications| experience)?|"
+                  r"even better if|extra credit|it would be (?:great|nice) if(?: you(?: have)?)?|we(?:'|’)d love (?:it )?if you(?: have)?|ideally,? you(?: have)?|"
+                  r"우대(?: ?사항| ?조건| ?요건| ?역량| ?경험| ?기술| ?자격(?:증)?| ?전공)?|이런 (?:분|경험)(?:이면|이라면) 더 좋(?:아요|습니다|겠어요)?"),
+    ("requirement", r"(?:job |position |minimum |basic |required |key |essential )?(?:qualifications?|requirements?)|required (?:skills|experience|education|licen[cs]es?|certifications?)|"
+                    r"what (?:you(?:'|’)ll|you will) (?:need|bring)|(?:what|who) we(?:'|’)re looking for|(?:what|who) we (?:look|are looking) for|what (?:you|we) need|your (?:skills|background|experience)|(?:you(?:'|’)ll|you might|you(?:'|’)d) be a (?:good |great )?fit if|what makes you a (?:good |great )?fit|who should apply|must[- ]haves?|who you are|about you|your profile|you have|what you bring|(?:the )?ideal candidate|"
+                    r"(?:key |core |essential |required )?skills|skills (?:and|&) (?:experience|abilities|competencies|qualifications)|experience (?:and|&) (?:skills|education|qualifications)|"
+                    r"qualifications? (?:and|&) experience|knowledge,? skills,? (?:and|&) abilities|(?:core )?competencies|experience|education(?: (?:and|&) (?:experience|training|qualifications))?|"
+                    r"licen[cs]es?(?: (?:and|&) certifications?)?|certifications?(?: (?:and|&) licen[cs]es?)?|licensure(?: (?:and|&) certifications?)?|"
+                    r"자격 ?요건|자격 ?사항|지원 ?자격|응시 ?자격|이런 분(?:을 찾아요|을 찾습니다|과 함께하고 싶어요|과 함께하고 싶습니다)|우리가 찾는 (?:사람|분|인재)|필수(?: ?요건| ?자격(?:증)?| ?사항| ?역량| ?경험)?|자격증|면허(?:증)?|필요 ?(?:역량|지식|기술|자격(?:증)?|경험)|직무 ?수행 ?태도|요구 ?(?:역량|사항|경험|기술|자격)|이런 분을 찾"),
+    ("duty", r"(?:job |key |main |primary |essential |core )?(?:responsibilities|duties)(?: (?:and|&) (?:responsibilities|duties))?|what (?:you(?:'|’)ll|you will) (?:be doing|do|work on|own)|"
+             r"your (?:responsibilities|role|duties|mission|impact)|responsibilities include|what you will achieve|in this role(?:,? you will)?|the role|about the role|day[- ]to[- ]day|"
+             r"주요 ?(?:업무|역할|직무)|담당 ?(?:업무|역할|직무)|하는 일|업무 ?(?:내용|소개|범위)|직무 ?(?:내용|소개)|수행 ?(?:업무|직무)|직무 ?수행 ?내용|합류하면 함께 ?할 (?:일|업무)|이런 일을 해요"),
+    ("other", r"job overview|overview|about (?:us|the company|the team|the job)|company(?: overview)?|benefits|perks|(?:what )?we offer|compensation(?: (?:and|&) benefits)?|salary|pay|location|"
+              r"(?:work )?schedule|employment type|how to apply|(?:hiring|application|interview) process|process|equal (?:employment )?opportunity|"
+              r"전형(?: ?절차| ?방법| ?일정)?|채용 ?(?:절차|과정|일정|전형)|복리 ?후생|복지|혜택|근무 ?(?:조건|지|환경|형태|시간|장소|기간)|급여(?: ?조건)?|연봉|처우|모집 ?(?:분야|부문|인원|개요|직무)|"
+              r"제출 ?서류|접수 ?(?:기간|방법)|지원 ?방법|기타 ?사항|유의 ?사항|문의(?:처)?|회사(?: ?소개| ?정보)?|기업 ?(?:소개|정보)|팀 ?소개|공고 ?개요"),
 ]
 META = re.compile(r"^(?:date posted|requisition id|job id|posted|location|team|department|company|role|title|type|근무지|부서|직무|회사)\s*[:：]\s*(.+)$", re.I)  # "Key: value" lines
+HEAD_DECOR = re.compile(r"^[■□▶▷◆◇●○▪•※★☆▣]+\s*")  # a square or star in front of a Korean heading is decoration
+JOINER = re.compile(r"^(?:and\b|or\b|&|/|및|또는|과\s|와\s|·|,|[(（])", re.I)  # what joins a heading's words to more of them: "주요 업무 및 역할", "Qualifications & Experience"
+HEAD_TAIL = re.compile(r"안내|소개|정보|사항")  # the one word a Korean heading may end in: "근무조건 안내", "담당업무 소개"
+
+
+def heading_words(line: str) -> str:
+    """A line as its heading words: no decoration, brackets, colon or note in brackets after it."""
+    s = HEAD_DECOR.sub("", strip_md(line).strip())  # the decoration
+    s = s.strip(" \t:：[]【】<>-")  # brackets and the trailing colon
+    return re.sub(r"\s*[(（][^()（）]*[)）]$", "", s).strip(" \t:：")  # a note after the heading words: "회사 (헤드헌터 소개와 기사)" is the heading "회사"
 
 
 def heading_kind(line: str) -> str | None:
-    """The section kind a line introduces (duty, requirement, preferred, other), or None when it is not a heading."""
-    s = re.sub(r"^[■□▶▷◆◇●○▪•※★☆▣]+\s*", "", strip_md(line).strip())  # a square or star in front of a Korean heading is decoration
-    s = s.strip(" \t:：[]【】<>-")  # drop brackets and the trailing colon
-    s = re.sub(r"\s*[(（][^()（）]*[)）]$", "", s).strip(" \t:：")  # a note after the heading words: "회사 (헤드헌터 소개와 기사)" is the heading "회사"
+    """The section kind a line introduces (duty, requirement, preferred, other), or None when it is not a heading. The whole
+    line is the heading words, or it starts with them and goes on with a few more joined to them ("주요 업무 및 역할",
+    "Qualifications & Experience", "Responsibilities of the role:" with its colon); a list item is never read so, since
+    "- Requirements gathering with stakeholders" is a duty."""
+    s = heading_words(line)  # the words alone
     if not s or len(s) > 50 or len(s.split()) > 8:  # headings are short; a long line is text
         return None
     for kind, pat in HEADINGS:  # in priority order, so that "Preferred Qualifications" is not read as "Qualifications"
-        if re.fullmatch(pat, s, re.I):  # the whole line must be the heading words
+        if re.fullmatch(pat, s, re.I):  # the whole line is the heading words
             return kind  # the first matching kind wins, so the order of HEADINGS decides
+    marked = bool(BULLET.match(line or ""))  # a list item starts with heading words only by chance, unless they end in a heading's word
+    colon = bool(re.search(r"[:：]\s*$", strip_md(line or "")))  # a line that ends with a colon says it is a heading
+    for kind, pat in HEADINGS:  # the heading words at its start, then a few more
+        m = re.match(f"(?:{pat})(?=$|[\\s:：/&,·(（]|및)", s, re.I)
+        if not m:
+            continue
+        rest = s[m.end():].strip()  # what follows them
+        if HEAD_TAIL.fullmatch(rest):  # "■ 근무조건 안내": a heading, set with a mark or not
+            return kind  # the kind its words name
+        if not marked and rest and len(rest) <= 30 and len(rest.split()) <= 4 and (colon or JOINER.match(rest)):  # joined to them, or closed by a colon
+            return kind
     return None  # an ordinary line of text
+
+
+def heading_style(line: str) -> str:
+    """How a line is set as a heading: a Markdown level ("#2"), bold, in brackets, behind a decoration mark, closed by a
+    colon, or plain. A short line set as the section's own heading was, whose words are none of HEADINGS', still closes
+    that section ("■ 근무조건 안내" after "■ 담당업무"): its lines are not duties."""
+    raw = (line or "").strip()
+    m = re.match(r"^(#{1,6})\s", raw)  # a Markdown heading, by its level
+    if m:
+        return "#" + str(len(m.group(1)))
+    if re.fullmatch(r"\*\*[^*]+\*\*[:：]?|__[^_]+__[:：]?", raw):  # a bold line
+        return "bold"
+    if re.fullmatch(r"[\[【〈<][^\]】〉>]{1,40}[\]】〉>][:：]?", raw):  # in brackets
+        return "bracket"
+    m = HEAD_DECOR.match(raw)  # a decoration mark, by its own mark: "■ 담당업무" and an item "○ 서비스 개발" under it are set apart
+    if m and not re.match(r"^[•·]\s", raw):  # a bullet's dot is a list item
+        return "decor" + m.group(0).strip()
+    if re.search(r"[:：]$", raw) and not BULLET.match(raw):  # closed by a colon
+        return "colon"
+    return "plain"
+
+
+def unread_heading(line: str, style: str) -> bool:
+    """A short line set as a heading in the given style (heading_style, never plain) whose words HEADINGS does not know."""
+    if style == "plain" or heading_style(line) != style:  # a plain line is text; another style is a sub-heading inside the section
+        return False
+    s = heading_words(line)
+    return bool(s) and len(s) <= 40 and len(s.split()) <= 6 and not META.match(strip_md(line))  # short, and no "Key: value" line
 
 
 def fenced_body(text: str) -> str:
@@ -282,7 +347,7 @@ def parse_posting(text: str) -> dict:
     body = fenced_body(text)  # then the fenced block, when there is one
     lines = [ln.rstrip() for ln in body.splitlines()]  # trailing spaces are noise; leading ones stay because BULLET reads them
     pre, other, items, where = [], [], [], []  # text before the first heading, overview sections, list lines, place of work
-    kind, section = None, ""  # current section kind and its heading text
+    kind, section, style = None, "", "plain"  # current section kind, its heading text and how that heading was set
     chunk = []  # lines of the current list section
     def flush():  # turn the collected lines of one list section into items
         if not chunk:  # nothing was collected since the last heading
@@ -290,6 +355,9 @@ def parse_posting(text: str) -> dict:
         bulleted = any(BULLET.match(c) for c in chunk)  # does this section use list markers?
         cur = None  # the item being built; None until the first list marker is seen
         for c in chunk:  # one pass in order keeps the order of the posting
+            if not c:  # a blank line: the item above is whole ('Apply by ...' after the list is no wrapped part of its last line)
+                cur = None  # unmarked lines after it belong to no item
+                continue  # nothing to collect
             if bulleted:  # marked sections need grouping by marker, plain ones do not
                 if BULLET.match(c):  # a new item
                     # start an item and register it at once: wrapped lines below grow the same list
@@ -304,17 +372,23 @@ def parse_posting(text: str) -> dict:
         chunk.clear()  # the next section starts with an empty chunk
     for raw in lines:  # top to bottom, so the posting's order is kept
         s = raw.strip()  # the stripped copy is for tests, raw is what gets collected
-        # blank lines carry nothing and do not close a section
+        # blank lines carry nothing and do not close a section, but they end a list item
         if not s:
+            if kind in ("duty", "requirement", "preferred"):  # inside a list section
+                chunk.append("")  # flush() reads it as the end of the item above
             continue
         k = heading_kind(s)  # a kind name, or None for an ordinary line
         if k:  # a heading closes the section before it
             flush()  # store the items of the section that just ended before the kind changes
-            kind, section = k, strip_md(s).strip(" :：[]【】<>")  # later lines belong to this section; its heading text is kept for the location test
+            kind, section, style = k, strip_md(s).strip(" :：[]【】<>"), heading_style(s)  # later lines belong to this section; its heading text is kept for the location test
+            continue
+        if kind and unread_heading(s, style):  # a heading set as this section's was, in words not read here ("■ 근무조건 안내"): its lines are no duties
+            flush()  # the section before it ends
+            kind, section = "other", heading_words(s)  # what follows describes the company or the terms
             continue
         if kind in ("duty", "requirement", "preferred"):  # list sections only collect lines here; flush() turns them into items
             chunk.append(raw)  # collected now, split into items when the section ends
-        elif kind == "other" and re.search(r"location|근무", section, re.I):  # a place-of-work section feeds the location field, not the overview
+        elif kind == "other" and re.search(r"location|근무 ?(?:지|장소)|근무처", section, re.I):  # a place-of-work section feeds the location field, not the overview ("근무조건" is the terms)
             where.append(clean_item(raw))  # the place of work
         elif kind == "other":  # any other section is company or team description
             other.append(clean_item(raw))  # goes into the overview that the letter reads for context
@@ -584,46 +658,19 @@ before below between both during each few further here if once out off up down u
 understanding work working team teams familiarity years year proven expertise skills skill excellent good including related field degree bachelor
 bachelors master preferred required plus etc new using use used able like well across within ensure including include includes etc one two three
 looking join help helps provide provides providing role position candidate candidates responsible responsibilities responsibility""".split())  # posting boilerplate
-# English words and the Korean stems that mean the same, so that an English posting can find Korean evidence and the reverse.
-BRIDGE = {
-    "automation": "자동화", "automate": "자동화", "automated": "자동화", "dashboard": "대시보드", "dashboards": "대시보드",
-    "monitoring": "모니터링 감시 관측", "observability": "관측 모니터링", "alert": "알림 경보", "alerts": "알림 경보", "alerting": "알림 경보",
-    "metric": "지표 메트릭", "metrics": "지표 메트릭", "incident": "장애 사고", "incidents": "장애 사고", "outage": "장애", "failure": "장애",
-    "failures": "장애", "troubleshoot": "원인 분석 장애", "troubleshooting": "원인 분석 장애", "cause": "원인", "oncall": "온콜 당직 당번",
-    "on-call": "온콜 당직 당번", "rotation": "당번 교대", "customer": "고객 고객사", "customers": "고객 고객사", "client": "고객 고객사",
-    "support": "지원 문의", "collaborate": "협업 협력", "collaboration": "협업 협력", "pipeline": "파이프라인", "pipelines": "파이프라인",
-    "deploy": "배포", "deployment": "배포", "deployments": "배포", "release": "릴리스 배포", "rollback": "원복 롤백 되돌",
-    "infrastructure": "인프라", "cluster": "클러스터", "clusters": "클러스터", "storage": "스토리지", "network": "네트워크", "networking": "네트워크",
-    "security": "보안", "compliance": "규제 인증 감사", "audit": "감사", "scheduler": "스케줄러", "container": "컨테이너", "containers": "컨테이너",
-    "virtualization": "가상화", "design": "설계", "designed": "설계", "architecture": "아키텍처 설계", "performance": "성능", "optimization": "최적화 개선",
-    "latency": "지연", "test": "시험 테스트 검증", "testing": "시험 테스트 검증", "documentation": "문서 문서화", "document": "문서 문서화",
-    "migration": "이관 마이그레이션", "migrate": "이관 마이그레이션", "availability": "가용성", "reliability": "신뢰성 안정", "recovery": "복구",
-    "payment": "결제", "payments": "결제", "settlement": "정산", "order": "주문", "orders": "주문", "event": "이벤트", "events": "이벤트",
-    "cache": "캐시", "caching": "캐시", "database": "데이터베이스", "backend": "백엔드", "service": "서비스", "services": "서비스",
-    "platform": "플랫폼", "mentor": "교육 양성", "training": "교육 학습", "code": "코드", "script": "스크립트", "scripting": "스크립트",
-    "review": "검토", "approval": "승인", "retry": "재시도", "idempotent": "멱등", "idempotency": "멱등", "queue": "큐", "stream": "스트림",
-    "operations": "운영", "operation": "운영", "maintenance": "유지보수 점검", "capacity": "용량 증설", "scalability": "확장", "incident-response": "장애 대응",
-}
+# English words and the Korean stems that mean the same, so that an English posting can find Korean evidence and the reverse:
+# every field's pack of src/words, merged (wordpacks.py).
+BRIDGE = wordpacks.bridge()  # "ward": "병동", "deployment": "배포"
 KO_BRIDGE = collections.defaultdict(set)  # Korean stem to English words, the reverse of BRIDGE
 # filled once at import, so a Korean stem finds its English words
 for _en, _ko in BRIDGE.items():
     for _k in _ko.split():
         KO_BRIDGE[_k].add(_en)
-# Well-known tool and product names (lowercase). A posting line that names one the profile lacks marks a gap; the list is general
-# knowledge about software, not about any person.
-TOOLS = set("""python go golang java rust c++ c# javascript typescript bash perl ruby php sql ansible terraform puppet chef saltstack pulumi jenkins gitlab github
-bitbucket argo argocd helm docker podman kubernetes k8s openshift istio envoy nginx haproxy prometheus grafana loki thanos elk elasticsearch kibana splunk
-datadog newrelic opentelemetry kafka rabbitmq redis postgresql postgres mysql mariadb mongodb oracle cassandra aws azure gcp linux unix ubuntu centos rhel slurm
-mpi ucx nccl rccl cuda rocm hip openacc gcc clang llvm intel aocc pgi nvidia amd infiniband roce lustre gpfs ceph nfs vmware kvm vault consul nomad git svn jira
-confluence pagerduty rhcsa rhce cka ckad flink spark hadoop hive airflow dbt snowflake bigquery tensorflow pytorch rust swift kotlin scala""".split())
+# Well-known tool and product names (lowercase), every field's (src/words). A posting line that names one the profile lacks marks
+# a gap; the lists are general knowledge about each trade's tools, not about any person.
+TOOLS = wordpacks.tools()  # python, figma, emr, douzone
 # How the common tools are written in Korean text, so that a Korean profile that says 리눅스 counts as naming Linux.
-TRANSLIT = {"linux": "리눅스", "unix": "유닉스", "kubernetes": "쿠버네티스", "docker": "도커", "python": "파이썬", "java": "자바", "ansible": "앤서블",
-            "jenkins": "젠킨스", "terraform": "테라폼", "git": "깃", "github": "깃허브", "gitlab": "깃랩", "prometheus": "프로메테우스",
-            "grafana": "그라파나", "kafka": "카프카", "redis": "레디스", "mysql": "마이에스큐엘", "nginx": "엔진엑스", "aws": "에이더블유에스",
-            "azure": "애저", "javascript": "자바스크립트", "typescript": "타입스크립트", "elasticsearch": "엘라스틱서치", "kibana": "키바나",
-            "hadoop": "하둡", "spark": "스파크", "airflow": "에어플로", "helm": "헬름", "argocd": "아르고", "openshift": "오픈시프트",
-            "ethernet": "이더넷", "infiniband": "인피니밴드", "nvidia": "엔비디아", "intel": "인텔", "oracle": "오라클", "google": "구글",
-            "microsoft": "마이크로소프트", "naver": "네이버", "samsung": "삼성", "windows": "윈도우", "android": "안드로이드", "excel": "엑셀"}
+TRANSLIT = wordpacks.translit()  # linux: 리눅스, figma: 피그마
 HANGUL_STEM = re.compile(r"[가-힣]{2,}")  # a Korean word
 LATIN_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9+#]*(?:[./-][A-Za-z0-9+#]+)*")  # a Latin word, kept whole when dotted or hyphenated
 
@@ -896,6 +943,54 @@ def mentions(text: str, term: str) -> bool:
     return bool(ko and ko in re.sub(r"\s+", "", text))  # 리눅스 names Linux
 
 
+LICENCE_LINE = re.compile(r"licen[cs]|certif|registered|credential|자격|면허|(?:기사|산업기사|기능사)(?![가-힣])", re.I)  # a line that asks for a licence or a certificate
+LICENCE_WORDS = set("""license licence licensed licenses licences certificate certificates certification certifications certified registered
+credential credentials current valid active holder holders hold holding provider required preferred must have or and with plus equivalent""".split())  # the words around a licence's name
+LICENCE_KO = {"자격", "자격증", "면허", "면허증", "소지", "소지자", "보유", "보유자", "취득", "취득자", "이상", "우대", "필수", "있는", "분", "및", "또는",
+              "관련", "해당", "유효", "유효한", "자", "소지한", "보유한", "취득한", "가진"}  # the Korean words around one
+KO_END = re.compile(r"(?:을|를|이|가|은|는|의|으로|로|과|와)$")  # a particle at a word's end
+
+
+def licence_terms(text: str) -> list[str]:
+    """The names a licence line asks for, without the words around them: 'BLS 자격 소지자' gives BLS, '간호사 면허 소지자'
+    gives 간호사, 'Current RN license and ACLS' gives RN and ACLS."""
+    out = []  # in the line's order
+    for w in re.findall(r"[A-Za-z][A-Za-z0-9+&-]*|[가-힣]+", text):  # Latin words and Hangul runs
+        if re.match(r"[A-Za-z]", w):  # a Latin word: a name unless it is one of the words around a name, or an everyday word
+            if w.lower() not in LICENCE_WORDS and w.lower() not in STOP_EN and (w.isupper() or w[0].isupper()):  # a name is written with a capital: BLS, RN, Solutions Architect
+                out.append(w)  # kept as the line writes it
+        else:  # a Hangul run: its particle and a word around a name at its end taken off ('간호사면허를' gives 간호사)
+            w = KO_END.sub("", w) if len(w) > 2 else w  # 면허를 -> 면허
+            for tail in sorted(LICENCE_KO, key=len, reverse=True):  # the longest first: 자격증 before 자격
+                if w.endswith(tail) and len(w) - len(tail) >= 2:  # a name joined to it
+                    w = w[: -len(tail)]  # the name alone
+                    break  # one word taken off is enough
+            if w not in LICENCE_KO and len(w) >= 2:  # a word around a name alone is no name
+                out.append(w)  # a Korean name: 간호사, 정보처리기사
+    return list(dict.fromkeys(out))  # each once
+
+
+def licence_match(U: dict, text: str) -> tuple[str, str] | None:
+    """(unit id, strength) of the profile's list that names the licence a line asks for: strong when one list (a section of
+    certificates, licences) names every name the line asks for, weak when it names some; None for a line that asks for no
+    licence, or names none the lists hold. Only the sections' lists are read: a project that mentions a licence is not one."""
+    if not LICENCE_LINE.search(text):  # no licence asked for
+        return None  # the line is matched by its words as any other
+    terms = licence_terms(text)  # the names asked for
+    if not terms:  # 'a valid licence': no name to match
+        return None  # nothing to look for
+    best = None  # the list that names the most
+    for u in U["units"]:  # the sections' lists only
+        if u.get("kind") != "section":  # a project, a skills row, a summary
+            continue  # not a list of licences
+        n = sum(1 for x in terms if mentions(u["text"], x))  # names found as whole words (Latin) or as text (Hangul)
+        if n and (best is None or n > best[1]):  # more of the names than an earlier list
+            best = (u["id"], n)  # this list is the one to cite
+    if not best:  # the lists name none of them
+        return None  # the words decide, as for any line
+    return best[0], "strong" if best[1] == len(terms) else "weak"  # every name asked for, or some
+
+
 def clean_terms(declared) -> list[str]:
     """Missing-tool declarations as tool words: 'AMD (AOCC' gives AMD and AOCC, 'UNIX/Linux' gives UNIX and Linux, 'Bachelor's Degree' gives nothing.
     A Korean term stays whole. Only words on the known-tool list or written like a product name survive."""
@@ -1129,22 +1224,32 @@ def candidates(lex: Lex, lines: list[dict], limit: int = 120) -> dict:
     return {"projects": [p for p in keep if p in U["proj"]], "loose": loose[:40]}  # keep only real projects; loose units are capped as well
 
 
+class NoLines(SystemExit):
+    """The posting holds no duty or requirement line a plan could answer. A SystemExit, so the command line prints its words
+    without a traceback; a caller that must tell it from another stop (the panel's fit says no_lines) catches it by name,
+    never by its words, which follow the person's language."""
+
+
 def plan(profile: dict, posting_text: str, *, lang: str | None = None, company: str | None = None, role: str | None = None,
          backend: str | None = None, allow: list | None = None, motivation: bool = True, max_lines: int = 12,
-         prepared: tuple | None = None) -> dict:
+         prepared: tuple | None = None, items: list | None = None) -> dict:
     """Turn a posting into the cover plan: its lines in order, the evidence for each, honest strengths and gaps, paragraph groups.
     `prepared` is (units_of(profile, lang), Lex of them), already worked out for this very profile and `lang` (which the
     caller then names): the panel's fit plans one posting after another against the same profile, and neither depends on
-    the posting. Nothing here changes either one."""
+    the posting. Nothing here changes either one. `items` are this posting's lines as the model read them once before
+    (llm_posting, kept with the job): they stand in for the parser's when it finds fewer than two, and no model is asked."""
     parsed = parse_posting(posting_text)  # the lines of the posting, parsed without a model first
     notes = []  # things the user should know about how the plan was made
-    if len(parsed["items"]) < 2 and backend != "none":  # an unusual layout: ask the model for the lines
+    if items and len(parsed["items"]) < 2:  # the model's lines, read once and kept: a posting the parser cannot read is planned from them
+        parsed = {**parsed, "items": [{"kind": x["kind"], "section": x.get("section") or x["kind"], "text": x["text"]} for x in items]}
+        notes.append("posting lines were read by the model and checked against the text")  # where the lines came from
+    elif len(parsed["items"]) < 2 and backend != "none":  # an unusual layout: ask the model for the lines
         got = llm_posting(posting_text, backend)  # the model only copies lines, and those are checked against the text
         if got and len(got["items"]) >= 2:  # an answer with fewer than two lines is no better than the parser
             parsed = {**parsed, **{k: got[k] or parsed.get(k, "") for k in ("company", "title")}, "items": got["items"]}  # the items always come from the model; company and title only when it gave one
             notes.append("posting lines were read by the model and checked against the text")  # tells the user where the lines came from
     if not parsed["items"]:  # no duty or requirement at all: stop with a clear message
-        raise SystemExit(t("no_lines"))  # the command line shows this text, without a traceback
+        raise NoLines(t("no_lines"))  # the command line shows this text, without a traceback
     lang = lang or guess_lang(posting_text)  # the letter follows the posting's language unless told otherwise
     company = (company if company is not None else parsed["company"]).strip()  # an explicit empty value is respected; None falls back to the posting
     role = (role if role is not None else parsed["title"]).strip()  # same rule as for the company
@@ -1171,6 +1276,9 @@ def plan(profile: dict, posting_text: str, *, lang: str | None = None, company: 
                 strength = "none"  # a match without an existing entry is no match
             declared = [str(x) for x in as_list(m.get("missing")) if isinstance(x, str) and re.search(r"[A-Za-z가-힣]", x) and mentions(l["text"], x.split("(")[0].strip() or x)]  # only terms the line really names
             basis = str(m.get("basis") or "")[:200]  # the model's reason, kept short for the plan file
+        elif licence_match(U, l["text"]):  # words only, a licence asked for: the profile's list that names it, by the exact name
+            uid, strength = licence_match(U, l["text"])  # strong when the list names all it asks for
+            ev, declared, basis = [uid], [], "licence named in the profile's lists"  # that list is the evidence; the basis says why
         else:  # words only: the two best projects, and one more entry (a skills row, a summary line) when it is not a resume line
             ranked = lex.rank(l["text"], 8)  # the best eight projects and loose units for this line
             ev = [pid for pid, _ in ranked if pid in U["proj"]][:2]  # the two best projects

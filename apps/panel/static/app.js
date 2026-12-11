@@ -265,7 +265,8 @@ function paneKey(name) {                                                        
   const framed = kitFramed();                                                       // a kit's page is in its frame
   return JSON.stringify([...base, UI.view, UI.doc, UI.mode, !!UI.docOpts, UI.view === "documents" ? "" : UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.settings && S.settings.corners, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.editDays, UI.tlPage, UI.dtPage, todayMarks(), UI.nextEdit, UI.jobTab, UI.ivPart, UI.ivWide, UI.roundEdit, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen, UI.mapAll,
     UI.matOpen, UI.matSending, UI.libGroup, UI.libOwner, UI.libQuery, UI.libPage, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),
-    (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.next]),                     // a card moved on the board, or its next step changed: drawn at once   // a job's materials: one added or taken off, one opened, an upload going
+    (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.next]),
+    UI.postingSending, UI.mailKind, (S.jobs || []).map((j) => [j.closes, j.offer, j.offer_file, j.mails]),   // a posting file being read; a mail drafted or a letter checked keeps no undo step, so the revision stays the same                     // a card moved on the board, or its next step changed: drawn at once   // a job's materials: one added or taken off, one opened, an upload going
     // the form's questions: removed, a new limit, an answer edited or checked again. These writes keep no undo step, so the
     // workspace's revision stays the same and the card kept showing the old list until something else changed
     (S.jobs || []).map((j) => (j.questions || []).map((q) => [q.id, q.text, q.limit, q.unit, q.answer, q.state, (q.issues || []).join(), q.at])),
@@ -424,6 +425,12 @@ $("scenepick").addEventListener("change", async (e) => {                        
 });
 $("formpick").addEventListener("change", (e) => {                                 // a screenshot or a file of a form: its questions
   const f = e.target.files[0]; e.target.value = ""; if (f && UI.formFor) questionsFromFile(UI.formFor, f);
+});
+$("postingpick").addEventListener("change", (e) => {                              // a posting as a picture, a PDF, a Word, HWP or HWPX file
+  const f = e.target.files[0]; e.target.value = ""; if (f) postingFromFile(f);
+});
+$("letterpick").addEventListener("change", (e) => {                               // the offer letter of the application in view
+  const f = e.target.files[0]; e.target.value = ""; if (f && UI.letterFor) letterFromFile(UI.letterFor, f);
 });
 $("matpick").addEventListener("change", (e) => {                                  // decks, notes and briefs for the job whose interview is open
   const f = [...e.target.files]; e.target.value = ""; if (f.length && UI.matFor) addMaterials(UI.matFor, f);

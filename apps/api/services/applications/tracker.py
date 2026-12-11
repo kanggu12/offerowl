@@ -84,21 +84,34 @@ def timeline(jobs: list[dict]) -> list[dict]:
     return sorted(out, key=lambda e: (str(e["at"]), e["kind"] != "stage"))  # by date; on one day the stage first
 
 
+RESULTS = ("offer", "accepted", "declined", "rejected", "withdrawn", "closed")  # how an application ended, as the panel's keys set it (any other words are the person's own)
+LIVE_RESULTS = ("offer",)  # a result that still asks something of the person: an offer waits for a yes or a no
+
+
+def ended(job: dict) -> bool:
+    """An application that asks nothing more: at its result, unless that result is an offer not yet accepted or declined."""
+    return job.get("stage") == "result" and job.get("result") not in LIVE_RESULTS
+
+
 def due(jobs: list[dict], now: datetime.datetime | None = None) -> list[dict]:
     """The reminders that are due now and not done: a date alone is due from the start of that day. An application that
-    reached its result asks nothing more: its reminders stay on its page and in the calendar file, and no longer come due."""
+    reached its result asks nothing more: its reminders stay on its page and in the calendar file, and no longer come due.
+    An offer is no end yet: its reminders (the day to answer it) come due until it is accepted or declined. The reminder
+    of the day applications close comes due only while the application is still being prepared."""
     now = now or datetime.datetime.now()  # local time, as the person set them
     out = []  # due reminders
     for j in jobs:  # each job
-        if j.get("stage") == "result":  # ended: "check the result" and the like are answered
+        if ended(j):  # ended: "check the result" and the like are answered
             continue
         for r in j.get("reminders") or []:  # its reminders
             if r.get("done"):  # already dealt with
                 continue  # not due
+            if r.get("for") == "closes" and j.get("stage") != "preparing":  # sent already: the closing day asks nothing
+                continue
             at = parse_at(r.get("at"))  # when
             if at and at <= now:  # its time has come
                 out.append({"job": j["id"], "name": j.get("company") or j.get("role") or j["id"], "id": r["id"],  # what the panel shows
-                            "at": r["at"], "text": r.get("text", "")})  # and its words
+                            "at": r["at"], "text": r.get("text", ""), **({"for": r["for"], "day": r.get("day", "")} if r.get("for") else {})})  # and its words; a card's own day, which the panel words itself
     return out  # oldest first by the job order, then as written
 
 
@@ -122,12 +135,40 @@ def add_reminder(st: dict, at: str, text: str) -> dict:
     if not text:  # a reminder needs words
         raise ValueError("text")  # refused
     rs = st.setdefault("reminders", [])  # the job's reminders
-    if len(rs) >= MAX_REMINDERS:  # enough on one card
+    if len([r for r in rs if not r.get("for")]) >= MAX_REMINDERS:  # enough on one card (the ones its own days make aside)
         raise ValueError("too_many")  # refused
     n = 1 + max([int(r["id"][1:]) for r in rs if re.fullmatch(r"r\d+", str(r.get("id")))] or [0])  # the next id
     rec = {"id": f"r{n}", "at": at, "text": text, "done": False}  # the reminder
     rs.append(rec)  # on the card
     return rec  # for the answer
+
+
+DAY_WORDS = {  # a reminder a card's own day makes, in the panel's words (views.js and i18n/ko.js word it the same)
+    "en": {"closes": "Applications close on {day}", "reply_by": "Reply to the offer by {day}"},
+    "ko": {"closes": "{day} 지원 마감", "reply_by": "{day}까지 입사 여부 회신"},
+}
+
+
+def day_reminder(st: dict, what: str, day: str, lang: str = "en") -> None:
+    """The reminder a card's own day makes (what: "closes", the day applications close; "reply_by", the day to answer an
+    offer), kept on the card (changed in place): it rings the day before, or on the day when that is already today; a day
+    gone by, or none, takes it off. One per kind: a new day moves it, and it is due again."""
+    rs = st.setdefault("reminders", [])  # the card's reminders
+    old = next((r for r in rs if r.get("for") == what), None)  # the one this day made before
+    start = datetime.date.fromisoformat(today())  # the day it is now
+    if not day or not is_day(day) or datetime.date.fromisoformat(day) < start:  # no day, or one gone by: nothing to remind of
+        if old is not None:
+            rs.remove(old)
+        return
+    at = max(datetime.date.fromisoformat(day) - datetime.timedelta(days=1), start).isoformat()  # the day before, never before today
+    text = DAY_WORDS.get(lang, DAY_WORDS["en"])[what].format(day=day)  # its words, for a reader that does not word it itself
+    if old is not None:  # moved with its day
+        if old.get("day") != day:  # a new day rings again
+            old["done"] = False
+        old.update(at=at, text=text, day=day)
+        return
+    n = 1 + max([int(r["id"][1:]) for r in rs if re.fullmatch(r"r\d+", str(r.get("id")))] or [0])  # the next id
+    rs.append({"id": f"r{n}", "at": at, "text": text, "done": False, "for": what, "day": day})  # never counted against the card's own reminders
 
 
 # an interview round's kind; "coding" keeps its id and stands for any skills test (a coding test, a nursing skills check, a
@@ -259,6 +300,7 @@ def ics(jobs: list[dict], lang: str = "ko") -> str:
     calendar they already use. A round is named by its kind in the panel's language (lang)."""
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # when the file was made, in UTC (utcnow() is deprecated from 3.12)
     words = ROUND_WORDS.get(lang, ROUND_WORDS["en"])  # the rounds' names
+    days = DAY_WORDS.get(lang, DAY_WORDS["en"])  # a card's own days, in the same language
     first_day = datetime.datetime.fromisoformat(today() + "T00:00")  # a round before today is over: not for a calendar
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//offerowl//tracker//EN", "CALSCALE:GREGORIAN"]  # the calendar's head
 
@@ -276,7 +318,8 @@ def ics(jobs: list[dict], lang: str = "ko") -> str:
             at = parse_at(r.get("at"))  # when
             if not at or r.get("done"):  # unreadable or dealt with
                 continue  # left out
-            lines += entry(f"{j.get('id')}-{r.get('id')}", str(r.get("at")), at, f"{name}: {r.get('text', '')}", "PT0M")  # rings when it is due
+            said = days[r["for"]].format(day=r.get("day", "")) if r.get("for") in days and r.get("day") else r.get("text", "")  # a card's own day in the file's language
+            lines += entry(f"{j.get('id')}-{r.get('id')}", str(r.get("at")), at, f"{name}: {said}", "PT0M")  # rings when it is due
         for r in j.get("rounds") or []:  # each interview round
             at = parse_at(r.get("at"))  # when
             if not at or at < first_day:  # unreadable, or already over

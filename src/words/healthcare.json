@@ -1,0 +1,19 @@
+{
+ "name": "healthcare",
+ "bridge": {
+  "nurse": "간호사 간호", "nursing": "간호", "patient": "환자", "patients": "환자", "ward": "병동", "medication": "투약 약물",
+  "medications": "투약 약물", "infection": "감염", "triage": "중증도 분류", "charting": "기록 간호기록", "records": "기록", "surgical": "수술",
+  "surgery": "수술", "emergency": "응급", "icu": "중환자실", "outpatient": "외래", "inpatient": "입원", "admission": "입원",
+  "discharge": "퇴원", "vital": "활력징후", "assessment": "사정 평가", "caregiving": "돌봄", "rehabilitation": "재활", "therapy": "치료",
+  "pharmacy": "약국 약제", "prescription": "처방", "clinical": "임상", "clinic": "의원 클리닉", "hospital": "병원", "shift": "교대 근무",
+  "resuscitation": "심폐소생술 소생", "hygiene": "위생", "dementia": "치매", "elderly": "노인 어르신", "welfare": "복지"
+ },
+ "tools": ["emr", "ehr", "ocs", "pacs", "cerner", "meditech"],
+ "translit": {"emr": "전자의무기록", "ehr": "전자건강기록", "pacs": "팍스"},
+ "areas": [
+  {"name": "Patient care", "words": ["patient", "nursing", "nurse", "ward", "bedside", "vital sign", "triage", "inpatient", "outpatient", "icu", "emergency room", "환자", "간호", "병동", "입원", "외래", "중환자", "응급실", "활력징후", "투약"]},
+  {"name": "Clinical safety & infection control", "words": ["infection", "hygiene", "patient safety", "medication safety", "sterile", "aseptic", "fall prevention", "감염", "위생", "환자안전", "멸균", "낙상", "안전 관리"]},
+  {"name": "Medical records & systems", "words": ["emr", "ehr", "ocs", "pacs", "charting", "medical record", "clinical documentation", "전자의무기록", "의무기록", "간호기록", "처방 입력"]},
+  {"name": "Care & social services", "words": ["caregiv", "rehabilitat", "elderly", "dementia", "social welfare", "case management", "counsel", "돌봄", "요양", "재활", "노인", "치매", "사회복지", "사례관리", "상담"]}
+ ]
+}

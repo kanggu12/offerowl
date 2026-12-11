@@ -391,6 +391,7 @@ function errorInfo(code, ctx = {}) {                                            
     locked: { msg: t("This sentence is locked. Unlock it to change it."), fix: null },
     regen_rejected: { msg: t("The agent's new words said something the evidence does not, so they were not used."), fix: t("Try again"), go: ctx.retry },
     no_evidence: { msg: t("There is no evidence to write from."), fix: null },
+    no_answers: { msg: t("No question has an answer yet, so there is nothing to send."), fix: null },   // 0.17.0: the answers' mail is set from them
     build_failed: { msg: t("The documents could not be made.") + (buildCause(ctx.detail) ? " " + buildCause(ctx.detail) : ""), hover: ctx.detail || null, fix: t("Try again"), go: ctx.retry },   // a known cause in words; the engine's own on hover
     blind_table: { msg: t("Your table for the blind edition cannot be read. Pick it again in the inspector's Style tab."), fix: t("Open the Style tab"),   // a table changed by hand since it was kept
       go: () => { UI.tab = "style"; UI.drawer = true; render(); } },
@@ -496,8 +497,18 @@ function errorText(e) {                                                         
     too_long: t("That is too long to send at once. Shorten it and try again."),
     // 0.17.0: the editions a run makes, and the fictional person "Try an example" reads
     langs: t("The documents are made in Korean, English or both."),               // a stale page's choice of editions
-    person: t("That example person is not in the list any more. Open the page again.") };   // an id the server's people.json no longer has
-  if (words[what]) return words[what];                                              // a known refusal
+    person: t("That example person is not in the list any more. Open the page again."),   // an id the server's people.json no longer has
+    // 0.17.0: a posting or an offer letter brought in as a file, the offer's terms and the mails (apps/api/services/applications)
+    file_kind: t("Use a picture, a PDF, or a Word, HWP or HWPX file."),
+    file_empty: t("That file has no text Offerowl can read. Paste its text instead."),
+    hwp_office: t("Reading an HWP file needs LibreOffice on this PC. Save it as HWPX or PDF, or paste its text."),
+    hwp_unreadable: t("LibreOffice could not read that HWP file. Save it as HWPX or PDF, or paste its text."),
+    offer: t("Those terms could not be kept. Open the application again."),
+    offer_long: t("A term holds up to 300 characters and the notes up to 2,000, so it was not saved."),
+    mail: t("That mail is not there any more. Draft it again."), mail_kind: t("That kind of mail is not offered."),
+    mail_long: t("A subject holds up to 200 characters and a mail up to 12,000, so it was not saved."),
+    mail_needs_attention: t("The mail still needs your fix. Its problems are under it.") };
+  if (words[what]) return words[what];                                            // a known refusal
   if (e.status >= 400 && e.status < 500 && what !== "bad_request") return t("That could not be done. Open the page again and try once more.");   // a refusal with no words of its own: never "a problem on this PC"
   return errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;    // the general words
 }

@@ -11,10 +11,14 @@ import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
+import wordpacks  # src/wordpacks.py: the areas of every field, kept as data in src/words
+
 # A result's own words, read for what happened. The person writes them freely ("탈락", "closed after the second
 # round"), so the first kind whose words appear names it; a rejection is read before an offer, because
 # "서류 합격 뒤 탈락" passed one round and still ended in a rejection.
-RESULT_KINDS = (("rejected", re.compile(r"탈락|불합격|미합격|불합|합격\s*(?:하지\s*)?(?:못|안\s*됨|아님)|오퍼\s*(?:없|무산|취소)|reject|declin|not selected|no offer|"
+RESULT_KEYS = {"offer": "offer", "accepted": "offer", "declined": "offer", "rejected": "rejected", "withdrawn": "closed", "closed": "closed"}   # the board's own keys: an offer accepted or declined was an offer reached
+RESULT_KINDS = (("offer", re.compile(r"오퍼\s*(?:수락|거절|고사|사양)|입사\s*(?:확정|결정|포기)|(?:accepted|declined|turned down) (?:the |their )?offer", re.I)),   # an offer the person answered, read before a decline reads as a rejection
+                ("rejected", re.compile(r"탈락|불합격|미합격|불합|합격\s*(?:하지\s*)?(?:못|안\s*됨|아님)|오퍼\s*(?:없|무산|취소)|reject|declin|not selected|no offer|"
                                        r"not (?:moving|proceed)|hired (?:someone|another)", re.I)),
                 ("closed", re.compile(r"종료|정리|마감|철회|취소|포기|withdr|closed|ended|cancel", re.I)),
                 ("offer", re.compile(r"합격|오퍼|입사|offer|accepted|hired", re.I)))
@@ -24,37 +28,14 @@ RESULT_KINDS = (("rejected", re.compile(r"탈락|불합격|미합격|불합|합�
 # "monitoring"), and a short one as a whole word ("ai", "sql"). The person's own skill groups add their tools to the
 # area their group's name belongs to ("Cluster/HPC" brings Slurm and xCAT to GPU & HPC), so a posting that names a
 # tool the person listed lands where the person would put it.
-AREAS = (("Linux & systems", ("linux", "kernel", "operating system", "unix", "shell", "bash", "systemd", "rhel", "ubuntu", "리눅스", "커널", "운영체제")),
-         ("Cloud & containers", ("cloud", "aws", "gcp", "azure", "kubernetes", "k8s", "container", "docker", "openshift", "virtualiz", "terraform",
-                                 "infrastructure as code", "iac", "클라우드", "쿠버네티스", "컨테이너", "가상화")),
-         ("GPU & HPC", ("gpu", "hpc", "cuda", "rocm", "accelerator", "nvidia", "amd", "npu", "silicon", "chip", "cluster", "slurm", "supercomput",
-                        "data center", "datacenter", "가속기", "클러스터", "슈퍼컴퓨터", "반도체", "데이터센터")),
-         ("Networking", ("network", "rdma", "infiniband", "roce", "tcp", "protocol", "load balanc", "네트워크", "통신")),
-         ("Storage & databases", ("storage", "file system", "filesystem", "lustre", "ceph", "nfs", "database", "sql", "postgres", "mysql", "redis",
-                                  "스토리지", "파일 시스템", "데이터베이스")),
-         ("Automation & CI/CD", ("automat", "ci/cd", "pipeline", "ansible", "gitops", "argocd", "jenkins", "helm", "deploy", "rollout", "release",
-                                 "자동화", "배포", "파이프라인")),
-         ("Observability & reliability", ("monitor", "observab", "prometheus", "grafana", "alert", "incident", "on-call", "after hours", "sre", "reliab",
-                                          "uptime", "availability", "troubleshoot", "failure", "recovery", "capacity", "모니터링", "장애", "안정성", "가용성", "관측")),
-         ("ML & LLM", ("machine learning", "ml", "llm", "~(?<!business )(?<!operating )model", "inference", "training", "pytorch", "tensorflow", "mlops", "rag", "genai", "generative", "ai",
-                       "~(?<!비즈니스 )(?<!사업 )모델", "추론", "~(?:모델|머신러닝|딥러닝|분산)\\s*학습|학습\\s*(?:데이터|파이프라인|클러스터|인프라|작업)", "머신러닝", "딥러닝", "인공지능")),
-         ("Data & analytics", ("~(?<![a-z0-9])data(?!\\s?cent)", "analytic", "analysis", "statistic", "kpi", "a/b", "experiment", "insight", "~데이터(?!\\s?센터)", "분석", "통계", "실험", "지표")),
-         ("Software engineering", ("software", "code", "coding", "program", "api", "backend", "frontend", "full-stack", "python", "golang", "java",
-                                   "typescript", "schema", "개발", "코드", "소프트웨어", "프로그래밍", "백엔드", "프론트엔드", "서버")),
-         ("Security", ("security", "access control", "iam", "compliance", "encrypt", "보안", "인증", "권한")),
-         ("Communication", ("english", "communicat", "written", "verbal", "presentation", "document", "영어", "커뮤니케이션", "소통", "발표", "문서")),
-         ("Customers & business", ("customer", "client", "stakeholder", "pre-sales", "presales", "sales", "partner", "business", "billing", "payment",
-                                   "고객", "영업", "파트너", "비즈니스", "사업")),
-         ("Leadership & ownership", ("lead", "mentor", "ownership", "result driven", "~(?<![a-z])driv(?:e|en|ing)(?![a-z])", "리드", "리더", "주도", "멘토")),
-         ("Experience & education", ("years", "track record", "proven", "degree", "bachelor", "master", "phd", "certificat",
-                                     "경력", "년 이상", "학위", "학사", "석사", "박사", "전공", "자격증")))
+AREAS = wordpacks.areas()  # (area, words) of every field's pack, in the packs' order
 
 # A posting's lines about the hiring itself (how to apply, the rounds, a reference check): not a requirement, so they are
 # left out of every area and counted apart, as lines no area was found for are.
-PROCESS = re.compile(r"접수|전형|채용|평판|지원서|서류|면접|보훈|장애인|screening|reference check|(?<![a-z])interview(?![a-z])|"
+PROCESS = re.compile(r"접수|전형|채용|평판|지원서|서류\s*(?:전형|접수|제출|심사|합격|마감)|제출\s*서류|면접|보훈|장애인|screening|reference check|(?<![a-z])interview(?![a-z])|"
                      r"talent acquisition|how to apply|application process|hiring process|^\s*\d+\s*min\b", re.I)   # "45min culture interview" is a round, not a skill
 
-SOFT = {"Communication", "Customers & business", "Leadership & ownership", "Experience & education"}   # the areas of any trade, drawn apart from the craft's own
+SOFT = wordpacks.soft()  # the areas of any trade (the general pack), drawn apart from the craft's own
 
 # Words of a tool's name too common to say which area a line is about ("Apache Impala" is about Impala, "Envoy
 # Gateway" about Envoy): a tool's whole name still matches, only these words alone do not.
@@ -79,6 +60,8 @@ def result_kind(stage: str, words: str) -> str:
     """What an application's end was: offer, rejected, closed, none (ended with no words for it) or open (not ended)."""
     if stage != "result":                                                           # still going
         return "open"
+    if (words or "").strip() in RESULT_KEYS:                                        # one of the board's keys, read as it is meant
+        return RESULT_KEYS[words.strip()]
     for kind, rx in RESULT_KINDS:                                                   # the first whose words appear
         if rx.search(words or ""):
             return kind
@@ -351,9 +334,10 @@ def summary(api, today: date | None = None) -> dict:
             comps.append(str(r["title"])[:60])
 
     fit_scores = [f["score"] for f in fits]                                         # one per rated posting
+    waiting = sum(1 for j in jobs if j.get("stage") == "result" and (j.get("result") or "").strip() == "offer")  # an offer not yet answered: open, as the board lists it
     return {
         "today": today.isoformat(),
-        "kpi": {"applications": len(jobs), "open": sum(stages.get(s, 0) for s in ("preparing", "submitted", "interview")),
+        "kpi": {"applications": len(jobs), "open": sum(stages.get(s, 0) for s in ("preparing", "submitted", "interview")) + waiting,
                 "interview_rate": round(100 * funnel["interview"] / funnel["submitted"]) if funnel["submitted"] else None,
                 "fit_avg": round(sum(fit_scores) / len(fit_scores)) if fit_scores else None, "fit_best": max(fits, key=lambda f: f["score"]) if fits else None,
                 "facts": len(kept), "projects": kinds.get("project", 0), "career_months": career,
