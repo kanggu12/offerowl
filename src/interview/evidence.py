@@ -106,6 +106,20 @@ class Evidence:  # one per drafting run
                 head = f"[profile {proj.get('id', '')}] {where}: {proj.get('title', '')}" + (f" ({proj['period']})" if proj.get("period") else "")  # the project's heading
                 for part in pieces(body) or [str(proj.get("title", ""))]:  # paragraph by paragraph; a project may be only a title
                     self.add("project", head, proj.get("title", "") + "\n" + part if part != proj.get("title") else part, group=head)  # the title's words count for each paragraph
+        for proj in self.prof.get("projects") or []:  # the work outside employment: a capstone, a club, a project of one's own
+            if not isinstance(proj, dict):  # a malformed entry is skipped
+                continue
+            ctx = proj.get("context")  # where it was done ("가나대학교 경영학과 캡스톤디자인"), in one language or both
+            ctx = (ctx.get("ko") or ctx.get("en") or "") if isinstance(ctx, dict) else str(ctx or "")
+            period = f"{proj.get('start') or ''} - {proj.get('end') or ''}".strip(" -")  # its own dates
+            title = proj.get("title")  # in one language or both
+            title = (title.get("ko") or title.get("en") or "") if isinstance(title, dict) else str(title or "")
+            summary = proj.get("summary")
+            summary = (summary.get("ko") or summary.get("en") or "") if isinstance(summary, dict) else summary
+            body = "\n\n".join(str(x) for x in (summary, "\n".join(map(str, proj.get("points") or [])), proj.get("body_md")) if x)  # its words
+            head = f"[profile {proj.get('id', '')}] {ctx}: {title}" + (f" ({period})" if period else "")  # the project's heading, as a role's project has it
+            for part in pieces(body) or [title]:  # paragraph by paragraph; a project may be only a title
+                self.add("project", head, title + "\n" + part if part != title else part, group=head)  # the title's words count for each paragraph
         for fact in self.prof.get("confirmed") or []:  # what the person confirmed themselves
             for part in pieces(fact.get("body_md", "")):  # paragraph by paragraph
                 self.add("confirmed", f"[confirmed] {fact.get('title', '')}", part)  # under its title

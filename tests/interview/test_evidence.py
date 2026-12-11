@@ -68,6 +68,14 @@ class EvidenceTest(unittest.TestCase):
         self.assertLess(text.index("[resume] Made the Slurm"), text.index("[profile a-"))  # before the long bodies
         self.assertLess(len(text), 21000)  # and the whole stays within its room
 
+    def test_a_project_outside_employment_is_evidence(self):
+        """A new graduate's capstone (projects[], no employer) answers a question as a role's project does."""
+        prof = {"roles": [], "projects": [{"id": "capstone", "title": "카페 인스타그램 캡스톤", "context": "가나대학교 경영학과 캡스톤디자인",
+                                           "start": "2025.03", "end": "2025.06", "summary": "예산이 없어 단골 손님 인터뷰를 주 2회 연재했다."}]}
+        text = self.collect(prof, "예산이 없을 때 콘텐츠를 어떻게 기획했나요?", kind="behavioral")  # the question
+        self.assertIn("[profile capstone] 가나대학교 경영학과 캡스톤디자인: 카페 인스타그램 캡스톤 (2025.03 - 2025.06)", text)  # where and when, as a role's project says it
+        self.assertIn("단골 손님 인터뷰", text)  # and its words
+
     def test_the_room_follows_the_kit(self):
         """A kit for a small local model can lower the room."""
         prof = {"roles": [{"key": "a", "org": "Acme", "projects": [project(f"a-{i}", f"job {i}", LONG) for i in range(1, 9)]}]}
