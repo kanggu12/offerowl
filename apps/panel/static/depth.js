@@ -184,17 +184,19 @@ function drawDepth() {                                                          
   host._key = key;
   if (!open) { fill(host); return; }                                                // closed: nothing at the edge
   const ed = edition(), name = job() ? [job().company, job().role].filter(Boolean).join(", ") : named() ? named().name : t("General edition");
-  const keep = document.activeElement && host.contains(document.activeElement) ? document.activeElement.dataset.key : null;   // where the keyboard was
+  const inside = !!(document.activeElement && host.contains(document.activeElement));   // the keyboard in the sheet
+  const keep = inside ? document.activeElement.dataset.key : null;                 // and on which key
   const panel = h("section", { id: "depthpanel", class: "depth-panel" + (host.querySelector("#depthpanel") ? " stay" : ""), role: "dialog", "aria-modal": "true",
     "aria-label": t("Depth of each project"), onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); depthClose(); } else trapTab(e, e.currentTarget); } },
     h("header", { class: "depth-head" }, icon("search"), h("b", { text: t("Depth of each project") }),
       h("span", { class: "depth-sub", text: `${name} · ${t(docLang() === "en" ? "English" : "Korean")}` }), h("span", { class: "grow" }),
-      h("button", { class: "btn icon small", type: "button", "aria-label": t("Close"), onclick: () => depthClose() }, icon("close"))),
+      h("button", { class: "btn icon small", type: "button", "data-key": "depth-close", "aria-label": t("Close"), onclick: () => depthClose() }, icon("close"))),   // named, so a redraw finds it again
     h("div", { class: "depth-body" }, ...depthBody(rec)),
     rec && !rec.none ? h("footer", { class: "depth-foot" }, h("button", { class: "btn small" + (agentOn() ? " agent" : ""), type: "button", disabled: depthBusy() || null,
       onclick: () => depthRun(), text: t("Review again") }), sendNote(t("Reviewing sends each project's words and evidence to the agent."))) : null);
   fill(host, panel);                                                                // open: a sheet at the window's right edge
   if (keep) { const k = host.querySelector(`[data-key="${CSS.escape(keep)}"]`); if (k) k.focus({ preventScroll: true }); }   // the keyboard stays where it was
+  if (inside && !host.contains(document.activeElement)) focusSheet("#depthpanel");   // its key is gone with the redraw (a review that came back): the keyboard stays in the sheet, never on the page behind
   if (ed && !keep && !panel.classList.contains("stay")) focusSheet("#depthpanel");  // just opened: the keyboard goes in
 }
 const renderBeforeDepth = render;                                                   // the page's own drawing (and the command bar's), then the sheet

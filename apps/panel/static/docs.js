@@ -691,7 +691,7 @@ function viewDocuments(host) {                                                  
   const whyHere = why && !counts.unsupported && !bare ? h("span", { class: "hint why", text: why }) : null;   // why export waits: beside its key on a narrow head, at the tools' end on a wide one
   const unseen = narrow && !bare && (noLetter || !modes) ? h("div", { class: "seg viewseg unseen", "aria-hidden": "true", inert: true },   // the place of Live and Typeset PDF on a tab that has none
     [["live", "Live"], ["typeset", "Typeset PDF"]].map(([k, w]) => h("button", { type: "button", tabindex: "-1", text: t(w) }))) : null;
-  fill($("dochead"),                                                                // the head, over the document and its inspector
+  fillHead($("dochead"),                                                            // the head, over the document and its inspector
     h("div", { class: "viewhead" }, h("h1", { text: t("Documents") }),
       h("span", { class: "sub" + (two ? " sub-2" : ""), text: (j ? (ownForJob || UI.doc !== "resume" ? t("For {job}", { job: jobName }) : t("For {job}: the general resume as it is", { job: jobName })) : named() ? named().name : (S.jobs || []).length ? t("General edition") : t("Your general edition: add a job to tailor it"))   // "the general resume" only on the resume's tab
         + (from ? " · " + t("Started from {name}", { name: from.name || from.job }) : "") }),   // and where its words came from
@@ -1136,3 +1136,9 @@ document.addEventListener("keydown", (e) => {                                   
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(s.dataset.sid); }  // as a click
   if (e.key === "F2") { e.preventDefault(); select(s.dataset.sid); editInPlace(s.dataset.sid); }  // as a double click
 });
+function fillHead(el, ...kids) {                                                    // fill() for the head drawn outside the canvas's pane: a key of it holding the keyboard keeps it
+  const f = document.activeElement && el.contains(document.activeElement) ? keyOf(document.activeElement) : null;   // where the keyboard was (app.js)
+  fill(el, ...kids);                                                                // drawn again
+  if (f && !el.contains(document.activeElement)) restoreFocus(el, f);               // the same key, or none when it is gone: a review that ended left the keyboard on the page
+  return el;
+}
