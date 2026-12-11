@@ -317,6 +317,15 @@ class OfferBoard(PanelCase):
         self.assertEqual((400, "file_kind"), (code, out.get("what")))
         type(self).jid = jid
 
+    def test_1b_a_fit_made_by_older_rules_is_made_again(self):
+        """A fit kept before an upgrade that reads postings differently was shown as it was, its lines read the old way."""
+        kept = self.tmp / "data" / "workspace" / "out" / "fits" / f"{self.jid}.json"
+        with mock.patch.object(F, "RULES", "older00"):  # as an earlier release kept it
+            self.get(f"/api/v1/jobs/{q(self.jid)}/fit")
+        self.assertTrue(json.loads(kept.read_text(encoding="utf-8"))["profile"].endswith("~older00"))
+        self.get(f"/api/v1/jobs/{q(self.jid)}/fit")  # this release
+        self.assertTrue(json.loads(kept.read_text(encoding="utf-8"))["profile"].endswith("~" + F.RULES))
+
     def test_2_offer_terms_and_reminder(self):
         jid = self.jid
         self.post("/api/v1/jobs/offer", {"job": jid, "offer": {"received": DAY(0), "reply_by": DAY(2), "salary": "연 4,400만 원"}, "lang": "ko"})

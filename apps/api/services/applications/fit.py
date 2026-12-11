@@ -11,6 +11,7 @@ cite lead, and the projects that cover the most lines come first.
 """
 from __future__ import annotations
 
+import hashlib  # the rules a fit was made by
 import logging  # a fit that failed, for the log
 import sys  # the engine on the import path
 import threading  # one plan at a time, and the fits made again in the background
@@ -27,6 +28,9 @@ from .postings import kept_lines, posting_key  # noqa: E402  the agent's lines o
 WEIGHT = {"strong": 1.0, "weak": 0.5, "none": 0.0}  # what each rating adds to the score
 PLAN_LOCK = threading.Lock()  # src/cover.py's plan is not written for threads: one at a time (each takes milliseconds)
 PREPARED = {}  # (profile key, language) -> (units, index): see prepared()
+# The rules a fit is made by: the posting parser and matcher, the word packs and this file. A kept fit names them with its
+# profile, so a release that reads postings differently makes the fits again (the lists show the last ones meanwhile).
+RULES = hashlib.sha256(b"".join(f.read_bytes() for f in [ROOT / "src" / "cover.py", Path(__file__), *sorted((ROOT / "src" / "words").glob("*.json"))])).hexdigest()[:8]
 
 
 def files_of_projects(prof: dict, evmap: dict, by_cid: dict) -> dict:
@@ -175,6 +179,10 @@ class Fits:
 
     # ---------------------------------------------------------------- reading
 
+    def profile_key(self) -> str:
+        """What a fit depends on besides its posting: the profile as it is now, and the rules it is made by."""
+        return f"{self.facts.profile_hash()}~{RULES}"  # either changed: the fit is made again
+
     def posting_key_of(self, job_id: str, pkey: str) -> str:
         """The key a job's fit is kept under: its posting's, with the version of the agent's lines of it once they were read
         (postings.lines_file), so the fit made before them is made again on them. Asked at every poll: a stat when there is
@@ -205,7 +213,7 @@ class Fits:
         """The fit of the profile to a job's posting (compute), made now when the one kept is for another posting or profile.
         A caller that read the posting already passes it. The Fit tab, the analysis and Insights ask this."""
         posting = self.ws.posting(job_id) if posting is None else posting  # the posting, read now unless given
-        key = (self.posting_key_of(job_id, posting_key(posting)), self.facts.profile_hash())  # what the fit depends on
+        key = (self.posting_key_of(job_id, posting_key(posting)), self.profile_key())  # what the fit depends on
         while True:
             with self._lock:
                 kept = self._kept(job_id)
@@ -218,7 +226,7 @@ class Fits:
             busy.wait(60)  # then read what it made (or make it, when it was for another profile)
         try:
             made = self._make(posting, key[1], job_id)  # the slow part, unlocked
-            if key[1] == self.facts.profile_hash():  # the profile did not change meanwhile: a fit of the profile before never stays
+            if key[1] == self.profile_key():  # the profile did not change meanwhile: a fit of the profile before never stays
                 self._keep(job_id, key, made)  # in memory and on disk
             return made
         finally:
@@ -230,7 +238,7 @@ class Fits:
         """The fit the lists show: the one kept for this posting and profile; else the one kept for this posting with an older
         profile while the thread makes the new one (an application that ended keeps it); else None while the thread makes
         the first. Never makes a fit itself, so a poll answers at once, however many applications there are."""
-        prof = self.facts.profile_hash()  # the profile now
+        prof = self.profile_key()  # the profile now, with the rules
         pkey = self.posting_key_of(job_id, pkey)  # with the agent's lines of it, when they were read
         with self._lock:
             kept = self._kept(job_id)
@@ -304,13 +312,13 @@ class Fits:
         except ValueError:  # deleted for good meanwhile: no folder, no fit
             return
         posting = self.ws.posting(job_id)  # read once, now
-        key = (self.posting_key_of(job_id, posting_key(posting)), self.facts.profile_hash())
+        key = (self.posting_key_of(job_id, posting_key(posting)), self.profile_key())  # what the fit depends on
         with self._lock:
             kept = self._kept(job_id)
         if kept and kept[:2] == key:  # kept already: read, nothing to make
             return
         made = self._make(posting, key[1], job_id)
-        if key[1] == self.facts.profile_hash():  # the profile did not change meanwhile (then the next poll asks for the newer one)
+        if key[1] == self.profile_key():  # the profile did not change meanwhile (then the next poll asks for the newer one)
             self._keep(job_id, key, made)
 
     # ---------------------------------------------------------------- making and keeping
@@ -340,7 +348,7 @@ class Fits:
         leaves none of its words behind, and a fit made while its facts were in the profile quotes them as evidence (the
         thread makes such a fit again only when it gets to it, and a stop before that kept the words on disk). The thread
         makes every job's fit again for the profile as it is."""
-        now = self.facts.profile_hash()  # the profile as it is now
+        now = self.profile_key()  # the profile as it is now, with the rules
         folder = self.ws.path("out", "fits")
         with self._lock:  # no fit is read or kept meanwhile
             for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
