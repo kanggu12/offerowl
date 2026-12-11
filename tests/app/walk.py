@@ -333,6 +333,7 @@ def main() -> int:  # 0 only when nothing was found
             page.click("[data-key=depth-open]")  # the key in the head, as a person presses it
             w.wait("document.querySelector('#depthpanel .depth-unit textarea')", 30)  # reviewed, and its question drawn
             w.shoot("depth_no_agent")  # the sheet: the band that says only the rule-based checks ran, the circumstance and its question
+            w.settle()  # the sheet in place and holding the keyboard, also when the state above is not measured
             page.keyboard.press("Escape"); w.settle()  # closed, the keyboard back on its key
             w.wait("document.activeElement && document.activeElement.dataset.key === 'depth-open'")  # where the person was
             page.evaluate("document.activeElement.blur()")  # no ring in the next pictures
