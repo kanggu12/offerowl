@@ -462,7 +462,11 @@ def task_translate(prof: dict, style: dict, skip_drafted: bool = False) -> tuple
         src = {str(j): t for j, (_, t, _) in enumerate(chunk)}
         prompt = ("Translate each Korean resume field to natural, concise English for a resume. Keep numbers, product and tool names, "
                   "and URLs exactly. Keep ==marks== around the same phrase, and never add ==marks== to a field that has none. "
-                  "Company and school names: romanize if they have no English name.\n"
+                  "Company and school names: romanize if they have no English name. "
+                  "Write what a reader in the person's field abroad expects: a Korean job rank (사원, 대리, 과장, 팀장) becomes the role's "
+                  "English title or level, never a word-for-word rank; a degree takes its English form (학사 B.S. or B.A., 석사 M.S. or M.A., "
+                  "박사 Ph.D.); a grade keeps its own scale (3.8/4.5); the field's own terms, as a nurse, a marketer or an engineer writes them. "
+                  "No dash or arrow between clauses, no filler words.\n"
                   f"Fields (JSON object id -> Korean):\n{json.dumps(src, ensure_ascii=False)}\n"
                   'Return JSON: {"t": {"<id>": "<English>", ...}} with every id.')
         try:
