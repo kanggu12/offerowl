@@ -279,7 +279,7 @@ class Fits:
                 every, self._all = self._all, False  # after a start or a restore: every job on the board
             if every:
                 try:
-                    ids = [st["id"] for st in self.ws.jobs()]  # the oldest first: popitem takes the newest first
+                    ids = [st["id"] for st in self.ws.jobs() if isinstance(st, dict) and st.get("id")]  # the oldest first: popitem takes the newest first; a job file half restored has no id yet
                 except OSError:  # a workspace that cannot be listed now: the polls ask for each job again
                     ids = []
                 with self._lock:
