@@ -227,7 +227,7 @@ CATALOGS.ko = {
   "You": "나", "Interviewer": "면접관", "No scripts yet": "아직 대본 없음",
   "Write scripts to let the agent answer the likeliest questions first.": "대본 쓰기를 누르면 에이전트가 예상 질문부터 답합니다.",
   "Write 10 more scripts": "대본 10개 더 쓰기", "{done} of {total} written. The search view shows each one as it is finished.": "{total}개 중 {done}개 썼습니다. 하나씩 끝날 때마다 검색 화면에 나옵니다.",
-  "The likeliest questions come first. It takes the agent about ten minutes.": "예상 질문부터 씁니다. 10분쯤 걸립니다.", "Scenarios": "상황 대응", "Technical questions": "기술 질문",
+  "The likeliest questions come first. It takes the agent about ten minutes.": "예상 질문부터 씁니다. 10분쯤 걸립니다.", "Situations": "상황 질문", "Job knowledge": "직무 지식", "Case questions": "케이스 질문", "Pay and timing": "처우와 일정", "After the offer": "합격 뒤 조건 확인",
   "Scripts are written by the agent. Turn it on to draft them.": "대본은 에이전트가 씁니다. 에이전트를 켜면 초안을 씁니다.", "The interview kit could not start.": "면접 키트를 열지 못했습니다.",
   "Posting lines": "공고 요건", "Resume lines": "이력서 줄", "Portfolio pages": "포트폴리오 장", "Terms": "용어", "Behavioral": "인성", "Company": "회사", "Opening": "첫 인사",
   "A script answers it": "대본 있음", "A script answers part of it": "일부만 답함", "No script yet": "대본 없음",

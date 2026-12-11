@@ -21,11 +21,12 @@ import json  # style packs
 import pathlib  # paths
 import re  # the rules
 
-from interview import corpus, i18n  # items; messages
+from interview import corpus, i18n, lang  # items; messages; the kit's languages and labels
 from interview.job import Job, read_text  # base folders; material text
 
 HERE = pathlib.Path(__file__).resolve().parent  # src/interview
-DLG = re.compile(r"^(?:-\s+)?\*\*(면접관|나|해석)\*\*\s*[:：]?\s*(.*)$")  # a dialogue line in either file style
+# a dialogue line in either file style, with its label in Korean or in English ("**Me**" reads as "**나**")
+DLG = re.compile(r"^(?:-\s+)?\*\*(면접관|나|해석|Interviewer|Me|Translation)\*\*\s*[:：]?\s*(.*)$")
 SPOKEN = ("면접관", "나")  # the English lines
 # a Korean stage note, "(웃으며)": how a line is said, standing apart (spaces or the line's ends around it); a gloss joined to its
 # word, "TTFT(첫 토큰까지 시간)가", is part of the sentence
@@ -151,7 +152,7 @@ def scene_of(item, file_blocks):  # splits one item's body into spoken lines and
     for n, ln in body:  # every line under the heading
         m = DLG.match(ln.strip())  # indentation does not matter
         if m:  # a 면접관, 나 or 해석 line
-            dialogue.append((m.group(1), m.group(2), n))  # speaker label, text after the colon, line number
+            dialogue.append((lang.canonical(m.group(1)), m.group(2), n))  # speaker label as the readers know it, text after the colon, line number
         elif ln.strip():  # blank lines are neither
             notes.append(ln)  # stage notes, key lines and the like
     return dialogue, notes
@@ -302,18 +303,20 @@ def denials(lines, own):
 
 
 TURN_WORDS, FIRST_TURN_WORDS = 110, 180  # words in one answer: about a minute aloud at a learner's pace; a self-introduction's first answer may run longer
+NATIVE_WORDS, NATIVE_FIRST_WORDS = 160, 220  # the same for a speaker of the interview's language, who says more in the same minute
 TURN_CODE, CODE_CHARS = 3, 32  # commands in one answer, and the length of one command, that a person can still say aloud
 BOLD_SHARE = 0.35  # the share of bold words past which the stress marks stop telling anything
 
 
-def hard_to_say(lines):
-    """What makes my lines hard to say aloud, in words the writer can act on. Empty when they are fine."""
+def hard_to_say(lines, plain=True):
+    """What makes my lines hard to say aloud, in words the writer can act on. Empty when they are fine. plain: the person
+    speaks the interview's language as a second language (the kit's plain switch), so each answer stays shorter."""
     out = []  # the findings
     words, bold = 0, 0  # all spoken words, and the bold ones
     for k, line in enumerate(lines, 1):  # each answer
         text = re.sub(r"\s//?\s", " ", line.replace("**", "").replace("==", ""))  # without its marks
         n = len(re.sub(r"\([^()]*[가-힣][^()]*\)", " ", text).split())  # spoken words, without stage notes
-        limit = FIRST_TURN_WORDS if k == 1 else TURN_WORDS  # the first answer may be a self-introduction
+        limit = (FIRST_TURN_WORDS if k == 1 else TURN_WORDS) if plain else (NATIVE_FIRST_WORDS if k == 1 else NATIVE_WORDS)  # the first answer may be a self-introduction
         if n > limit:  # too long for one breath group of answers
             out.append(f"answer {k} has {n} words; keep it under {limit} and move the rest to the next exchange")
         code = re.findall(r"`([^`]+)`", line)  # the commands it names
@@ -363,14 +366,23 @@ def korean_spoken(dialogue):
 
 
 def speaks(job) -> str:
-    """The language a kit is spoken in: "ko" when most of its scenes are spoken in Korean (a Korean interview), else "en".
-    kit.json "speak" ("ko" or "en") says it outright."""
+    """The language a kit is spoken in: kit.json "speak" ("ko" or "en") says it outright; else "ko" when most of its scenes
+    are spoken in Korean (a Korean interview) and "en" when most are not; a kit with no scene yet follows the posting's
+    language, else the person's own (lang.py)."""
     said = job.kit.get("speak")
     if said in ("ko", "en"):
         return said
     _, scenes = load_scenes(job)  # every scene with its dialogue
+    if not scenes:  # nothing written yet: the posting says where the interview is held
+        return lang.posting_lang(job) or lang.own_lang(job)
     ko = sum(1 for _, d, _ in scenes if korean_spoken(d))
-    return "ko" if scenes and ko * 2 > len(scenes) else "en"
+    return "ko" if ko * 2 > len(scenes) else "en"
+
+
+def languages(job) -> dict:
+    """{speak, own, note, plain, stage} of a kit (lang.settings): what its scenes are spoken in, the person's own language,
+    the language of the line under each spoken line (or none), whether the words stay plain, and the person's path."""
+    return lang.settings(job, speaks(job))
 
 
 def check_scene(it, dialogue, notes, rules, pool, base_words, grow, grow_skip, orgs=None):  # one call per scene
@@ -379,11 +391,14 @@ def check_scene(it, dialogue, notes, rules, pool, base_words, grow, grow_skip, o
     under each line, and the English-side and Korean-side rules swap sides with it."""
     probs = []  # what is wrong
     kos = korean_spoken(dialogue)  # a Korean scene: its 해석 lines are English
+    # a kit with a note under each line, or a scene that began one, translates every line; a kit without (an interview in
+    # the person's own language) has none to ask for
+    translated = rules.get("note", "ko") != "none" or any(w == "해석" for w, _, _ in dialogue)
     if dialogue[0][0] != "면접관":  # a scene opens with the question
         probs.append(("start", {}))  # the first line is not the interviewer's
     for k, (who, txt, n) in enumerate(dialogue):  # line by line, the first form problem is enough
         # a spoken line must be followed by its 해석, so a scene cannot end on one
-        if who in SPOKEN and (k + 1 >= len(dialogue) or dialogue[k + 1][0] != "해석"):
+        if who in SPOKEN and translated and (k + 1 >= len(dialogue) or dialogue[k + 1][0] != "해석"):
             probs.append(("no_tr", {"n": k}))  # n: the line's index in the scene
             break
         if who == "해석" and kos and (re.search(r"[가-힣]", txt) or not re.search(r"[A-Za-z]", txt)):  # a Korean scene's English
@@ -452,6 +467,7 @@ def run(job, grow=0, base=None, strict=False, style=None, files=None, ids=None):
     """(items, scenes, [(item, problems)]) for a job."""
     items, scenes = load_scenes(job, files, ids)  # what to check
     rules = compiled(style_pack(job, style))  # wording rules
+    rules["note"] = languages(job)["note"]  # whether every spoken line has a line under it
     checked = {it["path"] for it, _, _ in scenes}  # files under test
     pool = Pool(job, strict, checked, base)  # grounding
     lengths = base_lengths(job, base) if base else {}  # earlier lengths
@@ -465,9 +481,10 @@ def run(job, grow=0, base=None, strict=False, style=None, files=None, ids=None):
     return items, scenes, out  # counts for the verdict line, problems for the report
 
 
-def check_path(job, path, strict=True, style=None, orgs=None):  # drafts are checked before they join the kit
+def check_path(job, path, strict=True, style=None, orgs=None, note=None):  # drafts are checked before they join the kit
     """(scenes, [(item, problems)]) for the scenes of a file outside the kit, such as a draft (strict by default). orgs:
-    the person's companies, for a draft about how things work (check_scene)."""
+    the person's companies, for a draft about how things work (check_scene). note: the kit's note language (languages()),
+    read from the kit when not given."""
     path = pathlib.Path(path).resolve()  # the file under test
     items = corpus.parse_text(path.read_text(encoding="utf-8"), "draft", "D", "scenes", path.name)  # its items
     for it in items:  # parse_text leaves the path out
@@ -476,6 +493,7 @@ def check_path(job, path, strict=True, style=None, orgs=None):  # drafts are che
     scenes = [(it,) + scene_of(it, fb) for it in items]  # (item, dialogue, notes)
     scenes = [s for s in scenes if s[1]]  # items with dialogue only
     rules = compiled(style_pack(job, style))  # the job's wording rules
+    rules["note"] = note or languages(job)["note"]  # whether every spoken line has a line under it
     pool = Pool(job, strict, {str(path)})  # the kit's materials; the file itself grounds nothing
     bad = []  # scenes with problems
     for it, dialogue, notes in scenes:  # every scene of the draft

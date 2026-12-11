@@ -21,7 +21,7 @@ from ...core.workspace import read_json, write_json, write_text  # files, each w
 
 KIT = Path(__file__).resolve().parents[4] / "src" / "interview"  # the interview kit's code
 
-KINDS = ("asked", "behavioral", "company", "scenario", "technical", "posting", "resume", "portfolio", "term", "opening")  # the map's categories, the likeliest first: what an earlier round asked before all
+KINDS = ("asked", "behavioral", "company", "logistics", "offer", "scenario", "case", "technical", "posting", "resume", "portfolio", "term", "opening")  # the map's categories, the likeliest first: what an earlier round asked before all
 TURN = re.compile(r"^\*\*(면접관|나|Interviewer|Me|해석|Translation)\*\*\s*(.*)$")  # one line of a script, by its bold label
 WHO = {"면접관": "interviewer", "Interviewer": "interviewer", "나": "me", "Me": "me"}  # the speakers
 KIT_FILE = re.compile(r"^[\w가-힣 .()-]{1,80}\.(md|json|txt)$")  # a kit's own files: notes and tables, Hangul names too, never a path

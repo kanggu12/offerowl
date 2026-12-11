@@ -20,7 +20,7 @@ from interview import text as T  # words, synonyms
 
 def first_question(it):
     """The item's first interviewer line, from its markdown (empty when it has none)."""
-    m = re.search(r"\*\*면접관\*\*\s*[:：]?\s*(.+)", it.get("md") or "")  # "**면접관** text" or "- **면접관**: text"
+    m = re.search(r"\*\*(?:면접관|Interviewer)\*\*\s*[:：]?\s*(.+)", it.get("md") or "")  # "**면접관** text", "- **면접관**: text" or "**Interviewer** text"
     return m.group(1).strip() if m else ""  # the line as written
 
 
