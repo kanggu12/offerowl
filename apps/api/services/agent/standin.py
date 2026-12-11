@@ -196,20 +196,24 @@ def translate(prompt: str) -> dict:
 
 
 def figures(prompt: str) -> dict:
-    """The deck's figures (src/figure_draft.py): one pipeline per project whose steps are its evidence's own first words, with no number."""
+    """The deck's figures (src/figure_draft.py): one pipeline per project whose steps are its evidence's own first words, with no
+    number; a project that lists pictures of its own shows the first one as its main figure, its steps beside it."""
     pair = "Write every shown text as a pair" in prompt  # two languages
     out = []  # one per project
-    for pid, body in re.findall(r"^### Project (\S+?): .*?\nEvidence:\n<<<\n(.*?)\n>>>", prompt, re.M | re.S):  # each project asked about
+    for pid, head, body in re.findall(r"^### Project (\S+?): (.*?)\nEvidence:\n<<<\n(.*?)\n>>>", prompt, re.M | re.S):  # each project asked about
         words = []  # the steps
         for line in body.splitlines():  # the evidence's lines
             picked = [w for w in re.findall(r"[가-힣]{2,}", line)][:2]  # plain Korean words: no number, no name of a tool
             if len(picked) == 2 and " ".join(picked) not in words:  # a step
                 words.append(" ".join(picked))  # kept
         steps = [[{"ko": w, "en": ("First", "Next", "Last")[k]} if pair else w] for k, w in enumerate(words[:3])]  # at most three
-        if len(steps) >= 3:  # a real sequence
-            cap = {"ko": "**단계** 근거의 낱말", "en": "**Steps** from the record"} if pair else "**Steps** from the record"  # the caption
-            fig = {"type": "pipeline", "caption": cap, "steps": steps}  # three steps fit the main frame and the side column alike
-            out.append({"id": pid, "why": "its evidence", "pages": [{"page": 0, "main": fig, "side": dict(fig)}]})  # a page with a main figure keeps it and takes the side one
+        pic = re.search(r"^Pictures: ([^;\n]+?)(?: \(|;|$)", head, re.M)  # the first picture the project lists, as written
+        shot = {"type": "image", "caption": {"ko": "**화면** 첨부한 그림", "en": "**Screen** an attached picture"} if pair else "**Screen** an attached picture",
+                "file": pic.group(1)} if pic else None  # the person's own picture
+        cap = {"ko": "**단계** 근거의 낱말", "en": "**Steps** from the record"} if pair else "**Steps** from the record"  # the steps' caption
+        fig = {"type": "pipeline", "caption": cap, "steps": steps} if len(steps) >= 3 else None  # a real sequence: three steps fit the main frame and the side column alike
+        if fig or shot:  # something to show; a page with a main figure keeps it and takes the side one
+            out.append({"id": pid, "why": "its evidence", "pages": [{"page": 0, "main": shot or fig, "side": dict(fig) if fig else None}]})
     return {"projects": out}  # the shape the step asks for
 
 

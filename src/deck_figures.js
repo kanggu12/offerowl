@@ -1527,7 +1527,7 @@ const CATALOG = {
   // The file is one the person attached to the project, as its list names it; crop fills the frame from the top or the centre
   image: { use: "one of the person's own pictures attached to the project (a screen, a design, a photo of the work)", shape: '{"type":"image","file":"","crop":"top","note":""}' },
   // Two to four attached pictures, each with a short label
-  gallery: { use: "two to four of the person's own pictures attached to the project, side by side with a label each", shape: '{"type":"gallery","items":[["file","label"],["file","label"]]}' },
+  gallery: { use: "two to four of the person's own pictures side by side, each with a label", shape: '{"type":"gallery","items":[["file","label"],["file","label"]]}' },
   // Values only as the evidence states them; rates (each stage's share of the one before) are off unless asked for
   funnel: { use: "counts that narrow stage by stage, such as visitors, sign-ups and purchases (numbers must be in the evidence)", shape: '{"type":"funnel","unit":"","rows":[["stage",1000],["stage",120]]}' },
   // The mark field ties a panel to the card with the same number

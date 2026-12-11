@@ -103,7 +103,7 @@ The default layout is a cover, a career overview, one slide per project with a f
 - contents with chapter bars sized by slide count and every project with its tagline and page (`summary.contents` is the lede);
 - career at a glance: flat timeline, hierarchy layers and two selected projects (`summary.glance`);
 - a chapter divider per company: logo, number, name (`roles[].chapterName` for long names), role, period, location, clients
-  (`roles[].clients`), lead (`roles[].lead`), the projects with pages, the core stack (`roles[].stack`) and the chapter timeline;
+  (`roles[].clients`), lead (`roles[].lead`), the projects with pages, the key skills (`roles[].stack`) and the chapter timeline;
 - project slides with a breadcrumb, a tagline, a client logo plate (`projects[].logo`), a role, context and stack line with scale
   chips (`projects[].role`, `context`, `stack`, `chips`), a lede (`lede`, else `summary`), and a body of figures and cards
   (`figure`, `figures`, `cards`); `deck: false` keeps a project off the deck;
@@ -266,7 +266,11 @@ A project's figures are `figure` plus `figures` (or, on a spread, each page's ow
 - **Packing.** A main figure shorter than about 60% of its frame shares the frame with the next figure, as two panels. A lone strip
   in a tall frame reads as empty.
 - **The side figure.** The second figure goes to the right column when it is a side type (`pipeline`, `bars`, `metric`,
-  `columns`, `trend`, `phases`, `cluster`) and draws there without losing any text. Otherwise it joins the main figure as a panel.
+  `columns`, `trend`, `phases`, `cluster`, `funnel`, `image`) and draws there without losing any text. Otherwise it joins the
+  main figure as a panel.
+- **Pictures.** An `image` or a `gallery` shows the person's own pictures (PNG, JPEG, GIF, WebP, SVG). A path is read as written
+  when it is absolute, else from the profile's folder, else from the repository. A picture that is not there takes its figure out
+  of the slide (a gallery keeps the pictures that are there), and the deck's cut notes name it, which the document check reports.
 - **Three or four figures** become one main composite (`1+2` or `2x2`).
 - **Simple types.** The template types `flow`, `compare` and `layers` are the simple ones. `compare` and `flow` join a composite as
   `metric` and `pipeline`. A `layers` figure that cannot be placed is reported, never dropped without a word.
@@ -305,8 +309,12 @@ show there, 4.5:1, or 3:1 from 18.5 px (14 px bold).
 | `bars` | One value per row, with an axis | `{ unit, rows: [[label, value, kind]], highlight, note }` |
 | `phases` | A few named periods on months | `{ rows: [[name, start, end, note]] }` |
 | `cluster` | Counts of nodes per role as squares | `{ unit, groups: [[name, count, note, kind]] }` |
+| `funnel` | Counts that narrow stage by stage, the outcome dark; the share of the stage before when `rates` is on | `{ unit, rows: [[stage, value, kind]], highlight, rates, note }` |
+| `image` | One of the person's own pictures (a screen, a design, a photo of the work) at its own shape, never enlarged past twice its pixels; `crop: "top"` fills the frame from the top | `{ file, crop, note }` |
+| `gallery` | Two to four of the person's own pictures side by side, each at its own shape with a label | `{ items: [[file, label, crop]] }` |
 
-`CATALOG` in the same file says the same in one line per type. The drafting step puts it in its prompt.
+`CATALOG` in the same file says the same in one line per type. The drafting step puts it in its prompt. A chart's `unit` that is a
+currency sign (`$`, `€`, `£`, `¥`, `₩`) stands before the number; any other unit follows it (`120만원`, `9 min`).
 
 **Kinds and legends.** Colour carries a meaning only with a word for it. A figure that uses a kind draws a legend of the kinds
 it used, and a default look draws none. Rename a word with `legend: { mine: "Rebuilt by me" }`.
@@ -397,12 +405,21 @@ python3 src/figure_draft.py apply profile.figures.json profile.json # writes pro
 - **Calls.** The projects of one chapter share a call, up to three or four a call. `--max-calls` caps the calls, and a wrong
   answer is asked again only while the cap allows. The answer gives, per page, a main figure (usually `panels` with the card
   numbers) and a side figure. Every shown text is a `{ko, en}` pair when the profile has two languages.
-- **The prompt.** Besides the catalog and the evidence, it gives each page's card heads and its side room, says which view suits
-  which work (zones of a system, racks of a cluster, a hierarchy, options against criteria, a schedule, a change, measured numbers,
-  and a pipeline only for a real sequence of steps), and what a panel of half the main frame holds.
+- **The prompt.** Besides the catalog and the evidence, it gives each page's card heads and its side room, and picks the view by
+  the kind of evidence: measured numbers make a chart (a funnel for counts that narrow stage by stage), the person's own pictures
+  an image or a gallery, a real sequence of steps a pipeline, a schedule a timeline, a change a before and after, options against
+  criteria a matrix, a hierarchy a tree. An architecture is drawn only when the evidence names the systems it connects, and a rack
+  only when it names the machines. It also says what a panel of half the main frame holds.
+- **Pictures.** A project lists the pictures the person attached to it in `files` (a path, or `{ file, caption }`, read from the
+  profile's folder). The prompt lists the ones that are there, and an `image` or a `gallery` may name only those, exactly as
+  written. A caption counts as evidence.
+- **Measured numbers.** A number with a unit is a measurement: time, size, counts of people and things (patients, customers,
+  orders, beds, stores), money (`원`, `만원`, `달러`, `USD`, a sign before the number with `k`, `M` or `bn` after it) and
+  percent points (`%p`, `pp`, percentage points). A project whose own text holds three of them gets the question about numbers.
 - **Checks.** Every proposal is checked before anyone reviews it, and checked again on `apply` against the profile it is
   written into:
-  - *shape*: the library's data check, and a side figure must be a side type;
+  - *shape*: the library's data check, a side figure must be a side type, and a picture must be one the person attached to that
+    project and be there;
   - *drawing*: the figure is drawn at its slot's size in every language, then the audit and the cut list are read;
   - *facts*: every value, count, date and number in a label, every Latin name in Korean text, every proper name in English text,
     and every Korean company name must be in that project's evidence (`src/factcheck.py`);
@@ -473,8 +490,9 @@ python3 tests/deck/run.py --unit     # node and python only
 
 ### What still falls short
 
-- The library covers the common shapes (structure, flow, layout, time, numbers), not every picture a project needs. A map, a
-  protocol timing diagram, a screenshot or a console view is still a job for a person.
+- The library covers the common shapes (structure, flow, layout, time, numbers) and shows the person's own pictures, not every
+  drawing a project needs. A map or a protocol timing diagram is still a job for a person: a picture of one can be attached.
+- Attaching a picture to a project is done in the profile file (`files` on the project); the panel has no control for it yet.
 - A template lays out what it is given; it does not choose the most telling view. That choice comes from the drafting step and
   the person reviewing it.
 - `audit()` approximates the browser's measures. The browser probe in the deck build is the final word.
@@ -870,7 +888,7 @@ These are the fields that `src/resume_form.js` (the resume) and `src/deck_slides
 | `service` | (optional) `{label, start, end}`, one period such as military service. The third line of the overview timeline |
 | `summary.cards` | (optional) `[[title, text], ...]`, an even number. The two-column cards of the overview (for example target roles, main fields, strengths, industry domains) |
 | `summary.highlights` | (optional) `[{title, where, rows: [[row name, text], ...]}, ...]`, up to four. The representative project cards (problem, what was done, result). The portfolio cover card uses them too |
-| `summary.layers` | (optional) `[[layer, technology, place], ...]`. The hierarchy figure of the core competencies |
+| `summary.layers` | (optional) `[[layer, skills, where used], ...]`. The hierarchy figure of the core competencies |
 | `competencies` | (optional) `[[head, text], ...]`. The core competency bullets. A name listed in `competencyWeak` of the settings goes to the back and one in `competencyDrop` is left out (an unknown name stops the build) |
 | `about` | (optional) `[[title, paragraph or list of paragraphs], ...]`. The self-introduction band |
 | `motivation` | (optional) The motivation paragraph (the `motivation` of the settings comes first) |

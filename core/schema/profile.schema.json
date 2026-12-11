@@ -58,6 +58,8 @@
                 "summary": {"$ref": "#/$defs/text", "description": "One or two sentences; ==phrase== is the highlighter."},
                 "points": {"type": "array", "items": {"$ref": "#/$defs/text"}},
                 "figure": {"type": "object"},
+                "files": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"type": "object", "properties": {"file": {"type": "string"}, "caption": {"$ref": "#/$defs/text"}}, "required": ["file"]}]},
+                          "description": "Pictures the person attached to the project (screens, designs, photos of the work), read from the profile's folder: the deck's image and gallery figures show only these."},
                 "cand": {"type": "string", "description": "The fact (candidate id) this project came from, when it was read from a file."},
                 "evidence": {"type": "array", "items": {"type": "string"}, "description": "The ledger projects or blocks the item rests on, which the canvas reads with it (a depth review's rewrite adds them)."},
                 "cand_lines": {"type": "object", "description": "The person's answers kept as lines of this project's ledger, each under the fact that added it."}

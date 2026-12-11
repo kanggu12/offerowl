@@ -178,6 +178,78 @@ def measured_step():
     ok("someone's other side figure is not taken away", not any(f.get("measured") for e in doc["projects"] for f in e["figures"]), str(doc["errors"]))  # the chart goes
 
 
+# A fictional nurse who moved into service design: a ward's handover, with photos and screens of her own attached, and a
+# project with no pictures and no systems. Her evidence names no server, no rack, no GPU
+NURSE = {
+    "schema": "resume-profile/0.1", "person": {"name": "한서연", "email": "seoyeon@example.com"},  # a fictional person
+    "roles": [{"key": "ward", "org": {"ko": "가람병원", "en": "Garam Hospital"}, "start": "2019.03", "end": "2024.02", "projects": [
+        {"id": "n1", "title": {"ko": "병동 인계 개선", "en": "Ward handover redesign"}, "period": "2022.03 ~ 2023.02",
+         "summary": {"ko": "인계 보드와 인계 화면을 새로 만들었다. 인계가 40분에서 15분이 됐다.", "en": "Made a new handover board and handover screen; a handover went from 40 to 15 minutes."},
+         "files": [{"file": "shots/handover_board.jpg", "caption": {"ko": "인계 보드 사진", "en": "Handover board photo"}},  # a photo of her board
+                   "shots/handover_app.png", "shots/ward_3f_2024.png",  # her screens; a name with digits in it
+                   "shots/missing.png", "notes/handover.pdf"]},  # a picture that is not there, and a file no slide shows
+        {"id": "n2", "title": {"ko": "신규 간호사 교육", "en": "New nurse training"}, "period": "2023.03 ~ 2024.02",
+         "summary": {"ko": "신규 간호사 교육 과정을 다시 짰다.", "en": "Rebuilt the training course for new nurses."}}]}],
+}
+BOARD = {"type": "gallery", "caption": {"ko": "**인계 보드** 보드와 화면", "en": "**Handover board** the board and the screen"},  # her own pictures, as listed
+         "items": [["shots/handover_board.jpg", {"ko": "보드", "en": "Board"}], ["shots/ward_3f_2024.png", {"ko": "화면", "en": "Screen"}]]}
+GUESSED = {"type": "image", "caption": {"ko": "**인계 화면**", "en": "**Handover screen**"}, "file": "shots/stock_photo.png"}  # a picture she never attached
+BORROWED = {"type": "image", "caption": {"ko": "**교육**", "en": "**Training**"}, "file": "shots/handover_app.png"}  # attached to the other project
+
+
+def nurse_answer(prompt):
+    """A stand-in: her own pictures for the handover, a guessed picture beside them, and the other project's picture for training"""
+    CALLS.append(prompt)  # the tests read the prompts later
+    if prompt.startswith("Some numbers in these projects"):  # the measured step: no chart here
+        return {"projects": []}
+    return {"projects": [{"id": "n1", "pages": [{"page": 0, "main": copy.deepcopy(BOARD), "side": copy.deepcopy(GUESSED)}]},
+                         {"id": "n2", "pages": [{"page": 0, "main": copy.deepcopy(BORROWED), "side": None}]}]}
+
+
+def pictures_and_fields():
+    """Figures for work that is not a server room: units of every field, a view picked by the kind of evidence, and the person's
+    own pictures: only the ones attached to that project, and only while they are there."""
+    # Money, percent points and counts of people are measured numbers too (a nurse's and a shop's lines held none before)
+    nurse = "Readmissions fell 4 percentage points across 220 patients a quarter."
+    shop = "Average order value rose from $42 to $55 for 3,000 customers."
+    ok("percent points and patients are measured", len(FD.MEASURE.findall(nurse)) == 2, str(FD.MEASURE.findall(nurse)))
+    ok("money and customers are measured", len(FD.MEASURE.findall(shop)) == 3, str(FD.MEASURE.findall(shop)))
+    ok("money in Korean", len(FD.MEASURE.findall("전환율을 1.8%p 올리고 광고비를 1,200만원에서 800만원으로, 매출은 $1.2M")) == 4)
+    ok("a year or a version is no measurement", FD.MEASURE.findall("2024년에 v2.3을 냈다") == [], str(FD.MEASURE.findall("2024년에 v2.3을 냈다")))
+    ok("the numbers' question knows the funnel", "funnel" in FD.MEASURED and "- funnel:" in FD.measured_prompt([], ["ko"], FD.catalog()))
+    with tempfile.TemporaryDirectory() as d:  # her profile's folder
+        base = pathlib.Path(d)
+        (base / "shots").mkdir()
+        fx = ROOT / "tests" / "deck" / "fixtures"  # fictional pictures
+        for src, name in (("board_photo.jpg", "handover_board.jpg"), ("screen_phone.png", "handover_app.png"), ("screen_home.png", "ward_3f_2024.png")):
+            (base / "shots" / name).write_bytes((fx / src).read_bytes())
+        CALLS.clear()  # this run's prompts alone
+        doc = FD.propose(copy.deepcopy(NURSE), ask=nurse_answer, base=base)
+        first = CALLS[0]  # the figure question
+        # The view follows the kind of evidence; servers and racks only where the evidence names them
+        ok("the view is picked by the kind of evidence", "Pick the view by the kind of evidence" in first and "Pick the view that shows the work" not in first)
+        ok("a rack only when the evidence names machines", "a rack only when it names the machines" in first and "a cluster or a data center as racks" not in first)
+        block = first.split("### Project n1:")[1].split("Evidence:")[0]  # her handover's lines
+        ok("the prompt lists her pictures that are there", "Pictures: shots/handover_board.jpg (인계 보드 사진); shots/handover_app.png; shots/ward_3f_2024.png" in block, block)
+        ok("a missing picture and a document are not offered", "missing.png" not in first and "handover.pdf" not in first)
+        ok("a project without pictures lists none", "Pictures:" not in first.split("### Project n2:")[1])
+        ok("her captions are evidence", "인계 보드 사진" in first.split("### Project n1:")[1].split(">>>")[0].split("Evidence:")[1])
+        st = statuses(doc)
+        ok("her own pictures pass every check", st.get("n1#0.main", ("",))[0] == "ok", json.dumps(st.get("n1#0.main"), ensure_ascii=False)[:400])
+        ok("a picture's file name is no fact to check", not st["n1#0.main"][1]["facts"])  # 3 and 2024 in a file name are not values
+        ok("a guessed picture is flagged", any("not one the person attached" in x for x in st["n1#0.side"][1]["shape"]), str(st["n1#0.side"][1]["shape"]))
+        ok("another project's picture is flagged", any("not one the person attached" in x for x in st["n2#0.main"][1]["shape"]), str(st["n2#0.main"][1]["shape"]))
+        FD.review(doc, accept=["all"])  # what passed
+        new, added, _ = FD.apply(doc, copy.deepcopy(NURSE), base=base)
+        ok("her pictures reach the profile", added == 1 and new["roles"][0]["projects"][0].get("figure", {}).get("type") == "gallery", str(added))
+        ok("a figure whose pictures are there stays", FD.prune(new, base=base)[1] == [], str(FD.prune(new, base=base)[1]))
+        # A picture deleted since: the checks turn it down, and prune takes its figure out so the deck asks again
+        (base / "shots" / "ward_3f_2024.png").unlink()
+        ok("a picture that is gone is flagged", any("is not there" in x for x in FD.picture_findings(BOARD, FD.attached(NURSE["roles"][0]["projects"][0]), base)))
+        pruned, gone = FD.prune(new, base=base)
+        ok("prune takes out a figure whose picture is gone", [g[0] for g in gone] == ["n1"] and not pruned["roles"][0]["projects"][0].get("figure"), str(gone))
+
+
 def main():  # every check in order; the exit code for run.py
     prof = copy.deepcopy(PROFILE)  # a copy, so a later check can tell it was not changed
     # Which projects are asked about: deck projects short of two figures (a3 has two, a4 is off the deck)
@@ -325,6 +397,7 @@ def main():  # every check in order; the exit code for run.py
     kept, gone2 = FD.prune(simple)  # none of them is the library's to judge
     ok("prune leaves the deck's simple templates alone", gone2 == [], str(gone2))
     measured_step()  # the question about numbers alone
+    pictures_and_fields()  # work of every field, and the person's own pictures
     print(f"figure draft tests: {PASS[0]} passed, {FAIL[0]} failed")  # the summary line run.py reads
     return 1 if FAIL[0] else 0  # any failure fails the run
 

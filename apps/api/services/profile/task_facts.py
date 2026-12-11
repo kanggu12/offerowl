@@ -244,7 +244,7 @@ class FactTasks:
 
     def _place_pictures(self, prof: dict) -> dict:
         """A profile's pictures named relative to the workspace's profile/ folder (a company's, a school's or a project's logo,
-        the portfolio PDF), made absolute in the edition's copy: the typesetting finds them wherever the edition's folder is, and
+        the portfolio PDF, the pictures a project attaches and its deck figures show), made absolute in the edition's copy: the typesetting finds them wherever the edition's folder is, and
         the workspace stays whole when it is moved (its pictures live inside it). A path that is absolute, or names no file
         there, is left as it is."""
         base = self.ws.path("profile")  # where a relative picture path starts
@@ -254,6 +254,14 @@ class FactTasks:
         for h in holders:
             if isinstance(h, dict) and isinstance(h.get("logo"), str):
                 h["logo"] = place(h["logo"])
+        for h in holders:  # the pictures attached to a project: a path, or {file, caption}
+            for i, x in enumerate(h.get("files") or [] if isinstance(h, dict) and isinstance(h.get("files"), list) else []):
+                if isinstance(x, str):
+                    h["files"][i] = place(x)
+                elif isinstance(x, dict) and isinstance(x.get("file"), str):
+                    x["file"] = place(x["file"])
+        import resume  # src/resume.py: the one reading of where a figure names its pictures
+        resume.figure_pictures(prof, place)  # the pictures the deck's figures show
         deck = prof.get("deck")  # the portfolio the person made, one for both languages or one each
         if isinstance(deck, dict) and deck.get("pdf"):
             deck["pdf"] = {k: place(v) for k, v in deck["pdf"].items()} if isinstance(deck["pdf"], dict) else place(deck["pdf"])
