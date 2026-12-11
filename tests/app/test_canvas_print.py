@@ -13,6 +13,7 @@ import shutil  # the temporary folder, and whether Node.js is here
 import subprocess  # the loader and the panel's server
 import sys  # the interpreter and the import path
 import tempfile  # a data folder of its own
+import time  # waiting for the example to be read
 import unittest  # the runner
 import urllib.request  # the panel's own route that records the first run as done
 
@@ -147,14 +148,25 @@ class LivePagesBreakAsThePdf(unittest.TestCase):
             raise unittest.SkipTest(f"no Chromium for Playwright: {exc}")
         cls.errors = []
         try:  # a class whose start fails gets no tearDownClass: without this its server and browser outlived the run
-            urllib.request.urlopen(urllib.request.Request(base.rstrip("/") + "/api/v1/onboarding", data=b'{"done": true}', method="POST",
-                                                          headers={"Content-Type": "application/json", "Origin": base.rstrip("/")}), timeout=30).close()   # the setup guide is not the subject here: the first run marked done, as closing the guide does (setup.js)
+            def post(path, body):  # a write as the page makes it
+                urllib.request.urlopen(urllib.request.Request(base.rstrip("/") + path, data=json.dumps(body).encode(), method="POST",
+                                                              headers={"Content-Type": "application/json", "Origin": base.rstrip("/")}), timeout=30).close()
+            post("/api/v1/onboarding", {"done": True})   # the setup guide is not the subject here: the first run marked done, as closing the guide does (setup.js)
+            # the person whose PDF the headings above were measured on: a request that names no person gets examples/sample_ko.json
+            # ("Try an example" offers a list of people now, and the first one on a Korean page is another person)
+            post("/api/v1/example", {"lang": "ko"})
+            for _ in range(300):  # read as a profile file, in a moment
+                with urllib.request.urlopen(base.rstrip("/") + "/api/v1/state", timeout=30) as r:
+                    if (json.loads(r.read())["tasks"].get("ingest") or {}).get("state") in ("done", "error"):
+                        break
+                time.sleep(0.1)
+            post("/api/v1/facts/keep-all", {})  # its facts kept, as the key keeps them (make.js seeExample)
             ctx = cls.browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR", bypass_csp=True)
             cls.page = ctx.new_page()
             cls.page.on("pageerror", lambda e: cls.errors.append(str(e)))
             cls.page.goto(base + "?lang=ko")  # the Korean example, as its PDF was made
-            cls.page.wait_for_function("document.querySelector('[data-act=example]')", timeout=60000)
-            cls.page.click("[data-act=example]")  # the fictional person's resume
+            cls.page.wait_for_function("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking'", timeout=60000)
+            cls.page.evaluate("UI.doc = 'resume'; UI.mode = 'live'; go('documents')")  # its resume on the canvas, where the key lands
             cls.page.wait_for_function("document.getElementById('canvas').dataset.ready === 'resume'", timeout=60000)
             cls.page.wait_for_timeout(600)
         except BaseException:
