@@ -485,7 +485,8 @@ word, `deck_only` and `whole_period` name slides and projects, `newest_first` na
 - **Weak lines get a paragraph** when the model judged them partly shown (a compiler requirement shown by porting work,
   an English line shown by work with partners abroad). A line lowered only because a tool it names is missing, or rated by
   word overlap alone, needs its other words in the evidence (`partial_cover` at least 0.3). Lines about degrees, years of
-  experience or certificates stay with the resume. The plan notes which lines were added.
+  experience or certificates stay with the resume. A licence the role requires (a nurse's, an accountant's) that the entries
+  hold is named once in the opening, without a paragraph of its own. The plan notes which lines were added.
 - **Trimming keeps duties, then requirements, then preferred lines**, strong before weak inside a kind, so a partly shown
   requirement outranks a fully shown nice-to-have.
 - **Wider evidence pools.** A duty paragraph also sees up to two projects per line that word matching ranks close to the

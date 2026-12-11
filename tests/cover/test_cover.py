@@ -525,6 +525,26 @@ class DraftTests(unittest.TestCase):  # draft(): one call for the body, an optio
         self.assertIn("summary#l1", motivation)  # the layers show the path through the stack
         self.assertNotIn("summary#c1", motivation)  # the cards stay with the opening
 
+    def test_a_required_licence_the_entries_hold_is_named_once_in_the_opening(self):  # a nurse's licence is the first thing her reader checks
+        nurse = {"person": {"name": "김하늘"}, "roles": [{"org": "한빛병원", "title": "간호사", "start": "2021.03", "projects": [
+            {"id": "ward-1", "title": "내과 병동 인계 개선", "summary": "내과 병동에서 야간 인계 양식을 바꿔 투약 누락을 줄였다."}]}],
+            "sections": [{"title": "자격증", "items": ["간호사 면허 (2021)"]}]}  # a fictional nurse
+        U = C.units_of(nurse, "ko")
+        lic = next(u["id"] for u in U["units"] if u["id"].startswith("sections#"))  # the licence's row
+        plan = {"lines": [{"id": "r1", "kind": "requirement", "text": "간호사 면허 소지자", "ev": [lic], "strength": "strong", "missing": [], "order": 2},
+                          {"id": "d1", "kind": "duty", "text": "내과 병동 환자 간호", "ev": ["ward-1"], "strength": "strong", "missing": [], "order": 1}],
+                "groups": [{"id": "g1", "lines": ["d1"], "theme": "병동 간호"}], "fit": ["ward-1"]}
+        paras = C.paragraph_plan(plan, U)
+        self.assertIn(lic, paras[0]["pool"])  # the opening may cite the licence's row
+        self.assertEqual(["d1"], [x for p in paras for x in p["lines"]])  # and no paragraph of its own answers it
+        listing = C.plan_listing(paras, plan)
+        self.assertEqual(1, listing.count("Name the licence this line asks for once"))  # said once, under the opening
+        self.assertLess(listing.index("Name the licence"), listing.index("p2 ("))
+        plan["lines"][0]["text"] = "관련 학과 졸업"  # a degree line: still routine, no word in the opening
+        self.assertNotIn("Name the licence", C.plan_listing(C.paragraph_plan(plan, U), plan))
+        self.assertIn("the ward nurse who trains new staff", C.KIND_PURPOSE["opening"])  # the side of the work, in any field
+        self.assertIn("a change of field, a first job after study", C.KIND_PURPOSE["opening"])  # a direction a career changer or a new graduate states
+
     def test_a_clean_answer_is_kept_whole_with_one_call(self):  # a clean answer is kept whole and needs no repair call
         out, m = self.run_draft({"cover-draft": self.body()})  # the unchanged letter body
         self.assertEqual([c[0] for c in m.calls], ["cover-draft"])  # one call: nothing needed repair

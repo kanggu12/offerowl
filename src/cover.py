@@ -1031,6 +1031,9 @@ def trim_groups(groups: list[dict], lines: list[dict], max_lines: int) -> tuple[
 # A line about a degree, years of experience or a certificate is answered by the resume, not by a paragraph of the letter
 ROUTINE_LINE = re.compile(r"\bdegree\b|bachelor|master'?s|ph\.?\s?d|diploma|\b\d+\s*\+?\s*years?\b|\byears of\b|certif|"
                           r"학위|학사|석사|박사|\d+\s*년\s*이상|경력\s*\d+\s*년|자격증", re.I)
+# A licence a licensed field requires (a nurse's, an accountant's, a lawyer's): no paragraph of its own either, but the opening
+# names it once when the entries hold it, since it is the first thing such a reader checks
+LICENCE_LINE = re.compile(r"licen[cs]e|registered nurse|\bCPA\b|\bCFA\b|면허|회계사|세무사|변호사|약사|자격증|certif", re.I)
 
 
 def partial_cover(lex: Lex, l: dict) -> float:
@@ -1508,9 +1511,11 @@ SYSTEM = ("You write a cover letter from facts the person gave. Use only the fac
 EV_CAP = 2400  # characters of one project shown to the model; the blocks that fit the posting lines best are kept
 LANGNAME = {"ko": "Korean", "en": "English"}  # how the prompts name the letter's language
 KIND_PURPOSE = {  # what each paragraph kind is asked to do; the plan listing and the repair request print these lines
-    "opening": ("Opening. Say which role you apply for. Then give the thread of your career in one sentence that names three or four of "
-                "the clients, places and systems the evidence names, and the side of the work you were on (for example the supplier who runs a "
-                "customer's systems), so a reader sees at once why you fit. When the evidence or the plan states your direction, carry it."),
+    "opening": ("Opening. Say which role you apply for. Then give the thread that leads you to it in one sentence that names three or four of "
+                "the clients, places, products or methods the evidence names, and the side of the work you were on (for example the supplier "
+                "who runs a customer's systems, the ward nurse who trains new staff, the agency that runs a client's campaigns), so a reader "
+                "sees at once why you fit. When the evidence or the plan states your direction (a change of field, a first job after study), "
+                "carry it."),
     "motivation": ("Why this team. Say what draws you to one thing the posting says about the company or the team's work, and show where your "
                    "own work already meets it with one or two named facts from the evidence listed. Do not describe your own writing or "
                    "restate the posting. Claim nothing about the company that the posting does not say."),
@@ -1543,7 +1548,10 @@ def paragraph_plan(plan: dict, U: dict, lex: Lex | None = None) -> list[dict]:
     used = list(dict.fromkeys(e for g in plan["groups"] for x in g["lines"] for e in by_id[x]["ev"])) if lex else []  # every entry the planned lines rest on
     pool = list(dict.fromkeys(plan.get("fit", []) + summary + heads + statements + used))  # the opening may cite all of them
     broad = [i for i in summary if i.startswith(("summary#l", "summary#h"))]  # the layers and highlights show the whole path through the stack
-    paras = [{"id": "p1", "kind": "opening", "lines": [], "pool": pool}]  # the opening is always first
+    licence = [l for l in plan["lines"] if l.get("kind") == "requirement" and l.get("ev") and l.get("strength") in ("strong", "weak")
+               and LICENCE_LINE.search(l["text"])]  # a licence the role requires and the entries hold: named once, in the opening
+    pool = list(dict.fromkeys(pool + [e for l in licence for e in l["ev"]]))  # its evidence, which a sections row may be the only place of
+    paras = [{"id": "p1", "kind": "opening", "lines": [], "pool": pool, "licence": [l["id"] for l in licence]}]  # the opening is always first
     if plan.get("motivation"):  # only when the posting said something about the company
         paras.append({"id": f"p{len(paras) + 1}", "kind": "motivation", "lines": [], "pool": list(dict.fromkeys(plan.get("fit", []) + broad + statements))})  # the best-fitting projects, the broad rows and the person's own statements
     for g in plan["groups"]:  # one paragraph per planned group, in the posting's order
@@ -1638,6 +1646,8 @@ def plan_listing(paras: list[dict], plan: dict, limits: dict | None = None, unit
             row += f"\n   Theme: {p['theme']}"  # under the paragraph's header
         if p["kind"] in ("opening", "motivation") and plan.get("direction"):  # a direction the person wrote into the plan
             row += f"\n   The person's stated direction (their own words; you may restate it as a framing sentence): {plan['direction']}"  # a frame sentence may restate it
+        for x in p.get("licence") or []:  # a licence the role requires and the evidence holds
+            row += f"\n   Name the licence this line asks for once, as the evidence names it: {by_id[x]['text']}"  # in licensed fields it is the first thing checked
         for x in p["lines"]:  # the posting lines this paragraph answers, in the posting's order
             row += f"\n   {x}. {by_id[x]['text']}" + (f"  [not shown by the profile: {', '.join(by_id[x]['missing'])}]" if by_id[x]["missing"] else "")  # tools the profile lacks are flagged, so the model does not claim them
         if p["pool"]:  # the evidence ids this paragraph may cite
