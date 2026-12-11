@@ -2959,3 +2959,14 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
   .round-top > :nth-child(1) { grid-area: kind; } .round-top > :nth-child(2) { grid-area: how; }   /* the form's order: kind, how, day, time */
   .round-top > :nth-child(3) { grid-area: day; } .round-top > :nth-child(4) { grid-area: time; }
 }
+
+/* ---- 0.17.0: the setup guide's five steps, the people to try and the agent card's folded figures ---- */
+@media (min-width: 860px) {
+  .setup-step .name { white-space: nowrap; }                                            /* five steps across a 640 px dialog: each name on one line, its column as wide as it needs */
+}
+.exkeys { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); min-width: 0; }   /* which person, then the key; a narrow card puts the key under the list */
+.exkeys .combo { min-width: 0; max-width: 18em; }                                    /* the closed list shows the name alone (its option's short words) */
+.ag-more { margin: var(--gap-s) 0 0; }                                                 /* the agent card's developer figures, folded under the two a person reads */
+.ag-more > summary { width: max-content; padding: 4px 0; cursor: pointer; font-size: var(--fs-sm); color: var(--ink-2); }   /* the browser's own triangle says it opens */
+.ag-more > summary:hover { color: var(--ink); }
+.ag-more[open] > summary { margin-bottom: var(--gap-s); }                             /* the figures under their key, not against it */

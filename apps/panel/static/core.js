@@ -335,7 +335,7 @@ async function getDoc(key, path, fam) {                                         
 // ---------------------------------------------------------------- words shared by several places
 
 const KIND = { role: "Employment", project: "Project", education: "Education", skill: "Skills", paper: "Paper", patent: "Patent",  // fact kinds; t() translates them
-  award: "Award", certificate: "Certificate", other: "Other", card: "Overview", highlight: "Key project", layer: "Stack",
+  award: "Award", certificate: "Certificate", other: "Other", card: "Overview", highlight: "Key project", layer: "Tools",
   competency: "Strength", about: "About me", motivation: "Motivation", typed: "Typed by you", profile: "Profile" };
 const STAGE = { preparing: "Preparing", submitted: "Submitted", interview: "Interview", result: "Result" };  // the tracker's columns
 function newestFirst(list) {                                                        // applications the newest first: by the day each was added, then by when on that day (one day's stood oldest first)
@@ -493,7 +493,10 @@ function errorText(e) {                                                         
     bad_ids: t("Those questions are not in the question map any more. Open the interview kit again."),   // scripts asked for by the map's ids
     deck_max_mb: t("A portfolio's size limit is a number of megabytes above 0, up to 1000."),
     llm_url: t("The local server's address starts with http:// or https://."),
-    too_long: t("That is too long to send at once. Shorten it and try again.") };
+    too_long: t("That is too long to send at once. Shorten it and try again."),
+    // 0.17.0: the editions a run makes, and the fictional person "Try an example" reads
+    langs: t("The documents are made in Korean, English or both."),               // a stale page's choice of editions
+    person: t("That example person is not in the list any more. Open the page again.") };   // an id the server's people.json no longer has
   if (words[what]) return words[what];                                              // a known refusal
   if (e.status >= 400 && e.status < 500 && what !== "bad_request") return t("That could not be done. Open the page again and try once more.");   // a refusal with no words of its own: never "a problem on this PC"
   return errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;    // the general words

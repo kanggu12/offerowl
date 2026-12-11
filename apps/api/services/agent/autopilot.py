@@ -302,7 +302,7 @@ class Run:
         again makes one edition's PDFs once more (after the person filled in a missing name, say); a job already added and
         read (analyze False) goes straight to the writing."""
         ids = ["typeset", "export"] if again else (["collect", "read", "keep", "contact"] if fresh else []) + (["analyze"] if with_job and analyze else []) + \
-            ["write", "english", "figures"] + (["answers"] if answers else []) + ["typeset"] + (["interview"] if with_job else []) + ["export"]
+            ["write", "english"] + (["figures"] if self.t.deck_wanted() else []) + (["answers"] if answers else []) + ["typeset"] + (["interview"] if with_job else []) + ["export"]   # the deck's figures only for a deck
         self.steps = [{"id": s, "state": "waiting", "detail": ""} for s in ids]  # all waiting
         self.show(started=time.time())  # the page's clock counts from here
 
@@ -463,6 +463,8 @@ class Run:
                         ("figures", lambda: t._figures(jid, "ko"))):  # 5 to 7: the words, the English, the figures
             if self.stopped():  # the person asked to stop
                 break
+            if not any(s["id"] == sid for s in self.steps):  # a step this run does not take (no deck: no figures for it)
+                continue
             self.step(sid, "running")
             try:
                 res = fn() or {}  # the panel's own step: {state, ...}

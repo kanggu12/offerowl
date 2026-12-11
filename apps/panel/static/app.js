@@ -209,9 +209,12 @@ function agentPanel(sheet = false) {                                            
   const stats = a.state === "ready" || c.calls ? h("div", { class: "usage" },   // the day's requests, while it answers or once it has answered today (switched off since, they are still today's)
     h("div", { class: "usage-top" },
       h("span", { class: "stat" }, h("b", { text: String(c.calls || 0) }), h("span", { class: "k", text: t("Requests today") })),
-      h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Median response") })),
-      h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Time to first token") })),
-      h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "–" : String(c.tps_avg) }), h("span", { class: "k", text: t("Tokens per second") }))),
+      h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Median response") }))),
+    h("details", { class: "ag-more", open: UI.agentMore || null, ontoggle: (e) => { UI.agentMore = e.target.open; } },   // a developer's figures, folded: a person needs the two above; open stays open across redraws
+      h("summary", { text: t("Details") }),
+      h("div", { class: "usage-top" },
+        h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Time to first token") })),
+        h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "–" : String(c.tps_avg) }), h("span", { class: "k", text: t("Tokens per second") }))),
     (c.bars || []).length ? h("figure", { class: "ag-chart" },                       // the day's requests: waiting for the first token, then writing
       h("figcaption", { class: "ag-cap" }, h("span", { text: t("Each request today") }), h("span", { class: "ag-max", text: t("Longest {t}", { t: sec(longest) }) })),
       h("div", { class: "ag-bars", role: "img", "aria-label": t("{n} requests today, the longest {t}", { n: c.bars.length, t: sec(longest) }) },
@@ -221,7 +224,7 @@ function agentPanel(sheet = false) {                                            
       h("div", { class: "ag-key", "aria-hidden": "true" }, h("span", {}, h("i", { class: "wait" }), t("Until the first token")), h("span", {}, h("i", { class: "write" }), t("Writing")))) : null,
     h("p", { class: "usage-sub" },
       h("span", {}, t("In {i}, out {o} tokens", { i: kilo(c.tok_in), o: kilo(c.tok_out) })),
-      c.cost != null ? h("b", { text: `$${Number(c.cost).toFixed(2)}` }) : h("span", { text: t("Only Offerowl's own requests") })),
+      c.cost != null ? h("b", { text: `$${Number(c.cost).toFixed(2)}` }) : h("span", { text: t("Only Offerowl's own requests") }))),
     c.errors ? h("p", { class: "ag-err", text: t("{n} errors, last {code}", { n: c.errors, code: (c.last_error && (ERR_WORDS[c.last_error.code] ? t(ERR_WORDS[c.last_error.code]) : c.last_error.code)) || "" }) }) : null) : null;
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
     sheet ? h("div", { class: "menu-head" }, h("h2", { text: t("AI agent") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.agentPop = false; render(); } }, icon("close"))) : null,   // as the settings sheet: its name, and a key that closes it
@@ -254,7 +257,8 @@ function paneKey(name) {                                                        
     S.facts.counts, S.due, task("autopilot").state, (task("autopilot").steps || []).map((s) => s.state).join()]);
   // the setup guide shows none of the workspace's history or the tasks' clocks, which change at every poll while a run goes:
   // a redraw then would close an open list and drop an address being typed
-  if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, S.engine_needs, S.renderer, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked()]);
+  if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, S.engine_needs, S.renderer, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked(),
+    !!UI.docs[examplesKey()], (S.facts && S.facts.counts && S.facts.counts.kept) || 0]);   // the people to try arrived; facts kept take the example away
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel),
     UI.doc, UI.mode, sentAway(), S.agent && S.agent.state]);                       // the cover tab showed the resume's evidence until another change came
@@ -270,7 +274,8 @@ function paneKey(name) {                                                        
     framed ? kitFrameDocs() : UI.docsVer, S.materials, S.photo, S.engine, S.engine_needs, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches,
     framed ? 0 : Math.round(($("canvas").clientWidth || 0) / 40), taskMarks(), S.runs, S.agent, S.agent_calls,
     UI.sending, UI.changesOpen, UI.depthOpen,                                       // a run's clock moves in place (make.js data-since), not by a redraw; the picture of changed pages opened or closed; the depth sheet's key says it is open
-    UI.kitBusy]);                                                                   // a long kit action began or ended: its key says so at once (views.js kitWork)
+    UI.kitBusy,                                                                     // a long kit action began or ended: its key says so at once (views.js kitWork)
+    S.settings && S.settings.langs, S.settings && S.settings.deck]);                // the editions a run makes: Make's words and the people offered follow them
 }
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed
   const key = paneKey(name);                                                        // what it would show

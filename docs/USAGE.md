@@ -32,7 +32,7 @@ has changed since the last pass.
 ## The usual order of work
 
 ```bash
-./offerowl init ~/my-application          # copy the example profile and settings; edit them from here
+./offerowl init ~/my-application          # an empty profile and the settings of one build; fill them in from here
 ./offerowl ingest ~/my-material/          # (optional) fact candidates from old resumes, reports and slides; uses the AI backend
 python3 apps/panel/review.py              # (optional) the review screen, at the address it prints: accept, drop and edit candidates
 ./offerowl draft write ~/my-application/profile.json   # (optional) first sentences, written to profile.draft.json
@@ -57,10 +57,10 @@ python3 src/figure_draft.py propose ~/my-application/profile.json   # (optional)
 
 | Command | What it does | Needs |
 |---|---|---|
-| `init <folder> [--force] [--dry-run]` | Copies the example profile and a settings file into `<folder>`. Existing files are kept unless you add `--force`; `--dry-run` only lists what would be written | nothing |
+| `init <folder> [--lang ko\|en] [--blank \| --example <id>] [--force] [--dry-run]` | Writes a profile and a settings file (`job.json`, the theme mono) into `<folder>`: an empty profile by default, or with `--example <id>` a fictional person's from `examples/people.json` (`newgrad-marketing-ko`, `nurse-ko`, `engineer`, `designer-en`, `career-change-en`), in the language `--lang` names when the person has a profile in it. `--lang` defaults to the language of the messages. Existing files are kept unless you add `--force`; `--dry-run` only lists what would be written | nothing |
 | `ingest <folder or file>...` | Reads PDF, DOCX, PPTX and images (OCR) and proposes fact candidates, each with a quote that must really be in the source | AI backend |
 | `draft write\|check\|jd\|translate\|figures <profile.json>` | Asks the AI backend for sentences, job-posting fit, an English profile or figure data, each kept in a new file beside the profile; `check` holds a drafted profile against its evidence again, with no model. Every suggestion goes through the fact check, and `write` ends with the depth review of what it wrote, saying its calls before it runs (`--depth-calls N` or `OFFEROWL_DEPTH_CALLS` limits them, 8 by default; `--no-depth` skips it) | AI backend |
-| `depth review\|show\|answer\|apply\|leave <job>` | What each project item and deck page of an edition leaves out, as the panel's **Review each project's depth** finds it, and each finding answered (kept as a fact of its project), used or left, through the same API ([The depth review](WRITING.md#the-depth-review)). `--lang`, `--data DIR`; `answer --project ID` for a deck page that names no project | the app's data folder; the AI backend for the agent's part |
+| `depth review\|show\|answer\|apply\|leave <job>` | What each project item and deck page of an edition leaves out, as the panel's **Review each item's depth** finds it, and each finding answered (kept as a fact of its project), used or left, through the same API ([The depth review](WRITING.md#the-depth-review)). `--lang`, `--data DIR`; `answer --project ID` for a deck page that names no project | the app's data folder; the AI backend for the agent's part |
 | `build <profile.json> [job.json]` | Builds the resume and the deck into `output/`, and the resume in plain words for job sites that read a file (`<out>_plain.docx`, `<out>_plain.txt`), then runs the document check and the checks across documents: the resume against its deck, and a blind edition (`OFFEROWL_BLIND=1`) against its ordinary twin, which it typesets too ([Checks across documents](DOCUMENTS.md#checks-across-documents)) | Docker, or Chrome or Edge ([What you need](#what-you-need)) |
 | `baseline show\|accept <job> [--lang ko\|en]` | What the last build of an edition (`-general` for the general one) changed since the copy that last went out, page by page, or that build kept as the new baseline: the panel's band and its key, through the same API (`POST /api/v1/jobs/baseline`). Exit 1 when a page changed ([The pages that went out](DOCUMENTS.md#the-pages-that-went-out)) | a panel's data folder (`--data DIR`) |
 | `baseline compare <old.pdf> <new.pdf> [--picture out.png] [--json out.json]` | Two PDFs of one document compared page by page, as the panel compares an edition with its baseline: the pages that changed, and a picture of the changed bands, before \| now. Exit 1 when a page changed | Pillow, and poppler or pypdfium2 |
@@ -192,7 +192,7 @@ The table says what to cover. `src/blind.json` ships empty, so it covers nothing
 
 ```json
 {
-  "mask": ["Alphapay", "Beta ?Commerce", "gildong@example\\.com", "\\d+ GPUs"],
+  "mask": ["Alphapay", "Beta ?Commerce", "gildong@example\\.com", "Ganada (University|Hospital)"],
   "mask_whole": ["gildong@example\\.com"],
   "leak": ["Gamma Labs"],
   "mask_keep": ["Beta ?Commerce"],

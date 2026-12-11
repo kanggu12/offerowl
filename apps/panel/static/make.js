@@ -185,9 +185,9 @@ function viewMake(host) {                                                       
   const fixing = !!(done && done.querySelector && done.querySelector(".fixform"));    // its form to finish the PDFs is the main key then
   fill(host, heroCard(), chainCard(), r.state === "running" ? runBand(r) : null, activeStrip(), h("div", { class: "flow" },   // a run going: in sight under the chain
     // each column: its head, then its cards stacked at their own height (the heads share a row, so the first cards start on one line)
-    h("div", { class: "flow-col" }, colHead(1, t("Add your sources"), t("Nothing to type: the files are the input")), h("div", { class: "flow-cards" }, inCard(r.state === "running", !fixing), materialsCard())),
+    h("div", { class: "flow-col" }, colHead(1, t("Your files"), t("Your files are the input; add what no file says")), h("div", { class: "flow-cards" }, inCard(r.state === "running", !fixing), materialsCard())),
     // the run's card stands only while there is a run to show (an empty "waiting" card was one more block of words)
-    h("div", { class: "flow-col" }, colHead(2, t("Grounded writing"), t("Facts from your files, and sentences from those facts only")), h("div", { class: "flow-cards" }, agentPanel(),
+    h("div", { class: "flow-col" }, colHead(2, t("Writing from your files"), t("Facts from your files, and sentences from those facts only")), h("div", { class: "flow-cards" }, agentPanel(),
       r.state === "running" || r.state === "error" || (r.steps || []).length ? runPanel(r) : null)),
     h("div", { class: "flow-col" }, colHead(3, t("Finished documents"), t("Each sentence cites its source; the PDFs go to your Desktop")),
       h("div", { class: "flow-cards" }, done, runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null))));
@@ -444,7 +444,7 @@ function inCard(running, lead = true) {                                         
   const sending = UI.sending;                                                       // files on their way to the server
   const zone = h("div", { class: "drop ai", role: "group", "aria-label": t("Add files or folders") },   // the files the agent reads: the rainbow rim
     icon("upload", 30), h("strong", { text: sending ? t("Sending {done} of {total} files…", sending) : t("Drop files or folders here") }),
-    h("span", { class: "hint", text: t("Old resumes, portfolios, notes about your work, pictures of pages, a posting's link") }),
+    h("span", { class: "hint", text: t("Old resumes, transcripts, certificates or licences, portfolios, notes, a posting's link") }),
     h("div", { class: "drop-keys" },
       h("button", { class: "btn" + (lead ? " primary" : ""), disabled: !!sending || null, onclick: () => $("filepick").click() }, icon("file"), t("Choose files")),
       h("button", { class: "btn", disabled: !!sending || null, onclick: () => $("folderpick").click() }, icon("folder"), t("Choose a folder"))));
@@ -503,8 +503,29 @@ async function takeExampleOut() {                                               
   const ex = (S.materials || []).filter((m) => !m.removed && m.example);            // one, unless it was added twice
   for (const m of ex) await removeAct("/api/v1/materials/remove", { id: m.id }, t("Removed the example."));   // each one undo step; the note's Undo brings the last back
 }
-async function seeExample() {                                                       // the fictional person, read and kept, then their resume
-  const ex = await act("/api/v1/example", { lang: LANG });                          // read as a profile file: no agent
+// The fictional people "Try an example" offers (GET /api/v1/examples), the closest to the editions the person makes
+// first: a list to pick one from beside the key, the closest one picked until the person picks another
+const examplesKey = () => `examples|${LANG}|${JSON.stringify((S.settings || {}).langs || null)}`;   // other editions or another language: asked again, in their order
+function examplesNow() {                                                            // {people, closest} once fetched, else null (and asked for)
+  const key = examplesKey();
+  if (!UI.docs[key]) getDoc(key, `/api/v1/examples?lang=${LANG}`);                  // fetched once per order
+  return UI.docs[key] && Array.isArray(UI.docs[key].people) ? UI.docs[key] : null;  // a refusal is no list
+}
+function examplePicked() {                                                          // the person picked in the list, else the closest one, else none (the server's own)
+  const ex = examplesNow(), ids = ((ex && ex.people) || []).map((p) => p.id);
+  return ids.includes(UI.examplePick) ? UI.examplePick : (ex && ex.closest) || null;
+}
+function exampleKeys(actName, disabled, run) {                                      // the list of people, then the key that reads the one picked
+  const people = (examplesNow() || {}).people || [], now = examplePicked();
+  const who = (p) => (LANG === "en" && p.name_en) || p.name || p.name_en;           // the name as the page's language writes it
+  const pick = people.length > 1 ? h("select", { class: "input", "data-key": "example-who-" + actName, "aria-label": t("Example person"), disabled: disabled || null,
+    onchange: (e) => { UI.examplePick = e.target.value; } },                         // kept for the key, and for the next redraw
+    people.map((p) => h("option", { value: p.id, selected: p.id === now || null, "data-short": who(p), text: p.about ? `${who(p)}, ${p.about}` : who(p) }))) : null;   // the closed key shows the name; the list says who they are
+  return h("span", { class: "exkeys" }, pick,
+    h("button", { class: "btn", type: "button", "data-act": actName, disabled: disabled || null, onclick: run || seeExample }, icon("person"), t("Try an example")));
+}
+async function seeExample() {                                                       // the fictional person picked, read and kept, then their resume
+  const ex = await act("/api/v1/example", { lang: LANG, person: examplePicked() || undefined });   // read as a profile file: no agent; none picked yet: the server's own
   if (!ex) return;
   for (let i = 0; i < 120; i++) {                                                   // a profile reads in a moment
     try { S = ownJob(await api("/api/v1/state")); } catch (_) { return; }           // the state now
@@ -669,9 +690,19 @@ function emptyOut() {                                                           
     h("div", { class: "nextkeys" }, h("button", { class: "btn", type: "button", onclick: () => go("documents") }, icon("file"), t("Open the resume"))));
   return h("section", { class: "card", "aria-label": t("Your documents") },
     h("h2", {}, t("Nothing made yet")),
-    h("p", { class: "usage-none", text: t("A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.") }),
+    h("p", { class: "usage-none", text: madeWords() }),                             // the editions the person chose, and the deck only when it is made
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the key sits on the card's foot
-    ownFacts() ? null : h("div", { class: "nextkeys" }, h("button", { class: "btn", "data-act": "example", disabled: task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))));   // what comes out, before any file of one's own; not while a run reads the person's own
+    ownFacts() ? null : h("div", { class: "nextkeys" }, exampleKeys("example", task("autopilot").state === "running")));   // what comes out, before any file of one's own; not while a run reads the person's own
+}
+function madeWords() {                                                              // what a run makes, in one sentence: the setting's languages (none set: both), the deck unless it is off
+  const s = S.settings || {}, l = Array.isArray(s.langs) && s.langs.length ? s.langs : ["ko", "en"], deck = s.deck !== false;
+  const lang = l.length > 1 ? "both" : l[0];
+  return t({ "both|1": "A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.",
+    "ko|1": "A resume and a portfolio in Korean; with a posting, a cover letter and interview scripts too.",
+    "en|1": "A resume and a portfolio in English; with a posting, a cover letter and interview scripts too.",
+    "both|0": "A resume in Korean and English; with a posting, a cover letter and interview scripts too.",
+    "ko|0": "A resume in Korean; with a posting, a cover letter and interview scripts too.",
+    "en|0": "A resume in English; with a posting, a cover letter and interview scripts too." }[`${lang}|${deck ? 1 : 0}`]);
 }
 function olderRuns(runs) {                                                          // the runs before, one line each
   return h("section", { class: "card", "aria-label": t("Earlier runs") },

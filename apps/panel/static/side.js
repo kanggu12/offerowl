@@ -189,6 +189,7 @@ function inspStyle() {                                                          
     h("div", { class: "ins-sec" }, h("h3", { text: t("Corners") }),                // the boxes of the figures, the logo tiles and the deck: rounded, or square
       h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-corners", checked: (S.settings || {}).corners === "square", onchange: (e) => act("/api/v1/settings", { corners: e.target.checked ? "square" : null }).then(typesetFollows) }), h("span", { class: "track" }), t("Square corners on the figures, logos and portfolio")),   // off: the setting goes, and the corners are rounded as before
       null),   // the live pages follow at once; the typeset ones are said when one changes (typesetFollows)
+    madeSec(),                                                                      // the editions and the deck every run makes, as the setup asked them
     h("div", { class: "ins-sec" }, h("h3", { text: t("Tailoring makes") }),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-cover", checked: UI.cover, onchange: (e) => setDoc("cover", e.target.checked, "offerowl-cover") }), h("span", { class: "track" }), t("The cover letter")),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-typeset", checked: UI.typeset, disabled: !!S.engine || null, onchange: (e) => setDoc("typeset", e.target.checked, "offerowl-typeset") }), h("span", { class: "track" }), t("The PDFs too")),
@@ -198,6 +199,13 @@ function inspStyle() {                                                          
       S.settings && S.settings.desk_portfolio && S.desk && (S.desk.kept || []).length ? h("p", { class: "hint", text: t("On your Desktop: {names}", { names: S.desk.kept.join(", ") }) }) : null,   // its names there, never a path
       S.engine ? h("p", { class: "hint", text: errorInfo(S.engine).msg }) : null),
     docLang() === "en" && S.profile_lang === "ko" && !S.english ? band("needs_translation") : null];
+}
+function madeSec() {                                                                // the languages a run makes and whether a portfolio deck comes with the resume (the setup's documents step)
+  const s = S.settings || {}, l = Array.isArray(s.langs) && s.langs.length ? s.langs : ["ko", "en"], now = l.length > 1 ? "both" : l[0];   // none chosen: both, as every run made them
+  return h("div", { class: "ins-sec" }, h("h3", { text: t("Every run makes") }),
+    h("div", { class: "seg", role: "group", "aria-label": t("Languages to make") }, [["ko", "Korean"], ["en", "English"], ["both", "Both"]].map(([k, w]) =>
+      h("button", { "data-key": "s-langs-" + k, "aria-pressed": now === k ? "true" : "false", onclick: () => act("/api/v1/settings", { langs: k === "both" ? ["ko", "en"] : [k] }), text: t(w) }))),
+    h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-deck", checked: s.deck !== false, onchange: (e) => act("/api/v1/settings", { deck: e.target.checked }) }), h("span", { class: "track" }), t("The portfolio deck")));   // off: the resume alone
 }
 function inspTheme() {                                                              // the resume's colour pack
   const packs = [["navy", "Navy", "#1B2E4B"], ["teal", "Teal", "#1D5C63"], ["mono", "Grey", "#E4E4E4"], ["wine", "Wine", "#5E2233"], ["forest", "Forest", "#1F4D3A"], ["slate", "Slate", "#2F3B47"], ["crimson", "Black, crimson", "#18181B", "#BE123C"]];  // src/themes.json's packs and their name band colour; crimson's accent is another hue than its black band, so its name and its chip say both
