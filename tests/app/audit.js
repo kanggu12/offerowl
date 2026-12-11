@@ -69,6 +69,7 @@
       const cs = getComputedStyle(a);                                               // the styles in effect, inline or not
       if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false;  // hidden by this box or one above it
       if (cs.clipPath === "inset(50%)" && a.getBoundingClientRect().width <= 1) return false;  // the screen-reader-only pattern (.sr): read aloud, never drawn
+      if (a.tagName === "DETAILS" && !a.open && !(el.closest("summary") && el.closest("summary").parentElement === a)) return false;  // a closed fold draws its summary alone: what it holds keeps a box but is never drawn
     }
     return true;                                                                    // nothing on the way up hides it
   };

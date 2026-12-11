@@ -300,6 +300,7 @@ def main() -> int:  # 0 only when nothing was found
             t0 = time.time()  # the clock starts at the page's load
             page.goto(base + "?lang=ko")  # the panel again, so the clock counts a fresh load
             w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')")  # the make view
+            page.evaluate("UI.examplePick = 'engineer'")  # the engineer: the states below name his sentences
             page.click("[data-act=example]")  # Try an example
             w.wait("document.getElementById('canvas').dataset.ready === 'resume'", 60)  # the example's resume, in view
             first_run = time.time() - t0  # seconds from the page to the resume

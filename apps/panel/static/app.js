@@ -119,13 +119,13 @@ function editionsBlock() {                                                      
   const flag = (key, label) => h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": `m-ed-${lang}-${key}`, checked: !!look[key], onchange: (e) => save(key, e.target.checked) }),
     h("span", { class: "track" }), t(label));                                        // printed or left out
   const pick = (key, label, list) => [h("h3", { text: t(label) }), h("div", { class: "seg" }, list.map(([v, w]) =>
-    h("button", { type: "button", "data-key": `m-ed-${lang}-${key}-${v}`, "aria-pressed": look[key] === v ? "true" : "false", onclick: () => save(key, v), text: t(w) })))];   // one of a few
+    h("button", { type: "button", "data-key": `m-ed-${lang}-${key}-${v}`, "aria-pressed": look[key] === v ? "true" : "false", onclick: () => save(key, v), text: typeof w === "number" ? String(w) : t(w) })))];   // one of a few; a count is its own figure
   return [h("h3", {}, icon("file"), t("Editions")),
     h("div", { class: "seg" }, [["ko", "Korean edition"], ["en", "English edition"]].map(([k, w]) =>
       h("button", { type: "button", "data-key": "m-ed-" + k, "aria-pressed": lang === k ? "true" : "false", onclick: () => { UI.edLang = k; render(); }, text: t(w) }))),   // which edition the keys below change
     h("div", { class: "ed-flags" }, flag("photo", "Photo"), flag("about", "About me and motivation"), flag("service", "Military service")),
     pick("highlight", "Marked words", [["none", "Plain"], ["bold", "Bold"], ["yellow", "Yellow"]]),
-    pick("max_pages", "Pages at most", [[1, "1 page"], [2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"]]),
+    pick("max_pages", "Pages at most", [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]]),   // the figures alone: five keys with "pages" each ran out of their boxes in English
     pick("date_style", "Date style", [["2022.03", "2022.03"], ["Mar 2022", "Mar 2022"]]),
     pick("paper", "Paper size", [["a4", "A4"], ["letter", "Letter"]])];
 }
