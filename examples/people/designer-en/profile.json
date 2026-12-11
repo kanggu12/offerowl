@@ -3,7 +3,6 @@
  "_comment": "A fictional product designer applying in the US: no photo, no birth date, a resume of one or two pages. sources/ holds the files such a person brings. No real person, company or school; the figures are made up for the example.",
  "person": {
   "name": "Jordan Avery",
-  "name_en": "Jordan Avery",
   "email": "jordan.avery@example.com",
   "phone": "(206) 555-0142",
   "location": "Seattle, WA",
@@ -14,7 +13,7 @@
   "tagline": "PRODUCT DESIGNER"
  },
  "summary": {
-  "headline": "Product designer for booking and health apps, from research to a shared design system",
+  "headline": "Product designer for booking and health apps",
   "intro": "Designs checkout and scheduling flows for web and iOS, tests them with customers before they ship, and keeps two apps on one set of design tokens."
  },
  "roles": [
@@ -33,7 +32,7 @@
      "title": "Booking checkout redesign",
      "period": "2022.09 ~ 2023.03",
      "signature": true,
-     "summary": "Three payment flows had grown into one long form that legal copy kept lengthening. Split it into four short steps that keep each required notice on its own step and tested the prototype with 8 customers; ==checkout completion rose from 61% to 68% in a six-week A/B test==.",
+     "summary": "Three payment flows had grown into one long form, lengthened by legal copy. Split it into four short steps, each with its required notice, and tested the prototype with 8 customers. In a six-week A/B test, ==checkout completion rose from 61% to 68%==.",
      "points": [
       "Set aside a single-page form with collapsible sections: in the sessions, customers missed the collapsed price details",
       "Worked with two engineers and the payments lawyer on which copy could move to later steps",
@@ -44,7 +43,7 @@
      "id": "delta-2",
      "title": "Shared design tokens for web and iOS",
      "period": "2023.06 ~ 2024.01",
-     "summary": "The web and iOS teams had drifted into two component sets with different spacing and color names. Started from the 12 components used on most screens instead of a full library and defined their tokens with both teams; ==both apps shipped on the same tokens within two quarters==.",
+     "summary": "The web and iOS teams had drifted into two component sets with different spacing and color names. Started from the 12 components used on most screens instead of a full library and defined their tokens with both teams. Within two quarters, ==both apps shipped on one token set==.",
      "points": [
       "Ran a component inventory across 140 screens to pick the 12",
       "Wrote the token names with the iOS lead so they read the same in Figma and in code"
@@ -64,11 +63,11 @@
    "projects": [
     {
      "id": "epsilon-1",
-     "title": "Appointment booking accessibility fixes",
+     "title": "Accessible appointment scheduling",
      "period": "2020.10 ~ 2021.04",
-     "summary": "Patients over 65 called the clinic to book because the app's date picker failed with screen readers and large text. Audited the booking flow against WCAG 2.1 AA with a researcher and replaced the picker with a list of open times; ==phone bookings from that group fell by a quarter in the next quarter==.",
+     "summary": "Patients over 65 phoned to book because the app's date picker failed with screen readers and large text. Audited the flow against WCAG 2.1 AA and replaced the picker with a list of open times. In the next quarter, ==phone bookings from that group fell by 25%==.",
      "points": [
-      "Found 23 issues in the audit; fixed the 9 that blocked booking first",
+      "Ran the audit with a researcher and found 23 issues; fixed the 9 that blocked booking first",
       "Tested the new list with 6 patients who use VoiceOver or 200% text"
      ]
     }
@@ -112,7 +111,7 @@
  ],
  "competencies": [
   {"name": "Flow design", "text": "Breaks long flows into short steps and tests them with customers before they ship", "evidence": ["delta-1", "epsilon-1"]},
-  {"name": "Design systems", "text": "Starts a shared system from the components screens use most", "evidence": ["delta-2"]},
+  {"name": "Design systems", "text": "Starts a system from the components most screens use", "evidence": ["delta-2"]},
   {"name": "Accessibility", "text": "Audits flows against WCAG 2.1 AA and fixes what blocks a task first", "evidence": ["epsilon-1"]}
  ],
  "preferences": {

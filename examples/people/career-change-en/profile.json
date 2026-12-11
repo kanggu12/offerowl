@@ -3,7 +3,6 @@
  "_comment": "A fictional secondary-school maths teacher becoming a data analyst in the UK, with a bootcamp and a portfolio of small projects. sources/ holds the files such a person brings. No real person, company or school; the figures are made up for the example.",
  "person": {
   "name": "Sam Ellison",
-  "name_en": "Sam Ellison",
   "email": "sam.ellison@example.org",
   "phone": "07700 900123",
   "location": "Manchester, UK",
@@ -32,7 +31,7 @@
      "id": "kappa-1",
      "title": "Year 10 assessment tracker",
      "period": "2022.09 ~ 2025.07",
-     "summary": "Assessment results for 180 students sat in six teachers' own spreadsheets, so nobody could see which topics a whole year group had missed. Built one shared Google Sheets tracker with a fixed template rather than a database the school could not maintain, and ==the department planned its reteach lessons from it for two years==.",
+     "summary": "Marks for 180 students sat in six teachers' own spreadsheets, so no one saw which topics a whole year group had missed. Built one shared Google Sheets tracker on a fixed template, as the school could not run a database. For two years, ==the department planned its reteach lessons from it==.",
      "points": [
       "Wrote the import formulas and the topic summary; the head of department agreed the template with the team",
       "Teachers entered marks once a half term; the summary flagged topics below 50% across the year group"
@@ -51,7 +50,7 @@
    "end": "2026.01",
    "signature": true,
    "link": "https://github.com/example-sam-ellison/attendance-dashboard",
-   "summary": "Public attendance data changed its absence definitions in 2020, so a plain trend line compared different things. Compared only the years that share a definition and marked the break on the chart, and ==the dashboard shows persistent absence by region for 2015-2019 and 2021-2024 without mixing the two==.",
+   "summary": "Public attendance data changed its absence definitions in 2020, so a plain trend line compared different things. Compared only the years that share a definition and marked the 2020 break on the chart, so ==no line mixes the old and new counts==.",
    "points": [
     "Cleaned and joined the yearly files in SQL, then built the views in Tableau",
     "Wrote a two-page note on what the break in definitions means for the figures"
@@ -65,7 +64,7 @@
    "start": "2025.10",
    "end": "2025.10",
    "link": "https://github.com/example-sam-ellison/bike-share-weather",
-   "summary": "Joined a year of public bike share trips to hourly weather in Python and fitted a simple regression; ==rain explained more of the drop in weekday trips than temperature did==."
+   "summary": "Joined a year of public bike share trips to hourly weather in Python and fitted a simple regression. In weekday trips, ==rain explained more of the drop than temperature==."
   },
   {
    "id": "survey",
@@ -75,7 +74,7 @@
    "start": "2025.08",
    "end": "2025.09",
    "link": "https://github.com/example-sam-ellison/survey-clean",
-   "summary": "A charity's volunteers retyped 400 paper survey answers each term. Wrote a pandas script that reads the online form's export and writes the summary table they used to type, and ==their termly report now takes an afternoon instead of a week==."
+   "summary": "A charity's volunteers retyped 400 paper survey answers each term. Wrote a pandas script that reads the online form's export and writes the summary table they used to type. Their termly report now takes ==an afternoon instead of a week==."
   }
  ],
  "education": [
