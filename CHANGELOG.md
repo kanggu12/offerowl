@@ -16,7 +16,8 @@ an English-speaking employer.
 
 - A record with no full-time job makes a resume. School, club, bootcamp and personal projects are kept as projects, never
   as employers, and internships as internships; licences, languages, activities and training are read into their own
-  lists. With no full-time role the resume opens with education and leaves out the career summary and the total.
+  lists. With no full-time role the resume opens with education and leaves out the career summary and the total. The
+  depth review and the interview kit read these projects as they read the projects of a job.
 - Each edition has its own defaults by the market it writes for, and Settings has an Editions block to change them: the
   photo, the about-me and motivation, military service, how a marked phrase prints (plain, bold or yellow), the page limit,
   the date style and the paper size. The API takes them as the setting `editions`.
