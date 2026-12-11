@@ -38,7 +38,8 @@ JOSA = re.compile(r"(으로부터|에서부터|으로서|으로써|에게서|이
 # Common English words that join a sentence; they need no evidence
 COMMON_EN = set("a an the and or of to in on for with by at from as is are was were be been this that it its into over via per vs "
                 "api apis app apps ci cd ui ux id ids os db sql http https url json yaml "
-                "cpu cpus vm vms ram ssd hdd io tcp udp ip ips dns ssh cli gui fqdn nic nics lan wan vpn uri urls csv pdf".split())  # general computing words: they name no product
+                "cpu cpus vm vms ram ssd hdd io tcp udp ip ips dns ssh cli gui fqdn nic nics lan wan vpn uri urls csv pdf "  # general computing words: they name no product
+                "kpi kpis roi crm seo sem ctr b2b b2c okr okrs".split())  # general business words, the same
 
 # Messages of unsupported(), in Korean and English. The callers log them and show them in the review screens.
 MSG = {  # the messages of unsupported() and highlight_ok()
@@ -167,8 +168,10 @@ def highlight_ok(text: str, lang: str = "ko", count: tuple = (0, 1), size: tuple
 # set of patterns serves both languages and a sentence in one language can be held against evidence in the other.
 
 CLAIMS = {  # claim class to pattern; the classes are compared by name across languages
-    "lead": (r"\b(?:led|leading|headed|spearheaded|directed|drove|championed)\b|\bI lead\b|\b(?:team|tech|technical|project) lead\b"
-             r"|주도|이끌|이끈|이끔|총괄|지휘|진두|리드(?:했|하였|한|하며|해|로|를 맡)|팀장|파트장|그룹장|(?<![A-Za-z])(?:PL|TPO|PM)(?![A-Za-z])"),
+    "lead": (r"\b(?:led|leading|headed|spearheaded|directed|championed)\b|\bI lead\b|\b(?:team|tech|technical|project) lead\b"
+             r"|\bdrove\s+(?:the\s+|a\s+|an\s+|our\s+|my\s+|its\s+)?(?:\w+\s+){0,2}?(?:team|teams|project|projects|effort|initiative|program|programme|migration|launch|rollout|campaign)\b"  # drove a team or a project, never drove a rise
+             r"|\bas\s+(?:the\s+|a\s+|an\s+)?(?:PL|TPO|PM)\b|(?<![A-Za-z])(?:PL|TPO|PM)\s?(?:으로|로서|로|을\s?맡|를\s?맡|\s역할)"  # the person as the PM, never a PM they worked with
+             r"|주도|이끌|이끈|이끔|총괄|지휘|진두|리드(?:했|하였|한|하며|해|로|를 맡)|팀장|파트장|그룹장"),
     "design": (r"\b(?:re)?(?:designed|architected|devised)\b|\bre-?architected\b"
                r"|설계(?:했|하였|한 |해 |해서|하고|하여|하며|함|를 맡|를 주도|를 총괄|를 담당|안을 만)|아키텍처를 (?:잡|세웠|짰)|설계(?=\s*(?:$|[.,;·]))"),
     "build": (r"\b(?:re)?(?:built|implemented|developed|created|constructed|founded|co-founded)\b|\bstood up\b|\bset up\b|\bestablished\b"
@@ -287,12 +290,14 @@ def claim_text(issue: dict, lang: str | None = None) -> str:
 # stood, not what the person did. The drafting step reports them, and the depth review asks for the work in their place. Only
 # the person's own circumstance counts: the scale of what was built or served ("임직원 3,000명 조직", "a 10,000-person
 # organisation", "500만 명이 쓰는 앱") is the work's size, never flagged; a team's headcount is a team of a few dozen at most.
+ROLES_KO = r"개발자|엔지니어|디자이너|마케터|기획자|분석가|연구원|간호사|회계사|세무사|교사|강사|직원|사원|인턴(?!십)"  # a person's role in any field (an internship is no person)
+ROLES_EN = r"developer|engineer|programmer|designer|marketer|analyst|researcher|nurse|accountant|teacher|writer|hire|employee|intern|member"  # the same in English
 CIRCUMSTANCE = (  # Korean and English patterns alike: a Korean edition may print English words too
-    r"유일한\s*(?:개발\s*인력|개발자|엔지니어|인력|담당자?|구성원|멤버)", r"(?:초기|창업|창립)\s*(?:멤버|구성원|인력|개발\s*인력|개발자)",  # the only one, a founding member
+    rf"유일한\s*(?:[가-힣]{{1,3}}\s+)?(?:개발\s*인력|인력|담당자?|구성원|멤버|{ROLES_KO})", r"(?:초기|창업|창립)\s*(?:멤버|구성원|인력|개발\s*인력|개발자|직원)",  # the only one (팀의 유일한 디자이너, 유일한 정규 간호사), a founding member
     r"(?<![가-힣])혼자(?:서)?(?![가-힣])", r"(?<![가-힣])홀로(?!그램)", r"(?:단독으로|1인으로|한\s*명이)\s*(?:개발|구축|설계|운영|맡|담당|진행|수행|만들)",  # alone (a hologram is no person)
-    r"1인\s*(?:개발|운영|체제)", r"첫\s*(?:번째\s*)?(?:개발자|엔지니어|직원|채용)",  # a one-person shop, the first hire
+    r"1인\s*(?:개발|운영|체제|마케팅|디자인)", rf"첫\s*(?:번째\s*)?(?:{ROLES_KO}|채용)",  # a one-person shop, the first hire (never 첫 담당 업무)
     r"(?<![\d,.])\d{1,2}\s*명(?:의|으로|짜리)?\s*(?:개발\s*)?팀", r"입사(?:\s*직후|하자마자|\s*\d+\s*(?:개월|주|일)\s*만에|\s*첫\s*(?:해|달|주))", r"합류(?:\s*직후|하자마자)",  # a team's headcount (an organisation's size is the work's scale), a join date
-    r"\b(?:the\s+)?(?:only|sole|lone|first|single|founding)\s+(?:\w+\s+)?(?:developer|engineer|programmer|hire|employee|member)\b",  # the only, sole or first engineer
+    rf"\b(?:the\s+)?(?:only|sole|lone|first|single|founding)\s+(?:\w+\s+)?(?:{ROLES_EN})\b",  # the only, sole or first one in a role
     r"\bsingle-?handedly\b", r"\b(?:by myself|on my own)\b", r"\b(?:worked|working)\s+(?:\w+\s+)?alone\b", r"\bsolo\s+(?:developer|engineer|founder)\b",  # alone (never "the approval path alone", which is about the path)
     r"\bteam of (?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b(?![,.]\d)", r"(?<![\d,.])\b\d{1,2}-(?:person|member|engineer)\s+(?:team|squad|crew)\b",  # a team's headcount, never an organisation's size
     r"\b(?:right |soon )?after joining\b", r"\bwithin \w+ (?:days|weeks|months) of joining\b")  # a join date

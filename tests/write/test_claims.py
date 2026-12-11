@@ -31,6 +31,12 @@ CASES = [
     ("Founded the company and built its backend.", "친구들과 공동창업. 주문 API 서버를 구성했다", True),  # founded over "co-founded"
     ("Designed the payment network as two zones.", "공동 결제망의 구역은 둘로 나눠 설계했다", False),  # "joint" names the network, not who designed
     ("Ran the weekly sync with the partners.", "파트너와 주간 회의를 운영했다", False),  # no claim of strength at all
+    ("Worked with the PM to set the release order.", "릴리스 순서 정리에 참여했다", False),  # a PM the person worked with claims nothing
+    ("PM과 함께 출시 일정을 정리했다", "출시 일정 정리에 참여했다", False),  # the same in Korean
+    ("As the PM, set the release order.", "릴리스 순서 정리에 참여했다", True),  # the person as the PM leads
+    ("PM으로 출시 일정을 정리했다", "출시 일정 정리에 참여했다", True),  # the same in Korean
+    ("Drove a rise in newsletter sign-ups.", "뉴스레터 구독 캠페인에 참여했다", False),  # a marketer drove a result, not a team
+    ("Drove the CRM migration project.", "CRM 이관 프로젝트에 참여했다", True),  # drove a project: a claim to lead it
 ]
 
 

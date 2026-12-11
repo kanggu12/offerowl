@@ -107,6 +107,17 @@ class RuleChecks(unittest.TestCase):
         for text in ("홀로그램 화면 개발", "단독 서버를 이관", "a standalone service", "Kubernetes로 이관", "so the team could roll back the approval path alone"):  # words that only look like one
             self.assertEqual([], F.circumstances(text), text)
 
+    def test_circumstances_are_found_in_any_field(self):  # a designer, a nurse, a marketer or an intern stands the same way as a developer
+        for text in ("팀의 유일한 디자이너로 화면 개편", "병동의 유일한 정규 간호사로 근무", "회사의 첫 마케터로 입사", "첫 번째 인턴으로 합류",
+                     "As the only designer, redrew the checkout", "The sole nurse on the night shift", "Hired as the first marketer"):
+            self.assertTrue(F.circumstances(text), text)
+        for text in ("첫 담당 업무로 정산 자동화", "첫 인턴십에서 매장 재고 분석", "유일한 방법으로 인력 배치를 바꿈", "Ran the first staff training for the ward"):  # a first task, an internship, a way: no person's circumstance
+            self.assertEqual([], F.circumstances(text), text)
+
+    def test_business_acronyms_need_no_evidence(self):  # a marketer's KPI or CRM is a common word, not a product to find in the facts
+        self.assertEqual(set(), F.latin_tokens("KPI, KPIs, ROI, CRM, SEO, SEM, CTR, B2B, B2C, OKR and OKRs"))  # it was each one a name the facts must hold
+        self.assertEqual({"hubspot"}, F.latin_tokens("the CRM in HubSpot"))  # a product's name still needs its fact
+
     def test_without_an_agent_only_the_rules_run_and_say_so(self):  # the none backend: no call, the rule findings, the notes
         rec = D.review(edition(), "ko", backend="none")
         self.assertFalse(rec["agent"])
