@@ -103,7 +103,7 @@ CATALOGS.ko = {
   "These tools make the PDFs: in Docker where it is installed, otherwise with this PC's Chrome or Edge.": "PDF를 만드는 도구입니다. Docker가 있으면 그 안에서, 없으면 이 PC의 Chrome이나 Edge로 만듭니다.",
   "Installing once, with the network. It takes a few minutes.": "인터넷에 연결해 한 번만 설치합니다. 몇 분 걸립니다.", "The PDFs are made on this PC.": "PDF를 이 PC에서 만듭니다.",
   "How the panel looks. The settings menu changes it any time.": "화면의 언어와 테마입니다. 설정 메뉴에서 언제든 바꿀 수 있습니다.",
-  "Bring what you already have: an old resume, a portfolio, notes. Offerowl reads them and makes the rest.": "지난 이력서, 포트폴리오, 메모처럼 가진 자료를 넣으세요. Offerowl이 읽고 나머지를 만듭니다.",
+  "Bring what you have: an old resume, a transcript, certificates or licences, internship or activity records, a portfolio, notes on what you did. A few files are enough: what no file says, you can add as a fact after the first read.": "가진 자료를 넣으세요. 지난 이력서, 성적증명서, 자격증이나 면허, 인턴이나 활동 증명서, 포트폴리오, 한 일을 적은 메모 모두 됩니다. 자료가 적어도 괜찮습니다. 파일에 없는 내용은 처음 읽은 뒤 사실로 직접 넣을 수 있습니다.",
   "{n} file added": "파일 {n}개 넣음", "{n} files added": "파일 {n}개 넣음", "Installing": "설치 중", "Not found": "찾지 못함",
   "Sign in": "로그인", "Signing in…": "로그인 중…", "Signed in": "로그인됨", "Sign in to {agent}": "{agent}에 로그인",
   "{n} to confirm": "확인할 것 {n}", "{n} kept": "남긴 것 {n}", "{n} due": "할 일 {n}",
@@ -1068,4 +1068,13 @@ CATALOGS.ko = {
   "There is not enough free space on this PC's disk.": "이 PC의 디스크에 남은 공간이 모자랍니다.",
   "This PC did not let a file of the documents be written.": "이 PC가 서류 파일을 쓰지 못하게 막았습니다.",
   "The blind edition's switch went back: {why}": "블라인드판 스위치를 되돌렸습니다: {why}",
+  // 0.17.0: the setup's documents step, the people to try and what a run makes
+  "Languages to make": "만들 언어", "Both": "둘 다", "Every run makes": "실행할 때마다 만들 것", "The portfolio deck": "포트폴리오 덱", "Example person": "예시 인물",
+  "The documents a run makes. The Style tab in Documents changes them any time.": "실행하면 만들 서류입니다. 서류 화면의 서류 설정 탭에서 언제든 바꿀 수 있습니다.",
+  "Claude Code needs a paid Claude plan or a Claude Console account, and Codex a ChatGPT sign-in or an OpenAI API key. A local model needs neither.": "Claude Code는 Claude 유료 요금제나 Claude Console 계정이, Codex는 ChatGPT 로그인이나 OpenAI API 키가 있어야 합니다. 로컬 모델은 둘 다 필요 없습니다.",
+  "A resume and a portfolio in Korean; with a posting, a cover letter and interview scripts too.": "한국어 이력서와 포트폴리오를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
+  "A resume and a portfolio in English; with a posting, a cover letter and interview scripts too.": "영어 이력서와 포트폴리오를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
+  "A resume in Korean and English; with a posting, a cover letter and interview scripts too.": "한국어와 영어 이력서를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
+  "A resume in Korean; with a posting, a cover letter and interview scripts too.": "한국어 이력서를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
+  "A resume in English; with a posting, a cover letter and interview scripts too.": "영어 이력서를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
 };

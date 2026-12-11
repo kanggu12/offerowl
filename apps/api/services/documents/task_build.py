@@ -346,6 +346,11 @@ class Builds:
         """Where a job's edition in one language is kept."""
         return self.ws.job_dir(job_id) / "resume" / lang  # jobs/<job>/resume/<lang>/
 
+    def deck_wanted(self) -> bool:
+        """Whether a build draws a portfolio deck: the setting `deck` (missing: yes). A licensed or clinical field often sends
+        the resume alone, and the deck's pages then only take the build's time."""
+        return self.card.settings_fn().get("deck") is not False  # only an explicit "no" leaves it out
+
     def look(self) -> dict:
         """The form and the deck's look chosen in the panel, as job.json names them."""
         s = self.card.settings_fn()  # the saved choices
@@ -472,7 +477,8 @@ class Builds:
                     left.append("blind_no_deck")
                 else:  # 16:9 deck PDF: the person's own, or one drawn (a blind one with its bars)
                     own_deck = None if blind else self._own_pdf(job_id, "deck", lang, out_dir)  # the job's own deck file, if any
-                    deck = own_deck or resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"), env)
+                    drawn = self.deck_wanted()  # the person may want the resume alone: a portfolio they brought still goes with it
+                    deck = own_deck or (resume.build_deck(str(out_dir / "profile.json"), str(out_dir / "job.json"), env) if drawn else None)
                     from_source = bool(deck_src) and own_deck is None  # written from the person's deck source
                 twin = None  # a blind edition's ordinary twin, for its layout check (task_compare.py)
                 if blind and not mine:  # the resume Offerowl typeset with bars, and the deck it drew with them

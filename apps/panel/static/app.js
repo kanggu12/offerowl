@@ -254,7 +254,8 @@ function paneKey(name) {                                                        
     S.facts.counts, S.due, task("autopilot").state, (task("autopilot").steps || []).map((s) => s.state).join()]);
   // the setup guide shows none of the workspace's history or the tasks' clocks, which change at every poll while a run goes:
   // a redraw then would close an open list and drop an address being typed
-  if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, S.engine_needs, S.renderer, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked()]);
+  if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, S.engine_needs, S.renderer, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked(),
+    !!UI.docs[examplesKey()], (S.facts && S.facts.counts && S.facts.counts.kept) || 0]);   // the people to try arrived; facts kept take the example away
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel),
     UI.doc, UI.mode, sentAway(), S.agent && S.agent.state]);                       // the cover tab showed the resume's evidence until another change came
@@ -270,7 +271,8 @@ function paneKey(name) {                                                        
     framed ? kitFrameDocs() : UI.docsVer, S.materials, S.photo, S.engine, S.engine_needs, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches,
     framed ? 0 : Math.round(($("canvas").clientWidth || 0) / 40), taskMarks(), S.runs, S.agent, S.agent_calls,
     UI.sending, UI.changesOpen, UI.depthOpen,                                       // a run's clock moves in place (make.js data-since), not by a redraw; the picture of changed pages opened or closed; the depth sheet's key says it is open
-    UI.kitBusy]);                                                                   // a long kit action began or ended: its key says so at once (views.js kitWork)
+    UI.kitBusy,                                                                     // a long kit action began or ended: its key says so at once (views.js kitWork)
+    S.settings && S.settings.langs, S.settings && S.settings.deck]);                // the editions a run makes: Make's words and the people offered follow them
 }
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed
   const key = paneKey(name);                                                        // what it would show

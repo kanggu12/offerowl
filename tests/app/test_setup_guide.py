@@ -262,7 +262,7 @@ class SetupGuide(unittest.TestCase):
         p.set_viewport_size({"width": 390, "height": 844})
         p.wait_for_timeout(400)
         spots = []
-        for i in range(4):
+        for i in range(5):  # every step of the guide
             p.evaluate(f"setupGo({i})")
             p.wait_for_timeout(300)
             spots.append(p.evaluate("""() => { const n = document.querySelector('[data-key="setup-next"]').getBoundingClientRect(), b = document.querySelector('[data-key="setup-back"]');
@@ -279,7 +279,8 @@ class SetupGuide(unittest.TestCase):
           [e.dataset.key, e.dataset.state, e.querySelector('.n svg') ? 'tick' : e.querySelector('.n').textContent])"""))
         self.assertEqual(("idle", "3"), steps["setup-step-look"])  # its number, never a tick
         self.assertEqual(("idle", "1"), steps["setup-step-agent"])  # the agent off: a choice, with nothing to fix
-        self.assertEqual(("idle", "4"), steps["setup-step-start"])  # no files in yet
+        self.assertEqual(("idle", "4"), steps["setup-step-documents"])  # a choice with a default, nothing to fix
+        self.assertEqual(("idle", "5"), steps["setup-step-start"])  # no files in yet
         ready = not self.state()["engine"]  # the typesetting tools as this PC has them
         self.assertEqual(("ok", "tick") if ready else ("warn", "2"), steps["setup-step-typeset"])  # a tick only when it needs nothing
 
@@ -349,6 +350,45 @@ class SetupGuide(unittest.TestCase):
             for i in range(12):  # past the end, round again
                 p.keyboard.press(key)
                 self.assertTrue(p.evaluate(IN_GUIDE), f"{key} {i + 1}: {p.evaluate('document.activeElement.outerHTML.slice(0, 80)')}")
+
+    def test_the_documents_step_asks_the_editions_and_the_deck(self):
+        # every run made Korean and English editions and a deck: a person applying in one country, or a nurse who sends the
+        # resume alone, had nowhere to say so
+        fresh = "langs" not in self.state()["settings"]  # never answered in this class's workspace
+        p = self.page(path="?lang=ko")
+        p.evaluate("setupGo(3)")  # the fourth step
+        p.wait_for_selector('[data-key="setup-langs-ko"]')
+        if fresh:  # the page's language shown, and kept as shown: the run makes what the step says
+            self.until(lambda st: st["settings"].get("langs") == ["ko"], "Korean alone")
+            self.assertEqual("true", p.get_attribute('[data-key="setup-langs-ko"]', "aria-pressed"))
+        p.click('[data-key="setup-langs-both"]')
+        self.until(lambda st: st["settings"].get("langs") == ["ko", "en"], "both languages")
+        self.assertEqual("true", p.get_attribute('[data-key="setup-deck-on"]', "aria-pressed"))  # a deck until someone says otherwise
+        p.click('[data-key="setup-deck-off"]')
+        self.until(lambda st: st["settings"].get("deck") is False, "no deck")
+        p.wait_for_function("document.querySelector('[data-key=\"setup-deck-off\"]').getAttribute('aria-pressed') === 'true'")
+        self.post("/api/v1/settings", {"deck": True})  # as the other tests expect it
+
+    def test_the_example_key_reads_the_person_picked(self):
+        # the Korean page offered a thinner engineer than the English one, and only the engineer; now a list of people, the
+        # closest to the editions first, and the key reads the one picked
+        self.post("/api/v1/settings", {"langs": ["ko"]})  # the setup's answer: Korean
+        sent = []  # what the key asked for
+
+        p = self.page(path="?lang=ko")
+        p.route("**/api/v1/example", lambda r: (sent.append(json.loads(r.request.post_data)), r.fulfill(json={"material": None})))  # nothing added to the shared workspace
+        p.evaluate("setupGo(4)")  # the last step
+        sel = '#setup select[data-key="example-who-setup-example"]'
+        p.wait_for_function(f"document.querySelector('{sel}') && document.querySelector('{sel}').options.length > 2")
+        people = p.evaluate(f"[...document.querySelector('{sel}').options].map((o) => [o.value, o.selected])")
+        self.assertIn("engineer", [x[0] for x in people])  # the engineer stays
+        self.assertTrue(people[0][1])  # the closest one picked first
+        self.assertNotIn(people[0][0], ("designer-en", "career-change-en"))  # a person who writes in Korean, for Korean editions
+        p.evaluate(f"(() => {{ const s = document.querySelector('{sel}'); s.value = 'engineer'; s.dispatchEvent(new Event('change', {{ bubbles: true }})); }})()")
+        p.click('[data-act="setup-example"]')
+        p.wait_for_function("document.getElementById('setup').hidden")  # the guide gives way to the person's resume
+        self.assertEqual([{"lang": "ko", "person": "engineer"}], sent)  # the one picked, in the page's language
+        self.post("/api/v1/onboarding", {"done": False})  # the key recorded the first run: set back for the next test
 
 
 if __name__ == "__main__":

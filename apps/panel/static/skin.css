@@ -2952,3 +2952,10 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
 .fact.open > .fact-row:hover .fact-t { text-decoration: none; }                       /* an open fact's row closes it: its whole title was underlined */
 /* ---- 0.16.5: the applications head's Trash key ---- */
 .viewhead > .trash-line { min-height: var(--ctl-h); }                                 /* as tall as the view switch and the keys beside it: 30 px among 36 px keys read as a slip at 1440 */
+
+/* ---- 0.17.0: the setup guide's five steps and the people to try ---- */
+@media (min-width: 860px) {
+  .setup-step .name { white-space: nowrap; }                                            /* five steps across a 640 px dialog: each name on one line, its column as wide as it needs */
+}
+.exkeys { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); min-width: 0; }   /* which person, then the key; a narrow card puts the key under the list */
+.exkeys .combo { min-width: 0; max-width: 18em; }                                    /* the closed list shows the name alone (its option's short words) */

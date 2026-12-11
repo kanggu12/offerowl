@@ -36,7 +36,8 @@ GENERAL = "-general"  # the folder of the edition with no job; a company name ne
 START = {"backend": os.environ.get("OFFEROWL_LLM", "").strip(), "llm_url": os.environ.get("OFFEROWL_LLM_URL", "").strip(),
          "llm_model": os.environ.get("OFFEROWL_LLM_MODEL", "").strip()}
 SETTING_KEYS = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "export_extras", "export_pptx",
-                "desk_portfolio", "photo", "corners", "deck_max_mb", "motion")  # what POST /api/v1/settings changes: a request names one at least
+                "desk_portfolio", "photo", "corners", "deck_max_mb", "motion", "langs", "deck")  # what POST /api/v1/settings changes: a request names one at least
+EDITION_LANGS = ("ko", "en")  # the languages an edition is made in, in the order a run makes them
 
 
 def data_dir() -> Path:
@@ -143,7 +144,7 @@ class Api:
         # each setting's type: a value of the wrong type is refused with the setting's name; a string the page no longer
         # offers (a stale page's form) is left as before, ignored, so the rest of that request still applies
         text = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "motion")  # strings
-        flags = ("export_extras", "export_pptx", "desk_portfolio", "photo")  # booleans
+        flags = ("export_extras", "export_pptx", "desk_portfolio", "photo", "deck")  # booleans
         for k in text:
             if k in req and not isinstance(req[k], str):
                 raise ValueError(k)  # 400 bad_request, what names the setting
@@ -200,6 +201,13 @@ class Api:
             s["corners"] = req["corners"]
         if isinstance(req.get("photo"), bool):  # the photo on the resume, or not
             s["photo"] = req["photo"]  # kept for the next build
+        if "langs" in req:  # the editions a run makes: Korean, English or both (missing: both, as every workspace had them)
+            langs = req["langs"]  # a list of language codes
+            if not isinstance(langs, list) or not langs or any(x not in EDITION_LANGS for x in langs):  # "ko", [], ["fr"] and ["ko", 1] keep nothing
+                raise ValueError("langs")  # 400 bad_request, what names the setting
+            s["langs"] = [x for x in EDITION_LANGS if x in langs]  # in the run's order, each once
+        if isinstance(req.get("deck"), bool):  # a portfolio deck with the documents, or the resume alone (missing: a deck)
+            s["deck"] = req["deck"]  # every build reads it (task_build.py), the run's figures step too
         if isinstance(req.get("style"), str) and (req["style"] == "default" or req["style"] in profile.style_names(self)):  # the writing rules: the shipped pack, or one of the workspace's own
             s["style"] = req["style"]  # every draft and check uses it from now on (Tasks.style_spec)
         for k in ("llm_url", "llm_model"):  # the local model server's address and model

@@ -44,6 +44,11 @@ def get_facts(a, q, m):
     return 200, a.facts.view(), JSON  # rows and counts
 
 
+def get_examples(a, q, m):
+    """GET /api/v1/examples: the fictional people "Try an example" offers, the closest to the person's editions first."""
+    return 200, sources.examples(a, q.get("lang")), JSON  # {people, closest}
+
+
 def get_style(a, q, m):
     """GET /api/v1/style: the writing rules in use, their name and the pack as written, claims included (the harness's memory)."""
     return 200, style.style_read(a), JSON
@@ -67,8 +72,8 @@ def post_remove(a, req, path):
 
 
 def post_example(a, req, path):
-    """POST /api/v1/example: the fictional example person, for a first look."""
-    return {"material": sources.add_example(a, req.get("lang"))}  # read at once, in the page's language
+    """POST /api/v1/example: a fictional person, for a first look: `person` one of GET /api/v1/examples, `lang` the page's."""
+    return {"material": sources.add_example(a, req.get("lang"), req.get("person"))}  # read at once, in the page's language
 
 
 def post_decide(a, req, path):
@@ -148,6 +153,7 @@ GET = (  # the reads
     ("/api/v1/profile", get_profile),
     ("/api/v1/facts", get_facts),
     ("/api/v1/style", get_style),
+    ("/api/v1/examples", get_examples),
 )
 POST = (  # the writes
     ("/api/v1/materials/read", post_read),

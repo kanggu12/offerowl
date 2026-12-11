@@ -215,7 +215,7 @@ function dropZone(reading, lead = true) {                                       
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
       h("button", { class: "btn" + (lead ? " primary" : ""), disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
       ((S.facts && S.facts.counts && S.facts.counts.kept) || 0) ? null   // facts kept already: the example would only mix a fictional person into them
-        : h("button", { class: "btn", disabled: reading || task("autopilot").state === "running" || null, onclick: seeExample }, icon("person"), t("Try an example"))),   // not while a run reads the person's own
+        : exampleKeys("profile-example", reading || task("autopilot").state === "running")),   // not while a run reads the person's own
     exampleLine());                                                                 // the example's facts: said where "Try an example" was offered, with the key that takes it out
   z.addEventListener("dragover", (e) => { e.preventDefault(); z.classList.add("over"); });   // a file held over it
   z.addEventListener("dragleave", () => z.classList.remove("over"));                // moved away
