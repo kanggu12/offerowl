@@ -337,9 +337,12 @@ every dated step.
   With no job held among the facts the key waits, its reason beside it.
 - **Application questions** (`apps/api/services/applications/answers.py`): the form's questions with their limits (characters with spaces, or
   words), read from the posting, pasted as the form shows them, or read from a screenshot, a PDF or a saved page; a limit is
-  picked from a list. Each answer is written by the agent from the kept facts ranked for that question (BM25) and the posting, with the facts
-  it used, then checked: length (over the limit, or under 60% of it), a number, name or tool the cited facts do not hold, the
-  style pack. One that fails is written once more with the reasons; what still fails keeps its problems on screen. An edit is
+  picked from a list. A Korean posting that lists no questions is offered the ones a Korean form asks most (지원 동기, 직무
+  역량, 입사 후 포부). Each answer is written by the agent from the kept facts ranked for that question (BM25) and the
+  posting, with the facts it used, aiming at 45 to 65% of its limit (two to four sentences where the form wrote none), the
+  examples the reader knows first; then checked: length (over the limit, or under 30% of it; over 90% is a note), a number,
+  name or tool the cited facts do not hold, the style pack. One that fails is written once more with the reasons; what still
+  fails keeps its problems on screen. An edit is
   checked the same way. Copy one, copy all, or save them as one text file on the Desktop (never while one has a problem), named
   as the exported PDFs are, with the day the answers were last written (홍길동_감마_지원서_문항_20261120.txt, never over another
   file); a run for the job answers them as its own step.

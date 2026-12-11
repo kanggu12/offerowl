@@ -1032,6 +1032,74 @@ class Questions(unittest.TestCase):
         self.assertEqual("done", {s["id"]: s["state"] for s in rec["steps"]}["answers"], rec)
         self.assertTrue(self.questions()[0]["answer"])  # answered
 
+    def test_a_korean_posting_with_no_questions_takes_the_usual_ones(self):  # a new graduate's first form asks what most Korean forms ask
+        got = self.c.post("/api/v1/jobs/questions/paste", {"job": self.jid, "usual": True})  # what the page's key sends
+        self.assertEqual((3, 3, 0), (got["added"], got["assumed"], got["there"]))  # three, none with a limit written
+        qs = self.questions()
+        self.assertEqual(["지원 동기", "직무 역량", "입사 후 포부"], [q["text"] for q in qs])
+        self.assertTrue(all(q.get("assumed") for q in qs), qs)  # kept as questions with no limit written
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": q["text"], "limit": q["limit"], "unit": q["unit"]} for q in qs[:2]]})  # one removed: the rest keep their mark
+        self.assertEqual([True, True], [bool(q.get("assumed")) for q in self.questions()])
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기", "limit": 700, "unit": "chars"}]})  # the person picks the form's limit
+        self.assertFalse(self.questions()[0].get("assumed"))  # a limit of the form now
+        again = self.c.post("/api/v1/jobs/questions/paste", {"job": self.jid, "usual": True})  # offered again: only the missing ones come in
+        self.assertEqual((2, 1), (again["added"], again["there"]))
+        self.assertEqual(700, self.questions()[0]["limit"])  # the one the person set keeps its limit
+
+    def test_an_answer_close_to_its_limit_is_a_note_and_still_goes(self):  # a nurse who used the whole box keeps the answer
+        self.c.post("/api/v1/jobs/questions", {"job": self.jid, "questions": [{"text": "지원 동기를 쓰세요.", "limit": 160, "unit": "chars"}]})
+        self.c.post("/api/v1/jobs/questions/write", {"job": self.jid})
+        self.c.wait(f"answers:{self.jid}", 120)
+        good = self.questions()[0]["answer"]  # drafted at the aim: no problem
+        self.assertEqual([], self.questions()[0]["issues"])
+        self.assertLessEqual(len(good), int(160 * 0.65))  # within the aim's top
+        full = (good + " " + good)[:150]  # the person fills the box to 150 of 160, from the same facts
+        self.c.post("/api/v1/jobs/questions/edit", {"job": self.jid, "id": "q1", "answer": full})
+        issues = self.questions()[0]["issues"]
+        self.assertTrue(any(i.startswith("near_limit:") for i in issues), issues)  # said, as a note
+        self.assertEqual(1, len(self.c.api.tasks.export_answers(self.jid)))  # and the export takes it
+
+
+class AnswerLength(unittest.TestCase):
+    """How long a form's answer is asked to be, and what its length is said to be: short answers are read whole."""
+
+    def setUp(self):
+        from apps.api.services.applications import answers as A  # the writer and its checks
+        self.A = A
+
+    def test_the_prompt_aims_at_the_lower_half_and_no_limit_means_a_few_sentences(self):
+        A = self.A
+        nurse = [{"id": "f1", "text": "서울 한 병원 내과 병동에서 야간 근무 인계 양식을 바꿔 투약 누락을 줄였다."}]  # a fictional nurse's fact
+        p = A.prompt_for({"text": "지원 동기를 쓰세요.", "limit": 700, "unit": "chars"}, "", nurse, {})
+        self.assertIn("Aim for 315 to 455", p)  # 45 to 65 % of the room (it was 85 to 100 %)
+        self.assertNotIn("Aim for 595", p)
+        self.assertIn("Choose the examples the reader knows first", p)  # the employer's own country and sector first
+        self.assertIn("no sentence that opens with a connective or with 저는", p)  # the marks of machine prose
+        q = A.prompt_for({"text": "입사 후 포부", "limit": 500, "unit": "chars", "assumed": True}, "", nurse, {})
+        self.assertIn("write two to four sentences", q)  # no limit on the form: no usual one to fill
+        self.assertNotIn("Aim for", q)
+
+    def test_short_means_under_a_third_and_near_the_limit_is_a_note(self):
+        A, style = self.A, {}
+        q = {"text": "Why this role?", "limit": 100, "unit": "words"}  # a career changer's English form
+        facts = {"f1": "Ran a weekly newsletter for 4,000 readers at a local bookshop."}
+        say = lambda n: " ".join(["readers"] * n)  # noqa: E731  an answer of n words from the fact's own word
+        self.assertTrue(any(i.startswith("too_short:") for i in A.problems(q, say(25), ["f1"], facts, style)))  # a quarter: short
+        self.assertEqual([], [i for i in A.problems(q, say(50), ["f1"], facts, style) if i.startswith(("too_short", "near_limit"))])  # half: as asked (it was "short")
+        self.assertTrue(any(i.startswith("near_limit:") for i in A.problems(q, say(95), ["f1"], facts, style)))  # nearly full: a note
+        free = {**q, "assumed": True}  # no limit on the form
+        self.assertEqual([], [i for i in A.problems(free, say(20), ["f1"], facts, style) if i.startswith(("too_short", "near_limit"))])  # never measured against the usual one
+
+    def test_a_note_is_no_reason_to_write_the_answer_again(self):
+        A = self.A
+        calls = []
+        def ask(prompt):  # the model fills the box nearly to its limit
+            calls.append(prompt)
+            return {"answer": " ".join(["readers"] * 95), "cites": ["f1"]}
+        got = A.write({"text": "Why this role?", "limit": 100, "unit": "words"}, "", [{"id": "f1", "text": "Ran a newsletter for readers."}], {}, ask)
+        self.assertEqual(1, len(calls))  # written once
+        self.assertTrue(any(i.startswith("near_limit:") for i in got["issues"]), got["issues"])
+
 
 class Ledger(unittest.TestCase):
     """The profile's own lists (papers, certificates, press) as a resume prints them, by the person's rules."""

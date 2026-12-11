@@ -459,14 +459,15 @@ function factWords(rest) {                                                      
 function issueWords(code) {                                                         // one problem of an answer, in words
   const [k, rest] = String(code).split(/:(.*)/s);                                   // its kind, and what it names
   const [n, lim] = String(rest || "").split("/");                                   // a length and its limit
-  return { too_long: t("Over the limit: {n} of {limit}", { n, limit: lim }), too_short: t("Short: {n} of {limit}, room for more", { n, limit: lim }),
+  return { too_long: t("Over the limit: {n} of {limit}", { n, limit: lim }), too_short: t("Under a third of the limit: {n} of {limit}", { n, limit: lim }),
+    near_limit: t("Close to the limit: {n} of {limit}", { n, limit: lim }),         // a note: the person may want room of their own
     unsupported: factWords(rest), style: rest || t("Against your rules"), empty: t("Empty"), markup: t("Marks such as ** or # show as they are in a form's box."), agent_stopped: t("The agent stopped part way."),
     placeholder: t("Still a blank to fill in: {what}", { what: rest }) }[k] || code;   // a slot left in the answer (<link>, TODO, ○○): a form would send it as it is
 }
 async function saveQuestions(j, list, done) {                                       // the job's questions, in order (done: the words of the note, with its Undo)
   return act("/api/v1/jobs/questions", { job: j.id, seen: (j.questions || []).map((q) => q.id), questions: list.map((q) => ({ text: q.text, limit: q.limit, unit: q.unit })) }, done);   // seen: the list this page had, so another window's question is never written over
 }
-const holdsBack = (i) => !String(i).startsWith("too_short") && String(i) !== "markup";   // a problem the export refuses for (task_answers.export): a short answer or a mark goes as it is
+const holdsBack = (i) => !/^(too_short|near_limit)/.test(String(i)) && String(i) !== "markup";   // a problem the export refuses for (task_answers.export): a short answer, one near its limit or a mark goes as it is
 function answerRow(j, q) {                                                          // one question: its answer, its length, its problems, its facts
   const sent = !!j.locked;                                                          // submitted: the answers went out as they are, read only
   const key = `qa-${j.id}-${q.id}`;                                                 // the answer box
@@ -506,7 +507,9 @@ function questionsCard(j) {                                                     
       h("textarea", { "data-key": "qa-new", rows: 3, placeholder: t("1. Why this company? (700 characters)"), oninput: (e) => { UI.typed["qa-new"] = e.target.value; },
         ondragover: (e) => e.preventDefault(), ondrop: (e) => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); questionsFromFile(j.id, f); } } })),   // a screenshot dropped on the box, and only here: the page's own drop would start a run with it
     h("div", { class: "qa-keys" }, h("button", { class: "btn", type: "submit" }, icon("check"), t("Read the questions")),
-      h("button", { class: "btn", type: "button", onclick: () => { UI.formFor = j.id; $("formpick").click(); } }, icon("upload"), t("Read from a screenshot or a file"))));
+      h("button", { class: "btn", type: "button", onclick: () => { UI.formFor = j.id; $("formpick").click(); } }, icon("upload"), t("Read from a screenshot or a file")),
+      !qs.length && /[가-힣]/.test(`${j.posting_head || ""}${j.role || ""}`) ? h("button", { class: "btn", type: "button",   // a Korean posting that lists no questions: the ones a Korean form asks most
+        onclick: async () => { const r = await act("/api/v1/jobs/questions/paste", { job: j.id, usual: true }); if (r) questionsSaid(r); } }, icon("plus"), t("Add the usual questions")) : null));
   return h("section", { class: "qcard", "aria-label": t("Application questions") },   // inside the job's tab: no box of its own
     h("div", { class: "card-h" }, h("h3", { text: qs.length ? tn(qs.length, "{n} question", "{n} questions") : t("No questions yet") }), sentLine(agentOn()),   // a name before the chip that says where they go
       busy ? pill("busy", t("Writing {done} of {total}", { done: (tk.done || 0) + 1, total: tk.total || qs.length })) : null),

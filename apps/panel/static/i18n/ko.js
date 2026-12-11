@@ -403,7 +403,7 @@ CATALOGS.ko = {
   "Your AI agent reads and writes": "AI 에이전트가 읽고 씁니다",
   "Your documents": "내 서류",
   "{n} facts kept, each with the words of its file": "사실 {n}개, 저마다 파일의 원문과 함께",
-  "words": "단어", "characters": "자", "Over the limit: {n} of {limit}": "제한 초과: {n}/{limit}", "Short: {n} of {limit}, room for more": "짧음: {n}/{limit}, 더 쓸 수 있음",
+  "words": "단어", "characters": "자", "Over the limit: {n} of {limit}": "제한 초과: {n}/{limit}",
   "Not in your facts: {what}": "사실에 없음: {what}", "Against your rules": "규칙에 어긋남", "Empty": "비어 있음", "Remove the question": "문항 삭제",
   "The answer appears here. You can also write it yourself.": "답이 여기에 나옵니다. 직접 써도 됩니다.", "From your facts: {names}": "근거 사실: {names}",
   "Write this one again": "이 답 다시 쓰기", "Copied.": "복사했습니다.", "Write the question first.": "문항부터 써 주세요.", "Limit": "제한", "Application questions": "지원서 문항", "Questions": "문항", "Writing {done} of {total}": "{total}개 중 {done}번째 쓰는 중",
@@ -1068,4 +1068,8 @@ CATALOGS.ko = {
   "There is not enough free space on this PC's disk.": "이 PC의 디스크에 남은 공간이 모자랍니다.",
   "This PC did not let a file of the documents be written.": "이 PC가 서류 파일을 쓰지 못하게 막았습니다.",
   "The blind edition's switch went back: {why}": "블라인드판 스위치를 되돌렸습니다: {why}",
+  // 0.17.0: an application's questions
+  "Under a third of the limit: {n} of {limit}": "제한의 3분의 1 미만: {n}/{limit}",
+  "Close to the limit: {n} of {limit}": "제한에 가까움: {n}/{limit}",
+  "Add the usual questions": "자주 묻는 문항 넣기",
 };

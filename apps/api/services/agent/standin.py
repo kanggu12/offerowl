@@ -302,8 +302,8 @@ def answer(prompt: str) -> str:
         out.pop("_comps", None)  # only the keys the task asks for
         return json.dumps(out, ensure_ascii=False)
     if "You write one answer to a job application's question" in prompt:  # apps/api/services/applications/answers.py
-        m = re.search(r"^Limit: (\d+) (\w+)", prompt, re.M)  # the question's limit and how the form counts it
-        limit, by_words = (int(m.group(1)), m.group(2) == "words") if m else (300, False)
+        m = re.search(r"^Limit: (\d+) ([\w ]+)\. Aim for \d+ to (\d+)", prompt, re.M)  # the question's limit, how the form counts it and the top of its aim
+        limit, by_words = (int(m.group(3)), m.group(2) == "words") if m else (200, False)  # filled to the top of the aim; no limit on the form: a short answer
         size = (lambda x: len(x.split())) if by_words else len  # noqa: E731  words or characters
         rows = re.findall(r"^\[([^\]]+)\] (.+)$", prompt.partition("each after its id in brackets:")[2], re.M)  # the facts, with their ids
         words, cites = "", []  # the answer, and what it rests on
