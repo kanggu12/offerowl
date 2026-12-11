@@ -3,7 +3,8 @@
 """Cover letters: plan, draft, build and check (docs/DOCUMENTS.md).
 
 A cover letter answers the lines of one job posting, in the posting's order, with facts from the person's profile. It
-repeats no sentence of the resume, carries no numbers unless the style pack allows them, and fits one page.
+repeats no sentence of the resume, carries a number only where its evidence states it (none at all under a pack that forbids
+them), and fits one page.
 
   offerowl cover plan  <profile.json> <posting.md> [-o plan.json] [--lang ko|en] [--company X] [--role Y]
         split the posting into duties and requirements, match each line to evidence ids, mark what the profile
@@ -1231,7 +1232,7 @@ def plan(profile: dict, posting_text: str, *, lang: str | None = None, company: 
 # banned_patterns, and an optional "cover" object for the options below.
 
 COVER_DEFAULTS = {  # every cover option has a default, so a style pack may leave the cover object out
-    "numbers": "forbid",  # forbid: no number in the letter; evidence: only numbers that the cited evidence states too
+    "numbers": "evidence",  # evidence: only numbers that the cited evidence states too; forbid: no number in the letter, a style a pack may choose
     "banned_words": [],  # words and phrases the letter must not use (case-insensitive)
     "tone": {"en": "plain and specific, in the first person, without hype or flattery",
              "ko": "담백하고 구체적인 1인칭, 합니다체, 과장이나 아부 표현 없이"},  # one line the draft prompt carries

@@ -495,7 +495,7 @@ hold for every letter, and `check` tests each of them:
 - Every sentence points to the evidence it rests on, and the fact check drops any sentence with a number, a name or a
   tool that this evidence does not hold.
 - The letter repeats no sentence of the resume built for the same job.
-- It has no numbers unless the style pack allows them.
+- A number in it is one its evidence states; a style pack may forbid numbers in the letter altogether.
 - It fits one page.
 
 It shares the header and the prose paragraph of the resume (`src/layout.js`), so a letter and a resume of one
@@ -601,8 +601,8 @@ A check that could not run is printed as `skip` and counted as "not run", never 
 For one sentence, against the text of the evidence it cites (a block id `alpha-1#3` cites that block, a project id
 `alpha-1` cites the whole project; the words naming the company and the role come with every block):
 
-- **Numbers.** With `numbers: forbid` (the default) any number is dropped: digits, `40%`, and counted amounts
-  (`three`, `dozens`, `두 개`). With `numbers: evidence` a number must be one that the evidence states.
+- **Numbers.** With `numbers: evidence` (the default) a number must be one that the evidence states. With `numbers: forbid`
+  (a style a pack may choose) any number is dropped: digits, `40%`, and counted amounts (`three`, `dozens`, `두 개`).
 - **Names and tools, English letters.** A capitalised word inside a sentence, an upper-case word and a mixed-case word
   (`Kafka`, `AWS`, `gRPC`) must occur in the cited evidence, and so must any tool name of the profile (a single-word item of a skills row, or an
   unmistakable name such as `AWS` or `PostgreSQL`) wherever it stands, in lowercase or at the start of a sentence. Ordinary
@@ -675,7 +675,7 @@ The same JSON as the resume's style pack (`src/style/<name>.json`, `<workspace>/
 
 | Key | Default | Meaning |
 |---|---|---|
-| `numbers` | `forbid` | `forbid`, or `evidence` (a number must also stand in the cited evidence) |
+| `numbers` | `evidence` | `evidence` (a number must also stand in the cited evidence), or `forbid` (no number in the letter) |
 | `banned_words` | none | words and phrases the letter may not use |
 | `tone` | plain, first person | one line per language that the prompt carries |
 | `max_words`, `max_chars` | 560 English words, 1900 Korean characters | length budget of the body |

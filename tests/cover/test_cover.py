@@ -309,11 +309,17 @@ class FactCheckTests(unittest.TestCase):  # fact_issues: ids, numbers, names, to
     def test_a_grounded_sentence_passes(self):  # a sentence that stays inside its evidence raises no issue
         self.assertEqual(problems(make_ctx("ko"), "알파페이 결제 승인 서비스에서 승인 기능을 독립된 배포 단위로 나누었습니다.", ["alpha-1#1"]), [])  # the company and the facts both come from block alpha-1#1 and its head
 
-    def test_numbers_are_forbidden_even_when_the_evidence_has_them(self):  # digits are banned in the default style even when the cited text has the same digits
-        ctx = make_ctx("ko")  # default policy: forbid
+    def test_numbers_are_forbidden_even_when_the_evidence_has_them(self):  # digits are banned under a pack that forbids them, even when the cited text has the same digits
+        ctx = make_ctx("ko")  # the forbid policy, as a pack may choose it
         self.assertEqual(problems(ctx, "알파페이에서 배포 시간을 42분에서 9분으로 줄였습니다.", ["alpha-1"]), ["number"])  # 42 and 9 both appear in the evidence, yet the forbid policy rejects them
         self.assertEqual(problems(ctx, "알파페이에서 두 개의 배포 단위를 만들었습니다.", ["alpha-1"]), ["number_word"])  # a counted amount in words (two items) is a number word
         self.assertEqual(problems(make_ctx("en"), "I cut it by 40% in three steps.", ["alpha-1"]), ["number", "number_word"])  # a percentage and a spelled-out count each get their own issue
+
+    def test_the_default_pack_takes_a_number_the_evidence_states(self):  # a nurse's or an analyst's letter keeps the figure their record gives
+        self.assertEqual(C.load_style(None)["cover"]["numbers"], "evidence")  # the default policy
+        ctx = C.make_ctx(C.units_of(PROFILE, "ko"), {"lang": "ko", "posting": {"company": "Orion Payments", "role": "Backend Platform Engineer", "overview": ""}, "gap_terms": [], "allow": []}, C.load_style(None))  # the default pack as it ships
+        self.assertEqual(problems(ctx, "알파페이에서 배포 시간을 42분에서 9분으로 줄였습니다.", ["alpha-1"]), [])  # 42 and 9 stand in alpha-1
+        self.assertEqual(problems(ctx, "알파페이에서 배포 시간을 50분에서 9분으로 줄였습니다.", ["alpha-1"]), ["number"])  # 50 does not
 
     def test_numbers_pass_when_the_style_allows_them_and_the_evidence_states_them(self):  # with the evidence policy only numbers that the cited text states are allowed
         ctx = make_ctx("ko", numbers="evidence")  # switch the policy to evidence
@@ -484,7 +490,7 @@ class DraftTests(unittest.TestCase):  # draft(): one call for the body, an optio
     def setUp(self):  # fresh copies of the example files for every test
         self.plan = json.loads((EX / "plan_en.json").read_text(encoding="utf-8"))  # the reviewed English plan
         self.good = json.loads((EX / "cover_en.json").read_text(encoding="utf-8"))  # the reviewed letter, which passes every check
-        self.style = C.load_style(str(EX / "style.json"))  # the example style pack: no numbers, a 470 word budget
+        self.style = C.load_style(str(EX / "style.json"))  # the example style pack: numbers from the evidence only, a 470 word budget
 
     def body(self, edit=None):  # a model answer made from the good letter, optionally spoiled by a function
         paras = [{"id": p["id"], "sentences": copy.deepcopy(p["sentences"])} for p in self.good["paragraphs"]]  # copied, so an edit never touches self.good
@@ -548,7 +554,7 @@ class DraftTests(unittest.TestCase):  # draft(): one call for the body, an optio
 
     def test_no_repair_when_asked_not_to(self):  # repairs=0 switches the repair round off
         def spoil(paras):  # adds one sentence with a number
-            paras[3]["sentences"].append({"text": "I cut it by 40%.", "ev": ["alpha-2#1"], "duties": ["d3"]})  # a percentage, which the style forbids
+            paras[3]["sentences"].append({"text": "I cut it by 40%.", "ev": ["alpha-2#1"], "duties": ["d3"]})  # a percentage the cited block does not state
         out, m = self.run_draft({"cover-draft": self.body(spoil)}, repairs=0)  # no repair answer is offered, and repairs=0 says not to ask
         self.assertEqual(len(m.calls), 1)  # the draft call only
         self.assertEqual(len(out["dropped"]), 1)  # the bad sentence is gone and nothing replaced it
@@ -628,7 +634,7 @@ class DraftTests(unittest.TestCase):  # draft(): one call for the body, an optio
         out, m = self.run_draft({"cover-draft": self.body()})  # a clean run, only the prompt matters here
         prompt = m.calls[0][1]  # the draft request
         # pieces that must be in the prompt: the number rule, the gap tool, a paragraph header, a posting line, an evidence block id, a banned word, the names field, and the role with the company
-        for needle in ("Write no numbers at all", "Rust", "p3 (duties)", "d3. Run the Kubernetes deployment pipeline", "[alpha-2#3]",
+        for needle in ("Use a number only when the cited evidence states the same number", "Rust", "p3 (duties)", "d3. Run the Kubernetes deployment pipeline", "[alpha-2#3]",
                        "passionate", "\"names\"", "Backend Platform Engineer at Orion Payments"):
             self.assertIn(needle, prompt)
         self.assertNotIn("{{", prompt)  # every placeholder was filled
@@ -755,7 +761,7 @@ class ExampleFileTests(unittest.TestCase):  # the files in examples/cover must s
 
     def test_the_example_style_pack_loads_with_its_cover_options(self):  # the example style pack loads together with its cover options
         st = C.load_style(str(EX / "style.json"))  # the pack is loaded by path
-        self.assertEqual(st["cover"]["numbers"], "forbid")  # the pack forbids numbers
+        self.assertEqual(st["cover"]["numbers"], "evidence")  # the pack takes a number only from the evidence
         self.assertIn("synergy", st["cover"]["banned_words"])  # a banned word of the pack
         self.assertEqual(st["cover"]["repeat_run"]["en"], 14)  # defaults fill what the pack leaves out
 
@@ -764,7 +770,7 @@ class ExampleFileTests(unittest.TestCase):  # the files in examples/cover must s
         with tempfile.TemporaryDirectory() as d:  # a plan made in one folder is drafted from another
             os.chdir(d)
             try:
-                self.assertEqual(C.load_style("examples/cover/style.json")["cover"]["numbers"], "forbid")
+                self.assertEqual(C.load_style("examples/cover/style.json")["cover"]["numbers"], "evidence")
             finally:
                 os.chdir(here)
 
