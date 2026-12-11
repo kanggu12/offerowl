@@ -28,5 +28,5 @@
   {"title": "자격", "kind": "certificate", "items": ["Google Analytics 인증 (2025)"]},
   {"title": "대외활동", "kind": "activity", "items": ["마케팅 동아리 프레임 기획팀장 (2023.03 ~ 2024.02)"]}
  ],
- "preferences": {"salary": {"min": 34000000, "max": 38000000, "currency": "KRW", "basis": "year"}, "start": "2026-03", "locations": ["서울"], "remote": "출근"}
+ "preferences": {"salary": {"min": 34000000, "max": 38000000, "currency": "KRW", "basis": "year"}, "start": "2026-03", "locations": ["서울"], "remote": "onsite"}
 }

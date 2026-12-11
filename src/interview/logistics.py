@@ -22,6 +22,11 @@ OFFER = ("received", "reply_by", "salary", "start", "place", "probation", "bonus
 BASIS = {"ko": {"year": "연", "month": "월", "hour": "시간당"}, "en": {"year": "a year", "month": "a month", "hour": "an hour"}}  # how a salary is counted
 
 
+# How the person wants to work, as the profile keeps it (Your details offers these three), in the words an answer says
+WAYS = {"onsite": {"ko": "사무실 근무", "en": "on site"}, "hybrid": {"ko": "하이브리드 근무", "en": "hybrid"},
+        "remote": {"ko": "원격 근무", "en": "remote"}}
+
+
 def preferences(job):
     """The profile's preferences as written, {} when there are none."""
     prof = read_json(job.profile_path, {}) if job.profile_path else {}  # the confirmed facts
@@ -87,6 +92,8 @@ def block(job, own="ko", langs=None):
             v = salary_text(v, own)
         elif isinstance(v, list):  # several places
             v = ", ".join(str(x).strip() for x in v if str(x).strip())
+        elif key == "remote" and v in WAYS:  # the profile's choice (onsite, hybrid, remote) in the person's words
+            v = WAYS[v]["ko" if own == "ko" else "en"]
         elif isinstance(v, bool):  # a switch the person set
             v = ("예" if v else "아니요") if own == "ko" else ("yes" if v else "no")
         out.append(f"- {name}: {str(v).strip() if v not in (None, '') else hole}")

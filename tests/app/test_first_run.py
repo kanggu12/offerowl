@@ -193,7 +193,7 @@ class RunWithoutDeck(unittest.TestCase):
         c = Client(tmp / "data")
         built = []
 
-        def build(job_id, lang, theme, max_pages, with_cover=True, write_cover=False):  # the typesetting stand-in: a resume alone
+        def build(job_id, lang, theme, max_pages, with_cover=True, write_cover=False, deck=True):  # the typesetting stand-in: a resume alone (deck: what the run asks for)
             built.append((job_id, lang))
             d = c.api.tasks.build_dir(job_id, lang)
             d.mkdir(parents=True, exist_ok=True)
