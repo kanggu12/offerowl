@@ -230,16 +230,17 @@ class Files(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "hwp_office"):
                 P.file_text("공고.hwp", b"\xd0\xcf\x11\xe0 an HWP file")
 
+    @unittest.skipIf(os.name == "nt", "the stand-in soffice is a shell script")
     def test_hwp_with_libreoffice(self):
         """LibreOffice's text is what an HWP file reads as (a stand-in soffice that writes it)."""
         with tempfile.TemporaryDirectory() as tmp:
             fake = pathlib.Path(tmp) / "soffice"
             fake.write_text('#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do if [ "$1" = "--outdir" ]; then out="$2"; shift; fi; last="$1"; shift; done\n'
-                            'mkdir -p "$out"; b=$(basename "$last" .hwp); printf "간호사\\n병동 근무 경력 2년 이상\\n" > "$out/$b.txt"\n')
+                            'mkdir -p "$out"; b=$(basename "$last" .hwp); printf "간호사\\n병동 근무 경력 2년 이상\\n" > "$out/$b.txt"\n', encoding="utf-8")
             fake.chmod(0o755)
             with mock.patch("apps.api.services.applications.materials.soffice_path", return_value=str(fake)):
                 self.assertIn("병동 근무 경력 2년 이상", P.file_text("공고.hwp", b"\xd0\xcf\x11\xe0 an HWP file"))
-            fake.write_text("#!/bin/sh\nexit 1\n")  # one that reads nothing
+            fake.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")  # one that reads nothing
             with mock.patch("apps.api.services.applications.materials.soffice_path", return_value=str(fake)):
                 with self.assertRaisesRegex(ValueError, "hwp_unreadable"):
                     P.file_text("공고.hwp", b"\xd0\xcf\x11\xe0 an HWP file")
